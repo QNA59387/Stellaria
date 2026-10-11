@@ -1,5 +1,3 @@
 Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
 
-ERROR: Failed to read the root certificate store.
-   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
 BOSS_ATTACK_SNAPSHOT:{"final_0":[0,0.0,[[0.0,1.0,2.0,3.0],[16,16,16,16]],2.1,1],"final_1":[0,0.0,[[0.0,1.0,2.0,3.0],[16,16,16,16]],2.1,2],"final_2":[0.58,680.0,[[],[]],2.1,3],"final_3":[0,0.0,[[0.0,0.82,1.64,2.46],[9,9,9,9]],2.1,4],"final_4":[0,0.0,[[0.0,1.1,2.2],[20,20,20]],2.1,5],"final_phase_1":[16,2.1],"final_phase_2":[18,1.45],"final_phase_3":[20,1.1],"mid_0":[0,0.0,3,[[],[]],2.7,1],"mid_1":[0.62,570.0,0,[[],[]],3.0,2],"mid_2":[0,0.0,0,[[0.0,1.0,2.0,3.0],[14,14,14,14]],2.4,3],"mid_lasers":[[0.08,26.0,43.580864],[0.56,26.0,43.580864],[1.04,26.0,43.580864]]}

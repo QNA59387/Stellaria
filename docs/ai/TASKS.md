@@ -9,31 +9,18 @@ Rules:
 
 Owners: `Claude Opus`, `Codex Astra`, `Codex Sol/Terra`, `Human`.
 
-Completed tasks move to `HANDOFF_LOG.md` only. Done so far: `P0-01` coordination setup (2026-10-11, Claude Opus).
+Completed tasks move to `HANDOFF_LOG.md` only. Done so far: `P0-01` coordination setup, `P0-02` stale/unlogged suites re-run, `P0-03` full regression baseline, `P0-04` Git baseline `3aee103` (all 2026-10-11, Claude Opus; P0-02/03 transferred from Codex Astra by user decision).
 
 ---
 
 ## NOW
 
-### P0-02 — Re-run stale and unlogged suites on current code
-- Owner: Codex Astra · Status: todo · Depends on: —
-- Scope: run `boss_attack_patterns_test.gd` with `tests/Run-QuietTest.ps1`; run all four `tests/compare_arcade_*.py` and save their stdout to `validation/<date>-compare-<name>.log`.
-- Acceptance: logs exist and are newer than the last `.gd` edit; results recorded in `PROJECT_STATE.md` §1–2; any failure becomes a new task instead of being fixed inline.
-
-### P0-03 — Full regression baseline
-- Owner: Codex Astra · Status: todo · Depends on: P0-02
-- Scope: run every `tests/*_test.gd` (including per-enemy suites last run 2026-10-08) quietly; record a pass/fail table.
-- Acceptance: one table in `PROJECT_STATE.md` §2 covering all suites with log paths; total check count stated without double-counting re-runs.
-
-### P0-04 — Version control status
-- Owner: Human (answer) → Codex Sol/Terra (setup if approved) · Status: todo · Depends on: —
-- Scope: no `.git` was found in the project or `new-chat`. Confirm whether a repository exists elsewhere. If none, decide whether to `git init` (respecting `.gitignore`) before the next large bundle.
-- Acceptance: decision recorded in `PROJECT_STATE.md` §4; if initialized, the first commit contains the current tree unchanged.
+_Nothing claimed. `P4-01` is next and waits for user approval._
 
 ## NEXT
 
 ### P4-01 — Boss rewards: special chest and special cards (first Claude bundle)
-- Owner: Claude Opus · Status: todo · Depends on: P0-02 (attack-pattern baseline), P0-04 recommended
+- Owner: Claude Opus · Status: todo · Depends on: P0-02 and P0-04 (both done) · needs user approval before claiming
 - Scope: the 4 tier-7 card definitions already exist in `data/source_catalog.json` (`upgrades`, tier 7) but no code uses them. Port the behavior of `SPECIAL_UPGRADES` from `reference/arcade/upgrades.py` (`special_reroll`, `special_score`, `special_wish`, `special_combo`, 3 stacks each, stage texts) and `special_choices`; convert `pending_special_rewards` (written in `scripts/combat/boss_flow.gd`) into a real tier-7 chest opening using the original `open_chest`/`choose_chest_card`/`confirm_chest_card` flow (`engine.py`); apply effects (right-click reroll counter, score ×1.5, wish = next draw offers highest allowed tier, combo protection). Handle simultaneous death, duplicate claims, and result-screen settlement. Add a new test suite and a Python differential case.
 - Out of scope: persistence, badges, leaderboard (Phase 5); final chest art.
 - Acceptance: new suite passes quietly; Python differential matches for chest choices and each effect; `phase2_*`, `boss_*`, `card_effects` suites still pass; `SOURCE_PARITY_MATRIX.md` rows updated to `IMPLEMENTED_NOT_VERIFIED` (Codex promotes to `VERIFIED`).

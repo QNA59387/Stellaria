@@ -3,8 +3,8 @@
 **Canonical current-state document.** If this file disagrees with any other document, this file wins.
 Update it whenever compile, test, runtime, or blocker status changes. Keep it concise.
 
-- Last updated: 2026-10-11 23:40 KST
-- Updated by: Claude Opus (coordination setup, no gameplay changes)
+- Last updated: 2026-10-11 23:50 KST
+- Updated by: Claude Opus via Claude Code (P0-02/03/04: regression baseline, Git baseline; no gameplay changes)
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
 - Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference). On 2026-10-11 the user supplied `Stellaria_v30_0.zip`; `main.py`, `engine.py`, `panels.py`, `upgrades.py`, `visuals.py`, `encounters.py`, `badges.py` match the preserved copy by byte size (hashes not compared).
@@ -13,35 +13,63 @@ Update it whenever compile, test, runtime, or blocker status changes. Keep it co
 
 | Area | Status | Evidence (date/time KST) |
 |---|---|---|
-| Funplay MCP connection | WORKING | `get_project_info` via official MCP, 2026-10-11 23:3x (Claude). Tool profile `full`, port 8765, editor not playing. |
+| Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 81 GDScript files, 0 errors** | Funplay `get_script_errors` run by Claude, 2026-10-11 ~23:35. |
-| Automated tests (latest code) | **PASS — 830 checks / 0 failures across 9 suites run after the last code edit** | `validation/quiet-*.log`, 13:44 and 22:15 runs. See §2. |
-| Automated tests (stale) | `boss_attack_patterns_test` (61 checks) last passed 13:39, **before** the last `run_state.gd` edit (13:43). Needs re-run. | `validation/quiet-boss_attack_patterns_test-17c7…log` |
-| Python differential (`compare_arcade_*.py`) | Reported 25/25 for boss integration in `docs/PHASE4_BOSS_INTEGRATION.md`; **no log file found** for that run. | Not independently verified. |
-| Runtime (visual) | Not verified this session. Last visual captures are historical (`validation/*.png`, up to 2026-10-11 boss captures). | — |
+| Compile status | **PASS — 81 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-11 23:40. |
+| Automated tests (latest code) | **PASS — 1349 checks / 0 failures across all 27 `tests/*_test.gd` suites** | Full regression 2026-10-11 23:41–23:43, `validation/20261011-regression-summary.log`. See §2. |
+| Automated tests (stale) | None. `boss_attack_patterns_test` re-run 23:41 (61/0) and again in the full regression. | `validation/quiet-boss_attack_patterns_test-9b0dfcb7092345ab82d66ac690fe3825.log` |
+| Python differential (`compare_arcade_*.py`) | **PASS — 126 checks / 0 failures across 4 scripts**, logs saved | `validation/20261011-compare-*.log`, 23:41. See §2. |
+| Runtime (visual) | Not verified. `get_play_state` 23:40: not playing. Last visual captures are historical (`validation/*.png`). | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
-| Git working tree | **No `.git` directory found** in the project folder or its parent `new-chat` folder. `.gitignore` exists. Version-control state unknown. | `device_list_dir` recursive listing, 2026-10-11. |
+| Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
 
-The often-quoted "916 checks" equals 830 (above) + 61 (stale boss attack run) + 25 (Python differential without a log). Do not cite 916 as current until the stale and unlogged parts are re-run.
+The old "916 checks" figure is superseded: current totals are 1349 suite checks plus 126 Python differential checks (§2). Do not add the two into one number.
 
-## 2. Latest automated results (after last code edit at 13:43–13:44)
+## 2. Latest automated results (full regression, 2026-10-11 23:41–23:43 KST, Claude Code)
 
-| Suite | Checks | Result | Log time |
+All 27 `tests/*_test.gd` suites were run through `tests/Run-QuietTest.ps1` on the tree of baseline commit `3aee103` (last `.gd` edit 13:44, `project.godot` 22:14). **1349 checks / 0 failures / 0 `SCRIPT ERROR`** (`foundation_test.gd` prints no count). Summary: `validation/20261011-regression-summary.log`.
+
+| Suite | Checks | Result | Log (`validation/`) |
 |---|---|---|---|
-| `combat_parity_test.gd` | 200 | PASS | 13:44 |
-| `phase1_test.gd` (incl. 180 s soak: 394 kills) | 155 | PASS | 13:44 |
-| `boss_special_test.gd` | 98 | PASS | 13:44 |
-| `boss_integration_test.gd` | 96 | PASS | 13:44 |
-| `card_effects_test.gd` | 88 | PASS | 13:44 |
-| `special_integration_test.gd` | 70 | PASS | 22:15 |
-| `boss_foundation_test.gd` | 63 | PASS | 13:44 |
-| `phase2_followup_test.gd` | 51 | PASS | 22:15 |
-| `phase2_end_to_end_test.gd` (300 s bot: 522 kills, Lv.23, 6 chests) | 9 | PASS | 22:15 |
+| `advanced_special_batch_test.gd` | 42 | PASS | `quiet-advanced_special_batch_test-5846f412751d4f47ac14ca5a78fa3765.log` |
+| `boss_attack_patterns_test.gd` | 61 | PASS | `quiet-boss_attack_patterns_test-9b0dfcb7092345ab82d66ac690fe3825.log` |
+| `boss_foundation_test.gd` | 63 | PASS | `quiet-boss_foundation_test-f722918144704c3a92cbc1357817913f.log` |
+| `boss_integration_test.gd` | 96 | PASS | `quiet-boss_integration_test-e2bda249529c496e8465002dbc809e6b.log` |
+| `boss_special_test.gd` | 98 | PASS | `quiet-boss_special_test-a61b81304956459e88f9aea12869a7ff.log` |
+| `card_effects_test.gd` | 88 | PASS | `quiet-card_effects_test-5934b0ab211748878dac799025068536.log` |
+| `combat_parity_test.gd` | 200 | PASS | `quiet-combat_parity_test-d66e374070994e62a1aa6dddff63d82a.log` |
+| `comet_enemy_test.gd` | 21 | PASS | `quiet-comet_enemy_test-2a9a3bddde4f44f7a1115021ea7dc7e5.log` |
+| `echo_enemy_test.gd` | 21 | PASS | `quiet-echo_enemy_test-3cbac87b21174313bc95d13e54b0ad59.log` |
+| `enemy_combat_test.gd` | 76 | PASS | `quiet-enemy_combat_test-f59ffe10f54842ad8290dd7f49c7e4dc.log` |
+| `explosive_enemy_test.gd` | 23 | PASS | `quiet-explosive_enemy_test-a2abcff0b4444ca48111d43b2272e601.log` |
+| `foundation_test.gd` | n/a (0 failures) | PASS | `quiet-foundation_test-3ab74c15cc274b73abbcf3cab1dfaad1.log` |
+| `hatching_enemy_test.gd` | 22 | PASS | `quiet-hatching_enemy_test-a1e46b51b72646f0873ce8c60f390e23.log` |
+| `isolated_script_diagnostics_test.gd` | 5 | PASS | `quiet-isolated_script_diagnostics_test-6ed0e8f5b5ba47c7b0119a3c05a941db.log` |
+| `phase1_test.gd` | 155 | PASS | `quiet-phase1_test-ef9a363b126d4031959e7764ec8aa28d.log` |
+| `phase2_end_to_end_test.gd` (300 s bot: 522 kills, Lv.23, 6 chests) | 9 | PASS | `quiet-phase2_end_to_end_test-11ee7921a53048e6b572c6bcdcfde711.log` |
+| `phase2_followup_test.gd` | 51 | PASS | `quiet-phase2_followup_test-8741a726f1e147e0b2511ed6930bbe53.log` |
+| `phase2_test.gd` | 27 | PASS | `quiet-phase2_test-95ac88a34a3841f0ae84e04a9a355218.log` |
+| `progression_scaffold_test.gd` | 10 | PASS | `quiet-progression_scaffold_test-beb3b1dd178a4bd7a38120a98fc04a76.log` |
+| `pulse_core_enemy_test.gd` | 26 | PASS | `quiet-pulse_core_enemy_test-61e6d44c247a4ad4a39cd0d1d41db20b.log` |
+| `ranged_support_batch_test.gd` | 55 | PASS | `quiet-ranged_support_batch_test-3ad7385297434bf8b1ad9c553fc0c3ff.log` |
+| `shockwave_enemy_test.gd` | 30 | PASS | `quiet-shockwave_enemy_test-b004214320944cbd89560bc2ad2c5c9c.log` |
+| `special_enemies_test.gd` | 28 | PASS | `quiet-special_enemies_test-6c003c16aad848a38e2dca0450518713.log` |
+| `special_integration_test.gd` | 70 | PASS | `quiet-special_integration_test-e4a7398ec14a4a1594abe740abfa14e6.log` |
+| `special_mixed_soak_test.gd` | 18 | PASS | `quiet-special_mixed_soak_test-a545281d7c164b4ba9711a38b01384af.log` |
+| `temporal_enemy_test.gd` | 27 | PASS | `quiet-temporal_enemy_test-f038261d57654e65a987bead7a79f289.log` |
+| `void_mine_enemy_test.gd` | 27 | PASS | `quiet-void_mine_enemy_test-963fe12404234e65948e7d33dd88d9e0.log` |
 
-Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness.
-Per-enemy suites (`comet_enemy_test.gd`, `ranged_support_batch_test.gd`, `advanced_special_batch_test.gd`, `enemy_combat_test.gd`, etc.) were last run on 2026-10-08 23:55 (`temporal_enemy_test.gd` 2026-10-11 13:21), before later combat and boss changes.
+Python differential against `reference/arcade/engine.py` (Python 3.14.5, arcade 3.3.3), 23:41 — **126 checks / 0 failures**, counted separately from the suites above:
+
+| Script | Checks | Result | Log (`validation/`) |
+|---|---|---|---|
+| `compare_arcade_combat.py` | 54 | PASS | `20261011-compare-combat.log` |
+| `compare_arcade_boss_attacks.py` | 12 | PASS | `20261011-compare-boss_attacks.log` |
+| `compare_arcade_boss_special.py` | 35 | PASS | `20261011-compare-boss_special.log` |
+| `compare_arcade_boss_integration.py` | 25 | PASS | `20261011-compare-boss_integration.log` |
+
+Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness. `special_mixed_soak_test.gd` was run once at its default settings; the 15/60/120 fps matrix of TEST_PROTOCOL §6 was not separately exercised.
 
 ## 3. Implementation vs verification by phase
 
@@ -49,8 +77,8 @@ Per-enemy suites (`comet_enemy_test.gd`, `ranged_support_batch_test.gd`, `advanc
 |---|---|---|---|
 | 1 Foundation | Implemented | Passing (phase1, current) | Not recorded |
 | 2 Core combat & progression | Mostly implemented (see matrix: death sequence, chest/merge presentation partial) | Passing (phase2 suites, current) | Not recorded — **phase not complete** |
-| 3 Special enemies & effects | 25 non-boss kinds have behavior code | Mixed integration passing (current); per-enemy suites stale | Not recorded — final visuals/sound pending |
-| 4 Boss battles | Spawn/phases/basic+advanced attacks/integration implemented | Foundation, special, integration current; attack patterns stale | Not recorded — rewards, boss music, boss codex missing |
+| 3 Special enemies & effects | 25 non-boss kinds have behavior code | Mixed integration and all per-enemy suites passing (current, 23:42) | Not recorded — final visuals/sound pending |
+| 4 Boss battles | Spawn/phases/basic+advanced attacks/integration implemented | Foundation, attack patterns, special, integration and 3 boss differentials current | Not recorded — rewards, boss music, boss codex missing |
 | 5 Event meta | **Not implemented** (badges, storage, name/ID, leaderboard, special cards) | — | — |
 | 6 UI, balance, release | **Not started** (tutorial, settings, ranking UI, music, final visuals) | — | — |
 
@@ -58,10 +86,10 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 4. Known blockers and risks
 
-1. **No version control detected.** Agents cannot use Git to review or revert changes. Ask the user whether a repository exists elsewhere before any large bundle (TASKS: `P0-04`).
-2. **Stale boss attack test.** `boss_attack_patterns_test.gd` must be re-run on current code before Phase 4 bundles are built on top of it (TASKS: `P0-02`).
-3. **Claude session cannot run shell commands on the user's PC.** Claude can read/write project files and use Funplay MCP, but cannot run `tests/Run-QuietTest.ps1` or Git. Headless test execution belongs to Codex.
-4. Python differential scripts need a local Python environment able to import `reference/arcade/engine.py`; their output is not saved to `validation/` (TEST_PROTOCOL §4 asks for this going forward).
+1. Version control: resolved by P0-04 (local Git, baseline `3aee103`). No remote; nothing is pushed. Commit only when the user asks.
+2. Stale boss attack test: resolved by P0-02 (61/0 on current code).
+3. Claude Code (local) can run `tests/Run-QuietTest.ps1`, Python and Git. The cloud/desktop Claude session still cannot; it is limited to file access and Funplay MCP.
+4. Python differential: three of the four `compare_arcade_*.py` scripts start Godot directly (`--headless`, fixed `validation/*-differential-godot.log` name that is overwritten on every run) instead of going through `Run-QuietTest.ps1`. Works, but each run rewrites those three tracked logs. Local Python 3.14.5 + arcade 3.3.3 imports `reference/arcade/engine.py` fine.
 5. Stray files: `new_gd_script.gd` at the project root (user-saved shockwave fixture, keep), `*.tmp` files in `tests/` and `scripts/core/` (ignored by `.gitignore`). Do not delete without user approval.
 6. `.funplay/skills/funplay-godot-project.md` still says tool profile `core`; the live server reports `full`. Regenerating it is Funplay-owned; harmless.
 
@@ -71,4 +99,4 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json` (currently `idle`). Next work: `docs/ai/TASKS.md` → NOW.
+See `docs/ai/CURRENT_TASK.json` (currently `idle`). Next work: `P4-01` (Claude Opus) — needs user approval and a claim before starting.

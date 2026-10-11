@@ -14,6 +14,8 @@ Allowed statuses (no others):
 "Current" evidence = log newer than the last code edit (2026-10-11 13:43). Older logs are cited but do not make a row `VERIFIED`.
 Rule: a similarly named script is never evidence by itself.
 
+Note (2026-10-11 23:43): the full regression re-ran every suite on current code, including all per-enemy suites cited below as `2026-10-08` (all passed; logs in `validation/20261011-regression-summary.log`). Only the boss basic-attack row was promoted in this pass; section C per-enemy rows keep their status until `P3-01` re-checks each one against the original.
+
 ## A. Core loop and player
 
 | Feature | Original | Godot | Status | Evidence | Human |
@@ -89,7 +91,7 @@ Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85
 |---|---|---|---|---|---|
 | Spawn timeline (mid 180 s → final +120 s → rush +30 s), normal-spawn lock, intro pause | `engine.py`, `encounters.py` | `boss_flow.gd`, `run_state.advance_frame` | VERIFIED | `boss_foundation_test` 63/0, `boss_integration_test` 96/0 (13:44) | No |
 | Phases (mid 50%; final 67%/34%), health bar, name | `engine.py` | `boss_flow.gd`, `run.gd` | VERIFIED | Logic only. `boss_foundation_test` (13:44) | No |
-| Basic attacks (mid triple laser, dash, rings; final 5-pattern cycle) | `engine.py` `Game.tick`, `encounters.mid_triple_laser` | `boss_flow.gd` | IMPLEMENTED_NOT_VERIFIED | `boss_attack_patterns_test` 61/0 at 13:39, before last edit 13:43 → re-run (TASKS P0-02) | No |
+| Basic attacks (mid triple laser, dash, rings; final 5-pattern cycle) | `engine.py` `Game.tick`, `encounters.mid_triple_laser` | `boss_flow.gd` | VERIFIED | Logic only. `boss_attack_patterns_test` 61/0 and `compare_arcade_boss_attacks.py` 12/0 (2026-10-11 23:41) | No |
 | Advanced mechanics (cores, summons/tethers, warp, homing, ray layouts, rotating lasers, compression) | `encounters.py` `boss_special`, `BossCore`, `install_rotating_lasers` | `boss_special.gd` | VERIFIED | `boss_special_test` 98/0 (13:44); Python differential reported in legacy doc | No |
 | Simultaneous boss/player death settlement | `engine.py` `finish` | `run_state.gd` | VERIFIED | `boss_integration_test` (13:44) | No |
 | Kill reward XP/score/codex | `engine.py` | `boss_flow.defeated` | VERIFIED | Logic only. `boss_integration_test` (13:44) | No |
