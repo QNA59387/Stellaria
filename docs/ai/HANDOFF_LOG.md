@@ -20,6 +20,8 @@ Template:
 - Git commit or working-tree state:
 ```
 
+After writing the handoff entry, the user-facing report must state in Korean: what was changed, the exact task and phase completion boundary, what remains incomplete or unverified, changed files, verification evidence, overall queue progress, the next task/model, and any required user action.
+
 History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ---
@@ -101,3 +103,30 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Files changed: `docs/ai/PROJECT_STATE.md`, `docs/ai/TASKS.md`, `docs/ai/HANDOFF_LOG.md`. No gameplay files. Uncommitted.
 - Commits (later the same day): Claude commits locally at sensible checkpoints on its own judgment; Codex commits only on request; nobody pushes. `CLAUDE.md`, `MASTER_PLAN.md` section 4 and `PROJECT_STATE.md` updated.
 - Automatic continuation: Claude watches the coordination files for Codex task completion, verifies it, and proceeds to its next task without a user prompt. `TASKS.md` rules updated.
+
+## 2026-10-12 KST — Coordination reporting amendment — Codex
+
+- Objective: Make Claude/Codex handoffs explicit about prior-work inspection, exact completion boundaries, evidence and the next assigned model.
+- Completed: Added the reporting and model-mismatch stop rules to both agent entrypoints and the shared task, plan and handoff documents.
+- Files changed: `AGENTS.md`, `CLAUDE.md`, `docs/ai/TASKS.md`, `docs/ai/MASTER_PLAN.md`, `docs/ai/HANDOFF_LOG.md`.
+- Evidence: Documentation diff and whitespace validation only; no gameplay, Godot project, source snapshot or Funplay addon files were changed.
+- Completion boundary: The coordination rule update is complete. P0-07 implementation was not started because this session cannot confirm that the active model is the assigned `SOL-M` (Codex Sol Medium).
+- Remaining/unverified: P0-07 remains entirely todo; no compile, automated gameplay, MCP runtime or human verification was performed in this documentation-only amendment.
+- Next task/model: P0-07 with Codex Sol Medium, followed by P4-01 with Claude Opus 5.5.
+- User action: Select Codex Sol Medium before asking to continue P0-07.
+- Git state: Changes remain uncommitted; Codex does not commit unless the user requests it.
+
+## 2026-10-12 KST — P0-07 — Codex Sol Medium
+
+- Objective: Make all Python Arcade-versus-Godot comparisons silent, windowless, timeout-bounded and collision-safe without changing their numeric comparisons or historical evidence.
+- Previous work inspected: P1-01 handoff, current diff/status, all four `compare_arcade_*.py` scripts, existing snapshots, `Run-QuietTest.ps1`, TEST_PROTOCOL and saved differential logs.
+- Completed: Replaced direct Godot launches in combat, boss-attack and boss-special comparisons with `Run-QuietTest.ps1`. Boss integration already used it. All four now receive headless mode, Dummy audio, CreateNoWindow, GUID logs, bounded wait/exit handling and termination limited to the runner-owned Godot process.
+- Files changed: `tests/compare_arcade_combat.py`, `tests/compare_arcade_boss_attacks.py`, `tests/compare_arcade_boss_special.py`, `docs/ai/CURRENT_TASK.json`, `TASKS.md`, `PROJECT_STATE.md`, `TEST_PROTOCOL.md`, `HANDOFF_LOG.md`; added `validation/20261012-p0-07-safe-python-comparison.log`. Four new GUID quiet logs were generated.
+- Automated evidence: Python syntax compile 4/4. Differentials: combat 54/0, boss attacks 12/0, boss special 35/0, boss integration 25/0; total 126 checks / 0 failures. Three historical fixed-name Godot logs retained identical SHA-256 values before and after.
+- Official Funplay MCP evidence: `get_project_info` confirmed Godot 4.6.3/main.tscn/not playing; `get_script_errors` checked 81 GDScript files with 0 errors; error console returned 0 lines; final `get_play_state` was not playing. No direct HTTP was used.
+- Completion boundary: Every P0-07 acceptance criterion is satisfied. This closes only the comparison-tooling prerequisite; no gameplay feature, phase exit criterion or human gate was completed.
+- Not verified/changed: No visible runtime, audio listening, gameplay balance or human playthrough. No `.gd`, `.tscn`, `project.godot`, original Arcade source or Funplay addon change.
+- Next task/model: P4-01, Claude Opus 5.5. It implements tier-7 boss rewards and four special cards; P4-02 later performs fresh Opus review with Sol regression support.
+- User action: Switch to Claude Opus 5.5 before starting P4-01.
+- Queue progress: 7 of 30 planned tasks done (23.3%).
+- Git state: Changes remain uncommitted; Codex did not commit or push.

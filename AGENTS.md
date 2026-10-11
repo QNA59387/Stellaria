@@ -22,6 +22,7 @@ Rules:
 - Claim a task in `CURRENT_TASK.json` before editing implementation files. Claude and Codex never edit the same task concurrently. Clear or transfer ownership on handoff.
 - Announce each task's implementing and verifying model/effort; verify the actual selection before implementation. A plan does not switch models automatically.
 - Cost policy: default implementation and ordinary task-level review to Claude Opus; use Sol for routine regression; reserve Astra High for P3-03, P5-02 and P6-03 unless the user approves extra usage.
+- Before work, read the latest `docs/ai/HANDOFF_LOG.md` entry and inspect the previous agent's actual changes and evidence. At the end, report in Korean: what was changed, exactly how far the task and affected phase are complete, what remains unverified or incomplete, changed files, test evidence, overall queue progress, and the next task/model/user action.
 - Mark a feature `VERIFIED` only with direct evidence (compile, automated test log, Funplay runtime inspection, or human playtest).
 - Use official Funplay MCP tools; no direct HTTP to the endpoint; never copy auth tokens into files or chat.
 - Do not modify `addons/funplay_mcp/` or `reference/arcade/`. Do not discard existing user work.

@@ -71,6 +71,8 @@ Before each bundle, tell the user in Korean:
 "Task: <ID/name>. Implementer: <agent/model/effort>. Verifier: <agent/model/effort>. Scope: <short summary>."
 After each handoff, state the next task and model.
 
+Before implementation, read the newest `HANDOFF_LOG.md` entry and inspect the previous agent's actual changes and evidence. If the active model cannot be confirmed as the model assigned to the task, stop before implementation and explain which model the user must select.
+
 Claude Code now has shell access according to the current recorded baseline.
 Each session checks its own actual file, shell and official Funplay tools. A session without shell may inspect files and MCP,
 but must mark shell-dependent checks pending and transfer them; never simulate tool results or bypass missing permissions through execute_code.
@@ -411,6 +413,8 @@ Escalate bounded tasks to OPUS by default. Use ASTRA-H outside the three gates o
 Every handoff records task ID, actual agent/model/effort, code identity, changed files, source functions,
 commands/MCP calls, log paths, pass/fail counts, unresolved defects, evidence scope, human items, and exact next task/model.
 Elapsed time and exposed usage counters may be recorded; never invent hidden token counts or quota-to-token conversions.
+
+The user-facing final report must be in Korean and explicitly state: work performed, the exact completion boundary, incomplete or unverified scope, changed files, test/MCP/human evidence, overall queue progress as done/total and a percentage, the next task and assigned model, and any action required from the user.
 
 Implementation prompt:
 "Read AGENTS.md, CLAUDE.md and docs/ai/{PROJECT_STATE.md,CURRENT_TASK.json,TASKS.md,MASTER_PLAN.md,TEST_PROTOCOL.md}.

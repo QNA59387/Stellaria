@@ -80,11 +80,13 @@ expected["arena"].append(game.boss_arena_radius)
 rules.update_hazards(game, 7)
 expected["expiry"] = [enemy.overdrive_timer, enemy.special_timer, enemy.attack, enemy.special_lock]
 
-proc = subprocess.run([sys.argv[1], "--headless", "--path", str(project),
-    "--log-file", str(project / "validation/20261011-boss-special-differential-godot.log"),
-    "--script", "res://tests/boss_special_snapshot.gd"],
-    text=True, encoding="utf-8", capture_output=True, timeout=30)
-if proc.returncode or "SCRIPT ERROR:" in proc.stderr:
+proc = subprocess.run(
+    ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+     "-File", str(project / "tests/Run-QuietTest.ps1"),
+     "-TestScript", "boss_special_snapshot.gd", "-TimeoutSeconds", "30"],
+    text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=45,
+    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+if proc.returncode or "SCRIPT ERROR:" in proc.stdout + proc.stderr:
     raise RuntimeError(proc.stdout + proc.stderr)
 actual = json.loads(next(line.removeprefix("BOSS_SPECIAL_SNAPSHOT:")
     for line in proc.stdout.splitlines() if line.startswith("BOSS_SPECIAL_SNAPSHOT:")))

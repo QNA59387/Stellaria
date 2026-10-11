@@ -20,10 +20,10 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 81 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-11 23:40. |
+| Compile status | **PASS — 81 GDScript files, 0 errors** | Official Funplay MCP `get_script_errors`, 2026-10-12 after P0-07. |
 | Automated tests (latest code) | **PASS — 1349 checks / 0 failures across all 27 `tests/*_test.gd` suites** | Full regression 2026-10-11 23:41–23:43, `validation/20261011-regression-summary.log`. See §2. |
 | Automated tests (stale) | None. `boss_attack_patterns_test` re-run 23:41 (61/0) and again in the full regression. | `validation/quiet-boss_attack_patterns_test-9b0dfcb7092345ab82d66ac690fe3825.log` |
-| Python differential (`compare_arcade_*.py`) | **PASS — 126 checks / 0 failures across 4 scripts**, logs saved | `validation/20261011-compare-*.log`, 23:41. See §2. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 126 checks / 0 failures across 4 scripts**, quiet runner and unique logs verified | `validation/20261012-p0-07-safe-python-comparison.log`. See §2. |
 | Runtime (visual) | Not verified. `get_play_state` 23:40: not playing. Last visual captures are historical (`validation/*.png`). | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
@@ -73,6 +73,8 @@ Python differential against `reference/arcade/engine.py` (Python 3.14.5, arcade 
 | `compare_arcade_boss_special.py` | 35 | PASS | `20261011-compare-boss_special.log` |
 | `compare_arcade_boss_integration.py` | 25 | PASS | `20261011-compare-boss_integration.log` |
 
+P0-07 re-ran all four comparisons on 2026-10-12: **126 checks / 0 failures**. All four now launch snapshots through `Run-QuietTest.ps1`; the run produced four GUID-named quiet logs, and SHA-256 proved the three historical fixed-name Godot logs were unchanged. Consolidated evidence: `validation/20261012-p0-07-safe-python-comparison.log`.
+
 Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness. `special_mixed_soak_test.gd` was run once at its default settings; the 15/60/120 fps matrix of TEST_PROTOCOL §6 was not separately exercised.
 
 ## 3. Implementation vs verification by phase
@@ -93,7 +95,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 1. Version control: resolved by P0-04 (local Git, baseline `3aee103`). No remote; nothing is pushed. Claude commits locally at sensible checkpoints (user decision 2026-10-12); Codex commits only on request.
 2. Stale boss attack test: resolved by P0-02 (61/0 on current code).
 3. Claude Code (local) can run `tests/Run-QuietTest.ps1`, Python and Git. The cloud/desktop Claude session still cannot; it is limited to file access and Funplay MCP.
-4. Python differential: three of the four `compare_arcade_*.py` scripts start Godot directly (`--headless`, fixed `validation/*-differential-godot.log` name that is overwritten on every run) instead of going through `Run-QuietTest.ps1`. Works, but each run rewrites those three tracked logs. Local Python 3.14.5 + arcade 3.3.3 imports `reference/arcade/engine.py` fine.
+4. Python differential fixed by P0-07: all four `compare_arcade_*.py` scripts use `Run-QuietTest.ps1`, which supplies headless/Dummy-audio/windowless execution, GUID logs, bounded waits and owned-process termination. The 2026-10-12 run passed 126/0 and preserved the old fixed-name logs byte-for-byte.
 5. Stray files: `new_gd_script.gd` at the project root (user-saved shockwave fixture, keep), `*.tmp` files in `tests/` and `scripts/core/` (ignored by `.gitignore`). Do not delete without user approval.
 6. `.funplay/skills/funplay-godot-project.md` still says tool profile `core`; the live server reports `full`. Regenerating it is Funplay-owned; harmless.
 7. Source copies (P1-01, hashes): `Downloads\Stellaria_v30.0.zip` (13 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `config.py`; 83 missing) and `new-chat\outputs\Stellaria_v30.0` (18 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `storage.py`; 120 missing) are **different builds**. Never use them as parity sources; `reference/arcade/` stays canonical.
@@ -106,7 +108,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json` (currently `idle`). `P1-01` is done. Next: `P0-07` (Codex Sol Medium, quiet comparison tooling), then `P4-01` (Claude Opus 5.5).
+See `docs/ai/CURRENT_TASK.json` (released to `idle` after P0-07). `P1-01` and `P0-07` are done. Next: `P4-01` (Claude Opus 5.5).
 `P4-01` is followed by `P4-02` (fresh Opus review context with Sol regression support). Astra High runs only at P3-03, P5-02 and P6-03.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
-Implementation begins on the user's instruction to proceed; this planning update only edits coordination documents.
+P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

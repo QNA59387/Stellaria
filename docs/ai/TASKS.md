@@ -14,6 +14,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - Announce task, implementing model/effort and verifying model/effort before each bundle.
 - User decision 2026-10-12: when Codex finishes a task, Claude detects it from CURRENT_TASK.json / TASKS.md / HANDOFF_LOG.md, checks the result itself, and continues with its next assigned task without waiting for the user to say so. Codex must therefore record completion in those files before stopping.
 - User request 2026-10-12: at the end of every task report, in Korean, the next task, which agent/model runs it, what the user has to do, and overall progress (queue tasks done / total, as a percentage).
+- Every task report must also state what was changed, exactly which acceptance criteria and phase scope are complete, what remains incomplete or unverified, changed files, and test/MCP/human evidence. Do not use a vague "completed" label.
+- Before starting, inspect the latest `HANDOFF_LOG.md` entry and the previous agent's actual diff and evidence. If the active model does not match the task assignment, stop before implementation and tell the user which model to select.
 - Verify the active model; this file does not automatically change it. Do not start the next model's work before switching.
 - Creating this plan authorizes documentation only. Implementation begins on the user's subsequent instruction to proceed.
 - Keep done entries for stable ID/history references, with evidence in HANDOFF_LOG.md.
@@ -37,12 +39,12 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P0-04 — Local Git baseline: done, Claude Opus, baseline 3aee103.
 - P0-06 — Detailed joint master plan: done after document consistency checks; Codex planning task, no gameplay verification.
 - P1-01 — Source identity and baseline evidence: done 2026-10-12, Claude Opus 5.5; snapshot matches manifest by SHA-256, prior logs reused. HV-01 still pending.
+- P0-07 — Safe Python comparison execution: done 2026-10-12, Codex Sol Medium; all four comparisons use the quiet runner, 126/0 passed, historical fixed logs preserved.
 
 ## NOW
 
-No gameplay task claimed. Planning work complete; CURRENT_TASK.json remains idle.
-P1-01 is done. Next execution: P0-07 (SOL-M).
-First large gameplay bundle: P4-01 (OPUS), followed by P4-02 (fresh OPUS task-level review plus SOL-M regression support).
+No gameplay task claimed. P0-07 tooling is complete; CURRENT_TASK.json is released after handoff.
+Next execution and first large gameplay bundle: P4-01 (OPUS), followed by P4-02 (fresh OPUS task-level review plus SOL-M regression support).
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not repeated.
 
@@ -51,7 +53,7 @@ P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not
 ### P0-07 — Safe Python comparison execution
 
 - Model: SOL-M; fresh OPUS reviews in P4-02
-- Status: todo
+- Status: done 2026-10-12; 126/0 differential checks, unique quiet logs, historical logs unchanged
 - Depends on: P1-01 (done)
 - Scope and acceptance: MASTER_PLAN.md task P0-07.
 
@@ -59,7 +61,7 @@ P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not
 
 - Model: OPUS; fresh OPUS reviews in P4-02; P3-03 is cross-model combat gate
 - Status: todo
-- Depends on: P1-01 (done), P0-07 implementation
+- Depends on: P1-01 (done), P0-07 (done)
 - Scope and acceptance: MASTER_PLAN.md task P4-01.
 
 ### P4-02 — Reward task-level review

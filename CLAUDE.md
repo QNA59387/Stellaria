@@ -21,4 +21,5 @@ Non-negotiables:
 - Never mark anything `VERIFIED` without direct evidence. Separate implementation from verification.
 - Do not discard user work. A local Git baseline was created on 2026-10-11; inspect the current working tree and `PROJECT_STATE.md`. Claude commits locally at sensible checkpoints on its own judgment (user decision 2026-10-12); never push.
 - Announce task ID, implementation model/effort and verification model/effort before each bundle. Confirm actual model availability; never pretend a model switch occurred.
+- Before implementation, inspect the latest handoff and the previous agent's actual changes and evidence. Every final task report must state in Korean: work performed, exact completion boundary, remaining or unverified scope, changed files and evidence, overall queue progress, the next task/model, and what the user must do.
 - After meaningful work: append to `docs/ai/HANDOFF_LOG.md`, update `PROJECT_STATE.md`, and clear or transfer `CURRENT_TASK.json`.

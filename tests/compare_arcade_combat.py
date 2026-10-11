@@ -1,6 +1,7 @@
 """Read-only differential test against the preserved Arcade simulation.
 
-Run with python -B tests/compare_arcade_combat.py <Godot executable>.
+Run with python -I -B tests/compare_arcade_combat.py.
+Godot is launched only through Run-QuietTest.ps1.
 No source edits, generated fixtures or game save files.
 """
 import json
@@ -65,12 +66,13 @@ for kind in (13, 14):
         expected[f"boss_phase_{kind}_{phase}"] = [enemy.phase, enemy.speed, enemy.hp, enemy.max_hp]
 
 proc = subprocess.run(
-    [sys.argv[1], "--headless", "--path", str(project),
-     "--log-file", str(project / "validation/20261010-boss-differential-godot.log"),
-     "--script", "res://tests/combat_parity_snapshot.gd"],
-    text=True, encoding="utf-8", capture_output=True, timeout=30,
+    ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+     "-File", str(project / "tests/Run-QuietTest.ps1"),
+     "-TestScript", "combat_parity_snapshot.gd", "-TimeoutSeconds", "30"],
+    text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=45,
+    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
 )
-if proc.returncode or "SCRIPT ERROR:" in proc.stderr:
+if proc.returncode or "SCRIPT ERROR:" in proc.stdout + proc.stderr:
     raise RuntimeError(proc.stdout + proc.stderr)
 actual = json.loads(next(line.removeprefix("PARITY_SNAPSHOT:") for line in proc.stdout.splitlines() if line.startswith("PARITY_SNAPSHOT:")))
 

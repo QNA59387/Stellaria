@@ -1,0 +1,41 @@
+P0-07 Safe Python comparison execution
+Date: 2026-10-12 KST
+Agent/model: Codex Sol Medium (confirmed by user)
+
+Implementation
+- compare_arcade_combat.py now launches combat_parity_snapshot.gd through tests/Run-QuietTest.ps1.
+- compare_arcade_boss_attacks.py now launches boss_attack_snapshot.gd through tests/Run-QuietTest.ps1.
+- compare_arcade_boss_special.py now launches boss_special_snapshot.gd through tests/Run-QuietTest.ps1.
+- compare_arcade_boss_integration.py already used the same quiet runner and was left unchanged.
+- Run-QuietTest.ps1 supplies --headless, --audio-driver Dummy, CreateNoWindow, a GUID log path, bounded wait, and termination of only its own started Godot process.
+
+Static validation
+- Python compile(): 4 comparison scripts passed syntax validation.
+- No compare_arcade_*.py file contains a fixed historical Godot log path after the change.
+- All 4 comparison scripts call tests/Run-QuietTest.ps1.
+
+Differential results
+- ARCADE_DIFFERENTIAL checks=54 failures=0
+- ARCADE_BOSS_ATTACK_DIFFERENTIAL checks=12 failures=0
+- ARCADE_BOSS_SPECIAL_DIFFERENTIAL checks=35 failures=0
+- ARCADE_BOSS_INTEGRATION checks=25 failures=0
+- Total: 126 checks, 0 failures.
+
+Unique Godot logs created by this run
+- validation/quiet-combat_parity_snapshot-752d85efefd64c94b6f6123716cf2fef.log
+- validation/quiet-boss_attack_snapshot-f29906e2836c4799a8237577c5d89d88.log
+- validation/quiet-boss_special_snapshot-b1578713eab2435e83497edab5336933.log
+- validation/quiet-boss_integration_snapshot-3d046252db264fb0ba81bc8ee8cc18ab.log
+
+Historical log preservation (SHA-256 unchanged before/after)
+- validation/20261010-boss-differential-godot.log c3f301335f48d5447352b0bae284b8ce424f2b33b2e25b7f8931a2cde7d4f651
+- validation/20261011-boss-attack-differential-godot.log 4fe6ab6bc3e9e0e4a06a7e5f4e51db5efdaf08f2b39c993c8bc6a43420dba6e6
+- validation/20261011-boss-special-differential-godot.log 4fbb26960b3f4ea26d6cb356f3c253a8881243649edaa36af5845e42253094d2
+
+Official Funplay MCP post-check
+- get_project_info: Godot 4.6.3, Stellaria_Godot_Development, main.tscn open, not playing.
+- get_script_errors: 81 checked, 0 errors.
+- get_console_logs severity=error: 0 lines.
+- get_play_state: not playing.
+
+No gameplay logic, scene, project setting, original Arcade source, Funplay addon, foreground application, or system audio setting was changed.

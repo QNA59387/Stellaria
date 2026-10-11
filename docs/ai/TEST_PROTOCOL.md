@@ -67,9 +67,9 @@ Read-only inspection tools (`get_scene_tree`, `list_scripts`, `list_autoloads`, 
 ## 4. Python differential comparison
 
 `tests/compare_arcade_*.py` compare the preserved original (`reference/arcade/engine.py`) and Godot snapshots.
-The current baseline reports that three scripts launch Godot directly with fixed log names; do not assume every script uses `Run-QuietTest.ps1`.
-Inspect launch behavior before execution. P0-07 will provide silent/windowless execution with unique per-run logs and timeouts.
-Requires local Python able to import the reference. Save both comparison and engine output under unique `validation/` paths.
+P0-07 made all four scripts launch Godot only through `Run-QuietTest.ps1`, giving each snapshot a headless, Dummy-audio, windowless process, a GUID log, a bounded wait and owned-process termination.
+Run a comparison from the project root with `python -I -B tests/compare_arcade_<name>.py`. A legacy Godot executable argument is harmless but no longer used by the three formerly direct launchers.
+Requires local Python able to import the reference. Preserve the generated `validation/quiet-<snapshot>-<guid>.log` path and save a uniquely named comparison summary when recording evidence.
 A differential claim without a saved log and code identity is not evidence.
 
 ## 5. Runtime / visual verification (needs permission)

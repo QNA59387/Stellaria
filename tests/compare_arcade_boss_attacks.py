@@ -52,12 +52,13 @@ for phase in (1, 2, 3):
     expected[f"final_phase_{phase}"] = [len(game.pending_boss_volleys[0][2]), enemy.attack]
 
 proc = subprocess.run(
-    [sys.argv[1], "--headless", "--path", str(project),
-     "--log-file", str(project / "validation/20261011-boss-attack-differential-godot.log"),
-     "--script", "res://tests/boss_attack_snapshot.gd"],
-    text=True, encoding="utf-8", capture_output=True, timeout=30,
+    ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+     "-File", str(project / "tests/Run-QuietTest.ps1"),
+     "-TestScript", "boss_attack_snapshot.gd", "-TimeoutSeconds", "30"],
+    text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=45,
+    creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
 )
-if proc.returncode or "SCRIPT ERROR:" in proc.stderr:
+if proc.returncode or "SCRIPT ERROR:" in proc.stdout + proc.stderr:
     raise RuntimeError(proc.stdout + proc.stderr)
 actual = json.loads(next(line.removeprefix("BOSS_ATTACK_SNAPSHOT:")
                          for line in proc.stdout.splitlines()
