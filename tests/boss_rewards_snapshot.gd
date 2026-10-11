@@ -153,6 +153,40 @@ func snapshot() -> void:
 	result.reroll_negative_index = reroll_case(false,false,1,-1)
 	result.reroll_special_draw = reroll_case(true,true,1,0)
 	result.reroll_chest_empty_pool = reroll_case(true,false,1,0,6,true)
+	# P4-02 additions; layouts mirror sections 7b, 1b and 6b of the Python script.
+	for case: Array in [["reroll_selected_card",1],["reroll_unselected_card_during_reveal",0]]:
+		var s := quiet(); s.level = 10; s.card_rerolls = 2
+		var trio := by_tier(s,3).slice(0,3)
+		s.cards.assign(trio); s.chest_choices = true; s.chest_tier = 3
+		s.select_chest_card(1); s.chest_reveal_timer = 0.9
+		var index := int(case[1])
+		var ok: bool = s.reroll_card(index)
+		var changed: Array = []
+		for i in 3:
+			if String(s.cards[i].id) != String(trio[i].id): changed.append(i)
+		result[String(case[0])] = [ok,s.card_rerolls,changed,int(s.cards[index].tier),s.chest_selected,s.chest_reveal_timer,s.confirm_chest_card()]
+	var sweep_values: Array = range(0,1201)
+	sweep_values.append_array([2147483647,1000000001,1000000000001,1000000000000001,1000000000000003])
+	var sweeper := quiet()
+	var sweep: Array = []
+	for value: int in sweep_values:
+		sweeper.score = value; sweeper.owned.erase("special_score")
+		sweeper.cards.clear(); sweeper.cards.append(special(sweeper,"special_score"))
+		sweeper.chest_choices = true; sweeper.special_draw = true; sweeper.special_picks = 0
+		sweeper.apply_special(0); sweep.append(sweeper.score)
+	result.score_sweep = sweep
+	var keeper := quiet()
+	keeper.level = 10; keeper.stats.special_wish = 1; keeper.wish_tokens = 1
+	for card: Dictionary in by_tier(keeper,4): keeper.owned[card.id] = int(card.cap)
+	keeper.xp = keeper.next_xp; keeper._check_level()
+	var kept: Array = [keeper.cards.size(),keeper.wish_tokens,keeper.level]
+	keeper.owned.erase(by_tier(keeper,4)[0].id)
+	keeper._close_draw(); keeper.xp = keeper.next_xp; keeper._check_level()
+	var kept_tiers: Array = []
+	for card: Dictionary in keeper.cards:
+		if not kept_tiers.has(int(card.tier)): kept_tiers.append(int(card.tier))
+	kept_tiers.sort()
+	result.wish_token_persists = kept+[keeper.cards.size(),kept_tiers,keeper.wish_tokens,keeper.level]
 	for kind in [13,14]:
 		var s := quiet()
 		s.elapsed = 320; s.player = Vector2(900,320)

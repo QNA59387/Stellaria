@@ -1,26 +1,10 @@
 {
-  "task_id": "P4-01",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "awaiting_verification",
-  "started_at": "2026-10-12T00:30:00+09:00",
-  "files_in_scope": [
-    "scripts/core/run_state.gd",
-    "scripts/core/card_rules.gd",
-    "scripts/core/progression_flow.gd",
-    "scripts/core/run.gd",
-    "scripts/combat/boss_flow.gd",
-    "scripts/combat/world.gd",
-    "assets/ui/chests/chest_special.png",
-    "tests/boss_rewards_test.gd",
-    "tests/boss_rewards_snapshot.gd",
-    "tests/compare_arcade_boss_rewards.py"
-  ],
-  "acceptance_criteria": [
-    "P4-02 reviewer: compare the diff of the files above with engine.py/upgrades.py/main.py functions listed in the P4-01 handoff",
-    "Re-run or reuse: 28 suites 1435/0 and 5 differentials 177/0 (validation/20261012-p4-01-regression-summary.log)",
-    "Check edge cases named in MASTER_PLAN.md P4-02; fix localized defects or hand back",
-    "Promote matrix rows only as far as the evidence reaches; HV-04 stays pending"
-  ],
-  "notes": "Implementation finished and committed; waiting for P4-02 (fresh Claude Opus 5.5 review context with Codex Sol Medium regression support). The implementer session must not perform the review. Do not start P4-03/P2-01 before P4-02 records its result. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": null,
+  "owner": null,
+  "agent": null,
+  "status": "idle",
+  "started_at": null,
+  "files_in_scope": [],
+  "acceptance_criteria": [],
+  "notes": "P4-02 finished 2026-10-12: P4-01 (commit 7e36715) accepted with one localized fix (run.gd _confirm_chest_card hid a queued level-up modal) and added tests; 28 suites 1462/0, 5 differentials 181/0 (validation/20261012-p4-02-regression-summary.log). P4-02 changes are uncommitted until the parent Claude session commits them. HV-04 and the P3-03 cross-model combat gate remain pending. Next tasks: P4-03 (boss codex and music selection) and P2-01 (death sequence parity), Claude Opus 5.5. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

@@ -142,6 +142,39 @@ expected["reroll_negative_index"] = reroll_case(False, False, 1, -1)
 expected["reroll_special_draw"] = reroll_case(True, True, 1, 0)
 expected["reroll_chest_empty_pool"] = reroll_case(True, False, 1, 0, tier=6, exhaust=True)
 
+# 7b (P4-02). Rerolling after a chest card is selected: the source allows it and
+# leaves the selection and the reveal timer alone.
+def reroll_selected_case(index):
+    g = quiet(); g.level = 10
+    g.cards = by_tier(3, 3); g.chest_draw = True; g.chest_tier = 3; g.card_rerolls = 2
+    g.choose_chest_card(1); g.chest_reveal_timer = 0.9
+    old = list(g.cards)
+    ok = g.reroll_card(index)
+    return [ok, g.card_rerolls, [i for i in range(3) if g.cards[i] is not old[i]],
+            g.cards[index].tier, g.chest_selected, g.chest_reveal_timer, g.confirm_chest_card()]
+expected["reroll_selected_card"] = reroll_selected_case(1)
+expected["reroll_unselected_card_during_reveal"] = reroll_selected_case(0)
+
+# 1b (P4-02). Rounding sweep through apply_special, compared exactly.
+SWEEP = list(range(0, 1201)) + [2**31 - 1, 10**9 + 1, 10**12 + 1, 10**15 + 1, 10**15 + 3]
+g = quiet(); sweep = []
+for score in SWEEP:
+    g.score = score; g.owned.pop("special_score", None); g.special_picks = 0
+    g.apply_special(BY_ID["special_score"]); sweep.append(g.score)
+expected["score_sweep"] = sweep
+
+# 6b (P4-02). A kept wish token is spent by the next level-up that has an eligible card.
+g = quiet(); g.level = 10; g.player.stats["special_wish"] = 1; g.wish_tokens = 1
+for u in UPGRADES:
+    if u.tier == 4: g.owned[u.id] = u.cap
+g.next_xp = g.xp_requirement(10); g.xp = g.next_xp
+g.tick(0, 0, 0, False)
+kept = [len(g.cards), g.wish_tokens, g.level]
+del g.owned[next(u.id for u in UPGRADES if u.tier == 4)]
+g.cards = []; g.luck_roulette = False; g.xp = g.next_xp
+g.tick(0, 0, 0, False)
+expected["wish_token_persists"] = kept + [len(g.cards), sorted({c.tier for c in g.cards}), g.wish_tokens, g.level]
+
 # 8. Boss kills drop a guaranteed tier-7 chest that opens on contact.
 for kind in (13, 14):
     g = quiet(); g.elapsed = 320; g.boss_spawned = g.final_spawned = True
@@ -186,7 +219,9 @@ def close(left, right):
         return False
     return math.isclose(left, right, rel_tol=1e-9, abs_tol=1e-6)
 
-failed = [name for name, value in expected.items() if name not in actual or not close(value, actual[name])]
+EXACT = {"score_sweep"}  # integers that must match digit for digit, not within a tolerance
+failed = [name for name, value in expected.items()
+          if name not in actual or not (value == actual[name] if name in EXACT else close(value, actual[name]))]
 for name in failed:
     print(f"FAIL {name}: Arcade={expected[name]} Godot={actual.get(name)}")
 print(f"ARCADE_BOSS_REWARDS_DIFFERENTIAL checks={len(expected)} failures={len(failed)}")

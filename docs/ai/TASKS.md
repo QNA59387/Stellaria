@@ -13,6 +13,7 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - Feature verification status is separate; completing a task does not close a phase or satisfy its human gates.
 - Announce task, implementing model/effort and verifying model/effort before each bundle.
 - User decision 2026-10-12: when Codex finishes a task, Claude detects it from CURRENT_TASK.json / TASKS.md / HANDOFF_LOG.md, checks the result itself, and continues with its next assigned task without waiting for the user to say so. Codex must therefore record completion in those files before stopping.
+- User decision 2026-10-12: every task assigned to a "fresh OPUS review context" is run as a subagent (model Opus) spawned by the implementing Claude session right after it commits; the implementer waits for the review result before starting the next implementation task (same checkout, and the next task depends on the result). Astra High gates stay with Codex.
 - User request 2026-10-12: at the end of every task report, in Korean, the next task, which agent/model runs it, what the user has to do, and overall progress (queue tasks done / total, as a percentage).
 - Every task report must also state what was changed, exactly which acceptance criteria and phase scope are complete, what remains incomplete or unverified, changed files, and test/MCP/human evidence. Do not use a vague "completed" label.
 - Before starting, inspect the latest `HANDOFF_LOG.md` entry and the previous agent's actual diff and evidence. If the active model does not match the task assignment, stop before implementation and tell the user which model to select.
@@ -40,11 +41,13 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P0-06 — Detailed joint master plan: done after document consistency checks; Codex planning task, no gameplay verification.
 - P1-01 — Source identity and baseline evidence: done 2026-10-12, Claude Opus 5.5; snapshot matches manifest by SHA-256, prior logs reused. HV-01 still pending.
 - P0-07 — Safe Python comparison execution: done 2026-10-12, Codex Sol Medium; all four comparisons use the quiet runner, 126/0 passed, historical fixed logs preserved.
+- P4-01 — Tier-7 boss chests and four special cards: done 2026-10-12, Claude Opus 5.5 (commit 7e36715); accepted by P4-02. Logic only; HV-04 and the P3-03 combat gate still apply.
+- P4-02 — Reward task-level review: done 2026-10-12, fresh Claude Opus 5.5 review context; accepted with one localized fix (`run.gd` `_confirm_chest_card`); 28 suites 1462/0, 5 differentials 181/0.
 
 ## NOW
 
-P4-01 is implemented and awaiting verification (CURRENT_TASK.json: awaiting_verification).
-Next execution: P4-02 (fresh OPUS review context plus SOL-M regression support). Open a new Claude Code session for it so the review does not share the implementer's context.
+P4-01 and P4-02 are done (CURRENT_TASK.json: idle). P4-02 accepted the boss rewards with one localized fix; its changes are uncommitted until the parent Claude session commits them.
+Next execution: P4-03 (boss codex and music selection) and P2-01 (death sequence parity), both OPUS. P2-01 note from P4-02: the source opens a chest touched while the ship is dying and then never finishes the run; do not port that.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not repeated.
 
@@ -60,14 +63,14 @@ P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not
 ### P4-01 — Tier-7 boss chests and four special cards
 
 - Model: OPUS; fresh OPUS reviews in P4-02; P3-03 is cross-model combat gate
-- Status: awaiting_verification since 2026-10-12; implementer evidence: 28 suites 1435/0, 5 differentials 177/0, compile 83/0
+- Status: done 2026-10-12; accepted by P4-02. Implementer evidence 28 suites 1435/0, 5 differentials 177/0, compile 83/0 was reproduced by the reviewer on the unmodified commit
 - Depends on: P1-01 (done), P0-07 (done)
 - Scope and acceptance: MASTER_PLAN.md task P4-01.
 
 ### P4-02 — Reward task-level review
 
 - Model: fresh OPUS review context + SOL-M regression support
-- Status: todo (ready: P4-01 is awaiting_verification)
+- Status: done 2026-10-12; accepted with fixes. Reviewer evidence after the fix and added tests: 28 suites 1462/0, 5 differentials 181/0, compile 83/0 (`validation/20261012-p4-02-regression-summary.log`). SOL-M regression support was not used; the reviewer ran the regression itself
 - Depends on: P4-01
 - Scope and acceptance: MASTER_PLAN.md task P4-02.
 

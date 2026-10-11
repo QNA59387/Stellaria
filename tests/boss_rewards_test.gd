@@ -278,6 +278,61 @@ func verify() -> void:
 	check(not Rules.available(s.pool,s.owned,99).any(func(card: Dictionary) -> bool: return int(card.tier) >= 7),"special cards never enter the ordinary pool")
 	check(s.special_pool.size() == 4 and s.pool.size() == 126,"catalog split: 126 ordinary and 4 special cards")
 
+	# --- P4-02 review additions (state level).
+	# Ordinary chest and level-up in the same tick: chest first, level-up after the confirm.
+	s = fresh(0); s.level = 12
+	s.chests.append({"pos":s.player,"tier":2,"source":"treasure"})
+	s.xp = s.next_xp
+	level_before = s.level
+	tick(s)
+	check(s.chest_choices and not s.special_draw and s.level == level_before and int(s.cards[0].tier) == 2,"ordinary chest opens first when a level-up falls in the same tick")
+	s.select_chest_card(0); s.chest_reveal_timer = Progression.CHEST_CONFIRM_TIME
+	var chest_card := String(s.cards[0].id)
+	check(s.confirm_chest_card() and int(s.owned.get(chest_card,0)) == 1 and s.level == level_before+1 and not s.chest_choices and s.cards.size() == 3,"queued level-up draw follows the chest confirm")
+	# Rerolling a chest card that is already selected (the source allows it).
+	s = fresh(0); s.level = 12; s.card_rerolls = 2
+	s.chests.append({"pos":s.player,"tier":3,"source":"treasure"})
+	tick(s)
+	s.select_chest_card(1); s.chest_reveal_timer = 0.9
+	var selected_before := String(s.cards[1].id)
+	check(s.reroll_card(1) and String(s.cards[1].id) != selected_before and int(s.cards[1].tier) == 3 and s.chest_selected == 1 and s.chest_reveal_timer == 0.9 and s.card_rerolls == 1,"selected chest card rerolls in tier without restarting the reveal")
+	check(not s.confirm_chest_card(),"a reroll does not shorten the 1.55 s confirm wait")
+	s.chest_reveal_timer = Progression.CHEST_CONFIRM_TIME
+	selected_before = String(s.cards[1].id)
+	check(s.confirm_chest_card() and int(s.owned.get(selected_before,0)) == 1 and s.owned.size() == 1,"only the rerolled selection is granted")
+	# A kept wish token is spent by the first later level-up that has an eligible card.
+	s = fresh(0); s.level = 9; s.stats.special_wish = 1; s.wish_tokens = 1
+	var legendary: Array[Dictionary] = []
+	for card: Dictionary in s.pool:
+		if int(card.tier) == 4:
+			legendary.append(card)
+			s.owned[card.id] = int(card.cap)
+	s.xp = s.next_xp; s._check_level()
+	var has_legendary := false
+	for card: Dictionary in s.cards: has_legendary = has_legendary or int(card.tier) == 4
+	check(s.wish_tokens == 1 and s.cards.size() == 3 and not has_legendary,"stage-1 wish keeps its token when no legendary card is left")
+	s._close_draw(); s.owned.erase(legendary[0].id)
+	s.xp = s.next_xp; s._check_level()
+	check(s.wish_tokens == 0 and s.cards.size() == 1 and String(s.cards[0].id) == String(legendary[0].id),"kept token is spent on the next draw with an eligible card, even a single one")
+	# Run ends during an ordinary chest reveal: nothing is granted afterwards.
+	s = fresh(0); s.level = 12
+	s.chests.append({"pos":s.player,"tier":2,"source":"treasure"})
+	tick(s); s.select_chest_card(0)
+	s.finish()
+	s.chest_reveal_timer = Progression.CHEST_CONFIRM_TIME
+	check(s.over and s.cards.is_empty() and not s.chest_choices and s.chest_selected == -1 and not s.confirm_chest_card() and s.owned.is_empty(),"give-up during a chest reveal grants no card")
+	# Fewer than three special cards left: the chest still gives exactly three picks.
+	s = fresh(); s.owned["special_reroll"] = 3; s.owned["special_score"] = 3
+	s.chests.append({"pos":s.player,"tier":7,"source":"treasure"})
+	tick(s)
+	check(s.special_draw and s.cards.size() == 2 and not s.apply_special(2) and s.special_picks == 0,"two-card special draw has no third slot")
+	for pick in 3: s.apply_special(0)
+	check(not s.special_draw and s.cards.is_empty() and stages(s) == 9,"two-card special draw still grants three stages")
+	# A lethal hit ends the run; a guard is spent but cannot keep the combo.
+	s = fresh(); s.hp = 3; s.max_hp = 100; s.shield = 0; s.stats.shield = 0; s.combo = 9; s.combo_guards = 2
+	s.hurt(50)
+	check(s.over and s.combo == 0 and s.combo_guards == 1,"lethal hit without revive clears the combo and spends one guard")
+
 	# --- Run scene: modal, input lock, right-click reroll, HUD.
 	var run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); await process_frame
@@ -312,6 +367,54 @@ func verify() -> void:
 	first_id = String(run.state.cards[0].id)
 	run._card_gui_input(click,0)
 	check(String(run.state.cards[0].id) == first_id,"right-click without a charge does nothing")
+	# --- P4-02 review additions (run scene).
+	run._select_card(0)
+	check(run.state.cards.is_empty() and not run.overlay.visible,"level-up choice closes the modal")
+	# A level-up queued behind an ordinary chest must stay on screen after the confirm.
+	run.state.level = 12
+	run.state.chests.append({"pos":run.state.player,"tier":2,"source":"treasure"})
+	run.state.xp = run.state.next_xp
+	tick(run.state)
+	check(run.state.chest_choices and not run.state.special_draw and run.overlay.visible,"ordinary chest modal opens with a level-up queued")
+	run._select_card(0)
+	run.state.chest_reveal_timer = Progression.CHEST_CONFIRM_TIME
+	var level_then: int = run.state.level
+	run._confirm_chest_card()
+	check(run.state.level == level_then+1 and run.state.cards.size() == 3 and not run.state.chest_choices,"confirm draws the queued level-up")
+	check(run.overlay.visible and run.modal_kind == "cards","queued level-up modal stays visible after the chest confirm")
+	run._select_card(0)
+	check(run.state.cards.is_empty() and not run.overlay.visible,"queued level-up choice closes the modal")
+	# Two-card special draw driven by the 1/2/3 keys; the lock restarts only when the cards change.
+	for id: String in SPECIAL_IDS: run.state.owned.erase(id)
+	run.state.owned["special_reroll"] = 3; run.state.owned["special_score"] = 3; run.state.owned["special_wish"] = 2
+	run.state.combo_guards = 0; run.state.wish_tokens = 0
+	run.state.chests.append({"pos":run.state.player,"tier":7,"source":"treasure"})
+	tick(run.state); run._update_hud()
+	check(run.state.special_draw and run.special_buttons.size() == 2 and run.special_card_age == 0.0,"two-card special modal starts a fresh reveal")
+	run._show_pause()
+	check(not run.state.paused and run.modal_kind == "cards","pause (and its give-up button) is unavailable during a special draw")
+	var keys: Array[InputEventKey] = []
+	for code: int in [KEY_1,KEY_2,KEY_3]:
+		var press := InputEventKey.new()
+		press.physical_keycode = code as Key; press.pressed = true
+		keys.append(press)
+	var wish_slot := 0 if String(run.state.cards[0].id) == "special_wish" else 1
+	run.special_card_age = 1.56; run._unhandled_input(keys[wish_slot])
+	check(run.state.special_picks == 0,"number keys respect the two-card lock of 0.35 + 0.22 + 1.0 s")
+	run.special_card_age = 1.58; run._unhandled_input(keys[2])
+	check(run.state.special_picks == 0,"key 3 does nothing when only two cards are offered")
+	run._unhandled_input(keys[wish_slot])
+	check(run.state.special_picks == 1 and int(run.state.owned["special_wish"]) == 3 and run.state.wish_tokens == 1,"number key picks the special card after the reveal")
+	check(String(run.state.cards[0].id) == "special_combo" and String(run.state.cards[1].id) == "special_combo","capped card is replaced by the only card left (source replacements[0] fallback)")
+	check(run.special_card_age == 0.0,"replacing a capped card restarts the reveal lock")
+	run._unhandled_input(keys[0])
+	check(run.state.special_picks == 1,"input is refused again while the replacement is revealed")
+	run.special_card_age = 10; run._unhandled_input(keys[0])
+	check(run.state.special_picks == 2 and run.special_card_age == 10.0 and run.overlay.visible,"a pick that changes no card keeps the reveal age")
+	run._unhandled_input(keys[1])
+	check(run.state.special_picks == 3 and run.state.combo_guards == 2 and not run.state.special_draw and not run.overlay.visible,"duplicate slot is pickable and the third pick closes the modal")
+	run._unhandled_input(keys[0])
+	check(run.state.combo_guards == 2 and run.state.cards.is_empty(),"number keys do nothing once the draw is closed")
 	run.queue_free(); await process_frame
 	print("BOSS_REWARDS checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

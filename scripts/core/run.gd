@@ -332,7 +332,9 @@ func _select_card(index: int) -> void:
 		modal_kind = ""
 
 func _confirm_chest_card() -> void:
-	if state.confirm_chest_card():
+	# A level-up queued behind the chest is drawn inside confirm_chest_card() and
+	# has already rebuilt the modal; hide it only when no draw is waiting.
+	if state.confirm_chest_card() and state.cards.is_empty():
 		overlay.hide()
 		modal_kind = ""
 
