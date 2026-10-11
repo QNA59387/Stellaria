@@ -1,0 +1,9 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+DEBUG [false, 1, 1, 1, 0, 1.0, -9.0, 1, 0.0, 0, 0]
+ERROR: same-tick deaths record the reward but never open it
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:183)
+BOSS_REWARDS checks=86 failures=1

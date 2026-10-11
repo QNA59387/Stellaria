@@ -46,8 +46,10 @@ Note (2026-10-11 23:43): the full regression re-ran every suite on current code,
 | Probability screen (P) | `panels.py` `draw_card_probability` | `run.gd` `_show_probability` | IMPLEMENTED_NOT_VERIFIED | Historical capture only | No |
 | Codex (H): meteors by direct kill, 126-card catalog | `panels.py`, `main.py` | `run.gd` `_show_codex`, `_show_card_catalog` | PARTIAL | Discovery logic tested in suites; UI not original | No |
 | Card inventory, cooldown, buff, tooltip panels | `panels.py` `inventory`, `cooldowns`, `buff_status`, `tooltip` | — | NOT_IMPLEMENTED | — | — |
-| Right-click card reroll | `engine.py` `reroll_card` | `app.gd` action only | NOT_IMPLEMENTED | Action registered, unhandled | — |
-| Special cards (4, tier 7) | `upgrades.py` `SPECIAL_UPGRADES`, `special_choices`; `engine.py` `apply_special` | data only in `data/source_catalog.json` | NOT_IMPLEMENTED | Excluded by `card_rules.gd` (`tier < 7`); no code reads them | — |
+| Right-click card reroll | `engine.py` `reroll_card`, `main.py` `on_mouse_press` | `run_state.gd` `reroll_card`, `run.gd` `_card_gui_input` | IMPLEMENTED_NOT_VERIFIED | P4-01: `boss_rewards_test` 86/0, `compare_arcade_boss_rewards.py` 51/0 (2026-10-12); P4-02 review pending; never clicked on screen | No |
+| Special cards (4, tier 7): reroll, score ×1.5, wish, combo guard | `upgrades.py` `SPECIAL_UPGRADES`, `special_choices`, `special_stage_text`; `engine.py` `apply_special`, `hurt`, level-up wish | `card_rules.gd` `special_choices`/`special_stage_text`, `run_state.gd` `apply_special`/`_apply_wish`/`hurt` | IMPLEMENTED_NOT_VERIFIED | P4-01: same evidence as above; P4-02 review pending | No |
+| Treasure chest 1% special roll (`SPECIAL_CHEST_CHANCE`) | `engine.py` `chest_tier_roll` | `run_state.gd` `roll_chest_tier` | IMPLEMENTED_NOT_VERIFIED | P4-01: statistical check in `boss_rewards_test` (40000 rolls); included by Claude's recommendation | No |
+| Level-up and chest pickup in the same tick | `engine.py` `Game.tick` (level-up overwrites the special cards) | `run_state.gd` (special draw first, level-up queued) | DIFFERS_FROM_ORIGINAL | Deliberate: the source loses the chest picks; covered by `boss_rewards_test` | No |
 
 ## C. Enemies (IDs per `config.py` `METEORS`)
 
@@ -68,8 +70,8 @@ Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85
 | 10 | 증폭 Amplifier | `special_enemies.gd` `step_support` | IMPLEMENTED_NOT_VERIFIED | same | No |
 | 11 | 가속 Echo/accelerator | `step_echo` | IMPLEMENTED_NOT_VERIFIED | `echo_enemy_test` 2026-10-08 | No |
 | 12 | 폭발 Explosive | `step_explosive` | IMPLEMENTED_NOT_VERIFIED | `explosive_enemy_test` 2026-10-08 | No |
-| 13 | 성간 파쇄자 Mid boss | `boss_flow.gd`, `boss_special.gd` | PARTIAL | Rewards, codex text and music missing; details in section D | No |
-| 14 | 종말의 관측자 Final boss | same | PARTIAL | Rewards, codex text and music missing; details in section D | No |
+| 13 | 성간 파쇄자 Mid boss | `boss_flow.gd`, `boss_special.gd` | PARTIAL | Codex text and music missing; rewards implemented, not yet reviewed; details in section D | No |
+| 14 | 종말의 관측자 Final boss | same | PARTIAL | Codex text and music missing; rewards implemented, not yet reviewed; details in section D | No |
 | 15 | 중력 렌즈 Gravity lens | `special_enemies.gd` | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08 | No |
 | 16 | 공허 지뢰 Void mine | `step_mine_layer`, `step_mines` | IMPLEMENTED_NOT_VERIFIED | `void_mine_enemy_test` 2026-10-08 | No |
 | 17 | 프리즘 Prism | `step_prism_enemy`, `intercept_prism` | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08 | No |
@@ -95,7 +97,7 @@ Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85
 | Advanced mechanics (cores, summons/tethers, warp, homing, ray layouts, rotating lasers, compression) | `encounters.py` `boss_special`, `BossCore`, `install_rotating_lasers` | `boss_special.gd` | VERIFIED | `boss_special_test` 98/0 (13:44); Python differential reported in legacy doc | No |
 | Simultaneous boss/player death settlement | `engine.py` `finish` | `run_state.gd` | VERIFIED | `boss_integration_test` (13:44) | No |
 | Kill reward XP/score/codex | `engine.py` | `boss_flow.defeated` | VERIFIED | Logic only. `boss_integration_test` (13:44) | No |
-| Guaranteed tier-7 special chest | `engine.py` `drop_chest(…,'boss')` | `boss_flow.gd` `pending_special_rewards` | PARTIAL | Recorded only; cannot be opened; lost at run end | No |
+| Guaranteed tier-7 special chest (drop, contact open, three picks) | `engine.py` `drop_chest`, `open_chest`, `choose_chest_card` | `boss_flow.gd` `defeated`, `run_state.gd` `_open_special_chest`, `run.gd` `_show_special_cards` | IMPLEMENTED_NOT_VERIFIED | P4-01: `boss_rewards_test` 86/0, `compare_arcade_boss_rewards.py` 51/0 (2026-10-12); P4-02 review pending; chest art falls back to a tinted sprite until `chest_special.png` is imported | No |
 | Boss codex descriptions | `panels.py`, `main.py` | — | NOT_IMPLEMENTED | Direct-kill discovery only | — |
 | Boss music (`music-boss1/2`) | `main.py` `set_music` | — | NOT_IMPLEMENTED | No music code in Godot | — |
 

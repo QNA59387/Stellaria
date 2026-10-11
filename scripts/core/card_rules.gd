@@ -2,6 +2,12 @@ extends RefCounted
 ## Port of reference/arcade/upgrades.py. Counts decide availability, not rarity weight.
 const WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const DIVINE_LEVEL := 8
+const SPECIAL_STAGES := {
+	"special_reroll": ["선택 재추첨 1회", "선택 재추첨 2회", "선택 재추첨 3회"],
+	"special_score": ["현재 점수 ×1.5", "현재 점수 ×2.25", "현재 점수 ×3.38"],
+	"special_wish": ["다음 뽑기 전설 선택", "다음 뽑기 신화 선택", "다음 뽑기 신성 선택"],
+	"special_combo": ["콤보 보호 1회", "콤보 보호 2회", "콤보 보호 3회"],
+}
 
 static func available(pool: Array[Dictionary], owned: Dictionary, level: int, min_tier: int = 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -10,6 +16,30 @@ static func available(pool: Array[Dictionary], owned: Dictionary, level: int, mi
 		if tier >= min_tier and tier < 7 and (tier != 6 or level >= DIVINE_LEVEL) and int(owned.get(card.id, 0)) < int(card.cap):
 			result.append(card)
 	return result
+
+static func sample(pool: Array[Dictionary], count: int, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	# Python rng.sample(pool, min(count, len(pool))): distinct cards in random order.
+	var choices := pool.duplicate()
+	var result: Array[Dictionary] = []
+	while result.size() < count and not choices.is_empty():
+		result.append(choices.pop_at(rng.randi_range(0, choices.size() - 1)))
+	return result
+
+static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
+	# upgrades.py special_choices: tier-7 cards below their stage cap, at most three.
+	var open: Array[Dictionary] = []
+	for card: Dictionary in special_pool:
+		if int(owned.get(card.id, 0)) < int(card.cap): open.append(card)
+	return sample(open, 3, rng)
+
+static func special_stage_text(card: Dictionary, stage: int) -> String:
+	# upgrades.py special_stage_text.
+	var cap := int(card.cap)
+	stage = clampi(stage, 0, cap)
+	var values: Array = SPECIAL_STAGES.get(String(card.effect), ["1단계", "2단계", "3단계"])
+	var current: String = "미보유" if stage == 0 else values[stage - 1]
+	var next_value: String = "최대 단계" if stage >= cap else values[stage]
+	return "%d단계: %s  →  %d단계: %s" % [stage, current, mini(cap, stage + 1), next_value]
 
 static func counts_for(pool: Array[Dictionary]) -> Array[int]:
 	var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]

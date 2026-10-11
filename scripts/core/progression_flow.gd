@@ -1,6 +1,6 @@
 extends RefCounted
 ## Minimal port of Arcade gem merging and normal chest reveal states.
-## Presentation polish and special-tier chests intentionally remain follow-up work.
+## Special (tier 7) chests skip this reveal/confirm flow; see RunState.apply_special.
 const MERGE_INTERVAL := 1.0
 const MERGE_DURATION := 1.4
 const CELL_SIZE := 130.0
@@ -43,8 +43,8 @@ static func tick_merges(s: RefCounted, dt: float) -> void:
 	for gem: Dictionary in reserved: s.gems.erase(gem)
 
 static func tick_chest_reveal(s: RefCounted, dt: float) -> void:
-	if s.chest_choices and s.chest_selected >= 0:
+	if s.chest_choices and not s.special_draw and s.chest_selected >= 0:
 		s.chest_reveal_timer = minf(3.0, s.chest_reveal_timer + dt)
 
 static func chest_ready(s: RefCounted) -> bool:
-	return s.chest_choices and s.chest_selected >= 0 and s.chest_reveal_timer >= CHEST_CONFIRM_TIME
+	return s.chest_choices and not s.special_draw and s.chest_selected >= 0 and s.chest_reveal_timer >= CHEST_CONFIRM_TIME

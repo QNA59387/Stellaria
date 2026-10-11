@@ -130,3 +130,30 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - User action: Switch to Claude Opus 5.5 before starting P4-01.
 - Queue progress: 7 of 30 planned tasks done (23.3%).
 - Git state: Changes remain uncommitted; Codex did not commit or push.
+
+## 2026-10-12 KST — P4-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Make boss rewards real: tier-7 chests that can be opened and the four special cards, per `engine.py` and `upgrades.py`.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; the effort level is not exposed to the session and is not asserted.
+- Previous work inspected: Codex Sol's P0-07 diff and log were reviewed and the three changed differentials re-run (54/0, 12/0, 35/0) before starting; committed as `725036d`.
+- Source functions ported: `chest_tier_roll`, `drop_chest`, `open_chest`, `choose_chest_card`, `apply_special`, `reroll_card`, `hurt` (combo guard), the level-up wish block of `Game.tick`; `special_choices`, `special_stage_text`; `main.py` `card_reveal_age`/`cards_ready`/`card_action` and the right-click handler.
+- Completed:
+  - Boss kills drop a tier-7 chest at the boss position; the existing `pending_special_rewards` record gains `claimed`, set when the chest opens.
+  - Special draw: up to three distinct tier-7 cards, three immediate picks per chest, capped cards replaced, no 1.55 s confirm flow; the chest stays on the ground when every special card is capped.
+  - `special_score` multiplies the current score by 1.5 with Python half-even rounding; `special_combo` guards one HP hit with a live combo; `special_reroll` grants a right-click reroll (never in a special draw, same tier in a chest, no charge spent on an invalid index or empty pool); `special_wish` replaces the next level-up draw with up to three cards of the highest available tier in 4..min(6, 3 + stage) and keeps the token when nothing qualifies.
+  - Treasure chests roll the source 1% special chance first.
+  - UI: special-chest modal with stage texts, pick counter and reveal lock; reroll hint and right-click; HUD lines for unclaimed chests, rerolls, wishes and combo guards; codex card count no longer counts special cards.
+- Files changed: `scripts/core/run_state.gd`, `card_rules.gd`, `progression_flow.gd`, `run.gd`, `scripts/combat/boss_flow.gd`, `world.gd`; new `tests/boss_rewards_test.gd`, `tests/boss_rewards_snapshot.gd`, `tests/compare_arcade_boss_rewards.py`, `assets/ui/chests/chest_special.png` (copy of the source file); docs `PROJECT_STATE.md`, `TASKS.md`, `SOURCE_PARITY_MATRIX.md`, `ARCHITECTURE.md`, `HANDOFF_LOG.md`, `CURRENT_TASK.json`. No existing test was edited. No addon, reference or `project.godot` change.
+- Commands/MCP: `tests/Run-QuietTest.ps1` for all 28 suites; `python -I -B tests/compare_arcade_<name>.py` for 5 scripts; Funplay `get_script_errors` (83 checked, 0 errors), `get_console_logs` severity error (0 lines), `get_play_state` (not playing).
+- Results: new suite `boss_rewards_test.gd` 86/0; new differential 51/0; full regression 1435 checks / 0 failures / 0 script errors; all differentials 177/0. Logs: `validation/20261012-p4-01-regression-summary.log`, `validation/20261012-p4-01-compare-*.log`.
+- Decisions and deliberate differences:
+  - 1% treasure special roll included on Claude's recommendation; the user was asked three times and did not object. It shifts the RNG stream, so the 300 s bot run now reports 680 kills / Lv.27 instead of 522 / Lv.23 (assertions unchanged).
+  - Same-tick level-up plus chest: the source lets the level-up draw overwrite the special cards while `special_draw` stays true (the chest picks are lost and the level-up cards are then routed through `apply_special`). Godot finishes the special draw first and then shows the queued level-up. Recorded as `DIFFERS_FROM_ORIGINAL`; the differential clears the boss gem before the pickup tick so both sides take the ordinary path.
+  - `pending_special_rewards` keeps its name and its entries for the whole run so existing boss suites stay valid; "pending" now means `claimed == false`.
+  - Not ported here: `high_cards` and other result statistics (P5-01), special-chest reveal animation and sounds (P6), `chest_tier_probabilities` display (P6-01 probability screen).
+- Evidence scope: compile and automated logic only. Nothing was run on screen.
+- Unresolved / to check in P4-02: no defect known. Reviewer should look at the reveal lock restarting when a capped card is replaced, rerolling an already selected chest card (source allows it), and whether the tinted fallback chest is acceptable until the editor imports `chest_special.png`.
+- Human items: HV-04 (boss rewards on screen) pending; visible chest interaction has never been observed.
+- Next task/model: P4-02 — fresh Claude Opus 5.5 review context, with Codex Sol Medium running the documented regression. Then P4-03 and P2-01 (Opus).
+- Queue progress: 7 of 30 planned tasks done (23.3%); P4-01 is implemented and will count as done once P4-02 accepts it.
+- Git state: committed on `main` right after this entry.

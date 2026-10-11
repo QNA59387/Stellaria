@@ -43,8 +43,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-No gameplay task claimed. P0-07 tooling is complete; CURRENT_TASK.json is released after handoff.
-Next execution and first large gameplay bundle: P4-01 (OPUS), followed by P4-02 (fresh OPUS task-level review plus SOL-M regression support).
+P4-01 is implemented and awaiting verification (CURRENT_TASK.json: awaiting_verification).
+Next execution: P4-02 (fresh OPUS review context plus SOL-M regression support). Open a new Claude Code session for it so the review does not share the implementer's context.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not repeated.
 
@@ -60,14 +60,14 @@ P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not
 ### P4-01 — Tier-7 boss chests and four special cards
 
 - Model: OPUS; fresh OPUS reviews in P4-02; P3-03 is cross-model combat gate
-- Status: todo
+- Status: awaiting_verification since 2026-10-12; implementer evidence: 28 suites 1435/0, 5 differentials 177/0, compile 83/0
 - Depends on: P1-01 (done), P0-07 (done)
 - Scope and acceptance: MASTER_PLAN.md task P4-01.
 
 ### P4-02 — Reward task-level review
 
 - Model: fresh OPUS review context + SOL-M regression support
-- Status: todo
+- Status: todo (ready: P4-01 is awaiting_verification)
 - Depends on: P4-01
 - Scope and acceptance: MASTER_PLAN.md task P4-02.
 

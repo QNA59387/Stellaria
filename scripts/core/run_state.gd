@@ -18,6 +18,8 @@ const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 const BOUNDS := Rect2(18, 95, 1244, 601)
+const SPECIAL_CHEST_CHANCE := 0.01
+const SPECIAL_PICKS := 3
 var rng := RandomNumberGenerator.new()
 var player := Vector2(640, 380)
 var velocity := Vector2.ZERO
@@ -41,6 +43,12 @@ var chest_selected := -1
 var chest_reveal_timer := 0.0
 var chests: Array[Dictionary] = []
 var pool: Array[Dictionary] = []
+var special_pool: Array[Dictionary] = []
+var special_draw := false
+var special_picks := 0
+var card_rerolls := 0
+var wish_tokens := 0
+var combo_guards := 0
 var owned: Dictionary = {}
 var discovered: Dictionary = {}
 var elapsed := 0.0
@@ -106,6 +114,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 	meteors = catalog.meteors
 	for card: Dictionary in catalog.upgrades:
 		if int(card.tier) <= 6: pool.append(card)
+		else: special_pool.append(card)
 
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
@@ -296,7 +305,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
 			hp = minf(max_hp, hp + 2 * stat("leech"))
 			if enemy.kind == 24:
-				chests.append({"pos": enemy.pos, "tier": roll_chest_tier()})
+				chests.append({"pos": enemy.pos, "tier": roll_chest_tier(), "source": "treasure"})
 				hp = minf(max_hp, hp + 15)
 			else:
 				_drop_gem(enemy)
@@ -325,6 +334,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			event.emit("xp")
 	for chest: Dictionary in chests.duplicate():
 		if player.distance_to(chest.pos) < 32.5 and open_chest(int(chest.tier)):
+			if chest.has("reward"): chest.reward.claimed = true
 			chests.erase(chest)
 			break
 	_check_level()
@@ -437,7 +447,12 @@ func hurt(amount: float) -> void:
 		return
 	hp = maxf(0, hp - amount)
 	invincible = 1.0
-	combo = 0
+	# Source hurt(): only an HP hit with a live combo spends a guard; shield and
+	# phase blocks return above and never reach this point.
+	if combo > 0 and combo_guards > 0:
+		combo_guards -= 1
+		feedback.emit("combo_safe", player)
+	else: combo = 0
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
@@ -446,7 +461,9 @@ func hurt(amount: float) -> void:
 			hp = max_hp
 			invincible = 3.0
 			feedback.emit("revive", player)
-		else: finish()
+		else:
+			combo = 0 # Source start_death() clears the combo even when a guard was spent.
+			finish()
 
 func attack_damage() -> float:
 	return 10.0 * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
@@ -483,6 +500,9 @@ func finish() -> void:
 		_record_defeat(enemy)
 		_drop_gem(enemy)
 	cards.clear()
+	chest_choices = false
+	special_draw = false
+	chest_selected = -1
 	score += int(elapsed) * 10
 	finished.emit()
 
@@ -493,11 +513,30 @@ func _check_level() -> void:
 	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
 	luck_roulette = level % 10 == 0
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
+	_apply_wish()
 	if not cards.is_empty(): cards_requested.emit()
+
+func _apply_wish() -> void:
+	# Source Game.tick level-up: a wish replaces the normal draw with up to three
+	# cards of the highest available tier in 4..min(6, 3 + stage). The token is
+	# kept when nothing qualifies.
+	if wish_tokens <= 0: return
+	var ceiling := mini(6, 3 + int(stat("special_wish")))
+	var top := -1
+	for card: Dictionary in available_cards():
+		var tier := int(card.tier)
+		if tier >= 4 and tier <= ceiling: top = maxi(top, tier)
+	if top < 0: return
+	var wished: Array[Dictionary] = []
+	for card: Dictionary in available_cards():
+		if int(card.tier) == top: wished.append(card)
+	cards = CardRules.sample(wished, 3, rng)
+	wish_tokens -= 1
 
 func choose_card(index: int) -> bool:
 	# Compatibility path for deterministic bots: first input selects, the same
 	# input confirms only after the reveal timer. The UI uses the explicit APIs.
+	if special_draw: return apply_special(index)
 	if chest_choices:
 		if chest_selected < 0: return select_chest_card(index)
 		if chest_selected == index: return confirm_chest_card()
@@ -544,12 +583,7 @@ func _apply_card(index: int) -> bool:
 		"judgment":
 			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 3000)
 			Effects.visual(self, "judgment", player, 500)
-	cards.clear()
-	chest_choices = false
-	chest_tier = -1
-	chest_selected = -1
-	chest_reveal_timer = 0.0
-	luck_roulette = false
+	_close_draw()
 	_check_level()
 	return true
 
@@ -573,7 +607,9 @@ func chest_weights() -> Array[float]:
 	return weights
 
 func roll_chest_tier() -> int:
-	# Special tier 7 belongs to phase five; these are the conditional normal-chest weights.
+	# Source chest_tier_roll('treasure'): a fixed 1% special roll comes first, then
+	# the conditional normal-chest weights. Boss chests are always tier 7 (BossFlow).
+	if rng.randf() < SPECIAL_CHEST_CHANCE: return 7
 	var weights := chest_weights()
 	var total := 0.0
 	for value: float in weights: total += value
@@ -584,12 +620,15 @@ func roll_chest_tier() -> int:
 	return 0
 
 func open_chest(tier: int) -> bool:
+	if over: return false
+	if tier == 7: return _open_special_chest()
 	var available: Array[Dictionary] = []
 	for card: Dictionary in available_cards():
 		if int(card.tier) == tier: available.append(card)
 	if available.is_empty(): return false
 	cards = draw_cards(available, 3, tier)
 	chest_choices = true
+	special_draw = false
 	chest_tier = tier
 	chest_selected = -1
 	chest_reveal_timer = 0.0
@@ -597,7 +636,90 @@ func open_chest(tier: int) -> bool:
 	cards_requested.emit()
 	return true
 
+func _open_special_chest() -> bool:
+	# Source open_chest(7): the chest stays on the ground while every special card is capped.
+	var picks := CardRules.special_choices(special_pool, owned, rng)
+	if picks.is_empty(): return false
+	cards = picks
+	chest_choices = true
+	special_draw = true
+	special_picks = 0
+	chest_tier = 7
+	chest_selected = -1
+	chest_reveal_timer = 2.0
+	luck_roulette = false
+	chests_opened += 1
+	event.emit("divine")
+	cards_requested.emit()
+	return true
+
+func apply_special(index: int) -> bool:
+	# Source choose_chest_card/apply_special: each pick applies at once, three picks
+	# per chest, no reveal/confirm step.
+	if over or not special_draw or index < 0 or index >= cards.size(): return false
+	var card: Dictionary = cards[index]
+	var stage := int(owned.get(card.id, 0))
+	if stage >= int(card.cap): return false
+	owned[card.id] = stage + 1
+	stats[card.effect] = stat(card.effect) + float(card.value)
+	match String(card.effect):
+		"special_score": score = round_half_even(score * 3, 2)
+		"special_combo": combo_guards += 1
+		"special_reroll": card_rerolls += 1
+		"special_wish": wish_tokens += 1
+	special_picks += 1
+	event.emit("divine")
+	var replacements := CardRules.special_choices(special_pool, owned, rng)
+	if special_picks >= SPECIAL_PICKS or replacements.is_empty():
+		# The second condition cannot occur through chests (stages are spent three at
+		# a time) but keeps a hand-built state from locking the modal.
+		_close_draw()
+		_check_level()
+		return true
+	for i in cards.size():
+		if int(owned.get(cards[i].id, 0)) < int(cards[i].cap): continue
+		var replacement: Dictionary = replacements[0]
+		for candidate: Dictionary in replacements:
+			if not cards.has(candidate):
+				replacement = candidate
+				break
+		cards[i] = replacement
+	return true
+
+func reroll_card(index: int) -> bool:
+	# Source reroll_card: never inside a special draw; a chest reroll keeps the tier;
+	# an invalid index or an empty replacement pool costs nothing.
+	if over or card_rerolls <= 0 or special_draw or index < 0 or index >= cards.size(): return false
+	var old: Dictionary = cards[index]
+	var candidates: Array[Dictionary] = []
+	for card: Dictionary in available_cards():
+		if cards.has(card) or (chest_choices and int(card.tier) != int(old.tier)): continue
+		candidates.append(card)
+	if candidates.is_empty(): return false
+	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
+	card_rerolls -= 1
+	event.emit("upgrade")
+	return true
+
+func _close_draw() -> void:
+	cards.clear()
+	chest_choices = false
+	special_draw = false
+	chest_tier = -1
+	chest_selected = -1
+	chest_reveal_timer = 0.0
+	luck_roulette = false
+
+static func round_half_even(numerator: int, denominator: int) -> int:
+	# Python round() on an exact .5 goes to the even neighbour; special_score uses
+	# int(round(score * 1.5)).
+	var quotient := numerator / denominator
+	var remainder := numerator % denominator
+	if remainder * 2 > denominator or (remainder * 2 == denominator and quotient % 2 == 1): quotient += 1
+	return quotient
+
 func select_chest_card(index: int) -> bool:
+	if special_draw: return apply_special(index)
 	if not chest_choices or chest_selected >= 0 or index < 0 or index >= cards.size(): return false
 	chest_selected = index
 	chest_reveal_timer = 0.0

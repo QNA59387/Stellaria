@@ -28,16 +28,16 @@ Each new run instantiates a fresh `run.tscn`; discarding the scene discards all 
 
 | File | Size | Role |
 |---|---|---|
-| `scripts/core/app.gd` | 2 KB | Input actions (move, confirm, cards 1–3, P, H, M, F11, F3, Q, R, TAB, mouse move/reroll), fullscreen toggle, catalog load. `mute_audio` (M), `performance` (F3), `give_up` (Q), `leaderboard` (R), `switch_report` (TAB) and `reroll_card` (right-click) are registered but not handled by any script yet (give-up exists as a pause-menu button). |
+| `scripts/core/app.gd` | 2 KB | Input actions (move, confirm, cards 1–3, P, H, M, F11, F3, Q, R, TAB, mouse move/reroll), fullscreen toggle, catalog load. `mute_audio` (M), `performance` (F3), `give_up` (Q), `leaderboard` (R), `switch_report` (TAB) and are registered but not handled by any script yet; `reroll_card` (right-click) is handled by `run.gd` since P4-01 (give-up exists as a pause-menu button). |
 | `scripts/ui/main_menu.gd` | 2 KB | Menu shell built in code: logo, start, quit. |
 | `scripts/core/run.gd` | 16 KB | Scene controller: calls `state.advance_frame()` from `_physics_process`, builds HUD (HP/shield/XP bars, boss bar, effect status), modals (cards, chest reveal/confirm, pause, probability P, codex H, card catalog, result), input routing, SFX. |
 | `scripts/core/run_state.gd` | 25 KB | The simulation. Player, enemies, bullets, gems, chests, buffs, hazards as `Dictionary` entries in arrays. `advance_frame` (real-time, ≤0.25 s catch-up, ≤1/60 s steps, boss intro pause) wraps `tick` (pure deterministic step used by tests). Spawning, damage, contacts, level-up, card draw/apply, chest roll/open/confirm, finish. Signals: `cards_requested`, `finished`, `feedback`, `event`, `effect`. |
-| `scripts/core/card_rules.gd` | 3 KB | Card availability (tier < 7, divine at Lv.8, caps), tier weights with luck, draws. |
+| `scripts/core/card_rules.gd` | 4 KB | Card availability (tier < 7, divine at Lv.8, caps), tier weights with luck, draws; tier-7 `special_choices`, `sample`, `special_stage_text`. |
 | `scripts/core/progression_flow.gd` | 2 KB | XP gem merging and normal chest reveal timing. |
 | `scripts/combat/card_effects.gd` | 14 KB | Effects of the 126 non-special cards (shots, burn, freeze, drones, orbit, sun/storm/meteor, nova/singularity, gravity, supply buffs, etc.), kill/collect hooks. |
 | `scripts/combat/enemy_combat.gd` | 3 KB | Spawn kind roll/weights by elapsed time (normal, shooters 6/7/8, plus 22 and 9 schedules); shooter firing (`fire`, `shot`). |
 | `scripts/combat/special_enemies.gd` | 29 KB | Special meteor behaviors (dash 4/5, laser 9, support 10, echo 11, explosive 12, lens 15, void mine 16, prism 17, pulse core 18, temporal 19, comet 20, hatching 21, sniper 22, orbit 23, shockwave 25, rush 26). |
-| `scripts/combat/boss_flow.gd` | 12 KB | Boss spawn timeline, normal-spawn lock, phases, basic attack patterns, defeat settlement, `pending_special_rewards` (tier 7, not yet claimable). |
+| `scripts/combat/boss_flow.gd` | 12 KB | Boss spawn timeline, normal-spawn lock, phases, basic attack patterns, defeat settlement; drops a tier-7 chest and records it in `pending_special_rewards` (`claimed` flips when opened). |
 | `scripts/combat/boss_special.gd` | 9 KB | Advanced boss mechanics: cores/immunity/overdrive, summons/tethers, warp, homing, ray layouts, rotating lasers, compression. |
 | `scripts/combat/world.gd` | 24 KB | `_draw()` of everything in RunState (procedural shapes, boss details, flashes, chest textures). |
 
@@ -55,6 +55,10 @@ Static modules (`boss_flow`, `boss_special`, `card_effects`, `special_enemies`, 
 `Run._physics_process` → `RunState.advance_frame` → `tick`:
 player movement/aim → auto-fire (`fire_bullet`) → enemy spawn (`enemy_combat.roll_kind`, boss lock) → enemy steps (`special_enemies.step`, `boss_flow.step` → `boss_special.special`) → bullets and swept collisions (prism/satellite interception first) → contacts → card effects tick → gems/merges/buffs → level check (`cards_requested`) → death (`finished`).
 `World._process`/`_draw` reads the same state; UI listens to signals.
+
+### Special rewards (P4-01)
+
+`RunState` keeps tier-7 cards in `special_pool`, separate from the 126-card `pool`. A boss kill (`BossFlow.defeated`) or a 1% treasure roll puts a tier-7 chest in `chests`; contact calls `open_chest(7)` → `_open_special_chest`, which sets `special_draw` and offers up to three cards. `apply_special(index)` applies a pick at once (`card_rerolls`, `wish_tokens`, `combo_guards`, or `score` × 1.5 with half-even rounding); after `SPECIAL_PICKS` (3) the draw closes and any queued level-up is drawn. `reroll_card(index)` spends a charge on a level-up or ordinary chest card. `_apply_wish` runs inside `_check_level`; combo protection lives in `hurt`. The reveal lock for special picks (0.35 + 0.22 × (n − 1) + 1.0 s) is presentation state in `run.gd`.
 
 ## 5. UI flow
 

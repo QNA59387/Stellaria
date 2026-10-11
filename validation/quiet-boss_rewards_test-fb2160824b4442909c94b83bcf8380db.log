@@ -1,0 +1,21 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: final boss follows the mid boss
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:133)
+SCRIPT ERROR: Invalid access to property or key 'hp' on a base object of type 'Dictionary'.
+   at: kill (res://tests/boss_rewards_test.gd:35)
+   GDScript backtrace (most recent call first):
+       [0] kill (res://tests/boss_rewards_test.gd:35)
+       [1] verify (res://tests/boss_rewards_test.gd:136)
+ERROR: each boss leaves its own chest
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:137)
+SCRIPT ERROR: Invalid access of index '1' on a base object of type: 'Array[Dictionary]'.
+   at: verify (res://tests/boss_rewards_test.gd:138)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/boss_rewards_test.gd:138)

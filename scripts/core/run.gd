@@ -17,7 +17,16 @@ var modal_kind := ""
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
-const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
+const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
+# Source main.py card_reveal_age/cards_ready for a special draw: card i starts
+# at 0.35 + 0.22 * i and is ready 1.0 s later; picks are refused until then.
+const SPECIAL_REVEAL_START := 0.35
+const SPECIAL_REVEAL_STEP := 0.22
+const SPECIAL_REVEAL_TIME := 1.0
+var special_card_age := 0.0
+var special_card_key := ""
+var special_hint: Label
+var special_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
@@ -57,6 +66,7 @@ func _exit_tree() -> void:
 	_release_audio()
 
 func _physics_process(dt: float) -> void:
+	if state.special_draw: special_card_age += dt
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	_update_hud()
 
@@ -203,12 +213,23 @@ func _update_hud() -> void:
 	for kind: String in state.active_buffs:
 		active.append("%s %.1f초" % [State.Effects.BUFF_NAMES[kind], float(state.active_buffs[kind])])
 	if state.phase_charges > 0: active.append("위상 방어 %d회" % state.phase_charges)
-	if not state.pending_special_rewards.is_empty(): active.append("스페셜 보상 %d개 기록 · 수령 기능 후속 구현" % state.pending_special_rewards.size())
+	var unclaimed := 0
+	for reward: Dictionary in state.pending_special_rewards:
+		if not bool(reward.get("claimed", false)): unclaimed += 1
+	if unclaimed > 0: active.append("스페셜 상자 %d개 · 상자에 닿아 획득" % unclaimed)
+	if state.card_rerolls > 0: active.append("재추첨 %d회" % state.card_rerolls)
+	if state.wish_tokens > 0: active.append("소원 %d회" % state.wish_tokens)
+	if state.combo_guards > 0: active.append("콤보 보호 %d회" % state.combo_guards)
 	effects_status.text = " · ".join(active)
 	if is_instance_valid(chest_reveal_label) and state.chest_choices and state.chest_selected >= 0:
 		var remaining: float = maxf(0, State.Progression.CHEST_CONFIRM_TIME-state.chest_reveal_timer)
 		chest_reveal_label.text = "카드 공개 완료" if remaining <= 0 else "카드 공개 중… %.1f초" % remaining
 		chest_confirm_button.disabled = remaining > 0
+	if state.special_draw and is_instance_valid(special_hint):
+		var revealed := _special_ready()
+		special_hint.text = "스페셜 효과를 3번 선택하세요 · %d/%d" % [state.special_picks, State.SPECIAL_PICKS] if revealed else "스페셜 카드 공개 중…"
+		for button: Button in special_buttons:
+			if is_instance_valid(button): button.disabled = not revealed
 
 func _clear_modal(kind: String) -> void:
 	modal_kind = kind
@@ -234,10 +255,16 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 
 func _show_cards() -> void:
 	_clear_modal("cards")
+	if state.special_draw:
+		_show_special_cards()
+		return
+	special_card_key = ""
 	var title := "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
 	_label(title + "  /  레벨 %d" % state.level, 36)
-	_label("카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다", 20)
-	var tier_names := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
+	var help_text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
+	if state.card_rerolls > 0: help_text += " · 우클릭 재추첨 %d회" % state.card_rerolls
+	_label(help_text, 20)
+	var tier_names := TIER_NAMES
 	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
 	for i: int in shown:
 		var card: Dictionary = state.cards[i]
@@ -246,6 +273,7 @@ func _show_cards() -> void:
 		var button := _button(modal_column, "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description], _select_card.bind(i))
 		button.custom_minimum_size.y = 84
 		button.disabled = state.chest_selected >= 0
+		button.gui_input.connect(_card_gui_input.bind(i))
 		if i == 0: button.grab_focus()
 	if state.chest_choices and state.chest_selected >= 0:
 		chest_reveal_label = Label.new()
@@ -255,7 +283,47 @@ func _show_cards() -> void:
 		chest_confirm_button.disabled = true
 	_label("카드 수치·중첩 제한은 원본 카탈로그 기준", 17)
 
+func _show_special_cards() -> void:
+	# Tier-7 chest: three immediate picks, no confirm button (source apply_special).
+	var key := ""
+	for card: Dictionary in state.cards: key += String(card.id) + ","
+	if key != special_card_key:
+		special_card_key = key
+		special_card_age = 0.0
+	_label("SPECIAL CHEST  /  레벨 %d" % state.level, 36)
+	special_hint = Label.new()
+	special_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	special_hint.add_theme_font_size_override("font_size", 20)
+	modal_column.add_child(special_hint)
+	special_buttons.clear()
+	for i in state.cards.size():
+		var card: Dictionary = state.cards[i]
+		var stage := int(state.owned.get(card.id, 0))
+		var button := _button(modal_column, "%d   [%s] %s   %d단계 / 최대 %d단계\n%s\n%s" % [i + 1, TIER_NAMES[7], card.name, stage, int(card.cap), card.description, State.CardRules.special_stage_text(card, stage)], _select_card.bind(i))
+		button.custom_minimum_size.y = 108
+		button.disabled = true
+		special_buttons.append(button)
+	_label("선택 즉시 적용 · 한 상자에서 3번 강화", 17)
+
+func _special_ready() -> bool:
+	return special_card_age >= SPECIAL_REVEAL_START + SPECIAL_REVEAL_STEP * maxi(0, state.cards.size() - 1) + SPECIAL_REVEAL_TIME
+
+func _card_gui_input(event: InputEvent, index: int) -> void:
+	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
+	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.reroll_card(index):
+		get_viewport().set_input_as_handled()
+		_show_cards()
+
 func _select_card(index: int) -> void:
+	if state.special_draw:
+		if not _special_ready(): return
+		if state.apply_special(index):
+			if state.special_draw: _show_cards()
+			elif state.cards.is_empty():
+				special_card_key = ""
+				overlay.hide()
+				modal_kind = ""
+		return
 	if state.chest_choices:
 		if state.select_chest_card(index): _show_cards()
 		return
@@ -312,7 +380,10 @@ func _show_codex() -> void:
 	listing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(listing)
 	_label("카드 도감  /  보유·전체", 30)
-	_label("%d / %d" % [state.owned.size(), state.pool.size()], 24)
+	var owned_normal := 0
+	for card: Dictionary in state.pool:
+		if state.owned.has(card.id): owned_normal += 1
+	_label("%d / %d" % [owned_normal, state.pool.size()], 24)
 	_button(modal_column, "카드 전체 목록 · 효과와 보유 수 보기", _show_card_catalog)
 	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
 

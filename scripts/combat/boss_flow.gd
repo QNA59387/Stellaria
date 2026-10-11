@@ -243,9 +243,12 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.hostile.clear()
 	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
 	s.BossSpecial.clear(s)
-	# Original guaranteed tier7 is not silently replaced by a normal chest.
-	# Phase5 will materialize/consume these explicitly deferred rewards.
-	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":7,"pos":e.pos,"earned_at":s.elapsed})
+	# Source drop_chest(e,'mid_boss'/'final_boss'): a guaranteed tier-7 chest at the
+	# boss position. The record stays for the whole run; `claimed` flips when the
+	# chest is opened, so a reward can be neither lost silently nor granted twice.
+	var reward := {"boss_kind":int(e.kind),"tier":7,"pos":e.pos,"earned_at":s.elapsed,"claimed":false}
+	s.pending_special_rewards.append(reward)
+	s.chests.append({"pos":e.pos,"tier":7,"source":"mid_boss" if int(e.kind) == 13 else "final_boss","reward":reward})
 	s.event.emit("boss_defeated")
 
 static func status_text(s: RefCounted) -> String:

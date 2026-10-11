@@ -14,6 +14,10 @@ func bind(run_state: RefCounted) -> void:
 	state = run_state
 	for tier: String in ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"]:
 		chest_textures.append(load("res://assets/ui/chests/chest_%s.png" % tier))
+	# Tier 7 uses the source chest_special.png once the editor has imported it;
+	# until then the divine chest is drawn with the special rarity tint.
+	var special_path := "res://assets/ui/chests/chest_special.png"
+	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		for flash: Dictionary in flashes:
 			if flash.kind == kind and flash.life > 0.30 and flash.pos.distance_squared_to(at) < 144: return
@@ -140,10 +144,12 @@ func _draw() -> void:
 			draw_circle(orb.pos,3,Color("70f5c2"))
 		draw_circle(merge.pos,7,Color(0.3,1,0.8,0.15))
 	for chest: Dictionary in state.chests:
-		var texture := chest_textures[clampi(int(chest.tier), 0, 6)]
+		var chest_index := clampi(int(chest.tier), 0, 7)
+		var texture := chest_textures[chest_index]
 		var size := texture.get_size()
 		var fitted := size * (48.0 / maxf(size.x, size.y))
-		draw_texture_rect(texture, Rect2(chest.pos - fitted / 2, fitted), false)
+		var tint := Color(1.0, 0.2, 0.62) if chest_index == 7 and texture == chest_textures[6] else Color.WHITE
+		draw_texture_rect(texture, Rect2(chest.pos - fitted / 2, fitted), false, tint)
 	for edge: Dictionary in state.prism_waves:
 		var edge_color := Special.COLORS[17]
 		draw_line(edge.a,edge.b,Color(edge_color,0.25),8+int(edge.tier)*2,true)
