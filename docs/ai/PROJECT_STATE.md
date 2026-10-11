@@ -3,11 +3,15 @@
 **Canonical current-state document.** If this file disagrees with any other document, this file wins.
 Update it whenever compile, test, runtime, or blocker status changes. Keep it concise.
 
-- Last updated: 2026-10-11 23:50 KST
-- Updated by: Claude Opus via Claude Code (P0-02/03/04: regression baseline, Git baseline; no gameplay changes)
+Planning addendum (2026-10-12 KST, Codex): [MASTER_PLAN.md](MASTER_PLAN.md) now defines the detailed joint plan and exact model assignments.
+TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
+Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
+
+- Last updated: 2026-10-12 00:20 KST
+- Updated by: Claude Opus 5.5 via Claude Code (P1-01 source identity and evidence reconciliation; no gameplay changes)
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
-- Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference). On 2026-10-11 the user supplied `Stellaria_v30_0.zip`; `main.py`, `engine.py`, `panels.py`, `upgrades.py`, `visuals.py`, `encounters.py`, `badges.py` match the preserved copy by byte size (hashes not compared).
+- Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference), 192 files. Provenance verified by SHA-256 on 2026-10-12 (P1-01): all 192 files match `reference/source_manifest.json`, the manifest origin folder `Downloads\Stellaria_v30.0`, and `Downloads\Stellaria_v30.0 (2).zip`. See §4 item 7 for copies that do **not** match. Evidence: `validation/20261012-p1-01-source-identity.log`.
 
 ## 1. Snapshot
 
@@ -86,12 +90,15 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 4. Known blockers and risks
 
-1. Version control: resolved by P0-04 (local Git, baseline `3aee103`). No remote; nothing is pushed. Commit only when the user asks.
+1. Version control: resolved by P0-04 (local Git, baseline `3aee103`). No remote; nothing is pushed. Claude commits locally at sensible checkpoints (user decision 2026-10-12); Codex commits only on request.
 2. Stale boss attack test: resolved by P0-02 (61/0 on current code).
 3. Claude Code (local) can run `tests/Run-QuietTest.ps1`, Python and Git. The cloud/desktop Claude session still cannot; it is limited to file access and Funplay MCP.
 4. Python differential: three of the four `compare_arcade_*.py` scripts start Godot directly (`--headless`, fixed `validation/*-differential-godot.log` name that is overwritten on every run) instead of going through `Run-QuietTest.ps1`. Works, but each run rewrites those three tracked logs. Local Python 3.14.5 + arcade 3.3.3 imports `reference/arcade/engine.py` fine.
 5. Stray files: `new_gd_script.gd` at the project root (user-saved shockwave fixture, keep), `*.tmp` files in `tests/` and `scripts/core/` (ignored by `.gitignore`). Do not delete without user approval.
 6. `.funplay/skills/funplay-godot-project.md` still says tool profile `core`; the live server reports `full`. Regenerating it is Funplay-owned; harmless.
+7. Source copies (P1-01, hashes): `Downloads\Stellaria_v30.0.zip` (13 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `config.py`; 83 missing) and `new-chat\outputs\Stellaria_v30.0` (18 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `storage.py`; 120 missing) are **different builds**. Never use them as parity sources; `reference/arcade/` stays canonical.
+8. The preserved snapshot does not contain `cloudflare/` (`worker.mjs`, `schema.sql`, migrations) or `leaderboard.example.json`, which exist only in the origin folder. `MASTER_PLAN.md` P5-03 names `cloudflare/` as source. User decision 2026-10-12: the Cloudflare shared leaderboard (sharing rankings between computers) is applied only after the base game is fully built, so P5-03/P5-04 stay last before release and nothing is needed from `cloudflare/` until then; how to provide those files is decided when P5-03 opens. The origin folder also holds `leaderboard.json` and a `leaderboard-test-*/scores.db`; agents did not open them and must not copy them into the project.
+9. Evidence identity (P1-01): no file outside `docs/ai/`, `AGENTS.md`, `CLAUDE.md` and `validation/` differs between baseline `3aee103`, commit `d063556` and the working tree, so the 2026-10-11 regression (1349) and differential (126) logs still describe the current code. They were reused, not re-run.
 
 ## 5. Legacy documents
 
@@ -99,4 +106,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json` (currently `idle`). Next work: `P4-01` (Claude Opus) — needs user approval and a claim before starting.
+See `docs/ai/CURRENT_TASK.json` (currently `idle`). `P1-01` is done. Next: `P0-07` (Codex Sol Medium, quiet comparison tooling), then `P4-01` (Claude Opus 5.5).
+`P4-01` is followed by `P4-02` (fresh Opus review context with Sol regression support). Astra High runs only at P3-03, P5-02 and P6-03.
+Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
+Implementation begins on the user's instruction to proceed; this planning update only edits coordination documents.

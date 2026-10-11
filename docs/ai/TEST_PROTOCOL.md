@@ -1,5 +1,7 @@
 # TEST_PROTOCOL
 
+Task-specific gates and model assignments: [MASTER_PLAN.md](MASTER_PLAN.md). Documentation-only tasks use document/diff/JSON checks, not game tests.
+
 Two kinds of evidence, never mixed:
 - **Automated verification** — compile checks, headless test suites, Python differential comparisons, Funplay MCP inspection. Can mark logic `VERIFIED`.
 - **Human verification** — a person plays and judges feel, balance, readability, visuals, audio, input. Required for anything listed under HUMAN VERIFICATION REQUIRED in `TASKS.md`. Headless results never substitute for it.
@@ -37,7 +39,7 @@ Current regression set (expected counts as of 2026-10-11):
 |---|---|
 | `foundation_test.gd` | (0 failures expected) |
 | `phase1_test.gd` | 155 |
-| `phase2_test.gd` | 23 (last known) |
+| `phase2_test.gd` | 27 (2026-10-11 baseline log) |
 | `phase2_followup_test.gd` | 51 |
 | `phase2_end_to_end_test.gd` | 9 |
 | `card_effects_test.gd` | 88 |
@@ -64,7 +66,11 @@ Read-only inspection tools (`get_scene_tree`, `list_scripts`, `list_autoloads`, 
 
 ## 4. Python differential comparison
 
-`tests/compare_arcade_*.py` run the preserved original (`reference/arcade/engine.py`) and the Godot snapshot (through `Run-QuietTest.ps1`) and compare values. Requires a local Python able to import `reference/arcade`. Save output: `python tests/compare_arcade_<name>.py > validation/<YYYYMMDD>-compare-<name>.log 2>&1`. A differential claim without a saved log is not evidence.
+`tests/compare_arcade_*.py` compare the preserved original (`reference/arcade/engine.py`) and Godot snapshots.
+The current baseline reports that three scripts launch Godot directly with fixed log names; do not assume every script uses `Run-QuietTest.ps1`.
+Inspect launch behavior before execution. P0-07 will provide silent/windowless execution with unique per-run logs and timeouts.
+Requires local Python able to import the reference. Save both comparison and engine output under unique `validation/` paths.
+A differential claim without a saved log and code identity is not evidence.
 
 ## 5. Runtime / visual verification (needs permission)
 
@@ -78,8 +84,8 @@ Editor Play/Stop and Funplay `enter_play_mode` / `exit_play_mode` / `capture_*` 
 
 ## 7. Regression procedure (every task)
 
-1. Before: section 3 checks plus the suites touching the task's files.
-2. After: compile check, the task's new suite, then the full regression set.
+1. Before: section 3 checks when inspecting live Godot; reuse current evidence for unchanged code and run focused baseline checks where gaps exist.
+2. After: compile and affected/new suites. Run full regression for shared simulation/persistence changes, independent bundle acceptance, and release; docs-only changes need document checks.
 3. Failures are fixed in the same task only if they are inside `files_in_scope`; otherwise open a new task.
 4. Record commands, log paths, and counts in `HANDOFF_LOG.md`; update `PROJECT_STATE.md`.
 

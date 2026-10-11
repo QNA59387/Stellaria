@@ -49,3 +49,55 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Recommended next action: User approves P4-01; Claude Opus claims it in `CURRENT_TASK.json` and implements boss rewards.
 - Recommended model: Claude Opus (P4-01), Codex Astra (P4-02 verification).
 - Git commit or working-tree state: Baseline `3aee103`; this entry is committed in the following commit on `main`.
+
+## 2026-10-12 KST — P0-06 — Codex (joint planning)
+
+- Objective: Expand the seven-row remaining-work summary into a complete six-phase execution plan with explicit models, dependencies, verification and handoff rules.
+- Completed: Created MASTER_PLAN.md; preserved existing task IDs; expanded the board to 25 remaining/conditional tasks. Linked both agent entrypoints, roadmap, state and test protocol. Split local event data from shared-server integration, added comprehensive card/buff and enemy audits, independent acceptance gates, user-asset presentation and export acceptance.
+- Files changed: docs/ai/MASTER_PLAN.md (new), TASKS.md, ROADMAP.md, PROJECT_STATE.md, CURRENT_TASK.json, TEST_PROTOCOL.md, HANDOFF_LOG.md, AGENTS.md, CLAUDE.md.
+- Models: This documentation task ran in Codex (GPT-6 family); exact selected UI effort was not exposed and is not asserted. Future task assignments explicitly name requested Claude Opus 5.5 (actual availability/effort to confirm), Codex Astra High/Medium, Sol Medium, Terra Medium and optional Luna Medium.
+- Source findings used in the plan: Preserved special chest permits three picks; special_score multiplies current score with source rounding; wish respects eligible-tier pools; death duration is 2.6 in the current source. Snapshot manifest origin differs from an earlier suggested distribution path; P1-01 resolves provenance by hashes.
+- Tests performed: Read-only Git status was clean before changes. Read source functions and saved regression summary. PowerShell document validation checked 25 unique queue IDs, model fields, known task references, acyclic dependency graph, plan entrypoint links, required file existence and valid idle CURRENT_TASK.json. git diff --check passed.
+- Results: Document structure/consistency checks passed. No game test was repeated and no feature was promoted to VERIFIED. Prior Godot 1349 checks and Python 126 checks remain separately attributed to Claude's saved evidence.
+- Known issues: Python differential launcher safety/unique logs still require P0-07. Shared-server live checks need a designated test endpoint. Detailed presentation remains deferred.
+- Not verified: Fresh runtime, audio, human playthroughs, target-machine performance and exact Claude model availability. Planning cannot establish these.
+- Recommended next action: On the user's instruction to start execution, P1-01 focused evidence reconciliation; then P0-07 quiet comparison tooling; then P4-01 boss rewards.
+- Recommended model: P1-01 Astra Medium; P0-07 Sol Medium with Astra High review in P4-02; P4-01 requested Claude Opus 5.5; P4-02 Astra High.
+- Git commit or working-tree state: Documentation changes are uncommitted. No commit/push, gameplay file edit, Godot launch, audio playback, config/token edit or HTTP endpoint request.
+
+## 2026-10-12 KST — P0-06 amendment — Codex (cost-optimized model allocation)
+
+- Objective: Reduce Astra High usage after the user selected Claude Opus as the default cost-efficient model.
+- Completed: Reassigned implementation, source audits and ordinary task-level review to Opus; assigned Sol Medium to routine quiet regression/tooling; reserved Astra High for exactly three consolidated gates: P3-03 combat integration, P5-02 event-meta integration and P6-03 final release.
+- Files changed: MASTER_PLAN.md, TASKS.md, ROADMAP.md, PROJECT_STATE.md, CURRENT_TASK.json, HANDOFF_LOG.md, AGENTS.md, CLAUDE.md.
+- Review structure: Ordinary review uses a fresh Opus context when practical, with Sol test evidence. Astra failures return major corrective work to Opus.
+- Tests performed: Documentation consistency checks, dependency-cycle validation, model-allocation scan and git diff check. No game execution was required for this planning-only amendment.
+- Results: Astra High default task count reduced to three gates. Existing feature/test evidence and task IDs are preserved.
+- Known limitations: Opus task-level review is less independent than a different-model review. Consolidated Astra gates therefore cover all accumulated work since the previous gate, and human checks remain mandatory.
+- Recommended next action: P1-01 with the user's actual Claude Opus model, then P0-07 with Sol Medium.
+- Git commit or working-tree state: Documentation changes remain uncommitted; no gameplay files changed.
+
+## 2026-10-12 KST — P1-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Confirm source identity and that saved baseline evidence still describes the current code. No gameplay changes.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; the effort level is not exposed to the session and is not asserted.
+- Completed: SHA-256 comparison of `reference/arcade/` against `reference/source_manifest.json` and four external copies (read-only, zips hashed in memory, nothing extracted or copied). Code-identity check of saved logs. Stale-statement scan of `CLAUDE.md`, `AGENTS.md` and `docs/ai/`.
+- Files changed: `docs/ai/PROJECT_STATE.md`, `docs/ai/TASKS.md` (P1-01 done; P5-02 dependency aligned with MASTER_PLAN), `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`; new `validation/20261012-p1-01-source-identity.log`. No `.gd`, `.tscn`, `project.godot`, addon or reference files changed.
+- Commands: `python -I <scratch>/source_identity.py <project> <4 external paths>`; `git diff --stat 3aee103 d063556 -- scripts tests scenes data project.godot addons assets reference`; `git status --short`.
+- Results: `reference/arcade/` = manifest (192/192 identical) = `Downloads\Stellaria_v30.0` folder = `Downloads\Stellaria_v30.0 (2).zip`. `Downloads\Stellaria_v30.0.zip` differs in 13 files and lacks 83; `new-chat\outputs\Stellaria_v30.0` differs in 18 files and lacks 120 — both are other builds and are rejected as parity sources. No code difference between `3aee103`, `d063556` and the working tree, so the 1349-check regression and 126-check differential logs were reused without re-running.
+- Stale conflicts: the 916 count, the no-Git claim and the Claude-cannot-run-commands claim were already corrected in current docs; the remaining "byte size, hashes not compared" statement in PROJECT_STATE was replaced with the hash result.
+- Tool capabilities this session: file read/write, PowerShell and Git Bash, Git 2.54, Python 3.14.5 with arcade 3.3.3, `tests/Run-QuietTest.ps1`, official Funplay MCP tools (last called 2026-10-11 23:40; not re-called for this docs-only task).
+- Known issues: the snapshot lacks `cloudflare/` and `leaderboard.example.json` (present only in the origin folder) although P5-03 cites `cloudflare/` as source — needs a user decision before P5-03. `leaderboard.json` and a test `scores.db` in the origin folder were not opened.
+- Evidence scope: static (hashes, Git identity). No compile, test, runtime or human evidence was produced or upgraded.
+- Human items: HV-01 remains pending; Phase 1 human acceptance stays open.
+- Open decision carried forward: the original gives ordinary treasure chests a 1% chance of tier 7 (`SPECIAL_CHEST_CHANCE`); Godot omits it and MASTER_PLAN P4-01 does not say whether it belongs to P4-01 or the P2-02 audit.
+- Next task/model: P0-07 (Codex Sol Medium), then P4-01 (Claude Opus 5.5).
+- Git commit or working-tree state: uncommitted on top of `d063556`; changed paths are the Codex planning documents plus the files listed above.
+
+## 2026-10-12 KST — User decisions (recorded by Claude Opus 5.5)
+
+- Shared leaderboard: the original shares rankings between computers through Cloudflare. The user will apply it only after the base game is fully built. P5-03/P5-04 are deferred accordingly; the missing `cloudflare/` snapshot files are not needed until then.
+- Reporting: every task report must state the next task, its agent/model, the user's required action, and overall progress as a percentage.
+- Files changed: `docs/ai/PROJECT_STATE.md`, `docs/ai/TASKS.md`, `docs/ai/HANDOFF_LOG.md`. No gameplay files. Uncommitted.
+- Commits (later the same day): Claude commits locally at sensible checkpoints on its own judgment; Codex commits only on request; nobody pushes. `CLAUDE.md`, `MASTER_PLAN.md` section 4 and `PROJECT_STATE.md` updated.
+- Automatic continuation: Claude watches the coordination files for Codex task completion, verifies it, and proceeds to its next task without a user prompt. `TASKS.md` rules updated.

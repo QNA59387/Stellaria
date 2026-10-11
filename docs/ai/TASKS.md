@@ -1,69 +1,238 @@
 # TASKS
 
-Rules:
-- One owner per task. Claude and Codex never edit the same task's files at the same time.
-- Claim a task in `CURRENT_TASK.json` before changing implementation files; clear or transfer it when handing off.
-- Statuses: `todo`, `claimed`, `implementing`, `awaiting_verification`, `verifying`, `blocked`, `done`.
-- A task is `done` only with evidence (log path, MCP result, or human sign-off) written in `HANDOFF_LOG.md`.
-- IDs: `P<phase>-<nn>`. `P0` = coordination/infrastructure. `HV-<nn>` = human verification.
+Live queue, task status and ownership. Detailed scope and acceptance criteria live in [MASTER_PLAN.md](MASTER_PLAN.md).
+Phase exit criteria: [ROADMAP.md](ROADMAP.md). Observed results: [PROJECT_STATE.md](PROJECT_STATE.md).
+The original seven-row queue has been expanded without renaming its task IDs. Phase number is not execution order.
 
-Owners: `Claude Opus`, `Codex Astra`, `Codex Sol/Terra`, `Human`.
+## Rules
 
-Completed tasks move to `HANDOFF_LOG.md` only. Done so far: `P0-01` coordination setup, `P0-02` stale/unlogged suites re-run, `P0-03` full regression baseline, `P0-04` Git baseline `3aee103` (all 2026-10-11, Claude Opus; P0-02/03 transferred from Codex Astra by user decision).
+- One writer in this checkout at a time, including coordination documents. Read CURRENT_TASK.json before editing.
+- Claim implementation work with explicit files and acceptance checks; release or transfer on handoff.
+- Task statuses: todo, claimed, implementing, awaiting_verification, verifying, blocked, done.
+- CURRENT_TASK.json uses complete (not done) when an active task finishes, then idle after release.
+- Feature verification status is separate; completing a task does not close a phase or satisfy its human gates.
+- Announce task, implementing model/effort and verifying model/effort before each bundle.
+- User decision 2026-10-12: when Codex finishes a task, Claude detects it from CURRENT_TASK.json / TASKS.md / HANDOFF_LOG.md, checks the result itself, and continues with its next assigned task without waiting for the user to say so. Codex must therefore record completion in those files before stopping.
+- User request 2026-10-12: at the end of every task report, in Korean, the next task, which agent/model runs it, what the user has to do, and overall progress (queue tasks done / total, as a percentage).
+- Verify the active model; this file does not automatically change it. Do not start the next model's work before switching.
+- Creating this plan authorizes documentation only. Implementation begins on the user's subsequent instruction to proceed.
+- Keep done entries for stable ID/history references, with evidence in HANDOFF_LOG.md.
+- Code changes determine regression scope. Reuse valid existing evidence; do not replay all completed work at every handoff.
 
----
+## Model key
+
+- OPUS: user's requested Claude Opus 5.5 in Claude Code; confirm actual availability/UI label; High effort if offered, otherwise record actual.
+- ASTRA-H: Codex GPT-6 Astra / High; reserved for P3-03, P5-02 and P6-03.
+- ASTRA-M: Codex GPT-6 Astra / Medium; no default task, use only by explicit user request.
+- SOL-M: Codex GPT-5.6 Sol / Medium; routine regression/tooling support.
+- TERRA-M: Codex GPT-5.6 Terra / Medium.
+- LUNA-M: Codex GPT-5.6 Luna / Medium; optional summaries only, no required implementation or final gate.
+- HUMAN: user/tester. Full policy and substitutions: MASTER_PLAN.md section 3.
+
+## Completed baseline
+
+- P0-01 — Coordination setup: done, Claude Opus, per existing handoff.
+- P0-02 — Stale/unlogged suites: done, Claude Opus (transferred from Codex by user).
+- P0-03 — Regression baseline: done, Claude Opus; Godot 1349 and Python 126 are separate counts.
+- P0-04 — Local Git baseline: done, Claude Opus, baseline 3aee103.
+- P0-06 — Detailed joint master plan: done after document consistency checks; Codex planning task, no gameplay verification.
+- P1-01 — Source identity and baseline evidence: done 2026-10-12, Claude Opus 5.5; snapshot matches manifest by SHA-256, prior logs reused. HV-01 still pending.
 
 ## NOW
 
-_Nothing claimed. `P4-01` is next and waits for user approval._
+No gameplay task claimed. Planning work complete; CURRENT_TASK.json remains idle.
+P1-01 is done. Next execution: P0-07 (SOL-M).
+First large gameplay bundle: P4-01 (OPUS), followed by P4-02 (fresh OPUS task-level review plus SOL-M regression support).
+ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
+P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not repeated.
 
-## NEXT
+## NEXT / LATER — default order
 
-### P4-01 — Boss rewards: special chest and special cards (first Claude bundle)
-- Owner: Claude Opus · Status: todo · Depends on: P0-02 and P0-04 (both done) · needs user approval before claiming
-- Scope: the 4 tier-7 card definitions already exist in `data/source_catalog.json` (`upgrades`, tier 7) but no code uses them. Port the behavior of `SPECIAL_UPGRADES` from `reference/arcade/upgrades.py` (`special_reroll`, `special_score`, `special_wish`, `special_combo`, 3 stacks each, stage texts) and `special_choices`; convert `pending_special_rewards` (written in `scripts/combat/boss_flow.gd`) into a real tier-7 chest opening using the original `open_chest`/`choose_chest_card`/`confirm_chest_card` flow (`engine.py`); apply effects (right-click reroll counter, score ×1.5, wish = next draw offers highest allowed tier, combo protection). Handle simultaneous death, duplicate claims, and result-screen settlement. Add a new test suite and a Python differential case.
-- Out of scope: persistence, badges, leaderboard (Phase 5); final chest art.
-- Acceptance: new suite passes quietly; Python differential matches for chest choices and each effect; `phase2_*`, `boss_*`, `card_effects` suites still pass; `SOURCE_PARITY_MATRIX.md` rows updated to `IMPLEMENTED_NOT_VERIFIED` (Codex promotes to `VERIFIED`).
-- Open policy question carried from `docs/SOURCE_AUDIT.md` #3: `special_wish` follows current code (up to 3 cards of highest allowed tier). Do not change without user decision.
+### P0-07 — Safe Python comparison execution
 
-### P4-02 — Verify boss rewards bundle (Codex follow-up to P4-01)
-- Owner: Codex Astra · Status: todo · Depends on: P4-01 `awaiting_verification`
-- Scope: independent review of P4-01 diff; full regression; Funplay `get_script_errors`, `get_console_logs`; runtime inspection of chest state with `query_runtime_node` only if the user permits a play session; edge cases: death in the same tick as the boss kill, revive, quitting with an unopened chest, two bosses' chests in one run.
-- Acceptance: evidence logged; matrix rows promoted to `VERIFIED` or tasks opened for defects.
+- Model: SOL-M; fresh OPUS reviews in P4-02
+- Status: todo
+- Depends on: P1-01 (done)
+- Scope and acceptance: MASTER_PLAN.md task P0-07.
 
-### P4-03 — Boss codex entries and boss music hooks
-- Owner: Claude Opus · Status: todo · Depends on: P4-02
-- Scope: codex descriptions for ID 13/14 (phase thresholds 50% / 67%·34% shared with health-bar data); music selection matching `main.py` (`boss1`, `boss2`, sector `early/mid/late` + variant by minute) behind a single audio controller that is silent in headless tests.
-- Acceptance: unit tests for music key selection; no audio device opened in quiet tests; audible check deferred to HV.
+### P4-01 — Tier-7 boss chests and four special cards
+
+- Model: OPUS; fresh OPUS reviews in P4-02; P3-03 is cross-model combat gate
+- Status: todo
+- Depends on: P1-01 (done), P0-07 implementation
+- Scope and acceptance: MASTER_PLAN.md task P4-01.
+
+### P4-02 — Reward task-level review
+
+- Model: fresh OPUS review context + SOL-M regression support
+- Status: todo
+- Depends on: P4-01
+- Scope and acceptance: MASTER_PLAN.md task P4-02.
+
+### P4-03 — Boss codex and music selection
+
+- Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
+- Status: todo
+- Depends on: P4-02
+- Scope and acceptance: MASTER_PLAN.md task P4-03.
 
 ### P2-01 — Death sequence parity
-- Owner: Claude Opus · Status: todo · Depends on: P4-01
-- Scope: original `start_death` slow-motion sequence (`DEATH_DURATION`) replaces the instant result, keeping simultaneous-death settlement correct.
-- Acceptance: tests for timing, input lock, and settlement; matrix row moves off `DIFFERS_FROM_ORIGINAL`.
 
-## LATER
+- Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
+- Status: todo
+- Depends on: P4-02
+- Scope and acceptance: MASTER_PLAN.md task P2-01.
 
-- **P5-01** (Claude Opus) — Event meta data system: run statistics, ID/name entry with Korean IME, local storage with corrupt-file recovery, 12 badges + red orders, ranking screen, shared-leaderboard client with outbox (test endpoint only). Depends on P4-01.
-- **P5-02** (Codex Astra) — Verify P5-01: data integrity, repeated players, missing/corrupted saves, offline outbox, UI wiring.
-- **P3-01** (Codex Astra) — Re-verify each special enemy against the original after Phase 4 changes; promote matrix rows individually.
-- **P6-01** (Claude Opus) — Tutorial/briefing, settings and mute, F3 overlay, card panels/tooltips.
-- **P6-02** (Claude Opus) — Final visuals port (`visuals.py`, nebula). Deferred by user until parity is done.
-- **P6-03** (Codex Astra) — Release checklist and export.
-- **P0-05** (Codex Sol/Terra) — Translate/condense legacy Korean docs into pointers; regenerate the Funplay project skill file only through Funplay.
+### P4-04 — Boss and death integration acceptance
 
-## BLOCKED
+- Model: fresh OPUS review context + SOL-M regression support
+- Status: todo
+- Depends on: P4-03, P2-01
+- Scope and acceptance: MASTER_PLAN.md task P4-04.
 
-- **Shared leaderboard writes** — blocked until the user provides a test event/endpoint. Production server must never be written by tests.
-- **Visual/audio runtime checks** — require explicit user permission each time (see `TEST_PROTOCOL.md` §5).
+### P2-02 — Audit every normal card, buff and progression rule
+
+- Model: OPUS dedicated audit pass
+- Status: todo
+- Depends on: P4-04
+- Scope and acceptance: MASTER_PLAN.md task P2-02.
+
+### P2-03 — Fix confirmed core/progression gaps
+
+- Model: OPUS; fresh OPUS reviews in P2-04 with SOL-M regression support
+- Status: todo
+- Depends on: P2-02
+- Scope and acceptance: MASTER_PLAN.md task P2-03.
+
+### P2-04 — Core task-level acceptance
+
+- Model: fresh OPUS review context + SOL-M regression support
+- Status: todo
+- Depends on: P2-03
+- Scope and acceptance: MASTER_PLAN.md task P2-04.
+
+### P5-01 — Local event data, statistics, identity, badges, ranking and saves
+
+- Model: OPUS; P5-02 is the cross-model event-meta gate
+- Status: todo
+- Depends on: P4-04, P2-04
+- Scope and acceptance: MASTER_PLAN.md task P5-01.
+
+### P3-01 — Per-enemy parity audit
+
+- Model: OPUS dedicated audit pass
+- Status: todo
+- Depends on: P4-04, P2-04
+- Scope and acceptance: MASTER_PLAN.md task P3-01.
+
+### P3-02 — Confirmed enemy fixes and temporal extension checks
+
+- Model: OPUS; P3-03 is the cross-model combat gate
+- Status: todo
+- Depends on: P3-01
+- Scope and acceptance: MASTER_PLAN.md task P3-02.
+
+### P3-03 — Combat integration gate #1
+
+- Model: ASTRA-H
+- Status: todo
+- Depends on: P3-02, P2-04, P4-04; include P5-01 evidence if it already changed combat-result data
+- Scope and acceptance: MASTER_PLAN.md task P3-03.
+
+### P5-02 — Event-meta integration gate #2
+
+- Model: ASTRA-H
+- Status: todo
+- Depends on: P5-01, P3-03 (per MASTER_PLAN.md task P5-02)
+- Scope and acceptance: MASTER_PLAN.md task P5-02.
+
+### P6-01 — Operational UI, tutorial, settings, input and panels
+
+- Model: OPUS; fresh OPUS reviews in P6-04 with SOL-M support
+- Status: todo
+- Depends on: P2-04, P3-03, P5-02
+- Scope and acceptance: MASTER_PLAN.md task P6-01.
+
+### P6-04 — UI/input acceptance
+
+- Model: fresh OPUS review context + SOL-M + HUMAN
+- Status: todo
+- Depends on: P6-01
+- Scope and acceptance: MASTER_PLAN.md task P6-04.
+
+### P6-05 — Balance and event rehearsal
+
+- Model: OPUS + HUMAN; SOL-M routine regression; P6-03 final Astra gate
+- Status: todo
+- Depends on: P6-04
+- Scope and acceptance: MASTER_PLAN.md task P6-05.
+
+### P6-02 — Original presentation restoration
+
+- Model: OPUS; fresh OPUS + SOL-M + HUMAN verify in P6-07
+- Status: blocked
+- Depends on: P6-04; user opens presentation stage after gameplay parity
+- Scope and acceptance: MASTER_PLAN.md task P6-02.
+
+### P6-06 — User-supplied theme assets and enhanced effects
+
+- Model: OPUS; fresh OPUS + SOL-M + HUMAN verify in P6-07
+- Status: blocked
+- Depends on: P6-02; asset inventory and user theme choice
+- Scope and acceptance: MASTER_PLAN.md task P6-06.
+
+### P6-07 — Presentation acceptance
+
+- Model: fresh OPUS review context + SOL-M + HUMAN
+- Status: todo
+- Depends on: P6-02, P6-06 or explicit scoped deferral
+- Scope and acceptance: MASTER_PLAN.md task P6-07.
+
+### P5-03 — Shared leaderboard and persistent outbox
+
+- Model: OPUS; fresh OPUS reviews in P5-04; P6-03 final Astra gate
+- Status: todo
+- Depends on: P5-02; designated endpoint for live checks
+- Scope and acceptance: MASTER_PLAN.md task P5-03.
+
+### P5-04 — Shared leaderboard acceptance
+
+- Model: fresh OPUS review context + SOL-M + HUMAN
+- Status: blocked
+- Depends on: P5-03; designated test endpoint
+- Scope and acceptance: MASTER_PLAN.md task P5-04.
+
+### P6-03 — Release candidate, export and final acceptance
+
+- Model: ASTRA-H + HUMAN; OPUS for major returned defects (final gate #3)
+- Status: todo
+- Depends on: P2-04, P3-03, P4-04, P5-02, P5-04, P6-04, P6-05, P6-07; HV sign-offs
+- Scope and acceptance: MASTER_PLAN.md task P6-03.
+
+### P0-05 — Optional legacy-document pointer cleanup
+
+- Model: TERRA-M; OPUS review
+- Status: todo
+- Depends on: idle handoff; no active implementation
+- Scope and acceptance: MASTER_PLAN.md task P0-05.
+
+## BLOCKED / conditional work
+
+- User decision 2026-10-12: the Cloudflare shared leaderboard (P5-03/P5-04) is deferred until the base game is fully built; do not start it earlier, including mock work, without a new instruction. Live checks additionally require a designated test event/endpoint.
+- P5-04 remains blocked until that endpoint is available. No test writes to production.
+- P6-02/P6-06 remain deferred until functional parity and the user's presentation-stage instruction.
+- Visible play/stop or audible tests require permission for that session; quiet/headless testing may proceed.
+- Missing human results do not block unrelated logic work but do block the corresponding full phase/release claim.
 
 ## HUMAN VERIFICATION REQUIRED
 
-| ID | What | Needed for |
-|---|---|---|
-| HV-01 | Full run: menu → play → death → result → restart → menu | Phase 1, 2 |
-| HV-02 | Survive a full 5-minute run; report blocking bugs, card/chest UI clarity | Phase 2 |
-| HV-03 | Readability and visual density with several special meteors at once | Phase 3 |
-| HV-04 | Fight both bosses; judge dodge fairness and phase clarity | Phase 4 |
-| HV-05 | Boss/sector music switching (audible) | Phase 4, 6 |
-| HV-06 | Event flow twice in a row: name entry (Korean IME) → play → save → ranking | Phase 5 |
-| HV-07 | Final balance, presentation, and 960×540 / fullscreen checks | Phase 6 |
+- HV-01: menu -> play -> death -> result -> restart -> menu (Phases 1/2).
+- HV-02: complete run including at least five minutes of normal play where feasible; card/chest clarity (Phase 2).
+- HV-03: mixed special-enemy readability, visual density, temporal tell/hit/summon behavior (Phase 3).
+- HV-04: both bosses; fairness, phase clarity, boss rewards (Phase 4).
+- HV-05: audible boss/sector music transitions and levels (Phases 4/6).
+- HV-06: result -> Korean ID/name entry at source-defined stage -> save -> ranking -> next participant, twice (Phase 5).
+- HV-07: final balance/presentation, 960x540, fullscreen and event resolution (Phase 6).
+- HV-08: shared leaderboard/admin behavior on the test service (Phase 5 online).
+- HV-09: exported Windows build on the event machine; start-to-record flow and next participant (Phase 6 release).
+- All currently pending unless PROJECT_STATE.md contains later explicit human results.

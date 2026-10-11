@@ -1,0 +1,296 @@
+manifest source: C:\Users\김은준PC\Downloads\Stellaria_v30.0  entries=192
+== reference/arcade vs source_manifest.json: files=192 identical=192 differ=0 missing=0 extra=0
+== C:/Users/김은준PC/Downloads/Stellaria_v30.0 vs reference/arcade: files=3210 identical=192 differ=0 missing=0 extra=3018
+   EXTRA Dockerfile.leaderboard
+   EXTRA boss-combat-preview.png
+   EXTRA boss-intro-preview.png
+   EXTRA caret-check.png
+   EXTRA cloudflare/migrate_badges.sql
+   EXTRA cloudflare/migrate_level.sql
+   EXTRA cloudflare/migrate_statistics.sql
+   EXTRA cloudflare/schema.sql
+   EXTRA cloudflare/test-worker.mjs
+   EXTRA cloudflare/worker.mjs
+   EXTRA cloudflare/설정 안내.md
+   EXTRA enemy-guide-preview.png
+   EXTRA launch-error.txt
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-shm
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-wal
+   EXTRA leaderboard.example.json
+   EXTRA leaderboard.json
+   EXTRA orbit-guide-preview.png
+   EXTRA performance-mixed.png
+   EXTRA performance-preview.png
+   EXTRA runtime/LICENSE.txt
+   EXTRA runtime/Lib/site-packages/PIL/AvifImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BdfFontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/BlpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BmpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BufrStubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ContainerIO.py
+   EXTRA runtime/Lib/site-packages/PIL/CurImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DcxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DdsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/EpsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ExifTags.py
+   EXTRA runtime/Lib/site-packages/PIL/FitsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FliImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/FpxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FtexImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GbrImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GdImageFile.py
+   EXTRA ... 2978 more
+== C:/Users/김은준PC/Downloads/Stellaria_v30.0.zip vs reference/arcade: files=3081 identical=96 differ=13 missing=83 extra=2972
+   DIFFER badges.py
+   DIFFER config.py
+   DIFFER encounters.py
+   DIFFER engine.py
+   DIFFER main.py
+   DIFFER panels.py
+   DIFFER render_cache.py
+   DIFFER tests/test_badges.py
+   DIFFER tests/test_encounters_patch.py
+   DIFFER tests/test_v10.py
+   DIFFER tests/test_visual_balance_patch.py
+   DIFFER upgrades.py
+   DIFFER visuals.py
+   MISSING assets/stellaria-menu-logo.png
+   MISSING assets/ui/badges/badge_cards_bronze.png
+   MISSING assets/ui/badges/badge_cards_diamond.png
+   MISSING assets/ui/badges/badge_cards_gold.png
+   MISSING assets/ui/badges/badge_cards_locked.png
+   MISSING assets/ui/badges/badge_cards_red_diamond.png
+   MISSING assets/ui/badges/badge_cards_silver.png
+   MISSING assets/ui/badges/badge_chests_bronze.png
+   MISSING assets/ui/badges/badge_chests_diamond.png
+   MISSING assets/ui/badges/badge_chests_gold.png
+   MISSING assets/ui/badges/badge_chests_locked.png
+   MISSING assets/ui/badges/badge_chests_red_diamond.png
+   MISSING assets/ui/badges/badge_chests_silver.png
+   MISSING assets/ui/badges/badge_combo_bronze.png
+   MISSING assets/ui/badges/badge_combo_diamond.png
+   MISSING assets/ui/badges/badge_combo_gold.png
+   MISSING assets/ui/badges/badge_combo_locked.png
+   MISSING assets/ui/badges/badge_combo_red_diamond.png
+   MISSING assets/ui/badges/badge_combo_silver.png
+   MISSING assets/ui/badges/badge_damage_bronze.png
+   MISSING assets/ui/badges/badge_damage_diamond.png
+   MISSING assets/ui/badges/badge_damage_gold.png
+   MISSING assets/ui/badges/badge_damage_locked.png
+   MISSING assets/ui/badges/badge_damage_red_diamond.png
+   MISSING assets/ui/badges/badge_damage_silver.png
+   MISSING assets/ui/badges/badge_final_speed_bronze.png
+   MISSING assets/ui/badges/badge_final_speed_diamond.png
+   MISSING assets/ui/badges/badge_final_speed_gold.png
+   MISSING assets/ui/badges/badge_final_speed_locked.png
+   MISSING assets/ui/badges/badge_final_speed_red_diamond.png
+   MISSING assets/ui/badges/badge_final_speed_silver.png
+   MISSING assets/ui/badges/badge_kills_bronze.png
+   MISSING assets/ui/badges/badge_kills_diamond.png
+   MISSING assets/ui/badges/badge_kills_gold.png
+   MISSING assets/ui/badges/badge_kills_locked.png
+   MISSING assets/ui/badges/badge_kills_red_diamond.png
+   MISSING assets/ui/badges/badge_kills_silver.png
+   MISSING assets/ui/badges/badge_level_bronze.png
+   MISSING assets/ui/badges/badge_level_diamond.png
+   MISSING assets/ui/badges/badge_level_gold.png
+   MISSING ... 43 more
+   EXTRA Dockerfile.leaderboard
+   EXTRA boss-combat-preview.png
+   EXTRA boss-intro-preview.png
+   EXTRA caret-check.png
+   EXTRA cloudflare/migrate_badges.sql
+   EXTRA cloudflare/migrate_level.sql
+   EXTRA cloudflare/migrate_statistics.sql
+   EXTRA cloudflare/schema.sql
+   EXTRA cloudflare/test-worker.mjs
+   EXTRA cloudflare/worker.mjs
+   EXTRA cloudflare/설정 안내.md
+   EXTRA enemy-guide-preview.png
+   EXTRA launch-error.txt
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-shm
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-wal
+   EXTRA leaderboard.example.json
+   EXTRA leaderboard.json
+   EXTRA orbit-guide-preview.png
+   EXTRA performance-mixed.png
+   EXTRA performance-preview.png
+   EXTRA runtime/LICENSE.txt
+   EXTRA runtime/Lib/site-packages/PIL/AvifImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BdfFontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/BlpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BmpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BufrStubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ContainerIO.py
+   EXTRA runtime/Lib/site-packages/PIL/CurImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DcxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DdsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/EpsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ExifTags.py
+   EXTRA runtime/Lib/site-packages/PIL/FitsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FliImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/FpxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FtexImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GbrImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GdImageFile.py
+   EXTRA ... 2932 more
+== C:/Users/김은준PC/Downloads/Stellaria_v30.0 (2).zip vs reference/arcade: files=3210 identical=192 differ=0 missing=0 extra=3018
+   EXTRA Dockerfile.leaderboard
+   EXTRA boss-combat-preview.png
+   EXTRA boss-intro-preview.png
+   EXTRA caret-check.png
+   EXTRA cloudflare/migrate_badges.sql
+   EXTRA cloudflare/migrate_level.sql
+   EXTRA cloudflare/migrate_statistics.sql
+   EXTRA cloudflare/schema.sql
+   EXTRA cloudflare/test-worker.mjs
+   EXTRA cloudflare/worker.mjs
+   EXTRA cloudflare/설정 안내.md
+   EXTRA enemy-guide-preview.png
+   EXTRA launch-error.txt
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-shm
+   EXTRA leaderboard-test-51d830b7189e44d59014443498e1e0d9/scores.db-wal
+   EXTRA leaderboard.example.json
+   EXTRA leaderboard.json
+   EXTRA orbit-guide-preview.png
+   EXTRA performance-mixed.png
+   EXTRA performance-preview.png
+   EXTRA runtime/LICENSE.txt
+   EXTRA runtime/Lib/site-packages/PIL/AvifImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BdfFontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/BlpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BmpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BufrStubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ContainerIO.py
+   EXTRA runtime/Lib/site-packages/PIL/CurImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DcxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DdsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/EpsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ExifTags.py
+   EXTRA runtime/Lib/site-packages/PIL/FitsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FliImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/FpxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FtexImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GbrImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GdImageFile.py
+   EXTRA ... 2978 more
+== C:/Users/김은준PC/Documents/Codex/2026-09-11/new-chat/outputs/Stellaria_v30.0 vs reference/arcade: files=2962 identical=54 differ=18 missing=120 extra=2890
+   DIFFER FIX_NOTES.md
+   DIFFER README.md
+   DIFFER briefing.py
+   DIFFER config.py
+   DIFFER display.py
+   DIFFER engine.py
+   DIFFER launch.py
+   DIFFER main.py
+   DIFFER music-boss2.wav
+   DIFFER panels.py
+   DIFFER sniper.wav
+   DIFFER storage.py
+   DIFFER tests/test_echo.py
+   DIFFER tests/test_game.py
+   DIFFER tests/test_new_meteors.py
+   DIFFER tests/test_v10.py
+   DIFFER upgrades.py
+   DIFFER visuals.py
+   MISSING REWORK_2026-09-15.md
+   MISSING assets/concepts/achievement-badges-rarity-v2.png
+   MISSING assets/concepts/achievement-badges-red-diamond-v3.png
+   MISSING assets/concepts/treasure-chests-rarity-v2.png
+   MISSING assets/concepts/treasure-chests-rarity-v3.png
+   MISSING assets/cosmic_treasure_chest.png
+   MISSING assets/stellaria-menu-logo.png
+   MISSING assets/ui/badges/badge_cards_bronze.png
+   MISSING assets/ui/badges/badge_cards_diamond.png
+   MISSING assets/ui/badges/badge_cards_gold.png
+   MISSING assets/ui/badges/badge_cards_locked.png
+   MISSING assets/ui/badges/badge_cards_red_diamond.png
+   MISSING assets/ui/badges/badge_cards_silver.png
+   MISSING assets/ui/badges/badge_chests_bronze.png
+   MISSING assets/ui/badges/badge_chests_diamond.png
+   MISSING assets/ui/badges/badge_chests_gold.png
+   MISSING assets/ui/badges/badge_chests_locked.png
+   MISSING assets/ui/badges/badge_chests_red_diamond.png
+   MISSING assets/ui/badges/badge_chests_silver.png
+   MISSING assets/ui/badges/badge_combo_bronze.png
+   MISSING assets/ui/badges/badge_combo_diamond.png
+   MISSING assets/ui/badges/badge_combo_gold.png
+   MISSING assets/ui/badges/badge_combo_locked.png
+   MISSING assets/ui/badges/badge_combo_red_diamond.png
+   MISSING assets/ui/badges/badge_combo_silver.png
+   MISSING assets/ui/badges/badge_damage_bronze.png
+   MISSING assets/ui/badges/badge_damage_diamond.png
+   MISSING assets/ui/badges/badge_damage_gold.png
+   MISSING assets/ui/badges/badge_damage_locked.png
+   MISSING assets/ui/badges/badge_damage_red_diamond.png
+   MISSING assets/ui/badges/badge_damage_silver.png
+   MISSING assets/ui/badges/badge_final_speed_bronze.png
+   MISSING assets/ui/badges/badge_final_speed_diamond.png
+   MISSING assets/ui/badges/badge_final_speed_gold.png
+   MISSING assets/ui/badges/badge_final_speed_locked.png
+   MISSING assets/ui/badges/badge_final_speed_red_diamond.png
+   MISSING assets/ui/badges/badge_final_speed_silver.png
+   MISSING assets/ui/badges/badge_kills_bronze.png
+   MISSING assets/ui/badges/badge_kills_diamond.png
+   MISSING assets/ui/badges/badge_kills_gold.png
+   MISSING ... 80 more
+   EXTRA launch-error.txt
+   EXTRA runtime/LICENSE.txt
+   EXTRA runtime/Lib/site-packages/PIL/AvifImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BdfFontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/BlpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BmpImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/BufrStubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ContainerIO.py
+   EXTRA runtime/Lib/site-packages/PIL/CurImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DcxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/DdsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/EpsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ExifTags.py
+   EXTRA runtime/Lib/site-packages/PIL/FitsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FliImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FontFile.py
+   EXTRA runtime/Lib/site-packages/PIL/FpxImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/FtexImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GbrImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GdImageFile.py
+   EXTRA runtime/Lib/site-packages/PIL/GifImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/GimpGradientFile.py
+   EXTRA runtime/Lib/site-packages/PIL/GimpPaletteFile.py
+   EXTRA runtime/Lib/site-packages/PIL/GribStubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/Hdf5StubImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/IcnsImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/IcoImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/ImImagePlugin.py
+   EXTRA runtime/Lib/site-packages/PIL/Image.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageChops.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageCms.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageColor.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageDraw.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageDraw2.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageEnhance.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageFile.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageFilter.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageFont.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageGrab.py
+   EXTRA runtime/Lib/site-packages/PIL/ImageMath.py
+   EXTRA ... 2850 more
+== key files for upcoming bundles (sha256 from reference/arcade, manifest match)
+   engine.py            31f134bf1d483cf29d2d705cb2dae57c4f5ffdd6ef08eace1f4229126c501252 OK
+   upgrades.py          a742020c2afda7e595528dbb142be1359ee52fe92779446ee3dd38fc4fd94f78 OK
+   main.py              c5832b8d4321acdccbf667d46c6239dc8bfb182ec39071c4943bbd91fca5f456 OK
+   panels.py            dd5df57dfc8c7bfedc5d85fca4e3f05374aece9448a4b460363acd929fb10f55 OK
+   encounters.py        7b90939c0f5ff2dab9e529692bea9f00bacb58dba943a210dff421fd73dc5a41 OK
+   config.py            5b3e2754c1d0da719b1d0c90c2172f1d8e77c19552f471e165255a627907c10b OK
+   badges.py            1a62139e0e0b8091cdd4d313a58e45907c5724615daa7184414742fdbcd24692 OK
+   storage.py           4b86c26ad4dd79db9605d9c249827c2a92a776a9dcfc24d497381a70be08b5af OK
+   shared_scores.py     3664d5c3396f783bcebd480acceacdc030aba1ab7d8582fa9edbf819f0aba140 OK
+   visuals.py           e02c490f402aef2aafdb57ab18b9ef42fd1f624a71122d37a8ccb01dcaaa3113 OK
+   rush.py              4eff690eb28afd0abb4f32192b5c9d93ad2e118c98b4aa05bd9e5374b7cade8e OK
+RESULT reference_matches_manifest=True

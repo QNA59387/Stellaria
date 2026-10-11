@@ -2,11 +2,16 @@
 
 Current status per phase lives in `PROJECT_STATE.md`. This file defines scope and exit criteria only.
 
+Detailed remaining tasks, execution order, explicit models/effort and acceptance checks: [MASTER_PLAN.md](MASTER_PLAN.md).
+Live task status: [TASKS.md](TASKS.md). Preserve the six phases; remaining work can cross phase numbers as dependencies require.
+Use MASTER_PLAN's precise model assignments instead of treating the broad role recommendations below as a model-switch instruction.
+Shared leaderboard work is P5-03/P5-04; local event work is P5-01/P5-02. Detailed art remains deferred.
+
 Two tracks are kept separate in every phase:
 - **Parity**: behavior that exists in the Python Arcade original (`reference/arcade/`). Goal: match it. Deviations are recorded as `DIFFERS_FROM_ORIGINAL`.
 - **Godot extension**: behavior that does not exist in the original (user-requested rules, test harnesses, robustness fixes). Recorded as `GODOT_EXTENSION` and never counted toward parity completion.
 
-Agent roles (all phases): Claude Opus — large implementation bundles, cross-system architecture, bulk migration, comprehensive review. Codex Astra — independent verification, Funplay runtime inspection, regression tests, hard localized debugging, surgical fixes. Codex Sol/Terra — mechanical UI wiring, data entry, docs cleanup, small isolated changes. Human — gameplay feel, balance, visual density, input behavior.
+Agent roles (all phases): Claude Opus — default implementation, source audits, task-level review and corrective work. Codex Sol/Terra — quiet regression/tooling support, mechanical UI/data/doc work. Codex Astra High — only three consolidated gates by default: P3-03 combat integration, P5-02 event-meta integration, P6-03 final release. Human — gameplay feel, balance, visual density, input behavior.
 
 A phase is **complete** only when every exit criterion has direct evidence and the human-verification items are signed off in `TASKS.md`.
 
@@ -18,7 +23,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: App/RunState/World/Run separation; deterministic test harness; quiet headless runner.
 - **Exit criteria**: project opens in Godot 4.6.3 with 0 compile errors; `foundation_test.gd` and `phase1_test.gd` pass; Funplay `get_project_info` succeeds; architecture and parity inventory documented (`ARCHITECTURE.md`, `SOURCE_PARITY_MATRIX.md`); one human run through menu → play → death → result → restart.
 - **Dependencies**: none.
-- **Recommended**: Claude — architecture/parity reconstruction. Codex Astra — startup, main loop, scene structure, Funplay connectivity, regressions.
+- **Recommended**: Claude Opus — architecture/parity reconstruction and task-level checks. Sol — routine regression/tooling. Phase-1 evidence rolls into Astra gate P3-03.
 
 ## Phase 2 — Core combat and progression
 
@@ -26,7 +31,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: segment (swept) collision for fast bullets/dashes.
 - **Exit criteria**: all phase-2 suites pass on current code; card draw probabilities match Python output; a human completes a full 5-minute run without blocking bugs; death sequence either matches the original or is recorded as an accepted difference.
 - **Dependencies**: Phase 1.
-- **Recommended**: Claude — remaining combat/progression bundles (death sequence, presentation gaps). Codex Astra — collisions, spawning, XP, leveling, cards, UI state, full-run stability.
+- **Recommended**: Claude Opus — remaining combat/progression, audits and task-level review. Sol — routine regression. Astra High — consolidated combat gate P3-03.
 
 ## Phase 3 — Special enemies and combat effects
 
@@ -34,7 +39,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: ID 19 ten-bullet volley with per-hit summons (user rule); 20-enemy cap including reservations.
 - **Exit criteria**: each enemy has a current passing per-enemy test; mixed 25-kind integration passes at 15/60/120 fps; Funplay runtime inspection shows no errors; human confirms readability and visual density with several specials on screen.
 - **Dependencies**: Phase 2 damage/effect systems.
-- **Recommended**: Claude — enemy families and shared status-effect architecture in cohesive bundles. Codex Astra — per-enemy behavior, hitboxes, timing, visual density, regressions.
+- **Recommended**: Claude Opus — enemy audit, fixes and task-level review. Sol — routine regression. Astra High — consolidated combat gate P3-03.
 
 ## Phase 4 — Boss battles
 
@@ -42,7 +47,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: boss-entry cleanup of leftover hazards; core/body contact ordering.
 - **Exit criteria**: boss suites (foundation, attack patterns, special, integration) and Python differential pass on current code with saved logs; special chest is actually received and applied; boss music switches correctly (verified with permission); human completes a run through both bosses.
 - **Dependencies**: Phases 2–3; special cards (shared with Phase 5).
-- **Recommended**: Claude — remaining boss integration, rewards, codex data, music hooks, cross-system behavior. Codex Astra — phase transitions, boss-only spawning, health bars, attacks, rewards, crash resistance.
+- **Recommended**: Claude Opus — boss implementation and task-level review. Sol — routine regression. Astra High — consolidated combat gate P3-03.
 
 ## Phase 5 — Event meta systems
 
@@ -50,7 +55,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: Godot `user://` storage under `Stellaria_Godot_Development` (never touch the Arcade save files).
 - **Exit criteria**: data-integrity tests for save/load, missing and corrupted files, repeated players, offline outbox; leaderboard tested only against a test event/endpoint; the next participant can start immediately after saving; human runs the full event flow twice in a row.
 - **Dependencies**: Phase 4 rewards; Phase 2 result screen.
-- **Recommended**: Claude — persistence, player identification, statistics, leaderboards, badges, special rewards as one coordinated data system. Codex Astra — data integrity, repeated-player flow, corrupted/missing saves, UI wiring.
+- **Recommended**: Claude Opus — persistence, identification, statistics, leaderboards, badges and task-level review. Astra High — consolidated event-meta gate P5-02; Sol supports routine tests.
 
 ## Phase 6 — UI, balance, and release verification
 
@@ -58,7 +63,7 @@ A phase is **complete** only when every exit criterion has direct evidence and t
 - **Extension scope**: release checklist, export presets.
 - **Exit criteria**: full regression suite green; Funplay shows no runtime errors during a scripted run; release checklist complete; human repeated end-to-end playtests approve balance, readability, and presentation; previously reported UI issues do not reproduce.
 - **Dependencies**: Phases 1–5.
-- **Recommended**: Claude — broad UI cleanup and comprehensive code review. Codex Astra — regression suites, Funplay runtime error inspection, localized fixes, release checklist. Human — playtests and approval.
+- **Recommended**: Claude Opus — UI, presentation, balance and task-level review. Sol — routine regression/performance evidence. Astra High — final release gate P6-03. Human — playtests and approval.
 
 ---
 
