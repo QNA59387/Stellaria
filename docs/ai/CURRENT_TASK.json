@@ -1,10 +1,26 @@
 {
-  "task_id": null,
-  "owner": null,
-  "agent": null,
-  "status": "idle",
-  "started_at": null,
-  "files_in_scope": [],
-  "acceptance_criteria": [],
-  "notes": "P4-02 finished 2026-10-12: P4-01 (commit 7e36715) accepted with one localized fix (run.gd _confirm_chest_card hid a queued level-up modal) and added tests; 28 suites 1462/0, 5 differentials 181/0 (validation/20261012-p4-02-regression-summary.log). P4-02 changes are uncommitted until the parent Claude session commits them. HV-04 and the P3-03 cross-model combat gate remain pending. Next tasks: P4-03 (boss codex and music selection) and P2-01 (death sequence parity), Claude Opus 5.5. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": "P2-01",
+  "owner": "Claude Opus",
+  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
+  "status": "implementing",
+  "started_at": "2026-10-12T01:20:00+09:00",
+  "files_in_scope": [
+    "scripts/core/run_state.gd",
+    "scripts/core/run.gd",
+    "scripts/combat/world.gd",
+    "scripts/core/music_director.gd",
+    "tests/death_sequence_test.gd (new)",
+    "tests/death_sequence_snapshot.gd (new)",
+    "tests/compare_arcade_death.py (new)",
+    "tests/* existing suites only where an assertion assumed an instant result",
+    "docs/ai/*.md, docs/ai/CURRENT_TASK.json",
+    "validation/ (new logs only)"
+  ],
+  "acceptance_criteria": [
+    "Source start_death/update death sequence ported: DEATH_DURATION, slow motion, input lock, one result signal",
+    "Boss/player simultaneous death settled once; revive behavior matches source; restart restores normal time and state",
+    "A chest touched during the death sequence must not open a draw (source bug noted by P4-02; do not port)",
+    "New suite and differential pass; full regression and differentials still pass; compile 0 errors"
+  ],
+  "notes": "P2-01 per MASTER_PLAN.md section 8. P4-03 (boss codex and music selection) is implemented, committed and awaiting P4-04, which reviews P4-03 and P2-01 together as a fresh-Opus subagent. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

@@ -3,6 +3,17 @@ extends RefCounted
 const KINDS := [13,14]
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
+# HP ratios at which the next phase starts (source engine.py Game.tick). The phase
+# logic, the HUD markers and the codex text all read this one table.
+const PHASE_THRESHOLDS := {13:[0.5],14:[0.67,0.34]}
+# Per phase: attack summary, then optional extra lines (source panels.py ENEMIES).
+const CODEX_PHASES := {
+	13:[["레이저 3연사 · 돌진 · 탄막 · 플레이어 위치에 운석 소환","소환 운석과 본체가 가는 레이저로 연결됩니다."],
+		["탄막 지속 발사 · 넓은 레이저 · 운석을 3초 간격으로 3개 소환"]],
+	14:[["탄막 · 돌진 · 격자 레이저 · 유도탄"],["회전 레이저 1개 추가"],["회전 레이저 2개 · 공간 압축"]],
+}
+const CODEX_CORE := ["흡수 코어: 살아 있는 동안 본체 무적 · 파괴 시 보스 최대 체력 10% 피해",
+	"8초 내 파괴 실패 시 보스가 10초 동안 공격을 더 자주 사용합니다."]
 const RANGED_DAMAGE := {13:32.0,14:9.0}
 const BULLET_BASE_SPEED := 330.0
 
@@ -63,12 +74,12 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	e.special_lock = maxf(0,float(e.special_lock)-raw_dt)
 	e.attack = float(e.attack)-dt
 	var next: int = int(e.phase)
-	if int(e.kind) == 13 and e.phase == 1 and e.hp <= e.max_hp*0.5:
+	if int(e.kind) == 13 and e.phase == 1 and e.hp <= e.max_hp*PHASE_THRESHOLDS[13][0]:
 		next = 2; e.speed *= 1.18; e.attack = 0.45; e.phase_flash = 1.5
 		e.mid_barrage_timer = 0.3; e.summon_timer = 2.0
-	elif int(e.kind) == 14 and e.phase == 1 and e.hp <= e.max_hp*0.67:
+	elif int(e.kind) == 14 and e.phase == 1 and e.hp <= e.max_hp*PHASE_THRESHOLDS[14][0]:
 		next = 2; e.speed *= 1.28; e.attack = 0.65; e.phase_flash = 1.7
-	elif int(e.kind) == 14 and e.phase == 2 and e.hp <= e.max_hp*0.34:
+	elif int(e.kind) == 14 and e.phase == 2 and e.hp <= e.max_hp*PHASE_THRESHOLDS[14][1]:
 		next = 3; e.speed *= 1.18; e.attack = 0.30; e.phase_flash = 2.0
 	if next != int(e.phase):
 		e.phase = next; s.hostile.clear()
@@ -250,6 +261,22 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.pending_special_rewards.append(reward)
 	s.chests.append({"pos":e.pos,"tier":7,"source":"mid_boss" if int(e.kind) == 13 else "final_boss","reward":reward})
 	s.event.emit("boss_defeated")
+
+static func codex_lines(kind: int) -> Array[String]:
+	# Boss pattern description without the name line; percentages come from PHASE_THRESHOLDS.
+	var lines: Array[String] = []
+	var thresholds: Array = PHASE_THRESHOLDS[kind]
+	var phases: Array = CODEX_PHASES[kind]
+	for i in phases.size():
+		var span := "100~%d%%" % roundi(float(thresholds[0])*100) if i == 0 else "%d%% 이하" % roundi(float(thresholds[i-1])*100)
+		lines.append("%d단계 (%s): %s" % [i+1,span,phases[i][0]])
+		for extra in range(1,phases[i].size()): lines.append(String(phases[i][extra]))
+	for line: String in CODEX_CORE: lines.append(line)
+	return lines
+
+static func codex_text(kind: int, boss_name: String) -> String:
+	# Same string as source panels.py ENEMIES[kind].
+	return boss_name+"\n"+"\n".join(codex_lines(kind))
 
 static func status_text(s: RefCounted) -> String:
 	var boss := current(s)

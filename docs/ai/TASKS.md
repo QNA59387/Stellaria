@@ -46,10 +46,9 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P4-01 and P4-02 are done (CURRENT_TASK.json: idle). P4-02 accepted the boss rewards with one localized fix; its changes are uncommitted until the parent Claude session commits them.
-Next execution: P4-03 (boss codex and music selection) and P2-01 (death sequence parity), both OPUS. P2-01 note from P4-02: the source opens a chest touched while the ship is dying and then never finishes the run; do not port that.
+P4-03 is implemented and awaits P4-04. P2-01 (death sequence parity, OPUS) is in progress.
+After P2-01: P4-04 reviews P4-03 and P2-01 together as a fresh-Opus subagent.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
-P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not repeated.
 
 ## NEXT / LATER — default order
 
@@ -77,8 +76,8 @@ P1-01 reused the 2026-10-11 baseline (code unchanged); the full baseline was not
 ### P4-03 — Boss codex and music selection
 
 - Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
-- Status: todo
-- Depends on: P4-02
+- Status: awaiting_verification since 2026-10-12; implementer evidence: 29 suites 1522/0, 6 differentials 189/0, compile 86/0
+- Depends on: P4-02 (done)
 - Scope and acceptance: MASTER_PLAN.md task P4-03.
 
 ### P2-01 — Death sequence parity

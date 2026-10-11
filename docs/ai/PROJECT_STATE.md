@@ -7,8 +7,8 @@ Planning addendum (2026-10-12 KST, Codex): [MASTER_PLAN.md](MASTER_PLAN.md) now 
 TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
 Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
 
-- Last updated: 2026-10-12 00:58 KST
-- Updated by: Claude Opus 5.5 via Claude Code subagent, fresh review context (P4-02 accepted P4-01 with one localized fix)
+- Last updated: 2026-10-12 01:20 KST
+- Updated by: Claude Opus 5.5 via Claude Code (P4-03 boss codex and music selection implemented; review is P4-04)
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
 - Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference), 192 files. Provenance verified by SHA-256 on 2026-10-12 (P1-01): all 192 files match `reference/source_manifest.json`, the manifest origin folder `Downloads\Stellaria_v30.0`, and `Downloads\Stellaria_v30.0 (2).zip`. See §4 item 7 for copies that do **not** match. Evidence: `validation/20261012-p1-01-source-identity.log`.
@@ -20,10 +20,10 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 83 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-12 00:51 during P4-02 (after the `run.gd` fix). `get_console_logs` severity error: 0 lines. |
-| Automated tests (latest code) | **PASS — 1462 checks / 0 failures across all 28 `tests/*_test.gd` suites** | Full regression 2026-10-12 00:49–00:50 (P4-02 reviewer), `validation/20261012-p4-02-regression-summary.log`. See §2. |
+| Compile status | **PASS — 86 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-12 01:15. |
+| Automated tests (latest code) | **PASS — 1522 checks / 0 failures across all 29 `tests/*_test.gd` suites** | Full regression after P4-03, 2026-10-12 01:10, `validation/20261012-p4-03-regression-summary.log`. The per-suite table in §2 is the P4-02 run (28 suites, 1462); P4-03 added `boss_codex_music_test.gd` (60) and changed no other count. |
 | Automated tests (stale) | None. | — |
-| Python differential (`compare_arcade_*.py`) | **PASS — 181 checks / 0 failures across 5 scripts** (`compare_arcade_boss_rewards.py` now 55) | `validation/20261012-p4-02-regression-summary.log`. See §2. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 189 checks / 0 failures across 6 scripts** (new: `compare_arcade_boss_codex.py`, 8) | `validation/20261012-p4-03-compare-*.log`. |
 | Runtime (visual) | Not verified. `get_play_state` 2026-10-12 00:51: not playing. The special-chest modal, chest sprite and right-click reroll have never been seen on screen. | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
@@ -84,7 +84,7 @@ Bot runs use high HP / invincibility; they prove loop stability, not difficulty 
 | 1 Foundation | Implemented | Passing (phase1, current) | Not recorded |
 | 2 Core combat & progression | Mostly implemented (see matrix: death sequence, chest/merge presentation partial) | Passing (phase2 suites, current) | Not recorded — **phase not complete** |
 | 3 Special enemies & effects | 25 non-boss kinds have behavior code | Mixed integration and all per-enemy suites passing (current, 23:42) | Not recorded — final visuals/sound pending |
-| 4 Boss battles | Spawn/phases/attacks/integration plus tier-7 chest rewards and 4 special cards implemented (P4-01) | All boss suites, `boss_rewards_test` 113/0 and 4 boss differentials passing; reward logic accepted by the P4-02 task-level review (logic only; P3-03 gate and HV-04 pending) | Not recorded — boss music and boss codex missing |
+| 4 Boss battles | Spawn/phases/attacks/integration, tier-7 rewards, boss codex text and music selection implemented | Rewards reviewed in P4-02 (logic only). Codex and music: `boss_codex_music_test` 60/0 and differential 8/0, implementer evidence, P4-04 review pending | Not recorded — HV-04 (bosses, rewards) and HV-05 (music, never heard) pending |
 | 5 Event meta | **Not implemented** (badges, storage, name/ID, leaderboard). Special cards are done under Phase 4. | — | — |
 | 6 UI, balance, release | **Not started** (tutorial, settings, ranking UI, music, final visuals) | — | — |
 
@@ -110,7 +110,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json` (idle). `P4-01` and `P4-02` are done; the P4-02 changes are uncommitted until the parent Claude session commits them.
+See `docs/ai/CURRENT_TASK.json`. `P4-03` is implemented and waits for `P4-04`; `P2-01` (death sequence) is next for Claude Opus 5.5, then `P4-04` reviews both as a fresh-Opus subagent.
 Next: `P4-03` (boss codex and music selection, Opus) and `P2-01` (death sequence, Opus). Astra High runs only at P3-03, P5-02 and P6-03.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
 P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

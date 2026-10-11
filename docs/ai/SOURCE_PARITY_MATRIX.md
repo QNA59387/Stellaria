@@ -98,8 +98,9 @@ Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85
 | Simultaneous boss/player death settlement | `engine.py` `finish` | `run_state.gd` | VERIFIED | `boss_integration_test` (13:44) | No |
 | Kill reward XP/score/codex | `engine.py` | `boss_flow.defeated` | VERIFIED | Logic only. `boss_integration_test` (13:44) | No |
 | Guaranteed tier-7 special chest (drop, contact open, three picks) | `engine.py` `drop_chest`, `open_chest`, `choose_chest_card` | `boss_flow.gd` `defeated`, `run_state.gd` `_open_special_chest`, `run.gd` `_show_special_cards` | VERIFIED | Logic only. P4-02 review 2026-10-12: source read against the diff, `boss_rewards_test` 113/0, `compare_arcade_boss_rewards.py` 55/0, full regression 1462/0 (`validation/20261012-p4-02-regression-summary.log`). Cross-model combat gate P3-03 still applies. Drop, claim flag, contact open, three picks, capped-card replacement, all-capped chest left on the ground, two bosses, death/revive/give-up. Godot also closes a draw when no special stage is left (the source would leave it stuck; unreachable through chests). Modal, reveal lock and chest sprite never seen on screen (HV-04); chest art falls back to a tinted sprite until `chest_special.png` is imported | No |
-| Boss codex descriptions | `panels.py`, `main.py` | — | NOT_IMPLEMENTED | Direct-kill discovery only | — |
-| Boss music (`music-boss1/2`) | `main.py` `set_music` | — | NOT_IMPLEMENTED | No music code in Godot | — |
+| Boss codex descriptions (unlocked by direct kill) | `panels.py` `ENEMIES[13/14]` | `boss_flow.gd` `PHASE_THRESHOLDS`, `codex_lines`, `codex_text`; `run.gd` `_show_codex` | IMPLEMENTED_NOT_VERIFIED | P4-03: text equals source (`compare_arcade_boss_codex.py` 8/0); percentages derived from the table the phase logic uses; `boss_codex_music_test` 60/0; P4-04 review pending; shown as plain lines in the existing codex list | No |
+| Boss health-bar phase markers | `main.py` boss bar | `run.gd` `boss_markers` | IMPLEMENTED_NOT_VERIFIED | P4-03: positions from `PHASE_THRESHOLDS`, headless layout check only; never seen on screen | No |
+| Boss and sector music selection (`boss1/2`, `early/mid/late` × 2) | `main.py` `on_update`, `set_music` | `scripts/core/music_director.gd`, `run.gd` `_update_music`/`_play_music` | IMPLEMENTED_NOT_VERIFIED | P4-03: key selection equals the executed source lines (differential), one player, no restart on an unchanged key, silent in headless (`boss_codex_music_test`); never heard (HV-05); volume fixed at source defaults until settings exist (P6-01) | No |
 
 ## E. Godot extensions
 
@@ -125,7 +126,7 @@ Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85
 | Ranking screen, admin PIN edit/delete | `main.py` `ranking`, `pin` states | — | NOT_IMPLEMENTED |
 | Tutorial / briefing | `briefing.py`, `main.py` `guide_*` | — | NOT_IMPLEMENTED |
 | Settings (master/music/SFX), mute M | `main.py` `open_settings`, `settings.json` | — | NOT_IMPLEMENTED |
-| Sector music early/mid/late ×2 | `main.py` `set_music` | — | NOT_IMPLEMENTED |
+| Sector music early/mid/late ×2 | `main.py` `set_music` | `music_director.gd` (see section D) | IMPLEMENTED_NOT_VERIFIED |
 | SFX | WAV files in `reference/arcade/` | `run.gd` 9 players (ambient, shot, enemy shot, sniper, laser, shield cast, hit, kill, xp) | PARTIAL |
 | F3 performance overlay | `performance_monitor.py` | action only | NOT_IMPLEMENTED |
 | Damage numbers | `engine.py` `damage_number` | — | NOT_IMPLEMENTED |

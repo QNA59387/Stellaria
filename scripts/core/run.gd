@@ -2,6 +2,7 @@ extends Node2D
 
 const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
+const MusicDirector = preload("res://scripts/core/music_director.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -17,6 +18,9 @@ var modal_kind := ""
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
+var music := MusicDirector.new()
+var music_player: AudioStreamPlayer
+var boss_markers: Array[ColorRect] = []
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 # Source main.py card_reveal_age/cards_ready for a special draw: card i starts
 # at 0.35 + 0.22 * i and is ready 1.0 s later; picks are refused until then.
@@ -55,8 +59,29 @@ func _build_audio() -> void:
 	var ambient: AudioStreamPlayer = audio.ambient
 	ambient.finished.connect(ambient.play)
 	ambient.play()
+	# One music player for the whole run; MusicDirector decides the track.
+	music_player = AudioStreamPlayer.new()
+	music_player.name = "Music"
+	music_player.volume_db = linear_to_db(MusicDirector.VOLUME)
+	music_player.finished.connect(music_player.play)
+	add_child(music_player)
+	if not music.key.is_empty(): _play_music()
+
+func _update_music() -> void:
+	# Polled every frame like source on_update; request() is true only on a real change.
+	if music.request(MusicDirector.key_for_state(state)): _play_music()
+
+func _play_music() -> void:
+	if not is_instance_valid(music_player): return # Headless tests: selection only, no audio.
+	var path := MusicDirector.stream_path(music.key)
+	music_player.stop()
+	music_player.stream = load(path) if ResourceLoader.exists(path) else null
+	if music_player.stream != null: music_player.play()
 
 func _release_audio() -> void:
+	if is_instance_valid(music_player):
+		music_player.stop()
+		music_player.stream = null
 	for player: AudioStreamPlayer in audio.values():
 		player.stop()
 		player.stream = null
@@ -67,6 +92,7 @@ func _exit_tree() -> void:
 
 func _physics_process(dt: float) -> void:
 	if state.special_draw: special_card_age += dt
+	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	_update_hud()
 
@@ -162,6 +188,14 @@ func _build_ui() -> void:
 	boss_fill.bg_color = Color.WHITE
 	boss_health.add_theme_stylebox_override("fill",boss_fill)
 	boss_status.add_child(boss_health)
+	for i in 2:
+		var marker := ColorRect.new()
+		marker.name = "PhaseMarker%d" % i
+		marker.color = Color(1,1,1,0.9)
+		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		marker.hide()
+		boss_health.add_child(marker)
+		boss_markers.append(marker)
 	overlay = PanelContainer.new()
 	overlay.name = "ModalUI"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -209,6 +243,12 @@ func _update_hud() -> void:
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)
 		boss_health.modulate = State.BossFlow.COLORS[int(boss.kind)]
+	var thresholds: Array = [] if boss.is_empty() else State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)]
+	for i in boss_markers.size():
+		boss_markers[i].visible = i < thresholds.size()
+		if i < thresholds.size():
+			boss_markers[i].size = Vector2(3,boss_health.size.y)
+			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	var active: Array[String] = []
 	for kind: String in state.active_buffs:
 		active.append("%s %.1f초" % [State.Effects.BUFF_NAMES[kind], float(state.active_buffs[kind])])
@@ -369,6 +409,8 @@ func _show_codex() -> void:
 			var kind := int(definition.id)
 			if state.discovered.has(kind):
 				entries.append("%s  HP %d  속도 %d  점수 %d" % [String(definition.name), int(definition.hp), int(definition.speed), int(definition.score)])
+				if kind in State.BossFlow.KINDS:
+					for line: String in State.BossFlow.codex_lines(kind): entries.append("    " + line)
 			else:
 				entries.append("???  /  직접 처치하면 해금")
 	var scroll := ScrollContainer.new()

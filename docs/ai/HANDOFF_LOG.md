@@ -196,3 +196,25 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P4-03 (boss codex and music selection) and P2-01 (death sequence parity), Claude Opus 5.5.
 - Queue progress: 9 of 30 planned tasks done (30.0%).
 - Git state: P4-02 changes are uncommitted on `main` on top of `7e36715`; nothing was committed, pushed, reset or deleted.
+
+## 2026-10-12 KST — P4-03 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Boss codex descriptions and one music-selection path for boss and sector tracks.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Previous work inspected: the P4-02 subagent review (verdict accepted with one fix). Its `run.gd` fix and added tests were re-run by this session (`boss_rewards_test` 113/0, rewards differential 55/0) and committed as `4cab5d0`.
+- Source used: `panels.py` `ENEMIES[13]`, `ENEMIES[14]`; `engine.py` phase conditions (0.5; 0.67 / 0.34); `main.py` music loading (`early/mid/late/boss` × 1, 2), `set_music`, and the selection lines in `on_update`.
+- Completed:
+  - `boss_flow.gd`: `PHASE_THRESHOLDS` is now the single table read by the phase logic, the HUD markers and the codex text; `codex_lines`/`codex_text` rebuild the source description with percentages taken from that table.
+  - `run.gd`: discovered bosses show their description in the codex list; the boss health bar shows a marker per phase threshold.
+  - `music_director.gd` (new): `key_for` (final boss → `boss2`, mid boss → `boss1`, else sector `early` < 90 s ≤ `mid` < 240 s ≤ `late` with variant `1 + int(elapsed/60) % 2`), `key_for_state` (result screen → `early1`), `request` (true only on a real change).
+  - `run.gd`: one `Music` AudioStreamPlayer, created only outside headless, looped through `finished`, volume at the source defaults (master 0.7 × music 0.35); polled every frame.
+  - `assets/audio/music-{early,mid,late,boss}{1,2}.wav` copied from the source (about 20 MB).
+- Files changed: `scripts/combat/boss_flow.gd`, `scripts/core/run.gd`, new `scripts/core/music_director.gd`, new `tests/boss_codex_music_test.gd`, `tests/boss_codex_snapshot.gd`, `tests/compare_arcade_boss_codex.py`, eight music files, docs.
+- Commands/MCP: `tests/Run-QuietTest.ps1` for all 29 suites; six differentials; Funplay `get_script_errors` (86 checked, 0 errors).
+- Results: `boss_codex_music_test.gd` 60/0; `compare_arcade_boss_codex.py` 8/0 (codex strings equal, phase start percentages measured from the source simulation equal, music keys equal to the executed `main.py` lines for 17 times × 4 enemy sets); full regression 29 suites 1522/0/0 script errors; differentials 189/0. Logs: `validation/20261012-p4-03-regression-summary.log`, `validation/20261012-p4-03-compare-*.log`. The regression script was run twice by mistake, so two sets of `quiet-*.log` files exist for this run; the summary lists the second.
+- Not done here / known gaps: no audio was played or heard; the music files have no `.import` yet, so a real run stays silent until the editor rescans (`ResourceLoader.exists` guard); mute, volume settings and mixing are P6-01; other meteors' codex descriptions (`ENEMIES` for non-boss kinds) are not in `source_catalog.json` and belong to P6-01; `music-boss.wav`, `music-early.wav` etc. (unnumbered) are not loaded by the source and were not copied; the existing `ambient.wav` loop still plays next to the music, which the source does not obviously do — to be judged at HV-05.
+- Evidence scope: compile and automated logic only.
+- Human items: HV-05 (music transitions and levels) pending; HV-04 pending.
+- Next task/model: P2-01 (death sequence parity), Claude Opus 5.5, same session; then P4-04 as a fresh-Opus subagent reviewing P4-03 and P2-01.
+- Queue progress: 9 of 30 planned tasks done (30.0%); P4-03 counts after P4-04.
+- Git state: committed on `main` right after this entry.
