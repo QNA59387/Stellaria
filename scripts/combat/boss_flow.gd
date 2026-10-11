@@ -1,0 +1,261 @@
+extends RefCounted
+## Boss lifecycle and basic rotations; advanced rules are delegated to BossSpecial.
+const KINDS := [13,14]
+const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
+const PHASES := {13:2,14:3}
+const RANGED_DAMAGE := {13:32.0,14:9.0}
+const BULLET_BASE_SPEED := 330.0
+
+static func current(s: RefCounted) -> Dictionary:
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) in KINDS and enemy.hp > 0: return enemy
+	return {}
+
+static func fighting(s: RefCounted) -> bool:
+	if s.encounter_stage in ["mid_boss","final_boss"]: return true
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) in KINDS: return true
+	return false
+
+static func initialize(e: Dictionary) -> void:
+	e.phase = 1; e.phase_flash = 0.0
+	e.warning = 0.0; e.laser = 0.0; e.dash = 0.0
+	e.aim = e.pos; e.screen_time = 0.0
+	e.boss_pattern = 0
+	e.mid_barrage_timer = INF
+	e.special_timer = 6.0; e.special_lock = 0.0; e.core_cycle = 0
+	e.overdrive_timer = 0.0; e.summon_timer = 5.0
+
+static func begin(s: RefCounted, kind: int) -> Dictionary:
+	if kind not in KINDS or fighting(s): return {}
+	if (kind == 13 and s.mid_boss_spawned) or (kind == 14 and s.final_boss_spawned): return {}
+	# A clean duel also cancels deferred ordinary spawns and lingering hazards.
+	# Do not award kills/discovery for enemies removed by a boss entrance.
+	s.enemies.clear(); s.hostile.clear(); s.temporal_summons.clear()
+	s.trails.clear(); s.mine_zones.clear(); s.waves.clear(); s.prism_waves.clear()
+	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
+	s.BossSpecial.clear(s)
+	s.encounter_stage = "mid_boss" if kind == 13 else "final_boss"
+	if kind == 13:
+		s.mid_boss_spawned = true; s.mid_boss_started_at = s.elapsed
+	else:
+		s.mid_boss_spawned = true
+		s.final_boss_spawned = true; s.final_boss_started_at = s.elapsed
+	var boss: Dictionary = s.spawn_enemy(Vector2(640,-60),kind)
+	s.boss_intro = 2.2
+	s.invincible = maxf(s.invincible,2.5)
+	s.event.emit("boss")
+	return boss
+
+static func advance(s: RefCounted, dt: float) -> void:
+	s.boss_intro = maxf(0,s.boss_intro-dt)
+	if not s.spawning or fighting(s): return
+	if not s.mid_boss_spawned and s.elapsed >= 180 and s.has_spawn_slot():
+		begin(s,13)
+	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
+		begin(s,14)
+	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot():
+		s.spawn_enemy(Vector2.INF,26)
+		s.rush_next = s.elapsed+maxf(12,36-maxf(0,s.elapsed-300)*0.04)
+
+static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void:
+	e.phase_flash = maxf(0,float(e.phase_flash)-raw_dt)
+	e.special_lock = maxf(0,float(e.special_lock)-raw_dt)
+	e.attack = float(e.attack)-dt
+	var next: int = int(e.phase)
+	if int(e.kind) == 13 and e.phase == 1 and e.hp <= e.max_hp*0.5:
+		next = 2; e.speed *= 1.18; e.attack = 0.45; e.phase_flash = 1.5
+		e.mid_barrage_timer = 0.3; e.summon_timer = 2.0
+	elif int(e.kind) == 14 and e.phase == 1 and e.hp <= e.max_hp*0.67:
+		next = 2; e.speed *= 1.28; e.attack = 0.65; e.phase_flash = 1.7
+	elif int(e.kind) == 14 and e.phase == 2 and e.hp <= e.max_hp*0.34:
+		next = 3; e.speed *= 1.18; e.attack = 0.30; e.phase_flash = 2.0
+	if next != int(e.phase):
+		e.phase = next; s.hostile.clear()
+		if int(e.kind) == 14:
+			s.BossSpecial.rotating(s,e,next-1)
+			if next == 3: s.boss_arena_radius = 700.0
+		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
+		s.event.emit("boss_phase")
+	var inside: bool = Rect2(0,78,1280,642).has_point(e.pos)
+	e.screen_time = float(e.screen_time)+dt if inside else 0.0
+	var ready: bool = inside and float(e.screen_time) >= 3.0
+	if float(e.dash) > 0:
+		var dash_step := minf(dt,float(e.dash))
+		e.pos += e.velocity* dash_step
+		e.dash = maxf(0,float(e.dash)-dash_step)
+		if e.dash <= 0:
+			e.velocity *= 0.12
+			e.attack = 1.8 if int(e.kind) == 14 and int(e.phase) == 2 else 2.5
+	else:
+		var desired: Vector2 = Vector2.ZERO if e.warning > 0 or e.laser > 0 or e.special_lock > 0 else Vector2(e.pos).direction_to(s.player)*float(e.speed)
+		s.SpecialEnemies.drift(e,desired,dt,0.85)
+	s.BossSpecial.constrain_boss(s,e)
+	e.rotation += raw_dt*0.3
+	e.overdrive_timer = maxf(0,float(e.overdrive_timer)-raw_dt)
+	s.BossSpecial.special(s,e,raw_dt*(2.4 if e.overdrive_timer > 0 else 1.0),ready)
+	# Source applies overdrive after special() may reset the attack clock.
+	if e.overdrive_timer > 0: e.attack -= raw_dt*1.4
+	if int(e.kind) == 13 and ready:
+		e.summon_timer -= raw_dt
+		if e.summon_timer <= 0:
+			s.BossSpecial.summon(s,e)
+			e.summon_timer = 11.0 if int(e.phase) >= 2 else 9.0
+	var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
+	if int(e.kind) == 13: _step_mid_attacks(s,e,ready,warning_dt,raw_dt)
+	else: _step_final_attacks(s,e,ready,warning_dt)
+
+static func _shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> Dictionary:
+	if s.hostile.size() >= 240: return {}
+	var speed := BULLET_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
+	var shot := {"pos":e.pos if origin == Vector2.INF else origin,
+		"velocity":Vector2.from_angle(angle)*speed,
+		"damage":RANGED_DAMAGE[int(e.kind)]*s.difficulty(s.elapsed,0.12),
+		"radius":5.0,"source":int(e.kind),"age":0.0}
+	s.hostile.append(shot)
+	s.event.emit("enemy_shoot")
+	return shot
+
+static func _queue_volley(s: RefCounted, e: Dictionary, delay: float, angles: Array) -> void:
+	s.pending_boss_volleys.append({"delay":delay,"owner":int(e.id),"angles":angles})
+
+static func _ring_angles(base: float, count: int) -> Array:
+	var angles: Array = []
+	# base is an Arcade age-derived angle; reflect the entire angle into y-down.
+	for index in count: angles.append(-base-index*TAU/count)
+	return angles
+
+static func _triple_laser(s: RefCounted, e: Dictionary) -> void:
+	var angle: float = e.pos.angle_to_point(e.aim)
+	var width := 38.0 if int(e.phase) >= 2 else 26.0
+	for index in 3:
+		var direction := Vector2.from_angle(angle-[-0.16,0.0,0.16][index])
+		s.boss_hazards.append({"owner":int(e.id),"from":e.pos,"to":e.pos+direction*1600,
+			"delay":0.08+index*0.48,"age":0.0,"hit":false,"width":width,
+			"source":13,"damage":RANGED_DAMAGE[13]*s.difficulty(s.elapsed,0.12)})
+
+static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float, raw_dt: float) -> void:
+	if int(e.phase) >= 2 and ready:
+		e.mid_barrage_timer = float(e.mid_barrage_timer)-raw_dt
+		if e.mid_barrage_timer <= 0:
+			for angle: float in _ring_angles(float(e.age)*0.8,14 if e.overdrive_timer > 0 else 10): _shot(s,e,angle)
+			e.mid_barrage_timer = 0.38 if e.overdrive_timer > 0 else 0.75
+	if e.dash > 0: return
+	var pattern := int(e.boss_pattern)%3
+	var warning_time := 0.60 if int(e.phase) >= 2 and pattern == 1 else 0.95
+	if e.attack <= warning_time and e.warning <= 0 and ready:
+		e.aim = s.player; e.warning = warning_time
+	if e.warning <= 0: return
+	e.warning = maxf(0,float(e.warning)-warning_dt)
+	if e.warning > 0: return
+	if pattern == 0:
+		_triple_laser(s,e)
+		e.attack = 2.35 if int(e.phase) >= 2 else 2.7
+		s.event.emit("boss_laser")
+	elif pattern == 1:
+		e.velocity = e.pos.direction_to(e.aim)*(850.0 if int(e.phase) >= 2 else 570.0)
+		e.dash = 0.62; e.attack = 2.35 if int(e.phase) >= 2 else 3.0
+		s.event.emit("dash")
+	else:
+		var volleys := 5 if int(e.phase) >= 2 else 4
+		var count := 17 if int(e.phase) >= 2 else 14
+		for volley in volleys:
+			_queue_volley(s,e,volley*(0.78 if int(e.phase) >= 2 else 1.0),
+				_ring_angles(float(e.age)+volley*0.11,count))
+		e.attack = 2.4
+		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,60)
+	e.boss_pattern = int(e.boss_pattern)+1
+
+static func _step_final_attacks(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float) -> void:
+	if e.dash > 0: return
+	if e.attack <= 0.8 and e.warning <= 0 and ready:
+		e.aim = s.player; e.warning = 0.8
+	if e.warning <= 0: return
+	e.warning = maxf(0,float(e.warning)-warning_dt)
+	if e.warning > 0: return
+	var pattern := int(e.boss_pattern)%5
+	if pattern == 2:
+		e.velocity = e.pos.direction_to(e.aim)*680.0; e.dash = 0.58
+		s.event.emit("dash")
+	elif pattern == 3:
+		var aimed: float = Vector2(e.pos).angle_to_point(s.player)
+		for volley in 4:
+			var angles: Array = []
+			for index in range(-4,5): angles.append(aimed-index*0.12)
+			_queue_volley(s,e,volley*0.82,angles)
+		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,85)
+	elif pattern == 4:
+		for ring_index in 3:
+			var base := float(e.age)*(-1.0 if ring_index%2 else 1.0)+ring_index*PI/20
+			_queue_volley(s,e,ring_index*1.1,_ring_angles(base,20))
+		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,110)
+	else:
+		var count := 20 if int(e.phase) == 3 else (18 if int(e.phase) == 2 else 16)
+		var base := float(e.age)*(1.8 if pattern else -1.35)
+		for volley in 4:
+			_queue_volley(s,e,volley,_ring_angles(base+volley*0.09,count))
+		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,70)
+	e.boss_pattern = int(e.boss_pattern)+1
+	e.attack = 1.1 if int(e.phase) == 3 else (1.45 if int(e.phase) == 2 else 2.1)
+
+static func advance_attacks(s: RefCounted, dt: float) -> void:
+	for volley: Dictionary in s.pending_boss_volleys.duplicate():
+		volley.delay = float(volley.delay)-dt
+		if volley.delay > 0: continue
+		var owner: Dictionary = {}
+		for e: Dictionary in s.enemies:
+			if int(e.id) == int(volley.owner) and e.hp > 0: owner = e; break
+		if not owner.is_empty():
+			for angle: float in volley.angles:
+				var offset: Vector2 = Vector2.from_angle(s.rng.randf()*TAU)*s.rng.randf_range(0,float(owner.radius)*0.34)
+				_shot(s,owner,angle+s.rng.randf_range(-0.025,0.025),owner.pos+offset)
+			s.effect.emit("boss_barrage",owner.pos,Vector2.ZERO,float(owner.radius)+24)
+		s.pending_boss_volleys.erase(volley)
+	for hazard: Dictionary in s.boss_hazards.duplicate():
+		if s.BossSpecial.persistent(s,hazard,dt): continue
+		var owner_alive := false
+		for e: Dictionary in s.enemies:
+			if int(e.id) == int(hazard.owner) and e.hp > 0: owner_alive = true; break
+		if not owner_alive:
+			s.boss_hazards.erase(hazard); continue
+		var previous := float(hazard.age)
+		hazard.age = previous+dt
+		if previous < float(hazard.delay) and hazard.age >= hazard.delay: s.event.emit("boss_laser")
+		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65 and not bool(hazard.hit):
+			if s.segment_hits(hazard.from,hazard.to,s.player,8.5+float(hazard.width)/2):
+				s.hurt(hazard.damage); hazard.hit = true
+		if hazard.age >= float(hazard.delay)+0.65: s.boss_hazards.erase(hazard)
+	s.BossSpecial.advance_marks(s,dt)
+
+static func defeated(s: RefCounted, e: Dictionary) -> void:
+	if int(e.kind) == 13 and s.mid_boss_defeated_at < 0:
+		s.mid_boss_spawned = true
+		s.mid_boss_defeated_at = s.elapsed
+		s.final_due = s.elapsed+120
+		s.encounter_stage = "intermission"
+	elif int(e.kind) == 14 and s.final_boss_defeated_at < 0:
+		s.final_boss_spawned = true
+		s.final_boss_defeated_at = s.elapsed
+		s.rush_next = s.elapsed+30
+		s.encounter_stage = "survival"
+	else: return
+	s.boss_intro = 0.0
+	s.hostile.clear()
+	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
+	s.BossSpecial.clear(s)
+	# Original guaranteed tier7 is not silently replaced by a normal chest.
+	# Phase5 will materialize/consume these explicitly deferred rewards.
+	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":7,"pos":e.pos,"earned_at":s.elapsed})
+	s.event.emit("boss_defeated")
+
+static func status_text(s: RefCounted) -> String:
+	var boss := current(s)
+	if not boss.is_empty():
+		var text := "%s · %d/%d 페이즈 · %d / %d" % [s.meteors[int(boss.kind)].name,int(boss.phase),PHASES[int(boss.kind)],ceili(maxf(0,boss.hp)),ceili(boss.max_hp)]
+		if s.BossSpecial.shielded(s,boss): text += " · 코어를 파괴하세요"
+		elif boss.overdrive_timer > 0: text += " · 과부하 %d초" % ceili(boss.overdrive_timer)
+		return text
+	if s.final_boss_defeated_at >= 0:
+		return "최종 보스 격파 · 급속 돌진체까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))
+	return "중간 보스까지 %d초" % ceili(maxf(0,180-s.elapsed))

@@ -1,0 +1,18 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+MIXED_SOAK fps=15 seconds=240.07 kills=700 cards=29 kinds=25 hazards=["trails", "hostile", "prism_waves", "mine_zones", "waves", "temporal_summons"]
+ERROR: 60fps every special hazard collection becomes active
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_mixed_soak_test.gd:8)
+       [1] verify (res://tests/special_mixed_soak_test.gd:49)
+MIXED_SOAK fps=60 seconds=240.02 kills=2363 cards=54 kinds=25 hazards=["trails", "hostile", "prism_waves", "mine_zones", "waves"]
+ERROR: 120fps every special hazard collection becomes active
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_mixed_soak_test.gd:8)
+       [1] verify (res://tests/special_mixed_soak_test.gd:49)
+MIXED_SOAK fps=120 seconds=240.01 kills=1945 cards=51 kinds=25 hazards=["trails", "hostile", "mine_zones", "prism_waves", "waves"]
+MIXED_SOAK checks=18 failures=2

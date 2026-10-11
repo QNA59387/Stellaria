@@ -1,0 +1,965 @@
+{
+  "source": "C:\\Users\\김은준PC\\Downloads\\Stellaria_v30.0",
+  "files": [
+    {
+      "path": "ambient.wav",
+      "bytes": 1411244,
+      "sha256": "a1ecf6693c0ecab1ac604f7deb79a8c91ab47214b9313fb7d6d04c80046680b6"
+    },
+    {
+      "path": "assets/concepts/achievement-badges-rarity-v2.png",
+      "bytes": 1277655,
+      "sha256": "2edc1b20c3f803d88adf9d8e21b6da4adec3fb56487c8dc77d7808450898eff9"
+    },
+    {
+      "path": "assets/concepts/achievement-badges-red-diamond-v3.png",
+      "bytes": 1800397,
+      "sha256": "6e853b8b608988eede7b4a98b9cf57f2f57f23b8ed7044274def6e84ee63cbc9"
+    },
+    {
+      "path": "assets/concepts/treasure-chests-rarity-v2.png",
+      "bytes": 1241212,
+      "sha256": "851166e1785a7a50ae7f82310a4941817b37c22646b7d9c06243a6ef64e2e0c5"
+    },
+    {
+      "path": "assets/concepts/treasure-chests-rarity-v3.png",
+      "bytes": 1301951,
+      "sha256": "45b1b3e7a9115b2b9496929095c4ac45d121afbd58e294b1bba9cb4d796a5a39"
+    },
+    {
+      "path": "assets/cosmic_treasure_chest.png",
+      "bytes": 1994617,
+      "sha256": "bbc672435e0db4b9cbdec450f578187b7ea5192e41c6e98205613446b2463665"
+    },
+    {
+      "path": "assets/stellaria-cover-alpha.png",
+      "bytes": 1117387,
+      "sha256": "3e502129698036492f6e96beda7571bdead7ae8b7214aba41cf6c573d4723c85"
+    },
+    {
+      "path": "assets/stellaria-cover.png",
+      "bytes": 955228,
+      "sha256": "63df59675e8ee6560308896f1e0bbe52e8adfa404f2c9d701ca56db2bf02d6e3"
+    },
+    {
+      "path": "assets/stellaria-menu-logo.png",
+      "bytes": 797045,
+      "sha256": "04fd1f4161b9a72fac8b62631beafd17ab9fb07c59cb985147798b76a78f4f60"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_bronze.png",
+      "bytes": 21547,
+      "sha256": "5068f8f4f4292c113349228057cfe1c9c806405cb96b472cb19aa310aee551c3"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_diamond.png",
+      "bytes": 27724,
+      "sha256": "a6b390bf67d347d00abb1cfbf1d3f994479094e65e1723fec00ed66cae005611"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_gold.png",
+      "bytes": 22989,
+      "sha256": "28a7a864f744e0a4874c96d7562121ad37decab5bb5a9e92a2c04fc250b27abf"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_locked.png",
+      "bytes": 20521,
+      "sha256": "8596d0e5ea174da5b21ac20511bd76d9dad4364913f105aec738a7c1a04fb5d3"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_red_diamond.png",
+      "bytes": 28903,
+      "sha256": "fc28584bfd19c591a9cf0095cb5afd6b12ab20aea6a7c39b903a7bbfb36a1457"
+    },
+    {
+      "path": "assets/ui/badges/badge_cards_silver.png",
+      "bytes": 22063,
+      "sha256": "51a75e6d06580f64aa9f9338ab8bf24d4ba5bd9d3336afc123de7874756d6eaf"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_bronze.png",
+      "bytes": 21952,
+      "sha256": "5f35542771d898602d8e554f5df152011bde2360345b9b5632fb6e7c204edf4b"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_diamond.png",
+      "bytes": 28684,
+      "sha256": "58f6438afca4c17a6e54b45cde8ec70574f94f5214b0831689fe4bb6fb528ace"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_gold.png",
+      "bytes": 23639,
+      "sha256": "8b0a8a42c7a49a1dd64888ecb2effbeebeb4777d3a86f3f40484969cc572509d"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_locked.png",
+      "bytes": 20643,
+      "sha256": "5b001f7dd39355f53a5ade9945ced5e5508db71b672abcbde23067bf280491d2"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_red_diamond.png",
+      "bytes": 29448,
+      "sha256": "00796597b8b89df65f1cde08f4dbec1d1c024cd0628d4fceeca5b1f19e8fd253"
+    },
+    {
+      "path": "assets/ui/badges/badge_chests_silver.png",
+      "bytes": 22188,
+      "sha256": "05bfc8eb5e84ac64e3b1c0557ccae38d74d18eaa8a09585789525b98a3bbddc9"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_bronze.png",
+      "bytes": 23299,
+      "sha256": "0110d34c8dfe17b86df5747721a8a2eb88a38a5d056332374f35cb52e276fcdc"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_diamond.png",
+      "bytes": 29599,
+      "sha256": "338e003a29c64e626cdfc8ef5baecdd1d1795ab2c947bec603a559283dadbc79"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_gold.png",
+      "bytes": 24817,
+      "sha256": "2b8c2a5668d20847f7f1027a27de5a529a38cc9446b7f294f6804c6e5cdf6ff9"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_locked.png",
+      "bytes": 21540,
+      "sha256": "3518425b90ad1c067dd3b0a0218469dce8eb2a38d17eaea34c3e04185339a964"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_red_diamond.png",
+      "bytes": 30101,
+      "sha256": "6427e0c14fdee398394ace4dd5363013e5ab131f207f898d9d4dff414905f21e"
+    },
+    {
+      "path": "assets/ui/badges/badge_combo_silver.png",
+      "bytes": 23744,
+      "sha256": "89d8d73fafb42ac3b371128edea969c439706e0cdfa8b056e49c0a43e2a08b13"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_bronze.png",
+      "bytes": 22881,
+      "sha256": "2902fc4c6c460d4177326abb927ecccb546bfad29e9d5a77eb6706da979b94c0"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_diamond.png",
+      "bytes": 29098,
+      "sha256": "d9132f46ad6c1270113cd93c912141a5d59fa0c1e980a5fa0b878f8ba4b2d5a7"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_gold.png",
+      "bytes": 24306,
+      "sha256": "17f5e9f2d312fc9139a16969eace7904dc029fc5e78b47f22f499ae599c0bbe6"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_locked.png",
+      "bytes": 21472,
+      "sha256": "feb17de5f9b3a014e849a240af0f5ca028c270096b533518205b35cb7353ee04"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_red_diamond.png",
+      "bytes": 29938,
+      "sha256": "a22d8bc5127c9aec582cdc526bb2067688ba98617a80c9c08c41585546ac6091"
+    },
+    {
+      "path": "assets/ui/badges/badge_damage_silver.png",
+      "bytes": 23355,
+      "sha256": "9ae84defb3c93110457f6863a2ce5c89586f0cfec509eaff186dd1defa41c3d2"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_bronze.png",
+      "bytes": 23100,
+      "sha256": "d2b3f09f71d74339814c4a1214bdd6af2ddfd0bb929396a44ed1b6a074612c88"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_diamond.png",
+      "bytes": 29037,
+      "sha256": "8a42045209965a88636ff10d21746c6944c1603d0e40cc60f256a11a3affc160"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_gold.png",
+      "bytes": 24658,
+      "sha256": "8b30037036f6713626209c8f6e4e1f83c59f58db7d38f0ee88c73f358291cdd9"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_locked.png",
+      "bytes": 21670,
+      "sha256": "3fa80eb5be36205a82d48479b712d42e8bb446de15ee41c8edad24f7530aa4e1"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_red_diamond.png",
+      "bytes": 30007,
+      "sha256": "77b3cfcaf0fc3cb5a82a69e6fe0f8a08c5fb402bdc5887570f56b21d40b9f47c"
+    },
+    {
+      "path": "assets/ui/badges/badge_final_speed_silver.png",
+      "bytes": 23653,
+      "sha256": "028fd0264ee2f53d1190b4512b9465cb75ebdfbb3c6d36bf408805531e21ceac"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_bronze.png",
+      "bytes": 22726,
+      "sha256": "470d53e5caa452d75704324f5903b5992a0886cfb96e2dbde2e3381c52764ba9"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_diamond.png",
+      "bytes": 28767,
+      "sha256": "318b909bc323ee3578612a1c0c3f8f033c308a92bb7af8cffb26aef3e4c9f1ff"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_gold.png",
+      "bytes": 23902,
+      "sha256": "0302e982ab29be5ff8f9f8ad53f1aaf0ecbfe7adc14699f76b0d00a3288cc14b"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_locked.png",
+      "bytes": 21288,
+      "sha256": "6a519192719f6d7e7a2b809374232b20a95c5a97fad5085a7d715bb671aa6ff2"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_red_diamond.png",
+      "bytes": 29554,
+      "sha256": "208230d19655266474c67b4a117a7bc9f040988a6ed62cc7c263a4c9f32e640b"
+    },
+    {
+      "path": "assets/ui/badges/badge_kills_silver.png",
+      "bytes": 22477,
+      "sha256": "8ab7241e830239d6085d8aa8c6ad28d283adbbb33911af58397ead1ad45bf724"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_bronze.png",
+      "bytes": 22112,
+      "sha256": "6719455226a272ce96628fcfb1f876d40a9d8e3cb0f36b89a1884f44c4b81d39"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_diamond.png",
+      "bytes": 29173,
+      "sha256": "fc7c9eca511df7da7ddc594931bd37c65de14198c3145c2b464cec4c03e55991"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_gold.png",
+      "bytes": 24195,
+      "sha256": "034aa03b31a414c81ba21a32370c6daf2ea1613191f315bfedbbe947880d6f30"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_locked.png",
+      "bytes": 20996,
+      "sha256": "1c5b33ebe68d103a234f93ddf8be1e35029b5ba9d9ec971da80936039702df7f"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_red_diamond.png",
+      "bytes": 28557,
+      "sha256": "909993fcecf2e3395eb66b6f6020c8097c1b4c1a29136074427f91dd71af14d8"
+    },
+    {
+      "path": "assets/ui/badges/badge_level_silver.png",
+      "bytes": 22970,
+      "sha256": "7312c0fd3cdac680f927c12181bbb70bdf6de21bf1974490e3c76f7a23ca9488"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_bronze.png",
+      "bytes": 21823,
+      "sha256": "f2160a8750f1beda6396d30de9083ab1d20a02ddda8489c5dc5339319068c358"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_diamond.png",
+      "bytes": 28109,
+      "sha256": "0e353136edf12bfef652337d77075034850fac1ea978a95aa86720cc7e8bb239"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_gold.png",
+      "bytes": 23408,
+      "sha256": "74a008f36637c4acc98b8999d585535e0ed7935a1c123ca41eeaab8c43b0ea4c"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_locked.png",
+      "bytes": 20561,
+      "sha256": "81385d5075dd20e9987b1c35ca35eec37ab5e0b3f9a2e909ac531a1efb631a45"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_red_diamond.png",
+      "bytes": 28812,
+      "sha256": "ab59a2dca952ba2ddb11d71d9c1d2398c53057601a81cad99d9925d63c88ee73"
+    },
+    {
+      "path": "assets/ui/badges/badge_mid_speed_silver.png",
+      "bytes": 22352,
+      "sha256": "fd51177d0e5e3f08ee0e3e55ddef0f0c69c165379e25d22bf0e7a958a7b0e9f3"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_bronze.png",
+      "bytes": 21318,
+      "sha256": "a2cc93c096fa1fab5037834d8b1d914b7a8d2396e9d7a643491b073da1c69f7b"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_diamond.png",
+      "bytes": 27700,
+      "sha256": "bb860d4efcc21e7abf914035e5dd2b85715554f82c4cf2e01b0368699387a71f"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_gold.png",
+      "bytes": 22942,
+      "sha256": "55d47773446c7f266b831786bc1c5f3be042ea43c01402e4ac03a9d506b1dde4"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_locked.png",
+      "bytes": 20167,
+      "sha256": "be80e41ef8761edea3e8c04d3c3bde4b1c2e8eb931d6edc8a693fb9a6b8d89d6"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_red_diamond.png",
+      "bytes": 28161,
+      "sha256": "42f5ad8b95bb381c6a2651c189a25af47d6b24caed7e4a34a19c580b52fc97c8"
+    },
+    {
+      "path": "assets/ui/badges/badge_powers_silver.png",
+      "bytes": 21713,
+      "sha256": "eb8a42add2ab838109df97689998f57799814f8d0ed0cb84e143c28d069263d3"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_bronze.png",
+      "bytes": 23092,
+      "sha256": "2d9ea8c825d1721eb44b54d5ea21b4a84b0d8fc32b46108e18ab5585bb3b3428"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_diamond.png",
+      "bytes": 28927,
+      "sha256": "31fa69c015cecb517bd3a11c1fadabf99aab61e6da006f044cb655e6a29a6d6d"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_gold.png",
+      "bytes": 24457,
+      "sha256": "97c9a5e885e300581c0677c1bd6a84a3ce18e43f9c50febcb50e31976f8505bd"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_locked.png",
+      "bytes": 21366,
+      "sha256": "7a7adfb6d1ac754e05b96b5558944d40980683fce9c4c5b878e8fe3bd80fbca6"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_red_diamond.png",
+      "bytes": 29840,
+      "sha256": "72f2acd626272fe71313d8bb1fb58df552b1db93a28a92d670cb2f1f0fec5da6"
+    },
+    {
+      "path": "assets/ui/badges/badge_rush_silver.png",
+      "bytes": 23229,
+      "sha256": "a824852a167e2b6c1a259ac4287da7aeaafb8aac2a08296309a48abb91fb624e"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_bronze.png",
+      "bytes": 20452,
+      "sha256": "34e43290cd198e22c69f178980bcade369e1399da797d8a821264d127735db18"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_diamond.png",
+      "bytes": 27169,
+      "sha256": "e13e1647352dda9ec2c3643d58ac1e56248e174e672cf1c199f17f8585394751"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_gold.png",
+      "bytes": 22200,
+      "sha256": "b15989955091442ccea973be61cde5b7eb2f3346f101eaa5b6197508aba67e9b"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_locked.png",
+      "bytes": 19984,
+      "sha256": "a2959a2444ddee428b299d7a85fc4e168c4505728800091047166a80e3388ca2"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_red_diamond.png",
+      "bytes": 27012,
+      "sha256": "39a7ff8a2c37daa7bae5ec1e325251a4eff65d0f8a35b92829240494a0701442"
+    },
+    {
+      "path": "assets/ui/badges/badge_score_silver.png",
+      "bytes": 21019,
+      "sha256": "5616011953a8aeecd25c8713108dc4dd4f3c33d24c16f6aaa74b339173651fd8"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_bronze.png",
+      "bytes": 22180,
+      "sha256": "4a5bb68295853570e72586130a72c8899a7fd07c5d5218e68e761b2b75e9678c"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_diamond.png",
+      "bytes": 28869,
+      "sha256": "2a5b971d29ce661581f0cef12155cb35125aec0aa219a8dffae710aa876e0e6d"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_gold.png",
+      "bytes": 23702,
+      "sha256": "8a88a9958a284ab6b172f16e7ab98606a259180c29fdce50ff5adf850465da4d"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_locked.png",
+      "bytes": 20857,
+      "sha256": "f52c32d09f376a2c3babd81d0d41e129aaad91f58b03d61d88e39784ad30ee54"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_red_diamond.png",
+      "bytes": 29897,
+      "sha256": "3a67e6e213d2d426b355bdab558fb23fd04a7a86702f144c26a19099a0f4ffcf"
+    },
+    {
+      "path": "assets/ui/badges/badge_survival_silver.png",
+      "bytes": 22773,
+      "sha256": "e003fc64bc232ac4427e098b2dcc3567dfb119b89aedf76efdef8ff9777c4bca"
+    },
+    {
+      "path": "assets/ui/chests/chest_common.png",
+      "bytes": 90266,
+      "sha256": "dba1aab473b113051467d1697bfaa3556d5bf323fbd327be7e022e0f4bcd5076"
+    },
+    {
+      "path": "assets/ui/chests/chest_divine.png",
+      "bytes": 254416,
+      "sha256": "09edac4e3e6f1587ef2a520ee4ce9c16cd89261afe14c864e1c64c3b3e6ad549"
+    },
+    {
+      "path": "assets/ui/chests/chest_epic.png",
+      "bytes": 1222389,
+      "sha256": "9cf56d5d13016a83ad04999b063b39f1a73d7c8df468be99c3958912fa0e7e8b"
+    },
+    {
+      "path": "assets/ui/chests/chest_legendary.png",
+      "bytes": 179744,
+      "sha256": "7febf6331118128fea6cdac178bdd1e130fba7c99d61ac7d7cfff7eb950620e7"
+    },
+    {
+      "path": "assets/ui/chests/chest_mythic.png",
+      "bytes": 181981,
+      "sha256": "aab43d4a9737035b816f11f894c487aa2b012073ccfdef020ba0e9cc92006b14"
+    },
+    {
+      "path": "assets/ui/chests/chest_rare.png",
+      "bytes": 1262848,
+      "sha256": "98ec4125b86a52446fea03adc51f238feb05b7f81b62ba03d412687e7fd19f63"
+    },
+    {
+      "path": "assets/ui/chests/chest_special.png",
+      "bytes": 191815,
+      "sha256": "e00767ffa804cec815e083cb77a7177c63b02de04b28d0be7cfd14db9a65b9dd"
+    },
+    {
+      "path": "assets/ui/chests/chest_uncommon.png",
+      "bytes": 95364,
+      "sha256": "eefa4e3809b8eee85b9eddf3c5c4352bf03129b1a7885a157696dcb3959e158f"
+    },
+    {
+      "path": "badges.py",
+      "bytes": 3957,
+      "sha256": "1a62139e0e0b8091cdd4d313a58e45907c5724615daa7184414742fdbcd24692"
+    },
+    {
+      "path": "BMHANNAPro.ttf",
+      "bytes": 1063060,
+      "sha256": "46dd67f836604840fe5abf9695d7982f396406260465fc225136ea23bed18e0a"
+    },
+    {
+      "path": "boss-alert.wav",
+      "bytes": 13484,
+      "sha256": "03fec33ac90a96e934ef3f145db822620b5a873305ef672342b2905c22d2b92b"
+    },
+    {
+      "path": "boss-laser.wav",
+      "bytes": 238120,
+      "sha256": "6969413a4a833ccbcb7885e00224116c5142c24eb27052ecb2fe748f20d21f7a"
+    },
+    {
+      "path": "briefing.py",
+      "bytes": 3791,
+      "sha256": "1009c411ca9e540bd101c4d3e2c2ee1753b278e3fdf8cf19cfd869335502d37e"
+    },
+    {
+      "path": "build_laser_audio.py",
+      "bytes": 1951,
+      "sha256": "28af1e56e9f7446bc9207f52e98a8ea1fd8c1ac583ccaea8071b25e6544da5d5"
+    },
+    {
+      "path": "build_ui_sprites.py",
+      "bytes": 3003,
+      "sha256": "ab10ea2eddd0797c0f8e96ac87382203b015c0c9acccbaa34b99e3ad5742d511"
+    },
+    {
+      "path": "card-rare.wav",
+      "bytes": 10284,
+      "sha256": "31cbba78f469c1cd72ae1e25b3ae9d0ce5ef62c85616d65f29e42335de482684"
+    },
+    {
+      "path": "card.wav",
+      "bytes": 21212,
+      "sha256": "62bab249a1e453f4b1c4e42d9697b153787e967375bcb1bba23fde83aee54262"
+    },
+    {
+      "path": "chain.wav",
+      "bytes": 19448,
+      "sha256": "2bf1c1c37c334efd05600042254f8b0fd74cf666a45918689447283f5bdefa44"
+    },
+    {
+      "path": "config.py",
+      "bytes": 3098,
+      "sha256": "5b3e2754c1d0da719b1d0c90c2172f1d8e77c19552f471e165255a627907c10b"
+    },
+    {
+      "path": "dash.wav",
+      "bytes": 24740,
+      "sha256": "a6c5d5b0dd4e1478175ed31d0793291f3e701d6374cfec333a40a37b4b5c4903"
+    },
+    {
+      "path": "display.py",
+      "bytes": 1210,
+      "sha256": "7f739168267825a74aef2b518b03b35ec9da67d6bc9e0ec9e9ff0a2b682756f3"
+    },
+    {
+      "path": "effect_batch.py",
+      "bytes": 2944,
+      "sha256": "4afed35f85c1286a3eb0475e70130e388ef94bc20a3f81713fa86c655b29cc0c"
+    },
+    {
+      "path": "encounters.py",
+      "bytes": 16393,
+      "sha256": "7b90939c0f5ff2dab9e529692bea9f00bacb58dba943a210dff421fd73dc5a41"
+    },
+    {
+      "path": "enemy-shot.wav",
+      "bytes": 3244,
+      "sha256": "bbe186afb46a4d9400f154c12a930912b7b58cd69f9550f1433342fddd0a9cfa"
+    },
+    {
+      "path": "engine.py",
+      "bytes": 75439,
+      "sha256": "31f134bf1d483cf29d2d705cb2dae57c4f5ffdd6ef08eace1f4229126c501252"
+    },
+    {
+      "path": "FIX_NOTES.md",
+      "bytes": 2608,
+      "sha256": "39021b0aa424ee50708f469a149f42fe6951307c587afd3c84be72bad250ebfa"
+    },
+    {
+      "path": "gravity-pull.wav",
+      "bytes": 51200,
+      "sha256": "3f9081a4883b2149d015c7911c2cdf4c10eb4836cd49a09c2fff89acc706abb7"
+    },
+    {
+      "path": "HiKR-ExtraBold.ttf",
+      "bytes": 2353780,
+      "sha256": "5e4a305ca81d828d18e3528c66c6450da76dc8399f3ac92dfab04404197babe6"
+    },
+    {
+      "path": "hit.wav",
+      "bytes": 4204,
+      "sha256": "bc7056cced75b33f547a45feb0a7aebbb86ecf92c5f27240c7b141ee35e4fd37"
+    },
+    {
+      "path": "kill.wav",
+      "bytes": 16802,
+      "sha256": "38eefbc940d90efdbe30c69fc361f79d6f1a7b52efd44f10d37f6629ba03fae8"
+    },
+    {
+      "path": "laser-new.wav",
+      "bytes": 191080,
+      "sha256": "7cf981054d53b36ef353c2ac30992582fac680518974d28d0d298fcbf54c241e"
+    },
+    {
+      "path": "laser.wav",
+      "bytes": 79424,
+      "sha256": "6e3ca32fc59c0047cef5578385497dc7989fddb3061236e8c598793bcc51d0fc"
+    },
+    {
+      "path": "launch.py",
+      "bytes": 855,
+      "sha256": "caf4506eda125b56456c03e4c8a48c6602e7749f737f91d88878d36ff605ab2e"
+    },
+    {
+      "path": "leaderboard_server.py",
+      "bytes": 4874,
+      "sha256": "09cb5a0f163cf0a17416e8336cfeb76da18c28964ac8f8d88115af8130c8da23"
+    },
+    {
+      "path": "level.wav",
+      "bytes": 42380,
+      "sha256": "2a2217c7e4dbb2d7abc0188622b1d20f2ca7a599226f6c1a451a8fc4a447a85e"
+    },
+    {
+      "path": "main.py",
+      "bytes": 101280,
+      "sha256": "c5832b8d4321acdccbf667d46c6239dc8bfb182ec39071c4943bbd91fca5f456"
+    },
+    {
+      "path": "mine-soft.wav",
+      "bytes": 26504,
+      "sha256": "a591461a3f886c233ba4e423997fd03799a7f420dc172f50f06d11d64e5dab72"
+    },
+    {
+      "path": "music-boss.wav",
+      "bytes": 1058444,
+      "sha256": "32ae20ddeca9eca709760b2c2e2d71a8fda46c643ba432c735b776968ba74db0"
+    },
+    {
+      "path": "music-boss1.wav",
+      "bytes": 4233644,
+      "sha256": "0f28dec972dd41c6e2db6ee6bb75db2c925fe2699256cf26ed97632505dd0a21"
+    },
+    {
+      "path": "music-boss2.wav",
+      "bytes": 4233644,
+      "sha256": "9131921e1a6387e87d79ae09e00556ef9adeef94fd9f4fd4a0ee0d7d37b9bd38"
+    },
+    {
+      "path": "music-early.wav",
+      "bytes": 1058444,
+      "sha256": "144684a3699e10ba6877075e41b89e1e1fbc3401a5558d23b3b9dcfa473878ec"
+    },
+    {
+      "path": "music-early1.wav",
+      "bytes": 1920044,
+      "sha256": "71b2411d9db08d544990e5ce1101ddb7b24c2a44fa91e86f432f23690daa9ea9"
+    },
+    {
+      "path": "music-early2.wav",
+      "bytes": 1920044,
+      "sha256": "201e12c568d927ca343a10d57990f67229ee10eaa9bd7d5da799d194b71c6e37"
+    },
+    {
+      "path": "music-late.wav",
+      "bytes": 1058444,
+      "sha256": "bc50b65ed9606a12b483cc748b8ecf40e64798f10cc49e91994a705d23f0401a"
+    },
+    {
+      "path": "music-late1.wav",
+      "bytes": 1920044,
+      "sha256": "c205302afcbfeb7f28b89eaa68877e5a1d282cb22a1baa2d2cac5c5c7a246bfa"
+    },
+    {
+      "path": "music-late2.wav",
+      "bytes": 1920044,
+      "sha256": "9a5b6e7b6c2310703463725631797af52894e62d89134ddc2692657394c3d808"
+    },
+    {
+      "path": "music-mid.wav",
+      "bytes": 1058444,
+      "sha256": "e4060ba9789bd16df59c382164113072a87b5247f04c32f358a7e112b30125d0"
+    },
+    {
+      "path": "music-mid1.wav",
+      "bytes": 1920044,
+      "sha256": "7cfb15e7129c8ae9ddcfe55d35b94195da02fd11415cebaca62c57cac4a41e75"
+    },
+    {
+      "path": "music-mid2.wav",
+      "bytes": 1920044,
+      "sha256": "48986994f7e3492a9df5cc2ae085157a14bd4e92eb1483c8628121b84e43de71"
+    },
+    {
+      "path": "native_accel.py",
+      "bytes": 471,
+      "sha256": "99d58a9bcadffce30c56db1765645c4c6ae8f7cd543bee37719ef843d8cd8241"
+    },
+    {
+      "path": "native_accel.pyx",
+      "bytes": 386,
+      "sha256": "d0cce451cb456a8a362066fb739aa11ceaa14b72b8d46429dc4b1cad23c4683e"
+    },
+    {
+      "path": "NotoSansKR-VF.ttf",
+      "bytes": 10415532,
+      "sha256": "018174e8cdd366aff67c8d366c7dc806a7babbe7f2819fc23b00d59f7b8353d0"
+    },
+    {
+      "path": "NotoSerifKR-VF.ttf",
+      "bytes": 10813440,
+      "sha256": "592a6815988882fe924cd80673838863521f6beafb94cfebd9c27bd72ed5de40"
+    },
+    {
+      "path": "panels.py",
+      "bytes": 39215,
+      "sha256": "dd5df57dfc8c7bfedc5d85fca4e3f05374aece9448a4b460363acd929fb10f55"
+    },
+    {
+      "path": "performance.py",
+      "bytes": 2473,
+      "sha256": "a347a92bb76b473335412971840e8d24319ff7934ce7735038c83a3a793f2ca4"
+    },
+    {
+      "path": "performance_monitor.py",
+      "bytes": 7190,
+      "sha256": "fa64e8b4ec7b5e8ff781ddb99816a548b937cbb521e4070587e19193a57d1c2b"
+    },
+    {
+      "path": "PHASE6_NOTES.md",
+      "bytes": 703,
+      "sha256": "eaaebe69ec1a17b20c03f7dc6b25d32865012e01c1a55d32a084370677215fa3"
+    },
+    {
+      "path": "prism.py",
+      "bytes": 4916,
+      "sha256": "2e998fe63ecc9c795cc8349213e84292f8f203a90f086ca6449681f65fe8866e"
+    },
+    {
+      "path": "README.md",
+      "bytes": 16127,
+      "sha256": "674a0acb3a58265e99f75038a738202792cd2c7518254ecaf02edba421c31f74"
+    },
+    {
+      "path": "render_cache.py",
+      "bytes": 9411,
+      "sha256": "ef3ebc7310649b90895b3fd258f71cc4282e25420ac3dead433b8b2b96d14d4b"
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 27,
+      "sha256": "5f2d3bc663308e4ee742a6b1d23c2ebe635f4da5a97bdccd95b355f1ae48bd4d"
+    },
+    {
+      "path": "REWORK_2026-09-15.md",
+      "bytes": 3319,
+      "sha256": "2ea24e9b6f735e3075c4ddf57393c05b3eaf48569094e69bd038ea2f81d67bd4"
+    },
+    {
+      "path": "rush.py",
+      "bytes": 2512,
+      "sha256": "4eff690eb28afd0abb4f32192b5c9d93ad2e118c98b4aa05bd9e5374b7cade8e"
+    },
+    {
+      "path": "setup_native.py",
+      "bytes": 312,
+      "sha256": "7efeebe37ad902e461fd7ccc93e8120d833c2ec923d8791e5647c445ce87de58"
+    },
+    {
+      "path": "shared_scores.py",
+      "bytes": 10560,
+      "sha256": "3664d5c3396f783bcebd480acceacdc030aba1ab7d8582fa9edbf819f0aba140"
+    },
+    {
+      "path": "shield-break.wav",
+      "bytes": 33560,
+      "sha256": "30d5bed2cff599e32d70e95cd873187de4fea5bf70794f4af58ee34b85f73343"
+    },
+    {
+      "path": "shield-cast.wav",
+      "bytes": 42380,
+      "sha256": "bb51ba92045f2e2c836aedd033158dc5b79f72629b3e02581a4dfa3525508600"
+    },
+    {
+      "path": "shield-charge.wav",
+      "bytes": 63548,
+      "sha256": "f8a4b207a94583e131dcf5b5b2bf6bc52a15ec083fc35832957b107ef8446822"
+    },
+    {
+      "path": "shot.wav",
+      "bytes": 2124,
+      "sha256": "ddfbeb1a75e302adce5798e0cd4613bc119ceef50a9b534482d583dab64c81a8"
+    },
+    {
+      "path": "sniper.wav",
+      "bytes": 83834,
+      "sha256": "4754e1759532623fbe84197710742b6fe7f49f2d983ddda13830d2b5fdcd0852"
+    },
+    {
+      "path": "space.frag",
+      "bytes": 4500,
+      "sha256": "3416305cee58ca51f607160ac1112cd7cf7dc1c4cfbc8534fe2133796c684cc6"
+    },
+    {
+      "path": "storage.py",
+      "bytes": 2325,
+      "sha256": "4b86c26ad4dd79db9605d9c249827c2a92a776a9dcfc24d497381a70be08b5af"
+    },
+    {
+      "path": "teleport.wav",
+      "bytes": 37088,
+      "sha256": "eccef5ae76fd0bb3e21da347bd66837b4265fe3689a0996d99ae5e8ca39c9bc1"
+    },
+    {
+      "path": "tests/benchmark_long_run.py",
+      "bytes": 1088,
+      "sha256": "f939e837f646defaf59e47ff74834001bed8c0ebda175ecca933e728ab77c501"
+    },
+    {
+      "path": "tests/benchmark_render.py",
+      "bytes": 1956,
+      "sha256": "ba1634c7c9ea74071bc1ac49e7510b900ddd7586fc7c0591bd0365b3409a2cbe"
+    },
+    {
+      "path": "tests/smoke_live_rework.py",
+      "bytes": 4377,
+      "sha256": "92c3fb684ead7ec6256c16e2f4661a12207dfc647537184488f5e335d8bf058f"
+    },
+    {
+      "path": "tests/test_badges.py",
+      "bytes": 1463,
+      "sha256": "c9dca2d8b583027d6fb02f98102618c6d3f02570271219c587c5286b8693ad47"
+    },
+    {
+      "path": "tests/test_balance_patch.py",
+      "bytes": 4698,
+      "sha256": "59f017708b442b2df9a918e9a7d0c666af3c726e94e086edfdaedc92e213d8d9"
+    },
+    {
+      "path": "tests/test_boss_phase_rework.py",
+      "bytes": 6814,
+      "sha256": "0b000c727d32f2c0517dff6429bc091efee37ad10bbc8c5176c3797ffb770776"
+    },
+    {
+      "path": "tests/test_display_scaling.py",
+      "bytes": 740,
+      "sha256": "2dc4efc5b22ae1179a19d9c63b3fd0bf6f24395b3bf04a2f453959ea7c261372"
+    },
+    {
+      "path": "tests/test_echo.py",
+      "bytes": 978,
+      "sha256": "2ebe4afdcb49ff0eb233f3707e4952ad48fa715a86fc2aa1b2b3c7e0d06bf81b"
+    },
+    {
+      "path": "tests/test_encounters_patch.py",
+      "bytes": 2857,
+      "sha256": "f6b5e767cc4ff9f093e6fd309051560ae2795ee07b0397b8b7d67c799c9ebaa5"
+    },
+    {
+      "path": "tests/test_game.py",
+      "bytes": 3737,
+      "sha256": "54499a545ac49631c2d14bf35ab2e8fb92a3f386249e7048ac98a7c2ee811730"
+    },
+    {
+      "path": "tests/test_inertia.py",
+      "bytes": 2152,
+      "sha256": "f85bbd9c5a037a5bcc33a57b5d885f1ea5ac71613718d0b283651a0f776bb645"
+    },
+    {
+      "path": "tests/test_live_rework.py",
+      "bytes": 4459,
+      "sha256": "5d8c5109aa0feb98b2e73cfcd2a9eee91cf150cf0fc01884fbc06cc8aeb83634"
+    },
+    {
+      "path": "tests/test_new_meteors.py",
+      "bytes": 3168,
+      "sha256": "dcf37760da1801b548778a8a1e3f356e0b9a6e5ca89d9c9b99f2d7a8e3a6336c"
+    },
+    {
+      "path": "tests/test_performance_monitor.py",
+      "bytes": 1745,
+      "sha256": "96e06753504906dd4c87f588a24118c2d6991224dcfafd447a8129d48fc344db"
+    },
+    {
+      "path": "tests/test_phase5.py",
+      "bytes": 1179,
+      "sha256": "d9d41002ff080b9255bfcbd7942990f9f3c6d9e3b7c641b81afeb0e64f8e8056"
+    },
+    {
+      "path": "tests/test_phase6.py",
+      "bytes": 1190,
+      "sha256": "22cf329f0f5f166a320d165dc108775daeaffecb389de9c9e8fea5bef0cd8611"
+    },
+    {
+      "path": "tests/test_phase6_fix.py",
+      "bytes": 1511,
+      "sha256": "68c6b294c273a9389dca8638c9df623612ff0e15fa1480220a286d3d1dd50661"
+    },
+    {
+      "path": "tests/test_rush_roulette.py",
+      "bytes": 839,
+      "sha256": "0dff73f0725ddae1dfb8658b1c611a7897ee8049236c9d04e2323e9fe621b1e9"
+    },
+    {
+      "path": "tests/test_shared_scores.py",
+      "bytes": 5299,
+      "sha256": "9f4d0520799bbbdf3b70eb294cbc4a921ededb6d12b42e74d4a993341930e9d1"
+    },
+    {
+      "path": "tests/test_v10.py",
+      "bytes": 1503,
+      "sha256": "bd4ceead8a438f019b02250ad0aaa4665ad3ce68cde3a55e7a19d59e4318b192"
+    },
+    {
+      "path": "tests/test_v11.py",
+      "bytes": 420,
+      "sha256": "701549790d9eb0ec318bff9f7bb37cfbcd2dceff065a1602c43e11b84a73b4fa"
+    },
+    {
+      "path": "tests/test_v12.py",
+      "bytes": 789,
+      "sha256": "26fb71e7022a92e2ab86fc29456d4f3e26953eaa3389747a4790d0d25249f677"
+    },
+    {
+      "path": "tests/test_v13.py",
+      "bytes": 631,
+      "sha256": "ccb44c16a1bd733618b83c97b0f3824d1d736c3d2bc594ef0bfe2d592036a91d"
+    },
+    {
+      "path": "tests/test_v14.py",
+      "bytes": 1584,
+      "sha256": "7a07b7e5af76fe53876ec63d370f3a0e43954420115c8002052f6f73c78906ac"
+    },
+    {
+      "path": "tests/test_v16.py",
+      "bytes": 2506,
+      "sha256": "734fd0e6db6ae07221aefe01a0e201fd11c9709be5a1aa1f4f1578a21b6b70eb"
+    },
+    {
+      "path": "tests/test_v3.py",
+      "bytes": 3215,
+      "sha256": "e06a696fabcd936f4aca1922a7ba0f83f410f023d3509709d02eb771beb4be05"
+    },
+    {
+      "path": "tests/test_v4.py",
+      "bytes": 1211,
+      "sha256": "0c6e9b12c853479905aae7110874ad7aaaca6ac1b79cebaf3e03ebbb0e249abb"
+    },
+    {
+      "path": "tests/test_v5.py",
+      "bytes": 469,
+      "sha256": "c156a75e692eedd197cd24003b36a81b2f16df16fefc1b163630e39b208623b1"
+    },
+    {
+      "path": "tests/test_v6.py",
+      "bytes": 1418,
+      "sha256": "a496e5f2466464f09483c0dc3cc2eecd4a01992d37b93b217c119c1ba7ac9ae0"
+    },
+    {
+      "path": "tests/test_v7.py",
+      "bytes": 982,
+      "sha256": "e9c3461a5ab8f158645f9c3a6165615d0f0c5f77d2fcf3af813422478891ffb2"
+    },
+    {
+      "path": "tests/test_v9.py",
+      "bytes": 1061,
+      "sha256": "6a2b26327c76c67eeec6751ad8ae950e9d48a7b41a2f3a86b829a0b0784d391c"
+    },
+    {
+      "path": "tests/test_visual_balance_patch.py",
+      "bytes": 2716,
+      "sha256": "5c93cf5d98a804623c81081deb3f5fecf1795cedc8edcebe9c0635b248f35a3e"
+    },
+    {
+      "path": "upgrades.py",
+      "bytes": 12142,
+      "sha256": "a742020c2afda7e595528dbb142be1359ee52fe92779446ee3dd38fc4fd94f78"
+    },
+    {
+      "path": "VERSION.txt",
+      "bytes": 16,
+      "sha256": "779c1191a113f83a25acb2a91267fece21b89c4abfe6149b0d2d2c95ade1e634"
+    },
+    {
+      "path": "visuals.py",
+      "bytes": 32578,
+      "sha256": "e02c490f402aef2aafdb57ab18b9ef42fd1f624a71122d37a8ccb01dcaaa3113"
+    },
+    {
+      "path": "windows_ime.py",
+      "bytes": 2260,
+      "sha256": "ed6b86f1082a29f64dd0b24ae57e95ebfbebdb68095c510b26b6355a43ba075d"
+    },
+    {
+      "path": "xp.wav",
+      "bytes": 14156,
+      "sha256": "64fbea674fee927564bb290a6d23dc2287c1d4afc040d14a5c63be194c600718"
+    },
+    {
+      "path": "공유 리더보드 안내.md",
+      "bytes": 3155,
+      "sha256": "f6906fd2d5f89c6cabf9047ca2d009fbab52e5c5e87e291405ce6a21587fb5cb"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+PHASE1_VISUAL_INPUT: PASS (0 failures)
+Physical D/ESC/1, card mouse click consumption, screenshots 1280x720 and 960x540.

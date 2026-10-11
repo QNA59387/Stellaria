@@ -1,0 +1,20 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: pierce hits exactly two enemies in contact order
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/phase2_followup_test.gd:15)
+       [1] verify (res://tests/phase2_followup_test.gd:87)
+ERROR: stationary piercing bullet cannot repeatedly damage one enemy
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/phase2_followup_test.gd:15)
+       [1] verify (res://tests/phase2_followup_test.gd:98)
+ERROR: source contact damage for kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/phase2_followup_test.gd:15)
+       [1] verify (res://tests/phase2_followup_test.gd:131)
+PHASE2_FOLLOWUP: FAIL (51 checks, 3 failures)

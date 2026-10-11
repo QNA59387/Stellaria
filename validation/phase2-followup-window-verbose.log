@@ -1,0 +1,94 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+TextServer: Added interface "Dummy"
+TextServer: Added interface "ICU / HarfBuzz / Graphite (Built-in)"
+Unrecognized output string "misc2" in mapping:
+030000008a2e0000dd10000000000000,Hand Held Legend GC Ultimate,a:b0,b:b2,back:b17,dpdown:b5,dpleft:b6,dpright:b7,dpup:b4,guide:b18,leftshoulder:b10,leftstick:b8,lefttrigger:a3,leftx:a0,lefty:a1,misc1:b19,misc2:b24,paddle1:b13,paddle2:b12,rightshoulder:b11,rightstick:b9,righttrigger:a4,rightx:a2,righty:a5,start:b16,x:b1,y:b3,platform:Windows,
+Unrecognized output string "misc2" in mapping:
+030000000d0f00000202000000000000,Horipad O Nintendo Switch 2 Controller,a:b1,b:b0,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:b6,leftx:a0,lefty:a1,misc1:b13,misc2:b14,rightshoulder:b5,rightstick:b11,righttrigger:b7,rightx:a2,righty:a3,start:b9,x:b3,y:b2,platform:Windows,
+Unrecognized output string "misc2" in mapping:
+030000000d0f00009601000000000000,Horipad Steam,a:b0,b:b1,back:b10,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b6,leftstick:b13,lefttrigger:b8,leftx:a0,lefty:a1,misc2:b2,paddle1:b5,paddle2:b15,paddle3:b18,paddle4:b19,rightshoulder:b7,rightstick:b14,righttrigger:b9,rightx:a3,righty:a4,start:b11,x:b3,y:b4,platform:Windows,
+Unrecognized output string "misc2" in mapping:
+030000007e0500006920000000000000,Nintendo Switch 2 Pro Controller,a:b0,b:b1,back:b14,dpdown:b8,dpleft:b10,dpright:b9,dpup:b11,guide:b16,leftshoulder:b12,leftstick:b15,lefttrigger:b13,leftx:a0,lefty:a1~,misc1:b17,misc2:b20,paddle1:b18,paddle2:b19,rightshoulder:b4,rightstick:b7,righttrigger:b5,rightx:a2,righty:a3~,start:b6,x:b2,y:b3,platform:Windows,
+Native OpenGL API detected: 3.3: NVIDIA - NVIDIA GeForce RTX 5070
+NVAPI: Init OK!
+NVAPI: Profile not found, creating...
+NVAPI: Application not found in profile, creating...
+NVAPI: Error creating application: NVAPI_EXECUTABLE_ALREADY_IN_USE(code -167)
+Accessibility: window 0 adapter created.
+SDL: Init OK!
+Using "winink" pen tablet driver...
+Shader 'CanvasSdfShaderGLES3' SHA256: 5a9abb7972b57d5af7c068161f58b53b15f34eaee0a66ab230d21a6fa3e8b200
+Shader 'SkeletonShaderGLES3' SHA256: 76375faa122b4c1247fcd0a7b02de52fb22f1ec293fb4e5d42b75d1f6e9e0566
+Shader 'ParticlesShaderGLES3' SHA256: 701fc3fca72d95b2510b4922224ba0e2d5952fe7722d4e9feeb370cf4a2cdb3d
+Shader 'ParticlesCopyShaderGLES3' SHA256: 0aaab5edbaf5180ac64f6d6fd90880b20291b5548d74c38bb6fad44aa61291e4
+Shader 'CopyShaderGLES3' SHA256: e6f9488cce8bf0c0c42ec456222a48ae332ccdfd224b51ee64889c2b57397c4c
+Shader 'CubemapFilterShaderGLES3' SHA256: cbfc0f65eb149095e29d076463609390734e250cc9d7e51e4f3fda55a671378c
+Shader 'GlowShaderGLES3' SHA256: 97bea87d459aca59e74c7bc93340ee3f2bc3a7865c6089c8ba9451dc65f03277
+Shader 'PostShaderGLES3' SHA256: 37ff7df08406b3432cd073c517ef2d8e668861a2db997388945e2583bcb9e6be
+Shader 'FeedShaderGLES3' SHA256: 31c0ed3e73f1df7ce87a7b6e593a653b0a0a8f4a357028f388248b05ba78d4ed
+Shader 'CanvasShaderGLES3' SHA256: 080bec59761bdec7a3d7bd1def8042fafce9802b5c49b5378c4a250dceea1c2f
+Shader 'CanvasOcclusionShaderGLES3' SHA256: c52ae09421551398e92a2bf12c92fde74b9bae06a7e71cb061b9bc70471e8bd1
+Shader 'SceneShaderGLES3' SHA256: 0248226afd3fe857eaf076154f7a514f2822b63d91e1aa9f0974d3dd5e3ac024
+Shader 'SkyShaderGLES3' SHA256: a6ee9a8c8aa53b8b1e060d797921492a06fac328576716325c134a67e1799849
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+WASAPI: Activated output_device using IAudioClient3 interface
+WASAPI: wFormatTag = 65534
+WASAPI: nChannels = 2
+WASAPI: nSamplesPerSec = 48000
+WASAPI: nAvgBytesPerSec = 384000
+WASAPI: nBlockAlign = 8
+WASAPI: wBitsPerSample = 32
+WASAPI: cbSize = 22
+WASAPI: mix_rate = 48000
+WASAPI: fundamental_period_frames = 480
+WASAPI: min_period_frames = 480
+WASAPI: max_period_frames = 480
+WASAPI: selected a period frame size of 480
+WASAPI: detected 2 channels
+WASAPI: audio buffer frames: 480 calculated latency: 10ms
+
+TextServer: Primary interface set to: "ICU / HarfBuzz / Graphite (Built-in)".
+CORE API HASH: 2475187701
+EDITOR API HASH: 3867286884
+SceneTreeFTI: traversal method DEFAULT
+Loading resource: res://scripts/core/app.gd
+Loading resource: res://addons/funplay_mcp/runtime/funplay_mcp_runtime_bridge.gd
+Loaded system CA certificates
+Loading resource: res://tests/phase2_followup_visual.tscn
+Loading resource: res://tests/phase2_followup_visual.gd
+Loading resource: res://scenes/run.tscn
+Loading resource: res://scripts/core/run.gd
+Loading resource: res://assets/ui/chests/chest_common.png
+Loading resource: res://.godot/imported/chest_common.png-937a67802628db2b70d8889efd00279c.ctex
+Loading resource: res://assets/ui/chests/chest_uncommon.png
+Loading resource: res://.godot/imported/chest_uncommon.png-55219b314c5487264d1604e3cab303be.ctex
+Loading resource: res://assets/ui/chests/chest_rare.png
+Loading resource: res://.godot/imported/chest_rare.png-c1f3b86942a8eac3877832704b6ba24c.ctex
+Loading resource: res://assets/ui/chests/chest_epic.png
+Loading resource: res://.godot/imported/chest_epic.png-b2378b5a17b613a4e72ce2e86ec32d35.ctex
+Loading resource: res://assets/ui/chests/chest_legendary.png
+Loading resource: res://.godot/imported/chest_legendary.png-890fa583f5baf2d86ea2cab7d8669908.ctex
+Loading resource: res://assets/ui/chests/chest_mythic.png
+Loading resource: res://.godot/imported/chest_mythic.png-b94263e8e4ce6d1e130e8f9936bc94c1.ctex
+Loading resource: res://assets/ui/chests/chest_divine.png
+Loading resource: res://.godot/imported/chest_divine.png-f72a225ec6e9d8f1ae0efc65c6e487c6.ctex
+Loading resource: res://assets/fonts/BMHANNAPro.ttf
+Loading resource: res://.godot/imported/BMHANNAPro.ttf-597e911a1dc3ec09c0fa7f1cfff29627.fontdata
+Loading resource: res://assets/audio/ambient.wav
+Loading resource: res://.godot/imported/ambient.wav-4da868391f8baff6168923c55226c2d6.sample
+Loading resource: res://assets/audio/shot.wav
+Loading resource: res://.godot/imported/shot.wav-ac6ed86fa6b7982e876275e953a6b851.sample
+Loading resource: res://assets/audio/hit.wav
+Loading resource: res://.godot/imported/hit.wav-96dc477cdf4a42f381370dba6e3f75ce.sample
+Loading resource: res://assets/audio/kill.wav
+Loading resource: res://.godot/imported/kill.wav-7069c9e8c1a3e278ded04275cbe384ec.sample
+Loading resource: res://assets/audio/xp.wav
+Loading resource: res://.godot/imported/xp.wav-f48ddbabda646be7b778883a84f7ad58.sample
+CAPTURE three-cards image=(960, 540) window=(960, 540)
+CAPTURE chests image=(960, 540) window=(960, 540)
+CAPTURE catalog-top image=(960, 540) window=(960, 540)
+CAPTURE catalog-bottom image=(960, 540) window=(960, 540)
+CAPTURE catalog-empty image=(960, 540) window=(960, 540)
+CAPTURE catalog-owned image=(960, 540) window=(960, 540)
+CAPTURE probability image=(960, 540) window=(960, 540)
+PHASE2_FOLLOWUP_VISUAL: PASS (0 failures)

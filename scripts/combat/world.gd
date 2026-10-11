@@ -1,0 +1,381 @@
+extends Node2D
+## Phase-one render adapter; full Arcade meteor silhouettes arrive in phase three.
+var state: RefCounted
+var flashes: Array[Dictionary] = []
+var chest_textures: Array[Texture2D] = []
+var skill_flashes: Array[Dictionary] = []
+const Effects = preload("res://scripts/combat/card_effects.gd")
+const Special = preload("res://scripts/combat/special_enemies.gd")
+const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
+const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
+const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
+
+func bind(run_state: RefCounted) -> void:
+	state = run_state
+	for tier: String in ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"]:
+		chest_textures.append(load("res://assets/ui/chests/chest_%s.png" % tier))
+	state.feedback.connect(func(kind: String, at: Vector2) -> void:
+		for flash: Dictionary in flashes:
+			if flash.kind == kind and flash.life > 0.30 and flash.pos.distance_squared_to(at) < 144: return
+		flashes.append({"kind": kind, "pos": at, "life": 0.45})
+		if flashes.size() > 80: flashes.pop_front())
+	state.effect.connect(func(kind: String, at: Vector2, to: Vector2, radius: float) -> void:
+		for flash: Dictionary in skill_flashes:
+			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.5})
+		if skill_flashes.size() > 48: skill_flashes.pop_front())
+
+func _process(dt: float) -> void:
+	if state == null: return
+	if not state.paused and state.cards.is_empty() and not state.over:
+		for flash: Dictionary in flashes.duplicate():
+			flash.life -= dt
+			if flash.life <= 0: flashes.erase(flash)
+		for flash: Dictionary in skill_flashes.duplicate():
+			flash.life -= dt
+			if flash.life <= 0: skill_flashes.erase(flash)
+	queue_redraw()
+
+func _draw_boss_detail(e: Dictionary, color: Color) -> void:
+	var phase := int(e.phase)
+	var r := float(e.radius)
+	if int(e.kind) == 13:
+		var blades := 6 if phase >= 2 else 3
+		for i in blades:
+			var direction := Vector2.from_angle(float(e.rotation)*(1.45 if phase >= 2 else 1.0)+i*TAU/blades)
+			draw_line(e.pos+direction*r*0.18,e.pos+direction*r*(1.02 if phase >= 2 else 0.82),Color("ffc469"),6 if phase >= 2 else 5,true)
+		draw_arc(e.pos,r*0.34,0,TAU,32,Color("ffe1aa"),3,true)
+		if phase >= 2:
+			for i in 8:
+				var direction := Vector2.from_angle(i*TAU/8-float(e.rotation)*0.45)
+				draw_line(e.pos+direction*r*0.78,e.pos+direction*r*1.42,Color("ff4c27"),7,true)
+			draw_arc(e.pos,r*1.28,0,TAU,56,Color("ff6331"),5,true)
+	else:
+		draw_arc(e.pos,r*0.72,0,TAU,48,Color("ff5ab4"),4,true)
+		for layer in phase:
+			draw_arc(e.pos,r+12+layer*13+5*sin(state.elapsed*(2.4+layer*0.3)),0,TAU,64,Color("db65ff"),2+layer*0.7,true)
+		draw_circle(e.pos,r*0.28,Color("12051c"))
+		draw_circle(e.pos,r*0.13,Color("ffe0f5"))
+		var eyes := 6+2*(phase-1)
+		for i in eyes:
+			var angle := -float(e.rotation)*(1.8+phase*0.22)+i*TAU/eyes
+			draw_circle(e.pos+Vector2.from_angle(angle)*r*(0.58+0.08*(phase-1)),4+phase,Color("ff509b"))
+	if float(e.phase_flash) > 0:
+		draw_arc(e.pos,r+20+(2-float(e.phase_flash))*25,0,TAU,64,Color(color,minf(1,float(e.phase_flash))),3,true)
+
+func _draw_boss_special() -> void:
+	if state.boss_arena_radius < 700:
+		draw_arc(Vector2(640,360),state.boss_arena_radius,0,TAU,120,Color("dd5bff"),4,true)
+	for mark: Dictionary in state.boss_marks:
+		var color := Color("ff8f5f")
+		draw_circle(mark.pos,mark.radius,Color(color,0.12 if not mark.hit else 0.35))
+		draw_arc(mark.pos,mark.radius,0,TAU,48,color,2,true)
+		draw_arc(mark.pos,mark.radius*clampf(mark.age/mark.delay,0,1),0,TAU,48,color,2,true)
+	for marker: Dictionary in state.boss_summons:
+		if marker.delay > 0.7: continue
+		draw_arc(marker.pos,36,0,TAU,32,Color("ffb466"),3,true)
+		draw_line(marker.pos-Vector2(48,0),marker.pos+Vector2(48,0),Color("ffb466"),2)
+		draw_line(marker.pos-Vector2(0,48),marker.pos+Vector2(0,48),Color("ffb466"),2)
+	for warp: Dictionary in state.boss_teleports:
+		draw_circle(warp.pos,89,Color(1,0.3,0.1,0.12))
+		draw_arc(warp.pos,89,0,TAU,56,Color("ff8f5f"),3,true)
+		draw_string(UI_FONT,warp.pos+Vector2(-60,-97),"도약 경고 %.1f" % warp.life,HORIZONTAL_ALIGNMENT_CENTER,120,18,Color("ffbc7f"))
+	for core: Dictionary in state.boss_cores:
+		var color: Color = state.BossFlow.COLORS[int(core.kind)]
+		var boss: Dictionary = state.BossSpecial.owner(state,int(core.owner))
+		if not boss.is_empty():
+			draw_line(core.pos,boss.pos,Color(color,0.45),2,true)
+			draw_arc(boss.pos,boss.radius+10,0,TAU,64,Color("8adfff"),4,true)
+			draw_string(UI_FONT,boss.pos+Vector2(-40,-boss.radius-18),"피해 무효",HORIZONTAL_ALIGNMENT_CENTER,80,17,Color("8adfff"))
+		draw_circle(core.pos,36,Color("101626"))
+		var diamond := PackedVector2Array()
+		for i in 4: diamond.append(core.pos+Vector2.from_angle(PI/4+i*PI/2)*30)
+		draw_colored_polygon(diamond,Color(color,0.7))
+		draw_arc(core.pos,41,-PI/2,-PI/2+TAU*clampf(core.life/8,0,1),48,color,4,true)
+		draw_rect(Rect2(core.pos+Vector2(-36,48),Vector2(72,5)),Color("29334a"))
+		draw_rect(Rect2(core.pos+Vector2(-36,48),Vector2(72*maxf(0,core.hp/core.max_hp),5)),color)
+		draw_string(UI_FONT,core.pos+Vector2(-65,-53),"흡수 코어 %.1f초" % core.life,HORIZONTAL_ALIGNMENT_CENTER,130,18,color)
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color("07101e"))
+	for i in 100:
+		var at := Vector2((i * 389 + 41) % 1280, (i * 173 + 27) % 720)
+		draw_circle(at, 1.0 if i % 3 else 1.7, Color(0.38, 0.51, 0.67, 0.4))
+	if state == null: return
+	_draw_boss_special()
+	for field: Dictionary in state.fields:
+		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
+		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
+	for trail: Dictionary in state.trails:
+		var life_ratio: float = clampf(float(trail.life)/4.095,0,1)
+		var radius: float = float(trail.radius)*sqrt(life_ratio)
+		var alpha: float = minf(1,float(trail.life)/0.9)
+		draw_circle(trail.pos,radius*1.35,Color(1,0.15,0.05,0.16*alpha))
+		draw_circle(trail.pos,radius*0.72,Color(1,0.8,0.24,0.72*alpha))
+	for zone: Dictionary in state.mine_zones:
+		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)
+		draw_circle(zone.pos,Special.MINE_RADIUS,Color(0.27,0.07,0.41,0.42))
+		draw_circle(zone.pos,Special.MINE_RADIUS*0.71,Color(1,0.28,0.25,0.22))
+		draw_arc(zone.pos,Special.MINE_RADIUS,0,TAU,56,Color("c540ff"),4,true)
+		draw_arc(zone.pos,Special.MINE_RADIUS-7,0,TAU,52,Color("ff3d5b"),2,true)
+		draw_arc(zone.pos,maxf(12,Special.MINE_RADIUS*(0.28+0.62*mine_charge)),0,TAU,40,Color("ffb746"),3,true)
+		for spoke in 10:
+			var spoke_angle: float = spoke*TAU/10.0-float(zone.age)*1.35
+			draw_line(zone.pos+Vector2.from_angle(spoke_angle)*22,zone.pos+Vector2.from_angle(spoke_angle)*(Special.MINE_RADIUS-11),Color(0.84,0.36,1,0.57),2)
+	for wave: Dictionary in state.waves:
+		draw_arc(wave.pos,float(wave.radius),0,TAU,72,Color("8bd0ff"),4,true)
+		draw_arc(wave.pos,maxf(1,float(wave.radius)-8),0,TAU,72,Color(0.55,0.82,1,0.62),1,true)
+	for pickup: Dictionary in state.buff_pickups:
+		var color: Color = BUFF_COLORS[pickup.kind]
+		draw_circle(pickup.pos,11,color.darkened(0.6))
+		draw_arc(pickup.pos,12,0,TAU,20,color,2,true)
+		draw_line(pickup.pos-Vector2(5,0),pickup.pos+Vector2(5,0),color,2)
+		draw_line(pickup.pos-Vector2(0,5),pickup.pos+Vector2(0,5),color,2)
+		draw_string(UI_FONT,pickup.pos+Vector2(-23,28),Effects.BUFF_NAMES[pickup.kind],HORIZONTAL_ALIGNMENT_CENTER,46,14,color)
+	for gem: Dictionary in state.gems:
+		draw_circle(gem.pos, 8, Color(0.3, 1, 0.8, 0.12))
+		draw_circle(gem.pos, 4, Color("70f5c2"))
+	for merge: Dictionary in state.gem_merges:
+		for orb: Dictionary in merge.orbs:
+			draw_circle(orb.pos,3,Color("70f5c2"))
+		draw_circle(merge.pos,7,Color(0.3,1,0.8,0.15))
+	for chest: Dictionary in state.chests:
+		var texture := chest_textures[clampi(int(chest.tier), 0, 6)]
+		var size := texture.get_size()
+		var fitted := size * (48.0 / maxf(size.x, size.y))
+		draw_texture_rect(texture, Rect2(chest.pos - fitted / 2, fitted), false)
+	for edge: Dictionary in state.prism_waves:
+		var edge_color := Special.COLORS[17]
+		draw_line(edge.a,edge.b,Color(edge_color,0.25),8+int(edge.tier)*2,true)
+		draw_line(edge.a,edge.b,Color(edge_color,0.92),2.5+int(edge.tier),true)
+	for enemy: Dictionary in state.enemies:
+		var kind := int(enemy.kind)
+		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
+		var points := PackedVector2Array()
+		if kind == 17:
+			for i in 6: points.append(enemy.pos+Vector2.from_angle(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0)*enemy.radius)
+		else:
+			for i in 11:
+				var radius: float = enemy.radius * (0.76 + 0.24 * absf(sin(float(enemy.id * 7 + i * 13))))
+				points.append(enemy.pos + Vector2.RIGHT.rotated(i * TAU / 11 + enemy.rotation) * radius)
+		if enemy.get("hatchling",false):
+			points.clear()
+			var facing: float = enemy.velocity.angle()
+			for point: Vector2 in [Vector2(1.05,0),Vector2(0.28,0.62),Vector2(-0.72,0.78),Vector2(-0.48,0),Vector2(-0.72,-0.78),Vector2(0.28,-0.62)]:
+				points.append(enemy.pos+point.rotated(facing)*enemy.radius)
+			enemy_color = Special.COLORS[21]
+		elif kind in Special.OUTLINES:
+			points.clear()
+			var angle: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
+			for point: Vector2 in Special.OUTLINES[kind]:
+				points.append(enemy.pos+point.rotated(angle)*enemy.radius)
+			if kind in Special.DASH_KINDS and enemy.warning > 0:
+				var endpoint: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*Special.dash_length(enemy)
+				draw_line(enemy.pos,endpoint,Color(enemy_color,0.45),2,true)
+				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
+			elif kind in Special.DASH_KINDS and enemy.dash > 0:
+				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
+		draw_colored_polygon(points, enemy_color.darkened(0.65))
+		points.append(points[0])
+		draw_polyline(points, enemy_color, 2, true)
+		draw_circle(enemy.pos, enemy.radius * 0.24, enemy_color.darkened(0.35))
+		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
+		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
+			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
+			var boss_dash := (kind == 13 and int(enemy.boss_pattern)%3 == 1) or (kind == 14 and int(enemy.boss_pattern)%5 == 2)
+			draw_line(enemy.pos,enemy.pos+boss_direction*1600,Color(enemy_color,0.28 if boss_dash else 0.16),enemy.radius*(1.15 if boss_dash else 0.35),true)
+			draw_line(enemy.pos,enemy.pos+boss_direction*1600,Color(1,0.88,0.73,0.7),2,true)
+			draw_arc(enemy.pos,enemy.radius+9,0,TAU,36,Color.WHITE,3,true)
+		if kind == 12 and float(enemy.get("warning",0)) > 0:
+			var charge: float = clampf(1.0-float(enemy.warning),0,1)
+			draw_circle(enemy.pos,Special.EXPLOSION_RADIUS,Color(1,0.18,0.32,0.035+charge*0.035))
+			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS,0,TAU,64,Color(1,0.36,0.50,0.35+charge*0.35),2,true)
+			draw_arc(enemy.pos,enemy.radius+8,0,TAU*charge,32,Color.WHITE,3,true)
+			draw_string(UI_FONT,enemy.pos+Vector2(-38,enemy.radius+30),"폭발 준비",HORIZONTAL_ALIGNMENT_CENTER,76,12,enemy_color)
+		if kind == 16 and float(enemy.get("warning",0)) > 0:
+			var mine_progress: float = clampf(1.0-float(enemy.warning)/0.35,0,1)
+			draw_circle(enemy.pos,Special.MINE_RADIUS,Color(0.28,0.10,0.55,0.06+mine_progress*0.05))
+			draw_arc(enemy.pos,Special.MINE_RADIUS,0,TAU,48,Color("8d74ff"),2,true)
+			draw_arc(enemy.pos,enemy.radius+(Special.MINE_RADIUS-enemy.radius)*mine_progress,0,TAU,40,Color("65d9ff"),3,true)
+		if kind == 18:
+			var pulse: float = 0.5+0.5*sin(state.elapsed*7)
+			draw_circle(enemy.pos,enemy.radius*(0.30+0.08*pulse),Color("fff2a6"))
+			draw_arc(enemy.pos,enemy.radius*(0.58+0.10*pulse),0,TAU,28,Color("ffbd47"),2,true)
+			if float(enemy.get("warning",0)) > 0:
+				var pulse_progress: float = clampf(1.0-float(enemy.warning)/0.9,0,1)
+				draw_circle(enemy.pos,Special.PULSE_RADIUS,Color(1,0.40,0.20,0.035+0.04*pulse_progress))
+				draw_arc(enemy.pos,Special.PULSE_RADIUS,0,TAU,72,Color("ffbd47"),3,true)
+				draw_arc(enemy.pos,enemy.radius+(Special.PULSE_RADIUS-enemy.radius)*pulse_progress,0,TAU,60,Color("fff2a6"),3,true)
+		if kind == 25:
+			draw_arc(enemy.pos,enemy.radius+7,0,TAU,30,Color("8bd0ff"),2,true)
+			draw_arc(enemy.pos,enemy.radius+14,0,TAU,34,Color(0.55,0.82,1,0.55),1.5,true)
+			if float(enemy.get("warning",0)) > 0:
+				var wave_progress: float = clampf(1.0-float(enemy.warning),0,1)
+				draw_circle(enemy.pos,Special.WAVE_RADIUS,Color(0.55,0.82,1,0.035+0.035*wave_progress))
+				draw_arc(enemy.pos,Special.WAVE_RADIUS,0,TAU,72,Color(0.55,0.82,1,0.65),2,true)
+				draw_arc(enemy.pos,enemy.radius+(Special.WAVE_RADIUS-enemy.radius)*wave_progress,0,TAU,64,Color("d7f1ff"),3,true)
+		if kind in [9,22] and float(enemy.get("warning",0)) > 0:
+			var beam_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
+			var warning_color := Color(enemy_color,0.55 if kind == 9 else 0.40)
+			draw_line(enemy.pos,beam_end,warning_color,5 if kind == 9 else 2,true)
+			draw_line(enemy.pos,beam_end,Color(1,0.85,0.92,0.38),1,true)
+			draw_circle(enemy.pos,10+6*(0.5+0.5*sin(state.elapsed*9)),Color(enemy_color,0.22))
+		if kind == 9 and float(enemy.get("laser",0)) > 0:
+			var laser_fade: float = clampf(float(enemy.laser)/Special.LASER_DURATION,0,1)
+			var laser_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
+			var laser_width: float = 14.0*(0.25+0.75*laser_fade)
+			draw_line(enemy.pos,laser_end,Color(enemy_color,0.18*laser_fade),laser_width*2.4,true)
+			draw_line(enemy.pos,laser_end,Color(enemy_color,0.88*laser_fade),laser_width,true)
+			draw_line(enemy.pos,laser_end,Color(1,1,1,0.96*laser_fade),maxf(1,laser_width*0.22),true)
+		if kind == 10:
+			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
+			draw_arc(enemy.pos,Special.BUFF_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,true)
+			draw_arc(enemy.pos,enemy.radius+12,0,TAU*buff_progress,40,enemy_color,3,true)
+			for marker in 4:
+				var marker_pos: Vector2 = enemy.pos+Vector2.from_angle(marker*TAU/4.0)*enemy.radius*0.5
+				draw_rect(Rect2(marker_pos-Vector2(4,4),Vector2(8,8)),enemy_color)
+		if kind == 15:
+			draw_circle(enemy.pos,Special.LENS_RADIUS,Color(enemy_color,0.025))
+			draw_arc(enemy.pos,Special.LENS_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,true)
+			for ring_radius in [enemy.radius+7.0,enemy.radius+15.0]: draw_arc(enemy.pos,ring_radius,0,TAU,32,Color(enemy_color,0.72),1.5,true)
+		if kind == 17:
+			draw_arc(enemy.pos,enemy.radius*0.55,0,TAU,24,Color("eadbff"),2,true)
+		if kind == 23:
+			var shield_progress: float = clampf(1-float(enemy.get("support_timer",Special.SHIELD_PERIOD))/Special.SHIELD_PERIOD,0,1)
+			draw_arc(enemy.pos,Special.SHIELD_RADIUS,0,TAU,52,Color(enemy_color,0.26),1,true)
+			draw_arc(enemy.pos,maxf(enemy.radius+22,Special.SHIELD_RADIUS*shield_progress),0,TAU,48,Color(enemy_color,0.62),2,true)
+			var satellites: Array = enemy.get("satellites",[])
+			for satellite_index in satellites.size():
+				if float(satellites[satellite_index]) <= 0: continue
+				var sat := Special.satellite_position(enemy,satellite_index)
+				var sat_pos := Vector2(sat.x,sat.y)
+				draw_circle(sat_pos,sat.z,Color("38495f"))
+				draw_arc(sat_pos,sat.z,0,TAU,20,enemy_color,2,true)
+		if kind == 26:
+			var rush_direction: Vector2 = enemy.velocity.normalized() if enemy.velocity.length_squared() > 0 else enemy.pos.direction_to(enemy.get("aim",state.player))
+			if float(enemy.get("warning",0)) > 0:
+				draw_line(enemy.pos,enemy.pos+rush_direction*1800,Color(enemy_color,0.45),enemy.radius*2.3,true)
+			if float(enemy.get("dash",0)) > 0:
+				for offset in [-0.6,0.0,0.6]:
+					var origin: Vector2 = Vector2(enemy.pos)+rush_direction.orthogonal()*float(enemy.radius)*float(offset)
+					draw_line(origin-rush_direction*380,origin,Color(1,0.37,0.22,0.62),12,true)
+		if kind == 19 and float(enemy.get("warning",0)) > 0:
+			var warp_progress: float = clampf(1.0-float(enemy.warning)/1.2,0,1)
+			draw_line(enemy.pos,enemy.aim,Color(enemy_color,0.35),2,true)
+			draw_arc(enemy.aim,34,0,TAU,40,Color(enemy_color,0.8),2,true)
+			draw_arc(enemy.aim,26,0,TAU*warp_progress,36,Color("65e7ff"),3,true)
+		if kind == 11 and enemy.velocity.length_squared() > 0:
+			var boost: float = float(enemy.get("echo_boost",0))
+			draw_line(enemy.pos-enemy.velocity.normalized()*(10+24*boost),enemy.pos-enemy.velocity.normalized()*enemy.radius*0.35,Color(enemy_color,0.25+0.45*boost),2+3*boost,true)
+		if enemy.get("hatchling",false):
+			var facing: float = enemy.velocity.angle()
+			var core := PackedVector2Array()
+			for point: Vector2 in [Vector2(0.42,0),Vector2(0,0.36),Vector2(-0.38,0),Vector2(0,-0.36)]:
+				core.append(enemy.pos+point.rotated(facing)*enemy.radius)
+			draw_colored_polygon(core,Color("cdffaa"))
+			draw_polyline(PackedVector2Array(Array(core)+[core[0]]),Color("f5ffe1"),1.5,true)
+		elif kind == 21:
+			if int(enemy.hatch_count) < 3:
+				var progress: float = clampf(1.0-float(enemy.attack)/5.625,0,1)
+				draw_arc(enemy.pos,enemy.radius+12,0,TAU*progress,40,enemy_color,3,true)
+				if enemy.attack < 1:
+					draw_arc(enemy.pos,enemy.radius+15+4*sin(state.elapsed*14),0,TAU,32,enemy_color,2,true)
+					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"부화 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)
+			for marker in range(maxi(0,3-int(enemy.hatch_count))):
+				var marker_pos: Vector2 = enemy.pos+Vector2.from_angle(marker*TAU/3.0)*enemy.radius*0.5
+				draw_circle(marker_pos,5,enemy_color)
+		if float(enemy.get("burn_time",0)) > 0:
+			draw_arc(enemy.pos,enemy.radius+3,0,TAU,24,Color("ff752c"),2,true)
+		if int(enemy.get("buff_stacks",0)) > 0:
+			var buff_pulse: float = 3+3*sin(state.elapsed*5+float(enemy.id))
+			draw_arc(enemy.pos,enemy.radius+8+buff_pulse,0,TAU,36,Color("ad52ff"),3,true)
+			draw_arc(enemy.pos,enemy.radius+16-buff_pulse*0.35,0,TAU,40,Color(0.36,0.13,0.57,0.75),2,true)
+		var ally_shields: Array = enemy.get("ally_shields",[])
+		for shield_index in ally_shields.size():
+			var shield_pos: Vector2 = Vector2(enemy.pos)+Vector2.from_angle(state.elapsed*2.1+shield_index*TAU/maxi(1,ally_shields.size()))*(float(enemy.radius)+20)
+			draw_circle(shield_pos,10,Color("38495f"))
+			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,true)
+		if enemy.hp < enemy.max_hp:
+			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
+			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
+	for bullet: Dictionary in state.bullets:
+		draw_line(bullet.pos - bullet.velocity.normalized() * 9, bullet.pos, Color("a5f5ff"), float(bullet.get("radius", 4)), true)
+	for bullet: Dictionary in state.hostile:
+		if bool(bullet.get("temporal",false)):
+			var bullet_angle: float = bullet.velocity.angle()
+			var diamond := PackedVector2Array()
+			for local: Vector2 in [Vector2(10,0),Vector2(0,6),Vector2(-10,0),Vector2(0,-6)]: diamond.append(bullet.pos+local.rotated(bullet_angle))
+			draw_colored_polygon(diamond,Color("5de1ff"))
+			draw_polyline(PackedVector2Array(Array(diamond)+[diamond[0]]),Color("e6b8ff"),2,true)
+			draw_line(bullet.pos-bullet.velocity.normalized()*18,bullet.pos-bullet.velocity.normalized()*7,Color(0.70,0.38,1,0.65),4,true)
+		elif int(bullet.get("source",-1)) == 22:
+			var sniper_direction: Vector2 = bullet.velocity.normalized()
+			draw_line(bullet.pos-sniper_direction*minf(260,bullet.velocity.length()*0.14),bullet.pos,Color(1,0.93,0.47,0.72),5,true)
+			draw_line(bullet.pos-sniper_direction*minf(170,bullet.velocity.length()*0.09),bullet.pos,Color("fff4b0"),2,true)
+			draw_circle(bullet.pos,float(bullet.get("radius",3))+2,Color("fffcec"))
+		else:
+			draw_line(bullet.pos,bullet.pos-bullet.velocity*0.018,Color("ff5878"),2,true)
+			draw_circle(bullet.pos,float(bullet.get("radius",5)),Color("ff5878"))
+	for hazard: Dictionary in state.boss_hazards:
+		var active: bool = float(hazard.age) >= float(hazard.delay)
+		var color: Color = state.BossFlow.COLORS[int(hazard.source)]
+		if active:
+			draw_line(hazard.from,hazard.to,Color(color,0.30),float(hazard.width)*1.65,true)
+			draw_line(hazard.from,hazard.to,Color(color,0.92),float(hazard.width),true)
+			draw_line(hazard.from,hazard.to,Color.WHITE,0.18*float(hazard.width),true)
+		else:
+			draw_line(hazard.from,hazard.to,Color(color,0.42),3,true)
+			for marker in 18:
+				var at: Vector2 = Vector2(hazard.from).lerp(hazard.to,float(marker)/18)
+				draw_circle(at,2.5,Color(1,0.86,0.72,0.70))
+	for warning: Dictionary in state.temporal_summons:
+		var progress: float = 1.0-float(warning.life)/float(warning.duration)
+		draw_circle(warning.pos,42,Color(0.7,0.3,1,0.08))
+		draw_arc(warning.pos,42,0,TAU,40,Color("c38cff"),2,true)
+		draw_arc(warning.pos,32,0,TAU*progress,36,Color("6de8ff"),4,true)
+		draw_line(warning.pos-Vector2(12,0),warning.pos+Vector2(12,0),Color("e8d2ff"),2)
+		draw_line(warning.pos-Vector2(0,12),warning.pos+Vector2(0,12),Color("e8d2ff"),2)
+	for i in int(state.stat("orbit")):
+		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*3+i*TAU/maxf(1,state.stat("orbit")))*90
+		draw_circle(at,16,Color("ba9af2"))
+		draw_circle(at,10,Color("4e4070"))
+	var gravity := mini(4,int(state.stat("gravity")))
+	for i in gravity:
+		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*1.8+i*TAU/gravity)*84
+		draw_arc(at,22,0,TAU,28,Color("9379dc"),2,true)
+	var drones := mini(7,int(state.stat("drone")))
+	for i in drones:
+		var at := Effects.drone_position(state,i,drones)
+		draw_colored_polygon(PackedVector2Array([at+Vector2(0,-8),at+Vector2(6,6),at+Vector2(-6,6)]),Color("94d0e8"))
+	var pos: Vector2 = state.player
+	if state.destination != Vector2.INF and not state.over:
+		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
+	if not state.over:
+		var angle: float = state.aim.angle() + PI / 2
+		var shape := PackedVector2Array()
+		for local: Vector2 in [Vector2(0,-19), Vector2(13,14), Vector2(0,8), Vector2(-13,14)]:
+			shape.append(pos + local.rotated(angle))
+		draw_colored_polygon(shape, Color("8ae5ff") if state.invincible <= 0 else Color.WHITE)
+		if state.shield > 0:
+			draw_circle(pos, 25, Color(0.8,0.92,1,0.06))
+			draw_arc(pos, 25, 0, TAU, 48, Color(0.9,0.97,1,0.6), 1.5, true)
+		if state.player_burn_ticks > 0:
+			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,true)
+	for flash: Dictionary in flashes:
+		var color := Color("70f5c2")
+		if flash.kind == "hurt": color = Color("ff6b80")
+		elif flash.kind == "burn": color = Color("ff6e1c")
+		elif flash.kind in ["shield", "shield_break"]: color = Color.WHITE
+		color.a = flash.life / 0.45
+		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else 25), 0, TAU, 32, color, 2, true)
+	for flash: Dictionary in skill_flashes:
+		var alpha: float = minf(0.55,flash.life*1.1)
+		var color := Color(0.65,0.55,1,alpha)
+		if flash.kind == "enemy_explosion": color = Color(1,0.28,0.42,alpha)
+		elif flash.kind in ["temporal_depart","temporal_arrive","temporal_summon","temporal_warning"]: color = Color(0.70,0.38,1,alpha)
+		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
+		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
+		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(0.70,0.32,1,alpha)
+		if flash.kind == "chain": draw_line(flash.pos,flash.to,Color(0.5,0.9,1,alpha),2,true)
+		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
+		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,true)

@@ -1,0 +1,4 @@
+a6b1bb59e7d0fd01bcbba3d85a84e6b0e0375e7b736f591a5a2bc1507209a474  Funplay.GodotMcp.v0.10.0.zip
+566c88b74049ceb680f8afbbc7e04d0f65cfb68a8ca9609a0ee761e0af9cf3c1  release-manifest.json
+04f3d5346793c085b2bcd0212d0cb3ceb408f29e82cc79844a6d7b4ff6bc6974  release-notes.md
+47c79e6e5ddbce3d843eb89859ae05d4a3917510cff37dfe5f8918061122ab93  server.json

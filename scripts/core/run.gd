@@ -1,0 +1,362 @@
+extends Node2D
+
+const State = preload("res://scripts/core/run_state.gd")
+const World = preload("res://scripts/combat/world.gd")
+var state := State.new()
+var hud: Label
+var health: ProgressBar
+var shield_bar: ProgressBar
+var experience: ProgressBar
+var boss_status: VBoxContainer
+var boss_label: Label
+var boss_health: ProgressBar
+var effects_status: Label
+var overlay: PanelContainer
+var modal_column: VBoxContainer
+var modal_kind := ""
+var chest_reveal_label: Label
+var chest_confirm_button: Button
+var audio: Dictionary = {}
+const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
+
+func _ready() -> void:
+	state.setup(App.source_catalog)
+	var world := World.new()
+	world.name = "World"
+	add_child(world)
+	world.bind(state)
+	_build_ui()
+	state.cards_requested.connect(_show_cards)
+	state.finished.connect(_show_result)
+	_build_audio()
+	_update_hud()
+
+func _build_audio() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for kind: String in ["ambient", "shoot", "enemy_shoot", "sniper", "laser", "shield_cast", "hit", "kill", "xp"]:
+		var player := AudioStreamPlayer.new()
+		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast"}.get(kind, kind)
+		player.stream = load("res://assets/audio/%s.wav" % file)
+		player.volume_db = -22 if kind == "ambient" else (-13 if kind == "shoot" else -8)
+		add_child(player)
+		audio[kind] = player
+	state.event.connect(func(kind: String) -> void:
+		if audio.has(kind): audio[kind].play())
+	var ambient: AudioStreamPlayer = audio.ambient
+	ambient.finished.connect(ambient.play)
+	ambient.play()
+
+func _release_audio() -> void:
+	for player: AudioStreamPlayer in audio.values():
+		player.stop()
+		player.stream = null
+	audio.clear()
+
+func _exit_tree() -> void:
+	_release_audio()
+
+func _physics_process(dt: float) -> void:
+	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
+	_update_hud()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over and state.cards.is_empty():
+		if state.paused: _resume()
+		else: _show_pause()
+		get_viewport().set_input_as_handled()
+	elif not state.cards.is_empty():
+		for i in 3:
+			if event.is_action_pressed("select_card_%d" % (i + 1)) and not event.is_echo():
+				_select_card(i)
+				get_viewport().set_input_as_handled()
+				break
+	elif event.is_action_pressed("probability") and not event.is_echo():
+		_show_probability()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("help") and not event.is_echo():
+		_show_codex()
+		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
+		state.destination = get_global_mouse_position().clamp(State.BOUNDS.position, State.BOUNDS.end)
+		get_viewport().set_input_as_handled()
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "HUD"
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ui_theme := Theme.new()
+	ui_theme.default_font = load("res://assets/fonts/BMHANNAPro.ttf")
+	ui_theme.default_font_size = 20
+	root.theme = ui_theme
+	layer.add_child(root)
+	var top := PanelContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	top.offset_bottom = 88
+	root.add_child(top)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 10)
+	top.add_child(margin)
+	var column := VBoxContainer.new()
+	margin.add_child(column)
+	var row := HBoxContainer.new()
+	column.add_child(row)
+	hud = Label.new()
+	hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(hud)
+	_button(row, "일시정지 / ESC", _show_pause)
+	var bars := HBoxContainer.new()
+	bars.add_theme_constant_override("separation", 14)
+	column.add_child(bars)
+	health = _bar(bars, "체력", Color("ff6981"))
+	shield_bar = _bar(bars, "보호막", Color("edf5ff"))
+	experience = _bar(bars, "경험치", Color("66e8bb"))
+	var hint := Label.new()
+	hint.text = "WASD / 방향키 · 좌클릭 이동  |  자동 사격  |  H 도감  |  P 확률  |  ESC 일시정지"
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	hint.offset_top = -22
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hint)
+	effects_status = Label.new()
+	effects_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	effects_status.offset_top = -44
+	effects_status.offset_bottom = -22
+	effects_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	effects_status.add_theme_font_size_override("font_size", 15)
+	effects_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(effects_status)
+	boss_status = VBoxContainer.new()
+	boss_status.name = "BossStatus"
+	boss_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	boss_status.offset_left = 240; boss_status.offset_right = -240
+	boss_status.offset_top = 94; boss_status.offset_bottom = 150
+	boss_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(boss_status)
+	boss_label = Label.new()
+	boss_label.name = "BossLabel"
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_label.add_theme_font_size_override("font_size",18)
+	boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_status.add_child(boss_label)
+	boss_health = ProgressBar.new()
+	boss_health.name = "BossHealth"
+	boss_health.show_percentage = false
+	boss_health.custom_minimum_size.y = 14
+	boss_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var boss_fill := StyleBoxFlat.new()
+	boss_fill.bg_color = Color.WHITE
+	boss_health.add_theme_stylebox_override("fill",boss_fill)
+	boss_status.add_child(boss_health)
+	overlay = PanelContainer.new()
+	overlay.name = "ModalUI"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.035, 0.065, 0.96)
+	overlay.add_theme_stylebox_override("panel", style)
+	root.add_child(overlay)
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	modal_column = VBoxContainer.new()
+	modal_column.custom_minimum_size.x = 840
+	modal_column.add_theme_constant_override("separation", 20)
+	center.add_child(modal_column)
+	overlay.hide()
+
+func _bar(parent: Node, title: String, color: Color) -> ProgressBar:
+	var label := Label.new()
+	label.text = title
+	parent.add_child(label)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(180, 20)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.show_percentage = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	bar.add_theme_stylebox_override("fill", style)
+	parent.add_child(bar)
+	return bar
+
+func _update_hud() -> void:
+	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed) / 60, int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
+	health.max_value = state.max_hp
+	health.value = state.hp
+	shield_bar.max_value = state.stat("shield")
+	shield_bar.value = state.shield
+	shield_bar.modulate = Color("343b49") if state.shield_lock > 0 else Color.WHITE
+	experience.max_value = state.next_xp
+	experience.value = state.xp
+	var boss: Dictionary = State.BossFlow.current(state)
+	boss_status.visible = not state.over
+	boss_label.text = State.BossFlow.status_text(state)
+	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
+	boss_health.visible = not boss.is_empty()
+	if not boss.is_empty():
+		boss_health.max_value = boss.max_hp
+		boss_health.value = maxf(0,boss.hp)
+		boss_health.modulate = State.BossFlow.COLORS[int(boss.kind)]
+	var active: Array[String] = []
+	for kind: String in state.active_buffs:
+		active.append("%s %.1f초" % [State.Effects.BUFF_NAMES[kind], float(state.active_buffs[kind])])
+	if state.phase_charges > 0: active.append("위상 방어 %d회" % state.phase_charges)
+	if not state.pending_special_rewards.is_empty(): active.append("스페셜 보상 %d개 기록 · 수령 기능 후속 구현" % state.pending_special_rewards.size())
+	effects_status.text = " · ".join(active)
+	if is_instance_valid(chest_reveal_label) and state.chest_choices and state.chest_selected >= 0:
+		var remaining: float = maxf(0, State.Progression.CHEST_CONFIRM_TIME-state.chest_reveal_timer)
+		chest_reveal_label.text = "카드 공개 완료" if remaining <= 0 else "카드 공개 중… %.1f초" % remaining
+		chest_confirm_button.disabled = remaining > 0
+
+func _clear_modal(kind: String) -> void:
+	modal_kind = kind
+	for child: Node in modal_column.get_children():
+		modal_column.remove_child(child)
+		child.queue_free()
+	overlay.show()
+
+func _label(text: String, size: int = 24) -> void:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	modal_column.add_child(label)
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size.y = 42
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button
+
+func _show_cards() -> void:
+	_clear_modal("cards")
+	var title := "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
+	_label(title + "  /  레벨 %d" % state.level, 36)
+	_label("카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다", 20)
+	var tier_names := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
+	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
+	for i: int in shown:
+		var card: Dictionary = state.cards[i]
+		var description := String(card.description).replace("+", "+ ")
+		var tier := clampi(int(card.tier), 0, tier_names.size() - 1)
+		var button := _button(modal_column, "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description], _select_card.bind(i))
+		button.custom_minimum_size.y = 84
+		button.disabled = state.chest_selected >= 0
+		if i == 0: button.grab_focus()
+	if state.chest_choices and state.chest_selected >= 0:
+		chest_reveal_label = Label.new()
+		chest_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		modal_column.add_child(chest_reveal_label)
+		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
+		chest_confirm_button.disabled = true
+	_label("카드 수치·중첩 제한은 원본 카탈로그 기준", 17)
+
+func _select_card(index: int) -> void:
+	if state.chest_choices:
+		if state.select_chest_card(index): _show_cards()
+		return
+	if state.choose_card(index) and state.cards.is_empty():
+		overlay.hide()
+		modal_kind = ""
+
+func _confirm_chest_card() -> void:
+	if state.confirm_chest_card():
+		overlay.hide()
+		modal_kind = ""
+
+func _show_pause() -> void:
+	if state.over or not state.cards.is_empty() or state.paused: return
+	state.paused = true
+	_clear_modal("pause")
+	_label("일시정지", 36)
+	_button(modal_column, "계속하기 / ESC", _resume).grab_focus()
+	_button(modal_column, "출격 종료 · 결과 보기", state.finish)
+
+func _show_probability() -> void:
+	if state.over or state.paused: return
+	state.paused = true
+	_clear_modal("probability")
+	_label("카드 등장 확률", 36)
+	_label("3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [state.level, state.luck_multiplier()], 18)
+	_label("신성은 Lv.8부터 · 10레벨마다 레어 이상 / 행운 ×10", 17)
+	var names := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
+	var probabilities: Array[float] = state.tier_probabilities()
+	for i in names.size(): _label("%-4s  %6.2f%%" % [names[i], probabilities[i] * 100], 21)
+	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
+
+func _show_codex() -> void:
+	if state.over or state.paused: return
+	state.paused = true
+	_clear_modal("codex")
+	_label("운석 도감  /  직접 처치 시 발견", 34)
+	var entries: Array[String] = []
+	for definition: Dictionary in App.source_catalog.meteors:
+		if int(definition.id) in State.IMPLEMENTED_KINDS or int(definition.id) in State.BossFlow.KINDS:
+			var kind := int(definition.id)
+			if state.discovered.has(kind):
+				entries.append("%s  HP %d  속도 %d  점수 %d" % [String(definition.name), int(definition.hp), int(definition.speed), int(definition.score)])
+			else:
+				entries.append("???  /  직접 처치하면 해금")
+	var scroll := ScrollContainer.new()
+	scroll.name = "MeteorCodexScroll"
+	scroll.custom_minimum_size = Vector2(840,270)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_column.add_child(scroll)
+	var listing := Label.new()
+	listing.text = "\n".join(entries)
+	listing.add_theme_font_size_override("font_size",18)
+	listing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(listing)
+	_label("카드 도감  /  보유·전체", 30)
+	_label("%d / %d" % [state.owned.size(), state.pool.size()], 24)
+	_button(modal_column, "카드 전체 목록 · 효과와 보유 수 보기", _show_card_catalog)
+	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
+
+func _show_card_catalog(owned_only: bool = false) -> void:
+	_clear_modal("card_catalog")
+	_label("카드 도감  /  " + ("보유 카드" if owned_only else "전체 카드"), 32)
+	_button(modal_column, "전체 보기" if owned_only else "보유 카드만 보기", _show_card_catalog.bind(not owned_only))
+	var scroll := ScrollContainer.new()
+	scroll.name = "CardCatalogScroll"
+	scroll.custom_minimum_size = Vector2(840, 340)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_column.add_child(scroll)
+	var entries := VBoxContainer.new()
+	entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	entries.add_theme_constant_override("separation", 14)
+	scroll.add_child(entries)
+	for card: Dictionary in state.pool:
+		var count := int(state.owned.get(card.id, 0))
+		if owned_only and count == 0: continue
+		var label := Label.new()
+		label.text = "[%s] %s  [%d/%d]\n%s" % [TIER_NAMES[int(card.tier)], card.name, count, int(card.cap), String(card.description).replace("+", "+ ")]
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		label.add_theme_font_size_override("font_size", 18)
+		entries.add_child(label)
+	if entries.get_child_count() == 0:
+		var empty := Label.new()
+		empty.text = "아직 획득한 카드가 없습니다."
+		entries.add_child(empty)
+	_button(modal_column, "도감 요약으로", func() -> void:
+		state.paused = false
+		_show_codex())
+	_button(modal_column, "전투로 / ESC", _resume).grab_focus()
+
+func _resume() -> void:
+	state.paused = false
+	overlay.hide()
+	modal_kind = ""
+
+func _show_result() -> void:
+	_clear_modal("result")
+	_label("출격 종료", 38)
+	_label("점수 %d   ·   생존 %02d:%02d   ·   레벨 %d" % [state.score, int(state.elapsed) / 60, int(state.elapsed) % 60, state.level])
+	_label("처치 %d   ·   최고 콤보 %d   ·   누적 피해 %d" % [state.kills, state.max_combo, int(state.total_damage)])
+	_label("2회차 기본 루프 · 기록 저장과 배지는 5회차에 연결됩니다", 18)
+	_button(modal_column, "다시 출격", func() -> void: get_tree().reload_current_scene()).grab_focus()
+	_button(modal_column, "메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))

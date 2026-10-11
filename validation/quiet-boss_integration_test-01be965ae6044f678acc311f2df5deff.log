@@ -1,0 +1,60 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: compound encounter settles exactly one boss reward
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:97)
+ERROR: defeat releases spawn lock and arena
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:99)
+ERROR: ordinary spawning resumes after boss death
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:102)
+ERROR: compound encounter settles exactly one boss reward
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:97)
+ERROR: compound death clears every owner hazard
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:98)
+ERROR: defeat releases spawn lock and arena
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:99)
+ERROR: ordinary spawning resumes after boss death
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:102)
+ERROR: compound encounter settles exactly one boss reward
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:97)
+ERROR: compound death clears every owner hazard
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:98)
+ERROR: defeat releases spawn lock and arena
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:99)
+ERROR: ordinary spawning resumes after boss death
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:102)
+BOSS_INTEGRATION checks=84 failures=11

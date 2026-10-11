@@ -1,0 +1,16 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+VALIDATION_FAILURE {"column":null,"diagnostic_count":1.0,"diagnostics":[{"code":"validation_error","column":null,"end_column":null,"end_line":null,"line":null,"message":"GDScript validation failed, but Godot did not return a source location.","path":"res://scripts/core/run.gd","severity":"error","source":"godot-isolated-load"}],"error_code":43.0,"line":null,"message":"GDScript validation failed, but Godot did not return a source location.","ok":false,"path":"res://scripts/core/run.gd","resource_path":"res://scripts/core/run.gd"}
+ERROR: Autoload references compile in isolated process
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/isolated_script_diagnostics_test.gd:8)
+       [1] verify (res://tests/isolated_script_diagnostics_test.gd:15)
+ERROR: repeated check leaves valid scripts intact
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/isolated_script_diagnostics_test.gd:8)
+       [1] verify (res://tests/isolated_script_diagnostics_test.gd:31)
+ISOLATED_DIAGNOSTICS checks=5 failures=2

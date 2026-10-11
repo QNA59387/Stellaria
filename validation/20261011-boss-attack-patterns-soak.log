@@ -1,0 +1,45 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: boss13 stable forty-five-second duel at15 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:110)
+ERROR: boss13 cycles patterns in fixed-step soak at60 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:107)
+ERROR: boss13 stable forty-five-second duel at60 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:110)
+ERROR: boss13 cycles patterns in fixed-step soak at120 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:107)
+ERROR: boss13 stable forty-five-second duel at120 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:110)
+ERROR: boss14 bounded deferred attacks at15 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:109)
+ERROR: boss14 bounded deferred attacks at60 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:109)
+ERROR: boss14 bounded deferred attacks at120 FPS
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:109)
+BOSS_ATTACK_PATTERNS checks=61 failures=8

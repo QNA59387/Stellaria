@@ -1,0 +1,127 @@
+# SOURCE_PARITY_MATRIX
+
+Original: `reference/arcade/` (STELLARIA v30.0, Python Arcade). Godot: `res://`.
+Baseline date: 2026-10-11. Built from code reading, current test logs, and Funplay MCP results. Legacy Korean equivalent: `FEATURE_MATRIX.md`.
+
+Allowed statuses (no others):
+- `VERIFIED` — implemented and supported by direct compile, automated test, runtime inspection, or explicit human-playtest evidence. Here, almost always *automated logic* evidence; the "Human" column says whether a person has checked it.
+- `IMPLEMENTED_NOT_VERIFIED` — code exists, required verification missing or stale.
+- `PARTIAL` — only part of the required behavior exists.
+- `NOT_IMPLEMENTED` — no meaningful implementation.
+- `DIFFERS_FROM_ORIGINAL` — exists but materially differs.
+- `GODOT_EXTENSION` — not in the original.
+
+"Current" evidence = log newer than the last code edit (2026-10-11 13:43). Older logs are cited but do not make a row `VERIFIED`.
+Rule: a similarly named script is never evidence by itself.
+
+## A. Core loop and player
+
+| Feature | Original | Godot | Status | Evidence | Human |
+|---|---|---|---|---|---|
+| Project boot, main scene, autoloads | `launch.py`, `main.py` `MeteorWindow` | `project.godot`, `scenes/main.tscn`, `scripts/core/app.gd` | VERIFIED | Funplay `get_project_info`, `list_autoloads`, `get_script_errors` 81/0 (2026-10-11) | — |
+| Main menu | `main.py` state `menu` | `scripts/ui/main_menu.gd` | PARTIAL | Start/Quit only; no settings, ranking, tutorial entry | No |
+| Movement (inertia, keys, click-to-move), bounds | `engine.py` `Player`, `Game.update` | `run_state.gd` | VERIFIED | `phase1_test` 155/0 (13:44) | No |
+| Auto-aim / auto-fire | `engine.py` `shot` | `run_state.gd` `fire_bullet` | VERIFIED | `phase1_test` (13:44) | No |
+| HP, shield full-block, 10 s lock, combo kept | `engine.py` `hurt` | `run_state.gd` `hurt` | VERIFIED | `phase1_test` (13:44) | No |
+| Score, combo multiplier | `engine.py` `combo_multiplier`, `native_accel` | `run_state.gd` | VERIFIED | `phase1_test`, `phase2_end_to_end` (13:44 / 22:15) | No |
+| Pause (ESC), give up | `main.py` `pause`, `confirm_give_up` | `run.gd` `_show_pause` | PARTIAL | Pause menu with end-run button; `Q` give-up key not handled | No |
+| Death sequence (slow-motion, `DEATH_DURATION`) | `engine.py` `start_death` | `run_state.gd` `finish` | DIFFERS_FROM_ORIGINAL | Godot goes straight to result | No |
+| Result screen with stat groups/tabs | `main.py` `result_stat_groups`, `draw_result_tabs` | `run.gd` `_show_result` | PARTIAL | Minimal result, restart/menu; no stat tabs, badges | No |
+| Fullscreen F11 | `main.py` `toggle_fullscreen` | `app.gd` | IMPLEMENTED_NOT_VERIFIED | Code present; no current test | No |
+| Resolution scaling (960×540 min) | `display.py` | `project.godot` stretch `canvas_items` | IMPLEMENTED_NOT_VERIFIED | Historical independent-window check (legacy docs), not re-run | No |
+
+## B. Progression
+
+| Feature | Original | Godot | Status | Evidence | Human |
+|---|---|---|---|---|---|
+| XP requirement, level-up, card modal pauses combat | `engine.py` `xp_requirement` | `run_state.gd` `_check_level` | VERIFIED | `phase1_test`, `phase2_followup` (13:44 / 22:15) | No |
+| XP gem tiers and merging | `engine.py` `drop_gem`, `update_gem_merges` | `progression_flow.gd` | VERIFIED | Logic only. `phase2_followup` 51/0 (22:15) | No |
+| Card draw: tier first, weights, Lv.8 divine, luck | `upgrades.py` `choices`, `tier_probabilities` | `card_rules.gd` | VERIFIED | `phase2_followup`/`card_effects` current; Python comparison per legacy `docs/PHASE2_FOLLOWUP.md` | No |
+| 126 non-special card effects | `engine.py` `apply`, `upgrades.py` | `card_effects.gd`, `run_state.gd` | IMPLEMENTED_NOT_VERIFIED | `card_effects_test` 88/0 (13:44) covers a subset; per-card coverage not audited; boss interactions partial (`docs/CARD_EFFECTS_PROGRESS.md`) | No |
+| Power-up buff drops (9 kinds, `supply`) | `engine.py` `drop_buff`, `collect_buff` | `run_state.gd` `active_buffs`, `card_effects.gd` | IMPLEMENTED_NOT_VERIFIED | Code present; no dedicated current test identified | No |
+| Normal chests: tier roll, 3 fixed-tier cards, 1.55 s reveal, confirm | `engine.py` `chest_tier_roll`, `open_chest`, `confirm_chest_card` | `run_state.gd`, `progression_flow.gd`, `run.gd` | VERIFIED | Logic only. `phase2_followup`, `phase2_end_to_end` (22:15) | No |
+| Chest presentation / art | `assets/ui/chests`, `main.py` | `world.gd`, 7 chest PNGs | PARTIAL | Basic UI; final animation not ported | No |
+| Probability screen (P) | `panels.py` `draw_card_probability` | `run.gd` `_show_probability` | IMPLEMENTED_NOT_VERIFIED | Historical capture only | No |
+| Codex (H): meteors by direct kill, 126-card catalog | `panels.py`, `main.py` | `run.gd` `_show_codex`, `_show_card_catalog` | PARTIAL | Discovery logic tested in suites; UI not original | No |
+| Card inventory, cooldown, buff, tooltip panels | `panels.py` `inventory`, `cooldowns`, `buff_status`, `tooltip` | — | NOT_IMPLEMENTED | — | — |
+| Right-click card reroll | `engine.py` `reroll_card` | `app.gd` action only | NOT_IMPLEMENTED | Action registered, unhandled | — |
+| Special cards (4, tier 7) | `upgrades.py` `SPECIAL_UPGRADES`, `special_choices`; `engine.py` `apply_special` | data only in `data/source_catalog.json` | NOT_IMPLEMENTED | Excluded by `card_rules.gd` (`tier < 7`); no code reads them | — |
+
+## C. Enemies (IDs per `config.py` `METEORS`)
+
+Shared rules — HP growth over time, tracking 0.7×, large-meteor response 0.85, body contact damage 25 — are `VERIFIED` by `combat_parity_test` 200/0 (13:44) with Python `Game.tick` comparison (legacy log). Mixed 25-kind combat is `VERIFIED` by `special_integration_test` 70/0 (22:15). Per-enemy rows below are `IMPLEMENTED_NOT_VERIFIED` when their dedicated suite last ran 2026-10-08, before later combat changes.
+
+| ID | Name | Godot | Status | Evidence | Human |
+|---|---|---|---|---|---|
+| 0 | 일반 Normal | `run_state.gd`, `enemy_combat.gd` | VERIFIED | `phase1_test` (13:44) | No |
+| 1 | 소형 Small | same | VERIFIED | `phase2_*` (22:15) | No |
+| 2 | 대형 Large | same | VERIFIED | `phase2_*`, `combat_parity` | No |
+| 3 | 분열 Splitter (→ 2× ID 1) | same | VERIFIED | `phase2_*` (22:15) | No |
+| 4 | 돌진 Dash | `special_enemies.gd` | IMPLEMENTED_NOT_VERIFIED | `special_enemies_test` 2026-10-08 | No |
+| 5 | 연쇄 돌진 Chain dash | `special_enemies.gd` | IMPLEMENTED_NOT_VERIFIED | same | No |
+| 6 | 단발 Single shot | `enemy_combat.gd` | IMPLEMENTED_NOT_VERIFIED | `enemy_combat_test` 2026-10-08 | No |
+| 7 | 연사 Burst | `enemy_combat.gd` | IMPLEMENTED_NOT_VERIFIED | same | No |
+| 8 | 산탄 Shotgun | `enemy_combat.gd` | IMPLEMENTED_NOT_VERIFIED | same | No |
+| 9 | 레이저 Laser | `special_enemies.gd` `step_laser` | IMPLEMENTED_NOT_VERIFIED | `ranged_support_batch_test` 2026-10-08 | No |
+| 10 | 증폭 Amplifier | `special_enemies.gd` `step_support` | IMPLEMENTED_NOT_VERIFIED | same | No |
+| 11 | 가속 Echo/accelerator | `step_echo` | IMPLEMENTED_NOT_VERIFIED | `echo_enemy_test` 2026-10-08 | No |
+| 12 | 폭발 Explosive | `step_explosive` | IMPLEMENTED_NOT_VERIFIED | `explosive_enemy_test` 2026-10-08 | No |
+| 13 | 성간 파쇄자 Mid boss | `boss_flow.gd`, `boss_special.gd` | PARTIAL | Rewards, codex text and music missing; details in section D | No |
+| 14 | 종말의 관측자 Final boss | same | PARTIAL | Rewards, codex text and music missing; details in section D | No |
+| 15 | 중력 렌즈 Gravity lens | `special_enemies.gd` | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08 | No |
+| 16 | 공허 지뢰 Void mine | `step_mine_layer`, `step_mines` | IMPLEMENTED_NOT_VERIFIED | `void_mine_enemy_test` 2026-10-08 | No |
+| 17 | 프리즘 Prism | `step_prism_enemy`, `intercept_prism` | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08 | No |
+| 18 | 맥동 성핵 Pulse core | `step_pulse_core` | IMPLEMENTED_NOT_VERIFIED | `pulse_core_enemy_test` 2026-10-08 | No |
+| 19 | 시공 도약 Temporal | `step_temporal` | DIFFERS_FROM_ORIGINAL | Teleport/warning match; volley 8→10 + per-hit summons by user rule (see E). `temporal_enemy_test` 13:21 (pre-final edit) | No |
+| 20 | 혜성 Comet | `emit_comet_trail` | IMPLEMENTED_NOT_VERIFIED | `comet_enemy_test` 2026-10-08 | No |
+| 21 | 부화 Hatching | `hatch` | IMPLEMENTED_NOT_VERIFIED | `hatching_enemy_test` 2026-10-08 | No |
+| 22 | 저격 Sniper | `step_sniper`, `fire_sniper` | IMPLEMENTED_NOT_VERIFIED | `ranged_support_batch_test` 2026-10-08 | No |
+| 23 | 궤도 Orbit (satellites) | `satellite_position`, `intercept_satellite` | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08 | No |
+| 24 | 보물 Treasure | `run_state.gd` | VERIFIED | Logic only. `phase2_followup` (22:15) | No |
+| 25 | 충격파 Shockwave | `step_shockwave`, `step_waves` | IMPLEMENTED_NOT_VERIFIED | `shockwave_enemy_test` 2026-10-08 | No |
+| 26 | 급속 돌진체 Rush (`rush.py`) | `prepare_rush`, `step_rush`; spawn 30 s after final boss | IMPLEMENTED_NOT_VERIFIED | `advanced_special_batch_test` 2026-10-08; spawn timing in `boss_foundation_test` (13:44) | No |
+| — | Meteor/ship visuals | `visuals.py`, `render_cache.py` | DIFFERS_FROM_ORIGINAL | `world.gd` minimal procedural shapes | No |
+| — | Nebula background | `space.frag`, `render_cache.create_space` | NOT_IMPLEMENTED | Star background only | — |
+
+## D. Bosses
+
+| Feature | Original | Godot | Status | Evidence | Human |
+|---|---|---|---|---|---|
+| Spawn timeline (mid 180 s → final +120 s → rush +30 s), normal-spawn lock, intro pause | `engine.py`, `encounters.py` | `boss_flow.gd`, `run_state.advance_frame` | VERIFIED | `boss_foundation_test` 63/0, `boss_integration_test` 96/0 (13:44) | No |
+| Phases (mid 50%; final 67%/34%), health bar, name | `engine.py` | `boss_flow.gd`, `run.gd` | VERIFIED | Logic only. `boss_foundation_test` (13:44) | No |
+| Basic attacks (mid triple laser, dash, rings; final 5-pattern cycle) | `engine.py` `Game.tick`, `encounters.mid_triple_laser` | `boss_flow.gd` | IMPLEMENTED_NOT_VERIFIED | `boss_attack_patterns_test` 61/0 at 13:39, before last edit 13:43 → re-run (TASKS P0-02) | No |
+| Advanced mechanics (cores, summons/tethers, warp, homing, ray layouts, rotating lasers, compression) | `encounters.py` `boss_special`, `BossCore`, `install_rotating_lasers` | `boss_special.gd` | VERIFIED | `boss_special_test` 98/0 (13:44); Python differential reported in legacy doc | No |
+| Simultaneous boss/player death settlement | `engine.py` `finish` | `run_state.gd` | VERIFIED | `boss_integration_test` (13:44) | No |
+| Kill reward XP/score/codex | `engine.py` | `boss_flow.defeated` | VERIFIED | Logic only. `boss_integration_test` (13:44) | No |
+| Guaranteed tier-7 special chest | `engine.py` `drop_chest(…,'boss')` | `boss_flow.gd` `pending_special_rewards` | PARTIAL | Recorded only; cannot be opened; lost at run end | No |
+| Boss codex descriptions | `panels.py`, `main.py` | — | NOT_IMPLEMENTED | Direct-kill discovery only | — |
+| Boss music (`music-boss1/2`) | `main.py` `set_music` | — | NOT_IMPLEMENTED | No music code in Godot | — |
+
+## E. Godot extensions
+
+| Feature | Godot | Status | Evidence |
+|---|---|---|---|
+| App / RunState / World / Run separation; deterministic `tick` vs real-time `advance_frame` | `app.gd`, `run_state.gd`, `run.gd`, `world.gd` | GODOT_EXTENSION | Architecture |
+| Swept (segment) collision for bullets and dashes; satellite/body ordering | `run_state.gd`, `special_enemies.gd` | GODOT_EXTENSION | `combat_parity_test`, `special_integration_test` |
+| ID 19: 10-bullet volley, one-time player-position homing, one summon per hit (user rule) | `special_enemies.gd` | GODOT_EXTENSION | `temporal_enemy_test` 13:21 |
+| 20-enemy cap includes reservations and boss summons | `run_state.gd` `has_spawn_slot` | GODOT_EXTENSION | `special_integration_test` |
+| Boss entry clears leftover hazards/trails/summon reservations | `boss_flow.gd` | GODOT_EXTENSION | `boss_foundation_test` |
+| Self-destruct does not unlock codex (score kept) | `run_state.gd` | GODOT_EXTENSION | `special_integration_test` |
+| Quiet headless test runner, per-process log files | `tests/Run-QuietTest.ps1`, `Run.ps1` | GODOT_EXTENSION | Used by all current logs |
+
+## F. Event meta, audio, and UI (Phases 5–6)
+
+| Feature | Original | Godot | Status |
+|---|---|---|---|
+| Participant ID/name entry, Korean IME composition | `main.py` editor, `windows_ime.py` | — | NOT_IMPLEMENTED |
+| Run statistics for badges | `badges.py` `run_metrics` | partial counters in `run_state.gd` (not audited) | NOT_IMPLEMENTED |
+| 12 badges × 5 tiers + special, red orders | `badges.py` | data only in `source_catalog.json` | NOT_IMPLEMENTED |
+| Local score storage with corrupt-file recovery | `storage.py` | — | NOT_IMPLEMENTED |
+| Shared leaderboard client (outbox, retry, admin update) | `shared_scores.py`, `cloudflare/` | — | NOT_IMPLEMENTED |
+| Ranking screen, admin PIN edit/delete | `main.py` `ranking`, `pin` states | — | NOT_IMPLEMENTED |
+| Tutorial / briefing | `briefing.py`, `main.py` `guide_*` | — | NOT_IMPLEMENTED |
+| Settings (master/music/SFX), mute M | `main.py` `open_settings`, `settings.json` | — | NOT_IMPLEMENTED |
+| Sector music early/mid/late ×2 | `main.py` `set_music` | — | NOT_IMPLEMENTED |
+| SFX | WAV files in `reference/arcade/` | `run.gd` 9 players (ambient, shot, enemy shot, sniper, laser, shield cast, hit, kill, xp) | PARTIAL |
+| F3 performance overlay | `performance_monitor.py` | action only | NOT_IMPLEMENTED |
+| Damage numbers | `engine.py` `damage_number` | — | NOT_IMPLEMENTED |

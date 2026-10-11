@@ -1,0 +1,26 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Cannot infer the type of "desired" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/combat/boss_flow.gd:84)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "aimed" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/combat/boss_flow.gd:161)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "offset" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://scripts/combat/boss_flow.gd:190)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (res://scripts/core/run_state.gd:0)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (res://tests/boss_foundation_test.gd:0)
+ERROR: Failed to load script "res://tests/boss_foundation_test.gd" with error "Compilation failed".
+   at: load (modules/gdscript/gdscript.cpp:2907)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+SCRIPT ERROR: Invalid call. Nonexistent function 'advance' in base 'GDScript'.
+   at: tick (res://scripts/core/run_state.gd:120)
+   GDScript backtrace (most recent call first):
+       [0] tick (res://scripts/core/run_state.gd:120)
+       [1] tick (res://tests/boss_foundation_test.gd:17)
+       [2] verify (res://tests/boss_foundation_test.gd:23)
+SCRIPT ERROR: Invalid call. Nonexistent function 'current' in base 'GDScript'.
+   at: verify (res://tests/boss_foundation_test.gd:24)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/boss_foundation_test.gd:24)

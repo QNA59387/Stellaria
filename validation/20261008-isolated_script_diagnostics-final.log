@@ -1,0 +1,13 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: Autoload references compile in isolated process
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/isolated_script_diagnostics_test.gd:8)
+       [1] verify (res://tests/isolated_script_diagnostics_test.gd:14)
+SCRIPT ERROR: Cannot call method 'store_string' on a null value.
+   at: verify (res://tests/isolated_script_diagnostics_test.gd:19)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/isolated_script_diagnostics_test.gd:19)

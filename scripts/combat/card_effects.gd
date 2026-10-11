@@ -1,0 +1,271 @@
+extends RefCounted
+## Source: reference/arcade/engine.py shot, tick, apply and collect_buff.
+const PERIODS := {"nova":8.0, "sun":3.0, "judgment":5.0, "meteor":7.0, "singularity":9.0}
+const BUFFS := {"luck":18.0,"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.0,"triple":12.0,"pierce":14.0,"overcharge":10.0,"absorb":0.0}
+const BUFF_NAMES := {"luck":"행운","explosion":"폭발","repair":"수리","phase":"위상","rapid":"급속","triple":"삼중","pierce":"관통","overcharge":"과충전","absorb":"흡수"}
+const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF,2.0,1.45,1.6,2.8,1.3,1.25,2.25,1.35,4.8,0.9,2.15,7.2]
+
+static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true) -> void:
+	if enemy.hp <= 0 or amount <= 0: return
+	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy): return
+	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08
+	var shields: Array = enemy.get("ally_shields",[])
+	if not shields.is_empty():
+		shields.remove_at(0)
+		enemy.ally_shields = shields
+		s.total_damage += amount
+		s.effect.emit("shield_break",enemy.pos,Vector2.ZERO,float(enemy.radius)+24)
+		s.event.emit("shield_break")
+		return
+	if count_health_damage: s.total_damage += minf(enemy.hp, amount)
+	enemy.hp -= amount
+
+static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0 and int(enemy.id) != excluded and at.distance_to(enemy.pos) < radius: result.append(enemy)
+	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return at.distance_squared_to(a.pos) < at.distance_squared_to(b.pos))
+	return result
+
+static func visual(s: RefCounted, kind: String, at: Vector2, radius: float, to: Vector2 = Vector2.ZERO) -> void:
+	s.effect.emit(kind, at, to, radius)
+
+static func advance_status(s: RefCounted, dt: float) -> void:
+	for key: String in s.active_buffs.keys():
+		s.active_buffs[key] -= dt
+		if s.active_buffs[key] <= 0: s.active_buffs.erase(key)
+	for field: Dictionary in s.fields.duplicate():
+		field.life -= dt
+		if field.life <= 0: s.fields.erase(field)
+	for enemy: Dictionary in s.enemies:
+		if float(enemy.get("burn_time",0)) > 0:
+			damage(s,enemy,float(enemy.burn)*minf(dt,enemy.burn_time),false)
+			enemy.burn_time = maxf(0, enemy.burn_time-dt)
+
+static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
+	var power := 0.0
+	var found := false
+	for field: Dictionary in s.fields:
+		if at.distance_squared_to(field.pos) < field.radius*field.radius:
+			# The preserved source uses min for enemies and max for hostile bullets.
+			power = maxf(power,field.power) if projectile else (minf(power,field.power) if found else float(field.power))
+			found = true
+	return maxf(0.3,1-s.stat("slow"))*(1-power)
+
+static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
+	var treasures: Array[Dictionary] = []
+	for enemy: Dictionary in nearby(s,bullet.pos,150):
+		if int(enemy.kind) == 24: treasures.append(enemy)
+	if not treasures.is_empty():
+		var toward: Vector2 = bullet.pos.direction_to(treasures[0].pos)*bullet.velocity.length()
+		bullet.velocity = bullet.velocity.lerp(toward,minf(1,dt*3.5))
+	if s.stat("homing") <= 0 or int(bullet.get("target_id",0)) == 0: return
+	for enemy: Dictionary in s.enemies+s.boss_cores:
+		if enemy.hp <= 0 or int(enemy.id) != int(bullet.target_id): continue
+		var desired: float = bullet.pos.angle_to_point(enemy.pos)
+		var cap := deg_to_rad(minf(60,30+15*(s.stat("homing")-1)))
+		var delta := wrapf(desired-float(bullet.launch_angle),-PI,PI)
+		var aimed := float(bullet.launch_angle)+clampf(delta,-cap,cap)
+		bullet.velocity = bullet.velocity.lerp(Vector2.from_angle(aimed)*bullet.velocity.length(),minf(1,dt*5))
+		return
+
+static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: float, rebound: int = 0) -> void:
+	if s.bullets.size() >= 180: return
+	# Secondary fragments do not inherit the parent's proc stats (no recursive explosion).
+	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound})
+
+static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
+	var amount: float = float(bullet.damage)*(1+s.stat("boss") if int(enemy.kind) in [13,14] else 1.0)
+	damage(s,enemy,amount)
+	s.feedback.emit("hit_enemy",enemy.pos)
+	var rank := float(bullet.get("missile",0))
+	if rank > 0:
+		var radius := 55+20*rank
+		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): damage(s,other,bullet.damage*(0.45+0.1*rank))
+		visual(s,"blast",enemy.pos,radius)
+	var source: Dictionary = enemy
+	for i in mini(4,int(bullet.get("cascade",0))):
+		var options := nearby(s,source.pos,145,source.id)
+		if options.is_empty(): break
+		var other: Dictionary = options[0]
+		damage(s,other,bullet.damage*0.55)
+		visual(s,"chain",source.pos,32,other.pos)
+		source = other
+	rank = float(bullet.get("incendiary",0))
+	if rank > 0:
+		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*(0.005+0.0025*rank))
+		enemy.burn_time = 3.5
+	var execution := float(bullet.get("execute",0))
+	if execution > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < minf(0.3,0.10+0.05*execution):
+		damage(s,enemy,enemy.hp,false)
+		visual(s,"execute",enemy.pos,enemy.radius*2)
+	rank = float(bullet.get("knockback",0))
+	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
+	if rank > 0 and is_finite(mass): enemy.velocity += s.player.direction_to(enemy.pos)*55*rank/maxf(0.25,mass)
+	var rebounds := int(bullet.get("rebound",0))
+	if rebounds > 0:
+		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
+			if bullet.hit.has(other.id): continue
+			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45,rebounds-1)
+			break
+	var fragments := int(bullet.get("shrapnel",0))
+	if fragments > 0:
+		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24)
+	var blast: float = s.stat("blast")
+	var chain := int(s.stat("chain"))
+	if blast > 0 or chain > 0:
+		var others := nearby(s,enemy.pos,maxf(130,blast),enemy.id)
+		for i in others.size():
+			var other: Dictionary = others[i]
+			if enemy.pos.distance_to(other.pos) < blast or i < chain:
+				damage(s,other,bullet.damage*0.35)
+				if i < chain: visual(s,"chain",enemy.pos,0,other.pos)
+		if blast > 0: visual(s,"blast",enemy.pos,blast)
+
+static func drone_position(s: RefCounted, i: int, count: int) -> Vector2:
+	return s.player+Vector2.from_angle(s.elapsed*0.72+i*TAU/maxi(1,count))*(54+4*sin(s.elapsed*1.1+i))
+
+static func meteor(s: RefCounted, count: int) -> void:
+	var targets: Array[Dictionary] = []
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0 and Rect2(0,0,1280,720).has_point(enemy.pos): targets.append(enemy)
+	for i in mini(count,targets.size()):
+		var index: int = s.rng.randi_range(0,targets.size()-1)
+		var enemy: Dictionary = targets[index]
+		targets.remove_at(index)
+		damage(s,enemy,s.attack_damage()*15)
+		visual(s,"meteor",enemy.pos,52)
+
+static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
+	for enemy: Dictionary in s.enemies:
+		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.8*s.stat("storm")*dt)
+		var count := int(s.stat("orbit"))
+		for i in count:
+			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
+			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*7*dt)
+	s.drone_timer -= dt
+	if s.stat("drone") > 0 and s.drone_timer <= 0:
+		var targets := nearby(s,mouse,INF)
+		if not s.boss_cores.is_empty():
+			targets.assign(s.boss_cores)
+			targets.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return mouse.distance_squared_to(a.pos) < mouse.distance_squared_to(b.pos))
+		if not targets.is_empty():
+			s.drone_timer = 0.55
+			var count := mini(7,int(s.stat("drone")))
+			for i in count:
+				var at := drone_position(s,i,count)
+				s.fire_bullet(at,at.direction_to(targets[0].pos),s.attack_damage()*0.6,int(targets[0].id),true)
+	var old: float = s.special_timer
+	s.special_timer += dt
+	s.freeze_timer -= dt
+	if s.stat("freeze") > 0 and s.freeze_timer <= 0:
+		var rank := mini(3,int(s.stat("freeze")))
+		var radius := (110+30*rank)*0.75
+		var at: Vector2 = s.player if target.is_empty() else target.pos
+		if s.fields.size() < 8: s.fields.append({"pos":at,"radius":radius,"power":minf(0.90,(0.30+0.12*rank)*1.30),"life":3.4})
+		s.freeze_timer = maxi(1,4-rank)
+		visual(s,"freeze",at,radius)
+	for effect: String in PERIODS:
+		var period: float = PERIODS[effect]
+		if s.stat(effect) <= 0 or int(old/period) >= int(s.special_timer/period): continue
+		if effect == "meteor":
+			meteor(s,6*int(s.stat(effect)))
+			continue
+		if effect == "singularity": s.hostile.clear()
+		if effect == "nova":
+			for bullet: Dictionary in s.hostile.duplicate():
+				if s.player.distance_to(bullet.pos) <= 250: s.hostile.erase(bullet)
+		visual(s,effect,s.player,250 if effect == "nova" else 500)
+		for enemy: Dictionary in s.enemies:
+			if effect == "sun" and absf(enemy.pos.x-s.player.x) >= 56.25+enemy.radius: continue
+			if effect == "nova" and s.player.distance_to(enemy.pos) > 250+enemy.radius: continue
+			var amount: float = s.attack_damage()*5*s.stat(effect)
+			if effect == "judgment": amount = 1000
+			elif effect == "singularity": amount = s.attack_damage()*28
+			elif effect == "nova": amount = s.attack_damage()*2
+			damage(s,enemy,amount)
+
+static func hostile_step(s: RefCounted, dt: float) -> void:
+	for bullet: Dictionary in s.hostile.duplicate():
+		if float(bullet.get("homing_timer",0)) > 0:
+			bullet.homing_timer = maxf(0,float(bullet.homing_timer)-dt)
+			var current: float = bullet.velocity.angle()
+			var desired: float = bullet.pos.angle_to_point(s.player)
+			var turn := clampf(wrapf(desired-current,-PI,PI),-1.4*dt,1.4*dt)
+			bullet.velocity = Vector2.from_angle(current+turn)*bullet.velocity.length()
+		if bool(bullet.get("temporal",false)):
+			if not bool(bullet.get("target_locked",false)) and float(bullet.get("age",0)) >= float(bullet.retarget_at):
+				bullet.target_locked = true
+				bullet.target_pos = s.player
+				bullet.turn_left = 0.35
+			if float(bullet.get("turn_left",0)) > 0:
+				var current_angle: float = bullet.velocity.angle()
+				var target_angle: float = bullet.pos.angle_to_point(bullet.target_pos)
+				var turn_step: float = minf(1.0,dt/maxf(0.0001,float(bullet.turn_left)))
+				var speed: float = bullet.velocity.length()
+				bullet.velocity = Vector2.from_angle(lerp_angle(current_angle,target_angle,turn_step))*speed
+				bullet.turn_left = maxf(0,float(bullet.turn_left)-dt)
+		var previous: Vector2 = bullet.pos
+		bullet.pos += bullet.velocity*dt*motion_scale(s,bullet.pos,true)
+		bullet.age = float(bullet.get("age",0))+dt
+		var radius := float(bullet.get("radius",5))
+		if s.segment_hits(previous,bullet.pos,s.player,8.5+radius):
+			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
+			s.hurt(bullet.damage)
+			s.hostile.erase(bullet)
+			continue
+		var count := mini(4,int(s.stat("gravity")))
+		for i in count:
+			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*1.8+i*TAU/count)*84
+			var distance: float = at.distance_to(bullet.pos)
+			if distance < 22+radius:
+				s.hostile.erase(bullet)
+				visual(s,"gravity",at,18)
+				break
+			if distance < 110:
+				bullet.velocity += bullet.pos.direction_to(at)*pow(1-distance/110,2)*1900*dt
+				break
+		if bullet.age >= 16 or not Rect2(-40,-40,1360,810).has_point(bullet.pos): s.hostile.erase(bullet)
+	while s.hostile.size() > 240: s.hostile.pop_front()
+
+static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool = false) -> void:
+	if int(enemy.kind) != 24 and s.rng.randf() < minf(0.08,0.01+s.stat("buff_drop")+(0.03 if s.active_buffs.has("luck") else 0)):
+		if s.buff_pickups.size() < 8:
+			var keys := BUFFS.keys()
+			s.buff_pickups.append({"pos":enemy.pos,"kind":keys[s.rng.randi_range(0,keys.size()-1)],"age":0.0})
+	var creation: bool = s.stat("creation") > 0
+	if int(enemy.kind) == 12 or creation:
+		for other: Dictionary in nearby(s,enemy.pos,100,enemy.id): damage(s,other,s.attack_damage()*1.5)
+	if creation:
+		visual(s,"blast",enemy.pos,100)
+		if not defer_creation_heal: finish_kill(s,enemy)
+
+static func finish_kill(s: RefCounted, enemy: Dictionary) -> void:
+	if s.stat("creation") > 0:
+		s.hp = minf(s.max_hp,s.hp+2)
+
+static func collect(s: RefCounted, kind: String) -> void:
+	if not BUFFS.has(kind): return
+	s.powers_collected += 1
+	match kind:
+		"explosion":
+			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5))
+		"repair": s.hp = minf(s.max_hp,s.hp+maxf(20,s.max_hp*0.25))
+		"phase": s.phase_charges = mini(3,s.phase_charges+1)
+		"absorb":
+			for gem: Dictionary in s.gems: gem.attract = maxf(gem.attract,1.2)
+			for merge: Dictionary in s.gem_merges: merge.age = maxf(float(merge.age),1.05)
+		_:
+			var duration: float = BUFFS[kind]
+			s.active_buffs[kind] = maxf(duration,float(s.active_buffs.get(kind,0))+duration*0.35)
+	visual(s,"buff",s.player,55)
+
+static func pickups(s: RefCounted, dt: float) -> void:
+	for pickup: Dictionary in s.buff_pickups.duplicate():
+		pickup.age += dt
+		var distance: float = pickup.pos.distance_to(s.player)
+		if distance < 145: pickup.pos = pickup.pos.move_toward(s.player,minf(650,90+(145-distance)*5)*dt)
+		if pickup.pos.distance_to(s.player) < 22.5:
+			collect(s,pickup.kind)
+			s.buff_pickups.erase(pickup)
+		elif pickup.age > 12: s.buff_pickups.erase(pickup)

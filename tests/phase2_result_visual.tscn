@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/phase2_result_visual.gd" id="1"]
+[node name="Phase2ResultVisual" type="Node"]
+script = ExtResource("1")

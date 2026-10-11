@@ -1,0 +1,565 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: early correction preserves damage ratio kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 4
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 4
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 4
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 5
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 5
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 5
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 6
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 6
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 6
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 7
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 7
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 7
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 8
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 8
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 8
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 9
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 9
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 9
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 10
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 10
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 10
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 11
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 11
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 11
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 12
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 12
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 12
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 15
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 15
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 15
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 16
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 16
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 16
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 17
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 17
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 17
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 18
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 18
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 18
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 19
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 19
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 19
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 20
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 20
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 20
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 21
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 21
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 21
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 22
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 22
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 22
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 23
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 23
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 23
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: early correction preserves damage ratio kind 25
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:28)
+ERROR: existing enemy grows to five-minute baseline kind 25
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 25
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: source early spawn scale kind 26
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:24)
+ERROR: existing enemy grows to five-minute baseline kind 26
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:30)
+ERROR: existing enemy receives late growth kind 26
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: amplifier and time growth compose once
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:41)
+ERROR: amplifier healing and damaged HP scale together
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:42)
+ERROR: time growth precedes raw burn damage
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:57)
+ERROR: source exponential chase kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:65)
+ERROR: source exponential chase kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:65)
+ERROR: source exponential chase kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:65)
+ERROR: source exponential chase kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:65)
+ERROR: large meteor same trajectory at 15fps
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:70)
+ERROR: large meteor same trajectory at 30fps
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:70)
+ERROR: large meteor same trajectory at 60fps
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:70)
+ERROR: large meteor same trajectory at 120fps
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:70)
+ERROR: body contact recoil and dash exemption kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 6
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 7
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 8
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 9
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 10
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 11
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 12
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 15
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 16
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 17
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 18
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 19
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 20
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 21
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 22
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 23
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: body contact recoil and dash exemption kind 25
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:80)
+ERROR: contact consumes one ally shield
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:86)
+ERROR: absorbed contact uses source armor damage accounting
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:87)
+ERROR: contact is exactly25 without burn bonus or health-damage score
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:89)
+ERROR: direct collision defeat settles and unlocks same tick
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:93)
+COMBAT_PARITY checks=200 failures=112

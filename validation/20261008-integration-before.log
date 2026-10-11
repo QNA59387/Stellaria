@@ -1,0 +1,75 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: normal spawn respects reserved temporal slots
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:26)
+ERROR: two reserved summons finish without exceeding cap
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:28)
+ERROR: hatchlings do not steal reserved slots
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:38)
+ERROR: split children use only genuinely free slots
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:44)
+ERROR: near body is hit before a farther satellite
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:53)
+ERROR: far satellite does not steal a stopped bullet
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:54)
+ERROR: orbit core and satellites compete by contact distance
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:62)
+ERROR: expired ally shield cannot absorb this frame's burn
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:68)
+ERROR: laser warning starts at original 0.85 second threshold
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:73)
+ERROR: laser warning performs exactly one source drift
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:78)
+ERROR: rush crossing player and exiting screen still hits
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:84)
+ERROR: fatal burn cannot regenerate after game over
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:90)
+ERROR: fatal frame cannot spawn or move
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:91)
+ERROR: one prism cast emits one sound event, not three
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:9)
+       [1] verify (res://tests/special_integration_test.gd:100)
+SPECIAL_INTEGRATION checks=17 failures=14

@@ -1,0 +1,616 @@
+extends RefCounted
+## One run only. Arcade rules; boss foundation is separate from ordinary kinds.
+signal cards_requested
+signal finished
+signal feedback(kind: String, at: Vector2)
+signal event(kind: String)
+signal effect(kind: String, at: Vector2, to: Vector2, radius: float)
+
+const BASIC_KINDS := [0, 1, 2, 3]
+const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
+const BossFlow = preload("res://scripts/combat/boss_flow.gd")
+const BossSpecial = preload("res://scripts/combat/boss_special.gd")
+const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
+const CardRules = preload("res://scripts/core/card_rules.gd")
+const Effects = preload("res://scripts/combat/card_effects.gd")
+const Progression = preload("res://scripts/core/progression_flow.gd")
+const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
+const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
+const BOUNDS := Rect2(18, 95, 1244, 601)
+var rng := RandomNumberGenerator.new()
+var player := Vector2(640, 380)
+var velocity := Vector2.ZERO
+var destination := Vector2.INF
+var aim := Vector2.UP
+var hp := 100.0
+var max_hp := 100.0
+var shield := 25.0
+var shield_lock := 0.0
+var invincible := 0.0
+var stats: Dictionary = {"shield": 25.0}
+var enemies: Array[Dictionary] = []
+var bullets: Array[Dictionary] = []
+var gems: Array[Dictionary] = []
+var gem_merges: Array[Dictionary] = []
+var gem_merge_timer := 0.0
+var cards: Array[Dictionary] = []
+var chest_choices := false
+var chest_tier := -1
+var chest_selected := -1
+var chest_reveal_timer := 0.0
+var chests: Array[Dictionary] = []
+var pool: Array[Dictionary] = []
+var owned: Dictionary = {}
+var discovered: Dictionary = {}
+var elapsed := 0.0
+var score := 0
+var kills := 0
+var level := 1
+var xp := 0.0
+var next_xp := 90
+var combo := 0
+var max_combo := 0
+var combo_timer := 0.0
+var over := false
+var paused := false
+var spawn_timer := 0.0
+var fire_timer := 0.0
+var uid := 0
+var total_damage := 0.0
+var orbs_collected := 0
+var shots_fired := 0
+var spawning := true
+var meteors: Array = []
+var treasure_next := 35.0
+var chests_opened := 0
+var luck_roulette := false
+var fields: Array[Dictionary] = []
+var trails: Array[Dictionary] = []
+var hostile: Array[Dictionary] = []
+var temporal_summons: Array[Dictionary] = []
+var mine_zones: Array[Dictionary] = []
+var waves: Array[Dictionary] = []
+var prism_waves: Array[Dictionary] = []
+var boss_hazards: Array[Dictionary] = []
+var pending_boss_volleys: Array[Dictionary] = []
+var boss_cores: Array[Dictionary] = []
+var boss_marks: Array[Dictionary] = []
+var boss_summons: Array[Dictionary] = []
+var boss_teleports: Array[Dictionary] = []
+var boss_arena_radius := 730.0
+var active_buffs: Dictionary = {}
+var buff_pickups: Array[Dictionary] = []
+var phase_charges := 0
+var powers_collected := 0
+var drone_timer := 0.0
+var special_timer := 0.0
+var freeze_timer := 0.0
+var player_burn_ticks := 0
+var player_burn_timer := 0.0
+var encounter_stage := "ordinary"
+var mid_boss_spawned := false
+var final_boss_spawned := false
+var mid_boss_started_at := -1.0
+var final_boss_started_at := -1.0
+var mid_boss_defeated_at := -1.0
+var final_boss_defeated_at := -1.0
+var final_due := -1.0
+var rush_next := INF
+var boss_intro := 0.0
+var pending_special_rewards: Array[Dictionary] = []
+
+func setup(catalog: Dictionary, random_seed: int = -1) -> void:
+	if random_seed < 0: rng.randomize()
+	else: rng.seed = random_seed
+	meteors = catalog.meteors
+	for card: Dictionary in catalog.upgrades:
+		if int(card.tier) <= 6: pool.append(card)
+
+func stat(key: String) -> float:
+	return float(stats.get(key, 0.0))
+
+static func difficulty(time: float, growth: float) -> float:
+	return 1.0 + time / 60.0 * growth if time <= 300.0 else (1.0 + 5.0 * growth) * (1.0 + (time - 300.0) * 0.01)
+
+static func segment_hits(a: Vector2, b: Vector2, center: Vector2, radius: float) -> bool:
+	return Geometry2D.get_closest_point_to_segment(center, a, b).distance_squared_to(center) <= radius * radius
+
+func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
+	# Match Arcade Game.update's presentation gate while retaining tick() as the
+	# deterministic simulation entry point (like Arcade Game.tick).
+	if over or paused: return
+	if not cards.is_empty():
+		Progression.tick_chest_reveal(self,dt)
+		return
+	if boss_intro > 0:
+		boss_intro = maxf(0,boss_intro-dt)
+		return
+	# Bound catch-up and avoid a long frame skipping narrow beam/collision windows.
+	var remaining := minf(maxf(0,dt),0.25)
+	while remaining > 0.00000001 and not over and not paused and cards.is_empty() and boss_intro <= 0:
+		var step := minf(remaining,1.0/60)
+		tick(step,movement,mouse,firing)
+		remaining -= step
+
+func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
+	if over or paused: return
+	if not cards.is_empty():
+		Progression.tick_chest_reveal(self, dt)
+		return
+	elapsed += dt
+	invincible = maxf(0, invincible - dt)
+	BossFlow.advance(self,dt)
+	BossSpecial.advance(self,dt)
+	BossFlow.advance_attacks(self,dt)
+	SpecialEnemies.step_support(self,dt)
+	for enemy: Dictionary in enemies:
+		_scale_enemy_health(enemy)
+	Effects.advance_status(self, dt)
+	SpecialEnemies.step_mines(self,dt)
+	SpecialEnemies.step_waves(self,dt)
+	if over: return
+	for warning: Dictionary in temporal_summons.duplicate():
+		warning.life = maxf(0,float(warning.life)-dt)
+		if warning.life <= 0.000001:
+			temporal_summons.erase(warning)
+			spawn_enemy(warning.pos,19)
+			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
+			event.emit("teleport")
+	shield_lock = maxf(0, shield_lock - dt)
+	if player_burn_ticks > 0:
+		player_burn_timer -= dt
+		if player_burn_timer <= 0:
+			player_burn_timer += 1.0
+			player_burn_ticks -= 1
+			hurt(1)
+			feedback.emit("burn",player)
+	if over: return
+	if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
+	hp = minf(max_hp, hp + stat("regen") * dt)
+	combo_timer = maxf(0, combo_timer - dt)
+	if combo_timer <= 0: combo = 0
+	if movement.length_squared() > 0: destination = Vector2.INF
+	elif destination != Vector2.INF:
+		if player.distance_to(destination) < 6: destination = Vector2.INF
+		else: movement = player.direction_to(destination)
+	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
+	if active_buffs.has("rapid"): target_velocity *= 1.4
+	var decay := exp(-4.5 * dt)
+	player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
+	velocity = target_velocity + (velocity - target_velocity) * decay
+	player = player.clamp(BOUNDS.position, BOUNDS.end)
+	BossSpecial.constrain_player(self)
+	var target: Dictionary = {}
+	var closest := INF
+	for enemy: Dictionary in enemies+boss_cores:
+		if enemy.hp > 0 and Rect2(0, 78, 1280, 642).has_point(enemy.pos):
+			var distance: float = mouse.distance_squared_to(enemy.pos)
+			if distance < closest:
+				closest = distance
+				target = enemy
+	aim = player.direction_to(mouse if target.is_empty() else target.pos)
+	fire_timer -= dt
+	if firing and fire_timer <= 0 and not target.is_empty():
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")))
+		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
+		for i in count:
+			var amount := attack_damage()
+			if rng.randf() < minf(0.8, 0.05 + stat("crit")): amount *= 2
+			fire_bullet(player + aim * 20, aim.rotated((i - (count - 1) / 2.0) * 0.12), amount, int(target.id))
+		event.emit("shoot")
+	spawn_timer -= dt
+	if spawning and spawn_timer <= 0:
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001)
+		if has_spawn_slot(): spawn_enemy()
+	if spawning and not final_boss_spawned and elapsed >= treasure_next and has_spawn_slot():
+		spawn_enemy(Vector2.INF, 24)
+		treasure_next = elapsed + rng.randf_range(35, 50)
+	var trail_scale := maxf(0.3,1-stat("slow"))
+	for trail: Dictionary in trails.duplicate():
+		trail.life -= dt*trail_scale
+		if trail.life <= 0:
+			trails.erase(trail)
+			continue
+		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/4.095))
+		if player.distance_to(trail.pos) < 8.5+current_radius:
+			hurt(30*difficulty(elapsed,0.12))
+			if player_burn_ticks == 0:
+				player_burn_ticks = 5
+				player_burn_timer = 1.0
+				feedback.emit("burn",player)
+	if over: return
+	for enemy: Dictionary in enemies.duplicate():
+		if over: return
+		if enemy.hp <= 0: continue
+		# Include enemies spawned during this tick; existing enemies are already
+		# scaled before burn. The stored scale makes this second call idempotent.
+		_scale_enemy_health(enemy)
+		enemy.previous_pos = enemy.pos
+		enemy.swept_contact = float(enemy.get("dash",0)) > 0
+		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos)
+		enemy.age = float(enemy.get("age", 0)) + enemy_dt
+		if int(enemy.kind) in BossFlow.KINDS:
+			BossFlow.step(self,enemy,enemy_dt,dt)
+			continue
+		if SpecialEnemies.step(self, enemy, enemy_dt, dt): continue
+		var combat_ready := EnemyCombat.advance(enemy, enemy_dt)
+		if enemy.kind == 24:
+			enemy.pos += enemy.velocity * enemy_dt
+			if enemy.hp > 0 and (enemy.age > enemy.treasure_lifetime or (enemy.age > 1.5 and (enemy.pos.y < -70 or enemy.pos.y > 790))):
+				enemies.erase(enemy)
+				feedback.emit("treasure_expired", enemy.pos)
+			continue
+		var desired: Vector2 = enemy.pos.direction_to(player) * enemy.speed * 0.7
+		SpecialEnemies.drift(enemy,desired,enemy_dt,0.85 if int(enemy.kind) == 2 else 1.5)
+		enemy.rotation += dt * 0.3
+		if combat_ready: EnemyCombat.fire(self, enemy)
+	if over: return
+	_resolve_enemy_contacts()
+	if over: return
+	Effects.skills(self, dt, target, mouse)
+	SpecialEnemies.step_prisms(self,dt)
+	if over: return
+	for bullet: Dictionary in bullets.duplicate():
+		Effects.steer(self, bullet, dt)
+		var previous: Vector2 = bullet.pos
+		bullet.pos += bullet.velocity * dt
+		bullet.age += dt
+		if SpecialEnemies.intercept_prism(self,bullet,previous):
+			bullets.erase(bullet)
+			continue
+		# Resolve every crossed target in contact order; a pierced target cannot be hit twice.
+		if not bullet.has("hit"): bullet.hit = {}
+		while true:
+			var victim: Dictionary = {}
+			var first := INF
+			for enemy: Dictionary in enemies+boss_cores:
+				if enemy.hp <= 0 or bullet.hit.has(enemy.id): continue
+				var contact := segment_contact(previous, bullet.pos, enemy.pos, float(enemy.radius) + float(bullet.get("radius", 4)) + (10 if int(enemy.kind) == 24 else 0))
+				if contact < first:
+					first = contact
+					victim = enemy
+			var satellite := SpecialEnemies.first_satellite_contact(self,bullet,previous)
+			if not satellite.is_empty() and float(satellite.contact) < first:
+				SpecialEnemies.hit_satellite(self,bullet,satellite)
+				bullets.erase(bullet)
+				break
+			if victim.is_empty(): break
+			bullet.hit[victim.id] = true
+			if int(victim.id) < 0: BossSpecial.hit_core(self,victim,float(bullet.damage))
+			else: Effects.impact(self, bullet, victim)
+			if bullet.hit.size() > int(bullet.get("pierce", 0)):
+				bullets.erase(bullet)
+				break
+		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not Rect2(-100, -100, 1480, 920).has_point(bullet.pos): bullets.erase(bullet)
+	Effects.hostile_step(self, dt)
+	for enemy: Dictionary in enemies.duplicate():
+		if over: return
+		if enemy.hp <= 0:
+			enemies.erase(enemy)
+			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
+			_record_defeat(enemy)
+			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
+			SpecialEnemies.death_explosion(self, enemy)
+			if over: return
+			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
+			hp = minf(max_hp, hp + 2 * stat("leech"))
+			if enemy.kind == 24:
+				chests.append({"pos": enemy.pos, "tier": roll_chest_tier()})
+				hp = minf(max_hp, hp + 15)
+			else:
+				_drop_gem(enemy)
+			if enemy.kind == 3:
+				for offset in [-20, 20]:
+					if has_spawn_slot(): spawn_enemy(enemy.pos + Vector2(offset,0), 1)
+			if enemy.kind == 21:
+				SpecialEnemies.hatch(self,enemy,[-0.55,0.55])
+			feedback.emit("kill", enemy.pos)
+			event.emit("kill")
+	if over: return
+	Effects.pickups(self, dt)
+	Progression.tick_merges(self, dt)
+	for gem: Dictionary in gems.duplicate():
+		var previous: Vector2 = gem.pos
+		if player.distance_to(gem.pos) < 100 * (1 + stat("magnet")) or gem.attract > 0:
+			gem.attract += dt
+			var desired: Vector2 = gem.pos.direction_to(player) * minf(1150, 70 + gem.attract * gem.attract * 1400)
+			gem.velocity = gem.velocity.lerp(desired, 1 - exp(-dt * 7))
+		else: gem.velocity *= exp(-dt * 3.8)
+		gem.pos = (gem.pos + gem.velocity * dt).clamp(Vector2(12, 90), Vector2(1268, 708))
+		if segment_hits(previous, gem.pos, player, 20):
+			xp += gem.value * (1 + stat("xp"))
+			orbs_collected += 1
+			gems.erase(gem)
+			event.emit("xp")
+	for chest: Dictionary in chests.duplicate():
+		if player.distance_to(chest.pos) < 32.5 and open_chest(int(chest.tier)):
+			chests.erase(chest)
+			break
+	_check_level()
+
+func _record_defeat(enemy: Dictionary) -> void:
+	kills += 1
+	combo += 1
+	max_combo = maxi(max_combo,combo)
+	combo_timer = 2.5
+	var definition: Dictionary = meteors[enemy.kind]
+	score += int(float(definition.score)*combo_multiplier(combo))
+	# Timed self-detonation is not a player defeat and cannot unlock the codex.
+	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
+
+func _drop_gem(enemy: Dictionary) -> void:
+	var gem_base := 180 if int(enemy.kind) in BossFlow.KINDS else (12 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6)
+	gems.append({"pos":enemy.pos,"value":int(gem_base*pow(1+elapsed/180,1.25)),
+		"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(70,150)+enemy.velocity*0.12,"attract":0.0})
+
+func _scale_enemy_health(enemy: Dictionary) -> void:
+	if enemy.hp <= 0: return
+	var desired := difficulty(elapsed,0.18)
+	var previous := float(enemy.get("difficulty_scale",desired))
+	if desired <= previous: return
+	var ratio := desired / previous
+	enemy.max_hp = float(enemy.max_hp)*ratio
+	enemy.hp = float(enemy.hp)*ratio
+	enemy.difficulty_scale = desired
+	# Original engine scales the body only, not satellites or one-hit shields.
+
+func _resolve_enemy_contacts() -> void:
+	# Source engine.py checks contact before player skills/projectiles and death
+	# settlement. Enemy recoil is per tick, even when the player is invulnerable.
+	for enemy: Dictionary in enemies:
+		if over: return
+		if enemy.hp <= 0: continue
+		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * difficulty(elapsed,0.12)
+		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
+		var body_hit: bool = player.distance_to(enemy.pos) < 8.5+enemy.radius
+		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,8.5+enemy.radius)
+		if body_hit or swept_hit:
+			hurt(amount)
+			if int(enemy.kind) not in [4,5,26]:
+				Effects.damage(self,enemy,25.0,false,false)
+
+func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
+	uid += 1
+	if kind < 0:
+		if at != Vector2.INF: kind = 0
+		else:
+			kind = EnemyCombat.roll_kind(self)
+	if at == Vector2.INF:
+		match rng.randi_range(0, 3):
+			0: at = Vector2(-45, rng.randf_range(100, 680))
+			1: at = Vector2(1325, rng.randf_range(100, 680))
+			2: at = Vector2(rng.randf_range(30, 1250), -45)
+			3: at = Vector2(rng.randf_range(30, 1250), 765)
+	var meteor: Dictionary = meteors[kind]
+	var is_boss := kind in BossFlow.KINDS
+	var size_factor := 1.0 if is_boss else rng.randf_range(0.8, 1.2)
+	var health_scale := difficulty(elapsed,0.18)*(0.8 if elapsed < 60 else 1.0)
+	var health := float(meteor.hp) * size_factor * health_scale * 0.271 * (1.25 if kind == 15 else 1.0)
+	if is_boss: health *= 1.5
+	var speed_scale := 1 + elapsed / 500 if elapsed <= 300 else 1.6 + (elapsed - 300) / 250
+	var speed_variation := 1.0 if is_boss else rng.randf_range(0.8,1.2)
+	var enemy := {"id": uid, "kind": kind, "pos": at, "velocity": Vector2.ZERO, "hp": health, "max_hp": health, "radius": float(meteor.radius) * size_factor, "speed": float(meteor.speed) * 1.65 * speed_scale * 0.56 * speed_variation, "rotation": rng.randf() * TAU, "attack": rng.randf_range(0.8,1.6)}
+	enemy.age = 0.0
+	enemy.difficulty_scale = health_scale
+	# Derive the same random speed factor used by spawn; dash speed has no time scale.
+	SpecialEnemies.initialize(enemy,float(enemy.speed)/(float(meteor.speed)*1.65*speed_scale))
+	if is_boss: BossFlow.initialize(enemy)
+	if kind == 23:
+		var satellite_health := 55.0*difficulty(elapsed,0.18)*(0.8 if elapsed < 60 else 1.0)
+		enemy.satellites = [satellite_health,satellite_health,satellite_health]
+	if kind == 26:
+		enemy.hp = float(meteor.hp)*size_factor*health_scale*0.271
+		enemy.max_hp = enemy.hp
+		SpecialEnemies.prepare_rush(self,enemy)
+	if kind in EnemyCombat.KINDS:
+		enemy.attack = rng.randf_range(0.8, 1.6)
+		enemy.screen_time = 0.0
+	if kind == 24:
+		enemy.treasure_lifetime = rng.randf_range(7.0, 9.0)
+		enemy.velocity = at.direction_to(Vector2(1280, 720) - at) * enemy.speed
+	enemies.append(enemy)
+	return enemy
+
+func has_spawn_slot() -> bool:
+	return not BossFlow.fighting(self) and enemies.size()+temporal_summons.size() < 20
+
+func queue_temporal_summon(at: Vector2) -> void:
+	# Reserve against the same twenty-enemy ceiling used by normal spawning.
+	# Five simultaneous hits still reserve five independent meteors when space exists.
+	if not has_spawn_slot(): return
+	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
+	effect.emit("temporal_warning",at,Vector2.ZERO,42)
+
+func hurt(amount: float) -> void:
+	if over or invincible > 0 or amount <= 0: return
+	if phase_charges > 0:
+		phase_charges -= 1
+		invincible = 0.25
+		feedback.emit("phase", player)
+		return
+	if shield > 0 and shield_lock <= 0:
+		shield = maxf(0, shield - amount)
+		invincible = 0.28
+		if shield <= 0: shield_lock = 10.0
+		feedback.emit("shield_break" if shield <= 0 else "shield", player)
+		return
+	hp = maxf(0, hp - amount)
+	invincible = 1.0
+	combo = 0
+	feedback.emit("hurt", player)
+	event.emit("hit")
+	if hp <= 0:
+		if stat("revive") > 0:
+			stats.revive = stat("revive") - 1
+			hp = max_hp
+			invincible = 3.0
+			feedback.emit("revive", player)
+		else: finish()
+
+func attack_damage() -> float:
+	return 10.0 * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
+
+func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
+	if bullets.size() >= 180: return
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
+	bullets.append(bullet)
+	shots_fired += 1
+
+static func segment_contact(a: Vector2, b: Vector2, center: Vector2, radius: float) -> float:
+	var offset := a - center
+	if offset.length_squared() <= radius * radius: return 0.0
+	var step := b - a
+	var length_squared := step.length_squared()
+	if length_squared < 0.000001: return INF
+	var projection := offset.dot(step)
+	var discriminant := projection * projection - length_squared * (offset.length_squared() - radius * radius)
+	if discriminant < 0: return INF
+	var t := (-projection - sqrt(discriminant)) / length_squared
+	return t if t >= 0 and t <= 1 else INF
+
+func finish() -> void:
+	if over: return
+	over = true
+	# Hostile damage is resolved after player shots, before the normal death loop.
+	# Preserve already-earned boss records before the result signal snapshots them.
+	# Do not run healing/proc effects after terminal player death.
+	for enemy: Dictionary in enemies.duplicate():
+		if int(enemy.kind) not in BossFlow.KINDS or enemy.hp > 0: continue
+		enemies.erase(enemy)
+		BossFlow.defeated(self,enemy)
+		_record_defeat(enemy)
+		_drop_gem(enemy)
+	cards.clear()
+	score += int(elapsed) * 10
+	finished.emit()
+
+func _check_level() -> void:
+	if over or xp < next_xp or not cards.is_empty(): return
+	xp -= next_xp
+	level += 1
+	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
+	luck_roulette = level % 10 == 0
+	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
+	if not cards.is_empty(): cards_requested.emit()
+
+func choose_card(index: int) -> bool:
+	# Compatibility path for deterministic bots: first input selects, the same
+	# input confirms only after the reveal timer. The UI uses the explicit APIs.
+	if chest_choices:
+		if chest_selected < 0: return select_chest_card(index)
+		if chest_selected == index: return confirm_chest_card()
+		return false
+	return _apply_card(index)
+
+func _apply_card(index: int) -> bool:
+	if over or index < 0 or index >= cards.size(): return false
+	var card: Dictionary = cards[index]
+	if int(owned.get(card.id, 0)) >= int(card.cap): return false
+	owned[card.id] = int(owned.get(card.id, 0)) + 1
+	stats[card.effect] = stat(card.effect) + float(card.value)
+	if card.effect == "hp":
+		max_hp += float(card.value)
+		hp = minf(max_hp, hp + float(card.value))
+	if card.effect == "shield" and shield_lock <= 0: shield = stat("shield")
+	match String(card.effect):
+		"heart":
+			max_hp += 100
+			hp = minf(max_hp, hp + 100)
+			stats.damage = stat("damage") + 0.8
+			stats.regen = stat("regen") + 2.0
+		"nebula":
+			stats.shots = stat("shots") + 4
+			stats.rate = stat("rate") + 1.2
+			stats.speed = stat("speed") + 0.3
+		"aegis":
+			stats.shield = stat("shield") + 80
+			if shield_lock <= 0: shield = stat("shield")
+			stats.regen = stat("regen") + 1.5
+			invincible = maxf(invincible, 1.4)
+		"creation": stats.xp = stat("xp") + 0.5
+		"ruler":
+			stats.damage = stat("damage") + 1.5
+			stats.drone = stat("drone") + 3
+			stats.shield = stat("shield") + 100
+			if shield_lock <= 0: shield = stat("shield")
+			stats.revive = stat("revive") + 1
+		"cataclysm":
+			stats.damage = stat("damage") + 1.2
+			max_hp += 120
+			hp = minf(max_hp, hp + 120)
+			Effects.meteor(self, 10)
+		"judgment":
+			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 3000)
+			Effects.visual(self, "judgment", player, 500)
+	cards.clear()
+	chest_choices = false
+	chest_tier = -1
+	chest_selected = -1
+	chest_reveal_timer = 0.0
+	luck_roulette = false
+	_check_level()
+	return true
+
+func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
+	return CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
+
+func available_cards(min_tier: int = 0) -> Array[Dictionary]:
+	return CardRules.available(pool, owned, level, min_tier)
+
+func luck_multiplier(roulette: bool = false) -> float:
+	return (1.0 + floorf(elapsed / 60.0) * 0.2 + stat("luck")) * (10.0 if roulette else 1.0)
+
+func tier_probabilities() -> Array[float]:
+	return CardRules.probabilities(available_cards(2 if luck_roulette else 0), luck_multiplier(luck_roulette))
+
+func chest_weights() -> Array[float]:
+	var sectors := [[62.0,25.0,9.0,3.0,0.8,0.18,0.02], [48.0,29.0,15.0,6.0,1.6,0.35,0.05], [36.0,30.0,20.0,9.0,3.5,1.2,0.3], [25.0,27.0,24.0,14.0,6.5,2.8,0.7]]
+	var weights: Array[float] = []
+	for tier in 7:
+		weights.append(float(sectors[mini(3, int(elapsed / 90))][tier]) + (maxf(0, stat("chest_luck")) * 100 if tier >= 2 else 0.0))
+	return weights
+
+func roll_chest_tier() -> int:
+	# Special tier 7 belongs to phase five; these are the conditional normal-chest weights.
+	var weights := chest_weights()
+	var total := 0.0
+	for value: float in weights: total += value
+	var roll := rng.randf() * total
+	for i in weights.size():
+		roll -= weights[i]
+		if roll <= 0: return i
+	return 0
+
+func open_chest(tier: int) -> bool:
+	var available: Array[Dictionary] = []
+	for card: Dictionary in available_cards():
+		if int(card.tier) == tier: available.append(card)
+	if available.is_empty(): return false
+	cards = draw_cards(available, 3, tier)
+	chest_choices = true
+	chest_tier = tier
+	chest_selected = -1
+	chest_reveal_timer = 0.0
+	chests_opened += 1
+	cards_requested.emit()
+	return true
+
+func select_chest_card(index: int) -> bool:
+	if not chest_choices or chest_selected >= 0 or index < 0 or index >= cards.size(): return false
+	chest_selected = index
+	chest_reveal_timer = 0.0
+	return true
+
+func confirm_chest_card() -> bool:
+	if not Progression.chest_ready(self): return false
+	return _apply_card(chest_selected)
+
+static func combo_multiplier(count: int) -> float:
+	var thresholds := [5,15,30,50,80,120,175,250,350,500,700,950,1250,1650,2200,3000]
+	var values := [1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2.0,2.5,3.0,3.5,4.0,4.5,5.0]
+	var result := 1.0
+	for i in thresholds.size():
+		if count >= thresholds[i]: result = values[i]
+	return result

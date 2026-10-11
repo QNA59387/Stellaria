@@ -1,0 +1,18 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Cannot infer the type of "blocker" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:31)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "prism" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:36)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "orbit" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:58)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "target" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:68)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "rush" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:80)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "p1" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:103)
+SCRIPT ERROR: Parse Error: Cannot infer the type of "p2" variable because the value doesn't have a set type.
+   at: GDScript::reload (res://tests/advanced_special_batch_test.gd:103)
+ERROR: Failed to load script "res://tests/advanced_special_batch_test.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2907)

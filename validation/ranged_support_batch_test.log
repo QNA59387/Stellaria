@@ -1,0 +1,6 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Too many arguments for "is_equal_approx()" call. Expected at most 2 but received 3.
+   at: GDScript::reload (res://tests/ranged_support_batch_test.gd:38)
+ERROR: Failed to load script "res://tests/ranged_support_batch_test.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2907)

@@ -1,0 +1,11 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+CAPTURE three-cards image=(960, 540) window=(960, 540)
+CAPTURE chests image=(960, 540) window=(960, 540)
+CAPTURE catalog-top image=(960, 540) window=(960, 540)
+CAPTURE catalog-bottom image=(960, 540) window=(960, 540)
+CAPTURE catalog-empty image=(960, 540) window=(960, 540)
+CAPTURE catalog-owned image=(960, 540) window=(960, 540)
+CAPTURE probability image=(960, 540) window=(960, 540)
+PHASE2_FOLLOWUP_VISUAL: PASS (0 failures)

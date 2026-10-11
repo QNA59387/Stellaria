@@ -1,0 +1,10 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: orbit shield expires after four-second lifetime
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/advanced_special_batch_test.gd:11)
+       [1] verify (res://tests/advanced_special_batch_test.gd:78)
+ADVANCED_SPECIAL_BATCH: FAIL (42 checks, 1 failures)

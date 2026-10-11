@@ -1,0 +1,6 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+SOAK: time=180.000000000035 kills=452 orbs=439 cards=18 enemies=8 bullets=18
+PHASE1_CHECKS: PASS (155 checks, 0 failures)

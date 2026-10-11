@@ -1,0 +1,10 @@
+{
+  "task_id": null,
+  "owner": null,
+  "agent": null,
+  "status": "idle",
+  "started_at": null,
+  "files_in_scope": [],
+  "acceptance_criteria": [],
+  "notes": "Idle after P0-01 coordination setup (2026-10-11, Claude Opus). Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete. Claim here before editing implementation files; clear or transfer ownership on handoff. Next candidates: P0-02 (Codex Astra), then P4-01 (Claude Opus) - see docs/ai/TASKS.md."
+}

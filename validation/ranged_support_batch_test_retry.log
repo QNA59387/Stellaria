@@ -1,0 +1,18 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: laser starts 0.9-second beam and resets cycle
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ranged_support_batch_test.gd:10)
+       [1] verify (res://tests/ranged_support_batch_test.gd:40)
+ERROR: sniper fires once after warning
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ranged_support_batch_test.gd:10)
+       [1] verify (res://tests/ranged_support_batch_test.gd:69)
+SCRIPT ERROR: Invalid access of index '0' on a base object of type: 'Array[Dictionary]'.
+   at: verify (res://tests/ranged_support_batch_test.gd:70)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/ranged_support_batch_test.gd:70)

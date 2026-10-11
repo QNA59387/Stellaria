@@ -1,0 +1,22 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+SOAK: time=180.000000000035 kills=189 orbs=185 cards=15 enemies=19 bullets=0
+ERROR: Resource file not found: res://assets/audio/shoot.wav (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:351)
+   GDScript backtrace (most recent call first):
+       [0] _build_audio (res://scripts/core/run.gd:30)
+       [1] _ready (res://scripts/core/run.gd:24)
+       [2] run_checks (res://tests/phase1_test.gd:120)
+ERROR: Resource file not found: res://assets/audio/shoot.wav (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:351)
+   GDScript backtrace (most recent call first):
+       [0] _build_audio (res://scripts/core/run.gd:30)
+       [1] _ready (res://scripts/core/run.gd:24)
+ERROR: Resource file not found: res://assets/audio/shoot.wav (expected type: unknown)
+   at: _load (core/io/resource_loader.cpp:351)
+   GDScript backtrace (most recent call first):
+       [0] _build_audio (res://scripts/core/run.gd:30)
+       [1] _ready (res://scripts/core/run.gd:24)
+PHASE1_CHECKS: PASS (155 checks, 0 failures)

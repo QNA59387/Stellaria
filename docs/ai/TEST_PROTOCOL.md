@@ -1,0 +1,88 @@
+# TEST_PROTOCOL
+
+Two kinds of evidence, never mixed:
+- **Automated verification** — compile checks, headless test suites, Python differential comparisons, Funplay MCP inspection. Can mark logic `VERIFIED`.
+- **Human verification** — a person plays and judges feel, balance, readability, visuals, audio, input. Required for anything listed under HUMAN VERIFICATION REQUIRED in `TASKS.md`. Headless results never substitute for it.
+
+Ground rules (from the user, see also `docs/QUIET_TESTING.md`):
+1. **Do not disturb the user's foreground applications.** Use the headless, windowless runner whenever one is available. Never steal focus, never close or restart the Godot editor, never kill processes you did not start.
+2. **No game audio during tests** unless audio itself is being tested and the user has approved it. Do not change `project.godot` audio settings, system volume, or other apps' settings.
+3. **No direct HTTP to the Funplay endpoint.** Use official MCP tools only. If MCP tools are not exposed, say so and do not record MCP results.
+4. **Never copy the Funplay auth token** (or any credential) into files, logs, or chat.
+5. Each run uses its own log file. Record the log path as evidence.
+
+Engine path used by scripts: `..\.tools\godot-4.6.3\Godot_v4.6.3-stable_win64.exe` (relative to the project root, i.e. under `new-chat\.tools`).
+
+---
+
+## 1. Compile check
+
+Preferred (no window, no process): Funplay MCP `get_script_errors` with defaults (`path: res://`). Pass = `error_count: 0`. Record `checked` count.
+
+Alternative (Codex): headless import — `Godot_v4.6.3-stable_win64.exe --headless --audio-driver Dummy --path <project> --import --log-file <unique log>`.
+
+The message `ERROR: Failed to read the root certificate store` in headless logs is a known Windows environment message; it is not a script error.
+
+## 2. Automated test suites (headless, silent)
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-QuietTest.ps1 -TestScript <suite>.gd [-TimeoutSeconds 120]
+```
+
+The runner uses `--headless --audio-driver Dummy`, `CreateNoWindow`, a unique `validation/quiet-<suite>-<guid>.log`, kills only its own process on timeout, and returns exit code 1 if any `SCRIPT ERROR:` appears. `-ExecutionPolicy Bypass` applies to that process only; do not change user/system policy.
+
+Current regression set (expected counts as of 2026-10-11):
+
+| Suite | Checks |
+|---|---|
+| `foundation_test.gd` | (0 failures expected) |
+| `phase1_test.gd` | 155 |
+| `phase2_test.gd` | 23 (last known) |
+| `phase2_followup_test.gd` | 51 |
+| `phase2_end_to_end_test.gd` | 9 |
+| `card_effects_test.gd` | 88 |
+| `combat_parity_test.gd` | 200 |
+| `enemy_combat_test.gd`, `special_enemies_test.gd`, `<kind>_enemy_test.gd`, `ranged_support_batch_test.gd`, `advanced_special_batch_test.gd` | per suite |
+| `special_integration_test.gd` | 70 |
+| `special_mixed_soak_test.gd` | soak |
+| `boss_foundation_test.gd` | 63 |
+| `boss_attack_patterns_test.gd` | 61 |
+| `boss_special_test.gd` | 98 |
+| `boss_integration_test.gd` | 96 |
+
+Report totals without double-counting re-runs. A suite result counts as current only if its log is newer than the last change to any `.gd` file it exercises.
+
+## 3. Funplay MCP checks
+
+Run in this order before and after implementation work:
+1. `get_project_info` — project name, Godot version, main scene, `is_playing_scene`.
+2. `get_script_errors` — 0 errors.
+3. `get_console_logs` with `severity: error` — no new game errors.
+4. `get_play_state` — confirm the editor is not left playing.
+
+Read-only inspection tools (`get_scene_tree`, `list_scripts`, `list_autoloads`, `read_file`) are always allowed. Mutating tools (`edit_script`, `write_file`, `delete_file`, `execute_code`, `set_*`, `save_scene`) only within a claimed task's `files_in_scope`. Do not modify `res://addons/funplay_mcp/`.
+
+## 4. Python differential comparison
+
+`tests/compare_arcade_*.py` run the preserved original (`reference/arcade/engine.py`) and the Godot snapshot (through `Run-QuietTest.ps1`) and compare values. Requires a local Python able to import `reference/arcade`. Save output: `python tests/compare_arcade_<name>.py > validation/<YYYYMMDD>-compare-<name>.log 2>&1`. A differential claim without a saved log is not evidence.
+
+## 5. Runtime / visual verification (needs permission)
+
+Editor Play/Stop and Funplay `enter_play_mode` / `exit_play_mode` / `capture_*` open a game window and can take focus. **Ask the user first, every time.** Until approved, write "visual check deferred". When approved: capture with Funplay, save PNGs under `validation/`, then `exit_play_mode` and confirm `get_play_state` shows not playing. Historical PNGs do not verify later code.
+
+## 6. Crash checks
+
+- Every Godot process gets its own `--log-file` (prevents the shared `user://logs` race that crashed the engine once).
+- Treat non-zero exit, timeout, or `SCRIPT ERROR:` as failure.
+- Long-run soaks: run at 15, 60, and 120 fps where the suite supports it; check that arrays (bullets, hazards, reservations) stay under their caps.
+
+## 7. Regression procedure (every task)
+
+1. Before: section 3 checks plus the suites touching the task's files.
+2. After: compile check, the task's new suite, then the full regression set.
+3. Failures are fixed in the same task only if they are inside `files_in_scope`; otherwise open a new task.
+4. Record commands, log paths, and counts in `HANDOFF_LOG.md`; update `PROJECT_STATE.md`.
+
+## 8. Human playtest procedure
+
+Run the game normally (F5 in the editor or `Run.ps1`). For each HV item in `TASKS.md` record: date, tester, build/time of last code change, steps, what was observed, pass/fail, and screenshots if useful. Only the human marks HV items as passed; agents copy the result into `HANDOFF_LOG.md` and `PROJECT_STATE.md`.

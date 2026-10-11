@@ -1,0 +1,20 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+ERROR: center laser damages on activation
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:33)
+ERROR: laser corridor damages at most once
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:35)
+ERROR: phase2 barrage repeats at point75 seconds
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_attack_patterns_test.gd:9)
+       [1] verify (res://tests/boss_attack_patterns_test.gd:61)
+BOSS_ATTACK_PATTERNS checks=37 failures=3

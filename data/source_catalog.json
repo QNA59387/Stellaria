@@ -1,0 +1,1831 @@
+{
+  "schema_version": 1,
+  "origin": "Read-only Arcade snapshot; data only, no Godot gameplay implemented",
+  "resolution": [
+    1280,
+    720
+  ],
+  "rarities": [
+    "일반",
+    "희귀",
+    "레어",
+    "에픽",
+    "전설",
+    "신화",
+    "신성",
+    "스페셜"
+  ],
+  "rarity_colors_rgb": [
+    [
+      180,
+      195,
+      213
+    ],
+    [
+      90,
+      229,
+      151
+    ],
+    [
+      71,
+      159,
+      255
+    ],
+    [
+      179,
+      115,
+      255
+    ],
+    [
+      255,
+      189,
+      71
+    ],
+    [
+      255,
+      93,
+      130
+    ],
+    [
+      161,
+      255,
+      249
+    ],
+    [
+      255,
+      52,
+      157
+    ]
+  ],
+  "base_card_weights": [
+    470,
+    250,
+    150,
+    94,
+    30,
+    5,
+    1
+  ],
+  "meteors": [
+    {
+      "id": 0,
+      "name": "일반",
+      "hp": 24,
+      "speed": 95,
+      "radius": 21,
+      "score": 100,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        180,
+        195,
+        213
+      ]
+    },
+    {
+      "id": 1,
+      "name": "소형",
+      "hp": 12,
+      "speed": 175,
+      "radius": 12,
+      "score": 70,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        90,
+        229,
+        151
+      ]
+    },
+    {
+      "id": 2,
+      "name": "대형",
+      "hp": 95,
+      "speed": 62,
+      "radius": 35,
+      "score": 240,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        71,
+        159,
+        255
+      ]
+    },
+    {
+      "id": 3,
+      "name": "분열",
+      "hp": 50,
+      "speed": 90,
+      "radius": 27,
+      "score": 180,
+      "first_spawn_seconds": 60,
+      "color_rgb": [
+        179,
+        115,
+        255
+      ]
+    },
+    {
+      "id": 4,
+      "name": "돌진",
+      "hp": 42,
+      "speed": 80,
+      "radius": 21,
+      "score": 200,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        255,
+        143,
+        55
+      ]
+    },
+    {
+      "id": 5,
+      "name": "연쇄 돌진",
+      "hp": 65,
+      "speed": 80,
+      "radius": 24,
+      "score": 280,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        255,
+        95,
+        70
+      ]
+    },
+    {
+      "id": 6,
+      "name": "단발",
+      "hp": 36,
+      "speed": 75,
+      "radius": 22,
+      "score": 180,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        161,
+        255,
+        249
+      ]
+    },
+    {
+      "id": 7,
+      "name": "연사",
+      "hp": 48,
+      "speed": 70,
+      "radius": 24,
+      "score": 230,
+      "first_spawn_seconds": 0,
+      "color_rgb": [
+        180,
+        195,
+        213
+      ]
+    },
+    {
+      "id": 8,
+      "name": "산탄",
+      "hp": 60,
+      "speed": 65,
+      "radius": 27,
+      "score": 280,
+      "first_spawn_seconds": 60,
+      "color_rgb": [
+        90,
+        229,
+        151
+      ]
+    },
+    {
+      "id": 9,
+      "name": "레이저",
+      "hp": 85,
+      "speed": 48,
+      "radius": 29,
+      "score": 360,
+      "first_spawn_seconds": 180,
+      "color_rgb": [
+        255,
+        100,
+        192
+      ]
+    },
+    {
+      "id": 10,
+      "name": "증폭",
+      "hp": 260,
+      "speed": 28,
+      "radius": 34,
+      "score": 420,
+      "first_spawn_seconds": 90,
+      "color_rgb": [
+        179,
+        115,
+        255
+      ]
+    },
+    {
+      "id": 11,
+      "name": "가속",
+      "hp": 40,
+      "speed": 30,
+      "radius": 19,
+      "score": 220,
+      "first_spawn_seconds": 180,
+      "color_rgb": [
+        255,
+        189,
+        71
+      ]
+    },
+    {
+      "id": 12,
+      "name": "폭발",
+      "hp": 38,
+      "speed": 66,
+      "radius": 23,
+      "score": 200,
+      "first_spawn_seconds": 90,
+      "color_rgb": [
+        255,
+        93,
+        130
+      ]
+    },
+    {
+      "id": 13,
+      "name": "성간 파쇄자",
+      "hp": 12500,
+      "speed": 85,
+      "radius": 57,
+      "score": 8000,
+      "first_spawn_seconds": 180,
+      "color_rgb": [
+        255,
+        143,
+        95
+      ]
+    },
+    {
+      "id": 14,
+      "name": "종말의 관측자",
+      "hp": 42000,
+      "speed": 105,
+      "radius": 65,
+      "score": 22000,
+      "first_spawn_seconds": 300,
+      "color_rgb": [
+        255,
+        90,
+        140
+      ]
+    },
+    {
+      "id": 15,
+      "name": "중력 렌즈",
+      "hp": 180,
+      "speed": 115,
+      "radius": 29,
+      "score": 650,
+      "first_spawn_seconds": 130,
+      "color_rgb": [
+        90,
+        229,
+        151
+      ]
+    },
+    {
+      "id": 16,
+      "name": "공허 지뢰",
+      "hp": 100,
+      "speed": 87,
+      "radius": 22,
+      "score": 430,
+      "first_spawn_seconds": 100,
+      "color_rgb": [
+        71,
+        159,
+        255
+      ]
+    },
+    {
+      "id": 17,
+      "name": "프리즘",
+      "hp": 150,
+      "speed": 55,
+      "radius": 26,
+      "score": 600,
+      "first_spawn_seconds": 160,
+      "color_rgb": [
+        179,
+        115,
+        255
+      ]
+    },
+    {
+      "id": 18,
+      "name": "맥동 성핵",
+      "hp": 220,
+      "speed": 110,
+      "radius": 32,
+      "score": 750,
+      "first_spawn_seconds": 200,
+      "color_rgb": [
+        255,
+        189,
+        71
+      ]
+    },
+    {
+      "id": 19,
+      "name": "시공 도약",
+      "hp": 130,
+      "speed": 170,
+      "radius": 24,
+      "score": 550,
+      "first_spawn_seconds": 210,
+      "color_rgb": [
+        179,
+        115,
+        255
+      ]
+    },
+    {
+      "id": 20,
+      "name": "혜성",
+      "hp": 55,
+      "speed": 155,
+      "radius": 23,
+      "score": 260,
+      "first_spawn_seconds": 45,
+      "color_rgb": [
+        255,
+        183,
+        80
+      ]
+    },
+    {
+      "id": 21,
+      "name": "부화",
+      "hp": 120,
+      "speed": 48,
+      "radius": 32,
+      "score": 400,
+      "first_spawn_seconds": 75,
+      "color_rgb": [
+        139,
+        229,
+        115
+      ]
+    },
+    {
+      "id": 22,
+      "name": "저격",
+      "hp": 65,
+      "speed": 75,
+      "radius": 23,
+      "score": 320,
+      "first_spawn_seconds": 120,
+      "color_rgb": [
+        255,
+        88,
+        102
+      ]
+    },
+    {
+      "id": 23,
+      "name": "궤도",
+      "hp": 304,
+      "speed": 55,
+      "radius": 40,
+      "score": 720,
+      "first_spawn_seconds": 150,
+      "color_rgb": [
+        71,
+        159,
+        255
+      ]
+    },
+    {
+      "id": 24,
+      "name": "보물",
+      "hp": 75,
+      "speed": 125,
+      "radius": 20,
+      "score": 1200,
+      "first_spawn_seconds": 35,
+      "color_rgb": [
+        255,
+        215,
+        100
+      ]
+    },
+    {
+      "id": 25,
+      "name": "충격파",
+      "hp": 140,
+      "speed": 58,
+      "radius": 30,
+      "score": 480,
+      "first_spawn_seconds": 170,
+      "color_rgb": [
+        132,
+        218,
+        255
+      ]
+    },
+    {
+      "id": 26,
+      "name": "급속 돌진체",
+      "hp": 1100,
+      "speed": 150,
+      "radius": 100,
+      "score": 1800,
+      "first_spawn_seconds": 300,
+      "color_rgb": [
+        255,
+        60,
+        60
+      ]
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "power_0",
+      "name": "항성 화력 증폭",
+      "tier": 0,
+      "effect": "damage",
+      "value": 0.12,
+      "description": "공격력 +12%",
+      "cap": 5
+    },
+    {
+      "id": "rapid_0",
+      "name": "초고속 장전",
+      "tier": 0,
+      "effect": "rate",
+      "value": 0.12,
+      "description": "공격 속도 +12%",
+      "cap": 5
+    },
+    {
+      "id": "engine_0",
+      "name": "이온 엔진",
+      "tier": 0,
+      "effect": "speed",
+      "value": 0.07,
+      "description": "이동 속도 +7%",
+      "cap": 5
+    },
+    {
+      "id": "hull_0",
+      "name": "강화 장갑",
+      "tier": 0,
+      "effect": "hp",
+      "value": 15,
+      "description": "최대 체력 +15, 같은 양 회복",
+      "cap": 5
+    },
+    {
+      "id": "velocity_0",
+      "name": "가속 탄환",
+      "tier": 0,
+      "effect": "velocity",
+      "value": 0.12,
+      "description": "탄환 속도 +12%",
+      "cap": 5
+    },
+    {
+      "id": "study_0",
+      "name": "우주 분석",
+      "tier": 0,
+      "effect": "xp",
+      "value": 0.1,
+      "description": "경험치 획득 +10%",
+      "cap": 5
+    },
+    {
+      "id": "critical_0",
+      "name": "정밀 조준",
+      "tier": 0,
+      "effect": "crit",
+      "value": 0.03,
+      "description": "치명타 확률 +3%p",
+      "cap": 5
+    },
+    {
+      "id": "repair_0",
+      "name": "자가 수리",
+      "tier": 0,
+      "effect": "regen",
+      "value": 0.3,
+      "description": "초당 체력 +0.3 회복",
+      "cap": 5
+    },
+    {
+      "id": "magnet_0",
+      "name": "중력 수집기",
+      "tier": 0,
+      "effect": "magnet",
+      "value": 0.105,
+      "description": "경험치 수집 반경 +10.5%",
+      "cap": 5
+    },
+    {
+      "id": "shield_0",
+      "name": "에너지 방벽",
+      "tier": 0,
+      "effect": "shield",
+      "value": 10,
+      "description": "보호막 최대치 +10, 즉시 충전",
+      "cap": 5
+    },
+    {
+      "id": "shield_charge_0",
+      "name": "쉴드 충전 회로",
+      "tier": 0,
+      "effect": "shield_regen",
+      "value": 0.06,
+      "description": "쉴드 초당 충전 +0.06",
+      "cap": 5
+    },
+    {
+      "id": "supply_0",
+      "name": "보급 탐색",
+      "tier": 0,
+      "effect": "buff_drop",
+      "value": 0.001,
+      "description": "버프 드롭률 +0.1%p",
+      "cap": 5
+    },
+    {
+      "id": "power_1",
+      "name": "항성 화력 증폭",
+      "tier": 1,
+      "effect": "damage",
+      "value": 0.18,
+      "description": "공격력 +18%",
+      "cap": 5
+    },
+    {
+      "id": "rapid_1",
+      "name": "초고속 장전",
+      "tier": 1,
+      "effect": "rate",
+      "value": 0.18,
+      "description": "공격 속도 +18%",
+      "cap": 5
+    },
+    {
+      "id": "engine_1",
+      "name": "이온 엔진",
+      "tier": 1,
+      "effect": "speed",
+      "value": 0.11,
+      "description": "이동 속도 +11%",
+      "cap": 5
+    },
+    {
+      "id": "hull_1",
+      "name": "강화 장갑",
+      "tier": 1,
+      "effect": "hp",
+      "value": 20,
+      "description": "최대 체력 +20, 같은 양 회복",
+      "cap": 5
+    },
+    {
+      "id": "velocity_1",
+      "name": "가속 탄환",
+      "tier": 1,
+      "effect": "velocity",
+      "value": 0.18,
+      "description": "탄환 속도 +18%",
+      "cap": 5
+    },
+    {
+      "id": "study_1",
+      "name": "우주 분석",
+      "tier": 1,
+      "effect": "xp",
+      "value": 0.15,
+      "description": "경험치 획득 +15%",
+      "cap": 5
+    },
+    {
+      "id": "critical_1",
+      "name": "정밀 조준",
+      "tier": 1,
+      "effect": "crit",
+      "value": 0.04,
+      "description": "치명타 확률 +4%p",
+      "cap": 5
+    },
+    {
+      "id": "repair_1",
+      "name": "자가 수리",
+      "tier": 1,
+      "effect": "regen",
+      "value": 0.4,
+      "description": "초당 체력 +0.4 회복",
+      "cap": 5
+    },
+    {
+      "id": "magnet_1",
+      "name": "중력 수집기",
+      "tier": 1,
+      "effect": "magnet",
+      "value": 0.158,
+      "description": "경험치 수집 반경 +15.8%",
+      "cap": 5
+    },
+    {
+      "id": "shield_1",
+      "name": "에너지 방벽",
+      "tier": 1,
+      "effect": "shield",
+      "value": 20,
+      "description": "보호막 최대치 +20, 즉시 충전",
+      "cap": 5
+    },
+    {
+      "id": "shield_charge_1",
+      "name": "쉴드 충전 회로",
+      "tier": 1,
+      "effect": "shield_regen",
+      "value": 0.09,
+      "description": "쉴드 초당 충전 +0.09",
+      "cap": 5
+    },
+    {
+      "id": "supply_1",
+      "name": "보급 탐색",
+      "tier": 1,
+      "effect": "buff_drop",
+      "value": 0.0015,
+      "description": "버프 드롭률 +0.15%p",
+      "cap": 5
+    },
+    {
+      "id": "power_2",
+      "name": "항성 화력 증폭",
+      "tier": 2,
+      "effect": "damage",
+      "value": 0.26,
+      "description": "공격력 +26%",
+      "cap": 5
+    },
+    {
+      "id": "rapid_2",
+      "name": "초고속 장전",
+      "tier": 2,
+      "effect": "rate",
+      "value": 0.26,
+      "description": "공격 속도 +26%",
+      "cap": 5
+    },
+    {
+      "id": "engine_2",
+      "name": "이온 엔진",
+      "tier": 2,
+      "effect": "speed",
+      "value": 0.15,
+      "description": "이동 속도 +15%",
+      "cap": 5
+    },
+    {
+      "id": "hull_2",
+      "name": "강화 장갑",
+      "tier": 2,
+      "effect": "hp",
+      "value": 35,
+      "description": "최대 체력 +35, 같은 양 회복",
+      "cap": 5
+    },
+    {
+      "id": "velocity_2",
+      "name": "가속 탄환",
+      "tier": 2,
+      "effect": "velocity",
+      "value": 0.26,
+      "description": "탄환 속도 +26%",
+      "cap": 5
+    },
+    {
+      "id": "study_2",
+      "name": "우주 분석",
+      "tier": 2,
+      "effect": "xp",
+      "value": 0.22,
+      "description": "경험치 획득 +22%",
+      "cap": 5
+    },
+    {
+      "id": "critical_2",
+      "name": "정밀 조준",
+      "tier": 2,
+      "effect": "crit",
+      "value": 0.07,
+      "description": "치명타 확률 +7%p",
+      "cap": 5
+    },
+    {
+      "id": "repair_2",
+      "name": "자가 수리",
+      "tier": 2,
+      "effect": "regen",
+      "value": 0.7,
+      "description": "초당 체력 +0.7 회복",
+      "cap": 5
+    },
+    {
+      "id": "magnet_2",
+      "name": "중력 수집기",
+      "tier": 2,
+      "effect": "magnet",
+      "value": 0.231,
+      "description": "경험치 수집 반경 +23.1%",
+      "cap": 5
+    },
+    {
+      "id": "shield_2",
+      "name": "에너지 방벽",
+      "tier": 2,
+      "effect": "shield",
+      "value": 25,
+      "description": "보호막 최대치 +25, 즉시 충전",
+      "cap": 5
+    },
+    {
+      "id": "shield_charge_2",
+      "name": "쉴드 충전 회로",
+      "tier": 2,
+      "effect": "shield_regen",
+      "value": 0.13,
+      "description": "쉴드 초당 충전 +0.13",
+      "cap": 5
+    },
+    {
+      "id": "supply_2",
+      "name": "보급 탐색",
+      "tier": 2,
+      "effect": "buff_drop",
+      "value": 0.0022,
+      "description": "버프 드롭률 +0.22%p",
+      "cap": 5
+    },
+    {
+      "id": "power_3",
+      "name": "항성 화력 증폭",
+      "tier": 3,
+      "effect": "damage",
+      "value": 0.38,
+      "description": "공격력 +38%",
+      "cap": 5
+    },
+    {
+      "id": "rapid_3",
+      "name": "초고속 장전",
+      "tier": 3,
+      "effect": "rate",
+      "value": 0.38,
+      "description": "공격 속도 +38%",
+      "cap": 5
+    },
+    {
+      "id": "engine_3",
+      "name": "이온 엔진",
+      "tier": 3,
+      "effect": "speed",
+      "value": 0.22,
+      "description": "이동 속도 +22%",
+      "cap": 5
+    },
+    {
+      "id": "hull_3",
+      "name": "강화 장갑",
+      "tier": 3,
+      "effect": "hp",
+      "value": 50,
+      "description": "최대 체력 +50, 같은 양 회복",
+      "cap": 5
+    },
+    {
+      "id": "velocity_3",
+      "name": "가속 탄환",
+      "tier": 3,
+      "effect": "velocity",
+      "value": 0.38,
+      "description": "탄환 속도 +38%",
+      "cap": 5
+    },
+    {
+      "id": "study_3",
+      "name": "우주 분석",
+      "tier": 3,
+      "effect": "xp",
+      "value": 0.32,
+      "description": "경험치 획득 +32%",
+      "cap": 5
+    },
+    {
+      "id": "critical_3",
+      "name": "정밀 조준",
+      "tier": 3,
+      "effect": "crit",
+      "value": 0.1,
+      "description": "치명타 확률 +10%p",
+      "cap": 5
+    },
+    {
+      "id": "repair_3",
+      "name": "자가 수리",
+      "tier": 3,
+      "effect": "regen",
+      "value": 1.0,
+      "description": "초당 체력 +1 회복",
+      "cap": 5
+    },
+    {
+      "id": "magnet_3",
+      "name": "중력 수집기",
+      "tier": 3,
+      "effect": "magnet",
+      "value": 0.336,
+      "description": "경험치 수집 반경 +33.6%",
+      "cap": 5
+    },
+    {
+      "id": "shield_3",
+      "name": "에너지 방벽",
+      "tier": 3,
+      "effect": "shield",
+      "value": 40,
+      "description": "보호막 최대치 +40, 즉시 충전",
+      "cap": 5
+    },
+    {
+      "id": "shield_charge_3",
+      "name": "쉴드 충전 회로",
+      "tier": 3,
+      "effect": "shield_regen",
+      "value": 0.19,
+      "description": "쉴드 초당 충전 +0.19",
+      "cap": 5
+    },
+    {
+      "id": "supply_3",
+      "name": "보급 탐색",
+      "tier": 3,
+      "effect": "buff_drop",
+      "value": 0.0032,
+      "description": "버프 드롭률 +0.32%p",
+      "cap": 5
+    },
+    {
+      "id": "power_4",
+      "name": "항성 화력 증폭",
+      "tier": 4,
+      "effect": "damage",
+      "value": 0.54,
+      "description": "공격력 +54%",
+      "cap": 5
+    },
+    {
+      "id": "rapid_4",
+      "name": "초고속 장전",
+      "tier": 4,
+      "effect": "rate",
+      "value": 0.54,
+      "description": "공격 속도 +54%",
+      "cap": 5
+    },
+    {
+      "id": "engine_4",
+      "name": "이온 엔진",
+      "tier": 4,
+      "effect": "speed",
+      "value": 0.32,
+      "description": "이동 속도 +32%",
+      "cap": 5
+    },
+    {
+      "id": "hull_4",
+      "name": "강화 장갑",
+      "tier": 4,
+      "effect": "hp",
+      "value": 70,
+      "description": "최대 체력 +70, 같은 양 회복",
+      "cap": 5
+    },
+    {
+      "id": "velocity_4",
+      "name": "가속 탄환",
+      "tier": 4,
+      "effect": "velocity",
+      "value": 0.54,
+      "description": "탄환 속도 +54%",
+      "cap": 5
+    },
+    {
+      "id": "study_4",
+      "name": "우주 분석",
+      "tier": 4,
+      "effect": "xp",
+      "value": 0.45,
+      "description": "경험치 획득 +45%",
+      "cap": 5
+    },
+    {
+      "id": "critical_4",
+      "name": "정밀 조준",
+      "tier": 4,
+      "effect": "crit",
+      "value": 0.14,
+      "description": "치명타 확률 +14%p",
+      "cap": 5
+    },
+    {
+      "id": "repair_4",
+      "name": "자가 수리",
+      "tier": 4,
+      "effect": "regen",
+      "value": 1.3,
+      "description": "초당 체력 +1.3 회복",
+      "cap": 5
+    },
+    {
+      "id": "magnet_4",
+      "name": "중력 수집기",
+      "tier": 4,
+      "effect": "magnet",
+      "value": 0.472,
+      "description": "경험치 수집 반경 +47.2%",
+      "cap": 5
+    },
+    {
+      "id": "shield_4",
+      "name": "에너지 방벽",
+      "tier": 4,
+      "effect": "shield",
+      "value": 55,
+      "description": "보호막 최대치 +55, 즉시 충전",
+      "cap": 5
+    },
+    {
+      "id": "shield_charge_4",
+      "name": "쉴드 충전 회로",
+      "tier": 4,
+      "effect": "shield_regen",
+      "value": 0.27,
+      "description": "쉴드 초당 충전 +0.27",
+      "cap": 5
+    },
+    {
+      "id": "supply_4",
+      "name": "보급 탐색",
+      "tier": 4,
+      "effect": "buff_drop",
+      "value": 0.0045,
+      "description": "버프 드롭률 +0.45%p",
+      "cap": 5
+    },
+    {
+      "id": "chest_luck",
+      "name": "상자 감별",
+      "tier": 2,
+      "effect": "chest_luck",
+      "value": 0.1,
+      "description": "보물 운석 상자에서 레어 이상이 나올 확률 증가",
+      "cap": 3
+    },
+    {
+      "id": "greater_chest_luck",
+      "name": "정밀 감별",
+      "tier": 4,
+      "effect": "chest_luck",
+      "value": 0.2,
+      "description": "보물 운석 상자에서 레어 이상이 나올 확률 크게 증가",
+      "cap": 2
+    },
+    {
+      "id": "missile",
+      "name": "유도 폭발탄",
+      "tier": 3,
+      "effect": "missile",
+      "value": 1,
+      "description": "탄환 명중 시 반경 폭발 피해",
+      "cap": 3
+    },
+    {
+      "id": "freeze",
+      "name": "빙결 장판",
+      "tier": 3,
+      "effect": "freeze",
+      "value": 1,
+      "description": "3초마다 빙결 지대 생성 · 중첩 시 주기 1초 감소, 범위 증가",
+      "cap": 3
+    },
+    {
+      "id": "cascade",
+      "name": "연쇄 폭발",
+      "tier": 4,
+      "effect": "cascade",
+      "value": 1,
+      "description": "명중 시 가까운 적에게 폭발이 연쇄",
+      "cap": 3
+    },
+    {
+      "id": "incendiary",
+      "name": "성운 소이탄",
+      "tier": 2,
+      "effect": "incendiary",
+      "value": 1,
+      "description": "3.5초간 적 최대 체력 비례 화염 피해 · 재명중 시 지속시간 갱신",
+      "cap": 3
+    },
+    {
+      "id": "plasma",
+      "name": "중입자 플라즈마",
+      "tier": 3,
+      "effect": "plasma",
+      "value": 1,
+      "description": "탄환 크기 증가, 공격력 +35%",
+      "cap": 3
+    },
+    {
+      "id": "shrapnel",
+      "name": "성간 파편탄",
+      "tier": 3,
+      "effect": "shrapnel",
+      "value": 1,
+      "description": "명중 시 사방으로 파편 탄환 방출",
+      "cap": 3
+    },
+    {
+      "id": "leech",
+      "name": "생체 흡수탄",
+      "tier": 3,
+      "effect": "leech",
+      "value": 1,
+      "description": "운석 처치 시 체력 +2 회복",
+      "cap": 3
+    },
+    {
+      "id": "execute",
+      "name": "공허 처형탄",
+      "tier": 4,
+      "effect": "execute",
+      "value": 1,
+      "description": "체력이 낮은 일반 적을 즉시 처형",
+      "cap": 3
+    },
+    {
+      "id": "knockback",
+      "name": "반중력 탄두",
+      "tier": 2,
+      "effect": "knockback",
+      "value": 1,
+      "description": "명중한 적을 우주선 반대 방향으로 밀침",
+      "cap": 3
+    },
+    {
+      "id": "rebound",
+      "name": "도탄 코어",
+      "tier": 3,
+      "effect": "rebound",
+      "value": 1,
+      "description": "명중 후 가까운 다른 적에게 재발사",
+      "cap": 3
+    },
+    {
+      "id": "double",
+      "name": "쌍열 포신",
+      "tier": 3,
+      "effect": "shots",
+      "value": 1,
+      "description": "발사 탄환 +1 (기본 강화 최대 3발)",
+      "cap": 2
+    },
+    {
+      "id": "pierce",
+      "name": "관통 코어",
+      "tier": 1,
+      "effect": "pierce",
+      "value": 1,
+      "description": "탄환 관통 횟수 +1",
+      "cap": 3
+    },
+    {
+      "id": "burst",
+      "name": "폭발 탄두",
+      "tier": 2,
+      "effect": "blast",
+      "value": 30,
+      "description": "명중 시 반경 30 추가, 주변에 35% 피해",
+      "cap": 3
+    },
+    {
+      "id": "seek",
+      "name": "추적 프로세서",
+      "tier": 2,
+      "effect": "homing",
+      "value": 1,
+      "description": "마우스 기준 추적 · 최대 유도각 30°",
+      "cap": 1
+    },
+    {
+      "id": "chain",
+      "name": "연쇄 번개",
+      "tier": 2,
+      "effect": "chain",
+      "value": 1,
+      "description": "명중 시 주변 적 1기 추가에 35% 피해",
+      "cap": 3
+    },
+    {
+      "id": "drone",
+      "name": "호위 드론",
+      "tier": 2,
+      "effect": "drone",
+      "value": 1,
+      "description": "자동 조준 드론 +1",
+      "cap": 3
+    },
+    {
+      "id": "orbit",
+      "name": "궤도 위성",
+      "tier": 3,
+      "effect": "orbit",
+      "value": 1,
+      "description": "대형 회전 위성 +1, 접촉 적에게 초당 공격력 700% 피해",
+      "cap": 3
+    },
+    {
+      "id": "nova",
+      "name": "정화 파동",
+      "tier": 3,
+      "effect": "nova",
+      "value": 1,
+      "description": "8초마다 반경 250에 일반 공격 200% 피해 · 범위 내 적 탄환 제거",
+      "cap": 3
+    },
+    {
+      "id": "gravity",
+      "name": "중력 방벽",
+      "tier": 3,
+      "effect": "gravity",
+      "value": 1,
+      "description": "궤도 중력구가 적 탄환을 흡수",
+      "cap": 2
+    },
+    {
+      "id": "rage",
+      "name": "최후의 저항",
+      "tier": 3,
+      "effect": "rage",
+      "value": 1,
+      "description": "체력 40% 이하에서 공격력 +80%",
+      "cap": 1
+    },
+    {
+      "id": "boss",
+      "name": "행성 파괴자",
+      "tier": 4,
+      "effect": "boss",
+      "value": 1,
+      "description": "보스에게 주는 피해 +100%",
+      "cap": 2
+    },
+    {
+      "id": "twin",
+      "name": "분신 전투기",
+      "tier": 4,
+      "effect": "drone",
+      "value": 3,
+      "description": "호위 드론 +3",
+      "cap": 1
+    },
+    {
+      "id": "sun",
+      "name": "태양광선",
+      "tier": 5,
+      "effect": "sun",
+      "value": 1,
+      "description": "3초마다 폭 113의 수직 관통 광선 발사",
+      "cap": 2
+    },
+    {
+      "id": "time",
+      "name": "시간 왜곡",
+      "tier": 5,
+      "effect": "slow",
+      "value": 0.35,
+      "description": "적 이동 및 공격 진행 속도 35% 감소",
+      "cap": 1
+    },
+    {
+      "id": "storm",
+      "name": "우주 폭풍",
+      "tier": 5,
+      "effect": "storm",
+      "value": 1,
+      "description": "화면 전체 적에게 초당 공격력 80% 피해",
+      "cap": 2
+    },
+    {
+      "id": "revive",
+      "name": "불사 프로토콜",
+      "tier": 5,
+      "effect": "revive",
+      "value": 1,
+      "description": "사망 시 최대 체력으로 1회 부활",
+      "cap": 1
+    },
+    {
+      "id": "heart",
+      "name": "초신성의 심장",
+      "tier": 5,
+      "effect": "heart",
+      "value": 1,
+      "description": "체력 +100, 공격력 +80%, 초당 회복 +2",
+      "cap": 1
+    },
+    {
+      "id": "luck",
+      "name": "별의 예지",
+      "tier": 5,
+      "effect": "luck",
+      "value": 0.75,
+      "description": "카드 뽑기 행운 +75%",
+      "cap": 3
+    },
+    {
+      "id": "meteor",
+      "name": "유성우",
+      "tier": 5,
+      "effect": "meteor",
+      "value": 1,
+      "description": "7초마다 적 밀집 지역에 유성우 6발을 떨어뜨립니다",
+      "cap": 1
+    },
+    {
+      "id": "aegis",
+      "name": "성운 방주",
+      "tier": 5,
+      "effect": "aegis",
+      "value": 1,
+      "description": "보호막 +80, 초당 체력 회복 +1.5, 피격 무적 시간 증가",
+      "cap": 1
+    },
+    {
+      "id": "judgment",
+      "name": "천상의 심판",
+      "tier": 6,
+      "effect": "judgment",
+      "value": 1,
+      "description": "즉시 전체 3000 피해, 이후 5초마다 심판",
+      "cap": 1
+    },
+    {
+      "id": "nebula",
+      "name": "무한 성운의 권능",
+      "tier": 6,
+      "effect": "nebula",
+      "value": 1,
+      "description": "탄환 +4, 공격 속도 +120%, 이동 속도 +30%",
+      "cap": 1
+    },
+    {
+      "id": "creation",
+      "name": "창조의 빛",
+      "tier": 6,
+      "effect": "creation",
+      "value": 1,
+      "description": "처치 시 주변 폭발, 체력 +2, 경험치 +50%",
+      "cap": 1
+    },
+    {
+      "id": "ruler",
+      "name": "은하 절대자",
+      "tier": 6,
+      "effect": "ruler",
+      "value": 1,
+      "description": "공격력 +150%, 드론 +3, 방벽 +100, 부활 +1",
+      "cap": 1
+    },
+    {
+      "id": "celestial_luck",
+      "name": "천구의 축복",
+      "tier": 6,
+      "effect": "luck",
+      "value": 1.8,
+      "description": "카드 뽑기 행운 +180%",
+      "cap": 1
+    },
+    {
+      "id": "singularity",
+      "name": "사건의 지평선",
+      "tier": 6,
+      "effect": "singularity",
+      "value": 1,
+      "description": "9초마다 적 탄환을 지우고 모든 적에게 강한 중력 붕괴 피해",
+      "cap": 1
+    },
+    {
+      "id": "cataclysm",
+      "name": "별의 종언",
+      "tier": 6,
+      "effect": "cataclysm",
+      "value": 1,
+      "description": "즉시 유성우를 호출하고 공격력 +120%, 최대 체력 +120",
+      "cap": 1
+    },
+    {
+      "id": "pulse_cell",
+      "name": "과충전 펄스 셀",
+      "tier": 1,
+      "effect": "rate",
+      "value": 0.18,
+      "description": "공격 속도 +18%",
+      "cap": 5
+    },
+    {
+      "id": "lucky_shard",
+      "name": "행운 파편",
+      "tier": 1,
+      "effect": "luck",
+      "value": 0.12,
+      "description": "카드 뽑기 행운 +12%",
+      "cap": 5
+    },
+    {
+      "id": "alloy",
+      "name": "성간 합금",
+      "tier": 1,
+      "effect": "hp",
+      "value": 25,
+      "description": "최대 체력 +25",
+      "cap": 5
+    },
+    {
+      "id": "aim_module",
+      "name": "궤도 조준기",
+      "tier": 2,
+      "effect": "crit",
+      "value": 0.07,
+      "description": "치명타 확률 +7%p",
+      "cap": 4
+    },
+    {
+      "id": "charge_core",
+      "name": "고밀도 전하핵",
+      "tier": 2,
+      "effect": "damage",
+      "value": 0.26,
+      "description": "공격력 +26%",
+      "cap": 4
+    },
+    {
+      "id": "vacuum",
+      "name": "진공 포획기",
+      "tier": 2,
+      "effect": "magnet",
+      "value": 0.225,
+      "description": "경험치 수집 반경 +22.5%",
+      "cap": 4
+    },
+    {
+      "id": "scatter",
+      "name": "산개 포신",
+      "tier": 2,
+      "effect": "shots",
+      "value": 1,
+      "description": "발사 탄환 +1",
+      "cap": 2
+    },
+    {
+      "id": "thermal",
+      "name": "열핵 장전",
+      "tier": 2,
+      "effect": "incendiary",
+      "value": 1,
+      "description": "화염 피해 +1중첩",
+      "cap": 3
+    },
+    {
+      "id": "reactor",
+      "name": "쌍성 반응로",
+      "tier": 3,
+      "effect": "damage",
+      "value": 0.38,
+      "description": "공격력 +38%",
+      "cap": 3
+    },
+    {
+      "id": "medbay",
+      "name": "구조 드론",
+      "tier": 3,
+      "effect": "regen",
+      "value": 1.1,
+      "description": "초당 체력 +1.1 회복",
+      "cap": 3
+    },
+    {
+      "id": "glacier",
+      "name": "빙하 코어",
+      "tier": 3,
+      "effect": "freeze",
+      "value": 1,
+      "description": "빙결 장판 주기 1초 감소",
+      "cap": 3
+    },
+    {
+      "id": "gravity_well",
+      "name": "중력 우물",
+      "tier": 3,
+      "effect": "gravity",
+      "value": 1,
+      "description": "중력장 위력 +1",
+      "cap": 2
+    },
+    {
+      "id": "flare",
+      "name": "플레어 탄두",
+      "tier": 3,
+      "effect": "blast",
+      "value": 35,
+      "description": "폭발 반경 +35",
+      "cap": 3
+    },
+    {
+      "id": "bastion",
+      "name": "성간 요새",
+      "tier": 4,
+      "effect": "shield",
+      "value": 55,
+      "description": "보호막 최대치 +55",
+      "cap": 3
+    },
+    {
+      "id": "hunter",
+      "name": "성운 사냥꾼",
+      "tier": 4,
+      "effect": "homing",
+      "value": 1,
+      "description": "최대 유도각 +15° (최대 60°)",
+      "cap": 2
+    },
+    {
+      "id": "vanguard",
+      "name": "선봉 편대",
+      "tier": 4,
+      "effect": "drone",
+      "value": 2,
+      "description": "호위 드론 +2",
+      "cap": 2
+    },
+    {
+      "id": "arc",
+      "name": "아크 도약",
+      "tier": 4,
+      "effect": "rebound",
+      "value": 1,
+      "description": "도탄 횟수 +1",
+      "cap": 3
+    },
+    {
+      "id": "stellar_drive",
+      "name": "항성 도약로",
+      "tier": 4,
+      "effect": "speed",
+      "value": 0.32,
+      "description": "이동 속도 +32%",
+      "cap": 3
+    },
+    {
+      "id": "solar_forge",
+      "name": "태양 단조",
+      "tier": 5,
+      "effect": "damage",
+      "value": 0.75,
+      "description": "공격력 +75%",
+      "cap": 2
+    },
+    {
+      "id": "astral_fortress",
+      "name": "성간 성채",
+      "tier": 5,
+      "effect": "shield",
+      "value": 120,
+      "description": "보호막 최대치 +120",
+      "cap": 2
+    },
+    {
+      "id": "eternal_orbit",
+      "name": "영원의 궤도",
+      "tier": 5,
+      "effect": "orbit",
+      "value": 3,
+      "description": "회전 위성 +3",
+      "cap": 1
+    },
+    {
+      "id": "lucky_constellation",
+      "name": "행운 성좌",
+      "tier": 5,
+      "effect": "luck",
+      "value": 1.05,
+      "description": "카드 뽑기 행운 +105%",
+      "cap": 2
+    },
+    {
+      "id": "void_cannon",
+      "name": "공허 포신",
+      "tier": 5,
+      "effect": "pierce",
+      "value": 4,
+      "description": "탄환 관통 횟수 +4",
+      "cap": 1
+    },
+    {
+      "id": "nova_engine",
+      "name": "천공의 가속",
+      "tier": 6,
+      "effect": "rate",
+      "value": 1.44,
+      "description": "공격 속도 +144%",
+      "cap": 1
+    },
+    {
+      "id": "immortal_hull",
+      "name": "불멸의 선체",
+      "tier": 6,
+      "effect": "hp",
+      "value": 260,
+      "description": "최대 체력 +260",
+      "cap": 1
+    },
+    {
+      "id": "star_luck",
+      "name": "별무리의 가호",
+      "tier": 6,
+      "effect": "luck",
+      "value": 3.0,
+      "description": "카드 뽑기 행운 +300%",
+      "cap": 1
+    },
+    {
+      "id": "celestial_orbit",
+      "name": "천체 고리",
+      "tier": 6,
+      "effect": "orbit",
+      "value": 6,
+      "description": "회전 위성 +6",
+      "cap": 1
+    },
+    {
+      "id": "special_reroll",
+      "name": "선택 재구성",
+      "tier": 7,
+      "effect": "special_reroll",
+      "value": 1,
+      "description": "카드 한 장을 우클릭해 다시 뽑는 횟수 +1",
+      "cap": 3
+    },
+    {
+      "id": "special_score",
+      "name": "점수 증폭",
+      "tier": 7,
+      "effect": "special_score",
+      "value": 0.5,
+      "description": "현재 점수를 즉시 1.5배로 증폭합니다.",
+      "cap": 3
+    },
+    {
+      "id": "special_wish",
+      "name": "소원 성취",
+      "tier": 7,
+      "effect": "special_wish",
+      "value": 1,
+      "description": "다음 뽑기에서 전설 이하 고등급 카드 3장을 제시합니다.",
+      "cap": 3
+    },
+    {
+      "id": "special_combo",
+      "name": "콤보 보존",
+      "tier": 7,
+      "effect": "special_combo",
+      "value": 1,
+      "description": "피해로 인한 콤보 초기화를 1회 막습니다.",
+      "cap": 3
+    }
+  ],
+  "badges": [
+    {
+      "id": "score",
+      "name": "최고 점수",
+      "metric": "score",
+      "thresholds": [
+        10000,
+        30000,
+        70000,
+        140000,
+        280000
+      ],
+      "lower_is_better": false,
+      "description": "한 번의 출격에서 획득한 최종 점수입니다."
+    },
+    {
+      "id": "survival",
+      "name": "생존 시간",
+      "metric": "elapsed",
+      "thresholds": [
+        180,
+        300,
+        450,
+        600,
+        780
+      ],
+      "lower_is_better": false,
+      "description": "한 번의 출격에서 살아남은 시간입니다."
+    },
+    {
+      "id": "kills",
+      "name": "운석 파괴",
+      "metric": "kills",
+      "thresholds": [
+        100,
+        250,
+        500,
+        900,
+        1500
+      ],
+      "lower_is_better": false,
+      "description": "플레이어가 직접 파괴한 모든 운석 수입니다."
+    },
+    {
+      "id": "damage",
+      "name": "누적 피해",
+      "metric": "damage",
+      "thresholds": [
+        25000,
+        80000,
+        200000,
+        500000,
+        1000000
+      ],
+      "lower_is_better": false,
+      "description": "플레이어가 적에게 준 총 피해량입니다."
+    },
+    {
+      "id": "combo",
+      "name": "최고 콤보",
+      "metric": "max_combo",
+      "thresholds": [
+        50,
+        125,
+        300,
+        700,
+        1500
+      ],
+      "lower_is_better": false,
+      "description": "피해로 끊기기 전에 이어간 최고 연속 처치 수입니다."
+    },
+    {
+      "id": "mid_speed",
+      "name": "중간 보스",
+      "metric": "mid_boss_time",
+      "thresholds": [
+        120,
+        90,
+        65,
+        45,
+        30
+      ],
+      "lower_is_better": true,
+      "description": "중간 보스를 제한 시간 안에 처치하면 획득합니다."
+    },
+    {
+      "id": "final_speed",
+      "name": "최종 보스",
+      "metric": "final_boss_time",
+      "thresholds": [
+        240,
+        180,
+        135,
+        95,
+        65
+      ],
+      "lower_is_better": true,
+      "description": "최종 보스를 제한 시간 안에 처치하면 획득합니다."
+    },
+    {
+      "id": "rush",
+      "name": "급속 돌진체",
+      "metric": "rush_kills",
+      "thresholds": [
+        1,
+        2,
+        4,
+        8,
+        15
+      ],
+      "lower_is_better": false,
+      "description": "최종 보스 이후 등장하는 초고속 연쇄 돌진 운석 처치 수입니다."
+    },
+    {
+      "id": "chests",
+      "name": "보물 상자",
+      "metric": "chests_opened",
+      "thresholds": [
+        1,
+        3,
+        6,
+        10,
+        18
+      ],
+      "lower_is_better": false,
+      "description": "보스 또는 보물 운석이 떨어뜨린 상자를 연 횟수입니다."
+    },
+    {
+      "id": "cards",
+      "name": "고등급 카드",
+      "metric": "high_cards",
+      "thresholds": [
+        1,
+        3,
+        6,
+        10,
+        18
+      ],
+      "lower_is_better": false,
+      "description": "전설·신화·신성·스페셜 카드를 획득한 수입니다."
+    },
+    {
+      "id": "powers",
+      "name": "파워 획득",
+      "metric": "powers_collected",
+      "thresholds": [
+        2,
+        5,
+        10,
+        16,
+        25
+      ],
+      "lower_is_better": false,
+      "description": "운석이 떨어뜨린 일시 강화 버프를 획득한 수입니다."
+    },
+    {
+      "id": "level",
+      "name": "도달 레벨",
+      "metric": "level",
+      "thresholds": [
+        10,
+        20,
+        30,
+        45,
+        60
+      ],
+      "lower_is_better": false,
+      "description": "한 번의 출격에서 도달한 최고 레벨입니다."
+    }
+  ],
+  "badge_tier_names": [
+    "미획득",
+    "동",
+    "은",
+    "금",
+    "다이아",
+    "스페셜"
+  ],
+  "badge_tier_colors_rgb": [
+    [
+      82,
+      91,
+      105
+    ],
+    [
+      197,
+      119,
+      68
+    ],
+    [
+      205,
+      218,
+      235
+    ],
+    [
+      255,
+      196,
+      56
+    ],
+    [
+      116,
+      238,
+      255
+    ],
+    [
+      255,
+      67,
+      139
+    ]
+  ]
+}
