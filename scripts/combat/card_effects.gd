@@ -32,6 +32,7 @@ static func visual(s: RefCounted, kind: String, at: Vector2, radius: float, to: 
 
 static func advance_status(s: RefCounted, dt: float) -> void:
 	for key: String in s.active_buffs.keys():
+		if s.dying: break # Source tick(dying=True) freezes buff timers.
 		s.active_buffs[key] -= dt
 		if s.active_buffs[key] <= 0: s.active_buffs.erase(key)
 	for field: Dictionary in s.fields.duplicate():
@@ -209,7 +210,8 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		bullet.pos += bullet.velocity*dt*motion_scale(s,bullet.pos,true)
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
-		if s.segment_hits(previous,bullet.pos,s.player,8.5+radius):
+		# Source: hostile shots pass through the wreck during the death sequence.
+		if not s.dying and s.segment_hits(previous,bullet.pos,s.player,8.5+radius):
 			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
 			s.hurt(bullet.damage)
 			s.hostile.erase(bullet)

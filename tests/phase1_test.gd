@@ -134,7 +134,11 @@ func run_checks() -> void:
 	check(not run.state.paused and not run.overlay.visible, "resume UI")
 	run.state.shield = 0
 	run.state.hurt(1000)
-	check(run.modal_kind == "result" and run.overlay.visible, "death signal opens results")
+	run._update_hud()
+	check(run.state.dying and run.modal_kind == "" and not run.overlay.visible and run.death_fade.visible, "lethal hit starts the death sequence before results")
+	for frame in 20: run.state.advance_frame(0.25,Vector2.ZERO,run.state.player,false)
+	run._update_hud()
+	check(run.modal_kind == "result" and run.overlay.visible and not run.death_fade.visible, "death signal opens results")
 	run.queue_free()
 	await process_frame
 	change_scene_to_file("res://scenes/main.tscn")

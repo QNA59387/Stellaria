@@ -218,3 +218,29 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P2-01 (death sequence parity), Claude Opus 5.5, same session; then P4-04 as a fresh-Opus subagent reviewing P4-03 and P2-01.
 - Queue progress: 9 of 30 planned tasks done (30.0%); P4-03 counts after P4-04.
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P2-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Replace the instant result with the source death sequence.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Source functions ported: `engine.py` `start_death`, the dying branch of `Game.update`, every `dying` guard of `Game.tick` (run time, buff timers, player movement/invincibility/shield/burn/regen, firing, hostile-shot hit), `hurt`'s dying guard; `config.py` `DEATH_DURATION` (2.6); `main.py` ship visibility (first 0.35 s) and the fade / SIGNAL LOST overlay.
+- Completed:
+  - `run_state.gd`: `dying`, `death_timer`, `death_pos`, `start_death()`; `advance_frame` runs the death clock in real time and the world at 0.28× (≤ 0.25 s per frame) and calls `finish()` once; `tick` freezes the player-side clocks while dying; `finish()` clears `dying`.
+  - `card_effects.gd`: buff timers frozen and hostile shots pass through the wreck while dying.
+  - `run.gd`: death fade with "SIGNAL LOST" / "전투기 격추"; keys, clicks, pause, codex and probability refused while dying. `world.gd`: ship hidden after 0.35 s, death flash.
+  - Music: unchanged during the sequence, `early1` on the result (P4-03 director).
+- Deliberate differences from the source (recorded in PROJECT_STATE §4.11 and the matrix):
+  - No chest or level-up draw can open while dying. In the source a draw opened there makes `update` return before the dying branch forever (P4-02 reproduced this for chests; the same applies to a level-up from an XP orb).
+  - HP is held at 0 while dying; the source lets leech/regen-style heals raise it (the run ends anyway).
+  - The dying rules apply immediately inside the fatal tick. The source passes `dying` as a parameter, so the remaining sub-steps of the fatal frame still run at normal speed with firing and movement; Godot stops them at once.
+  - Not ported (presentation, P6-02): eight inset vignette boxes, camera drift toward `death_pos`.
+- Existing tests changed (15 assertions in 7 suites plus 2 snapshots assumed `over` right after a lethal hit): `boss_integration_test.gd`, `boss_rewards_test.gd`, `combat_parity_test.gd`, `phase1_test.gd`, `phase2_end_to_end_test.gd`, `phase2_followup_test.gd`, `special_integration_test.gd`, `boss_integration_snapshot.gd`, `boss_rewards_snapshot.gd`. Each now asserts `dying` first and then settles through `advance_frame` (or `finish()`, as the Python side does). Two assertions changed meaning and need reviewer attention: `combat_parity_test.gd` now expects `kills == 1` for a contact-recoil kill in the fatal tick (the source continues the tick; confirmed by `compare_arcade_death.py` `fatal_contact_kill`), and `special_integration_test.gd` no longer claims that the fatal frame cannot spawn enemies (the source keeps spawning while dying) — it now checks "cannot fire or move". The failing list before these edits is in `validation/20261012-p2-01-first-regression-summary.log`.
+- Files changed: `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/combat/card_effects.gd`, `scripts/combat/world.gd`; the nine test files above; new `tests/death_sequence_test.gd`, `tests/death_sequence_snapshot.gd`, `tests/compare_arcade_death.py`; docs.
+- Commands/MCP: `tests/Run-QuietTest.ps1` for all 30 suites; seven differentials; Funplay `get_script_errors` (88 checked, 0 errors).
+- Results: `death_sequence_test.gd` 48/0; `compare_arcade_death.py` 12/0 (timeline at 60 updates/s including the frame count to the result, slow-motion displacement at 60 and 30 updates/s and with long steps, no second death, shot through the wreck, frozen clocks, revive, boss-intro hold, give-up, fatal contact kill); full regression 30 suites 1578/0/0 script errors; differentials 201/0. Logs: `validation/20261012-p2-01-regression-summary.log`, `validation/20261012-p2-01-compare-*.log`.
+- Evidence scope: compile and automated logic only. The overlay and the slow motion have never been seen.
+- Open questions for the reviewer: whether pause should be possible while dying (the plan says no input during the terminal transition; the source key handler was not checked for this); whether holding HP at 0 hides anything the result screen should show.
+- Human items: HV-01 (menu → play → death → result → restart → menu) now includes the death sequence; pending.
+- Next task/model: P4-04 — fresh Claude Opus 5.5 review of P4-03 and P2-01 as a subagent; then P2-02 (card/buff/progression audit), Claude Opus 5.5.
+- Queue progress: 9 of 30 planned tasks done (30.0%); P4-03 and P2-01 count after P4-04.
+- Git state: committed on `main` right after this entry.

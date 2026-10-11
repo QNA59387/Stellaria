@@ -55,6 +55,7 @@ func snapshot() -> void:
 			s.fire_bullet(e.pos,Vector2.RIGHT,10)
 			s.hostile.append({"pos":s.player,"velocity":Vector2.ZERO,"age":0.0,"radius":5.0,"damage":100.0,"source":kind})
 			s.tick(0,Vector2.ZERO,s.player,false)
+			if s.dying: s.finish() # Same as the Python side: compare the final record.
 			result["mutual_%d_%d" % [kind,revive]] = [s.kills,s.score,s.discovered.has(kind),s.over]
 	print("BOSS_INTEGRATION_SNAPSHOT:"+JSON.stringify(result))
 	quit()

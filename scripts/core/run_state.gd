@@ -20,6 +20,9 @@ const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8:
 const BOUNDS := Rect2(18, 95, 1244, 601)
 const SPECIAL_CHEST_CHANCE := 0.01
 const SPECIAL_PICKS := 3
+# Source config.DEATH_DURATION and the 0.28 slow-motion factor of Game.update.
+const DEATH_DURATION := 2.6
+const DEATH_TIME_SCALE := 0.28
 var rng := RandomNumberGenerator.new()
 var player := Vector2(640, 380)
 var velocity := Vector2.ZERO
@@ -61,6 +64,9 @@ var combo := 0
 var max_combo := 0
 var combo_timer := 0.0
 var over := false
+var dying := false
+var death_timer := 0.0
+var death_pos := Vector2.ZERO
 var paused := false
 var spawn_timer := 0.0
 var fire_timer := 0.0
@@ -135,6 +141,17 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	if boss_intro > 0:
 		boss_intro = maxf(0,boss_intro-dt)
 		return
+	if dying:
+		# Source Game.update: the death clock runs in real time while the world
+		# keeps moving at 0.28x with the player frozen; then the run is settled once.
+		death_timer = maxf(0,death_timer-dt)
+		var slow := minf(maxf(0,dt),0.25)
+		while slow > 0.00000001 and dying:
+			var slow_step := minf(slow,1.0/60)
+			tick(slow_step*DEATH_TIME_SCALE,Vector2.ZERO,mouse,false)
+			slow -= slow_step
+		if dying and death_timer <= 0: finish()
+		return
 	# Bound catch-up and avoid a long frame skipping narrow beam/collision windows.
 	var remaining := minf(maxf(0,dt),0.25)
 	while remaining > 0.00000001 and not over and not paused and cards.is_empty() and boss_intro <= 0:
@@ -147,8 +164,15 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if not cards.is_empty():
 		Progression.tick_chest_reveal(self, dt)
 		return
-	elapsed += dt
-	invincible = maxf(0, invincible - dt)
+	if dying:
+		# Source tick(dying=True): no run time, no player movement, firing, regen,
+		# shield, burn or buff timers; enemies, projectiles and kills continue.
+		movement = Vector2.ZERO
+		firing = false
+		destination = Vector2.INF
+	else:
+		elapsed += dt
+		invincible = maxf(0, invincible - dt)
 	BossFlow.advance(self,dt)
 	BossSpecial.advance(self,dt)
 	BossFlow.advance_attacks(self,dt)
@@ -166,17 +190,19 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			spawn_enemy(warning.pos,19)
 			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
 			event.emit("teleport")
-	shield_lock = maxf(0, shield_lock - dt)
-	if player_burn_ticks > 0:
-		player_burn_timer -= dt
-		if player_burn_timer <= 0:
-			player_burn_timer += 1.0
-			player_burn_ticks -= 1
-			hurt(1)
-			feedback.emit("burn",player)
+	if not dying:
+		shield_lock = maxf(0, shield_lock - dt)
+		if player_burn_ticks > 0:
+			player_burn_timer -= dt
+			if player_burn_timer <= 0:
+				player_burn_timer += 1.0
+				player_burn_ticks -= 1
+				hurt(1)
+				feedback.emit("burn",player)
 	if over: return
-	if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
-	hp = minf(max_hp, hp + stat("regen") * dt)
+	if not dying:
+		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
+		hp = minf(max_hp, hp + stat("regen") * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
@@ -185,11 +211,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: movement = player.direction_to(destination)
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
 	if active_buffs.has("rapid"): target_velocity *= 1.4
-	var decay := exp(-4.5 * dt)
-	player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
-	velocity = target_velocity + (velocity - target_velocity) * decay
-	player = player.clamp(BOUNDS.position, BOUNDS.end)
-	BossSpecial.constrain_player(self)
+	if not dying:
+		var decay := exp(-4.5 * dt)
+		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
+		velocity = target_velocity + (velocity - target_velocity) * decay
+		player = player.clamp(BOUNDS.position, BOUNDS.end)
+		BossSpecial.constrain_player(self)
 	var target: Dictionary = {}
 	var closest := INF
 	for enemy: Dictionary in enemies+boss_cores:
@@ -200,7 +227,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				target = enemy
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
 	fire_timer -= dt
-	if firing and fire_timer <= 0 and not target.is_empty():
+	if firing and not dying and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")))
 		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
 		for i in count:
@@ -333,11 +360,17 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			gems.erase(gem)
 			event.emit("xp")
 	for chest: Dictionary in chests.duplicate():
+		# Not during the death sequence: the source opens a draw there and the run
+		# then never ends (P4-02 finding). The chest simply stays on the ground.
+		if dying: break
 		if player.distance_to(chest.pos) < 32.5 and open_chest(int(chest.tier)):
 			if chest.has("reward"): chest.reward.claimed = true
 			chests.erase(chest)
 			break
 	_check_level()
+	# Leech, regen cards and pickups cannot bring the wreck back (the source lets
+	# its HP bar refill during the sequence; the run ends either way).
+	if dying: hp = 0
 
 func _record_defeat(enemy: Dictionary) -> void:
 	kills += 1
@@ -433,7 +466,7 @@ func queue_temporal_summon(at: Vector2) -> void:
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
 func hurt(amount: float) -> void:
-	if over or invincible > 0 or amount <= 0: return
+	if over or dying or invincible > 0 or amount <= 0: return
 	if phase_charges > 0:
 		phase_charges -= 1
 		invincible = 0.25
@@ -461,9 +494,19 @@ func hurt(amount: float) -> void:
 			hp = max_hp
 			invincible = 3.0
 			feedback.emit("revive", player)
-		else:
-			combo = 0 # Source start_death() clears the combo even when a guard was spent.
-			finish()
+		else: start_death()
+
+func start_death() -> void:
+	# Source start_death(): the result is settled DEATH_DURATION later by advance_frame.
+	if dying or over: return
+	hp = 0
+	dying = true
+	death_timer = DEATH_DURATION
+	death_pos = player
+	combo = 0 # Cleared even when a combo guard was just spent.
+	destination = Vector2.INF
+	feedback.emit("death", player)
+	event.emit("kill")
 
 func attack_damage() -> float:
 	return 10.0 * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
@@ -490,6 +533,7 @@ static func segment_contact(a: Vector2, b: Vector2, center: Vector2, radius: flo
 func finish() -> void:
 	if over: return
 	over = true
+	dying = false
 	# Hostile damage is resolved after player shots, before the normal death loop.
 	# Preserve already-earned boss records before the result signal snapshots them.
 	# Do not run healing/proc effects after terminal player death.
@@ -507,7 +551,8 @@ func finish() -> void:
 	finished.emit()
 
 func _check_level() -> void:
-	if over or xp < next_xp or not cards.is_empty(): return
+	# No draw can open during the death sequence; it would block the result.
+	if over or dying or xp < next_xp or not cards.is_empty(): return
 	xp -= next_xp
 	level += 1
 	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
@@ -620,7 +665,7 @@ func roll_chest_tier() -> int:
 	return 0
 
 func open_chest(tier: int) -> bool:
-	if over: return false
+	if over or dying: return false
 	if tier == 7: return _open_special_chest()
 	var available: Array[Dictionary] = []
 	for card: Dictionary in available_cards():

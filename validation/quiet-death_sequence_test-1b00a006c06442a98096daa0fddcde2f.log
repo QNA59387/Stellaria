@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: further hits do not restart the sequence
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/death_sequence_test.gd:12)
+       [1] verify (res://tests/death_sequence_test.gd:75)
+DEATH_SEQUENCE checks=48 failures=1

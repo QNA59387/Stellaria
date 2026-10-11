@@ -50,7 +50,7 @@ func hurt_case(combo: int, guards: int, shield: float, hp: float, revive: int) -
 	s.combo = combo; s.combo_guards = guards
 	s.shield = shield; s.hp = hp; s.max_hp = 100; s.invincible = 0; s.stats.revive = revive
 	s.hurt(5)
-	return [s.combo,s.combo_guards,s.hp,s.shield,s.over]
+	return [s.combo,s.combo_guards,s.hp,s.shield,s.dying or s.over]
 
 func wish_case(level: int, stage: int, tokens: int, cap_tiers: Array = [], keep: Array = []) -> Array:
 	var s := quiet()

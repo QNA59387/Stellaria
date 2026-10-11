@@ -356,7 +356,8 @@ func _draw() -> void:
 	var pos: Vector2 = state.player
 	if state.destination != Vector2.INF and not state.over:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
-	if not state.over:
+	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
+	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
 		var angle: float = state.aim.angle() + PI / 2
 		var shape := PackedVector2Array()
 		for local: Vector2 in [Vector2(0,-19), Vector2(13,14), Vector2(0,8), Vector2(-13,14)]:
@@ -369,11 +370,11 @@ func _draw() -> void:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,true)
 	for flash: Dictionary in flashes:
 		var color := Color("70f5c2")
-		if flash.kind == "hurt": color = Color("ff6b80")
+		if flash.kind == "hurt" or flash.kind == "death": color = Color("ff6b80")
 		elif flash.kind == "burn": color = Color("ff6e1c")
 		elif flash.kind in ["shield", "shield_break"]: color = Color.WHITE
 		color.a = flash.life / 0.45
-		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else 25), 0, TAU, 32, color, 2, true)
+		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else (85 if flash.kind == "death" else 25)), 0, TAU, 32, color, 2, true)
 	for flash: Dictionary in skill_flashes:
 		var alpha: float = minf(0.55,flash.life*1.1)
 		var color := Color(0.65,0.55,1,alpha)

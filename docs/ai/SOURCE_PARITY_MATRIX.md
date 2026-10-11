@@ -27,7 +27,8 @@ Note (2026-10-11 23:43): the full regression re-ran every suite on current code,
 | HP, shield full-block, 10 s lock, combo kept | `engine.py` `hurt` | `run_state.gd` `hurt` | VERIFIED | `phase1_test` (13:44) | No |
 | Score, combo multiplier | `engine.py` `combo_multiplier`, `native_accel` | `run_state.gd` | VERIFIED | `phase1_test`, `phase2_end_to_end` (13:44 / 22:15) | No |
 | Pause (ESC), give up | `main.py` `pause`, `confirm_give_up` | `run.gd` `_show_pause` | PARTIAL | Pause menu with end-run button; `Q` give-up key not handled | No |
-| Death sequence (slow-motion, `DEATH_DURATION`) | `engine.py` `start_death` | `run_state.gd` `finish` | DIFFERS_FROM_ORIGINAL | Godot goes straight to result | No |
+| Death sequence (2.6 s, world at 0.28×, input lock, one result) | `engine.py` `start_death`, `Game.update`, `tick(dying=True)`; `config.py` `DEATH_DURATION` | `run_state.gd` `start_death`, `advance_frame`, `tick`; `card_effects.gd` guards; `run.gd` overlay and input lock | IMPLEMENTED_NOT_VERIFIED | P2-01: `death_sequence_test` 48/0, `compare_arcade_death.py` 12/0 (2026-10-12); P4-04 review pending; overlay never seen on screen | No |
+| Draws and healing during the death sequence | `engine.py` (a chest or level-up draw opens and the run never ends; HP can refill) | `run_state.gd` (no draw opens, HP held at 0) | DIFFERS_FROM_ORIGINAL | Deliberate (source defect found in P4-02); covered by `death_sequence_test` | No |
 | Result screen with stat groups/tabs | `main.py` `result_stat_groups`, `draw_result_tabs` | `run.gd` `_show_result` | PARTIAL | Minimal result, restart/menu; no stat tabs, badges | No |
 | Fullscreen F11 | `main.py` `toggle_fullscreen` | `app.gd` | IMPLEMENTED_NOT_VERIFIED | Code present; no current test | No |
 | Resolution scaling (960×540 min) | `display.py` | `project.godot` stretch `canvas_items` | IMPLEMENTED_NOT_VERIFIED | Historical independent-window check (legacy docs), not re-run | No |

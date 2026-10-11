@@ -124,9 +124,11 @@ func verify() -> void:
 			s.finished.connect(inspect_result)
 			s.tick(0,Vector2.ZERO,s.player,false)
 			check(s.kills == 1 and s.discovered.has(kind) and s.pending_special_rewards.size() == 1,"same-tick boss death retained for kind%d revive%s" % [kind,revive])
-			check(s.over != revive,"same-tick player lethal hit respects revive")
+			check(s.dying != revive and not s.over,"same-tick player lethal hit starts the death sequence unless revived")
 			if not revive:
-				check(observer.kills == 1 and observer.rewards == 1,"result signal sees finalized boss record")
+				check(observer.kills == -1,"result signal waits for the death sequence")
+				for frame in 20: s.advance_frame(0.25,Vector2.ZERO,s.player,false)
+				check(s.over and observer.kills == 1 and observer.rewards == 1,"result signal sees finalized boss record")
 				var final_score: int = s.score
 				s.finish(); s.advance_frame(1,Vector2.ZERO,s.player,false)
 				check(s.score == final_score and s.kills == 1 and s.pending_special_rewards.size() == 1,"repeated finish cannot duplicate boss records")

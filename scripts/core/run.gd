@@ -21,6 +21,9 @@ var audio: Dictionary = {}
 var music := MusicDirector.new()
 var music_player: AudioStreamPlayer
 var boss_markers: Array[ColorRect] = []
+var death_fade: ColorRect
+var death_title: Label
+var death_caption: Label
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 # Source main.py card_reveal_age/cards_ready for a special draw: card i starts
 # at 0.35 + 0.22 * i and is ready 1.0 s later; picks are refused until then.
@@ -97,6 +100,7 @@ func _physics_process(dt: float) -> void:
 	_update_hud()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if state.dying: return # Input is locked until the result screen.
 	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over and state.cards.is_empty():
 		if state.paused: _resume()
 		else: _show_pause()
@@ -196,6 +200,31 @@ func _build_ui() -> void:
 		marker.hide()
 		boss_health.add_child(marker)
 		boss_markers.append(marker)
+	# Death sequence presentation (source main.py: dark fade, SIGNAL LOST).
+	death_fade = ColorRect.new()
+	death_fade.name = "DeathFade"
+	death_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	death_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	death_fade.color = Color(8/255.0,4/255.0,12/255.0,0)
+	death_fade.hide()
+	root.add_child(death_fade)
+	death_title = Label.new()
+	death_title.text = "SIGNAL LOST"
+	death_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	death_title.offset_bottom = -64
+	death_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	death_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	death_fade.add_child(death_title)
+	death_caption = Label.new()
+	death_caption.text = "전투기 격추"
+	death_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	death_caption.offset_top = 32
+	death_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	death_caption.add_theme_font_size_override("font_size",16)
+	death_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	death_fade.add_child(death_caption)
 	overlay = PanelContainer.new()
 	overlay.name = "ModalUI"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -236,6 +265,14 @@ func _update_hud() -> void:
 	experience.value = state.xp
 	var boss: Dictionary = State.BossFlow.current(state)
 	boss_status.visible = not state.over
+	death_fade.visible = state.dying
+	if state.dying:
+		var progress: float = clampf(1.0-state.death_timer/State.DEATH_DURATION,0,1)
+		var pulse := 0.5+0.5*sin(Time.get_ticks_msec()/1000.0*9)
+		death_fade.color.a = minf(210,progress*240)/255.0
+		death_title.add_theme_font_size_override("font_size",int(44+progress*18))
+		death_title.modulate = Color(1,48/255.0,58/255.0,minf(1,progress*1.35)*pulse)
+		death_caption.modulate = Color(180/255.0,190/255.0,210/255.0,180/255.0*progress)
 	boss_label.text = State.BossFlow.status_text(state)
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty()
@@ -379,7 +416,7 @@ func _confirm_chest_card() -> void:
 		modal_kind = ""
 
 func _show_pause() -> void:
-	if state.over or not state.cards.is_empty() or state.paused: return
+	if state.over or state.dying or not state.cards.is_empty() or state.paused: return
 	state.paused = true
 	_clear_modal("pause")
 	_label("일시정지", 36)
@@ -387,7 +424,7 @@ func _show_pause() -> void:
 	_button(modal_column, "출격 종료 · 결과 보기", state.finish)
 
 func _show_probability() -> void:
-	if state.over or state.paused: return
+	if state.over or state.dying or state.paused: return
 	state.paused = true
 	_clear_modal("probability")
 	_label("카드 등장 확률", 36)
@@ -399,7 +436,7 @@ func _show_probability() -> void:
 	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
 
 func _show_codex() -> void:
-	if state.over or state.paused: return
+	if state.over or state.dying or state.paused: return
 	state.paused = true
 	_clear_modal("codex")
 	_label("운석 도감  /  직접 처치 시 발견", 34)

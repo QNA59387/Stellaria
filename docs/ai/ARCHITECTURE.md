@@ -61,9 +61,13 @@ player movement/aim → auto-fire (`fire_bullet`) → enemy spawn (`enemy_combat
 
 `RunState` keeps tier-7 cards in `special_pool`, separate from the 126-card `pool`. A boss kill (`BossFlow.defeated`) or a 1% treasure roll puts a tier-7 chest in `chests`; contact calls `open_chest(7)` → `_open_special_chest`, which sets `special_draw` and offers up to three cards. `apply_special(index)` applies a pick at once (`card_rerolls`, `wish_tokens`, `combo_guards`, or `score` × 1.5 with half-even rounding); after `SPECIAL_PICKS` (3) the draw closes and any queued level-up is drawn. `reroll_card(index)` spends a charge on a level-up or ordinary chest card. `_apply_wish` runs inside `_check_level`; combo protection lives in `hurt`. The reveal lock for special picks (0.35 + 0.22 × (n − 1) + 1.0 s) is presentation state in `run.gd`.
 
+### Death sequence (P2-01)
+
+`hurt` → `start_death` sets `dying`, `death_timer = DEATH_DURATION` (2.6) and `hp = 0`. `advance_frame` then counts `death_timer` down in real time and calls `tick` with the frame time × `DEATH_TIME_SCALE` (0.28, at most 0.25 s of frame time per call); `tick` checks `dying` to freeze run time, player movement, firing, regen, shield, burn and buff timers while enemies, projectiles and kills continue. When the clock reaches zero `finish()` runs once and emits `finished`. `tick` alone never ends a run: tests that drive `tick` directly call `advance_frame` or `finish()` to settle, like the Python scripts do.
+
 ## 5. UI flow
 
-Main menu → Run (play) ⇄ level-up cards / chest (modal, simulation paused) ⇄ pause (ESC) → probability (P) / codex (H) / card catalog → death → result (immediate; no death slow-motion) → restart or main menu.
+Main menu → Run (play) ⇄ level-up cards / chest (modal, simulation paused) ⇄ pause (ESC) → probability (P) / codex (H) / card catalog → death sequence (2.6 s, world at 0.28×, input locked) → result → restart or main menu. Give-up from the pause menu skips the death sequence.
 Not present yet: tutorial/briefing, settings, ranking, name/ID entry, badges on the result screen.
 
 ## 6. Persistence

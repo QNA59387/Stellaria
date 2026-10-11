@@ -179,7 +179,11 @@ func verify() -> void:
 	s.fire_bullet(e.pos,Vector2.RIGHT,10)
 	s.hostile.append({"pos":s.player,"velocity":Vector2.ZERO,"age":0.0,"radius":5.0,"damage":100.0,"source":14})
 	tick(s)
-	check(s.over and s.pending_special_rewards.size() == 1 and unclaimed(s) == 1 and s.chests.size() == 1 and s.cards.is_empty(),"same-tick deaths record the reward but never open it")
+	check(s.dying and not s.over and s.pending_special_rewards.size() == 1 and unclaimed(s) == 1 and s.chests.size() == 1 and s.cards.is_empty(),"same-tick deaths record the reward")
+	s.gems.clear(); s.player = s.chests[0].pos; tick(s,0.1)
+	check(s.chests.size() == 1 and s.cards.is_empty() and not s.special_draw and not s.open_chest(7),"a chest touched during the death sequence does not open")
+	for frame in 20: s.advance_frame(0.25,Vector2.ZERO,s.player,false)
+	check(s.over and unclaimed(s) == 1 and s.chests.size() == 1 and s.cards.is_empty(),"the run ends with the reward recorded and unopened")
 	s = fresh(); s.hp = 3; s.max_hp = 100; s.shield = 0; s.stats.shield = 0; s.stats.revive = 1
 	s.combo = 9; s.combo_guards = 1
 	s.chests.append({"pos":Vector2(200,200),"tier":7,"source":"mid_boss","reward":{"claimed":false}})
@@ -331,7 +335,7 @@ func verify() -> void:
 	# A lethal hit ends the run; a guard is spent but cannot keep the combo.
 	s = fresh(); s.hp = 3; s.max_hp = 100; s.shield = 0; s.stats.shield = 0; s.combo = 9; s.combo_guards = 2
 	s.hurt(50)
-	check(s.over and s.combo == 0 and s.combo_guards == 1,"lethal hit without revive clears the combo and spends one guard")
+	check(s.dying and not s.over and s.combo == 0 and s.combo_guards == 1,"lethal hit without revive clears the combo and spends one guard")
 
 	# --- Run scene: modal, input lock, right-click reroll, HUD.
 	var run = load("res://scenes/run.tscn").instantiate()

@@ -100,6 +100,7 @@ func verify() -> void:
 	s = fresh(300); e = s.spawn_enemy(s.player,0)
 	e.speed = 0; e.hp = 20; s.hp = 1; s.stats.leech = 20
 	advance(s)
-	check(s.over and s.hp == 0 and s.kills == 0,"fatal player contact cannot trigger postgame leech or reward")
+	check(s.dying and not s.over and s.hp == 0,"fatal player contact starts the death sequence and leech cannot refill HP")
+	check(s.kills == 1,"contact recoil kill in the fatal tick is still counted (source Game.tick continues)")
 	print("COMBAT_PARITY checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

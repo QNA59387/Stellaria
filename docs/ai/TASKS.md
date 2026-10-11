@@ -46,8 +46,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P4-03 is implemented and awaits P4-04. P2-01 (death sequence parity, OPUS) is in progress.
-After P2-01: P4-04 reviews P4-03 and P2-01 together as a fresh-Opus subagent.
+P4-03 and P2-01 are implemented and await P4-04 (fresh-Opus subagent review of both, started by the implementing session).
+After P4-04: P2-02 (card/buff/progression audit, OPUS).
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 
 ## NEXT / LATER — default order
@@ -83,8 +83,8 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 ### P2-01 — Death sequence parity
 
 - Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
-- Status: todo
-- Depends on: P4-02
+- Status: awaiting_verification since 2026-10-12; implementer evidence: 30 suites 1578/0, 7 differentials 201/0, compile 88/0
+- Depends on: P4-02 (done)
 - Scope and acceptance: MASTER_PLAN.md task P2-01.
 
 ### P4-04 — Boss and death integration acceptance

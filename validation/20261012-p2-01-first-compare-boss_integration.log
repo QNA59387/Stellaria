@@ -1,0 +1,5 @@
+FAIL mutual_13_0
+  Arcade=[1, 11200, True, True] Godot=[1, 8000, True, False]
+FAIL mutual_14_0
+  Arcade=[1, 25200, True, True] Godot=[1, 22000, True, False]
+ARCADE_BOSS_INTEGRATION checks=25 failures=2

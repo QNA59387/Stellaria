@@ -49,6 +49,8 @@ func verify() -> void:
 	s.phase_charges = 0
 	s.stats.revive = 0
 	s.hurt(99999)
+	check(s.dying and not s.over,"fatal damage starts the death sequence")
+	for frame in 20: s.advance_frame(0.25,Vector2.ZERO,s.player,false)
 	check(s.over and s.cards.is_empty(),"fatal damage finishes and clears modal cards")
 	var frozen := s.elapsed
 	s.tick(10,Vector2.ZERO,Vector2.ZERO,false)

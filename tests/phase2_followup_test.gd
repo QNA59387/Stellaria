@@ -114,6 +114,8 @@ func verify() -> void:
 	check(not s.over and s.hp == s.max_hp and s.invincible == 3 and s.stat("revive") == 0, "revive prevents first death and consumes charge")
 	s.invincible = 0
 	s.hurt(1000)
+	check(s.dying and not s.over, "second lethal hit starts the death sequence")
+	for frame in 20: s.advance_frame(0.25,Vector2.ZERO,s.player,false)
 	check(s.over, "second lethal hit ends run")
 	s = fresh()
 	take(s, "heart")

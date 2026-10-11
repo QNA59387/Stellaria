@@ -88,8 +88,9 @@ func verify() -> void:
 	s.hp = 1; s.stats.regen = 100; s.player_burn_ticks = 1; s.player_burn_timer = 0
 	s.spawning = true; var end_position: Vector2 = s.player
 	s.tick(0.1,Vector2.LEFT,s.player,true)
-	check(s.over and s.hp == 0,"fatal burn cannot regenerate after game over")
-	check(s.enemies.is_empty() and s.player == end_position,"fatal frame cannot spawn or move")
+	check(s.dying and not s.over and s.hp == 0,"fatal burn cannot regenerate during the death sequence")
+	check(s.shots_fired == 0 and s.player == end_position,"fatal frame cannot fire or move")
+	s.finish()
 	var frozen_time: float = s.elapsed
 	tick(s,1)
 	check(s.elapsed == frozen_time,"subsequent ticks leave ended run frozen")
@@ -113,7 +114,7 @@ func verify() -> void:
 	s = fresh(); s.hp = 1; s.stats.leech = 20
 	explosive = s.spawn_enemy(s.player,12)
 	Effects.damage(s,explosive,float(explosive.hp)+1); tick(s,0)
-	check(s.over and s.hp == 0,"leech cannot revive after a fatal on-death explosion")
+	check(s.dying and not s.over and s.hp == 0,"leech cannot revive after a fatal on-death explosion")
 	s = fresh()
 	var sniper: Dictionary = s.spawn_enemy(Vector2(300,200),22)
 	sniper.warning = 0.5; sniper.velocity = Vector2(100,0)

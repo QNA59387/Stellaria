@@ -1,0 +1,33 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: same-tick player lethal hit respects revive
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:127)
+ERROR: result signal sees finalized boss record
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:129)
+ERROR: repeated finish cannot duplicate boss records
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:132)
+ERROR: same-tick player lethal hit respects revive
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:127)
+ERROR: result signal sees finalized boss record
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:129)
+ERROR: repeated finish cannot duplicate boss records
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_integration_test.gd:8)
+       [1] verify (res://tests/boss_integration_test.gd:132)
+BOSS_INTEGRATION checks=96 failures=6
