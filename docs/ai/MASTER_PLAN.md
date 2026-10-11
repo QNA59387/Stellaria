@@ -1,6 +1,6 @@
 # MASTER_PLAN — Stellaria migration and Claude/Codex execution contract
 
-Plan version: 1.0, finalized 2026-10-12 KST (baseline reviewed from 2026-10-11). Language: English for both agents.
+Plan version: 1.1, revised 2026-10-12 KST (functional-first revision by user decision; 1.0 finalized the same day). Language: English for both agents.
 Owner: the user. Planning update only; no gameplay work is authorized by creating this file.
 
 ## 1. Authority, scope, and how to use this plan
@@ -24,6 +24,35 @@ Scope: restore all original gameplay, progression, bosses, event meta, menus, pe
 The requested target is completion before October 30, 2026 (Asia/Seoul). Treat this as a target, not a proven schedule.
 Detailed design is deferred until functional parity. It remains required for a claim of fully polished completion.
 A local-only event build can be a separately labeled milestone; it is not full parity while the original shared leaderboard is missing.
+
+## 1A. Functional-first revision (user decision 2026-10-12) — takes precedence over later sections
+
+The user wants a working functional prototype first. Sound, text/copy, effects, detail and appearance are applied only after that prototype exists.
+Where any later section of this plan asks for presentation work before the prototype, this section wins.
+
+Two tracks:
+- FUNCTION (now): rules, state, timing, input, modal flow, data, persistence, statistics, badges logic, ranking logic, and the plain UI needed to operate and test them.
+- PRESENTATION (after the prototype): audio (music mixing, missing SFX, volume/mute settings), written copy (tutorial/briefing text, codex descriptions, tooltip wording, Korean spacing polish), effects (damage numbers, reveal animations, vignettes, particles, camera motion), art and layout polish (sprites, backgrounds, card/chest/badge appearance, colors, fonts).
+
+Rules until the prototype milestone:
+1. Do not add or polish presentation. A new feature gets the plainest UI that makes it usable and testable: existing labels, buttons and lists, placeholder shapes, no new assets, no new sounds, no animation beyond what a rule's timing requires.
+2. Timing that is part of a rule is FUNCTION and is still ported (for example the 2.6 s death sequence, the 1.55 s chest confirm wait, reveal locks that gate input). How it looks or sounds is PRESENTATION.
+3. Text shown to the player is limited to what is needed to operate the feature (labels, counts, button names). Longer descriptive copy from the source is recorded as a gap, not ported.
+4. Audits (P2-02, P3-01) inspect logic only. They record presentation gaps (colors, silhouettes, sounds, wording) in one list per audit for later tasks and do not open fix work for them.
+5. Presentation work already done stays as it is and is not extended: music key selection and the copied tracks, boss codex text, boss bar markers, the death fade overlay, the special-chest sprite fallback. Do not remove it and do not refine it.
+6. Reviews and gates before the prototype judge logic. A missing sound, plain layout or placeholder look is not a defect. Unusable or misleading UI (cannot click, cannot tell which option is selected, text overflows so a choice is unreadable) is a functional defect.
+7. Human checks before the prototype ask "does it work and can it be operated"; feel, balance, audio and looks are judged after it.
+
+Prototype milestone ("PROTOTYPE"): reached when P2-04, P3-03 (Astra gate #1), P5-02 (Astra gate #2), P6-01 and P6-04 are done. Then the user plays the whole loop
+(menu → run → cards/chests → both bosses → death → result/statistics → name entry → save → ranking → next participant) and reports what is broken or unusable.
+Defects found there are fixed by OPUS before any presentation task starts. The milestone is a checkpoint, not a release: it never means full parity.
+
+Task changes in this revision:
+- P6-01 is narrowed to functional operational UI (see section 12). Its former presentation items move to the new task P6-08.
+- P6-08 (new, after the prototype): settings and audio controls, tutorial/briefing copy, tooltip and codex copy, damage numbers, F3 overlay, text/layout polish.
+- P6-05 (balance), P6-02, P6-06, P6-07, P6-08, P5-03/P5-04 and P6-03 all run after the prototype milestone.
+- P4-03's audible part and P2-01's visual part are judged with the presentation tasks (HV-05, HV-07), not before.
+- The queue now has 31 tasks (one added).
 
 ## 2. Evidence baseline and source selection
 
@@ -138,18 +167,25 @@ Never count an invincible bot run as human difficulty approval.
 
 ## 6. Default remaining execution order
 
-This order minimizes Astra usage while retaining three cross-model integration gates:
-1. P1-01 OPUS evidence/source reconciliation and P0-07 SOL-M quiet comparison tooling.
-2. P4-01 OPUS implementation -> P4-02 fresh OPUS task-level review with SOL-M regression support.
-3. P4-03 OPUS codex/music hooks -> P2-01 OPUS death sequence -> P4-04 fresh OPUS task-level review.
-4. P2-02 OPUS full card/buff audit -> P2-03 OPUS gap fixes -> P2-04 fresh OPUS task-level acceptance with SOL-M regression support.
-5. P5-01 OPUS event-meta implementation (implementation evidence only; cross-model gate waits).
-6. P3-01 OPUS enemy audit -> P3-02 OPUS confirmed fixes -> P3-03 ASTRA-H COMBAT GATE #1 covering P2/P3/P4 and boss/event interactions completed so far.
-7. P5-02 ASTRA-H EVENT-META GATE #2 covering P5-01 plus interactions with the verified combat state.
-8. P6-01 OPUS operational UI -> P6-04 fresh OPUS/SOL-M UI-input review -> P6-05 OPUS plus HUMAN balance rehearsal.
-9. P6-02 OPUS original presentation -> P6-06 OPUS user-asset/theme extension -> P6-07 fresh OPUS/SOL-M and HUMAN presentation acceptance.
-10. P5-03/P5-04 OPUS shared online integration/acceptance when a test endpoint is supplied; schedule before release or explicitly record it as blocked.
-11. P6-03 ASTRA-H FINAL RELEASE GATE #3 plus HUMAN event acceptance.
+This order is functional-first (section 1A) and keeps three cross-model integration gates:
+
+Before the prototype (FUNCTION track):
+1. P1-01 and P0-07 — done.
+2. P4-01 → P4-02 — done.
+3. P4-03 and P2-01 → P4-04 fresh OPUS task-level review.
+4. P2-02 OPUS card/buff/progression logic audit → P2-03 OPUS logic gap fixes → P2-04 fresh OPUS acceptance.
+5. P5-01 OPUS local event meta (records, statistics, save/load, badges, name entry, ranking) with plain UI.
+6. P3-01 OPUS enemy logic audit → P3-02 OPUS confirmed fixes → P3-03 ASTRA-H COMBAT GATE #1.
+7. P5-02 ASTRA-H EVENT-META GATE #2.
+8. P6-01 OPUS functional operational UI → P6-04 fresh OPUS UI/input review.
+9. PROTOTYPE milestone: the user plays the whole loop; OPUS fixes what is broken or unusable.
+
+After the prototype (PRESENTATION track and release):
+10. P6-08 OPUS settings/audio controls, copy, damage numbers and UI polish.
+11. P6-05 OPUS plus HUMAN balance rehearsal.
+12. P6-02 OPUS original presentation → P6-06 OPUS user-asset/theme extension → P6-07 fresh OPUS and HUMAN presentation acceptance.
+13. P5-03/P5-04 OPUS shared online leaderboard when the user opens it and a test endpoint is supplied.
+14. P6-03 ASTRA-H FINAL RELEASE GATE #3 plus HUMAN event acceptance.
 
 P0-05 documentation cleanup is optional and may run at any idle handoff.
 An audit with zero defects closes its conditional fix task as "done — no implementation required", with evidence; do not invent work.
@@ -192,7 +228,7 @@ Readiness, not phase number, determines which remaining task runs next.
 - Cover all 9 buff kinds, stacks/caps, cooldowns, level gates, weighted draws/luck, XP merging, treasure/normal chests,
   HP/shield/combo/score, direct-kill discovery, probability display, basic SFX event triggers.
 - Compare actual Python functions with data/source_catalog.json and Godot rules/effects/state.
-- Acceptance: per-ID coverage inventory and concrete defects/missing UI references; mark deliberate differences explicitly.
+- Acceptance: per-ID coverage inventory and concrete logic defects; mark deliberate differences explicitly. Presentation gaps (SFX triggers, display wording, missing panels) go into one deferred list and open no fix work before the prototype (section 1A).
 - Do not equate 88 assertions in card_effects_test with complete 126-card coverage.
 
 ### P2-03 — Fix confirmed core/progression gaps
@@ -216,7 +252,7 @@ Readiness, not phase number, determines which remaining task runs next.
 - Special families: dash/chain; shooters/laser/sniper; amplifier/accelerator; explosive; gravity lens;
   void mine; prism/barrier; pulse core; temporal; comet/trail; hatch; orbit; shockwave; rush.
 - Check source movement/timing, damage/hitboxes, tell/recovery windows, burn/slow/homing/explosion effects, spawning and direct-kill unlock.
-- Record original colors/silhouettes now; detailed artwork closes in P6-02.
+- Record original colors/silhouettes and sounds in one deferred list only; no presentation fixes before the prototype (section 1A). Detailed artwork closes in P6-02.
 - Acceptance: each ID has original and Godot references, passing logic evidence or a concrete defect; no bulk promotion from one mixed test.
 
 ### P3-02 — Enemy parity fixes
@@ -234,7 +270,7 @@ Readiness, not phase number, determines which remaining task runs next.
 - Independently review accumulated Phase 2/3/4 work since the baseline, including special rewards, death, cards/buffs, bosses and every enemy family.
 - Per-enemy affected tests + mixed integration, 15/60/120 simulation-step coverage where supported,
   long-run array/reservation limits, modal pause/resume, boss entry cleanup and post-boss return.
-- Human gates: HV-03 visual density/dodge readability; confirm temporal bullet distinction and fair warning.
+- Human gates: HV-03 visual density/dodge readability; confirm temporal bullet distinction and fair warning. These are judged after the prototype with the presentation tasks.
 - Logic may pass while visual gate remains pending.
 
 ## 10. Boss completion (Phase 4)
@@ -291,7 +327,7 @@ Readiness, not phase number, determines which remaining task runs next.
   A. Define an immutable end-of-run record and counters matching badges.py/run_metrics.
   B. Implement local save/load/schema migration and recoverable writes under Godot user://.
   C. Port 12 badge families, five normal grades plus special grade, red orders, threshold math and acquisition order.
-  D. Implement detailed result groups/tabs, ID/name input with Korean IME, save confirmation, local ranking and admin flow.
+  D. Implement result statistics, ID/name input with Korean IME, save confirmation, local ranking and admin flow with plain UI (section 1A): correct data and flow first; the source's tab styling, badge artwork and tooltips are presentation and wait for P6-08/P6-02.
 - Follow the original participant-entry timing after reading main.py; support the required event flow after a run.
 - Preserve score/survival/level/badge sorting, ties and tooltip meaning from source.
 - A run ID prevents double-click save or retries creating duplicate records.
@@ -326,17 +362,23 @@ Readiness, not phase number, determines which remaining task runs next.
 
 ## 12. UI, balance, presentation and release (Phase 6)
 
-### P6-01 — Operational UI and settings
+### P6-01 — Functional operational UI (before the prototype)
 - Implementer: OPUS; task-level reviewer: fresh OPUS with SOL-M support in P6-04; dependencies: P2-04, P3-03, P5-02.
-- Menu entries: play, tutorial/briefing, settings, codices, ranking; preserve intended source flow.
-- Tutorial buttons and ESC/back stack; pause/give-up confirmation and source hotkeys.
-- Card inventory, cooldown/buff panels, probability screen, card/meteor/boss/badge codices and tooltips.
-- Correct Korean spacing, numbers/percentages, scrolling, tooltip bounds, modal focus and layered input.
-- Chest size/layer/rarity color/cropping/reveal usability; placeholders may remain until presentation tasks.
-- Master/music/SFX volume, mute M and persistent settings; F11 fullscreen and F3 performance display;
-  damage numbers with bounded lifetimes and useful hit feedback.
-- Minimum 960x540 and logical 1280x720 plus user's event resolution; no offscreen essential controls.
-- Do not claim final styling or new assets here.
+- Scope is what a player needs to operate the game, with plain UI (section 1A):
+  menu entries for play, ranking and codices; ESC/back stack; pause and give-up confirmation; source hotkeys that trigger functions (Q give-up, R ranking, TAB report switch, 1/2/3, P, H);
+  card inventory and cooldown/buff status as plain lists; probability screen data; card/meteor/boss/badge codex lists with unlock state;
+  scrolling, modal focus and layered input so that exactly one modal receives input; chest and card choices that can be read and clicked;
+  F11 fullscreen; minimum 960x540 and logical 1280x720 with no essential control off screen.
+- Not in this task (moved to P6-08): tutorial/briefing pages, settings screen and volume/mute, tooltips and descriptive copy, damage numbers, F3 performance display, Korean spacing and layout polish, any new asset or sound.
+- Do not claim final styling here.
+
+### P6-08 — Presentation-side UI, copy and audio controls (after the prototype)
+- Implementer: OPUS; task-level reviewer: fresh OPUS with SOL-M support, HUMAN for reading and listening; dependencies: PROTOTYPE milestone, P6-04.
+- Tutorial/briefing pages and their buttons; settings screen with master/music/SFX volume, mute M and persistent settings;
+  tooltips, codex descriptions for all meteors, card description formatting, correct Korean spacing, numbers/percentages and tooltip bounds;
+  damage numbers with bounded lifetimes and useful hit feedback; F3 performance display; chest size/layer/rarity color/cropping/reveal usability;
+  the death-sequence vignette and other source UI effects not ported earlier; the decision about the existing ambient loop next to the music.
+- Acceptance: automated checks for settings persistence and modal/hotkey behavior; permitted screenshots; HUMAN confirms text, tooltips and audio controls.
 
 ### P6-04 — UI/input task-level acceptance
 - Executor: fresh OPUS review context with SOL-M automated input/settings support; dependencies: P6-01.
@@ -348,7 +390,7 @@ Readiness, not phase number, determines which remaining task runs next.
 
 ### P6-05 — Balance and event rehearsal
 - Implementer and task-level verifier: OPUS in separate passes; SOL-M runs routine regression; playtest owner: HUMAN.
-- Dependencies: P6-04, current functional phase gates. Record human observations before changing balance.
+- Dependencies: PROTOTYPE milestone, P6-04, current functional phase gates. Record human observations before changing balance.
 - Tune difficulty, boss HP, normal/special spawns, card frequency, growth and rewards from measured playtest evidence.
 - Keep original-value baseline; user-approved tuning becomes a documented difference/extension.
 - Collect survival/level/score, failure cause, input issues, and rendering/performance observations for each build.
@@ -358,7 +400,7 @@ Readiness, not phase number, determines which remaining task runs next.
 
 ### P6-02 — Original presentation restoration (deferred)
 - Implementer: OPUS; task-level verifier: fresh OPUS plus SOL-M regression and HUMAN in P6-07.
-- Dependencies: P6-04 and user opening the presentation stage after gameplay parity.
+- Dependencies: PROTOTYPE milestone, P6-08, and the user opening the presentation stage.
 - Port original meteor/ship silhouettes and colors, boss phase evolution, nebula/background rendering,
   chest/card/badge appearance and original effect/audio cues from visuals.py/render_cache.py/space.frag/assets.
 - Inspect procedural rendering, not just PNGs. Preserve hitbox/tell clarity and intentional visual distinctions.
@@ -386,7 +428,7 @@ Readiness, not phase number, determines which remaining task runs next.
 
 ### P6-03 — Release candidate, export and final acceptance
 - Executor: ASTRA-H; HUMAN approves release; OPUS handles any major blocker returned from review.
-- Dependencies: P2-04, P3-03, P4-04, P5-02, P5-04, P6-04, P6-05, P6-07 and relevant HV sign-offs.
+- Dependencies: P2-04, P3-03, P4-04, P5-02, P5-04, P6-04, P6-05, P6-07, P6-08 and relevant HV sign-offs.
 - If the user accepts local-only scope or defers enhanced art, record a named scoped release;
   do not silently remove dependencies or label it full six-phase completion.
 - Freeze candidate identity, compile, full regression, source comparisons, quiet soak and known-issue review.

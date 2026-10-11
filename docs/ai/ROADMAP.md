@@ -6,6 +6,7 @@ Detailed remaining tasks, execution order, explicit models/effort and acceptance
 Live task status: [TASKS.md](TASKS.md). Preserve the six phases; remaining work can cross phase numbers as dependencies require.
 Use MASTER_PLAN's precise model assignments instead of treating the broad role recommendations below as a model-switch instruction.
 Shared leaderboard work is P5-03/P5-04; local event work is P5-01/P5-02. Detailed art remains deferred.
+Functional-first (user decision 2026-10-12, MASTER_PLAN section 1A): rules, data and plain operable UI are built first up to a prototype milestone; sound, copy, effects and appearance in every phase below are applied only after it. Phase exit criteria are unchanged, so no phase closes at the prototype.
 
 Two tracks are kept separate in every phase:
 - **Parity**: behavior that exists in the Python Arcade original (`reference/arcade/`). Goal: match it. Deviations are recorded as `DIFFERS_FROM_ORIGINAL`.
