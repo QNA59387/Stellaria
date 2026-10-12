@@ -371,3 +371,32 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P5-01 — local event data and participant flow, Claude Opus 5.5.
 - Queue progress: 15 of 31 planned tasks done (48.4%).
 - Git state: no commit, push, reset or stash by the reviewer; all changes are in the working tree.
+
+## 2026-10-12 KST — P5-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Local event meta — run statistics, badges, local save, result report, participant entry, local ranking and admin flow. Functional-first: plain lists, buttons and text fields only. Shared leaderboard (P5-03) is out of scope and deferred by the user.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Previous work inspected: the P2-04 subagent review (audit accepted with harness repairs, fixes F1-F7 accepted, one more logic fix R1). Its changes were re-run by this session (`card_logic_fixes_test` 63/0, `special_integration_test` 70/0, cards differential 368/0) and committed as `e5538ec`.
+- Source functions ported: `badges.py` (all); `storage.py` `Scores.load`/`save`; `shared_scores.py` `admin_update` (local half); `engine.py` `heal` and the counters of `hurt`, the kill loop, orb collection, `apply`, `apply_special`; `main.py` `prepare_result`, `result_action`, `save`, `stat_time`, `result_stat_groups`, `ranking_rows`, `row_metric`, `row_badges`, `row_has_special`, the `ranking` key handling and `submit_admin_pin`.
+- Completed in three committed checkpoints:
+  - A (`6e316bf`): run counters in `run_state.gd` through a `heal()` helper and the hurt/kill/level paths; `scripts/meta/badges.gd`.
+  - B (`de2312c`): `scripts/meta/score_store.gd`.
+  - C (this commit): `scripts/meta/report.gd`, `scripts/meta/result_flow.gd`, the result report and record entry in `run.gd`, `scripts/ui/ranking.gd`, ranking button and R key in `main_menu.gd`, `App.score_store_path`.
+- Flow: run ends → report (badge lines / four statistic groups, TAB or arrows) → ENTER → five-digit ID → ENTER → name (max 12) → ENTER saves under `user://scores.json` and shows the rank → ENTER → main menu. Main menu → ranking (four sort tabs with keys 1-4, record detail, Shift+E → PIN → rename / delete).
+- Files changed: the scripts above, `scripts/core/app.gd`, `scripts/combat/card_effects.gd` (two heal call sites); new tests `tests/compare_arcade_meta.py`, `tests/event_meta_snapshot.gd`, `tests/compare_arcade_store.py`, `tests/score_store_snapshot.gd`, `tests/score_store_test.gd`, `tests/event_flow_test.gd`; `tests/phase1_test.gd` (finds the report buttons by text instead of by position); docs.
+- Commands/MCP: `tests/Run-QuietTest.ps1` for all 33 suites; ten differentials; Funplay `get_script_errors` (99 checked, 0 errors).
+- Results: `compare_arcade_meta.py` 91/0 (counters; tiers at every threshold boundary; formatting; red orders; the saved record built by executing the `main.py` save lines; statistic groups, ranking order and the `result_action` trace obtained by calling the `MeteorWindow` methods on stand-in objects — `main.py` is imported, no window is created); `compare_arcade_store.py` 23/0 (17 damaged or unusual files, saves, corrupt-file backup, and each side loading the other's file); `score_store_test.gd` 40/0; `event_flow_test.gd` 53/0; full regression 33 suites 1747/0; differentials 688/0. Logs: `validation/20261012-p5-01-regression-summary.log`, `validation/20261012-p5-01-compare-*.log`; checkpoint A run: `validation/20261012-p5-01a-regression-summary.log`.
+- Data safety: tests use synthetic participants and fresh folders under the OS temp directory, removed at the end; both storage suites assert that the project's real `user://scores.json` is unchanged (it does not exist). The Arcade save was never opened.
+- Differences and decisions (also PROJECT_STATE §4.15):
+  - Name entry uses the engine `LineEdit` instead of the source's own IME code; behavior under a real Korean IME is unobserved.
+  - Two buttons not in the source let a tester leave the report without a record.
+  - The admin PIN is the source value, hard-coded.
+  - `score_store.gd` adopts a finished temp file when the real file is missing (interrupted replace); the source has no such recovery because `os.replace` is atomic.
+  - One-decimal times use Python's rounding of exact halves (`Badges.fixed1`), found by the differential.
+  - Not ported: badge artwork, colors, medals, tooltips, mouse-wheel paging, the ranking's badge-requirement popup (presentation); shared leaderboard, outbox and server refresh (P5-03).
+- Not proven by a failing-first run: most new checks were written with the code. The reviewer at P5-02 should mutate thresholds, sort keys and the duplicate-id guard to confirm the checks bite.
+- Evidence scope: compile and automated logic. Nothing on screen; no person has typed into the fields.
+- Human items: HV-06 (Korean IME, two consecutive participants) pending.
+- Next task/model: P3-01 (enemy logic audit), Claude Opus 5.5, same session; P5-02 (Astra High) judges P5-01 after P3-03.
+- Queue progress: 15 of 31 planned tasks done (48.4%); P5-01 counts after P5-02.
+- Git state: committed on `main` right after this entry.

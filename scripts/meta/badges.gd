@@ -31,7 +31,7 @@ static func evaluate(badges: Array, metrics: Dictionary) -> Dictionary:
 
 static func format_value(badge: Dictionary, value: Variant) -> String:
 	if value == null: return "미달성"
-	if String(badge.metric) in TIME_METRICS: return "%.1f초" % float(value)
+	if String(badge.metric) in TIME_METRICS: return fixed1(float(value)) + "초"
 	return with_commas(int(value))
 
 static func next_requirement(badge: Dictionary, tier: int) -> String:
@@ -96,6 +96,13 @@ static func record_meta(s: RefCounted, run_badges: Dictionary, badge_orders: Dic
 static func participant_name(student_id: String, player_name: String) -> String:
 	# main.py save(): the five-digit ID and the trimmed name, joined by one space.
 	return (student_id + " " + player_name.strip_edges()).strip_edges()
+
+static func fixed1(value: float) -> String:
+	# Python f"{value:.1f}": an exact half (11.25) goes to the even digit (11.2); Godot's %.1f rounds it up.
+	var scaled := value * 10.0
+	var tenths := roundf(scaled)
+	if absf(scaled - floorf(scaled)) == 0.5: tenths = floorf(scaled) if int(floorf(scaled)) % 2 == 0 else floorf(scaled) + 1.0
+	return "%.1f" % (tenths / 10.0)
 
 static func with_commas(value: int) -> String:
 	var digits := str(absi(value))

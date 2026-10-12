@@ -53,8 +53,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P2-04 accepted P2-02 and P2-03 on 2026-10-12 (review changes left uncommitted for the parent session). Next: P5-01 (local event meta, Claude Opus 5.5). 15 of 31 queue tasks done.
-Order before the PROTOTYPE milestone: P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P5-01 (local event meta) is implemented and waits for the Astra gate P5-02, which runs after P3-03. No task is claimed.
+Next: P3-01 (enemy logic audit, OPUS) → P3-02 → P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 The queue has 31 tasks since plan 1.1 (P6-08 added).
@@ -127,7 +127,7 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P5-01 — Local event data, statistics, identity, badges, ranking and saves
 
 - Model: OPUS; P5-02 is the cross-model event-meta gate
-- Status: todo
+- Status: awaiting_verification since 2026-10-12; implementer evidence: 33 suites 1747/0, 10 differentials 688/0, compile 99/0
 - Depends on: P4-04, P2-04
 - Scope and acceptance: MASTER_PLAN.md task P5-01.
 

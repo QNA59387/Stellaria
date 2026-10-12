@@ -1,7 +1,9 @@
 extends Control
 ## Menu shell; each launch creates an independent Run scene.
 
+const Ranking = preload("res://scripts/ui/ranking.gd")
 var open_button: Button
+var ranking: Control
 
 func _ready() -> void:
 	var ui_theme := Theme.new()
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_label(column, "GODOT  /  1회차 기반 구축", 24, Color("40dfe8"))
 	_label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 18, Color("95abc3"))
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
+	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "종료", func() -> void: get_tree().quit())
 	_label(column, "1회차 최소 플레이 루프    ·    F11 전체 화면", 16, Color("8092aa"))
 	open_button.grab_focus()
@@ -52,6 +55,26 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
+
+func _unhandled_input(event: InputEvent) -> void:
+	if ranking != null: return
+	if event.is_action_pressed("leaderboard") and not event.is_echo():
+		open_ranking()
+		get_viewport().set_input_as_handled()
+
+func open_ranking() -> void:
+	if ranking != null: return
+	ranking = Ranking.new()
+	ranking.name = "Ranking"
+	add_child(ranking)
+	ranking.setup(App.score_store_path, App.source_catalog)
+	ranking.closed.connect(close_ranking)
+
+func close_ranking() -> void:
+	if ranking == null: return
+	ranking.queue_free()
+	ranking = null
+	open_button.grab_focus()
 
 func start_game() -> void:
 	get_tree().change_scene_to_file("res://scenes/run.tscn")

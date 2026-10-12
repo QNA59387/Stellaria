@@ -1,0 +1,100 @@
+extends RefCounted
+## Text data for the result screen and the ranking screen. Port of main.py
+## stat_time, result_stat_groups, ranking_rows and the groups of draw_ranking_detail.
+## Pure functions that return strings and sorted rows; drawing is left to the UI.
+const Badges = preload("res://scripts/meta/badges.gd")
+const RANK_TABS := ["점수", "생존 시간", "레벨", "배지"]
+
+static func stat_time(seconds: Variant) -> String:
+	if seconds == null: return "미달성"
+	var minutes := int(floorf(float(seconds) / 60.0))
+	var rest := float(seconds) - minutes * 60.0
+	return "%d분 %s초" % [minutes, Badges.fixed1(rest).pad_zeros(2)] if minutes != 0 else Badges.fixed1(rest) + "초"
+
+static func whole(value: Variant) -> String:
+	# Python f'{int(round(v)):,}'; round() takes an exact half to the even neighbour.
+	var number := float(value)
+	var rounded := roundf(number)
+	if absf(number - floorf(number) - 0.5) < 1e-12: rounded = floorf(number) if int(floorf(number)) % 2 == 0 else floorf(number) + 1
+	return Badges.with_commas(int(rounded))
+
+static func time_only(value: Variant) -> String:
+	var text := "" if value == null else str(value)
+	return text.substr(11, 8) if text.length() >= 19 else "--:--:--"
+
+static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: Dictionary) -> Array:
+	# Four groups of (label, value) rows, all read from this run's counters.
+	var elapsed: float = maxf(s.elapsed, 0.001)
+	var tiers := {}
+	for card: Dictionary in catalog.upgrades: tiers[card.id] = int(card.tier)
+	var tier_counts := {}
+	var stages := 0
+	for id: Variant in s.owned:
+		stages += int(s.owned[id])
+		if tiers.has(id): tier_counts[tiers[id]] = int(tier_counts.get(tiers[id], 0)) + int(s.owned[id])
+	var top_text := "-"
+	var top_count := 0
+	for kind: Variant in s.kills_by_kind:
+		if int(s.kills_by_kind[kind]) > top_count:
+			top_count = int(s.kills_by_kind[kind])
+			top_text = "%s ×%s" % [String(catalog.meteors[int(kind)].name), Badges.with_commas(top_count)]
+	var earned := 0
+	var diamonds := 0
+	for tier: Variant in run_badges.values():
+		if int(tier) > 0: earned += 1
+		if int(tier) >= 4: diamonds += 1
+	var growth: Array = [["획득 경험치", whole(s.xp_gained)], ["수집한 오브", whole(s.orbs_collected)], ["선택한 카드", whole(stages)],
+		["카드 종류", whole(s.owned.size())], ["고등급 카드", whole(s.high_cards)]]
+	for tier: int in [4, 5, 6]: growth.append([String(catalog.rarities[tier]) + " 카드", whole(tier_counts.get(tier, 0))])
+	return [
+		["전투 기록", [["결과", "임무 완료" if s.won else "신호 소실"], ["최종 점수", whole(s.score)], ["생존 시간", stat_time(s.elapsed)],
+			["도달 레벨", str(int(s.level))], ["처치한 운석", whole(s.kills)], ["총 피해량", whole(s.total_damage)],
+			["초당 피해", whole(s.total_damage / elapsed)], ["발사한 탄환", whole(s.shots_fired)], ["최고 콤보", whole(s.max_combo)]]],
+		["생존 기록", [["받은 피해", whole(s.damage_taken)], ["쉴드가 막은 피해", whole(s.shield_absorbed)], ["피격 횟수", whole(s.hits_taken)],
+			["위상 방어", whole(s.phase_blocks)], ["콤보 끊김", whole(s.combo_breaks)], ["회복량", whole(s.healed)],
+			["최대 체력", whole(s.max_hp)], ["쉴드 능력치", whole(s.stat("shield"))]]],
+		["성장 기록", growth],
+		["보스 · 기타", [["중간 보스 처치", stat_time(s.mid_boss_time)], ["최종 보스 처치", stat_time(s.final_boss_time)],
+			["급속 돌진체 처치", whole(s.rush_kills)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
+			["가장 많이 처치", top_text], ["획득 배지", "%d / %d" % [earned, catalog.badges.size()]], ["다이아 이상", str(diamonds)]]],
+	]
+
+static func ranking_rows(rows: Array, tab: int, badges: Array, badge_index: int = 0) -> Array:
+	# Tabs: 0 score, 1 survival time, 2 level, 3 one badge (tier, then its metric, then date).
+	var sorted := rows.duplicate()
+	var key := func(row: Dictionary) -> Array:
+		var score := int(row.get("score", 0))
+		var time := float(row.get("time", 0))
+		var date := String(row.get("date", ""))
+		match tab:
+			0: return [-score, time, date]
+			1: return [-time, -score, date]
+			2: return [-int(row.get("level", 0)), -score, time]
+		var badge: Dictionary = badges[badge_index]
+		var tier := int(Badges.row_badges(badges, row).get(badge.id, 0))
+		var value: Variant = Badges.row_metric(row, badge)
+		var metric: float = (INF if value == null else float(value)) if bool(badge.lower_is_better) else -(0.0 if value == null else float(value))
+		return [-tier, metric, date]
+	# Python sorted() is stable; a merge of equal keys must keep the incoming order.
+	var keyed: Array = []
+	for i in sorted.size(): keyed.append([key.call(sorted[i]), i, sorted[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] == b[0]: return int(a[1]) < int(b[1])
+		return a[0] < b[0])
+	var out: Array = []
+	for item: Array in keyed: out.append(item[2])
+	return out
+
+static func ranking_detail_groups(row: Dictionary) -> Array:
+	var n := func(key: String) -> String: return Badges.with_commas(int(row.get(key, 0)))
+	return [
+		["전투 기록", [["점수", n.call("score")], ["생존 시간", Badges.fixed1(float(row.get("time", 0))) + "초"], ["레벨", str(int(row.get("level", 0)))],
+			["처치", n.call("kills")], ["총 피해", n.call("damage")], ["최고 콤보", n.call("max_combo")]]],
+		["생존 기록", [["받은 피해", n.call("damage_taken")], ["쉴드 흡수", n.call("shield_absorbed")], ["피격", n.call("hits_taken")],
+			["회복", n.call("healed")], ["콤보 끊김", n.call("combo_breaks")], ["위상 방어", n.call("phase_blocks")]]],
+		["성장 기록", [["획득 경험치", n.call("xp_gained")], ["수집 오브", n.call("orbs_collected")], ["고등급 카드", n.call("high_cards")],
+			["파워 획득", n.call("powers_collected")], ["보물 상자", n.call("chests_opened")], ["급속 돌진체", n.call("rush_kills")]]],
+		["보스 기록", [["중간 보스", stat_time(row.get("mid_boss_time"))], ["최종 보스", stat_time(row.get("final_boss_time"))],
+			["전설 카드", str(int(row.get("legendary", 0)))], ["신화 카드", str(int(row.get("mythic", 0)))], ["신성 카드", str(int(row.get("divine", 0)))],
+			["플레이", "%s ~ %s" % [time_only(row.get("started_at")), time_only(row.get("ended_at"))]]]],
+	]

@@ -4,6 +4,8 @@ extends Node
 const DESIGN_SIZE := Vector2(1280, 720)
 const PLAY_RECT := Rect2(18, 95, 1244, 601)
 var source_catalog: Dictionary = {}
+# Local score records (scripts/meta/score_store.gd). Tests point this at a temporary folder.
+var score_store_path := "user://scores.json"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS

@@ -4,6 +4,16 @@ extends SceneTree
 const State = preload("res://scripts/core/run_state.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
+const Report = preload("res://scripts/meta/report.gd")
+const ResultFlow = preload("res://scripts/meta/result_flow.gd")
+
+# Stands in for the score store in the result_action trace: one saved row, always succeeds.
+class StubStore extends RefCounted:
+	var calls := 0
+	func load_rows() -> Array: return []
+	func save(player_name: String, _score: int, _elapsed: float, run_id: String, _meta: Dictionary = {}) -> Dictionary:
+		calls += 1
+		return {"ok":true,"rows":[{"id":run_id,"name":player_name}],"error":""}
 const PLAYER := Vector2(640,380)
 var result := {}
 var catalog: Dictionary
@@ -188,5 +198,59 @@ func snapshot() -> void:
 	var second := staged(); second.score = 300000; second.max_combo = 2000
 	saved = record(second,"11111","가",rows,badges,tiers)
 	result.record_meta_with_orders = [saved[0],items(saved[1].badges),items(saved[1].badge_orders)]
+	# result and ranking screens (logic only)
+	var times: Array = []
+	for v: Variant in [null,0,5.04,59.96,60,125.37,600.0,3599.99]: times.append(Report.stat_time(v))
+	result.stat_time = times
+	s = staged()
+	s.shots_fired = 4321; s.damage_taken = 250.5; s.shield_absorbed = 99.5; s.hits_taken = 17; s.phase_blocks = 2
+	s.combo_breaks = 3; s.xp_gained = 5432.5; s.orbs_collected = 210; s.kills_by_kind = {0:40,3:55,12:55,1:7}
+	s.max_hp = 325.0; s.stats.shield = 60.0; s.final_boss_time = 131.25
+	result.result_stat_groups = Report.result_stat_groups(s,catalog,Badges.evaluate(badges,Badges.run_metrics(s)))
+	s = quiet(0.0)
+	result.result_stat_groups_empty_run = Report.result_stat_groups(s,catalog,Badges.evaluate(badges,Badges.run_metrics(s)))
+	var rank_rows: Array = [
+		{"id":"r1","name":"A","score":500,"time":100.0,"level":5,"date":"2026-01-01T10:00:00","badges":{"score":1,"mid_speed":3,"survival":0},"mid_boss_time":60.0},
+		{"id":"r2","name":"B","score":900,"time":50.0,"level":9,"date":"2026-01-02T10:00:00","badges":{"score":2,"mid_speed":5,"survival":0},"mid_boss_time":25.0},
+		{"id":"r3","name":"C","score":900,"time":40.0,"level":9,"date":"2026-01-03T10:00:00","badges":{"score":2,"mid_speed":5,"survival":0},"mid_boss_time":29.0},
+		{"id":"r4","name":"D","score":900,"time":40.0,"level":12,"date":"2026-01-01T09:00:00"},
+		{"id":"r5","name":"E","score":100,"time":400.0,"level":2,"date":"2026-01-05T10:00:00","badges":{},"mid_boss_time":null},
+		{"id":"r6","name":"F","score":100,"time":400.0,"level":2,"date":"2026-01-04T10:00:00","badges":{"score":0,"mid_speed":0,"survival":2}},
+		{"id":"r7","name":"G","score":0,"time":0.0,"date":""}]
+	var order_of := func(sorted_rows: Array) -> Array:
+		var out: Array = []
+		for row: Dictionary in sorted_rows: out.append(row.id)
+		return out
+	for tab in 3: result["ranking_tab_%d" % tab] = order_of.call(Report.ranking_rows(rank_rows,tab,badges))
+	for index in badges.size(): result["ranking_badge_"+String(badges[index].id)] = order_of.call(Report.ranking_rows(rank_rows,3,badges,index))
+	var fallbacks: Array = []
+	var specials: Array = []
+	for row: Dictionary in rank_rows:
+		fallbacks.append(items(Badges.row_badges(badges,row)))
+		specials.append(Badges.row_has_special(badges,row))
+	result.row_badges_fallback = fallbacks
+	result.row_has_special = specials
+	var flow := ResultFlow.new()
+	var stub := StubStore.new()
+	var played := quiet(0.0)
+	flow.prepare(played,badges)
+	var trace: Array = []
+	var press := func(clock: float, id: Variant = null, player: Variant = null) -> void:
+		if id != null: flow.set_student_id(String(id))
+		if player != null: flow.set_player_name(String(player))
+		var outcome: String = flow.action(clock,played,stub,catalog)
+		trace.append([flow.page,flow.input_stage,flow.message,flow.saved,"menu" if outcome == "menu" else "result"])
+	press.call(0.0)
+	press.call(0.1)
+	press.call(0.5)
+	press.call(1.0,"1234")
+	press.call(1.5,"12345")
+	press.call(1.6)
+	press.call(2.0)
+	press.call(2.5,null,"   ")
+	press.call(3.0,null,"홍길동")
+	press.call(3.1)
+	press.call(3.5)
+	result.result_action_trace = trace
 	print("EVENT_META_SNAPSHOT:"+JSON.stringify(result))
 	quit()

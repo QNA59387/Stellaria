@@ -1,0 +1,7 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SOAK: time=180.000000000035 kills=383 orbs=376 cards=17 enemies=20 bullets=8
+SCRIPT ERROR: Invalid access to property or key 'pressed' on a base object of type 'Label'.
+   at: run_checks (res://tests/phase1_test.gd:154)
+   GDScript backtrace (most recent call first):
+       [0] run_checks (res://tests/phase1_test.gd:154)

@@ -190,6 +190,69 @@ g2 = staged_game(); g2.score = 300000; g2.max_combo = 2000
 participant2, meta2 = source_record(g2, "11111", "가", ROWS)
 expected["record_meta_with_orders"] = [participant2, items(meta2["badges"]), items(meta2["badge_orders"])]
 
+# ---------------------------------------------------------------- result and ranking screens (logic only)
+# main.py is imported for its methods only; MeteorWindow is never instantiated, so no window opens.
+import main as M
+W = M.MeteorWindow
+expected["stat_time"] = [W.stat_time(v) for v in (None, 0, 5.04, 59.96, 60, 125.37, 600.0, 3599.99)]
+def report_game():
+    g = staged_game()
+    g.shots_fired = 4321; g.damage_taken = 250.5; g.shield_absorbed = 99.5; g.hits_taken = 17; g.phase_blocks = 2
+    g.combo_breaks = 3; g.xp_gained = 5432.5; g.orbs_collected = 210; g.kills_by_kind = {0: 40, 3: 55, 12: 55, 1: 7}
+    g.player.max_hp = 325.0; g.player.stats["shield"] = 60.0; g.final_boss_time = 131.25
+    return g
+g = report_game()
+view = types.SimpleNamespace(run_badges=B.evaluate(B.run_metrics(g)), stat_time=W.stat_time)
+expected["result_stat_groups"] = [[title, [list(pair) for pair in rows]] for title, rows in W.result_stat_groups(view, g)]
+g = quiet(0.0)
+view = types.SimpleNamespace(run_badges=B.evaluate(B.run_metrics(g)), stat_time=W.stat_time)
+expected["result_stat_groups_empty_run"] = [[title, [list(pair) for pair in rows]] for title, rows in W.result_stat_groups(view, g)]
+
+RANK_ROWS = [
+    dict(id="r1", name="A", score=500, time=100.0, level=5, date="2026-01-01T10:00:00", badges=dict(score=1, mid_speed=3, survival=0), mid_boss_time=60.0),
+    dict(id="r2", name="B", score=900, time=50.0, level=9, date="2026-01-02T10:00:00", badges=dict(score=2, mid_speed=5, survival=0), mid_boss_time=25.0),
+    dict(id="r3", name="C", score=900, time=40.0, level=9, date="2026-01-03T10:00:00", badges=dict(score=2, mid_speed=5, survival=0), mid_boss_time=29.0),
+    dict(id="r4", name="D", score=900, time=40.0, level=12, date="2026-01-01T09:00:00"),
+    dict(id="r5", name="E", score=100, time=400.0, level=2, date="2026-01-05T10:00:00", badges={}, mid_boss_time=None),
+    dict(id="r6", name="F", score=100, time=400.0, level=2, date="2026-01-04T10:00:00", badges=dict(score=0, mid_speed=0, survival=2)),
+    dict(id="r7", name="G", score=0, time=0.0, date=""),
+]
+def ranked(tab, badge_index=0):
+    view = types.SimpleNamespace(rows=RANK_ROWS, rank_tab=tab, rank_badge_index=badge_index, row_metric=W.row_metric)
+    view.row_badges = lambda row: W.row_badges(view, row)
+    return [row["id"] for row in W.ranking_rows(view)]
+for tab in (0, 1, 2): expected[f"ranking_tab_{tab}"] = ranked(tab)
+for index, badge in enumerate(B.BADGES): expected[f"ranking_badge_{badge.id}"] = ranked(3, index)
+view = types.SimpleNamespace(row_metric=W.row_metric)
+expected["row_badges_fallback"] = [items(W.row_badges(view, row)) for row in RANK_ROWS]
+expected["row_has_special"] = [W.row_has_special(types.SimpleNamespace(row_badges=lambda r: W.row_badges(view, r)), row) for row in RANK_ROWS]
+
+def result_action_trace():
+    me = types.SimpleNamespace(clock=0.0, last_submit=-10.0, result_page="stats", saved=False, state="result",
+                               input_stage="id", student_id="", name="", message="")
+    def save():
+        me.saved = True; me.result_page = "stats"; me.message = "기록 저장 완료 · 현재 1위"
+    me.save = save
+    trace = []
+    def press(clock, **changes):
+        me.clock = clock
+        for key, value in changes.items(): setattr(me, key, value)
+        W.result_action(me)
+        trace.append([me.result_page, me.input_stage, me.message, me.saved, me.state])
+    press(0.0)                           # stats -> identity
+    press(0.1)                           # ignored: second ENTER within 0.25 s
+    press(0.5)                           # empty ID
+    press(1.0, student_id="1234")        # four digits
+    press(1.5, student_id="12345")       # -> name stage
+    press(1.6)                           # ignored
+    press(2.0)                           # empty name
+    press(2.5, name="   ")               # blank name
+    press(3.0, name="홍길동")             # saved
+    press(3.1)                           # ignored
+    press(3.5)                           # -> menu
+    return trace
+expected["result_action_trace"] = result_action_trace()
+
 report = "--report" in sys.argv
 proc = subprocess.run(
     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",

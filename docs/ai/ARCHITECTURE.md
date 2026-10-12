@@ -68,11 +68,21 @@ player movement/aim → auto-fire (`fire_bullet`) → enemy spawn (`enemy_combat
 ## 5. UI flow
 
 Main menu → Run (play) ⇄ level-up cards / chest (modal, simulation paused) ⇄ pause (ESC) → probability (P) / codex (H) / card catalog → death sequence (2.6 s, world at 0.28×, input locked) → result → restart or main menu. Give-up from the pause menu skips the death sequence.
-Not present yet: tutorial/briefing, settings, ranking, name/ID entry, badges on the result screen.
+Result: report (badges / statistics) → record entry (ID, name) → saved → menu. Main menu → ranking (R). Not present yet: tutorial/briefing, settings.
 
-## 6. Persistence
+## 6. Persistence and event meta (P5-01)
 
-None. No `user://` save, no score storage, no leaderboard client. Planned for Phase 5 under `user://` with the project name `Stellaria_Godot_Development`. Never read or write the Arcade game's save files or production leaderboard during development.
+| File | Role |
+|---|---|
+| `scripts/meta/badges.gd` | Pure port of `badges.py`: run metrics, tiers, formatting, red orders, and the record fields of `main.py` `save()`. |
+| `scripts/meta/score_store.gd` | Local records: `load_rows`, `save` (duplicate run-id guard, corrupt-file backup, temp file read back before it replaces the real file), `admin_rename`, `admin_delete`. One object per use; no cache. |
+| `scripts/meta/report.gd` | Text and ordering for the result and ranking screens (`result_stat_groups`, `ranking_rows`, `stat_time`). |
+| `scripts/meta/result_flow.gd` | State of the result screen: stats pages → 5-digit ID → name → save → menu, with the 0.25 s double-ENTER guard. |
+| `scripts/ui/ranking.gd` | Ranking screen opened from the main menu (button or R): four sort tabs, record detail, admin PIN, rename, delete. |
+
+`RunState` owns the run counters (`healed`, `damage_taken`, `shield_absorbed`, `hits_taken`, `phase_blocks`, `combo_breaks`, `xp_gained`, `kills_by_kind`, `rush_kills`, `high_cards`, boss kill times, `run_id`, start/end time). Every heal that the source counts goes through `RunState.heal`.
+The record file is `App.score_store_path` (`user://scores.json` by default; tests point it at a temp folder). Rows are a JSON list in the source's format: `id`, `name`, `score`, `time`, `date`, plus level, play times, damage, kills, healed, card counts, badge metrics, `badges` and `badge_orders`.
+No settings file and no shared (online) leaderboard yet: P6-08 and P5-03. Never read or write the Arcade game's save files or production leaderboard.
 
 ## 7. Tests and tooling
 

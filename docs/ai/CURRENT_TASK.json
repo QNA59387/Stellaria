@@ -1,28 +1,10 @@
 {
-  "task_id": "P5-01",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "implementing",
-  "started_at": "2026-10-12T19:30:00+09:00",
-  "files_in_scope": [
-    "scripts/core/run_state.gd (run counters, heal helper)",
-    "scripts/combat/card_effects.gd (heal call sites only)",
-    "scripts/meta/badges.gd (new)",
-    "scripts/meta/score_store.gd (new)",
-    "scripts/core/run.gd (result pages, identity entry, save)",
-    "scripts/ui/main_menu.gd, scripts/ui/ranking.gd (new), scenes/main.tscn only if a node must be added",
-    "scripts/core/app.gd (input actions only if needed)",
-    "tests/event_meta_test.gd, tests/event_meta_snapshot.gd, tests/compare_arcade_meta.py, tests/score_store_test.gd, tests/event_flow_test.gd (new)",
-    "tests/* existing suites only where an assertion assumed the old result screen",
-    "docs/ai/*.md, docs/ai/CURRENT_TASK.json",
-    "validation/ (new logs only)"
-  ],
-  "acceptance_criteria": [
-    "Checkpoint A: run counters and end-of-run record match badges.run_metrics and main.save meta; 12 badge families, thresholds, tiers, red orders match badges.py",
-    "Checkpoint B: local save/load under user:// with duplicate run-id guard, recoverable writes, corrupt-file backup, admin rename/delete; never touches Arcade saves",
-    "Checkpoint C: result statistics, 5-digit ID then name entry (Korean IME through LineEdit), save, local ranking with four sort tabs and admin flow; plain UI only (MASTER_PLAN 1A)",
-    "Two different synthetic participants can play, save and rank consecutively without leakage; save errors stay recoverable",
-    "New suites and differential pass; full regression and differentials still pass; compile 0 errors"
-  ],
-  "notes": "P5-01 per MASTER_PLAN.md section 11, functional-first. Shared leaderboard (P5-03) is out of scope and deferred by the user. Verifier: Codex Astra High at P5-02 (after P3-03). Tests use isolated temporary save paths and synthetic participants only. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": null,
+  "owner": null,
+  "agent": null,
+  "status": "idle",
+  "started_at": null,
+  "files_in_scope": [],
+  "acceptance_criteria": [],
+  "notes": "P5-01 (local event meta) was implemented and committed on 2026-10-12 by Claude Opus 5.5; TASKS.md keeps it at awaiting_verification until the Astra gate P5-02, which runs after P3-03. The claim is released so that P3-01 (enemy logic audit, Claude Opus 5.5) can start. Functional-first (MASTER_PLAN 1A). Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

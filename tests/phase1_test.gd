@@ -7,6 +7,12 @@ var catalog: Dictionary
 func _initialize() -> void:
 	call_deferred("run_checks")
 
+func result_button(run: Node, label: String) -> Button:
+	# The report layout changed with P5-01; find its buttons by their text.
+	for button: Button in run.modal_column.find_children("*","Button",true,false):
+		if button.text == label: return button
+	return null
+
 func check(ok: bool, description: String) -> void:
 	checks += 1
 	if not ok:
@@ -151,12 +157,12 @@ func run_checks() -> void:
 	check(current_scene.name == "Run", "menu button enters Run")
 	current_scene.state.score = 9999
 	current_scene.state.finish()
-	current_scene.modal_column.get_child(4).pressed.emit()
+	result_button(current_scene,"기록 없이 다시 출격").pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene.name == "Run" and current_scene.state.score == 0 and current_scene.state.level == 1, "retry button reloads a clean Run")
 	current_scene.state.finish()
-	current_scene.modal_column.get_child(5).pressed.emit()
+	result_button(current_scene,"기록 없이 메인 메뉴").pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene.name == "MainMenu", "result button returns to menu")

@@ -3,6 +3,10 @@ extends Node2D
 const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
 const MusicDirector = preload("res://scripts/core/music_director.gd")
+const ResultFlow = preload("res://scripts/meta/result_flow.gd")
+const Report = preload("res://scripts/meta/report.gd")
+const Badges = preload("res://scripts/meta/badges.gd")
+const ScoreStore = preload("res://scripts/meta/score_store.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -18,6 +22,10 @@ var modal_kind := ""
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
+var result := ResultFlow.new()
+var result_prepared := false
+var result_input: LineEdit
+var result_message: Label
 var music := MusicDirector.new()
 var music_player: AudioStreamPlayer
 var boss_markers: Array[ColorRect] = []
@@ -116,6 +124,14 @@ func _physics_process(dt: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state.dying: return # Input is locked until the result screen.
+	if state.over:
+		# Result screen keys (source main.py state 'result'). A focused text field takes ENTER itself.
+		if modal_kind != "result" or event.is_echo(): return
+		if event.is_action_pressed("confirm_action"): _result_action()
+		elif result.page == "stats" and (event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")): _result_switch_tab()
+		else: return
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over and state.cards.is_empty():
 		if state.paused: _resume()
 		else: _show_pause()
@@ -568,10 +584,119 @@ func _resume() -> void:
 	modal_kind = ""
 
 func _show_result() -> void:
+	if not result_prepared:
+		result_prepared = true
+		result.prepare(state, App.source_catalog.badges)
+	_render_result()
+
+func _result_store() -> RefCounted:
+	return ScoreStore.new(App.score_store_path)
+
+func _result_action() -> void:
+	# ENTER and the main button share this (source result_action).
+	if is_instance_valid(result_input) and result.page == "identity" and not result.saved:
+		if result.input_stage == "id": result.set_student_id(result_input.text)
+		else: result.set_player_name(result_input.text)
+	var outcome: String = result.action(Time.get_ticks_msec() / 1000.0, state, _result_store(), App.source_catalog)
+	if outcome == "menu":
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+		return
+	_render_result()
+
+func _result_switch_tab() -> void:
+	result.switch_tab()
+	_render_result()
+
+func _result_text_changed(text: String) -> void:
+	# The ID field accepts digits only; the name field is limited by max_length.
+	if result.input_stage != "id" or not is_instance_valid(result_input): return
+	var accepted: String = result.set_student_id(text)
+	if accepted != text:
+		result_input.text = accepted
+		result_input.caret_column = accepted.length()
+
+func result_badge_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var metrics: Dictionary = Badges.run_metrics(state)
+	for badge: Dictionary in App.source_catalog.badges:
+		var tier := int(result.run_badges.get(badge.id, 0))
+		var order: Variant = result.badge_orders.get(badge.id)
+		lines.append("[%s] %s   %s   →   %s%s" % [App.source_catalog.badge_tier_names[mini(5, tier)], String(badge.name),
+			Badges.format_value(badge, metrics.get(badge.metric)), Badges.next_requirement(badge, tier), "   #%d" % int(order) if tier >= 5 and order != null else ""])
+	return lines
+
+func _render_result() -> void:
 	_clear_modal("result")
-	_label("출격 종료", 38)
-	_label("점수 %d   ·   생존 %02d:%02d   ·   레벨 %d" % [state.score, int(state.elapsed) / 60, int(state.elapsed) % 60, state.level])
-	_label("처치 %d   ·   최고 콤보 %d   ·   누적 피해 %d" % [state.kills, state.max_combo, int(state.total_damage)])
-	_label("2회차 기본 루프 · 기록 저장과 배지는 5회차에 연결됩니다", 18)
-	_button(modal_column, "다시 출격", func() -> void: get_tree().reload_current_scene()).grab_focus()
-	_button(modal_column, "메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	result_input = null
+	if result.page == "identity":
+		_render_identity()
+		return
+	_label("MISSION REPORT", 34)
+	_label("%s점  ·  %.1f초  ·  LEVEL %d  ·  처치 %s  ·  피해 %s" % [Badges.with_commas(state.score), state.elapsed, state.level, Badges.with_commas(state.kills), Badges.with_commas(int(state.total_damage))], 17)
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	modal_column.add_child(tabs)
+	_button(tabs, "배지%s" % ("  ◀" if result.tab == 0 else ""), _result_set_tab.bind(0))
+	_button(tabs, "상세 통계%s" % ("  ◀" if result.tab == 1 else ""), _result_set_tab.bind(1))
+	var scroll := ScrollContainer.new()
+	scroll.name = "ResultScroll"
+	scroll.custom_minimum_size = Vector2(840, 300)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	modal_column.add_child(scroll)
+	if result.tab == 0:
+		var listing := Label.new()
+		listing.name = "BadgeList"
+		listing.text = "\n".join(result_badge_lines())
+		listing.add_theme_font_size_override("font_size", 17)
+		scroll.add_child(listing)
+	else:
+		var groups := HBoxContainer.new()
+		groups.name = "StatGroups"
+		groups.add_theme_constant_override("separation", 18)
+		scroll.add_child(groups)
+		for group: Array in Report.result_stat_groups(state, App.source_catalog, result.run_badges):
+			var block := Label.new()
+			var text := "■ %s" % String(group[0])
+			for pair: Array in group[1]: text += "\n%s  %s" % [pair[0], pair[1]]
+			block.text = text
+			block.add_theme_font_size_override("font_size", 15)
+			groups.add_child(block)
+	result_message = Label.new()
+	result_message.text = result.message
+	result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_message.add_theme_font_size_override("font_size", 17)
+	modal_column.add_child(result_message)
+	_label("TAB / ← → 로 배지와 상세 통계 전환", 14)
+	_button(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action).grab_focus()
+	# Not in the source (there the report can only be left through the record entry):
+	# leaving without a record, kept so the loop can be tested without filling the ranking.
+	_button(modal_column, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene())
+	if not result.saved: _button(modal_column, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+
+func _result_set_tab(index: int) -> void:
+	result.tab = index
+	_render_result()
+
+func _render_identity() -> void:
+	var id_stage: bool = result.input_stage == "id"
+	_label("기록 입력", 34)
+	_label("학번 숫자 5자리를 입력하고 ENTER" if id_stage else "이름을 입력하고 ENTER (최대 12자) · 학번 %s" % result.student_id, 18)
+	result_input = LineEdit.new()
+	result_input.name = "ResultInput"
+	result_input.text = result.student_id if id_stage else result.player_name
+	result_input.max_length = ResultFlow.ID_LENGTH if id_stage else ResultFlow.NAME_LIMIT
+	result_input.placeholder_text = "00000" if id_stage else "이름"
+	result_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_input.custom_minimum_size = Vector2(360, 48)
+	result_input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	result_input.text_changed.connect(_result_text_changed)
+	result_input.text_submitted.connect(func(_text: String) -> void: _result_action())
+	modal_column.add_child(result_input)
+	result_message = Label.new()
+	result_message.text = result.message
+	result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_message.add_theme_font_size_override("font_size", 17)
+	modal_column.add_child(result_message)
+	_button(modal_column, "다음 / ENTER" if id_stage else "저장 / ENTER", _result_action)
+	result_input.grab_focus()
+	result_input.caret_column = result_input.text.length()
