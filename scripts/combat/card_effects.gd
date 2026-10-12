@@ -249,7 +249,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool 
 
 static func finish_kill(s: RefCounted, enemy: Dictionary) -> void:
 	if s.stat("creation") > 0:
-		s.hp = minf(s.max_hp,s.hp+2)
+		s.heal(2)
 
 static func collect(s: RefCounted, kind: String) -> void:
 	if not BUFFS.has(kind): return
@@ -257,7 +257,7 @@ static func collect(s: RefCounted, kind: String) -> void:
 	match kind:
 		"explosion":
 			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5))
-		"repair": s.hp = minf(s.max_hp,s.hp+maxf(20,s.max_hp*0.25))
+		"repair": s.heal(maxf(20,s.max_hp*0.25))
 		"phase": s.phase_charges = mini(3,s.phase_charges+1)
 		"absorb":
 			for gem: Dictionary in s.gems: gem.attract = maxf(gem.attract,1.2)

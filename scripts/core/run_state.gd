@@ -113,14 +113,42 @@ var final_due := -1.0
 var rush_next := INF
 var boss_intro := 0.0
 var pending_special_rewards: Array[Dictionary] = []
+# Run statistics for the result screen, badges and the saved record (source engine.py
+# counters read by badges.run_metrics and main.save). Boss times are null until the kill.
+var run_id := ""
+var started_at := ""
+var ended_at := ""
+var won := false
+var healed := 0.0
+var damage_taken := 0.0
+var shield_absorbed := 0.0
+var hits_taken := 0
+var phase_blocks := 0
+var combo_breaks := 0
+var xp_gained := 0.0
+var kills_by_kind: Dictionary = {}
+var rush_kills := 0
+var high_cards := 0
+var draw_count := 0
+var mid_boss_time: Variant = null
+var final_boss_time: Variant = null
 
 func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 	if random_seed < 0: rng.randomize()
 	else: rng.seed = random_seed
 	meteors = catalog.meteors
+	started_at = Time.get_datetime_string_from_system(false)
+	run_id = "%s-%08x%08x" % [started_at.replace("-","").replace(":",""),randi(),randi()]
 	for card: Dictionary in catalog.upgrades:
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
+
+func heal(amount: float) -> float:
+	# Source heal(): capped at max HP; the amount really restored feeds the `healed` statistic.
+	var before := hp
+	hp = minf(max_hp, hp + maxf(0, amount))
+	healed += hp - before
+	return hp - before
 
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
@@ -203,7 +231,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if over: return
 	if not dying:
 		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
-		hp = minf(max_hp, hp + stat("regen") * dt)
+		heal(stat("regen") * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
@@ -330,14 +358,14 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			_record_defeat(enemy)
 			# Source kill loop: the leech heal comes before the kind-12 kill explosion
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
-			hp = minf(max_hp, hp + 2 * stat("leech"))
+			heal(2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
 			SpecialEnemies.death_explosion(self, enemy)
 			if over: return
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
 			if enemy.kind == 24:
 				chests.append({"pos": enemy.pos, "tier": roll_chest_tier(), "source": "treasure"})
-				hp = minf(max_hp, hp + 15)
+				heal(15)
 			else:
 				_drop_gem(enemy)
 			if enemy.kind == 3:
@@ -359,7 +387,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: gem.velocity *= exp(-dt * 3.8)
 		gem.pos = (gem.pos + gem.velocity * dt).clamp(Vector2(12, 90), Vector2(1268, 708))
 		if segment_hits(previous, gem.pos, player, 20):
-			xp += gem.value * (1 + stat("xp"))
+			var gain: float = gem.value * (1 + stat("xp"))
+			xp += gain
+			xp_gained += gain
 			orbs_collected += 1
 			gems.erase(gem)
 			event.emit("xp")
@@ -378,6 +408,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 
 func _record_defeat(enemy: Dictionary) -> void:
 	kills += 1
+	var dead_kind := int(enemy.kind)
+	kills_by_kind[dead_kind] = int(kills_by_kind.get(dead_kind, 0)) + 1
+	if dead_kind == 13 and mid_boss_started_at >= 0: mid_boss_time = elapsed - mid_boss_started_at
+	elif dead_kind == 14 and final_boss_started_at >= 0: final_boss_time = elapsed - final_boss_started_at
+	elif dead_kind == 26: rush_kills += 1
 	combo += 1
 	max_combo = maxi(max_combo,combo)
 	combo_timer = 2.5
@@ -473,10 +508,13 @@ func hurt(amount: float) -> void:
 	if over or dying or invincible > 0 or amount <= 0: return
 	if phase_charges > 0:
 		phase_charges -= 1
+		phase_blocks += 1
 		invincible = 0.25
 		feedback.emit("phase", player)
 		return
 	if shield > 0 and shield_lock <= 0:
+		shield_absorbed += minf(shield, amount)
+		hits_taken += 1
 		shield = maxf(0, shield - amount)
 		invincible = 0.28
 		if shield <= 0: shield_lock = 10.0
@@ -484,12 +522,16 @@ func hurt(amount: float) -> void:
 		return
 	hp = maxf(0, hp - amount)
 	invincible = 1.0
+	damage_taken += amount
+	hits_taken += 1
 	# Source hurt(): only an HP hit with a live combo spends a guard; shield and
 	# phase blocks return above and never reach this point.
 	if combo > 0 and combo_guards > 0:
 		combo_guards -= 1
 		feedback.emit("combo_safe", player)
-	else: combo = 0
+	elif combo > 0:
+		combo_breaks += 1
+		combo = 0
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
@@ -538,6 +580,7 @@ func finish() -> void:
 	if over: return
 	over = true
 	dying = false
+	ended_at = Time.get_datetime_string_from_system(false)
 	# Hostile damage is resolved after player shots, before the normal death loop.
 	# Preserve already-earned boss records before the result signal snapshots them.
 	# Do not run healing/proc effects after terminal player death.
@@ -560,6 +603,7 @@ func _check_level() -> void:
 	xp -= next_xp
 	level += 1
 	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
+	draw_count += 1
 	luck_roulette = level % 10 == 0
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
 	_apply_wish()
@@ -597,6 +641,7 @@ func _apply_card(index: int) -> bool:
 	var card: Dictionary = cards[index]
 	if int(owned.get(card.id, 0)) >= int(card.cap): return false
 	owned[card.id] = int(owned.get(card.id, 0)) + 1
+	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	if card.effect == "hp":
 		max_hp += float(card.value)
@@ -710,6 +755,7 @@ func apply_special(index: int) -> bool:
 	var stage := int(owned.get(card.id, 0))
 	if stage >= int(card.cap): return false
 	owned[card.id] = stage + 1
+	high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	match String(card.effect):
 		"special_score": score = round_half_even(score * 3, 2)
