@@ -30,6 +30,8 @@ const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화",
 const SPECIAL_REVEAL_START := 0.35
 const SPECIAL_REVEAL_STEP := 0.22
 const SPECIAL_REVEAL_TIME := 1.0
+# Source main.py boss bar: phase markers are drawn in a tint lighter than the fill.
+const BOSS_MARKER_COLORS := {13:Color8(255,218,150),14:Color8(255,190,220)}
 var special_card_age := 0.0
 var special_card_key := ""
 var special_hint: Label
@@ -279,11 +281,14 @@ func _update_hud() -> void:
 	if not boss.is_empty():
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)
-		boss_health.modulate = State.BossFlow.COLORS[int(boss.kind)]
+		# self_modulate tints the bar only. `modulate` would also tint the child phase
+		# markers with the fill colour and hide them on the filled part of the bar.
+		boss_health.self_modulate = State.BossFlow.COLORS[int(boss.kind)]
 	var thresholds: Array = [] if boss.is_empty() else State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)]
 	for i in boss_markers.size():
 		boss_markers[i].visible = i < thresholds.size()
 		if i < thresholds.size():
+			boss_markers[i].color = BOSS_MARKER_COLORS[int(boss.kind)]
 			boss_markers[i].size = Vector2(3,boss_health.size.y)
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	var active: Array[String] = []

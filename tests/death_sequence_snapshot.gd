@@ -71,5 +71,24 @@ func snapshot() -> void:
 	e.hp = 20; e.max_hp = 20; e.speed = 0; e.velocity = Vector2.ZERO
 	s.tick(0,Vector2.ZERO,s.player,false)
 	result.fatal_contact_kill = [s.kills,s.dying,s.over]
+	s = quiet(); s.spawning = true; s.spawn_timer = 0; s.hurt(50)
+	for frame in 120: update(s,1.0/60,Vector2.ZERO,true)
+	result.spawn_while_dying = [s.enemies.size(),s.spawn_timer]
+	s = quiet(); s.hurt(50)
+	e = s.spawn_enemy(s.player,0); e.hp = 60; e.max_hp = 60; e.speed = 0; e.velocity = Vector2.ZERO
+	update(s,1.0/60)
+	result.recoil_while_dying = [e.hp,s.kills]
+	s = quiet(); s.stats.drone = 2; s.hurt(50)
+	e = s.spawn_enemy(Vector2(300,420),0); e.hp = 1e9; e.max_hp = 1e9; e.speed = 0; e.velocity = Vector2.ZERO
+	for frame in 120: update(s,1.0/60,Vector2.RIGHT,true)
+	result.drones_while_dying = [s.shots_fired,s.dying]
+	s = quiet(); s.shield_lock = 5; s.player_burn_ticks = 3; s.player_burn_timer = 0.1
+	s.hurt(50)
+	for frame in 60: update(s,1.0/60)
+	result.player_clocks = [s.invincible,s.shield_lock,s.player_burn_ticks,s.player_burn_timer,s.special_timer,s.fire_timer]
+	s = quiet(); s.hurt(50)
+	s.buff_pickups.append({"pos":s.player,"kind":"phase","age":0.0})
+	update(s,1.0/60)
+	result.pickup_while_dying = [s.buff_pickups.size(),s.powers_collected,s.phase_charges]
 	print("DEATH_SEQUENCE_SNAPSHOT:"+JSON.stringify(result))
 	quit()

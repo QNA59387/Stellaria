@@ -11,6 +11,7 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - Task statuses: todo, claimed, implementing, awaiting_verification, verifying, blocked, done.
 - CURRENT_TASK.json uses complete (not done) when an active task finishes, then idle after release.
 - Feature verification status is separate; completing a task does not close a phase or satisfy its human gates.
+- Functional-first (user decision 2026-10-12, MASTER_PLAN.md section 1A): until the PROTOTYPE milestone build rules, data and plain operable UI only. No new sound, copy, effect, asset or appearance work; audits record presentation gaps without fixing them; a missing sound or plain look is not a review defect, unusable UI is.
 - Announce task, implementing model/effort and verifying model/effort before each bundle.
 - User decision 2026-10-12: when Codex finishes a task, Claude detects it from CURRENT_TASK.json / TASKS.md / HANDOFF_LOG.md, checks the result itself, and continues with its next assigned task without waiting for the user to say so. Codex must therefore record completion in those files before stopping.
 - User decision 2026-10-12: every task assigned to a "fresh OPUS review context" is run as a subagent (model Opus) spawned by the implementing Claude session right after it commits; the implementer waits for the review result before starting the next implementation task (same checkout, and the next task depends on the result). Astra High gates stay with Codex.
@@ -43,12 +44,18 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P0-07 — Safe Python comparison execution: done 2026-10-12, Codex Sol Medium; all four comparisons use the quiet runner, 126/0 passed, historical fixed logs preserved.
 - P4-01 — Tier-7 boss chests and four special cards: done 2026-10-12, Claude Opus 5.5 (commit 7e36715); accepted by P4-02. Logic only; HV-04 and the P3-03 combat gate still apply.
 - P4-02 — Reward task-level review: done 2026-10-12, fresh Claude Opus 5.5 review context; accepted with one localized fix (`run.gd` `_confirm_chest_card`); 28 suites 1462/0, 5 differentials 181/0.
+- P4-03 — Boss codex and music selection: done 2026-10-12, Claude Opus 5.5 (commit 8aaef15); accepted with one fix by P4-04 (phase markers were hidden by the bar tint). Logic only; HV-04, HV-05 and the P3-03 combat gate still apply.
+- P2-01 — Death sequence parity: done 2026-10-12, Claude Opus 5.5 (commit 1f2f795); accepted by P4-04 with no code change. Logic only; HV-01 and the P3-03 combat gate still apply.
+- P4-04 — Boss and death task-level acceptance: done 2026-10-12, fresh Claude Opus 5.5 review context; 30 suites 1590/0, 7 differentials 206/0, compile 88/0.
 
 ## NOW
 
-P4-03 and P2-01 are implemented and await P4-04 (fresh-Opus subagent review of both, started by the implementing session).
-After P4-04: P2-02 (card/buff/progression audit, OPUS).
+P4-04 accepted P4-03 (with one fix) and P2-01 on 2026-10-12. No task is claimed.
+Next: P2-02 (card/buff/progression logic audit, OPUS).
+Order before the PROTOTYPE milestone: P2-02 → P2-03 → P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
+The queue has 31 tasks since plan 1.1 (P6-08 added).
 
 ## NEXT / LATER — default order
 
@@ -76,21 +83,21 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 ### P4-03 — Boss codex and music selection
 
 - Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
-- Status: awaiting_verification since 2026-10-12; implementer evidence: 29 suites 1522/0, 6 differentials 189/0, compile 86/0
+- Status: done 2026-10-12; accepted with fixes by P4-04 (boss-bar phase markers were invisible on the filled part of the bar; fixed in `run.gd`). Implementer evidence 29 suites 1522/0, 6 differentials 189/0, compile 86/0. Open for later tasks: no menu music and the extra `ambient.wav` loop (P6-08/HV-05)
 - Depends on: P4-02 (done)
 - Scope and acceptance: MASTER_PLAN.md task P4-03.
 
 ### P2-01 — Death sequence parity
 
 - Model: OPUS; fresh OPUS reviews in P4-04; P3-03 is cross-model combat gate
-- Status: awaiting_verification since 2026-10-12; implementer evidence: 30 suites 1578/0, 7 differentials 201/0, compile 88/0
+- Status: done 2026-10-12; accepted by P4-04 without code changes. Implementer evidence 30 suites 1578/0, 7 differentials 201/0, compile 88/0 was reproduced by the reviewer on the unmodified commit
 - Depends on: P4-02 (done)
 - Scope and acceptance: MASTER_PLAN.md task P2-01.
 
 ### P4-04 — Boss and death integration acceptance
 
 - Model: fresh OPUS review context + SOL-M regression support
-- Status: todo
+- Status: done 2026-10-12; P4-03 accepted with one fix, P2-01 accepted. Reviewer evidence after the fix and added tests: 30 suites 1590/0, 7 differentials 206/0, compile 88/0 (`validation/20261012-p4-04-regression-summary.log`). SOL-M regression support was not used; the reviewer ran the regression itself. HV-01, HV-04, HV-05 pending
 - Depends on: P4-03, P2-01
 - Scope and acceptance: MASTER_PLAN.md task P4-04.
 
@@ -150,12 +157,12 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 - Depends on: P5-01, P3-03 (per MASTER_PLAN.md task P5-02)
 - Scope and acceptance: MASTER_PLAN.md task P5-02.
 
-### P6-01 — Operational UI, tutorial, settings, input and panels
+### P6-01 — Functional operational UI (menus, back stack, hotkeys, plain lists, input focus)
 
 - Model: OPUS; fresh OPUS reviews in P6-04 with SOL-M support
 - Status: todo
 - Depends on: P2-04, P3-03, P5-02
-- Scope and acceptance: MASTER_PLAN.md task P6-01.
+- Scope and acceptance: MASTER_PLAN.md task P6-01 (narrowed in plan 1.1; presentation items moved to P6-08).
 
 ### P6-04 — UI/input acceptance
 
@@ -164,18 +171,29 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 - Depends on: P6-01
 - Scope and acceptance: MASTER_PLAN.md task P6-04.
 
+### PROTOTYPE milestone (checkpoint, not a task)
+
+- Reached when P2-04, P3-03, P5-02, P6-01 and P6-04 are done. HUMAN plays menu → run → cards/chests → both bosses → death → result → name entry → save → ranking → next participant and reports what is broken or unusable; OPUS fixes those before any task below starts.
+
+### P6-08 — Presentation-side UI, copy and audio controls
+
+- Model: OPUS; fresh OPUS review with SOL-M support + HUMAN
+- Status: blocked (after the PROTOTYPE milestone)
+- Depends on: PROTOTYPE milestone, P6-04
+- Scope and acceptance: MASTER_PLAN.md task P6-08.
+
 ### P6-05 — Balance and event rehearsal
 
 - Model: OPUS + HUMAN; SOL-M routine regression; P6-03 final Astra gate
-- Status: todo
-- Depends on: P6-04
+- Status: blocked (after the PROTOTYPE milestone)
+- Depends on: PROTOTYPE milestone, P6-04
 - Scope and acceptance: MASTER_PLAN.md task P6-05.
 
 ### P6-02 — Original presentation restoration
 
 - Model: OPUS; fresh OPUS + SOL-M + HUMAN verify in P6-07
 - Status: blocked
-- Depends on: P6-04; user opens presentation stage after gameplay parity
+- Depends on: PROTOTYPE milestone, P6-08; user opens presentation stage
 - Scope and acceptance: MASTER_PLAN.md task P6-02.
 
 ### P6-06 — User-supplied theme assets and enhanced effects
@@ -210,7 +228,7 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 
 - Model: ASTRA-H + HUMAN; OPUS for major returned defects (final gate #3)
 - Status: todo
-- Depends on: P2-04, P3-03, P4-04, P5-02, P5-04, P6-04, P6-05, P6-07; HV sign-offs
+- Depends on: P2-04, P3-03, P4-04, P5-02, P5-04, P6-04, P6-05, P6-07, P6-08; HV sign-offs
 - Scope and acceptance: MASTER_PLAN.md task P6-03.
 
 ### P0-05 — Optional legacy-document pointer cleanup
@@ -224,7 +242,7 @@ ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final r
 
 - User decision 2026-10-12: the Cloudflare shared leaderboard (P5-03/P5-04) is deferred until the base game is fully built; do not start it earlier, including mock work, without a new instruction. Live checks additionally require a designated test event/endpoint.
 - P5-04 remains blocked until that endpoint is available. No test writes to production.
-- P6-02/P6-06 remain deferred until functional parity and the user's presentation-stage instruction.
+- P6-08, P6-05, P6-02, P6-06 and P6-07 wait for the PROTOTYPE milestone (plan 1.1, functional-first); P6-02/P6-06 additionally need the user's presentation-stage instruction.
 - Visible play/stop or audible tests require permission for that session; quiet/headless testing may proceed.
 - Missing human results do not block unrelated logic work but do block the corresponding full phase/release claim.
 

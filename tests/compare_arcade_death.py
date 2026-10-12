@@ -94,6 +94,35 @@ e = g.spawn(0, g.player.x, g.player.y); e.hp = 20; e.max_hp = 20; e.speed = 0; e
 g.tick(0, 0, 0, False)
 expected["fatal_contact_kill"] = [g.kills, g.dying, g.over]
 
+# 10. (P4-04) Ordinary spawning continues while dying, at slow-motion pace.
+g = quiet(); g.spawn_timer = 0; kill_player(g)
+for _ in range(120): g.update(1 / 60, 0, 0, True)
+expected["spawn_while_dying"] = [len(g.enemies), g.spawn_timer]
+
+# 11. (P4-04) Contact recoil keeps damaging an enemy that sits on the wreck.
+g = quiet(); kill_player(g)
+e = g.spawn(0, g.player.x, g.player.y); e.hp = 60; e.max_hp = 60; e.speed = 0; e.vx = e.vy = 0
+g.update(1 / 60, 0, 0, False)
+expected["recoil_while_dying"] = [e.hp, g.kills]
+
+# 12. (P4-04) Drones keep firing; the ship does not.
+g = quiet(); g.player.stats["drone"] = 2; kill_player(g)
+e = g.spawn(0, 300, 300); e.hp = e.max_hp = 1e9; e.speed = 0; e.vx = e.vy = 0
+for _ in range(120): g.update(1 / 60, 1, 0, True)
+expected["drones_while_dying"] = [g.shots_fired, g.dying]
+
+# 13. (P4-04) Player-side clocks are frozen, skill and fire clocks run at 0.28x.
+g = quiet(); g.shield_lock = 5; g.player_burn_ticks = 3; g.player_burn_timer = 0.1
+kill_player(g)
+for _ in range(60): g.update(1 / 60, 0, 0, False)
+expected["player_clocks"] = [g.player.invincible, g.shield_lock, g.player_burn_ticks, g.player_burn_timer, g.special_timer, g.fire_timer]
+
+# 14. (P4-04) A buff pickup on the wreck is still collected.
+g = quiet(); kill_player(g)
+g.buff_pickups.append([g.player.x, g.player.y, "phase", 0., 0.])
+g.update(1 / 60, 0, 0, False)
+expected["pickup_while_dying"] = [len(g.buff_pickups), g.powers_collected, g.phase_charges]
+
 proc = subprocess.run(
     ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
      "-File", str(project / "tests/Run-QuietTest.ps1"),

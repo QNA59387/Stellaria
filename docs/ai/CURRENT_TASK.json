@@ -1,28 +1,10 @@
 {
-  "task_id": "P2-01",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "awaiting_verification",
-  "started_at": "2026-10-12T01:20:00+09:00",
-  "files_in_scope": [
-    "scripts/core/run_state.gd",
-    "scripts/core/run.gd",
-    "scripts/core/music_director.gd",
-    "scripts/combat/boss_flow.gd",
-    "scripts/combat/card_effects.gd",
-    "scripts/combat/world.gd",
-    "tests/death_sequence_test.gd",
-    "tests/death_sequence_snapshot.gd",
-    "tests/compare_arcade_death.py",
-    "tests/boss_codex_music_test.gd",
-    "tests/boss_codex_snapshot.gd",
-    "tests/compare_arcade_boss_codex.py"
-  ],
-  "acceptance_criteria": [
-    "P4-04 reviewer: compare P4-03 (commit 8aaef15) and P2-01 with the source functions named in their handoffs",
-    "Re-run or reuse: 30 suites 1578/0 and 7 differentials 201/0 (validation/20261012-p2-01-regression-summary.log)",
-    "Judge the existing-test edits made by P2-01, especially the two assertions whose meaning changed",
-    "Promote matrix rows only as far as the evidence reaches; HV-01, HV-04, HV-05 stay pending"
-  ],
-  "notes": "P4-03 (boss codex and music selection) and P2-01 (death sequence) are implemented and committed; both wait for P4-04, a fresh Claude Opus 5.5 review run as a subagent. The implementer session must not perform the review. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": null,
+  "owner": null,
+  "agent": null,
+  "status": "idle",
+  "started_at": null,
+  "files_in_scope": [],
+  "acceptance_criteria": [],
+  "notes": "P4-04 done 2026-10-12 (fresh Claude Opus 5.5 subagent): P4-03 accepted with one fix (boss-bar phase markers hidden by the bar tint, run.gd), P2-01 accepted without code change; 30 suites 1590/0, 7 differentials 206/0, compile 88/0 (validation/20261012-p4-04-regression-summary.log). Reviewer changes are uncommitted for the parent session to commit. HV-01, HV-04, HV-05 pending. Next task: P2-02 (card/buff/progression audit), Claude Opus 5.5. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

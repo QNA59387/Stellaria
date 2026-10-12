@@ -148,6 +148,41 @@ func verify() -> void:
 		settle(s)
 		check(s.over == (revive == 0) and results[0] == (1 if revive == 0 else 0) and s.kills == 1 and s.pending_special_rewards.size() == 1,"one result, one boss record (revive %d)" % revive)
 
+	# --- P4-04: the fatal tick itself already follows the dying rules (recorded difference).
+	s = fresh(); s.player_burn_ticks = 1; s.player_burn_timer = 0
+	target = s.spawn_enemy(Vector2(200,200),0); target.speed = 0; target.hp = 100000; target.max_hp = 100000
+	s.fire_timer = 0
+	s.tick(1.0/60,Vector2.RIGHT,target.pos,true)
+	check(s.dying and s.shots_fired == 0 and s.player == Vector2(640,380),"a fatal burn tick with a live target neither fires nor moves")
+	# A long fatal frame: the rest of the frame keeps the world moving but not the run clock.
+	s = fresh()
+	s.hostile.append({"pos":s.player,"velocity":Vector2.ZERO,"age":0.0,"radius":5.0,"damage":50.0,"source":0})
+	s.hostile.append({"pos":Vector2(100,100),"velocity":Vector2(100,0),"age":0.0,"radius":5.0,"damage":10.0,"source":0})
+	frame(s,0.25,Vector2.RIGHT,true)
+	check(s.dying and not s.over and s.death_timer == 2.6 and is_equal_approx(s.elapsed,100+1.0/60),"death inside a long frame freezes run time at once and does not start the death clock early")
+	check(s.hostile.size() == 1 and s.hostile[0].pos.x > 100 and s.player.x < 641,"the rest of the fatal frame moves the world, not the ship")
+	# Pickups and XP on the wreck are consumed like in the source but change nothing.
+	s = fresh(); s.hurt(50)
+	s.buff_pickups.append({"pos":s.player,"kind":"repair","age":0.0})
+	s.buff_pickups.append({"pos":s.player,"kind":"phase","age":0.0})
+	s.gems.append({"pos":s.player,"value":100000,"velocity":Vector2.ZERO,"attract":0.0})
+	frame(s)
+	check(s.buff_pickups.is_empty() and s.powers_collected == 2 and s.gems.is_empty() and s.hp == 0 and s.dying,"buff pickups and XP orbs are collected by the wreck without healing it")
+	s.hurt(1)
+	check(s.phase_charges == 1 and s.hp == 0,"a phase charge picked up while dying is not spent by later hits")
+	guard = 1
+	while not s.over and guard < 1000:
+		frame(s); guard += 1
+	check(s.over and guard == 157 and s.level == 1 and s.cards.is_empty() and s.xp >= s.next_xp,"a level-up earned on the wreck never opens a draw and the run still ends on time (%d frames)" % guard)
+	# Spawning goes on while dying (source: only the player side is frozen).
+	s = fresh(); s.spawning = true; s.spawn_timer = 0; s.hurt(50)
+	for i in 120: frame(s)
+	check(s.enemies.size() == 2,"ordinary spawning continues at slow-motion pace during the sequence")
+	# A modal state cannot coexist with the sequence: every draw entry point refuses.
+	s = fresh(); s.hurt(50); s.xp = s.next_xp*5
+	s._check_level()
+	check(s.cards.is_empty() and not s.choose_card(0) and not s.select_chest_card(0) and not s.confirm_chest_card() and not s.apply_special(0) and not s.reroll_card(0),"no card API can open or change a draw while dying")
+
 	# --- Run scene: input lock, overlay, result, music.
 	var run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); await process_frame
@@ -177,6 +212,25 @@ func verify() -> void:
 	settle(run.state); run._update_hud(); run._update_music()
 	check(run.state.over and run.modal_kind == "result" and run.overlay.visible and not run.death_fade.visible,"result opens when the sequence ends")
 	check(run.music.key == "early1","result screen returns to early1")
+	run.queue_free(); await process_frame
+	# --- P4-04: the real scene loop (_physics_process) carries a death to the result.
+	run = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run); await process_frame
+	run.state.spawning = false; run.state.treasure_next = INF
+	run.state.shield = 0; run.state.stats.shield = 0
+	await physics_frame
+	run.state.invincible = 0; run.state.hurt(100000)
+	var loop_frames := 0
+	var pause_button: Button = null
+	for node: Node in run.find_children("*","Button",true,false):
+		if (node as Button).text.begins_with("일시정지"): pause_button = node
+	while not run.state.over and loop_frames < 1000:
+		if loop_frames == 30 and pause_button != null: pause_button.pressed.emit()
+		if loop_frames == 60: run._unhandled_input(pause_key)
+		await physics_frame; loop_frames += 1
+	var expected_frames: int = ceili(2.6*Engine.physics_ticks_per_second)
+	check(pause_button != null and run.state.over and loop_frames >= expected_frames and loop_frames <= expected_frames+2,"scene loop reaches the result %d physics frames after death despite pause attempts (expected about %d)" % [loop_frames,expected_frames])
+	check(run.modal_kind == "result" and run.overlay.visible and not run.death_fade.visible and not run.state.paused and run.music.key == "early1","scene loop ends on the result screen with the overlay gone")
 	run.queue_free(); await process_frame
 	print("DEATH_SEQUENCE checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

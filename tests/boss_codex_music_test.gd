@@ -26,6 +26,22 @@ func audio_players(node: Node) -> int:
 		count += audio_players(child)
 	return count
 
+func drawn_colour(item: CanvasItem, base: Color) -> Color:
+	# Colour as drawn: own self_modulate, then modulate of the item and every CanvasItem above it.
+	var result := base*item.self_modulate
+	var node: Node = item
+	while node is CanvasItem:
+		result *= (node as CanvasItem).modulate
+		node = node.get_parent()
+	return result
+
+func marker_contrast(run: Node, marker: ColorRect) -> float:
+	# Largest RGB channel difference between a phase marker and the health-bar fill.
+	var fill: StyleBoxFlat = run.boss_health.get_theme_stylebox("fill")
+	var bar := drawn_colour(run.boss_health,fill.bg_color)
+	var mark := drawn_colour(marker,marker.color)
+	return maxf(absf(bar.r-mark.r),maxf(absf(bar.g-mark.g),absf(bar.b-mark.b)))
+
 func verify() -> void:
 	# --- Codex text is built from the same table the phase logic uses.
 	for kind: int in Boss.KINDS:
@@ -113,6 +129,7 @@ func verify() -> void:
 	run._update_hud()
 	var visible_markers: Array = run.boss_markers.filter(func(marker: ColorRect) -> bool: return marker.visible)
 	check(visible_markers.size() == 1 and is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.5),"mid boss bar shows one marker at 50%")
+	check(marker_contrast(run,visible_markers[0]) > 0.25,"mid boss marker is not drawn in the bar fill colour")
 	run.state.paused = true; run._update_music()
 	check(run.music.key == "boss1" and run.music.switches == 2,"pause does not change or restart the track")
 	run.state.paused = false; run.state.boss_intro = 0
@@ -129,6 +146,7 @@ func verify() -> void:
 	visible_markers = run.boss_markers.filter(func(marker: ColorRect) -> bool: return marker.visible)
 	check(run.music.key == "boss2" and visible_markers.size() == 2,"final boss: boss2 and two markers")
 	check(is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.67) and is_equal_approx(visible_markers[1].position.x+1.5,run.boss_health.size.x*0.34),"final boss markers sit at 67% and 34%")
+	check(marker_contrast(run,visible_markers[0]) > 0.25 and marker_contrast(run,visible_markers[1]) > 0.25,"final boss markers are not drawn in the bar fill colour")
 	run.state.finish(); run._update_music(); run._update_music()
 	check(run.music.key == "early1" and run.music.switches == 5,"death returns to early1 once")
 	check(audio_players(run) == 0,"still no audio player after the whole sequence")
