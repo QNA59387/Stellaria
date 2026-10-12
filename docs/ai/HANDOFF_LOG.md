@@ -400,3 +400,21 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P3-01 (enemy logic audit), Claude Opus 5.5, same session; P5-02 (Astra High) judges P5-01 after P3-03.
 - Queue progress: 15 of 31 planned tasks done (48.4%); P5-01 counts after P5-02.
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P3-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Audit the logic of every source meteor kind against the source. Functional-first: logic only, presentation gaps listed and not fixed. No gameplay change.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Method: read the source spawn function, the per-enemy part of `Game.tick`, `encounters.support`, hazard updates, `rush.py`, `prism.py` next to the Godot handlers; built `tests/compare_arcade_enemies.py` and `tests/enemy_audit_snapshot.gd`. Each of the 25 non-boss kinds runs 8 s at 60 steps per second beside a standing, hittable player in four situations (far, near, slow card, freeze field), sampled every half second, plus per-tick hit timing, spawn frequencies (30 000 rolls at 8 times), spawn stats at 6 times, deaths, support kinds, off-screen removal, shot bounds and the echo wall bounce.
+- Result: 214 comparisons, 187 equal, 27 different. Report with per-kind table: `docs/ai/P3-01_ENEMY_AUDIT.md`. Log: `validation/20261012-p3-01-enemy-audit.log`.
+- Findings for P3-02: E1 (medium) temporal meteor stops dead during its teleport warning instead of gliding to a halt; E5 (medium) meteors far outside the screen are never removed; E2 (low) satellites, prism hexagons and the temporal teleport offset turn the mirrored way; E4 (low) hostile shot bounds mirrored vertically.
+- Decision item E3: sniper shots always hit a standing player (swept collision, a recorded extension); in the source most shots jump over the player. Left for the user.
+- Note N1: invincibility after a hazard hit lasts one step longer (order of the countdown).
+- Comparison limits (also in the report): loose position tolerance once a meteor sits on the player (ill-conditioned re-aiming), attack timer ignored for kinds that never read it, temporal volley and hatch children excluded, rush compared for its first cycle only, spawn rolls compared as frequencies. The player never moves in these runs.
+- Files changed: new `docs/ai/P3-01_ENEMY_AUDIT.md`, `tests/compare_arcade_enemies.py`, `tests/enemy_audit_snapshot.gd`, `validation/20261012-p3-01-enemy-audit.log`; docs `PROJECT_STATE.md`, `TASKS.md`, `SOURCE_PARITY_MATRIX.md`, `HANDOFF_LOG.md`, `CURRENT_TASK.json`. No gameplay script changed.
+- Commands: `python -I -B tests/compare_arcade_enemies.py --report`. The full regression was not repeated: no gameplay code changed since the P5-01 run (33 suites 1747/0, 10 differentials 688/0).
+- Evidence scope: automated logic and reading. Nothing on screen. Bosses 13/14 were not re-audited (P4 differentials).
+- Human items: HV-03 pending (readability with several special meteors).
+- Next task/model: P3-02 (fix E1, E2, E4, E5), Claude Opus 5.5, same session; then P3-03, Codex Astra High, started by the user.
+- Queue progress: 16 of 31 planned tasks done (51.6%).
+- Git state: committed on `main` right after this entry.

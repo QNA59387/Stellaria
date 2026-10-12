@@ -50,11 +50,13 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P2-02 — Card, buff and progression logic audit: done 2026-10-12, Claude Opus 5.5; 340 source comparisons (322 equal), report `docs/ai/P2-02_CARD_AUDIT.md`, findings F1-F7 handed to P2-03. No gameplay file changed.
 - P2-03 — Fixes for audit findings F1-F7: done 2026-10-12, Claude Opus 5.5 (commit 1b63dde); accepted by P2-04. Logic only; HV-02 and the P3-03 combat gate still apply.
 - P2-04 — Core task-level acceptance: done 2026-10-12, fresh Claude Opus 5.5 review context; audit and fixes accepted with one more fix (R1 leech order) and harness repairs (R2-R4); 31 suites 1654/0, 8 differentials 574/0, compile 90/0. HV-01 and HV-02 pending.
+- P3-01 — Per-enemy logic audit: done 2026-10-12, Claude Opus 5.5; 214 source comparisons (187 equal), report `docs/ai/P3-01_ENEMY_AUDIT.md`. No gameplay file changed.
 
 ## NOW
 
-P5-01 (local event meta) is implemented and waits for the Astra gate P5-02, which runs after P3-03. No task is claimed.
-Next: P3-01 (enemy logic audit, OPUS) → P3-02 → P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P3-01 audit is done (report: `docs/ai/P3-01_ENEMY_AUDIT.md`; findings E1, E2, E4, E5 to fix, E3 for a user decision). P3-02 (confirmed enemy fixes, OPUS) is next.
+Then: P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P5-01 (local event meta) is implemented and waits for P5-02.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 The queue has 31 tasks since plan 1.1 (P6-08 added).
@@ -134,7 +136,7 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P3-01 — Per-enemy parity audit
 
 - Model: OPUS dedicated audit pass
-- Status: todo
+- Status: done 2026-10-12 (audit report with four fix findings and one decision item)
 - Depends on: P4-04, P2-04
 - Scope and acceptance: MASTER_PLAN.md task P3-01.
 
