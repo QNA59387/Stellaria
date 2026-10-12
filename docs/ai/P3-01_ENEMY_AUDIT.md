@@ -109,3 +109,18 @@ Comparison limits, stated so nobody over-reads the table:
 | Enemy cap of 20 for splitter children and hatching | equal (`death_3_near_cap`, `hatch_*`) |
 | Combat readiness after 3 s on screen (0.15 s for dashers), timers under the slow card and inside a freeze field | equal for every kind except E1 (`slow_*`, `field_*`) |
 | Damage scaling late in the run | equal except E3/E4/N1 (`late_*`) |
+
+## Resolution (P3-02, 2026-10-12)
+
+The tables above describe the code as audited in P3-01. Status after P3-02 (implementer evidence; gate P3-03 pending):
+
+| ID | Status | Change | Regression case |
+|---|---|---|---|
+| E1 | fixed | `special_enemies.gd` `step_temporal`: movement runs every tick with a zero target during the warning | `enemy_logic_fixes_test.gd` E1 block; `far_19`, `near_19`, `slow_19`, `field_19` |
+| E2 | fixed | negated angles in `satellite_position`, `prism_line`, the temporal teleport offset (clamp y 100..685) and the prism body drawing in `world.gd` | E2 block; kinds 17, 19, 23 keys |
+| E4 | fixed | `card_effects.gd` hostile bounds `Rect2(-40,-50,1360,810)` | E4 block; `shot_bounds` |
+| E5 | fixed | `run_state.gd` removes meteors with y > 820, x < -150 or x > 1430 without credit, kinds 11, 13, 14, 26 exempt | E5 block; `offscreen_*` |
+| N1 | fixed | invincibility countdown moved after mine zones and boss hazards; a boss entrance in the same tick restores its 2.5 s grace | N1 block; `boss_foundation_test.gd` |
+| E3 | open, user decision | unchanged; five keys recorded as notes in `compare_arcade_enemies.py` (`far_22`, `near_22`, `late_22`, `hit_steps_far_22`, `hit_steps_near_22`) | — |
+
+`compare_arcade_enemies.py`: 214 checks, 0 failures, 5 notes (`validation/20261012-p3-02-compare-enemies.log`).

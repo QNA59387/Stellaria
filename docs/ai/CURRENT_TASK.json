@@ -1,26 +1,12 @@
 {
-  "task_id": "P3-02",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "implementing",
-  "started_at": "2026-10-12T22:30:00+09:00",
-  "files_in_scope": [
-    "scripts/combat/special_enemies.gd",
-    "scripts/combat/card_effects.gd (hostile shot bounds only)",
-    "scripts/core/run_state.gd (off-screen meteor removal only)",
-    "scripts/combat/world.gd (only if a mirrored angle is also drawn)",
-    "tests/compare_arcade_enemies.py, tests/enemy_audit_snapshot.gd",
-    "tests/enemy_logic_fixes_test.gd (new)",
-    "tests/* existing suites only where an assertion encoded one of the audited differences",
-    "docs/ai/*.md, docs/ai/CURRENT_TASK.json",
-    "validation/ (new logs only)"
-  ],
+  "task_id": "P3-03",
+  "owner": "unassigned (reserved for Codex Astra High; the user starts it)",
+  "agent": "",
+  "status": "idle",
+  "started_at": "",
+  "files_in_scope": [],
   "acceptance_criteria": [
-    "Findings E1, E2, E4, E5 of docs/ai/P3-01_ENEMY_AUDIT.md fixed with a source reference and a regression case each",
-    "E3 (sniper swept collision) left unchanged and recorded as waiting for the user",
-    "The temporal extension is preserved: 10 shots, one-time retarget, one summon per hit after a 0.8 s warning; five hits give five reservations unless the 20-enemy cap applies, with the cap policy stated",
-    "compare_arcade_enemies.py is strict: exit 1 on any difference outside the recorded notes",
-    "Full regression and all differentials pass; compile 0 errors"
+    "MASTER_PLAN.md task P3-03: combat integration gate #1 over P2-04, P4-04 and P3-02"
   ],
-  "notes": "P3-02 per MASTER_PLAN.md section 9, functional-first. Verifier: Codex Astra High at P3-03 (combat gate #1), started by the user. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "P3-02 (Claude Opus 5.5) is implemented and awaiting verification at this gate: see the 2026-10-12 P3-02 entry in HANDOFF_LOG.md and the Resolution section of P3-01_ENEMY_AUDIT.md. Evidence: validation/20261012-p3-02-regression-summary.log. Claude does not take this task. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

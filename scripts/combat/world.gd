@@ -159,7 +159,7 @@ func _draw() -> void:
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
 		var points := PackedVector2Array()
 		if kind == 17:
-			for i in 6: points.append(enemy.pos+Vector2.from_angle(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0)*enemy.radius)
+			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
 		else:
 			for i in 11:
 				var radius: float = enemy.radius * (0.76 + 0.24 * absf(sin(float(enemy.id * 7 + i * 13))))

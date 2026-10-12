@@ -54,8 +54,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P3-01 audit is done (report: `docs/ai/P3-01_ENEMY_AUDIT.md`; findings E1, E2, E4, E5 to fix, E3 for a user decision). P3-02 (confirmed enemy fixes, OPUS) is next.
-Then: P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P3-02 (enemy fixes E1, E2, E4, E5, N1) is implemented and awaits verification; E3 waits for a user decision.
+Next: P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
 P5-01 (local event meta) is implemented and waits for P5-02.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
@@ -143,7 +143,7 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P3-02 — Confirmed enemy fixes and temporal extension checks
 
 - Model: OPUS; P3-03 is the cross-model combat gate
-- Status: todo
+- Status: implemented 2026-10-12, awaiting verification at P3-03 (34 suites 1812/0, 11 differentials 902/0)
 - Depends on: P3-01
 - Scope and acceptance: MASTER_PLAN.md task P3-02.
 

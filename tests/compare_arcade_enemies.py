@@ -1,9 +1,11 @@
 """P3-01 audit: per-enemy logic against the Arcade source.
 
 Run with python -I -B tests/compare_arcade_enemies.py [--report].
-Godot is launched only through Run-QuietTest.ps1. During the audit the exit
-code is 0 unless the comparison could not run; differences are findings for
-P3-02 and are listed with both values. `--report` prints every key.
+Godot is launched only through Run-QuietTest.ps1. Since P3-02 the comparison
+is strict: the exit code is 1 for any difference except the keys in
+KNOWN_DIFFERENCES (finding E3 of docs/ai/P3-01_ENEMY_AUDIT.md, which waits for
+a user decision) and also when one of those keys stops differing. `--report`
+prints every key; further arguments name timelines to dump in full.
 
 Method: each meteor kind is spawned with the random parts of its spawn
 replaced by fixed values (radius, speed, speed factor, first attack timer),
@@ -30,6 +32,9 @@ import encounters
 import rush
 
 PX, PY = 640.0, 340.0
+# E3: Godot tests fast shots along their whole step (recorded extension), so a sniper shot always
+# hits a player who stands still; the source tests only the end point and usually jumps over.
+KNOWN_DIFFERENCES = ("far_22", "near_22", "late_22", "hit_steps_far_22", "hit_steps_near_22")
 KINDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 # Fields compared per sample. Kind 19 is a recorded Godot extension (10 shots, summons on hit),
 # kind 21 hatches children with random size and speed: their later contacts are not comparable.
@@ -49,6 +54,7 @@ def quiet(elapsed=100.0, slow=0.0):
     p.x, p.y, p.hp, p.max_hp, p.shield, p.invincible = PX, PY, 1e9, 1e9, 0.0, 0.0
     p.stats["shield"] = 0.0; p.stats["slow"] = slow; p.stats["buff_drop"] = -1.0; p.stats["crit"] = -0.05
     g.mouse = (PX, PY)
+    g.next_xp = 10 ** 12   # no level-up modal may pause a timeline (summoned meteors can die and drop orbs)
     return g
 
 def place(g, kind, dx, dy, attack=1.0, hp=1e6):
@@ -306,15 +312,20 @@ def equal(name):
     if name.startswith(TIMELINES): return timeline_equal(name, expected[name], actual[name])
     return close(expected[name], actual[name], tolerance(name))
 
-failed = [name for name in expected if not equal(name)]
+differing = [name for name in expected if not equal(name)]
+failed = [name for name in differing if name not in KNOWN_DIFFERENCES]
+stale = [name for name in KNOWN_DIFFERENCES if name not in differing]
 extra = sorted(set(actual) - set(expected))
 for name in expected:
     if name in failed:
         if name not in actual: print(f"FAIL {name}  missing on the Godot side")
         elif name.startswith(TIMELINES): print(f"FAIL {name}  {timeline_difference(name, expected[name], actual[name])}")
         else: print(f"FAIL {name}  first difference at {first_difference(expected[name], actual[name], tolerance(name))}")
+    elif name in KNOWN_DIFFERENCES and name in differing:
+        if report: print(f"NOTE {name}: E3 sniper shot, swept collision")
     elif report: print(f"PASS {name}")
-if extra: print("UNMATCHED GODOT KEYS", extra)
+for name in stale: print(f"FAIL {name}: recorded difference E3 no longer differs; update KNOWN_DIFFERENCES and the audit report")
+if extra: print("FAIL unmatched Godot keys", extra)
 for name in sys.argv[1:]:
     if name in expected and name.startswith(TIMELINES):
         kind = int(name.split("_")[1]); fields = MASK.get(kind, ALL)
@@ -322,5 +333,6 @@ for name in sys.argv[1:]:
         for i, (a, b) in enumerate(zip(expected[name], actual[name])):
             print(f"  t={(i + 1) / 2:.1f} A=" + " ".join(f"{v:.2f}" if isinstance(v, float) else str(v) for v in a))
             print(f"        G=" + " ".join(f"{v:.2f}" if isinstance(v, float) else str(v) for v in b))
-print(f"ARCADE_ENEMY_AUDIT checks={len(expected)} failures={len(failed)}")
-sys.exit(0)
+problems = len(failed) + len(stale) + (1 if extra else 0)
+print(f"ARCADE_ENEMY_AUDIT checks={len(expected)} failures={problems} notes={len(KNOWN_DIFFERENCES)}")
+sys.exit(1 if problems else 0)

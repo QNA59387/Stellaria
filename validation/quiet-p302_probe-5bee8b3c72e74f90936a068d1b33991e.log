@@ -1,0 +1,7 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PROBE step=360 over=false dying=false paused=false cards=0 enemies=1 has=true hp=1012402.18341414 pos=(632.1119, 379.0094) summons=3 elapsed=106.016666666666
+PROBE step=372 over=false dying=false paused=false cards=0 enemies=2 has=true hp=1012562.98446387 pos=(651.1762, 381.4035) summons=2 elapsed=106.216666666666
+PROBE step=380 over=false dying=false paused=false cards=3 enemies=1 has=true hp=1012576.37838889 pos=(652.5216, 381.5724) summons=2 elapsed=106.233333333333
+PROBE step=390 over=false dying=false paused=false cards=3 enemies=1 has=true hp=1012576.37838889 pos=(652.5216, 381.5724) summons=2 elapsed=106.233333333333
+PROBE step=420 over=false dying=false paused=false cards=3 enemies=1 has=true hp=1012576.37838889 pos=(652.5216, 381.5724) summons=2 elapsed=106.233333333333

@@ -19,6 +19,7 @@ func quiet(elapsed: float = 100.0, slow: float = 0.0) -> RefCounted:
 	s.spawning = false; s.treasure_next = INF; s.mid_boss_spawned = true; s.final_boss_spawned = true
 	s.elapsed = elapsed; s.player = PLAYER; s.hp = 1e9; s.max_hp = 1e9; s.shield = 0.0; s.invincible = 0.0
 	s.stats.shield = 0.0; s.stats.slow = slow; s.stats.buff_drop = -1.0; s.stats.crit = -0.05
+	s.next_xp = 1000000000000
 	return s
 
 func at(dx: float, dy: float) -> Vector2:

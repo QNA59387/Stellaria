@@ -232,7 +232,8 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			if distance < 110:
 				bullet.velocity += bullet.pos.direction_to(at)*pow(1-distance/110,2)*1900*dt
 				break
-		if bullet.age >= 16 or not Rect2(-40,-40,1360,810).has_point(bullet.pos): s.hostile.erase(bullet)
+		# Source: -40..1320 by Arcade y -40..770, i.e. 50 px above to 40 px below the screen here.
+		if bullet.age >= 16 or not Rect2(-40,-50,1360,810).has_point(bullet.pos): s.hostile.erase(bullet)
 	while s.hostile.size() > 240: s.hostile.pop_front()
 
 static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool = false) -> void:

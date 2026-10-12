@@ -199,9 +199,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		movement = Vector2.ZERO
 		firing = false
 		destination = Vector2.INF
-	else:
-		elapsed += dt
-		invincible = maxf(0, invincible - dt)
+	else: elapsed += dt
+	var stage_before: String = encounter_stage
 	BossFlow.advance(self,dt)
 	BossSpecial.advance(self,dt)
 	BossFlow.advance_attacks(self,dt)
@@ -210,6 +209,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		_scale_enemy_health(enemy)
 	Effects.advance_status(self, dt)
 	SpecialEnemies.step_mines(self,dt)
+	# Source order: mine zones and boss hazards (update_hazards) run before the player's
+	# invincibility counts down in the same tick; trails, waves and contacts run after it.
+	if not dying: invincible = maxf(0, invincible - dt)
+	# The source spawns a boss after this countdown, so the entrance grace is still whole.
+	if encounter_stage != stage_before and encounter_stage in ["mid_boss","final_boss"]: invincible = maxf(invincible,2.5)
 	SpecialEnemies.step_waves(self,dt)
 	if over: return
 	for warning: Dictionary in temporal_summons.duplicate():
@@ -375,6 +379,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				SpecialEnemies.hatch(self,enemy,[-0.55,0.55])
 			feedback.emit("kill", enemy.pos)
 			event.emit("kill")
+		elif int(enemy.kind) not in [11,13,14,26] and (enemy.pos.y > 820 or enemy.pos.x < -150 or enemy.pos.x > 1430):
+			# Source kill loop: a meteor more than 150 px outside the left or right edge or 100 px
+			# below the screen (Arcade y < -100) is removed without kill credit. Echo, bosses and
+			# the rush meteor are exempt; nothing is removed above the screen.
+			enemies.erase(enemy)
 	if over: return
 	Effects.pickups(self, dt)
 	Progression.tick_merges(self, dt)

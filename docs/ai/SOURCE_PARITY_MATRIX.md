@@ -14,6 +14,8 @@ Allowed statuses (no others):
 "Current" evidence = log newer than the last code edit (2026-10-11 13:43). Older logs are cited but do not make a row `VERIFIED`.
 Rule: a similarly named script is never evidence by itself.
 
+Note (2026-10-12, P3-02): findings E1, E2, E4, E5 and note N1 are fixed; `compare_arcade_enemies.py` is strict and reports 214 keys equal apart from five recorded E3 keys (sniper swept collision, user decision). Rows stay unpromoted until the P3-03 gate.
+
 Note (2026-10-12, P3-01): every non-boss kind was compared with the source in `tests/compare_arcade_enemies.py` (214 keys, 187 equal); per-kind results and the open findings E1-E5 are in `docs/ai/P3-01_ENEMY_AUDIT.md`. Section C rows are promoted after P3-02 and the P3-03 gate, not before.
 
 Note (2026-10-11 23:43): the full regression re-ran every suite on current code, including all per-enemy suites cited below as `2026-10-08` (all passed; logs in `validation/20261011-regression-summary.log`). Only the boss basic-attack row was promoted in this pass; section C per-enemy rows keep their status until `P3-01` re-checks each one against the original.

@@ -30,10 +30,10 @@ func verify() -> void:
 	check(e.warning == 0 and e.pos != start,"three-second grace moves without warning")
 	e.pos = Vector2(-10,300); Special.step(s,e,1.0)
 	check(e.screen_time == 0,"offscreen time resets grace")
-	e.pos = Vector2(400,300); e.velocity = Vector2.ZERO; e.screen_time = 3; e.attack = 1.2; e.age = 0
+	e.pos = Vector2(400,300); e.velocity = Vector2.ZERO; e.screen_time = 3; e.attack = 1.2; e.age = PI/2
 	Special.step(s,e,0.1)
-	check(is_equal_approx(e.warning,1.1) and e.velocity == Vector2.ZERO,"ready meteor begins and advances 1.2 second warning")
-	check(e.aim.is_equal_approx((s.player+Vector2(150,0)).clamp(Vector2(35,35),Vector2(1245,620))),"destination snapshots source offset rule")
+	check(is_equal_approx(e.warning,1.1) and e.velocity.length() < float(e.speed)*0.7,"ready meteor begins and advances 1.2 second warning")
+	check(e.aim.is_equal_approx((s.player+Vector2(0,-150)).clamp(Vector2(35,100),Vector2(1245,685))),"destination snapshots source offset rule (mirrored into y-down space)")
 	var destination: Vector2 = e.aim
 	Special.step(s,e,1.1)
 	check(e.pos.is_equal_approx(destination) and is_equal_approx(e.attack,3),"warning completion teleports and starts cooldown")

@@ -261,14 +261,16 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 	e.attack -= dt
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
-	if e.warning <= 0:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-		if e.attack <= 1.2 and inside and e.screen_time >= 3.0:
-			e.aim = (s.player+Vector2.from_angle(float(e.age))*150.0).clamp(Vector2(35,35),Vector2(1245,620))
-			e.warning = 1.2
+	# Source Game.tick: the movement code runs every tick; during the warning its target is
+	# zero, so the meteor glides to a halt instead of stopping dead.
+	drift(e,Vector2.ZERO if e.warning > 0 else e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	if e.attack <= 1.2 and e.warning <= 0 and inside and e.screen_time >= 3.0:
+		# Arcade offset (cos age, sin age) in y-up space; clamp x 35..1245, Arcade y 35..620.
+		var age := float(e.age)
+		e.aim = (s.player+Vector2(cos(age),-sin(age))*150.0).clamp(Vector2(35,100),Vector2(1245,685))
+		e.warning = 1.2
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-warning_dt)
-		e.velocity = Vector2.ZERO
 		if e.warning == 0:
 			s.effect.emit("temporal_depart",e.pos,e.aim,45)
 			e.pos = e.aim
@@ -509,7 +511,8 @@ static func prism_angle(age: float) -> float:
 
 static func prism_line(owner: Dictionary, edge: Dictionary) -> Array[Vector2]:
 	var angle := prism_angle(float(owner.get("prism_age",owner.age)))+int(edge.side)*TAU/6.0
-	return [owner.pos+Vector2.from_angle(angle)*float(edge.radius),owner.pos+Vector2.from_angle(angle+TAU/6.0)*float(edge.radius)]
+	# The source angle lives in y-up space; negate it so the hexagon turns the same way on screen.
+	return [owner.pos+Vector2.from_angle(-angle)*float(edge.radius),owner.pos+Vector2.from_angle(-(angle+TAU/6.0))*float(edge.radius)]
 
 static func emit_prism(s: RefCounted, e: Dictionary) -> void:
 	var owned := 0
@@ -556,7 +559,8 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 static func satellite_position(e: Dictionary, index: int) -> Vector3:
 	var satellites: Array = e.get("satellites",[])
 	var angle := float(e.age)*1.8+index*TAU/maxi(1,satellites.size())
-	var position: Vector2 = e.pos+Vector2.from_angle(angle)*(float(e.radius)+18)
+	# Negated: the source orbits counter-clockwise in y-up space.
+	var position: Vector2 = e.pos+Vector2.from_angle(-angle)*(float(e.radius)+18)
 	return Vector3(position.x,position.y,float(e.radius)*0.28)
 
 static func intercept_satellite(s: RefCounted, bullet: Dictionary, previous: Vector2) -> bool:

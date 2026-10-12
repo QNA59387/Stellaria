@@ -418,3 +418,17 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P3-02 (fix E1, E2, E4, E5), Claude Opus 5.5, same session; then P3-03, Codex Astra High, started by the user.
 - Queue progress: 16 of 31 planned tasks done (51.6%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P3-02 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: fix the P3-01 findings E1, E2, E4, E5 and note N1; keep the temporal extension; make the enemy differential strict. Functional-first: logic only.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Changes: `special_enemies.gd` (temporal glide, mirrored teleport offset and clamp, mirrored prism and satellite angles), `card_effects.gd` (hostile bounds), `run_state.gd` (off-screen removal without credit; invincibility countdown after `step_mines`; a boss entrance in the same tick keeps the 2.5 s grace, as the source spawns the boss after the countdown), `world.gd` (prism body angle).
+- Tests: new `tests/enemy_logic_fixes_test.gd` (65/0); `compare_arcade_enemies.py` strict, 214/0 with 5 recorded E3 notes; `tests/temporal_enemy_test.gd` two assertions adapted because they encoded the pre-fix stop and unmirrored aim.
+- Regression: 34 suites 1812/0, 11 differentials 902/0 (`validation/20261012-p3-02-regression-summary.log`). Compile: Funplay `get_script_errors`, 101 files, 0 errors.
+- Temporal cap policy (deliberate, tested): summon reservations count against the 20-meteor cap; a hit with the cap full reserves nothing; none during a boss fight.
+- Not done / open: E3 (sniper swept collision always hits a standing player) left for the user. Nothing was seen on screen. Bosses were not re-audited.
+- For the P3-03 verifier: check the tick order around the invincibility countdown (`run_state.gd` tick, after `step_mines`) against `engine.py` update_hazards, player section, boss spawn, and the E5 exemption list.
+- Next task/model: P3-03 combat gate, Codex Astra High, started by the user. Then P5-02 (Astra), P6-01 (Opus).
+- Queue progress: 16 of 31 done (51.6%); P3-02 counts after P3-03.
+- Git state: committed on `main` right after this entry.
