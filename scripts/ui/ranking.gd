@@ -226,7 +226,16 @@ func _render_field(title: String, value: String, limit: int, secret: bool, submi
 	field.secret = secret
 	field.custom_minimum_size.x = 420
 	field.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	field.text_submitted.connect(submit)
+	# Submitting rebuilds the screen and frees this field, so the field cannot accept the
+	# ENTER itself; mark it handled or the same press also reaches _unhandled_input (close).
+	field.text_submitted.connect(func(text: String) -> void:
+		submit.call(text)
+		get_viewport().set_input_as_handled())
+	# A focused field would spend the first ESC on ending its own edit mode.
+	field.gui_input.connect(func(event: InputEvent) -> void:
+		if not event.is_action_pressed("ui_cancel"): return
+		cancel_admin()
+		get_viewport().set_input_as_handled())
 	column.add_child(field)
 	field.grab_focus()
 	field.caret_column = value.length()

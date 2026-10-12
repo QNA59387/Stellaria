@@ -1,12 +1,17 @@
 {
-  "task_id": "P5-02",
-  "owner": "unassigned (planned: Codex Astra High; waiting for the user's choice because Codex reached its usage limit)",
-  "agent": "",
-  "status": "idle",
-  "started_at": "",
-  "files_in_scope": [],
-  "acceptance_criteria": [
-    "MASTER_PLAN.md task P5-02: event-meta integration gate #2 over P5-01"
+  "task_id": "P6-01",
+  "owner": "Claude Opus",
+  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
+  "status": "implementing",
+  "started_at": "2026-10-12",
+  "files_in_scope": [
+    "scripts/core/run.gd", "scripts/core/app.gd", "scripts/ui/main_menu.gd", "scripts/ui/info_panel.gd (new)", "scripts/ui/panel_view.gd (new)",
+    "tests/ (new operational UI suite and adapted UI assertions)",
+    "docs/ai/*.md, docs/ai/CURRENT_TASK.json", "validation/ (new logs only)"
   ],
-  "notes": "P3-03 is closed. After it, Claude Opus implemented two rounds of direct user rules (summons, minion lifetime, sniper aim: PROJECT_STATE items 19 and 20, HANDOFF_LOG P3-03-U1). They have implementer evidence only; re-read them in this gate or in P6-04. Evidence: validation/20261012-u01-regression-summary.log. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "acceptance_criteria": [
+    "MASTER_PLAN.md task P6-01: menu entries, ESC/back stack, pause and give-up confirmation, source hotkeys, plain lists for inventory/status/odds/codices/badges, exactly one modal receives input, F11, no essential control off screen at 1280x720",
+    "Presentation items stay out (P6-08)"
+  ],
+  "notes": "Verifier: fresh Opus subagent in P6-04. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

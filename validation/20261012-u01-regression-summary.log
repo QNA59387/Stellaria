@@ -47,3 +47,20 @@ compare_arcade_meta.py | exit=0 | ARCADE_META_DIFFERENTIAL checks=91 failures=0
 compare_arcade_store.py | exit=0 | ARCADE_STORE_DIFFERENTIAL checks=23 failures=0
 SUITES total=35 checks=1866 nonzero_exit=0
 DIFFERENTIALS total=12 checks=920 nonzero_exit=0
+special_mixed_soak_test.gd | exit=1 | <no summary line> | script_errors=0 | quiet-special_mixed_soak_test-f223237daca046ca91673d2bbc3f1c5a.log
+temporal_enemy_test.gd | exit=0 | TEMPORAL_ENEMY: PASS (27 checks, 0 failures) | script_errors=0 | quiet-temporal_enemy_test-676b14b98b634675a4fb7e9b2d0c598b.log
+void_mine_enemy_test.gd | exit=0 | VOID_MINE_ENEMY: PASS (27 checks, 0 failures) | script_errors=0 | quiet-void_mine_enemy_test-f5f3efe35a374e009138b29c23b32cf4.log
+compare_arcade_boss_attacks.py | exit=0 | ARCADE_BOSS_ATTACK_DIFFERENTIAL checks=12 failures=0
+compare_arcade_boss_codex.py | exit=0 | ARCADE_BOSS_CODEX_DIFFERENTIAL checks=8 failures=0
+compare_arcade_boss_integration.py | exit=0 | ARCADE_BOSS_INTEGRATION checks=25 failures=0
+compare_arcade_boss_rewards.py | exit=0 | ARCADE_BOSS_REWARDS_DIFFERENTIAL checks=55 failures=0
+compare_arcade_boss_special.py | exit=0 | ARCADE_BOSS_SPECIAL_DIFFERENTIAL checks=35 failures=0
+compare_arcade_cards.py | exit=0 | ARCADE_CARD_AUDIT checks=368 failures=0 notes=3
+compare_arcade_combat.py | exit=0 | ARCADE_DIFFERENTIAL checks=54 failures=0
+compare_arcade_combat_gate.py | exit=0 | ARCADE_COMBAT_GATE checks=18 failures=0
+compare_arcade_death.py | exit=0 | ARCADE_DEATH_DIFFERENTIAL checks=17 failures=0
+compare_arcade_enemies.py | exit=0 | ARCADE_ENEMY_AUDIT checks=214 failures=0 notes=6
+compare_arcade_meta.py | exit=0 | ARCADE_META_DIFFERENTIAL checks=91 failures=0
+compare_arcade_store.py | exit=0 | ARCADE_STORE_DIFFERENTIAL checks=23 failures=0
+SUITES total=35 checks=1689 nonzero_exit=4
+DIFFERENTIALS total=12 checks=920 nonzero_exit=0

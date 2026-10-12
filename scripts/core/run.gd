@@ -122,6 +122,14 @@ func _physics_process(dt: float) -> void:
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	_update_hud()
 
+func _input(event: InputEvent) -> void:
+	# The report's buttons hold keyboard focus, so TAB and the arrows would move that focus
+	# (and a following ENTER would press another button) instead of switching the report tab.
+	if modal_kind != "result" or result.page != "stats" or event.is_echo(): return
+	if event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+		_result_switch_tab()
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if state.dying: return # Input is locked until the result screen.
 	if state.over:

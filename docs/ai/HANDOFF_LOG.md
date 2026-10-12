@@ -473,3 +473,16 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P5-02 event-meta gate, Codex Astra High when its usage allows, or a fresh Opus subagent review if the user approves the substitution. Then P6-01, Claude Opus.
 - Queue progress: 18 of 31 done (58.1%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P5-02 — fresh Opus subagent review (Claude Code, local)
+
+- Decision: the user moved cross-model verification to P6-03 because Codex is at its usage limit; this gate ran as an independent Opus subagent with a fresh context.
+- Verdict: PASS WITH FIXES. Findings F1-F7 (two high: ENTER closing the ranking after an admin entry, TAB moving focus on the report; two medium: wrong-typed id/date crashing sort and save, id-less records matched by an empty id; three low: unstable tie order, stale `scores.tmp`, double ESC). All fixed by the reviewer with regression checks; details in PROJECT_STATE item 21.
+- Files: `scripts/meta/score_store.gd`, `scripts/ui/ranking.gd`, `scripts/core/run.gd` (report `_input`), new `tests/event_meta_gate_test.gd` (131/0).
+- Verified without defect: badge catalogue and thresholds against `badges.py`, counters by reading plus the 91-check differential, record fields, run-id identity and retry, participant isolation, Unicode round trips, test isolation from `user://scores.json`.
+- Regression (main session): 36 suites 1997/0, 12 comparisons 920/0 (`validation/20261012-p5-02-regression-summary.log`).
+- Not verified: Korean IME composition, mouse clicks, layout, atomicity of replace on real hardware. HV-06 stays open.
+- Open for the user: leave-without-record buttons in the event build; no return from the name stage; reset needs both `scores.json` and `scores.tmp` deleted; zero-damage hits in `RunState.hurt`.
+- Next task/model: P6-01 functional operational UI, Claude Opus 5.5 (started). Then P6-04, fresh Opus subagent.
+- Queue progress: 20 of 31 done (64.5%).
+- Git state: committed on `main` right after this entry.

@@ -340,6 +340,7 @@ Readiness, not phase number, determines which remaining task runs next.
 
 ### P5-02 — Event-meta integration gate #2
 - Executor: ASTRA-H; dependencies: P5-01 and P3-03.
+- User decision 2026-10-12: Codex reached its usage limit, so this gate is run as a fresh Opus subagent review; cross-model (Astra) verification of P5-01 and of the user combat rules added after P3-03 is done once at P6-03.
 - Review schema, record identity, counters, badge thresholds/order, ties, Unicode names, empty/invalid entries,
   IME confirmation, cancel/retry, duplicate submission and failure recovery.
 - Test with isolated temporary save paths, including corrupt/missing data; no real-record destructive tests.

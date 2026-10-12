@@ -1,0 +1,86 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: badge boundaries: rush
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_badges (res://tests/event_meta_gate_test.gd:143)
+       [2] verify (res://tests/event_meta_gate_test.gd:110)
+ERROR: forty fully tied records load in file order
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_store (res://tests/event_meta_gate_test.gd:179)
+       [2] verify (res://tests/event_meta_gate_test.gd:111)
+ERROR: a new record tied on score and time ranks after the earlier ones
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_store (res://tests/event_meta_gate_test.gd:182)
+       [2] verify (res://tests/event_meta_gate_test.gd:111)
+ERROR: a higher score goes first without disturbing the tie order
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_store (res://tests/event_meta_gate_test.gd:184)
+       [2] verify (res://tests/event_meta_gate_test.gd:111)
+ERROR: a failed replace does not leave its temp file behind
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_store (res://tests/event_meta_gate_test.gd:257)
+       [2] verify (res://tests/event_meta_gate_test.gd:111)
+ERROR: an empty run id is not mistaken for a row without an id
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_hostile_rows (res://tests/event_meta_gate_test.gd:265)
+       [2] verify (res://tests/event_meta_gate_test.gd:112)
+ERROR: deleting by an empty id removes nothing
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_hostile_rows (res://tests/event_meta_gate_test.gd:267)
+       [2] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Out of bounds get index '0' (on base: 'Array')
+   at: verify_hostile_rows (res://tests/event_meta_gate_test.gd:268)
+   GDScript backtrace (most recent call first):
+       [0] verify_hostile_rows (res://tests/event_meta_gate_test.gd:268)
+       [1] verify (res://tests/event_meta_gate_test.gd:112)
+ERROR: badge tab: tier, then the faster boss time, then date; no time goes last
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_order (res://tests/event_meta_gate_test.gd:360)
+       [2] verify (res://tests/event_meta_gate_test.gd:114)
+ERROR: typed letters never enter the ID field
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_result_keys (res://tests/event_meta_gate_test.gd:379)
+ERROR: TAB switches report tabs after the save
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_result_keys (res://tests/event_meta_gate_test.gd:397)
+ERROR: the ENTER that confirms the PIN does not also close the ranking
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_keys (res://tests/event_meta_gate_test.gd:426)
+ERROR: the ENTER that confirms a rename does not also close the ranking
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_keys (res://tests/event_meta_gate_test.gd:431)
+ERROR: ESC leaves the rename without changing or closing anything
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_keys (res://tests/event_meta_gate_test.gd:435)
+ERROR: ENTER deletes one record and does not also close the ranking
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_keys (res://tests/event_meta_gate_test.gd:439)
+EVENT_META_GATE checks=117 failures=14

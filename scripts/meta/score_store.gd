@@ -43,7 +43,7 @@ func save(player_name: String, score: int, elapsed: float, run_id: String, meta:
 	last_error = ""
 	var rows := load_rows()
 	for row: Dictionary in rows:
-		if String(row.get("id", "")) == run_id: return {"ok": true, "rows": rows, "error": ""}
+		if _has_id(row, run_id): return {"ok": true, "rows": rows, "error": ""}
 	if warning != "" and FileAccess.file_exists(path):
 		var backup := path.get_base_dir().path_join("scores-corrupt-%s.json" % _stamp())
 		if not _copy(path, backup): return _fail(rows, "손상된 랭킹 파일을 보존하지 못했습니다.")
@@ -72,7 +72,7 @@ func _admin(run_id: String, new_name: String, delete: bool) -> Dictionary:
 	if warning != "": return _fail(rows, warning)
 	var found := false
 	for row: Dictionary in rows.duplicate():
-		if String(row.get("id", "")) != run_id: continue
+		if not _has_id(row, run_id): continue
 		found = true
 		if delete: rows.erase(row)
 		else: row["name"] = new_name
@@ -84,11 +84,18 @@ func _fail(rows: Array, message: String) -> Dictionary:
 	last_error = message
 	return {"ok": false, "rows": rows, "error": message}
 
+static func _has_id(row: Dictionary, run_id: String) -> bool:
+	# A row without an id (hand-edited or foreign file) never matches, not even an empty run id.
+	return run_id != "" and row.get("id") is String and row.id == run_id
+
 static func _sort(rows: Array) -> void:
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var left := [-int(a.score), float(a.time), String(a.get("date", ""))]
-		var right := [-int(b.score), float(b.time), String(b.get("date", ""))]
-		return left < right)
+	# Python's sort is stable: records tied on score, time and date keep the order they had.
+	var keyed: Array = []
+	for i in rows.size():
+		var row: Dictionary = rows[i]
+		keyed.append([[-int(row.score), float(row.time), String(row.get("date", "")), i], row])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in keyed.size(): rows[i] = keyed[i][1]
 
 func _write(rows: Array) -> bool:
 	# Write the whole list to a temp file, read it back, then replace the real file.
@@ -110,6 +117,8 @@ func _write(rows: Array) -> bool:
 		last_error = "저장 실패: 폴더 쓰기 권한 확인 후 Enter로 재시도"
 		return false
 	if DirAccess.rename_absolute(temp_path(), path) != OK:
+		# Drop the unused temp file, unless it is now the only copy (load_rows adopts it).
+		if FileAccess.file_exists(path): DirAccess.remove_absolute(temp_path())
 		last_error = "저장 실패: 폴더 쓰기 권한 확인 후 Enter로 재시도"
 		return false
 	return true
@@ -126,6 +135,9 @@ static func _parse(text: String) -> Variant:
 	var rows: Array = []
 	for item: Variant in json.data:
 		if not item is Dictionary or not item.get("name") is String: return null
+		# id and date may be missing but never another type: the screens compare them as text
+		# (the source fails its date sort on such a file and takes the same damaged-file path).
+		if not item.get("id", "") is String or not item.get("date", "") is String: return null
 		var row: Dictionary = _restore(item)
 		if not row.get("score") is int or row.score < 0: return null
 		var time: Variant = row.get("time")

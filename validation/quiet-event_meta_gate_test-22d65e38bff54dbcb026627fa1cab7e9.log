@@ -1,0 +1,315 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:46)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:46)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] odd_orders (res://tests/event_meta_gate_test.gd:303)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:279)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:46)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:46)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] odd_orders (res://tests/event_meta_gate_test.gd:303)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:279)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call 'String' constructor: 12345
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:47)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] odd_orders (res://tests/event_meta_gate_test.gd:303)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:279)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call 'String' constructor: 12345
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:47)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] odd_orders (res://tests/event_meta_gate_test.gd:303)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:279)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] odd_ranked (res://tests/event_meta_gate_test.gd:306)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:283)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:46)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:46)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] save (res://scripts/meta/result_flow.gd:70)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:289)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:46)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:46)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] save (res://scripts/meta/result_flow.gd:70)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:289)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call 'String' constructor: 12345
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:47)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] save (res://scripts/meta/result_flow.gd:70)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:289)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call 'String' constructor: 12345
+   at: <anonymous lambda> (res://scripts/meta/badges.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/badges.gd:47)
+       [1] assign_red_orders (res://scripts/meta/badges.gd:45)
+       [2] save (res://scripts/meta/result_flow.gd:70)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:289)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call 'String' constructor: odd-run
+   at: save (res://scripts/meta/result_flow.gd:81)
+   GDScript backtrace (most recent call first):
+       [0] save (res://scripts/meta/result_flow.gd:81)
+       [1] verify_hostile_rows (res://tests/event_meta_gate_test.gd:289)
+       [2] verify (res://tests/event_meta_gate_test.gd:112)
+ERROR: the result flow saves and ranks next to such rows
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_hostile_rows (res://tests/event_meta_gate_test.gd:290)
+       [2] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] setup (res://scripts/ui/ranking.gd:42)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:292)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] setup (res://scripts/ui/ranking.gd:42)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:292)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] request_admin (res://scripts/ui/ranking.gd:72)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:294)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] request_admin (res://scripts/ui/ranking.gd:72)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:294)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] submit_pin (res://scripts/ui/ranking.gd:79)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:294)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] submit_pin (res://scripts/ui/ranking.gd:79)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:294)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:295)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] verify_hostile_rows (res://tests/event_meta_gate_test.gd:295)
+       [4] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] begin_delete (res://scripts/ui/ranking.gd:93)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:297)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] begin_delete (res://scripts/ui/ranking.gd:93)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:297)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: confirm_admin (res://scripts/ui/ranking.gd:98)
+   GDScript backtrace (most recent call first):
+       [0] confirm_admin (res://scripts/ui/ranking.gd:98)
+       [1] verify_hostile_rows (res://tests/event_meta_gate_test.gd:297)
+       [2] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] cancel_admin (res://scripts/ui/ranking.gd:113)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] cancel_admin (res://scripts/ui/ranking.gd:113)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] request_admin (res://scripts/ui/ranking.gd:72)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] request_admin (res://scripts/ui/ranking.gd:72)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] submit_pin (res://scripts/ui/ranking.gd:79)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.
+   at: <anonymous lambda> (res://scripts/meta/report.gd:68)
+   GDScript backtrace (most recent call first):
+       [0] <anonymous lambda> (res://scripts/meta/report.gd:68)
+       [1] ranking_rows (res://scripts/meta/report.gd:80)
+       [2] ranked (res://scripts/ui/ranking.gd:45)
+       [3] render (res://scripts/ui/ranking.gd:201)
+       [4] submit_pin (res://scripts/ui/ranking.gd:79)
+       [5] verify_hostile_rows (res://tests/event_meta_gate_test.gd:298)
+       [6] verify (res://tests/event_meta_gate_test.gd:112)
+SCRIPT ERROR: Invalid operands 'int' and 'String' in operator '=='.
+   at: verify_hostile_rows (res://tests/event_meta_gate_test.gd:296)
+   GDScript backtrace (most recent call first):
+       [0] verify_hostile_rows (res://tests/event_meta_gate_test.gd:296)
+       [1] verify (res://tests/event_meta_gate_test.gd:112)
+ERROR: ESC leaves the rename without changing or closing anything
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_ranking_keys (res://tests/event_meta_gate_test.gd:469)
+EVENT_META_GATE checks=128 failures=2

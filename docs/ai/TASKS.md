@@ -54,13 +54,11 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P3-03 (combat gate #1) is closed: Codex Astra review and G1 fix, then the user's temporal summon rule (weakened summons, separate ceiling of 10) implemented by Claude Opus after Codex reached its usage limit. P3-02 is accepted with it.
-P3-03-U1 (user rules 2026-10-12: minions with a 10 s lifetime outside the ordinary cap and without a count limit; sniper aim locks 0.06 s before the shot) is implemented with implementer evidence only (35 suites 1866/0, 12 comparisons 920/0); it is not a queue task.
-Next: P5-02 (Astra gate #2). Codex is at its usage limit; the user decides between waiting and a fresh Opus review as a substitute. Then P6-01 → P6-04 → user plays the whole loop.
-P5-01 (local event meta) is implemented and waits for P5-02.
+P5-02 (event-meta gate #2) is closed: fresh Opus subagent review by user decision, seven defects fixed (36 suites 1997/0, 12 comparisons 920/0). P5-01 is accepted with it.
+Cross-model (Astra) verification of P5-01, of the summon/minion/sniper user rules and of the P5-02 fixes happens once at P6-03.
+In progress: P6-01 functional operational UI (Claude Opus). Then P6-04 (fresh Opus review) and the user plays the whole loop (PROTOTYPE).
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
-ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
-The queue has 31 tasks since plan 1.1 (P6-08 added). 18 of 31 are done.
+The queue has 31 tasks since plan 1.1. 20 of 31 are done.
 
 ## NEXT / LATER — default order
 
@@ -158,14 +156,14 @@ The queue has 31 tasks since plan 1.1 (P6-08 added). 18 of 31 are done.
 ### P5-02 — Event-meta integration gate #2
 
 - Model: ASTRA-H
-- Status: todo
+- Status: done 2026-10-12 as a fresh Opus subagent review (user decision; Astra verification moved to P6-03). Seven defects fixed, `tests/event_meta_gate_test.gd` 131/0.
 - Depends on: P5-01, P3-03 (per MASTER_PLAN.md task P5-02)
 - Scope and acceptance: MASTER_PLAN.md task P5-02.
 
 ### P6-01 — Functional operational UI (menus, back stack, hotkeys, plain lists, input focus)
 
 - Model: OPUS; fresh OPUS reviews in P6-04 with SOL-M support
-- Status: todo
+- Status: implementing (Claude Opus 5.5)
 - Depends on: P2-04, P3-03, P5-02
 - Scope and acceptance: MASTER_PLAN.md task P6-01 (narrowed in plan 1.1; presentation items moved to P6-08).
 
