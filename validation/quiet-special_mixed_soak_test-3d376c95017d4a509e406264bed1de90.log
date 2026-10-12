@@ -1,0 +1,6 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+MIXED_SOAK fps=15 seconds=120.07 kills=359 cards=17 kinds=25 hazards=["temporal_summons", "trails", "hostile", "prism_waves", "mine_zones", "waves"]
+MIXED_SOAK fps=60 seconds=120.02 kills=686 cards=25 kinds=25 hazards=["temporal_summons", "trails", "hostile", "prism_waves", "mine_zones", "waves"]
+MIXED_SOAK fps=120 seconds=120.01 kills=427 cards=21 kinds=25 hazards=["temporal_summons", "trails", "hostile", "mine_zones", "prism_waves", "waves"]
+MIXED_SOAK checks=18 failures=0

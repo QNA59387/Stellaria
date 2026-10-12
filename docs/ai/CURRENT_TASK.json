@@ -1,24 +1,10 @@
 {
-  "task_id": "P2-03",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "awaiting_verification",
-  "started_at": "2026-10-12T18:10:00+09:00",
-  "files_in_scope": [
-    "scripts/combat/card_effects.gd",
-    "scripts/combat/boss_special.gd",
-    "scripts/core/run_state.gd",
-    "scripts/core/run.gd",
-    "tests/compare_arcade_cards.py",
-    "tests/card_audit_snapshot.gd",
-    "tests/card_logic_fixes_test.gd",
-    "docs/ai/P2-02_CARD_AUDIT.md"
-  ],
-  "acceptance_criteria": [
-    "P2-04 reviewer: check each fix F1-F7 against the source lines named in the P2-03 handoff and judge the P2-02 audit itself (method, coverage claims, notes N1-N5)",
-    "Re-run or reuse: 31 suites 1645/0 and 8 differentials 561/0 (validation/20261012-p2-03-regression-summary.log)",
-    "Confirm by reverting each fix that the F2, F5, F6 and F7 regression keys fail without it",
-    "All 126 normal cards and 9 buffs accounted for with explicit verification scope; promote matrix rows only as far as evidence reaches"
-  ],
-  "notes": "P2-02 (audit) is done and P2-03 (fixes) is implemented and committed; both are judged by P2-04, a fresh Claude Opus 5.5 review run as a subagent. Functional-first (MASTER_PLAN 1A): a missing sound or plain look is not a defect. The implementer session must not perform the review. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": null,
+  "owner": null,
+  "agent": null,
+  "status": "idle",
+  "started_at": null,
+  "files_in_scope": [],
+  "acceptance_criteria": [],
+  "notes": "P2-04 (fresh Claude Opus 5.5 review, 2026-10-12) accepted the P2-02 audit and the P2-03 fixes with one additional fix (R1: leech heal before the kind-12 kill explosion) and harness repairs (R2-R4); 31 suites 1654/0, 8 differentials 574/0, compile 90/0. The review changes are uncommitted in the working tree for the parent session to commit. HV-01 and HV-02 stay pending. Next task: P5-01 (local event data and participant flow), Claude Opus 5.5. 15 of 31 queue tasks done. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

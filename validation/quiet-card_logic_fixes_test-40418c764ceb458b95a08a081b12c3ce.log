@@ -1,0 +1,28 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: shot at (-45.0, 380.0) is removed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:119)
+ERROR: shot at (1325.0, 380.0) is removed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:119)
+ERROR: shot at (640.0, -55.0) is removed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:119)
+ERROR: shot at (640.0, 765.0) is removed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:119)
+ERROR: a shot leaving the screen cannot reach an enemy 60 px outside
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:124)
+CARD_LOGIC_FIXES checks=54 failures=5

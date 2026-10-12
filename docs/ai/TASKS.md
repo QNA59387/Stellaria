@@ -48,11 +48,13 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P2-01 — Death sequence parity: done 2026-10-12, Claude Opus 5.5 (commit 1f2f795); accepted by P4-04 with no code change. Logic only; HV-01 and the P3-03 combat gate still apply.
 - P4-04 — Boss and death task-level acceptance: done 2026-10-12, fresh Claude Opus 5.5 review context; 30 suites 1590/0, 7 differentials 206/0, compile 88/0.
 - P2-02 — Card, buff and progression logic audit: done 2026-10-12, Claude Opus 5.5; 340 source comparisons (322 equal), report `docs/ai/P2-02_CARD_AUDIT.md`, findings F1-F7 handed to P2-03. No gameplay file changed.
+- P2-03 — Fixes for audit findings F1-F7: done 2026-10-12, Claude Opus 5.5 (commit 1b63dde); accepted by P2-04. Logic only; HV-02 and the P3-03 combat gate still apply.
+- P2-04 — Core task-level acceptance: done 2026-10-12, fresh Claude Opus 5.5 review context; audit and fixes accepted with one more fix (R1 leech order) and harness repairs (R2-R4); 31 suites 1654/0, 8 differentials 574/0, compile 90/0. HV-01 and HV-02 pending.
 
 ## NOW
 
-P2-03 (fixes for audit findings F1-F7) is implemented and awaits P2-04 (fresh-Opus subagent acceptance, started by the implementing session).
-Order before the PROTOTYPE milestone: P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P2-04 accepted P2-02 and P2-03 on 2026-10-12 (review changes left uncommitted for the parent session). Next: P5-01 (local event meta, Claude Opus 5.5). 15 of 31 queue tasks done.
+Order before the PROTOTYPE milestone: P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 The queue has 31 tasks since plan 1.1 (P6-08 added).
@@ -111,14 +113,14 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P2-03 — Fix confirmed core/progression gaps
 
 - Model: OPUS; fresh OPUS reviews in P2-04 with SOL-M regression support
-- Status: awaiting_verification since 2026-10-12; implementer evidence: 31 suites 1645/0, 8 differentials 561/0, compile 90/0
+- Status: done 2026-10-12; accepted by P2-04 (every fix read against the source; F2/F5/F6/F7 keys revert-proved)
 - Depends on: P2-02
 - Scope and acceptance: MASTER_PLAN.md task P2-03.
 
 ### P2-04 — Core task-level acceptance
 
 - Model: fresh OPUS review context + SOL-M regression support
-- Status: todo
+- Status: done 2026-10-12; accepted with one more fix (R1) and harness repairs (R2-R4, `docs/ai/P2-02_CARD_AUDIT.md` section 10). Reviewer evidence: 31 suites 1654/0, 8 differentials 574/0, compile 90/0 (`validation/20261012-p2-04-regression-summary.log`). Human gates HV-01 and HV-02 still pending
 - Depends on: P2-03
 - Scope and acceptance: MASTER_PLAN.md task P2-04.
 

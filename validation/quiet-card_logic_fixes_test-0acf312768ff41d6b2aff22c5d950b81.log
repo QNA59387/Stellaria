@@ -1,0 +1,13 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: full enemy list: treasure skipped and rescheduled 35-50 s later
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:92)
+ERROR: the skipped treasure does not appear when a slot frees
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:94)
+CARD_LOGIC_FIXES checks=54 failures=2

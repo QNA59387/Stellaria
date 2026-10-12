@@ -328,11 +328,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			enemies.erase(enemy)
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
 			_record_defeat(enemy)
+			# Source kill loop: the leech heal comes before the kind-12 kill explosion
+			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
+			hp = minf(max_hp, hp + 2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
 			SpecialEnemies.death_explosion(self, enemy)
 			if over: return
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
-			hp = minf(max_hp, hp + 2 * stat("leech"))
 			if enemy.kind == 24:
 				chests.append({"pos": enemy.pos, "tier": roll_chest_tier(), "source": "treasure"})
 				hp = minf(max_hp, hp + 15)

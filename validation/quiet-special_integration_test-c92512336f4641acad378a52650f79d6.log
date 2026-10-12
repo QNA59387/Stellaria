@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: leech cannot revive after a fatal on-death explosion
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/special_integration_test.gd:10)
+       [1] verify (res://tests/special_integration_test.gd:117)
+SPECIAL_INTEGRATION checks=70 failures=1

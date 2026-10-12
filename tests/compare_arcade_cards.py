@@ -60,7 +60,8 @@ for u in NORMAL:
     g = quiet(); g.level = 30; g.elapsed = 130.0
     p = g.player; p.hp = 40.0; p.invincible = 0.0
     for _ in range(u.cap): g.apply(u)
-    expected[f"apply_{u.id}"] = [stats_of(g), p.max_hp, p.hp, p.shield, p.invincible, g.owned.get(u.id, 0), g.luck_multiplier]
+    # crit is forced to -0.05 by quiet(); the last element reports what the card added to it (P2-04 R3).
+    expected[f"apply_{u.id}"] = [stats_of(g), p.max_hp, p.hp, p.shield, p.invincible, g.owned.get(u.id, 0), g.luck_multiplier, round(p.stats["crit"] + 0.05, 9)]
 g = quiet(); g.level = 30; g.shield_lock = 5.0; g.player.shield = 3.0
 for card_id in ("shield_0", "aegis", "ruler"):
     if card_id in BY_ID: g.apply(BY_ID[card_id])
@@ -134,11 +135,12 @@ for boss_bonus in (0, 1, 2):
     before = b.hp
     g.shot(b.x, b.y, 0.0, 10.0); g.tick(0, 0, 0, False)
     expected[f"impact_boss_bonus_{boss_bonus}"] = [before - b.hp, g.total_damage]
-for pierce in (0, 1, 2):
+for pierce in (0, 1, 2, 3):
     g = quiet(); g.player.stats["pierce"] = pierce
     foes = [enemy(g, -240, 60), enemy(g, -240, 60), enemy(g, -240, 60)]
     g.shot(foes[0].x, foes[0].y, 0.0, 10.0); g.tick(0, 0, 0, False)
-    expected[f"impact_pierce_{pierce}"] = [sum(1 for e in foes if e.hp < 1000.0), len(g.bullets)]
+    # P2-04 R2: the first tick rescales the 1000 HP fixtures to 1250, so "hp < 1000" counted nothing.
+    expected[f"impact_pierce_{pierce}"] = [sum(1 for e in foes if e.hp < 1250.0), sorted(e.hp for e in foes), len(g.bullets)]
 def homing_case(rank):
     g = quiet(); g.player.stats["homing"] = rank
     t = enemy(g, -200, 500 - PY + 0)  # far above the muzzle
@@ -406,6 +408,38 @@ for name, x, y in (("left_out", -45, 340), ("left_in", -35, 340), ("right_out", 
     g.shot(x, y, 0.0, 10.0); g.tick(0, 0, 0, False)
     expected[f"shot_bounds_{name}"] = [len(g.bullets)]
 
+# ---------------------------------------------------------------- J. P2-04 review additions
+# R1: leech heals before the kill explosion of a kind-12 meteor (engine.py 1333 then 1352).
+g = quiet(); p = g.player; s = p.stats; s["leech"] = 3; s["shield"] = 0.0; s["buff_drop"] = -1.0
+p.invincible = 0.0; p.shield = 0.0; p.hp = 25.0
+t = enemy(g, -100, 0, hp=1.0, kind=12)
+g.shot(t.x, t.y, 0.0, 10.0); g.tick(0, 0, 0, False)
+expected["leech_heals_before_kill_explosion"] = [p.hp, g.dying, g.kills]
+# Fragments start inside the meteor that spawned them with an empty hit list, so they strike it again.
+expected["impact_shrapnel_3_followup"] = impact_case({"shrapnel": 3}, ticks=(0, 0.02))
+expected["impact_rebound_3_followup"] = impact_case({"rebound": 3}, ticks=(0, 0.02, 0.02, 0.02))
+def steep_homing_case(rank):
+    g = quiet(); g.player.stats["homing"] = rank
+    t = enemy(g, -365, 200)  # about 80 degrees above the muzzle: every cap (30/45/60) binds
+    g.target = t
+    g.shot(PX - 400, PY, 0.0, 10.0)
+    for _ in range(4): g.tick(0.05, 0, 0, False)
+    b = g.bullets[0]
+    return [b.vx, b.vy]
+for rank in (1, 2, 3, 5): expected[f"homing_steep_{rank}"] = steep_homing_case(rank)
+g = quiet(); s = g.player.stats; s["drone"] = 1; s["pierce"] = 2; s["plasma"] = 1; s["missile"] = 2; s["rebound"] = 1; s["damage"] = 1.0
+g.active_buffs["pierce"] = 5.0
+enemy(g, 300, 0); g.mouse = (PX + 300, PY)
+g.tick(0, 0, 0, False)
+b = g.bullets[0]
+expected["drone_shot_inherits_procs"] = [b.damage, b.r, b.pierce, b.explosive, b.rebound, b.drone]
+for count in (1, 2, 4, 6):
+    g = quiet(); g.player.stats["gravity"] = count
+    g.hostile.append(Bullet(PX - 84, PY, 0, 0, 10, source=0))  # second orbit point when there are two or four
+    g.hostile.append(Bullet(PX, PY + 84, 0, 0, 10, source=0))  # an orbit point only with four (mirror-safe: PY - 84 is one too)
+    g.tick(0.0, 0, 0, False)
+    expected[f"skill_gravity_orbs_{count}"] = [len(g.hostile)]
+
 # ---------------------------------------------------------------- compare
 report = "--report" in sys.argv
 proc = subprocess.run(
@@ -431,7 +465,8 @@ def close(left, right):
         return False
     if isinstance(left, float) and math.isinf(left):
         return isinstance(right, (int, float)) and (math.isinf(right) or abs(right) > 1e300)
-    return math.isclose(left, right, rel_tol=1e-5, abs_tol=2e-3)
+    # P2-04: abs_tol was 2e-3, wide enough to pass a wrong 0.001-0.005 stat or a 0.1% chance.
+    return math.isclose(left, right, rel_tol=1e-5, abs_tol=1e-6)
 
 differing = [name for name, value in expected.items() if name not in actual or not close(value, actual[name])]
 failed = [name for name in differing if name not in KNOWN_NOTES]

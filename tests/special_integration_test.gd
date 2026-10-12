@@ -111,7 +111,9 @@ func verify() -> void:
 	var explosive: Dictionary = s.spawn_enemy(Vector2(300,200),12)
 	Special.explode(s,explosive); tick(s,0)
 	check(not s.discovered.has(12),"self-detonation is not a direct kill")
-	s = fresh(); s.hp = 1; s.stats.leech = 20
+	# P2-04 R1: the source heals leech before the kill explosion (engine.py 1333, 1352), so the
+	# fixture uses the reachable maximum (leech 3, +6 HP) instead of 20; 1 + 6 < 28 stays fatal.
+	s = fresh(); s.hp = 1; s.stats.leech = 3
 	explosive = s.spawn_enemy(s.player,12)
 	Effects.damage(s,explosive,float(explosive.hp)+1); tick(s,0)
 	check(s.dying and not s.over and s.hp == 0,"leech cannot revive after a fatal on-death explosion")

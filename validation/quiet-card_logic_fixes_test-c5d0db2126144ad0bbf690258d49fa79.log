@@ -1,0 +1,13 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: drone round homes on the on-screen aim target
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:108)
+ERROR: no on-screen aim target: the drone round flies straight
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/card_logic_fixes_test.gd:14)
+       [1] verify (res://tests/card_logic_fixes_test.gd:113)
+CARD_LOGIC_FIXES checks=54 failures=2

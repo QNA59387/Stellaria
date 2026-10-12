@@ -150,7 +150,7 @@ func snapshot() -> void:
 		var s := quiet(); s.level = 30; s.elapsed = 130.0; s.hp = 40.0; s.invincible = 0.0
 		for i in int(c.cap):
 			s.cards.assign([c]); s._apply_card(0)
-		result["apply_"+String(c.id)] = [stats_of(s),s.max_hp,s.hp,s.shield,s.invincible,int(s.owned.get(c.id,0)),s.luck_multiplier()]
+		result["apply_"+String(c.id)] = [stats_of(s),s.max_hp,s.hp,s.shield,s.invincible,int(s.owned.get(c.id,0)),s.luck_multiplier(),rounded(s.stat("crit")+0.05,9)]
 	var locked := quiet(); locked.level = 30; locked.shield_lock = 5.0; locked.shield = 3.0
 	for id: String in ["shield_0","aegis","ruler"]:
 		var c := card(locked,id)
@@ -211,14 +211,17 @@ func snapshot() -> void:
 		var before: float = b.hp
 		s.fire_bullet(b.pos,Vector2.RIGHT,10.0); tick(s,0)
 		result["impact_boss_bonus_%d" % bonus] = [before-b.hp,s.total_damage]
-	for pierce: int in [0,1,2]:
+	for pierce: int in [0,1,2,3]:
 		var s := quiet(); s.stats.pierce = pierce
 		var foes := [enemy(s,-240,60),enemy(s,-240,60),enemy(s,-240,60)]
 		s.fire_bullet(foes[0].pos,Vector2.RIGHT,10.0); tick(s,0)
 		var hit := 0
+		var hps: Array = []
 		for e: Dictionary in foes:
-			if e.hp < 1000.0: hit += 1
-		result["impact_pierce_%d" % pierce] = [hit,s.bullets.size()]
+			if e.hp < 1250.0: hit += 1 # the first tick rescales 1000 HP to 1250 (P2-04 R2)
+			hps.append(e.hp)
+		hps.sort()
+		result["impact_pierce_%d" % pierce] = [hit,hps,s.bullets.size()]
 	for rank: int in [0,1,2,3,5]: result["homing_%d" % rank] = homing_case(rank)
 	# D. skills
 	for rank: int in [1,2]:
@@ -466,5 +469,30 @@ func snapshot() -> void:
 		var s := quiet()
 		s.fire_bullet(Vector2(row[1],720-float(row[2])),Vector2.RIGHT,10.0); tick(s,0)
 		result["shot_bounds_"+String(row[0])] = [s.bullets.size()]
+	# J. P2-04 review additions
+	var miner := quiet(); miner.stats.leech = 3; miner.stats.shield = 0.0; miner.stats.buff_drop = -1.0
+	miner.invincible = 0.0; miner.shield = 0.0; miner.hp = 25.0
+	var mine := enemy(miner,-100,0,1.0,12)
+	miner.fire_bullet(mine.pos,Vector2.RIGHT,10.0); tick(miner,0)
+	result.leech_heals_before_kill_explosion = [miner.hp,miner.dying,miner.kills]
+	result.impact_shrapnel_3_followup = impact_case({"shrapnel":3},1000.0,1000.0,[0.0,0.02])
+	result.impact_rebound_3_followup = impact_case({"rebound":3},1000.0,1000.0,[0.0,0.02,0.02,0.02])
+	for rank: int in [1,2,3,5]:
+		var s := quiet(); s.stats.homing = rank
+		var t := enemy(s,-365,200)
+		s.fire_bullet(at(-400,0),Vector2.RIGHT,10.0,int(t.id))
+		for i in 4: tick(s,0.05)
+		result["homing_steep_%d" % rank] = [s.bullets[0].velocity.x,-s.bullets[0].velocity.y]
+	var escort := quiet(); escort.stats.drone = 1; escort.stats.pierce = 2; escort.stats.plasma = 1
+	escort.stats.missile = 2; escort.stats.rebound = 1; escort.stats.damage = 1.0; escort.active_buffs["pierce"] = 5.0
+	enemy(escort,300,0)
+	tick(escort,0,Vector2.ZERO,false,at(300,0))
+	var round_shot: Dictionary = escort.bullets[0]
+	result.drone_shot_inherits_procs = [round_shot.damage,round_shot.radius,round_shot.pierce,round_shot.missile,int(round_shot.rebound),bool(round_shot.drone)]
+	for count: int in [1,2,4,6]:
+		var s := quiet(); s.stats.gravity = count
+		hostile(s,at(-84,0)); hostile(s,at(0,84))
+		tick(s,0)
+		result["skill_gravity_orbs_%d" % count] = [s.hostile.size()]
 	print("CARD_AUDIT_SNAPSHOT:"+JSON.stringify(result))
 	quit()
