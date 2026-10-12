@@ -1,10 +1,25 @@
 {
-  "task_id": null,
-  "owner": null,
-  "agent": null,
-  "status": "idle",
-  "started_at": null,
-  "files_in_scope": [],
-  "acceptance_criteria": [],
-  "notes": "P4-04 done 2026-10-12 (fresh Claude Opus 5.5 subagent): P4-03 accepted with one fix (boss-bar phase markers hidden by the bar tint, run.gd), P2-01 accepted without code change; 30 suites 1590/0, 7 differentials 206/0, compile 88/0 (validation/20261012-p4-04-regression-summary.log). Reviewer changes are uncommitted for the parent session to commit. HV-01, HV-04, HV-05 pending. Next task: P2-02 (card/buff/progression audit), Claude Opus 5.5. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "task_id": "P2-03",
+  "owner": "Claude Opus",
+  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
+  "status": "implementing",
+  "started_at": "2026-10-12T18:10:00+09:00",
+  "files_in_scope": [
+    "scripts/combat/card_effects.gd",
+    "scripts/core/run_state.gd",
+    "scripts/core/progression_flow.gd",
+    "scripts/core/run.gd",
+    "tests/compare_arcade_cards.py, tests/card_audit_snapshot.gd",
+    "tests/card_logic_fixes_test.gd (new)",
+    "tests/* existing suites only where an assertion encoded one of the audited differences",
+    "docs/ai/*.md, docs/ai/CURRENT_TASK.json",
+    "validation/ (new logs only)"
+  ],
+  "acceptance_criteria": [
+    "Each finding F1-F7 of docs/ai/P2-02_CARD_AUDIT.md fixed with a source reference and a regression case, or explicitly left with a recorded reason",
+    "compare_arcade_cards.py is strict: exit 1 on any difference that is not a recorded note",
+    "Plain UI only for F4 (input lock); no new presentation (MASTER_PLAN 1A)",
+    "Full regression and all differentials pass; compile 0 errors"
+  ],
+  "notes": "P2-03 per MASTER_PLAN.md section 8, functional-first. Verifier: fresh Opus subagent in P2-04; cross-model gate P3-03. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

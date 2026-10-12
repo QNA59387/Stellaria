@@ -287,3 +287,22 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P2-02 (card/buff/progression audit), Claude Opus 5.5.
 - Queue progress: 12 of 30 planned tasks done (40.0%) — P4-03, P2-01 and P4-04 added to the previous 9. Plan revision 1.1 (commit `3810ded`, made during this review) adds one task, which makes it 12 of 31 (38.7%).
 - Git state: P4-04 changes are uncommitted on `main` on top of `3810ded`; nothing was committed, pushed, reset or deleted by the reviewer.
+
+## 2026-10-12 KST — P2-02 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Audit the logic of all 126 normal cards, the 9 power-up buffs and the progression rules against the source. Functional-first (MASTER_PLAN 1A): logic only, presentation gaps recorded and not fixed. No gameplay change.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Previous work inspected: the P4-04 subagent review (P4-03 accepted with one fix, P2-01 accepted). Its fix and added tests were re-run by this session (`boss_codex_music_test` 62/0, `death_sequence_test` 58/0, death differential 17/0) and committed as `cfe7b88` together with the plan 1.1 task-board sync.
+- Method: read every source use of a card stat next to the Godot code, then built a differential harness (`tests/compare_arcade_cards.py`, `tests/card_audit_snapshot.gd`) that runs the unmodified source and Godot on the same fixtures.
+- Result: 340 comparisons, 322 equal, 18 different. All 126 cards are equal at apply time (stats, HP, shield, stage count, luck multiplier, taken up to their cap). Firing, skills and player stats are equal in every case. The 18 differences reduce to seven findings and five notes; full report with per-effect and per-card tables: `docs/ai/P2-02_CARD_AUDIT.md`. Log: `validation/20261012-p2-02-card-audit.log`.
+- Findings handed to P2-03: F1 (medium) `total_damage` accounting (overkill, burn ticks, execute); F2 (low) execute stopped by a second ally shield; F3 (low) chest reveal wait not capped per frame; F4 (medium) level-up draws can be picked without the source reveal lock, luck-roulette manual reveal missing; F5 (low) treasure meteor delayed instead of skipped when the enemy cap is full; F6 (low) homing target of drone shots; F7 (low) player shots live further off screen.
+- Not findings (recorded as notes N1-N5): last burn tick clamp, pickup collected one tick earlier, shrapnel mirror at an unreachable rank, orb merge grid anchor, random chances compared by reading.
+- Files changed: new `docs/ai/P2-02_CARD_AUDIT.md`, `tests/compare_arcade_cards.py`, `tests/card_audit_snapshot.gd`, `validation/20261012-p2-02-card-audit.log`; docs `PROJECT_STATE.md`, `TASKS.md`, `SOURCE_PARITY_MATRIX.md`, `HANDOFF_LOG.md`, `CURRENT_TASK.json`. No gameplay script changed.
+- Commands: `python -I -B tests/compare_arcade_cards.py --report` (runs `card_audit_snapshot.gd` through `Run-QuietTest.ps1`). The full regression was not repeated: no gameplay code changed since the P4-04 run (30 suites 1590/0, 7 differentials 206/0).
+- Harness caveat: `compare_arcade_cards.py` exits 0 and prints `failures=18` while the findings are open, so a regression summary that lists every `compare_arcade_*.py` will show that line. P2-03 must make it strict (exit 1 on any difference that is not a recorded note).
+- Evidence scope: automated logic and reading. Nothing on screen. Random chances (crit, buff drop) by reading only.
+- Not verified: boss-specific card interactions beyond the boss damage bonus; cards in combination with each other beyond the listed pairs; anything visual or audible.
+- Human items: none new; HV-02 pending.
+- Next task/model: P2-03 (fix F1-F7), Claude Opus 5.5, same session; then P2-04 as a fresh-Opus subagent.
+- Queue progress: 13 of 31 planned tasks done (41.9%).
+- Git state: committed on `main` right after this entry.

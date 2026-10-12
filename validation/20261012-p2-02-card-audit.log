@@ -1,0 +1,377 @@
+PASS apply_power_0
+PASS apply_rapid_0
+PASS apply_engine_0
+PASS apply_hull_0
+PASS apply_velocity_0
+PASS apply_study_0
+PASS apply_critical_0
+PASS apply_repair_0
+PASS apply_magnet_0
+PASS apply_shield_0
+PASS apply_shield_charge_0
+PASS apply_supply_0
+PASS apply_power_1
+PASS apply_rapid_1
+PASS apply_engine_1
+PASS apply_hull_1
+PASS apply_velocity_1
+PASS apply_study_1
+PASS apply_critical_1
+PASS apply_repair_1
+PASS apply_magnet_1
+PASS apply_shield_1
+PASS apply_shield_charge_1
+PASS apply_supply_1
+PASS apply_power_2
+PASS apply_rapid_2
+PASS apply_engine_2
+PASS apply_hull_2
+PASS apply_velocity_2
+PASS apply_study_2
+PASS apply_critical_2
+PASS apply_repair_2
+PASS apply_magnet_2
+PASS apply_shield_2
+PASS apply_shield_charge_2
+PASS apply_supply_2
+PASS apply_power_3
+PASS apply_rapid_3
+PASS apply_engine_3
+PASS apply_hull_3
+PASS apply_velocity_3
+PASS apply_study_3
+PASS apply_critical_3
+PASS apply_repair_3
+PASS apply_magnet_3
+PASS apply_shield_3
+PASS apply_shield_charge_3
+PASS apply_supply_3
+PASS apply_power_4
+PASS apply_rapid_4
+PASS apply_engine_4
+PASS apply_hull_4
+PASS apply_velocity_4
+PASS apply_study_4
+PASS apply_critical_4
+PASS apply_repair_4
+PASS apply_magnet_4
+PASS apply_shield_4
+PASS apply_shield_charge_4
+PASS apply_supply_4
+PASS apply_chest_luck
+PASS apply_greater_chest_luck
+PASS apply_missile
+PASS apply_freeze
+PASS apply_cascade
+PASS apply_incendiary
+PASS apply_plasma
+PASS apply_shrapnel
+PASS apply_leech
+PASS apply_execute
+PASS apply_knockback
+PASS apply_rebound
+PASS apply_double
+PASS apply_pierce
+PASS apply_burst
+PASS apply_seek
+PASS apply_chain
+PASS apply_drone
+PASS apply_orbit
+PASS apply_nova
+PASS apply_gravity
+PASS apply_rage
+PASS apply_boss
+PASS apply_twin
+PASS apply_sun
+PASS apply_time
+PASS apply_storm
+PASS apply_revive
+PASS apply_heart
+PASS apply_luck
+PASS apply_meteor
+PASS apply_aegis
+PASS apply_judgment
+PASS apply_nebula
+PASS apply_creation
+PASS apply_ruler
+PASS apply_celestial_luck
+PASS apply_singularity
+PASS apply_cataclysm
+PASS apply_pulse_cell
+PASS apply_lucky_shard
+PASS apply_alloy
+PASS apply_aim_module
+PASS apply_charge_core
+PASS apply_vacuum
+PASS apply_scatter
+PASS apply_thermal
+PASS apply_reactor
+PASS apply_medbay
+PASS apply_glacier
+PASS apply_gravity_well
+PASS apply_flare
+PASS apply_bastion
+PASS apply_hunter
+PASS apply_vanguard
+PASS apply_arc
+PASS apply_stellar_drive
+PASS apply_solar_forge
+PASS apply_astral_fortress
+PASS apply_eternal_orbit
+PASS apply_lucky_constellation
+PASS apply_void_cannon
+PASS apply_nova_engine
+PASS apply_immortal_hull
+PASS apply_star_luck
+PASS apply_celestial_orbit
+PASS apply_shield_cards_while_locked
+PASS apply_judgment_on_enemies
+PASS apply_cataclysm_on_enemies
+PASS fire_base
+PASS fire_rate_0.12
+PASS fire_rate_1.0
+PASS fire_rate_3.0
+PASS fire_rate_5.0
+PASS fire_shots_1
+PASS fire_shots_2
+PASS fire_shots_6
+PASS fire_shots_9
+PASS fire_triple_buff
+PASS fire_triple_buff_capped
+PASS fire_velocity_0.12
+PASS fire_velocity_0.54
+PASS fire_velocity_2.7
+PASS fire_plasma_1
+PASS fire_plasma_3
+PASS fire_pierce_1
+PASS fire_pierce_3
+PASS fire_pierce_7
+PASS fire_pierce_buff
+PASS fire_damage_0.1
+PASS fire_damage_0.9
+PASS fire_damage_2.5
+PASS fire_overcharge
+PASS fire_rage_low_hp
+PASS fire_rage_at_threshold
+PASS fire_rage_overcharge_damage
+PASS impact_plain
+FAIL impact_overkill_total_damage
+  Arcade=[[-6.25, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 0, [0.0, 0.0], [0, 0], []]
+  Godot =[[-6.25, 1250.0, 1250.0, 1250.0, 1250.0], 3.75, 0, [0.0, 0.0], [0.0, 0.0], []]
+PASS impact_burning_target
+PASS impact_missile_1
+PASS impact_missile_2
+PASS impact_missile_3
+PASS impact_cascade_1
+PASS impact_cascade_3
+PASS impact_cascade_6
+PASS impact_incendiary_1
+PASS impact_incendiary_2
+PASS impact_incendiary_6
+FAIL impact_incendiary_dot_1s
+  Arcade=[[1231.2106390414378, 1253.7499999999998, 1253.7499999999998, 1253.7499999999998, 1253.7499999999998], 10.0, 0, [0.0, 0.0], [12.5, 2.5], []]
+  Godot =[[1231.21063904144, 1253.75, 1253.75, 1253.75, 1253.75], 22.5, 0, [0.0, 0.0], [12.5, 2.5], []]
+FAIL impact_incendiary_dot_expires
+  Arcade=[[1204.6561182962253, 1264.9999999999998, 1264.9999999999998, 1264.9999999999998, 1264.9999999999998], 10.0, 0, [0.0, 0.0], [12.5, -0.5], []]
+  Godot =[[1210.90611829623, 1265.0, 1265.0, 1265.0, 1265.0], 53.75, 0, [0.0, 0.0], [12.5, 0.0], []]
+FAIL impact_execute_1_0.14
+  Arcade=[[0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 0, [0.0, 0.0], [0, 0], []]
+  Godot =[[0.0, 1250.0, 1250.0, 1250.0, 1250.0], 187.5, 0, [0.0, 0.0], [0.0, 0.0], []]
+PASS impact_execute_1_0.16
+FAIL impact_execute_2_0.19
+  Arcade=[[0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 0, [0.0, 0.0], [0, 0], []]
+  Godot =[[0.0, 1250.0, 1250.0, 1250.0, 1250.0], 250.0, 0, [0.0, 0.0], [0.0, 0.0], []]
+PASS impact_execute_2_0.21
+FAIL impact_execute_3_0.24
+  Arcade=[[0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 0, [0.0, 0.0], [0, 0], []]
+  Godot =[[0.0, 1250.0, 1250.0, 1250.0, 1250.0], 312.5, 0, [0.0, 0.0], [0.0, 0.0], []]
+FAIL impact_execute_5_0.29
+  Arcade=[[0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 0, [0.0, 0.0], [0, 0], []]
+  Godot =[[0.0, 1250.0, 1250.0, 1250.0, 1250.0], 375.0, 0, [0.0, 0.0], [0.0, 0.0], []]
+PASS impact_execute_5_0.31
+PASS impact_knockback_1
+PASS impact_knockback_2
+PASS impact_knockback_3
+PASS impact_rebound_1
+PASS impact_rebound_2
+PASS impact_rebound_6
+PASS impact_shrapnel_1
+PASS impact_shrapnel_2
+PASS impact_shrapnel_3
+FAIL impact_shrapnel_4
+  Arcade=[[1240.0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 8, [0.0, 0.0], [0, 0], [[-180.0, 0.0, 2.4, 3, 0, 0], [-145.623, -105.801, 2.4, 3, 0, 0], [-145.623, 105.801, 2.4, 3, 0, 0], [-55.623, -171.19, 2.4, 3, 0, 0], [-55.623, 171.19, 2.4, 3, 0, 0], [55.623, 171.19, 2.4, 3, 0, 0], [145.623, 105.801, 2.4, 3, 0, 0], [180.0, 0.0, 2.4, 3, 0, 0]]]
+  Godot =[[1240.0, 1250.0, 1250.0, 1250.0, 1250.0], 10.0, 8, [0.0, 0.0], [0.0, 0.0], [[-180.0, 0.0, 2.4, 3.0, 0, 0], [-145.623, -105.801, 2.4, 3.0, 0, 0], [-145.623, 105.801, 2.4, 3.0, 0, 0], [-55.623, -171.19, 2.4, 3.0, 0, 0], [-55.623, 171.19, 2.4, 3.0, 0, 0], [55.623, -171.19, 2.4, 3.0, 0, 0], [145.623, -105.801, 2.4, 3.0, 0, 0], [180.0, 0.0, 2.4, 3.0, 0, 0]]]
+PASS impact_blast_30
+PASS impact_blast_60
+PASS impact_blast_105
+PASS impact_blast_205
+PASS impact_chain_1
+PASS impact_chain_2
+PASS impact_chain_3
+PASS impact_blast_and_chain
+PASS impact_plasma_missile
+PASS impact_boss_bonus_0
+PASS impact_boss_bonus_1
+PASS impact_boss_bonus_2
+PASS impact_pierce_0
+PASS impact_pierce_1
+PASS impact_pierce_2
+PASS homing_0
+PASS homing_1
+PASS homing_2
+PASS homing_3
+PASS homing_5
+PASS skill_storm_1
+PASS skill_storm_2
+PASS skill_orbit_1
+PASS skill_orbit_3
+PASS skill_orbit_6
+PASS skill_orbit_10
+PASS skill_drone_1
+PASS skill_drone_3
+PASS skill_drone_9
+PASS skill_drone_no_enemy
+PASS skill_drone_cadence_1_2s
+PASS skill_freeze_1
+PASS skill_freeze_2
+PASS skill_freeze_3
+PASS skill_freeze_6
+PASS skill_freeze_no_target
+PASS skill_freeze_field_cap_and_expiry
+PASS skill_nova_1
+PASS skill_nova_3
+PASS skill_sun_1
+PASS skill_sun_2
+PASS skill_judgment_1
+PASS skill_meteor_1
+PASS skill_singularity_1
+PASS skill_sun_with_damage_bonus
+PASS skill_gravity_1
+PASS skill_gravity_2
+PASS skill_gravity_4
+PASS skill_gravity_6
+PASS buff_kinds
+PASS buff_luck
+PASS buff_explosion
+PASS buff_repair
+PASS buff_phase
+PASS buff_rapid
+PASS buff_triple
+PASS buff_pierce
+PASS buff_overcharge
+PASS buff_absorb
+PASS buff_repair_quarter_of_max
+PASS buff_explosion_scales_with_damage
+PASS buff_rapid_moves_faster
+PASS buff_timers_expire
+PASS buff_pickup_at_200
+PASS buff_pickup_at_140
+FAIL buff_pickup_at_60
+  Arcade=[1, 8.5, 0]
+  Godot =[0, None, 1]
+PASS buff_pickup_at_20
+PASS buff_pickup_expires_after_12s
+FAIL kill_plain
+  Arcade=[50.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 10.0]
+  Godot =[50.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 1.25]
+FAIL kill_leech_1
+  Arcade=[52.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 10.0]
+  Godot =[52.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 1.25]
+FAIL kill_leech_2
+  Arcade=[54.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 10.0]
+  Godot =[54.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 1.25]
+FAIL kill_leech_3
+  Arcade=[56.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 10.0]
+  Godot =[56.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 1.25]
+FAIL kill_leech_capped_at_max_hp
+  Arcade=[100, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 10.0]
+  Godot =[100.0, 1, 100, 1, 2.5, [-250.0, -250.0, -250.0], 1, 0, 1.25]
+FAIL kill_creation
+  Arcade=[52.0, 1, 100, 1, 2.5, [-220.0, -220.0, -250.0], 1, 0, 70.0]
+  Godot =[52.0, 1, 100, 1, 2.5, [-220.0, -220.0, -250.0], 1, 0, 61.25]
+FAIL kill_creation_and_leech
+  Arcade=[54.0, 1, 100, 1, 2.5, [-235.0, -235.0, -250.0], 1, 0, 40.0]
+  Godot =[54.0, 1, 100, 1, 2.5, [-235.0, -235.0, -250.0], 1, 0, 31.25]
+FAIL kill_treasure
+  Arcade=[65.0, 1, 1200, 1, 2.5, [], 0, 1, 10.0]
+  Godot =[65.0, 1, 1200, 1, 2.5, [], 0, 1, 1.25]
+PASS kill_combo_0
+PASS kill_combo_3
+PASS kill_combo_4
+PASS kill_combo_13
+PASS kill_combo_14
+PASS kill_combo_29
+PASS kill_combo_49
+PASS kill_combo_79
+PASS kill_combo_119
+PASS kill_combo_499
+PASS kill_combo_2999
+PASS kill_combo_5000
+PASS combo_table
+PASS combo_timeout
+PASS xp_requirements
+PASS gem_outside_radius_stays
+PASS gem_inside_radius_attracted
+PASS gem_magnet_extends_radius
+PASS gem_magnet_boundary
+PASS gem_collected_with_xp_bonus
+PASS gem_collected_fast_orb
+PASS gem_free_drift_drag
+PASS merge_five_orbs_no_merge
+PASS merge_six_orbs
+PASS merge_near_player_skipped
+PASS merge_magnet_widens_exclusion
+PASS move_speed_0
+PASS move_speed_0.07
+PASS move_speed_0.6
+PASS move_speed_1.2
+PASS move_speed_3.0
+PASS move_speed_cap_with_rapid
+PASS regen_0.3
+PASS regen_2.0
+PASS regen_capped
+PASS shield_regen_0_0
+PASS shield_regen_0.27_0
+PASS shield_regen_1.35_0
+PASS shield_regen_0.27_3.0
+PASS hurt_shield_partial
+PASS hurt_shield_overflow_blocked
+PASS hurt_shield_exact
+PASS hurt_while_locked
+PASS hurt_no_shield
+PASS hurt_phase_charge
+PASS slow_enemy_motion_0
+PASS slow_enemy_motion_0.35
+PASS slow_enemy_motion_0.9
+PASS slow_hostile_shot_0
+PASS slow_hostile_shot_0.35
+PASS field_slows_enemy_and_hostile_not_player_shot
+PASS draw_probabilities_lv1
+PASS draw_probabilities_lv7
+PASS draw_probabilities_lv8
+PASS draw_probabilities_lv30_late
+PASS draw_probabilities_lv12_luck
+PASS draw_probabilities_lv20_roulette
+PASS draw_probabilities_lv9_no_common
+PASS draw_probabilities_lv9_only_high
+PASS draw_probabilities_lv5_only_divine_locked
+PASS chest_probabilities_early
+PASS chest_probabilities_sector1
+PASS chest_probabilities_sector2
+PASS chest_probabilities_late
+PASS chest_probabilities_late_big_luck
+PASS chest_open_tier_0
+PASS chest_open_tier_1
+PASS chest_open_tier_2
+PASS chest_open_tier_3
+PASS chest_open_tier_4
+PASS chest_open_tier_5
+PASS chest_open_tier_6
+PASS chest_divine_before_level_8
+PASS chest_confirm_needs_1_55s
+FAIL chest_reveal_long_frame
+  Arcade=[0.24999999999999997]
+  Godot =[1.0]
+PASS level_10_is_luck_roulette
+PASS one_level_per_draw
+ARCADE_CARD_AUDIT checks=340 failures=18

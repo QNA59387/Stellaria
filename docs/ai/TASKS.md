@@ -47,12 +47,12 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P4-03 — Boss codex and music selection: done 2026-10-12, Claude Opus 5.5 (commit 8aaef15); accepted with one fix by P4-04 (phase markers were hidden by the bar tint). Logic only; HV-04, HV-05 and the P3-03 combat gate still apply.
 - P2-01 — Death sequence parity: done 2026-10-12, Claude Opus 5.5 (commit 1f2f795); accepted by P4-04 with no code change. Logic only; HV-01 and the P3-03 combat gate still apply.
 - P4-04 — Boss and death task-level acceptance: done 2026-10-12, fresh Claude Opus 5.5 review context; 30 suites 1590/0, 7 differentials 206/0, compile 88/0.
+- P2-02 — Card, buff and progression logic audit: done 2026-10-12, Claude Opus 5.5; 340 source comparisons (322 equal), report `docs/ai/P2-02_CARD_AUDIT.md`, findings F1-F7 handed to P2-03. No gameplay file changed.
 
 ## NOW
 
-P4-04 accepted P4-03 (with one fix) and P2-01 on 2026-10-12. No task is claimed.
-Next: P2-02 (card/buff/progression logic audit, OPUS).
-Order before the PROTOTYPE milestone: P2-02 → P2-03 → P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P2-02 audit is done (report: `docs/ai/P2-02_CARD_AUDIT.md`, seven logic findings F1-F7). P2-03 (fix the confirmed findings, OPUS) is next, then P2-04 (fresh-Opus subagent acceptance).
+Order before the PROTOTYPE milestone: P2-03 → P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 The queue has 31 tasks since plan 1.1 (P6-08 added).
@@ -104,7 +104,7 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P2-02 — Audit every normal card, buff and progression rule
 
 - Model: OPUS dedicated audit pass
-- Status: todo
+- Status: done 2026-10-12 (audit report with seven findings)
 - Depends on: P4-04
 - Scope and acceptance: MASTER_PLAN.md task P2-02.
 
