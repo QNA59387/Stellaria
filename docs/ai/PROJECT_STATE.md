@@ -7,7 +7,7 @@ Plan 1.1 (2026-10-12, user decision): **functional-first**. Until the PROTOTYPE 
 TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
 Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
 
-- Last updated: 2026-10-12 KST (P5-02 closed by a fresh Opus review; P6-01 started)
+- Last updated: 2026-10-12 KST (P6-01 implemented; P6-04 review next)
 - Updated by: Claude Opus 5.5 via Claude Code
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
@@ -20,15 +20,15 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 103 GDScript files, 0 errors** | Official Funplay `get_script_errors`, Claude Code, 2026-10-12 after P3-03-U1. |
-| Automated tests (latest code) | **PASS — 1997 checks / 0 failures across all 36 `tests/*_test.gd` suites** | `validation/20261012-p5-02-regression-summary.log`. See §2. |
+| Compile status | **PASS — 107 GDScript files, 0 errors** | Official Funplay `get_script_errors`, Claude Code, 2026-10-12 after P6-01. |
+| Automated tests (latest code) | **PASS — 2069 checks / 0 failures across all 37 `tests/*_test.gd` suites** | `validation/20261012-p6-01-regression-summary.log`. See §2. |
 | Automated tests (stale) | None. | — |
-| Python differential (`compare_arcade_*.py`) | **PASS — 920 checks / 0 unexpected differences across 12 scripts** (cards: 3 notes; enemies: 6 recorded user-rule differences) | `validation/20261012-p5-02-regression-summary.log`. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 920 checks / 0 unexpected differences across 12 scripts** (cards: 3 notes; enemies: 6 recorded user-rule differences) | `validation/20261012-p6-01-regression-summary.log`. |
 | Runtime (visual) | Not verified. Nothing added on 2026-10-12 has been seen on screen: special chest, reroll, boss codex, bar markers, death overlay, level-up pick lock, result report, ID/name entry, ranking. No music heard. | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
 
-Current totals are 1997 suite checks and 920 Python differential checks (§2). Do not add the two into one number. Human gates remain open.
+Current totals are 2069 suite checks and 920 Python differential checks (§2). Do not add the two into one number. Human gates remain open.
 
 ## 2. Latest automated results (P3-03, 2026-10-12 KST, Codex)
 
@@ -115,6 +115,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 4. Known blockers and risks
 
+22. P6-01 (implemented, not yet reviewed): the pause screen is the source's tabbed panel with plain lists (`scripts/ui/info_panel.gd` content, `scripts/ui/panel_view.gd` builder): 일시정지, 현재 스탯 (with running buffs and skill cooldowns), 보유 강화, 강화 도감, 운석 도감, 버프 도감, 콤보, 배지 도감, 뽑기 확률. Keys: ESC opens/closes, ENTER closes, LEFT/RIGHT/TAB switch tabs (an addition; the source switches by mouse only), P opens the odds tab and H the meteor codex, Q on the panel asks to give up and Q/ENTER confirms, ESC cancels. The panel is refused while cards, a chest, the death sequence or the result own the screen. The main menu has a 도감 entry (H or ESC, as the source's menu ESC) over a fresh ship, and ENTER starts the game. Discovered meteors persist in `user://settings.json` (`App.settings_path`, key `discovered`, other keys kept; headless runs do not write unless a test sets the path). Not ported in this task: the 설정 tab with sliders and the 섹터 정보 tab, the source's P toggle while cards are shown, the H guide pages, tooltips, colours (P6-08). The old pause button that ended the run without asking is replaced by the confirmation.
 21. P5-02 (fresh Opus review, verdict PASS WITH FIXES): seven defects fixed. F1 the ENTER that confirmed the admin PIN or a rename also closed the ranking; F2 TAB/arrows on the report moved button focus instead of switching tabs; F3 a record with a non-string id/date crashed sorting and saving (such a file now takes the damaged-file path: warning, backup, fresh file); F4 records without an id were matched by an empty id (silent non-save, mass delete); F5 fully tied records were not in a stable order; F6 a failed replace left `scores.tmp` that could later be adopted; F7 ESC needed two presses in the PIN/rename fields. New suite `tests/event_meta_gate_test.gd` (131 checks). Open for the user: keep or hide the two leave-without-record buttons in the event build; no way back from the name stage to the ID stage (as in the source); to reset the ranking both `scores.json` and `scores.tmp` must be deleted; `RunState.hurt` ignores zero-damage hits where the source would count them. Not verified: Korean IME composition, mouse clicks, layout (HV-06).
 20. User rules of 2026-10-12, second answer (P3-03-U1; they replace the ceiling of 10 in item 19 and close E3): (a) Minions = hatching-meteor children (`hatchling`) and weakened temporal summons (`summoned`). They do not use the 20 ordinary slots, have no count limit, and lose `max_hp / MINION_LIFETIME` (10 s) per second on top of player damage. A minion whose time runs out disappears without kill credit, score, codex entry or drops (implementer choice, so that waiting is not rewarded); one killed by the player counts normally. Neither appears during a boss fight. (b) Weakening of summons stays at 40% health, 70% radius, 5-shot volley (left to the implementer by the user). (c) Sniper: the aim follows the player during the warning and locks `SNIPER_LOCK` = 0.06 s before the shot; shot speed and swept collision are unchanged. A player who keeps moving across the line of fire is missed, one who stands still or starts moving only when the shot is fired is hit (tested early and late in a run). These are deliberate differences from the source; E3 is no longer an open decision. Not yet seen on screen: feel and tuning are for the prototype playtest.
 19. Temporal summon rule (user decision 2026-10-12, replaces the cap policy in items 17 and 18): a temporal shot that touches the player reserves a *weakened* temporal meteor (`summoned = true`): 40% health and 70% radius of an ordinary roll, and its own volley has 5 shots instead of 10 (`RunState.SUMMON_HEALTH`, `SUMMON_SIZE`, `SpecialEnemies.SUMMONED_BULLET_COUNT`; the user gave no numbers, so these are implementer defaults to tune after the prototype). Summoned meteors plus pending reservations have a separate ceiling of 10 (`SUMMON_CAP`); they do not use the 20 ordinary slots and ordinary spawning ignores them, so up to 30 meteors can be alive. A hit beyond the ceiling of 10 reserves nothing; nothing is reserved during a boss fight and a boss entrance clears reservations. Hatching-meteor children (kind 21) still use the ordinary 20 as in the source: the user's word '부화체' was read as the summoned meteors; confirm if hatch children should also move to the separate ceiling.
@@ -146,6 +147,6 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json`. P5-02 is closed (fresh Opus subagent review by user decision; cross-model verification of P5-01 and of the user combat rules happens once at P6-03). P6-01 (functional operational UI, Claude Opus) is in progress, then P6-04 (fresh Opus review) and the PROTOTYPE playtest. 20 of 31 queue tasks are done.
+See `docs/ai/CURRENT_TASK.json`. P6-01 (functional operational UI) is implemented and waits for P6-04 (fresh Opus subagent review). After P6-04 the PROTOTYPE milestone is reached and the user plays the whole loop. 20 of 31 queue tasks are done; P6-01 counts after P6-04.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
 P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

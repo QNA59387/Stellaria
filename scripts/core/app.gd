@@ -6,6 +6,10 @@ const PLAY_RECT := Rect2(18, 95, 1244, 601)
 var source_catalog: Dictionary = {}
 # Local score records (scripts/meta/score_store.gd). Tests point this at a temporary folder.
 var score_store_path := "user://scores.json"
+# Meteor kinds discovered in any run (source settings.json 'discovered'). Headless runs keep
+# it in memory only unless a test points settings_path at a temporary file.
+var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
+var discovered: Dictionary = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -15,6 +19,46 @@ func _ready() -> void:
 		source_catalog = parsed
 	else:
 		push_error("Source catalog failed to load")
+	load_settings()
+
+func _read_settings() -> Dictionary:
+	if settings_path == "" or not FileAccess.file_exists(settings_path): return {}
+	# JSON.parse reports a damaged file through its return value instead of an engine error.
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(settings_path)) != OK: return {}
+	return json.data if json.data is Dictionary else {}
+
+func load_settings() -> void:
+	discovered.clear()
+	var found: Variant = _read_settings().get("discovered", [])
+	if found is not Array: return
+	for value: Variant in found:
+		# Source panels.load: whole numbers inside the meteor table only.
+		if (value is int or value is float) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < source_catalog.get("meteors", []).size():
+			discovered[int(value)] = true
+
+## Merges newly discovered kinds and stores them; other keys of the file are kept.
+func remember_discovered(found: Dictionary) -> bool:
+	var changed := false
+	for kind: Variant in found:
+		if not discovered.has(int(kind)):
+			discovered[int(kind)] = true
+			changed = true
+	if not changed or settings_path == "": return true
+	var data := _read_settings()
+	var kinds: Array = discovered.keys()
+	kinds.sort()
+	data["discovered"] = kinds
+	var temp := settings_path.get_basename() + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	var folder := DirAccess.open(settings_path.get_base_dir())
+	if folder == null or folder.rename(temp, settings_path) != OK:
+		DirAccess.remove_absolute(temp)
+		return false
+	return true
 
 func _register_inputs() -> void:
 	var bindings := {

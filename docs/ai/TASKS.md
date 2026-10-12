@@ -56,7 +56,7 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 P5-02 (event-meta gate #2) is closed: fresh Opus subagent review by user decision, seven defects fixed (36 suites 1997/0, 12 comparisons 920/0). P5-01 is accepted with it.
 Cross-model (Astra) verification of P5-01, of the summon/minion/sniper user rules and of the P5-02 fixes happens once at P6-03.
-In progress: P6-01 functional operational UI (Claude Opus). Then P6-04 (fresh Opus review) and the user plays the whole loop (PROTOTYPE).
+P6-01 functional operational UI is implemented (37 suites 2069/0, 12 comparisons 920/0) and awaits P6-04 (fresh Opus subagent review). After P6-04 the user plays the whole loop (PROTOTYPE).
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 The queue has 31 tasks since plan 1.1. 20 of 31 are done.
 
@@ -163,7 +163,7 @@ The queue has 31 tasks since plan 1.1. 20 of 31 are done.
 ### P6-01 — Functional operational UI (menus, back stack, hotkeys, plain lists, input focus)
 
 - Model: OPUS; fresh OPUS reviews in P6-04 with SOL-M support
-- Status: implementing (Claude Opus 5.5)
+- Status: implemented 2026-10-12, awaiting P6-04 (`tests/operational_ui_test.gd` 72/0)
 - Depends on: P2-04, P3-03, P5-02
 - Scope and acceptance: MASTER_PLAN.md task P6-01 (narrowed in plan 1.1; presentation items moved to P6-08).
 

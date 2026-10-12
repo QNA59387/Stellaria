@@ -1,0 +1,15 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+DBG ["운석을 연속으로 처치하면 점수 배율이 상승합니다. 피해를 받으면 초기화됩니다.", "현재 콤보 30  ·  배율 1.3x", "", "5 콤보  →  1.1x", "15 콤보  →  1.2x", "30 콤보  →  1.3x", "50 콤보  →  1.4x", "80 콤보  →  1.5x", "120 콤보  →  1.6x", "175 콤보  →  1.7x", "250 콤보  →  1.8x", "350 콤보  →  1.9x", "500 콤보  →  2.0x", "700 콤보  →  2.5x", "950 콤보  →  3.0x", "1,250 콤보  →  3.5x", "1,650 콤보  →  4.0x", "2,200 콤보  →  4.5x", "3,000 콤보  →  5.0x", "", "위상 버프가 막은 피해는 콤보를 끊지 않습니다."]
+ERROR: combo table shows the current multiplier and all sixteen steps
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/operational_ui_test.gd:16)
+       [1] verify (res://tests/operational_ui_test.gd:85)
+DBG ["현재 출격에서 달성한 배지 1 / 12", "", "최고 점수  [은]  현재 30,000", "    한 번의 출격에서 획득한 최종 점수입니다.", "    동 10000 이상 · 은 30000 이상 · 금 70000 이상 · 다이아 140000 이상 · 스페셜 280000 이상"]
+ERROR: badge codex shows the grade reached and every condition
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/operational_ui_test.gd:16)
+       [1] verify (res://tests/operational_ui_test.gd:89)
+OPERATIONAL_UI checks=72 failures=2

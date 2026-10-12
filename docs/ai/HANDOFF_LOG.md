@@ -486,3 +486,15 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P6-01 functional operational UI, Claude Opus 5.5 (started). Then P6-04, fresh Opus subagent.
 - Queue progress: 20 of 31 done (64.5%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P6-01 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: functional operational UI before the prototype (plain UI, section 1A).
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Implemented: tabbed pause panel with nine plain-list tabs (new `scripts/ui/info_panel.gd`, `scripts/ui/panel_view.gd`), give-up confirmation, panel hotkeys and back stack in `scripts/core/run.gd`, menu codex entry and menu keys in `scripts/ui/main_menu.gd`, persistence of discovered meteors in `scripts/core/app.gd`. Details and the list of items left for P6-08 are in PROJECT_STATE item 22.
+- Tests: new `tests/operational_ui_test.gd` 72/0 (list content against source formulas, real key presses through the viewport, one modal at a time, persistence in a temporary folder, menu back stack, every panel control inside 1280x720). Full regression 37 suites 2069/0, 12 comparisons 920/0 (`validation/20261012-p6-01-regression-summary.log`); Funplay compile 107 files, 0 errors.
+- Kept for older suites: `_show_codex`, `_show_probability`, `_show_card_catalog` and their modal and node names now open the matching tab.
+- Not verified: nothing was seen on screen; mouse clicks, scrolling by wheel, readability, F11 and window resizing need the user (HV). `tests/phase2_followup_visual.gd` and `tests/step1_verify.gd` are not part of the regression and were not rerun.
+- Next task/model: P6-04 UI/input acceptance, fresh Opus subagent. Then the PROTOTYPE playtest by the user.
+- Queue progress: 20 of 31 done (64.5%); P6-01 counts after P6-04.
+- Git state: committed on `main` right after this entry.

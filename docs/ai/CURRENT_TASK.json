@@ -2,7 +2,7 @@
   "task_id": "P6-01",
   "owner": "Claude Opus",
   "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "implementing",
+  "status": "awaiting_verification",
   "started_at": "2026-10-12",
   "files_in_scope": [
     "scripts/core/run.gd", "scripts/core/app.gd", "scripts/ui/main_menu.gd", "scripts/ui/info_panel.gd (new)", "scripts/ui/panel_view.gd (new)",

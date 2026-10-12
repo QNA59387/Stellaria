@@ -2,8 +2,14 @@ extends Control
 ## Menu shell; each launch creates an independent Run scene.
 
 const Ranking = preload("res://scripts/ui/ranking.gd")
+const State = preload("res://scripts/core/run_state.gd")
+const Info = preload("res://scripts/ui/info_panel.gd")
+const PanelView = preload("res://scripts/ui/panel_view.gd")
 var open_button: Button
 var ranking: Control
+var codex: PanelContainer
+var codex_column: VBoxContainer
+var panel := PanelView.new()
 
 func _ready() -> void:
 	var ui_theme := Theme.new()
@@ -32,6 +38,7 @@ func _ready() -> void:
 	_label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 18, Color("95abc3"))
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
 	_button(column, "랭킹  /  R", open_ranking)
+	_button(column, "도감  /  H · ESC", open_codex)
 	_button(column, "종료", func() -> void: get_tree().quit())
 	_label(column, "1회차 최소 플레이 루프    ·    F11 전체 화면", 16, Color("8092aa"))
 	open_button.grab_focus()
@@ -56,14 +63,69 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
+func _input(event: InputEvent) -> void:
+	# The panel's buttons hold focus: switch its tabs before the focus system moves on.
+	if codex == null or event.is_echo(): return
+	var step := 0
+	if event.is_action_pressed("ui_left"): step = -1
+	elif event.is_action_pressed("switch_report") or event.is_action_pressed("ui_right"): step = 1
+	if step == 0: return
+	_show_codex_tab(panel.next_tab(step))
+	get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if ranking != null: return
-	if event.is_action_pressed("leaderboard") and not event.is_echo():
-		open_ranking()
-		get_viewport().set_input_as_handled()
+	if ranking != null or event.is_echo(): return
+	if codex != null:
+		# Source pause panel opened from the menu: ESC or ENTER returns.
+		if event.is_action_pressed("pause_codex") or event.is_action_pressed("confirm_action"):
+			close_codex()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("leaderboard"): open_ranking()
+	elif event.is_action_pressed("help") or event.is_action_pressed("pause_codex"): open_codex()
+	elif event.is_action_pressed("confirm_action"): start_game()
+	else: return
+	get_viewport().set_input_as_handled()
+
+## Source menu ESC: the pause panel over a fresh ship, for the codices and odds.
+func open_codex() -> void:
+	if codex != null or ranking != null: return
+	var preview := State.new()
+	preview.setup(App.source_catalog)
+	panel = PanelView.new()
+	panel.setup(preview, App.source_catalog, App.discovered, false)
+	panel.tab_selected.connect(_show_codex_tab)
+	panel.resume_requested.connect(close_codex)
+	codex = PanelContainer.new()
+	codex.name = "Codex"
+	codex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.035, 0.065, 0.98)
+	codex.add_theme_stylebox_override("panel", style)
+	add_child(codex)
+	var center := CenterContainer.new()
+	codex.add_child(center)
+	codex_column = VBoxContainer.new()
+	codex_column.custom_minimum_size.x = 840
+	codex_column.add_theme_constant_override("separation", 20)
+	center.add_child(codex_column)
+	_show_codex_tab(Info.METEORS)
+
+func _show_codex_tab(tab: int) -> void:
+	if codex == null: return
+	for child: Node in codex_column.get_children():
+		codex_column.remove_child(child)
+		child.queue_free()
+	panel.fill(codex_column, tab)
+
+func close_codex() -> void:
+	if codex == null: return
+	codex.queue_free()
+	codex = null
+	open_button.grab_focus()
 
 func open_ranking() -> void:
-	if ranking != null: return
+	if ranking != null or codex != null: return
 	ranking = Ranking.new()
 	ranking.name = "Ranking"
 	add_child(ranking)

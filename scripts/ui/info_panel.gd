@@ -1,0 +1,171 @@
+extends RefCounted
+## Plain-text content of the pause panel tabs (source panels.py TABS). Functional lists only:
+## sliders, tooltips, colours and artwork belong to the presentation tasks (P6-08, P6-02).
+
+const Badges = preload("res://scripts/meta/badges.gd")
+const Effects = preload("res://scripts/combat/card_effects.gd")
+const BossFlow = preload("res://scripts/combat/boss_flow.gd")
+
+# Source panels.py TABS without "설정" (sliders, P6-08) and "섹터 정보" (not ported yet).
+const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "콤보", "배지 도감", "뽑기 확률"]
+const PAUSE := 0
+const STATS := 1
+const OWNED := 2
+const CARDS := 3
+const METEORS := 4
+const BUFFS := 5
+const COMBO := 6
+const BADGES := 7
+const ODDS := 8
+const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
+const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
+const BUFF_DETAILS := {
+	"luck": "18초 동안 버프 드롭률 +3%p", "explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해",
+	"repair": "획득 즉시 최대 체력의 25% 수리", "phase": "다음 피해 완전 차단 · 콤보 유지 · 최대 3회",
+	"rapid": "12초 동안 이동 속도 +40%", "triple": "12초 동안 발사 탄환 +2",
+	"pierce": "14초 동안 관통 +3", "overcharge": "10초 동안 공격력 +50%",
+	"absorb": "화면의 모든 경험치 구슬을 즉시 끌어당김"}
+const COMBO_THRESHOLDS := [5, 15, 30, 50, 80, 120, 175, 250, 350, 500, 700, 950, 1250, 1650, 2200, 3000]
+
+static func title(tab: int, in_run: bool) -> String:
+	if tab == PAUSE: return "일시정지" if in_run else "도감"
+	return TABS[tab]
+
+## Source Game.cooldown_remaining: [remaining, period] of a timed passive skill.
+static func cooldown(s: RefCounted, effect: String) -> Array[float]:
+	if effect == "freeze":
+		return [maxf(0, s.freeze_timer), float(maxi(1, 4 - mini(3, int(s.stat("freeze")))))]
+	var period := float(Effects.PERIODS.get(effect, 0.0))
+	if period <= 0: return [0.0, 0.0]
+	return [maxf(0, period - fmod(s.special_timer, period)), period]
+
+static func buff_drop_chance(s: RefCounted) -> float:
+	return minf(0.08, 0.01 + s.stat("buff_drop") + (0.03 if s.active_buffs.has("luck") else 0.0))
+
+## Buffs and timed skills that are running now (source HUD buff_status and cooldowns).
+static func status_lines(s: RefCounted) -> Array[String]:
+	var lines: Array[String] = []
+	if s.phase_charges > 0: lines.append("위상 방어  ×%d" % s.phase_charges)
+	for kind: String in s.active_buffs:
+		lines.append("%s  %.1f초" % [Effects.BUFF_NAMES[kind], float(s.active_buffs[kind])])
+	var seen := {}
+	for card: Dictionary in s.pool:
+		var effect := String(card.effect)
+		if effect in TIMED_EFFECTS and s.owned.has(card.id) and not seen.has(effect):
+			seen[effect] = true
+			var timer := cooldown(s, effect)
+			lines.append("%s  다음 발동까지 %.1f초 / %.0f초" % [card.name, timer[0], timer[1]])
+	return lines
+
+static func stat_lines(s: RefCounted) -> Array[String]:
+	var specials: Array[String] = []
+	for card: Dictionary in s.pool:
+		if s.owned.has(card.id) and String(card.effect) in SPECIAL_EFFECTS: specials.append(String(card.name))
+	var lines: Array[String] = [
+		"공격력  %.1f" % s.attack_damage(),
+		"공격 속도  %.1f/초" % (2 * minf(4, 1 + s.stat("rate"))),
+		"탄환 수  %d" % (1 + int(s.stat("shots"))),
+		"치명타  %.1f%%" % minf(80, 5 + s.stat("crit") * 100),
+		"이동 속도  %.0f" % (210 * minf(2.2, 1 + s.stat("speed"))),
+		"최대 체력  %.0f" % s.max_hp,
+		"초당 수리  %.1f" % s.stat("regen"),
+		"쉴드  %.0f/%.0f" % [s.shield, s.stat("shield")],
+		"쉴드 충전  %.1f/초" % (0.5 + s.stat("shield_regen")),
+		"관통  %d" % int(s.stat("pierce")),
+		"경험치 보너스  %.0f%%" % (s.stat("xp") * 100),
+		"버프 드롭  %.1f%%" % (buff_drop_chance(s) * 100),
+		"경험치 수집  %.0f (+%.0f%%)" % [100 * (1 + s.stat("magnet")), s.stat("magnet") * 100],
+		"상자 감별  +%.0f점" % (s.stat("chest_luck") * 100),
+		"특수 효과  %s" % ("없음" if specials.is_empty() else ", ".join(specials)),
+	]
+	var running := status_lines(s)
+	lines.append("")
+	lines.append("— 진행 중인 버프 · 쿨다운 —")
+	if running.is_empty(): lines.append("없음")
+	else: lines.append_array(running)
+	return lines
+
+static func _sorted_cards(s: RefCounted) -> Array:
+	var cards: Array = s.pool.duplicate()
+	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if int(a.tier) != int(b.tier): return int(a.tier) < int(b.tier)
+		if String(a.name) != String(b.name): return String(a.name) < String(b.name)
+		return String(a.id) < String(b.id))
+	return cards
+
+## Source tabs 2 and 3: owned cards, or the whole catalogue with the owned count.
+static func card_lines(s: RefCounted, rarities: Array, owned_only: bool) -> Array[String]:
+	var lines: Array[String] = []
+	for card: Dictionary in _sorted_cards(s):
+		var count := int(s.owned.get(card.id, 0))
+		if owned_only and count == 0: continue
+		lines.append("[%s] %s  [%d/%d]  %s" % [rarities[int(card.tier)], card.name, count, int(card.cap), card.description])
+	if lines.is_empty(): lines.append("아직 획득한 카드가 없습니다.")
+	return lines
+
+## Source tab 4: meteors in order of first appearance; undiscovered ones are hidden.
+static func meteor_lines(meteors: Array, discovered: Dictionary) -> Array[String]:
+	var order: Array = meteors.duplicate()
+	order.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if float(a.first_spawn_seconds) != float(b.first_spawn_seconds): return float(a.first_spawn_seconds) < float(b.first_spawn_seconds)
+		return int(a.id) < int(b.id))
+	var lines: Array[String] = []
+	for definition: Dictionary in order:
+		var kind := int(definition.id)
+		if not discovered.has(kind):
+			lines.append("???  /  직접 처치하면 해금")
+			continue
+		lines.append("%s  HP %d  속도 %d  점수 %d  첫 등장 %d초" % [definition.name, int(definition.hp), int(definition.speed), int(definition.score), int(definition.first_spawn_seconds)])
+		if kind in BossFlow.KINDS:
+			for line: String in BossFlow.codex_lines(kind): lines.append("    " + line)
+	return lines
+
+static func buff_lines() -> Array[String]:
+	var lines: Array[String] = ["운석 처치 시 기본 1% · 카드로 증가", ""]
+	for kind: String in Effects.BUFF_NAMES:
+		lines.append("%s  —  %s" % [Effects.BUFF_NAMES[kind], BUFF_DETAILS[kind]])
+	return lines
+
+static func combo_lines(s: RefCounted) -> Array[String]:
+	var lines: Array[String] = ["운석을 연속으로 처치하면 점수 배율이 상승합니다. 피해를 받으면 초기화됩니다.", "현재 콤보 %d  ·  배율 %sx" % [s.combo, Badges.number_text(s.combo_multiplier(s.combo))], ""]
+	for need: int in COMBO_THRESHOLDS:
+		lines.append("%s 콤보  →  %sx" % [Badges.with_commas(need), Badges.number_text(s.combo_multiplier(need))])
+	lines.append("")
+	lines.append("위상 버프가 막은 피해는 콤보를 끊지 않습니다.")
+	return lines
+
+## Source tab 8: every badge with the grade reached in this run and its conditions.
+static func badge_lines(s: RefCounted, badges: Array, tier_names: Array) -> Array[String]:
+	var metrics := Badges.run_metrics(s)
+	var earned := Badges.evaluate(badges, metrics)
+	var reached := 0
+	for badge: Dictionary in badges:
+		if int(earned.get(badge.id, 0)) > 0: reached += 1
+	var lines: Array[String] = ["현재 출격에서 달성한 배지 %d / %d" % [reached, badges.size()], ""]
+	for badge: Dictionary in badges:
+		var conditions: Array[String] = []
+		for index in badge.thresholds.size():
+			var need: Variant = badge.thresholds[index]
+			conditions.append("%s %s" % [tier_names[index + 1], ("%s초 이내" % Badges.number_text(need)) if badge.lower_is_better else ("%s 이상" % Badges.with_commas(int(need)))])
+		lines.append("%s  [%s]  현재 %s" % [badge.name, tier_names[int(earned.get(badge.id, 0))], Badges.format_value(badge, metrics.get(badge.metric))])
+		lines.append("    %s" % badge.description)
+		lines.append("    " + " · ".join(conditions))
+	return lines
+
+static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
+	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.8부터 · 10레벨마다 레어 이상 / 행운 ×10", ""]
+	var probabilities: Array[float] = s.tier_probabilities()
+	for i in probabilities.size(): lines.append("%s  %.2f%%" % [rarities[i], probabilities[i] * 100])
+	return lines
+
+static func lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: Dictionary) -> Array[String]:
+	match tab:
+		STATS: return stat_lines(s)
+		OWNED: return card_lines(s, catalog.rarities, true)
+		CARDS: return card_lines(s, catalog.rarities, false)
+		METEORS: return meteor_lines(catalog.meteors, discovered)
+		BUFFS: return buff_lines()
+		COMBO: return combo_lines(s)
+		BADGES: return badge_lines(s, catalog.badges, catalog.badge_tier_names)
+		ODDS: return odds_lines(s, catalog.rarities)
+	return []

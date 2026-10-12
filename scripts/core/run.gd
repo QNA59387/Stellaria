@@ -7,6 +7,8 @@ const ResultFlow = preload("res://scripts/meta/result_flow.gd")
 const Report = preload("res://scripts/meta/report.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
 const ScoreStore = preload("res://scripts/meta/score_store.gd")
+const Info = preload("res://scripts/ui/info_panel.gd")
+const PanelView = preload("res://scripts/ui/panel_view.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -19,6 +21,8 @@ var effects_status: Label
 var overlay: PanelContainer
 var modal_column: VBoxContainer
 var modal_kind := ""
+var panel := PanelView.new()
+var give_up_confirm := false
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
@@ -59,6 +63,12 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
+	# Source main.py: meteors discovered in earlier runs stay unlocked in the codex.
+	for kind: int in App.discovered: state.discovered[kind] = true
+	panel.setup(state, App.source_catalog, state.discovered, true)
+	panel.tab_selected.connect(_show_panel)
+	panel.resume_requested.connect(_resume)
+	panel.give_up_requested.connect(_ask_give_up)
 	var world := World.new()
 	world.name = "World"
 	add_child(world)
@@ -123,12 +133,17 @@ func _physics_process(dt: float) -> void:
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
-	# The report's buttons hold keyboard focus, so TAB and the arrows would move that focus
-	# (and a following ENTER would press another button) instead of switching the report tab.
-	if modal_kind != "result" or result.page != "stats" or event.is_echo(): return
-	if event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-		_result_switch_tab()
-		get_viewport().set_input_as_handled()
+	# The report's and the panel's buttons hold keyboard focus, so TAB and the arrows would move
+	# that focus (and a following ENTER would press another button) instead of switching the tab.
+	if event.is_echo(): return
+	var step := 0
+	if event.is_action_pressed("ui_left"): step = -1
+	elif event.is_action_pressed("switch_report") or event.is_action_pressed("ui_right"): step = 1
+	if step == 0: return
+	if modal_kind == "result" and result.page == "stats": _result_switch_tab()
+	elif not state.over and state.paused and not give_up_confirm and PanelView.is_panel(modal_kind): _show_panel(panel.next_tab(step))
+	else: return
+	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state.dying: return # Input is locked until the result screen.
@@ -138,6 +153,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("confirm_action"): _result_action()
 		elif result.page == "stats" and (event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")): _result_switch_tab()
 		else: return
+		get_viewport().set_input_as_handled()
+		return
+	if give_up_confirm:
+		if event.is_echo(): return
+		if event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action"): _confirm_give_up()
+		elif event.is_action_pressed("pause_codex"): _show_panel(Info.PAUSE)
+		else: return
+		get_viewport().set_input_as_handled()
+		return
+	if state.paused and PanelView.is_panel(modal_kind) and not event.is_echo() and (event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")):
+		# Source pause keys: Q asks to give up, ENTER closes like ESC.
+		if event.is_action_pressed("give_up"): _ask_give_up()
+		else: _resume()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over and state.cards.is_empty():
@@ -503,95 +531,52 @@ func _confirm_chest_card() -> void:
 		modal_kind = ""
 
 func _show_pause() -> void:
-	if state.over or state.dying or not state.cards.is_empty() or state.paused: return
-	state.paused = true
-	_clear_modal("pause")
-	_label("일시정지", 36)
-	_button(modal_column, "계속하기 / ESC", _resume).grab_focus()
-	_button(modal_column, "출격 종료 · 결과 보기", state.finish)
+	_show_panel(Info.PAUSE)
 
 func _show_probability() -> void:
-	if state.over or state.dying or state.paused: return
-	state.paused = true
-	_clear_modal("probability")
-	_label("카드 등장 확률", 36)
-	_label("3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [state.level, state.luck_multiplier()], 18)
-	_label("신성은 Lv.8부터 · 10레벨마다 레어 이상 / 행운 ×10", 17)
-	var names := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성"]
-	var probabilities: Array[float] = state.tier_probabilities()
-	for i in names.size(): _label("%-4s  %6.2f%%" % [names[i], probabilities[i] * 100], 21)
-	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
+	_show_panel(Info.ODDS)
 
 func _show_codex() -> void:
-	if state.over or state.dying or state.paused: return
-	state.paused = true
-	_clear_modal("codex")
-	_label("운석 도감  /  직접 처치 시 발견", 34)
-	var entries: Array[String] = []
-	for definition: Dictionary in App.source_catalog.meteors:
-		if int(definition.id) in State.IMPLEMENTED_KINDS or int(definition.id) in State.BossFlow.KINDS:
-			var kind := int(definition.id)
-			if state.discovered.has(kind):
-				entries.append("%s  HP %d  속도 %d  점수 %d" % [String(definition.name), int(definition.hp), int(definition.speed), int(definition.score)])
-				if kind in State.BossFlow.KINDS:
-					for line: String in State.BossFlow.codex_lines(kind): entries.append("    " + line)
-			else:
-				entries.append("???  /  직접 처치하면 해금")
-	var scroll := ScrollContainer.new()
-	scroll.name = "MeteorCodexScroll"
-	scroll.custom_minimum_size = Vector2(840,270)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	modal_column.add_child(scroll)
-	var listing := Label.new()
-	listing.text = "\n".join(entries)
-	listing.add_theme_font_size_override("font_size",18)
-	listing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(listing)
-	_label("카드 도감  /  보유·전체", 30)
-	var owned_normal := 0
-	for card: Dictionary in state.pool:
-		if state.owned.has(card.id): owned_normal += 1
-	_label("%d / %d" % [owned_normal, state.pool.size()], 24)
-	_button(modal_column, "카드 전체 목록 · 효과와 보유 수 보기", _show_card_catalog)
-	_button(modal_column, "돌아가기 / ESC", _resume).grab_focus()
+	_show_panel(Info.METEORS)
 
 func _show_card_catalog(owned_only: bool = false) -> void:
-	_clear_modal("card_catalog")
-	_label("카드 도감  /  " + ("보유 카드" if owned_only else "전체 카드"), 32)
-	_button(modal_column, "전체 보기" if owned_only else "보유 카드만 보기", _show_card_catalog.bind(not owned_only))
-	var scroll := ScrollContainer.new()
-	scroll.name = "CardCatalogScroll"
-	scroll.custom_minimum_size = Vector2(840, 340)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	modal_column.add_child(scroll)
-	var entries := VBoxContainer.new()
-	entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	entries.add_theme_constant_override("separation", 14)
-	scroll.add_child(entries)
-	for card: Dictionary in state.pool:
-		var count := int(state.owned.get(card.id, 0))
-		if owned_only and count == 0: continue
-		var label := Label.new()
-		label.text = "[%s] %s  [%d/%d]\n%s" % [TIER_NAMES[int(card.tier)], card.name, count, int(card.cap), String(card.description).replace("+", "+ ")]
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.add_theme_font_size_override("font_size", 18)
-		entries.add_child(label)
-	if entries.get_child_count() == 0:
-		var empty := Label.new()
-		empty.text = "아직 획득한 카드가 없습니다."
-		entries.add_child(empty)
-	_button(modal_column, "도감 요약으로", func() -> void:
-		state.paused = false
-		_show_codex())
-	_button(modal_column, "전투로 / ESC", _resume).grab_focus()
+	_show_panel(Info.OWNED if owned_only else Info.CARDS)
+
+## Source open_settings: the pause panel with its tabs. Refused while another modal
+## (cards, chest, result) owns the screen, so that exactly one modal receives input.
+func _show_panel(tab: int) -> void:
+	if state.over or state.dying or not state.cards.is_empty(): return
+	if state.paused and not PanelView.is_panel(modal_kind) and modal_kind != "give_up": return
+	state.paused = true
+	give_up_confirm = false
+	App.remember_discovered(state.discovered)
+	_clear_modal(PanelView.kind(tab))
+	panel.fill(modal_column, tab)
+
+## Source give_up_confirm: Q on the pause panel asks first; Q or ENTER confirms, ESC cancels.
+func _ask_give_up() -> void:
+	if state.over or state.dying or not state.paused or not PanelView.is_panel(modal_kind): return
+	give_up_confirm = true
+	_clear_modal("give_up")
+	_label("출격을 포기할까요?", 34)
+	_label("지금까지의 기록으로 결과 화면으로 이동합니다.", 20)
+	_button(modal_column, "포기하고 결과 보기 / Q · ENTER", _confirm_give_up).grab_focus()
+	_button(modal_column, "취소 / ESC", _show_panel.bind(Info.PAUSE))
+
+func _confirm_give_up() -> void:
+	if not give_up_confirm: return
+	give_up_confirm = false
+	state.finish()
 
 func _resume() -> void:
 	state.paused = false
+	give_up_confirm = false
 	overlay.hide()
 	modal_kind = ""
 
 func _show_result() -> void:
+	give_up_confirm = false
+	App.remember_discovered(state.discovered)
 	if not result_prepared:
 		result_prepared = true
 		result.prepare(state, App.source_catalog.badges)
