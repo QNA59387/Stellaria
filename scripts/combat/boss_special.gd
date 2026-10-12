@@ -36,7 +36,7 @@ static func core(s: RefCounted, e: Dictionary) -> Dictionary:
 
 static func hit_core(s: RefCounted, target: Dictionary, amount: float) -> void:
 	if not s.boss_cores.has(target) or amount <= 0: return
-	s.total_damage += minf(target.hp,amount)
+	s.total_damage += amount # Source core hit: full shot damage, overkill included.
 	target.hp -= amount
 	if target.hp > 0: return
 	s.boss_cores.erase(target)

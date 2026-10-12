@@ -1,0 +1,73 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: level-up choice closes the modal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:376)
+ERROR: ordinary chest modal opens with a level-up queued
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:382)
+ERROR: confirm draws the queued level-up
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:387)
+ERROR: queued level-up choice closes the modal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:390)
+ERROR: two-card special modal starts a fresh reveal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:397)
+ERROR: number keys respect the two-card lock of 0.35 + 0.22 + 1.0 s
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:407)
+ERROR: key 3 does nothing when only two cards are offered
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:409)
+ERROR: number key picks the special card after the reveal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:411)
+ERROR: capped card is replaced by the only card left (source replacements[0] fallback)
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:412)
+ERROR: replacing a capped card restarts the reveal lock
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:413)
+ERROR: input is refused again while the replacement is revealed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:415)
+ERROR: a pick that changes no card keeps the reveal age
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:417)
+ERROR: duplicate slot is pickable and the third pick closes the modal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:419)
+ERROR: number keys do nothing once the draw is closed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:421)
+BOSS_REWARDS checks=115 failures=14

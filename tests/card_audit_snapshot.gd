@@ -433,5 +433,38 @@ func snapshot() -> void:
 	var surplus := quiet(); surplus.level = 3; surplus.next_xp = 100; surplus.xp = 350.0
 	surplus._check_level()
 	result.one_level_per_draw = [surplus.level,surplus.xp,surplus.cards.size()]
+	# I. P2-03 findings F2, F5, F6, F7
+	for shields: int in [1,2,3]:
+		var s := quiet(); s.stats.execute = 1
+		var t := enemy(s,-240,60); t.hp = 100.0; t.max_hp = 1000.0
+		var guards: Array = []
+		for i in shields: guards.append({"life":4.0,"active":true})
+		t.ally_shields = guards
+		s.fire_bullet(t.pos,Vector2.RIGHT,10.0); tick(s,0)
+		result["execute_through_%d_shields" % shields] = [t.hp,t.ally_shields.size(),s.total_damage]
+	for count: int in [19,20]:
+		var s := quiet(100.0); s.spawning = true; s.spawn_timer = INF; s.final_boss_spawned = false
+		for i in count: enemy(s,-500+40*i,250)
+		s.treasure_next = 50.0
+		tick(s,0)
+		var treasures := 0
+		for e: Dictionary in s.enemies:
+			if int(e.kind) == 24: treasures += 1
+		result["treasure_with_%d_enemies" % count] = [treasures,s.treasure_next-s.elapsed >= 35 and s.treasure_next-s.elapsed <= 50]
+	var hunter := quiet(); hunter.stats.homing = 1; hunter.stats.drone = 1
+	var on_screen := enemy(hunter,460,0)
+	var off_screen := enemy(hunter,660,0)
+	tick(hunter,0,Vector2.ZERO,false,Vector2(1270,PLAYER.y))
+	var shot: Dictionary = hunter.bullets[0]
+	result.drone_homing_target_is_player_target = [int(shot.target_id) == int(on_screen.id),int(shot.target_id) == int(off_screen.id),shot.velocity.x > 0]
+	var plain := quiet(); plain.stats.drone = 1
+	enemy(plain,460,0)
+	tick(plain,0,Vector2.ZERO,false,Vector2(1270,PLAYER.y))
+	result.drone_without_homing_has_no_target = [int(plain.bullets[0].target_id)]
+	for row: Array in [["left_out",-45,340],["left_in",-35,340],["right_out",1325,340],["right_in",1315,340],
+			["top_out",640,775],["top_in",640,765],["bottom_out",640,-45],["bottom_in",640,-35]]:
+		var s := quiet()
+		s.fire_bullet(Vector2(row[1],720-float(row[2])),Vector2.RIGHT,10.0); tick(s,0)
+		result["shot_bounds_"+String(row[0])] = [s.bullets.size()]
 	print("CARD_AUDIT_SNAPSHOT:"+JSON.stringify(result))
 	quit()

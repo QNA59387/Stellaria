@@ -37,6 +37,20 @@ Severity: medium = changes a number the player or a later system (statistics, ba
 | F6 | low | Homing target of drone shots: source gives a drone shot the player's current aim target (`self.target`, nearest to the pointer among on-screen enemies); Godot gives it the drone's own target (nearest to the pointer among all enemies). They differ only when the nearest enemy is off screen. | `engine.py` 669, 1149-1156 | `card_effects.gd` `skills` (158) | by reading |
 | F7 | low | Player shots live in a larger area: source removes them outside x -40..1320 and 50 px above / 40 px below the screen; Godot keeps them to 100 px beyond every edge, so they can hit enemies up to 60 px further off screen. | `engine.py` 1283 | `run_state.gd` `tick` (bullet removal) | by reading |
 
+### Resolution (P2-03, 2026-10-12)
+
+All seven findings were fixed by P2-03; acceptance is P2-04. Counts in section 1 describe the audit run before the fixes; after them the harness has 355 keys (15 added for F2, F5, F6, F7), is strict, and passes with only N1-N3 differing.
+
+| ID | Fix | Regression evidence |
+|---|---|---|
+| F1 | `card_effects.gd` `damage` counts the full hit; burn ticks and executes are not counted; `boss_special.gd` `hit_core` counts the full shot | harness `impact_overkill_total_damage`, `impact_incendiary_dot_1s`, `impact_execute_*`, `kill_*`; `card_logic_fixes_test.gd` |
+| F2 | execute sets `hp = 0` directly | harness `execute_through_*_shields`; `card_logic_fixes_test.gd`. Note: in play the source grants at most one ally shield, so two shields are reachable only by test fixtures |
+| F3 | `advance_frame` passes at most 0.25 s per frame to the chest reveal | harness `chest_reveal_long_frame`; `card_logic_fixes_test.gd` |
+| F4 | `run.gd` level-up pick lock (0.3 + 0.55·(n−1) + 1.35 s), luck-roulette cards face down until clicked and pickable 1.35 s after the last reveal, lock restarted by a reroll or a new draw; plain text only | `card_logic_fixes_test.gd` (run scene, including the real physics loop) |
+| F5 | treasure schedule advances even when the enemy list is full; untouched during a boss fight | harness `treasure_with_*_enemies`; `card_logic_fixes_test.gd` |
+| F6 | drone rounds take the player's aim target as homing target | harness `drone_homing_target_is_player_target`, `drone_without_homing_has_no_target`; `card_logic_fixes_test.gd`; `boss_special_test.gd` assertion updated |
+| F7 | player shots removed outside x −40..1320, y −50..760 (Godot coordinates) | harness `shot_bounds_*`; `card_logic_fixes_test.gd` |
+
 ## 3. Differences recorded without a proposed fix
 
 | ID | Difference | Why no fix is proposed |

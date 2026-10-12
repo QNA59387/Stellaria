@@ -51,8 +51,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P2-02 audit is done (report: `docs/ai/P2-02_CARD_AUDIT.md`, seven logic findings F1-F7). P2-03 (fix the confirmed findings, OPUS) is next, then P2-04 (fresh-Opus subagent acceptance).
-Order before the PROTOTYPE milestone: P2-03 → P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P2-03 (fixes for audit findings F1-F7) is implemented and awaits P2-04 (fresh-Opus subagent acceptance, started by the implementing session).
+Order before the PROTOTYPE milestone: P2-04 → P5-01 → P3-01 → P3-02 → P3-03 (Astra gate #1) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
 The queue has 31 tasks since plan 1.1 (P6-08 added).
@@ -111,7 +111,7 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P2-03 — Fix confirmed core/progression gaps
 
 - Model: OPUS; fresh OPUS reviews in P2-04 with SOL-M regression support
-- Status: todo
+- Status: awaiting_verification since 2026-10-12; implementer evidence: 31 suites 1645/0, 8 differentials 561/0, compile 90/0
 - Depends on: P2-02
 - Scope and acceptance: MASTER_PLAN.md task P2-03.
 

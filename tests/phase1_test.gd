@@ -126,6 +126,7 @@ func run_checks() -> void:
 	run.state.xp = 90
 	run.state._check_level()
 	check(run.overlay.visible and run.modal_kind == "cards", "level-up signal opens card UI")
+	run.card_age = 10.0 # past the level-up reveal lock (P2-03 F4)
 	run._select_card(0)
 	check(not run.overlay.visible, "card UI closes after selection")
 	run._show_pause()

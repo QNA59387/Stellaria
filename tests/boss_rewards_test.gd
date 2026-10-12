@@ -372,6 +372,7 @@ func verify() -> void:
 	run._card_gui_input(click,0)
 	check(String(run.state.cards[0].id) == first_id,"right-click without a charge does nothing")
 	# --- P4-02 review additions (run scene).
+	run.card_age = 10.0 # past the level-up reveal lock (P2-03 F4)
 	run._select_card(0)
 	check(run.state.cards.is_empty() and not run.overlay.visible,"level-up choice closes the modal")
 	# A level-up queued behind an ordinary chest must stay on screen after the confirm.
@@ -386,6 +387,7 @@ func verify() -> void:
 	run._confirm_chest_card()
 	check(run.state.level == level_then+1 and run.state.cards.size() == 3 and not run.state.chest_choices,"confirm draws the queued level-up")
 	check(run.overlay.visible and run.modal_kind == "cards","queued level-up modal stays visible after the chest confirm")
+	run.card_age = 10.0 # past the level-up reveal lock (P2-03 F4)
 	run._select_card(0)
 	check(run.state.cards.is_empty() and not run.overlay.visible,"queued level-up choice closes the modal")
 	# Two-card special draw driven by the 1/2/3 keys; the lock restarts only when the cards change.

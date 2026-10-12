@@ -63,7 +63,9 @@ func verify() -> void:
 	check(s.bullets[0].velocity.y < 0,"player homing locates negative core ID")
 	s.bullets.clear(); s.stats.drone = 1; s.drone_timer = 0
 	Effects.skills(s,0,e,e.pos)
-	check(s.bullets.size() == 1 and s.bullets[0].target_id == c.id and s.bullets[0].drone,"drone prioritizes core")
+	var drone_shot: Dictionary = s.bullets[0]
+	check(s.bullets.size() == 1 and drone_shot.drone and absf(angle_difference(drone_shot.velocity.angle(),drone_shot.pos.angle_to_point(c.pos))) < 0.0001,"drone prioritizes core")
+	check(drone_shot.target_id == e.id,"a homing drone round follows the player's aim target (source shot)")
 	s.paused = true; s.tick(20,Vector2.ZERO,s.player,false)
 	check(c.life == 8,"pause freezes core expiry")
 	s.paused = false; s.cards.append({"id":"fixture"})

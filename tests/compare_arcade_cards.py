@@ -2,9 +2,11 @@
 
 Run with python -I -B tests/compare_arcade_cards.py [--report].
 Godot is launched only through Run-QuietTest.ps1. Every key compares one
-RNG-independent behavior; failures are audit findings for P2-03, so the exit
-code is 0 unless the comparison itself could not run. `--report` prints every
-key with PASS/FAIL (used to build docs/ai/P2-02_CARD_AUDIT.md).
+RNG-independent behavior. Since P2-03 the comparison is strict: the exit code
+is 1 for any difference except the keys in KNOWN_NOTES, which are the recorded
+no-fix differences N1-N3 of docs/ai/P2-02_CARD_AUDIT.md and must keep
+differing (a note that starts matching is reported too). `--report` prints
+every key with PASS/FAIL/NOTE.
 
 Coordinates: Arcade is y-up. A point (x, 340 + dy) here is (x, 380 - dy) in
 Godot; the player sits at (640, 340) / (640, 380). Velocities report vy with
@@ -22,6 +24,11 @@ from engine import Game, Bullet, combo_multiplier, BUFF_DATA
 from upgrades import UPGRADES, BY_ID, tier_probabilities
 
 NORMAL = [u for u in UPGRADES if u.tier < 7]
+KNOWN_NOTES = {
+    "impact_incendiary_dot_expires": "N1: Godot clamps the last burn tick to the remaining burn time",
+    "impact_shrapnel_4": "N3: fragment angles are mirrored in y-down space; rank 4 is unreachable (cap 3)",
+    "buff_pickup_at_60": "N2: a pickup is collected one tick earlier (distance checked after the pull)",
+}
 PX, PY = 640.0, 340.0
 
 def quiet(elapsed=0.0):
@@ -369,6 +376,36 @@ g = quiet(); g.level = 3; g.next_xp = 100; g.xp = 350.0
 g.tick(0, 0, 0, False)
 expected["one_level_per_draw"] = [g.level, g.xp, len(g.cards)]
 
+# ---------------------------------------------------------------- I. P2-03 findings F2, F5, F6, F7
+for shields in (1, 2, 3):
+    g = quiet(); g.player.stats["execute"] = 1
+    t = enemy(g, -240, 60); t.hp, t.max_hp = 100.0, 1000.0
+    t.ally_shields = [[4.0, 1.0, 1.0] for _ in range(shields)]  # source entry shape; play only ever grants one
+    g.shot(t.x, t.y, 0.0, 10.0); g.tick(0, 0, 0, False)
+    expected[f"execute_through_{shields}_shields"] = [t.hp, len(t.ally_shields), g.total_damage]
+for count in (19, 20):
+    g = quiet(100.0); g.final_spawned = False  # treasures stop once the final boss has appeared
+    for i in range(count): enemy(g, -500 + 40 * i, 250)
+    g.treasure_next = 50.0
+    g.tick(0, 0, 0, False)
+    expected[f"treasure_with_{count}_enemies"] = [sum(e.kind == 24 for e in g.enemies), 35 <= g.treasure_next - g.elapsed <= 50]
+g = quiet(); s = g.player.stats; s["homing"] = 1; s["drone"] = 1
+on_screen = enemy(g, 460, 0)      # x = 1100: the player's aim target
+off_screen = enemy(g, 660, 0)     # x = 1300: nearest to the pointer but outside the screen
+g.mouse = (1270.0, PY)
+g.tick(0, 0, 0, False)
+shot = g.bullets[0]
+expected["drone_homing_target_is_player_target"] = [shot.target_uid == on_screen.uid, shot.target_uid == off_screen.uid, shot.vx > 0]
+g = quiet(); g.player.stats["drone"] = 1
+enemy(g, 460, 0); g.mouse = (1270.0, PY)
+g.tick(0, 0, 0, False)
+expected["drone_without_homing_has_no_target"] = [g.bullets[0].target_uid]
+for name, x, y in (("left_out", -45, 340), ("left_in", -35, 340), ("right_out", 1325, 340), ("right_in", 1315, 340),
+                   ("top_out", 640, 775), ("top_in", 640, 765), ("bottom_out", 640, -45), ("bottom_in", 640, -35)):
+    g = quiet()
+    g.shot(x, y, 0.0, 10.0); g.tick(0, 0, 0, False)
+    expected[f"shot_bounds_{name}"] = [len(g.bullets)]
+
 # ---------------------------------------------------------------- compare
 report = "--report" in sys.argv
 proc = subprocess.run(
@@ -396,13 +433,19 @@ def close(left, right):
         return isinstance(right, (int, float)) and (math.isinf(right) or abs(right) > 1e300)
     return math.isclose(left, right, rel_tol=1e-5, abs_tol=2e-3)
 
-failed = [name for name, value in expected.items() if name not in actual or not close(value, actual[name])]
+differing = [name for name, value in expected.items() if name not in actual or not close(value, actual[name])]
+failed = [name for name in differing if name not in KNOWN_NOTES]
+stale_notes = [name for name in KNOWN_NOTES if name not in differing]
 extra = sorted(set(actual) - set(expected))
 for name in expected:
     if name in failed:
         print(f"FAIL {name}\n  Arcade={expected[name]}\n  Godot ={actual.get(name)}")
+    elif name in KNOWN_NOTES and name in differing:
+        if report: print(f"NOTE {name}: {KNOWN_NOTES[name]}")
     elif report:
         print(f"PASS {name}")
-if extra: print("UNMATCHED GODOT KEYS", extra)
-print(f"ARCADE_CARD_AUDIT checks={len(expected)} failures={len(failed)}")
-sys.exit(0)
+for name in stale_notes: print(f"FAIL {name}: recorded note no longer differs; update KNOWN_NOTES and the audit report")
+if extra: print("FAIL unmatched Godot keys", extra)
+problems = len(failed) + len(stale_notes) + (1 if extra else 0)
+print(f"ARCADE_CARD_AUDIT checks={len(expected)} failures={problems} notes={len(KNOWN_NOTES)}")
+sys.exit(1 if problems else 0)

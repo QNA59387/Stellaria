@@ -7,8 +7,8 @@ Plan 1.1 (2026-10-12, user decision): **functional-first**. Until the PROTOTYPE 
 TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
 Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
 
-- Last updated: 2026-10-12 18:10 KST
-- Updated by: Claude Opus 5.5 via Claude Code (P2-02 card/buff/progression audit; no gameplay changes)
+- Last updated: 2026-10-12 18:55 KST
+- Updated by: Claude Opus 5.5 via Claude Code (P2-03 audit fixes implemented; P2-04 review pending)
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
 - Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference), 192 files. Provenance verified by SHA-256 on 2026-10-12 (P1-01): all 192 files match `reference/source_manifest.json`, the manifest origin folder `Downloads\Stellaria_v30.0`, and `Downloads\Stellaria_v30.0 (2).zip`. See §4 item 7 for copies that do **not** match. Evidence: `validation/20261012-p1-01-source-identity.log`.
@@ -20,66 +20,69 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 88 GDScript files, 0 errors** | Funplay `get_script_errors` from the P4-04 review, 2026-10-12, after the fix. |
-| Automated tests (latest code) | **PASS — 1590 checks / 0 failures across all 30 `tests/*_test.gd` suites** | Full regression by the P4-04 reviewer 2026-10-12, `validation/20261012-p4-04-regression-summary.log`. See §2. |
+| Compile status | **PASS — 90 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-12 18:50. |
+| Automated tests (latest code) | **PASS — 1645 checks / 0 failures across all 31 `tests/*_test.gd` suites** | Full regression 2026-10-12 about 18:50, `validation/20261012-p2-03-regression-summary.log`. See §2. |
 | Automated tests (stale) | None. | — |
-| Python differential (`compare_arcade_*.py`) | **PASS — 206 checks / 0 failures across 7 scripts** (`compare_arcade_death.py` now 17) | `validation/20261012-p4-04-compare-*.log`. See §2. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 561 checks / 0 failures across 8 scripts** (new: `compare_arcade_cards.py`, 355, strict with 3 recorded notes) | `validation/20261012-p2-03-compare-*.log`. See §2. |
 | Runtime (visual) | Not verified. Nothing added on 2026-10-12 (special chest modal, reroll, boss codex, bar markers, death overlay) has been seen on screen, and no music has been heard. | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
 
-Current totals are 1590 suite checks plus 206 Python differential checks (§2). Do not add the two into one number; older figures are superseded.
+Current totals are 1645 suite checks plus 561 Python differential checks (§2). Do not add the two into one number; older figures are superseded.
 
-## 2. Latest automated results (full regression by the P4-04 review, 2026-10-12, Claude Code subagent)
+## 2. Latest automated results (full regression after P2-03, 2026-10-12 about 18:50 KST, Claude Code)
 
-All 30 `tests/*_test.gd` suites were run through `tests/Run-QuietTest.ps1` on commit `1f2f795` plus the uncommitted P4-04 diff (`run.gd` marker fix, added tests). **1590 checks / 0 failures / 0 `SCRIPT ERROR`** (`foundation_test.gd` prints no count). Summary with the per-suite `quiet-*.log` names: `validation/20261012-p4-04-regression-summary.log`; the log names in the table below are from the earlier P2-01 run and are superseded by that file. The same file holds the reviewer's baseline on the unmodified commit: 1578/0 and 201/0, equal to the implementer figures. Changed counts: `boss_codex_music_test.gd` 62 (was 60), `death_sequence_test.gd` 58 (was 48), `compare_arcade_death.py` 17 (was 12); every other suite is unchanged.
+All 31 `tests/*_test.gd` suites were run through `tests/Run-QuietTest.ps1` on the P2-03 working tree (committed right after this run). **1645 checks / 0 failures / 0 `SCRIPT ERROR`** (`foundation_test.gd` prints no count). Summary: `validation/20261012-p2-03-regression-summary.log`. P2-03 results are implementer evidence; the task-level acceptance is P2-04.
 
 | Suite | Checks | Result | Log (`validation/`) |
 |---|---|---|---|
-| `advanced_special_batch_test.gd` | 42 | PASS | `quiet-advanced_special_batch_test-ca00e25f583b4225acb9bd335c2da535.log` |
-| `boss_attack_patterns_test.gd` | 61 | PASS | `quiet-boss_attack_patterns_test-339b4420cbf44ab2b2d2687737060811.log` |
-| `boss_codex_music_test.gd` | 62 | PASS | `quiet-boss_codex_music_test-3169f46bd15e4d79aa1d771913754095.log` |
-| `boss_foundation_test.gd` | 63 | PASS | `quiet-boss_foundation_test-415b929e3ecc4bb89fc7ae0e568a2ce4.log` |
-| `boss_integration_test.gd` | 98 | PASS | `quiet-boss_integration_test-b49cd29203c54df180321b32a07bb4a8.log` |
-| `boss_rewards_test.gd` | 115 | PASS | `quiet-boss_rewards_test-96263d2f96b6449f813f21608c686343.log` |
-| `boss_special_test.gd` | 98 | PASS | `quiet-boss_special_test-1cc8ca93943841f4a7e739d0bb3a7f85.log` |
-| `card_effects_test.gd` | 88 | PASS | `quiet-card_effects_test-3962790400b840e39338594413b50990.log` |
-| `combat_parity_test.gd` | 201 | PASS | `quiet-combat_parity_test-cf534bfd6efd49b2bb1d59e354bac116.log` |
-| `comet_enemy_test.gd` | 21 | PASS | `quiet-comet_enemy_test-0d42797d2d80498f83dd7580fa431e06.log` |
-| `death_sequence_test.gd` | 58 | PASS | `quiet-death_sequence_test-a6621091d01742ffb4641a344924f453.log` |
-| `echo_enemy_test.gd` | 21 | PASS | `quiet-echo_enemy_test-aa1263c73af74e19ac6516ebc94154a3.log` |
-| `enemy_combat_test.gd` | 76 | PASS | `quiet-enemy_combat_test-8a65bc9776e74f8bbaa5c93d33e1a78f.log` |
-| `explosive_enemy_test.gd` | 23 | PASS | `quiet-explosive_enemy_test-c63f72839c164b42ad4a814611d2ce01.log` |
-| `foundation_test.gd` | n/a (0 failures) | PASS | `quiet-foundation_test-63c67a6e9eb941b98c45caf9b5e2bcf7.log` |
-| `hatching_enemy_test.gd` | 22 | PASS | `quiet-hatching_enemy_test-fcceef92106f4ff39b227a48bd8f67e6.log` |
-| `isolated_script_diagnostics_test.gd` | 5 | PASS | `quiet-isolated_script_diagnostics_test-47393db7d9324a1cbc3b4921460749f6.log` |
-| `phase1_test.gd` | 156 | PASS | `quiet-phase1_test-6cc1ceb49ea147b3ba2f8274969df971.log` |
-| `phase2_end_to_end_test.gd` (300 s bot: 682 kills, Lv.27, 6 chests) | 10 | PASS | `quiet-phase2_end_to_end_test-ebba7f172a1847c098685b84cc2af84b.log` |
-| `phase2_followup_test.gd` | 52 | PASS | `quiet-phase2_followup_test-65fa7e5e65dd4a199d13913100bde352.log` |
-| `phase2_test.gd` | 27 | PASS | `quiet-phase2_test-f336bca793384e158b2d76103e9ef243.log` |
-| `progression_scaffold_test.gd` | 10 | PASS | `quiet-progression_scaffold_test-87b28f74bdcd440498912048527769d7.log` |
-| `pulse_core_enemy_test.gd` | 26 | PASS | `quiet-pulse_core_enemy_test-2d1799d879d34b97a6ac950d2a139cd8.log` |
-| `ranged_support_batch_test.gd` | 55 | PASS | `quiet-ranged_support_batch_test-49efc4bae20d4e4da3c037509a34aaae.log` |
-| `shockwave_enemy_test.gd` | 30 | PASS | `quiet-shockwave_enemy_test-a2eac4a84ecc4dff8842137f44d55253.log` |
-| `special_enemies_test.gd` | 28 | PASS | `quiet-special_enemies_test-ae271e6dd5fa4b65960b07700190652e.log` |
-| `special_integration_test.gd` | 70 | PASS | `quiet-special_integration_test-7949509b755f491da523739be4ebb460.log` |
-| `special_mixed_soak_test.gd` | 18 | PASS | `quiet-special_mixed_soak_test-18b373ee3be3422e9d68a7df0e060ea1.log` |
-| `temporal_enemy_test.gd` | 27 | PASS | `quiet-temporal_enemy_test-3c07de37b0f1479cbc89cd2b3fc65c47.log` |
-| `void_mine_enemy_test.gd` | 27 | PASS | `quiet-void_mine_enemy_test-4ced98aea4bd4e30a18e0eb2302ff55a.log` |
+| `advanced_special_batch_test.gd` | 42 | PASS | `quiet-advanced_special_batch_test-f8b37cfbc6094e5891845b392595d440.log` |
+| `boss_attack_patterns_test.gd` | 61 | PASS | `quiet-boss_attack_patterns_test-902626e32db94c1ba9ae92c49b13106b.log` |
+| `boss_codex_music_test.gd` | 62 | PASS | `quiet-boss_codex_music_test-eaf196089fd9401a9daa033990641aba.log` |
+| `boss_foundation_test.gd` | 63 | PASS | `quiet-boss_foundation_test-104c47a2b87c4ca5b803a98c25a554f6.log` |
+| `boss_integration_test.gd` | 98 | PASS | `quiet-boss_integration_test-d5c0d46bac01480791e3a6efd5a92bbf.log` |
+| `boss_rewards_test.gd` | 115 | PASS | `quiet-boss_rewards_test-2b27e59b319c45d2b9eb1c84675f1c40.log` |
+| `boss_special_test.gd` | 99 | PASS | `quiet-boss_special_test-1a6c1f72f85b45858f1fcbb607aead3b.log` |
+| `card_effects_test.gd` | 88 | PASS | `quiet-card_effects_test-63dac1c727ad4204a9ab95b248778f1d.log` |
+| `card_logic_fixes_test.gd` | 54 | PASS | `quiet-card_logic_fixes_test-df5799b1aac441399259f7c9c1cb987b.log` |
+| `combat_parity_test.gd` | 201 | PASS | `quiet-combat_parity_test-58d4e4b53d9e488f9d7aa005163f30b2.log` |
+| `comet_enemy_test.gd` | 21 | PASS | `quiet-comet_enemy_test-c38bfcd983fc432b90b1c31919b137ae.log` |
+| `death_sequence_test.gd` | 58 | PASS | `quiet-death_sequence_test-55a75db499c44464999151f54de6d91e.log` |
+| `echo_enemy_test.gd` | 21 | PASS | `quiet-echo_enemy_test-09140190fe1d44019b49d9c9492490bd.log` |
+| `enemy_combat_test.gd` | 76 | PASS | `quiet-enemy_combat_test-7f1bb4c1ee674c1daa723ffd3a939c3a.log` |
+| `explosive_enemy_test.gd` | 23 | PASS | `quiet-explosive_enemy_test-ad20abffdc2846458389d52baf24b3e9.log` |
+| `foundation_test.gd` | n/a (0 failures) | PASS | `quiet-foundation_test-1b3c61770ea04d4ba0b4b94861ca2b98.log` |
+| `hatching_enemy_test.gd` | 22 | PASS | `quiet-hatching_enemy_test-77fcabdcc56949589f7ef19918f58626.log` |
+| `isolated_script_diagnostics_test.gd` | 5 | PASS | `quiet-isolated_script_diagnostics_test-db7378ff590d4194adade89416f790fe.log` |
+| `phase1_test.gd` | 156 | PASS | `quiet-phase1_test-f4c18613c0534dc58a9d542ece6c9aa5.log` |
+| `phase2_end_to_end_test.gd` (300 s bot: 576 kills, Lv.24, 6 chests) | 10 | PASS | `quiet-phase2_end_to_end_test-3576e55641ae4e76bfc4c13e8a7298d2.log` |
+| `phase2_followup_test.gd` | 52 | PASS | `quiet-phase2_followup_test-a3ff5fa85d36422da4f654e076643707.log` |
+| `phase2_test.gd` | 27 | PASS | `quiet-phase2_test-9e170d29e26c4bea8ccafc3583c7e4d1.log` |
+| `progression_scaffold_test.gd` | 10 | PASS | `quiet-progression_scaffold_test-4a7f39aa0729431c9b0a1bc2705d2cfc.log` |
+| `pulse_core_enemy_test.gd` | 26 | PASS | `quiet-pulse_core_enemy_test-326fc4ef8f154aeca48a8e1560a56331.log` |
+| `ranged_support_batch_test.gd` | 55 | PASS | `quiet-ranged_support_batch_test-1a80072d99fc46e3b877bca69fd5fb59.log` |
+| `shockwave_enemy_test.gd` | 30 | PASS | `quiet-shockwave_enemy_test-653677892726408ebfe6bf6ac947ab70.log` |
+| `special_enemies_test.gd` | 28 | PASS | `quiet-special_enemies_test-35d0f5bf62d74b59a29e77521db6ccfa.log` |
+| `special_integration_test.gd` | 70 | PASS | `quiet-special_integration_test-e01fa7df31da4f8cb169d58c1e36c384.log` |
+| `special_mixed_soak_test.gd` | 18 | PASS | `quiet-special_mixed_soak_test-0685698659a54aefb0e29d5ea7ec6f45.log` |
+| `temporal_enemy_test.gd` | 27 | PASS | `quiet-temporal_enemy_test-9d06e60cc612458aa9ef00effd397a2b.log` |
+| `void_mine_enemy_test.gd` | 27 | PASS | `quiet-void_mine_enemy_test-fc4d85c3260d4520a8b6f4fcdda8381f.log` |
 
-Python differential against `reference/arcade/` (Python 3.14.5, arcade 3.3.3), all through the quiet runner — **206 checks / 0 failures** (logs of this run: `validation/20261012-p4-04-compare-*.log`), counted separately from the suites above:
+Python differential against `reference/arcade/` (Python 3.14.5, arcade 3.3.3), all through the quiet runner — **561 checks / 0 failures**, counted separately from the suites above:
 
 | Script | Checks | Result | Log (`validation/`) |
 |---|---|---|---|
-| `compare_arcade_boss_attacks.py` | 12 | PASS | `20261012-p2-01-compare-boss_attacks.log` |
-| `compare_arcade_boss_codex.py` | 8 | PASS | `20261012-p2-01-compare-boss_codex.log` |
-| `compare_arcade_boss_integration.py` | 25 | PASS | `20261012-p2-01-compare-boss_integration.log` |
-| `compare_arcade_boss_rewards.py` | 55 | PASS | `20261012-p2-01-compare-boss_rewards.log` |
-| `compare_arcade_boss_special.py` | 35 | PASS | `20261012-p2-01-compare-boss_special.log` |
-| `compare_arcade_combat.py` | 54 | PASS | `20261012-p2-01-compare-combat.log` |
-| `compare_arcade_death.py` | 17 | PASS | `20261012-p2-01-compare-death.log` |
+| `compare_arcade_boss_attacks.py` | 12 | PASS | `20261012-p2-03-compare-boss_attacks.log` |
+| `compare_arcade_boss_codex.py` | 8 | PASS | `20261012-p2-03-compare-boss_codex.log` |
+| `compare_arcade_boss_integration.py` | 25 | PASS | `20261012-p2-03-compare-boss_integration.log` |
+| `compare_arcade_boss_rewards.py` | 55 | PASS | `20261012-p2-03-compare-boss_rewards.log` |
+| `compare_arcade_boss_special.py` | 35 | PASS | `20261012-p2-03-compare-boss_special.log` |
+| `compare_arcade_cards.py` | 355 | PASS | `20261012-p2-03-compare-cards.log` |
+| `compare_arcade_combat.py` | 54 | PASS | `20261012-p2-03-compare-combat.log` |
+| `compare_arcade_death.py` | 17 | PASS | `20261012-p2-03-compare-death.log` |
 
-Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness. The 300 s bot figures moved from 522 kills / Lv.23 (baseline) to 680 / Lv.27 (P4-01, 1% special-chest roll shifts the RNG stream) to 682 (P2-01, two kills land during the 2.6 s death sequence at the end of that test). `special_mixed_soak_test.gd` was run once at its default settings; the 15/60/120 step matrix was not separately exercised. `validation/20261012-p2-01-first-regression-summary.log` is the intermediate run that listed the 15 assertions which assumed an instant result (see `HANDOFF_LOG.md` P2-01).
+`compare_arcade_cards.py` is strict since P2-03: it fails on any difference except three recorded notes (N1-N3 of `P2-02_CARD_AUDIT.md`), which it lists as `notes=3`.
+Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness. The 300 s bot now reports 576 kills, Lv.24, 6 chests; the figure moves whenever a change shifts the RNG stream or the shot bounds (522 kills at the baseline, 680 after P4-01, 682 after P2-01). `special_mixed_soak_test.gd` was run once at its default settings; the 15/60/120 step matrix was not separately exercised.
 
 ## 3. Implementation vs verification by phase
 
@@ -105,7 +108,7 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 7. Source copies (P1-01, hashes): `Downloads\Stellaria_v30.0.zip` (13 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `config.py`; 83 missing) and `new-chat\outputs\Stellaria_v30.0` (18 differing files incl. `engine.py`, `upgrades.py`, `main.py`, `storage.py`; 120 missing) are **different builds**. Never use them as parity sources; `reference/arcade/` stays canonical.
 8. The preserved snapshot does not contain `cloudflare/` (`worker.mjs`, `schema.sql`, migrations) or `leaderboard.example.json`, which exist only in the origin folder. `MASTER_PLAN.md` P5-03 names `cloudflare/` as source. User decision 2026-10-12: the Cloudflare shared leaderboard (sharing rankings between computers) is applied only after the base game is fully built, so P5-03/P5-04 stay last before release and nothing is needed from `cloudflare/` until then; how to provide those files is decided when P5-03 opens. The origin folder also holds `leaderboard.json` and a `leaderboard-test-*/scores.db`; agents did not open them and must not copy them into the project.
 9. Evidence identity: the 2026-10-11 logs (1349/126) describe commit `d063556` code; P4-01 changed gameplay code, so §2 now lists the 2026-10-12 run on the P4-01 tree.
-14. P2-02 audit result: card, buff and progression logic matches the source in 322 of 340 executed comparisons. The 18 differences reduce to seven logic findings (F1 `total_damage` accounting and F4 missing level-up pick lock are medium; F2, F3, F5, F6, F7 are low) and five recorded notes. `tests/compare_arcade_cards.py` exits 0 while they are open, so its 340 keys are not part of the pass/fail totals in section 2 yet.
+14. P2-02 audit result: card, buff and progression logic matched the source in 322 of 340 executed comparisons; the 18 differences reduced to seven logic findings and five notes (`docs/ai/P2-02_CARD_AUDIT.md`). P2-03 fixed all seven (F1 damage statistic, F2 execute through shields, F3 chest reveal frame cap, F4 level-up pick lock and luck-roulette reveal, F5 treasure skip, F6 drone homing target, F7 shot bounds); the harness now has 355 keys, is strict, and passes with the three note keys N1-N3 still differing by design. F4 changes how a level-up feels: cards cannot be picked for 2.75 s (three cards), exactly as in the source; whether that wait is wanted is for the human check.
 12. Editor import (observed 2026-10-12 17:17): `.import` files now exist for the eight music tracks and `chest_special.png`, so a real run will play music and draw the source special-chest sprite. Neither has been heard or seen.
 13. Open user decision from P4-04: the source allows ESC/pause, the guide and give-up during the death sequence (pausing holds the death clock); Godot refuses all input there because MASTER_PLAN P2-01 says so. Kept as a recorded difference unless the user wants source behavior.
 11. P2-01 decisions and known differences (details in `HANDOFF_LOG.md`): during the death sequence no chest or level-up draw can open (the source opens one and then never ends the run); HP is held at 0 (the source lets leech/regen refill the bar while dying); the dying rules apply from the moment of death inside the fatal tick (the source finishes the current frame's remaining sub-steps at normal speed); pause, codex and probability screens are refused while dying. The source overlay vignette (eight inset boxes) and camera drift toward the wreck are not ported (P6-02).
@@ -119,6 +122,6 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json`. `P2-02` audit is done (`docs/ai/P2-02_CARD_AUDIT.md`); next is `P2-03` (fix findings F1-F7, Claude Opus 5.5), then `P2-04` (fresh-Opus subagent). 13 of 31 queue tasks are done.
+See `docs/ai/CURRENT_TASK.json`. `P2-03` (fixes for audit findings F1-F7) is implemented and committed; `P2-04` (fresh-Opus subagent acceptance) is next, then `P5-01` (local event meta, Claude Opus 5.5). 13 of 31 queue tasks are done.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
 P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

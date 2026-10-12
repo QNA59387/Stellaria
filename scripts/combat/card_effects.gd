@@ -17,7 +17,8 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		s.effect.emit("shield_break",enemy.pos,Vector2.ZERO,float(enemy.radius)+24)
 		s.event.emit("shield_break")
 		return
-	if count_health_damage: s.total_damage += minf(enemy.hp, amount)
+	# Source skill_damage / bullet hit: the damage statistic takes the full hit, overkill included.
+	if count_health_damage: s.total_damage += amount
 	enemy.hp -= amount
 
 static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
@@ -40,7 +41,8 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 		if field.life <= 0: s.fields.erase(field)
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
-			damage(s,enemy,float(enemy.burn)*minf(dt,enemy.burn_time),false)
+			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
+			damage(s,enemy,float(enemy.burn)*minf(dt,enemy.burn_time),false,false)
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
 
 static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
@@ -98,7 +100,8 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		enemy.burn_time = 3.5
 	var execution := float(bullet.get("execute",0))
 	if execution > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < minf(0.3,0.10+0.05*execution):
-		damage(s,enemy,enemy.hp,false)
+		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.
+		enemy.hp = 0.0
 		visual(s,"execute",enemy.pos,enemy.radius*2)
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
@@ -155,7 +158,9 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			var count := mini(7,int(s.stat("drone")))
 			for i in count:
 				var at := drone_position(s,i,count)
-				s.fire_bullet(at,at.direction_to(targets[0].pos),s.attack_damage()*0.6,int(targets[0].id),true)
+				# Source shot(): a homing drone round follows the player's aim target, not the drone's own.
+				var homing_id := int(target.id) if not target.is_empty() and target.hp > 0 else 0
+				s.fire_bullet(at,at.direction_to(targets[0].pos),s.attack_damage()*0.6,homing_id,true)
 	var old: float = s.special_timer
 	s.special_timer += dt
 	s.freeze_timer -= dt

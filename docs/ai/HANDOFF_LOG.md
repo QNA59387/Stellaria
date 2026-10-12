@@ -306,3 +306,29 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P2-03 (fix F1-F7), Claude Opus 5.5, same session; then P2-04 as a fresh-Opus subagent.
 - Queue progress: 13 of 31 planned tasks done (41.9%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P2-03 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: Fix the seven logic findings of the P2-02 audit. Functional-first: plain UI only for the pick lock, no presentation work.
+- Agent/model/effort: Claude Code local session, model `claude-opus-5-5`; effort level not exposed, not asserted.
+- Source references: `engine.py` `skill_damage` 552-565, burn tick 867-868, bullet hit 1238-1258, bullet removal 1283, treasure schedule 825-827, `shot` 663-671, `update` 698-705; `encounters.py` `damage_enemy` 77-98, `break_boss_core`; `main.py` `card_reveal_age`, `cards_ready`, `card_action` 787-814 and the reroll branch at 711.
+- Completed:
+  - F1 `card_effects.gd` `damage`: the damage statistic takes the full hit (overkill included); burn ticks and executes are not counted; `boss_special.gd` `hit_core` counts the full shot.
+  - F2 execute sets `hp = 0` directly, so an ally shield no longer stops it.
+  - F3 `run_state.gd` `advance_frame`: at most 0.25 s of a frame counts toward the chest reveal.
+  - F4 `run.gd`: level-up cards are locked until 0.3 + 0.55·(n−1) + 1.35 s after the draw appears; luck-roulette cards are face down (`???`) until clicked or selected by key and can be picked 1.35 s after the last reveal; a reroll or a new draw restarts the clock; chest draws keep their select/confirm flow. Hint text and disabled buttons only.
+  - F5 treasure meteor: the schedule advances even when the enemy list is full; nothing happens during a boss fight.
+  - F6 drone rounds use the player's aim target as homing target.
+  - F7 player shots are removed at the source bounds.
+  - `tests/compare_arcade_cards.py` is strict (exit 1 on any difference outside `KNOWN_NOTES` N1-N3, and also when a note stops differing) and gained 15 keys for F2, F5, F6, F7.
+- Existing tests changed: `boss_rewards_test.gd` and `phase1_test.gd` set `run.card_age` past the lock before a level-up pick (3 places); `boss_special_test.gd` "drone prioritizes core" now checks the firing direction and a new assertion checks the homing target (the old one asserted the pre-fix behavior). The two `compare_arcade_cards` treasure fixtures first compared a state in which no treasure can spawn; they were corrected before the fix was accepted.
+- Files changed: `scripts/combat/card_effects.gd`, `scripts/combat/boss_special.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`; `tests/compare_arcade_cards.py`, `tests/card_audit_snapshot.gd`, new `tests/card_logic_fixes_test.gd`, `tests/boss_rewards_test.gd`, `tests/phase1_test.gd`, `tests/boss_special_test.gd`; docs including a resolution table in `P2-02_CARD_AUDIT.md`.
+- Commands/MCP: `tests/Run-QuietTest.ps1` for all 31 suites; eight differentials; Funplay `get_script_errors` (90 checked, 0 errors).
+- Results: `card_logic_fixes_test.gd` 54/0; `compare_arcade_cards.py` 355/0 with notes=3; full regression 31 suites 1645/0/0 script errors; differentials 561/0. Logs: `validation/20261012-p2-03-regression-summary.log`, `validation/20261012-p2-03-compare-*.log`; the run before the test adaptations is `validation/20261012-p2-03-first-regression-summary.log`.
+- Not proven by a failing-first run: the new harness keys for F2, F5, F6 and F7 were written after the fixes (they were "by reading" findings). F1 and F3 keys did fail before the fixes (audit log). The reviewer should confirm F2/F5/F6/F7 by reverting each fix.
+- Known limits: F2 is reachable only with two or more ally shields, which the source never grants in play. F4's wait is unscaled; the source divides it by the `animation` setting (P6-08). No reveal animation, no card flip. The lock is presentation-side state in `run.gd`; `RunState.choose_card` (used by bots and tests) is not gated, as in the source where the gate lives in `main.py`.
+- Evidence scope: compile and automated logic. Nothing on screen; the 2.75 s wait has not been felt by a person.
+- Human items: HV-02 should include whether the level-up wait and the luck-roulette reveal are understandable in the plain UI.
+- Next task/model: P2-04 — fresh Claude Opus 5.5 acceptance as a subagent; then P5-01 (local event meta), Claude Opus 5.5.
+- Queue progress: 13 of 31 planned tasks done (41.9%); P2-03 counts after P2-04.
+- Git state: committed on `main` right after this entry.

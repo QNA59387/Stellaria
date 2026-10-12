@@ -136,7 +136,8 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	# deterministic simulation entry point (like Arcade Game.tick).
 	if over or paused: return
 	if not cards.is_empty():
-		Progression.tick_chest_reveal(self,dt)
+		# Source update(): at most 0.25 s of a frame counts toward the chest reveal.
+		Progression.tick_chest_reveal(self,minf(maxf(0,dt),0.25))
 		return
 	if boss_intro > 0:
 		boss_intro = maxf(0,boss_intro-dt)
@@ -239,8 +240,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if spawning and spawn_timer <= 0:
 		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001)
 		if has_spawn_slot(): spawn_enemy()
-	if spawning and not final_boss_spawned and elapsed >= treasure_next and has_spawn_slot():
-		spawn_enemy(Vector2.INF, 24)
+	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
+		# Source: with a full enemy list this treasure is skipped, not postponed.
+		if has_spawn_slot(): spawn_enemy(Vector2.INF, 24)
 		treasure_next = elapsed + rng.randf_range(35, 50)
 	var trail_scale := maxf(0.3,1-stat("slow"))
 	for trail: Dictionary in trails.duplicate():
@@ -318,7 +320,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				bullets.erase(bullet)
 				break
-		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not Rect2(-100, -100, 1480, 920).has_point(bullet.pos): bullets.erase(bullet)
+		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not Rect2(-40, -50, 1360, 810).has_point(bullet.pos): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
 	Effects.hostile_step(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return

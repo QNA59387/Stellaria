@@ -36,6 +36,18 @@ var special_card_age := 0.0
 var special_card_key := ""
 var special_hint: Label
 var special_buttons: Array[Button] = []
+# Source main.py card_reveal_age/cards_ready for a level-up draw: card i starts at
+# 0.3 + 0.55 * i and is ready 1.35 s later. On a luck roulette each card is first
+# revealed by a click and is ready 1.35 s after its own reveal. Chest draws use the
+# select/confirm flow instead.
+const CARD_REVEAL_START := 0.3
+const CARD_REVEAL_STEP := 0.55
+const CARD_REVEAL_TIME := 1.35
+var card_age := 0.0
+var card_key := ""
+var manual_reveals: Array[float] = []
+var card_hint: Label
+var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
@@ -97,6 +109,7 @@ func _exit_tree() -> void:
 
 func _physics_process(dt: float) -> void:
 	if state.special_draw: special_card_age += dt
+	elif not state.cards.is_empty(): card_age += dt
 	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	_update_hud()
@@ -307,6 +320,11 @@ func _update_hud() -> void:
 		var remaining: float = maxf(0, State.Progression.CHEST_CONFIRM_TIME-state.chest_reveal_timer)
 		chest_reveal_label.text = "카드 공개 완료" if remaining <= 0 else "카드 공개 중… %.1f초" % remaining
 		chest_confirm_button.disabled = remaining > 0
+	if not state.cards.is_empty() and not state.special_draw and not state.chest_choices and is_instance_valid(card_hint):
+		var pickable := _cards_ready()
+		card_hint.text = _card_help_text(pickable)
+		for i in card_buttons.size():
+			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not pickable and not _needs_reveal(i)
 	if state.special_draw and is_instance_valid(special_hint):
 		var revealed := _special_ready()
 		special_hint.text = "스페셜 효과를 3번 선택하세요 · %d/%d" % [state.special_picks, State.SPECIAL_PICKS] if revealed else "스페셜 카드 공개 중…"
@@ -341,20 +359,34 @@ func _show_cards() -> void:
 		_show_special_cards()
 		return
 	special_card_key = ""
+	var key := "%d:%s:" % [state.level,state.chest_choices]
+	for shown_card: Dictionary in state.cards: key += String(shown_card.id) + ","
+	if key != card_key:
+		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
+		card_key = key
+		card_age = 0.0
+		manual_reveals.clear()
+		for i in state.cards.size(): manual_reveals.append(-1.0)
 	var title := "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
 	_label(title + "  /  레벨 %d" % state.level, 36)
-	var help_text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
-	if state.card_rerolls > 0: help_text += " · 우클릭 재추첨 %d회" % state.card_rerolls
-	_label(help_text, 20)
+	card_hint = Label.new()
+	card_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card_hint.add_theme_font_size_override("font_size", 20)
+	card_hint.text = _card_help_text(_cards_ready())
+	modal_column.add_child(card_hint)
+	card_buttons.clear()
 	var tier_names := TIER_NAMES
 	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
 	for i: int in shown:
 		var card: Dictionary = state.cards[i]
 		var description := String(card.description).replace("+", "+ ")
 		var tier := clampi(int(card.tier), 0, tier_names.size() - 1)
-		var button := _button(modal_column, "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description], _select_card.bind(i))
+		var face := "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description]
+		if _needs_reveal(i): face = "%d   ???\n클릭 또는 %d 키로 공개" % [i + 1, i + 1]
+		var button := _button(modal_column, face, _select_card.bind(i))
 		button.custom_minimum_size.y = 84
-		button.disabled = state.chest_selected >= 0
+		button.disabled = state.chest_selected >= 0 or (not state.chest_choices and not _cards_ready() and not _needs_reveal(i))
+		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if i == 0: button.grab_focus()
 	if state.chest_choices and state.chest_selected >= 0:
@@ -396,6 +428,26 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		get_viewport().set_input_as_handled()
 		_show_cards()
 
+func _needs_reveal(index: int) -> bool:
+	# Luck-roulette cards stay face down until clicked.
+	return state.luck_roulette and not state.chest_choices and not state.special_draw and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
+
+func _cards_ready() -> bool:
+	if state.cards.is_empty() or state.special_draw: return false
+	if state.chest_choices: return true
+	if state.luck_roulette:
+		for started: float in manual_reveals:
+			if started < 0 or card_age - started < CARD_REVEAL_TIME: return false
+		return manual_reveals.size() == state.cards.size()
+	return card_age >= CARD_REVEAL_START + CARD_REVEAL_STEP * maxi(0, state.cards.size() - 1) + CARD_REVEAL_TIME
+
+func _card_help_text(pickable: bool) -> String:
+	var text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
+	if not state.chest_choices and not pickable:
+		text = "3장을 모두 공개하세요 · 클릭 또는 1 / 2 / 3" if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
+	if state.card_rerolls > 0: text += " · 우클릭 재추첨 %d회" % state.card_rerolls
+	return text
+
 func _select_card(index: int) -> void:
 	if state.special_draw:
 		if not _special_ready(): return
@@ -409,7 +461,13 @@ func _select_card(index: int) -> void:
 	if state.chest_choices:
 		if state.select_chest_card(index): _show_cards()
 		return
+	if _needs_reveal(index):
+		manual_reveals[index] = card_age
+		_show_cards()
+		return
+	if not _cards_ready(): return
 	if state.choose_card(index) and state.cards.is_empty():
+		card_key = ""
 		overlay.hide()
 		modal_kind = ""
 
