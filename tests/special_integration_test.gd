@@ -26,7 +26,7 @@ func verify() -> void:
 	tick(s,0.4)
 	check(s.enemies.size() <= 20 and s.temporal_summons.size() == 2,"normal spawn keeps to twenty beside two reservations")
 	tick(s,0.4)
-	check(s.enemies.size()-s.summoned_count() <= 20 and s.summoned_count() == 2 and s.temporal_summons.is_empty(),"two reserved summons finish beside at most twenty ordinary meteors")
+	check(s.enemies.size()-s.minion_count() <= 20 and s.minion_count() == 2 and s.temporal_summons.is_empty(),"two reserved summons finish beside at most twenty ordinary meteors")
 	var count := 0
 	for e: Dictionary in s.enemies:
 		if int(e.kind) == 19: count += 1
@@ -36,7 +36,7 @@ func verify() -> void:
 	for i in 17: s.spawn_enemy(Vector2(200+i*20,200),0)
 	s.queue_temporal_summon(Vector2(600,300)); s.queue_temporal_summon(Vector2(800,300))
 	Special.hatch(s,hatcher,[-0.5,0.0,0.5])
-	check(s.enemies.size() == 20 and s.temporal_summons.size() == 2,"hatchlings fill the ordinary list and leave reservations alone")
+	check(s.enemies.size() == 21 and s.minion_count() == 3 and s.temporal_summons.size() == 2,"three hatchlings appear beside eighteen ordinary meteors and leave reservations alone")
 	s = fresh()
 	var splitter: Dictionary = s.spawn_enemy(Vector2(400,200),3)
 	for i in 17: stationary(s.spawn_enemy(Vector2(200+i*20,200),0))

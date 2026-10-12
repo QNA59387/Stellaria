@@ -14,6 +14,8 @@ Allowed statuses (no others):
 "Current" evidence = log newer than the last code edit (2026-10-11 13:43). Older logs are cited but do not make a row `VERIFIED`.
 Rule: a similarly named script is never evidence by itself.
 
+Note (2026-10-12, P3-03-U1): user rules without a source counterpart: hatchlings and temporal summons are minions (outside the ordinary cap, no count limit, 10 s lifetime by health decay); the sniper aim follows the player until 0.06 s before the shot. These supersede the ceiling of 10 in the next note.
+
 Note (2026-10-12, summon rule): by user decision temporal-hit summons are weakened temporal meteors (40% health, 70% radius, 5-shot volley) under a separate ceiling of 10; this is a user extension with no source counterpart. P3-03 is closed.
 
 Note (2026-10-12, P3-03): automated integration review found/fixed G1 (shockwave collision before player movement/trails). New differential 18/0 and boundary suite 30/0; full regression 35 suites 1842/0, 12 comparators 920/0, MCP compile 103/0. See `P3-03_COMBAT_REVIEW.md` and `validation/20261012-p3-03-regression-summary.log`. No new status promotion: gate remains blocked on explicit resolution of the temporal-cap conflict. Existing cap behavior is not user approval. E3 sniper exception is not source equivalence; visual/human gates remain pending.

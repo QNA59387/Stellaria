@@ -34,7 +34,7 @@ func verify() -> void:
 	s = fresh(); e = s.spawn_enemy(Vector2(260,220),21); e.speed = 0
 	for i in 18: s.spawn_enemy(Vector2(900+i,600),0)
 	Special.step(s,e,5.625)
-	check(e.hatch_count == 1 and s.enemies.size() == 20,"entity cap limits children but consumes cycle")
+	check(e.hatch_count == 1 and s.enemies.size() == 22,"hatchlings are outside the ordinary cap (user rule 2026-10-12)")
 	s = fresh(); e = s.spawn_enemy(Vector2(250,220),21); e.hp = 0
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.gems.size() == 1 and s.gems[0].value == 12,"early kill doubles parent XP")

@@ -67,7 +67,7 @@ func verify() -> void:
 	s = fresh()
 	for i in 18: s.spawn_enemy(Vector2(200+i,200),0)
 	for i in 12: s.queue_temporal_summon(Vector2(400,300))
-	check(s.temporal_summons.size() == 10,"summon reservations use their own ceiling of ten, apart from the twenty ordinary meteors")
+	check(s.temporal_summons.size() == 12,"every hit reserves a summon: no count limit, apart from the twenty ordinary meteors")
 	s = fresh(); s.queue_temporal_summon(Vector2(400,300)); s.paused = true
 	s.tick(2,Vector2.ZERO,Vector2.ZERO,false)
 	check(is_equal_approx(s.temporal_summons[0].life,0.8),"pause freezes summon warning")

@@ -83,7 +83,9 @@ var fields: Array[Dictionary] = []
 var trails: Array[Dictionary] = []
 var hostile: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
-const SUMMON_CAP := 10
+# User rule (2026-10-12): hatchlings and summoned temporal meteors ("minions") lose
+# max_hp/MINION_LIFETIME per second, do not use ordinary spawn slots and have no count limit.
+const MINION_LIFETIME := 10.0
 const SUMMON_HEALTH := 0.4
 const SUMMON_SIZE := 0.7
 var mine_zones: Array[Dictionary] = []
@@ -366,6 +368,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	Effects.hostile_step(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
+		if enemy.hp > 0 and is_minion(enemy):
+			enemy.hp = float(enemy.hp)-float(enemy.max_hp)*dt/MINION_LIFETIME
+			if enemy.hp <= 0:
+				# Ran out of time: gone without kill credit, score or drops.
+				enemies.erase(enemy)
+				continue
 		if enemy.hp <= 0:
 			enemies.erase(enemy)
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
@@ -513,20 +521,22 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	enemies.append(enemy)
 	return enemy
 
-func summoned_count() -> int:
+static func is_minion(enemy: Dictionary) -> bool:
+	return enemy.get("summoned",false) or enemy.get("hatchling",false)
+
+func minion_count() -> int:
 	var count := 0
 	for enemy: Dictionary in enemies:
-		if enemy.get("summoned",false): count += 1
+		if is_minion(enemy): count += 1
 	return count
 
 func has_spawn_slot() -> bool:
-	# Summoned temporal meteors have their own ceiling and do not use ordinary slots.
-	return not BossFlow.fighting(self) and enemies.size()-summoned_count() < 20
+	# Minions do not use ordinary slots.
+	return not BossFlow.fighting(self) and enemies.size()-minion_count() < 20
 
 func queue_temporal_summon(at: Vector2) -> void:
-	# User rule (2026-10-12): summoned meteors and their reservations share a separate
-	# ceiling of SUMMON_CAP; the ordinary twenty-meteor ceiling does not apply to them.
-	if BossFlow.fighting(self) or summoned_count()+temporal_summons.size() >= SUMMON_CAP: return
+	# User rule (2026-10-12): every hit summons; the 10 s lifetime bounds the crowd.
+	if BossFlow.fighting(self): return
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 

@@ -1,0 +1,11 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: summoned meteors are marked and smaller
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/enemy_logic_fixes_test.gd:13)
+       [1] verify (res://tests/enemy_logic_fixes_test.gd:143)
+SCRIPT ERROR: Invalid call. Nonexistent function 'summoned_count' in base 'RefCounted (run_state.gd)'.
+   at: verify (res://tests/enemy_logic_fixes_test.gd:161)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/enemy_logic_fixes_test.gd:161)

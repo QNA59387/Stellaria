@@ -124,3 +124,8 @@ The tables above describe the code as audited in P3-01. Status after P3-02 (impl
 | E3 | open, user decision | unchanged; five keys recorded as notes in `compare_arcade_enemies.py` (`far_22`, `near_22`, `late_22`, `hit_steps_far_22`, `hit_steps_near_22`) | — |
 
 `compare_arcade_enemies.py`: 214 checks, 0 failures, 5 notes (`validation/20261012-p3-02-compare-enemies.log`).
+
+## Later user rules (2026-10-12, P3-03-U1)
+
+- E3 is closed by a user rule instead of a parity fix: the sniper aim follows the player until 0.06 s before the shot. The five sniper keys stay recorded differences in `compare_arcade_enemies.py`.
+- Hatchlings and weakened temporal summons are minions: outside the ordinary cap, no count limit, 10 s lifetime by health decay. `hatch_respects_enemy_cap` is a recorded difference for that reason.

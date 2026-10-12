@@ -460,3 +460,16 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P5-02 event-meta gate, Codex Astra High when its usage allows, or a fresh Opus subagent review if the user approves the substitution. Then P6-01, Claude Opus.
 - Queue progress: 18 of 31 done (58.1%).
 - Git state: committed on `main` right after this entry, including Codex's P3-03 files and the Godot `.uid` files.
+
+## 2026-10-12 KST — P3-03-U1 — Claude Opus 5.5 (Claude Code, local)
+
+- Objective: direct user instruction after P3-03: hatchlings and weakened temporal summons leave the ordinary cap, get a 10 s lifetime by health decay and lose their count limit; weakening values at the implementer's discretion; the sniper narrowly misses a moving player with tight timing.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Changes: `run_state.gd` (`MINION_LIFETIME`, `is_minion`, `minion_count`, decay and uncredited expiry in the kill loop, `has_spawn_slot` ignores minions, `queue_temporal_summon` only refuses during a boss fight; `SUMMON_CAP` and `summoned_count` removed), `special_enemies.gd` (`hatch` no longer checks the ordinary cap, `SNIPER_LOCK` 0.06 with aim tracking during the warning).
+- Tests: `enemy_logic_fixes_test.gd` 89/0 (lifetime, decay plus damage, uncredited expiry, credited kill, hatchlings beside a full list, sniper moving/standing early and late, late start is hit); `hatching_enemy_test.gd`, `temporal_enemy_test.gd`, `special_integration_test.gd`, `special_mixed_soak_test.gd` adapted; `compare_arcade_enemies.py` records `hatch_respects_enemy_cap` as a user-rule difference (6 notes).
+- Regression: 35 suites 1866/0, 12 comparisons 920/0 (`validation/20261012-u01-regression-summary.log`); Funplay compile 103 files, 0 errors.
+- Incident: the first regression run hung in `special_integration_test.gd` because the suite still called the removed `summoned_count`; the background task was stopped. One headless Godot process started by that run (PID 23980 at the time) could not be ended from this session (permission denied) and may still be idle; the editor was not touched.
+- Not verified: no cross-model review, nothing seen on screen. Tuning values (0.4 / 0.7 / 5, lock 0.06 s, uncredited expiry) are implementer choices for the user to judge in play.
+- Next task/model: P5-02 event-meta gate, Codex Astra High when its usage allows, or a fresh Opus subagent review if the user approves the substitution. Then P6-01, Claude Opus.
+- Queue progress: 18 of 31 done (58.1%).
+- Git state: committed on `main` right after this entry.

@@ -24,6 +24,9 @@ const LASER_DURATION := 0.9
 const SNIPER_DAMAGE := 26.0
 const SNIPER_WARNING := 0.805
 const SNIPER_PERIOD := 2.52
+# User rule (2026-10-12): the aim follows the player until this long before the shot, so a
+# player who is moving is narrowly missed and one who stands still is hit.
+const SNIPER_LOCK := 0.06
 const SNIPER_BASE_SPEED := 7280.0
 const BUFF_RADIUS := 180.0
 const BUFF_PERIOD := 5.0
@@ -421,6 +424,7 @@ static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float =
 	if e.warning > 0:
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
+		if e.warning > SNIPER_LOCK: e.aim = s.player
 		if e.warning == 0: fire_sniper(s,e)
 
 static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
@@ -674,8 +678,9 @@ static func step_echo(s: RefCounted, e: Dictionary, dt: float) -> void:
 		e.velocity = e.velocity.normalized()*30.0
 
 static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
+	# User rule (2026-10-12): hatchlings are short-lived minions outside the ordinary ceiling.
+	if s.BossFlow.fighting(s): return
 	for offset: float in offsets:
-		if not s.has_spawn_slot(): break
 		var child: Dictionary = s.spawn_enemy(e.pos+Vector2(offset*float(e.radius),0),1)
 		child.hatchling = true
 

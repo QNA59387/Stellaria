@@ -137,10 +137,10 @@ func verify() -> void:
 	var kinds: Array = []
 	for enemy: Dictionary in s.enemies: kinds.append(int(enemy.kind))
 	check(s.enemies.size() == 5 and kinds.count(19) == 5 and s.temporal_summons.is_empty(),"after the warning five temporal meteors appear")
-	# User rule (2026-10-12): summoned meteors are weakened and have their own ceiling of ten,
-	# separate from the ordinary twenty. Nothing is reserved during a boss fight.
+	# User rules (2026-10-12): summoned meteors are weakened; they and hatchlings are minions
+	# outside the ordinary twenty, without a count limit, and live ten seconds.
 	var reference: Dictionary = s.meteors[19]
-	check(s.enemies.all(func(n: Dictionary) -> bool: return n.summoned and n.hp == n.max_hp and float(n.radius) <= float(reference.radius)*1.2*State.SUMMON_SIZE+0.001 and float(n.radius) >= float(reference.radius)*0.8*State.SUMMON_SIZE-0.001),"summoned meteors are marked and smaller")
+	check(s.enemies.all(func(n: Dictionary) -> bool: return n.summoned and float(n.radius) <= float(reference.radius)*1.2*State.SUMMON_SIZE+0.001 and float(n.radius) >= float(reference.radius)*0.8*State.SUMMON_SIZE-0.001),"summoned meteors are marked and smaller")
 	var seed_state := State.new(); seed_state.setup(root.get_node("App").source_catalog,7); seed_state.elapsed = 100.0
 	var twin := State.new(); twin.setup(root.get_node("App").source_catalog,7); twin.elapsed = 100.0
 	var normal: Dictionary = seed_state.spawn_enemy(Vector2(300,300),19)
@@ -153,22 +153,78 @@ func verify() -> void:
 	var summoned_delays: Array = []
 	for shot: Dictionary in s.hostile: summoned_delays.append(float(shot.retarget_at))
 	check(s.hostile.size() == 5 and is_equal_approx(summoned_delays.min(),1.0) and is_equal_approx(summoned_delays.max(),2.0),"a summoned meteor fires five shots with the same 1 to 2 s retarget spread")
-	s = fresh()
-	for i in 20: place(s,0,Vector2(100+40*i,200))
-	for i in 5: s.queue_temporal_summon(Vector2(300,300))
-	check(s.temporal_summons.size() == 5 and not s.has_spawn_slot(),"five hits reserve five summons even when twenty ordinary meteors are alive")
-	for i in 50: tick(s,1.0/60)
-	check(s.summoned_count() == 5 and s.enemies.size() == 25 and not s.has_spawn_slot(),"the summons appear beside the full ordinary list")
-	s.enemies = s.enemies.filter(func(n: Dictionary) -> bool: return n.get("summoned",false) or int(n.id) % 2 == 0)
-	check(s.has_spawn_slot(),"summoned meteors do not use ordinary slots")
-	s = fresh()
+	s = fresh(); s.player = Vector2(1000,600)
+	for i in 20: place(s,0,Vector2(100+40*i,200)).speed = 0.0
 	for i in 14: s.queue_temporal_summon(Vector2(300,300))
-	check(s.temporal_summons.size() == 10,"at most ten reservations")
+	check(s.temporal_summons.size() == 14 and not s.has_spawn_slot(),"every hit reserves a summon, with twenty ordinary meteors alive and no count limit")
 	for i in 50: tick(s,1.0/60)
-	s.queue_temporal_summon(Vector2(300,300))
-	check(s.summoned_count() == 10 and s.temporal_summons.is_empty(),"with ten summoned meteors alive a further hit reserves nothing")
-	s.enemies.pop_back(); s.queue_temporal_summon(Vector2(300,300)); s.queue_temporal_summon(Vector2(300,300))
-	check(s.temporal_summons.size() == 1,"a freed place can be reserved again, counting reservations")
+	check(s.minion_count() == 14 and s.enemies.size() == 34 and not s.has_spawn_slot(),"the summons appear beside the full ordinary list")
+	s.enemies = s.enemies.filter(func(n: Dictionary) -> bool: return n.get("summoned",false) or int(n.id) % 2 == 0)
+	check(s.has_spawn_slot(),"minions do not use ordinary slots")
+	# Lifetime: a tenth of the maximum health per second, faster when the player also hits.
+	s = fresh(); s.player = Vector2(1000,600)
+	s.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
+	tick(s)
+	var minion: Dictionary = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0
+	var full: float = minion.max_hp
+	for i in 60: tick(s,1.0/60)
+	check(absf(float(minion.hp)/float(minion.max_hp)-0.9) < 0.001,"after one second a summon has lost a tenth of its maximum health")
+	minion.hp = float(minion.hp)-float(minion.max_hp)*0.5
+	for i in 60*3: tick(s,1.0/60)
+	check(s.enemies.has(minion) and absf(float(minion.hp)/float(minion.max_hp)-0.1) < 0.001,"damage from the player adds to the decay")
+	for i in 70: tick(s,1.0/60)
+	check(not s.enemies.has(minion) and s.kills == 0 and s.score == 0 and s.gems.is_empty(),"when its time runs out it disappears without kill credit, score or drops")
+	s = fresh(); s.player = Vector2(1000,600)
+	s.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
+	tick(s); minion = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0
+	var ticks := 0
+	while s.enemies.has(minion) and ticks < 700:
+		tick(s,1.0/60); ticks += 1
+	check(ticks >= 599 and ticks <= 601,"an untouched summon lives ten seconds")
+	s = fresh(); s.player = Vector2(1000,600)
+	s.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
+	tick(s); minion = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0
+	minion.hp = 0.0; tick(s)
+	check(not s.enemies.has(minion) and s.kills == 1,"a summon killed by the player still counts as a kill")
+	s = fresh(); s.player = Vector2(1000,600)
+	for i in 20: place(s,0,Vector2(100+40*i,200)).speed = 0.0
+	var nest := place(s,21,Vector2(400,400)); nest.speed = 0.0
+	Special.hatch(s,nest,[-1.0,0.0,1.0])
+	var young: Array = s.enemies.filter(func(n: Dictionary) -> bool: return n.get("hatchling",false))
+	check(young.size() == 3 and s.minion_count() == 3,"hatchlings appear even when the ordinary list is full")
+	for child: Dictionary in young: child.speed = 0.0
+	var young_full: float = young[0].max_hp
+	for i in 300: tick(s,1.0/60)
+	check(young_full > 0 and absf(float(young[0].hp)/float(young[0].max_hp)-0.5) < 0.001,"a hatchling has lost half its health after five seconds")
+	for i in 310: tick(s,1.0/60)
+	check(s.enemies.filter(func(n: Dictionary) -> bool: return n.get("hatchling",false)).is_empty() and s.kills == 0 and s.enemies.has(nest),"hatchlings expire after ten seconds without credit; the parent stays")
+	# Sniper (user rule): the aim follows the player until SNIPER_LOCK before the shot.
+	for moving: bool in [false,true]:
+		for late: bool in [false,true]:
+			s = fresh(700.0 if late else 100.0); s.hp = 1e9; s.player = Vector2(640,380)
+			var sniper := place(s,22,Vector2(640-320,380)); sniper.speed = 0.0; sniper.attack = 0.0
+			var shot_steps := 0
+			while shot_steps < 240 and (shot_steps < 60 or not s.hostile.is_empty()):
+				s.tick(1.0/60,Vector2.DOWN if moving else Vector2.ZERO,s.player,false); shot_steps += 1
+				if shot_steps == 2: check(sniper.warning > 0,"fixture: the sniper is taking aim")
+			check((s.hits_taken == 0) == moving,"sniper %s a player who %s (%s)" % ["misses" if moving else "hits","keeps moving" if moving else "stands still","late run" if late else "early run"])
+	s = fresh(); s.player = Vector2(640,380)
+	var marksman := place(s,22,Vector2(320,380)); marksman.speed = 0.0; marksman.attack = 0.0
+	tick(s,1.0/60)
+	s.player = Vector2(640,480); tick(s,1.0/60)
+	check(marksman.aim == Vector2(640,480),"the aim follows the player during the warning")
+	while marksman.warning > Special.SNIPER_LOCK: tick(s,1.0/60)
+	var locked: Vector2 = marksman.aim
+	s.player = Vector2(640,300); tick(s,0.01)
+	check(marksman.aim == locked and marksman.warning > 0,"the aim is locked shortly before the shot")
+	# Moving late: a player who starts moving only when the shot is fired is still hit.
+	s = fresh(); s.player = Vector2(640,380)
+	marksman = place(s,22,Vector2(320,380)); marksman.speed = 0.0; marksman.attack = 0.0
+	var guard := 0
+	while s.hostile.is_empty() and guard < 200:
+		tick(s,1.0/60); guard += 1
+	for i in 30: s.tick(1.0/60,Vector2.DOWN,s.player,false)
+	check(s.hits_taken == 1,"starting to move only after the shot is fired is too late")
 	s = fresh(320); s.mid_boss_spawned = false
 	Boss.begin(s,13)
 	s.queue_temporal_summon(Vector2(300,300))

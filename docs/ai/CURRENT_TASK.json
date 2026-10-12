@@ -8,5 +8,5 @@
   "acceptance_criteria": [
     "MASTER_PLAN.md task P5-02: event-meta integration gate #2 over P5-01"
   ],
-  "notes": "P3-03 was closed on 2026-10-12: Codex Astra review and G1 fix, then the user's temporal summon rule implemented by Claude Opus (see P3-03_COMBAT_REVIEW.md, Resolution). That last change has implementer evidence only; re-read it in this gate. Evidence: validation/20261012-p3-03b-regression-summary.log. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "P3-03 is closed. After it, Claude Opus implemented two rounds of direct user rules (summons, minion lifetime, sniper aim: PROJECT_STATE items 19 and 20, HANDOFF_LOG P3-03-U1). They have implementer evidence only; re-read them in this gate or in P6-04. Evidence: validation/20261012-u01-regression-summary.log. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

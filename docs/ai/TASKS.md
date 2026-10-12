@@ -55,6 +55,7 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 ## NOW
 
 P3-03 (combat gate #1) is closed: Codex Astra review and G1 fix, then the user's temporal summon rule (weakened summons, separate ceiling of 10) implemented by Claude Opus after Codex reached its usage limit. P3-02 is accepted with it.
+P3-03-U1 (user rules 2026-10-12: minions with a 10 s lifetime outside the ordinary cap and without a count limit; sniper aim locks 0.06 s before the shot) is implemented with implementer evidence only (35 suites 1866/0, 12 comparisons 920/0); it is not a queue task.
 Next: P5-02 (Astra gate #2). Codex is at its usage limit; the user decides between waiting and a fresh Opus review as a substitute. Then P6-01 → P6-04 → user plays the whole loop.
 P5-01 (local event meta) is implemented and waits for P5-02.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
