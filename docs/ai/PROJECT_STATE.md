@@ -7,8 +7,8 @@ Plan 1.1 (2026-10-12, user decision): **functional-first**. Until the PROTOTYPE 
 TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
 Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
 
-- Last updated: 2026-10-12 23:40 KST
-- Updated by: Claude Opus 5.5 via Claude Code (P3-02 enemy fixes E1, E2, E4, E5, N1; awaiting the P3-03 gate)
+- Last updated: 2026-10-12 KST (P3-03 closed after the user decided the temporal summon rule)
+- Updated by: Claude Opus 5.5 via Claude Code (took over P3-03 from Codex on the user's instruction; summon rule implemented)
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
 - Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference), 192 files. Provenance verified by SHA-256 on 2026-10-12 (P1-01): all 192 files match `reference/source_manifest.json`, the manifest origin folder `Downloads\Stellaria_v30.0`, and `Downloads\Stellaria_v30.0 (2).zip`. See §4 item 7 for copies that do **not** match. Evidence: `validation/20261012-p1-01-source-identity.log`.
@@ -20,17 +20,27 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
-| Compile status | **PASS — 101 GDScript files, 0 errors** | Funplay `get_script_errors` from Claude Code, 2026-10-12 23:35. |
-| Automated tests (latest code) | **PASS — 1812 checks / 0 failures across all 34 `tests/*_test.gd` suites** | Full regression 2026-10-12 about 23:30, `validation/20261012-p3-02-regression-summary.log`. See §2. |
+| Compile status | **PASS — 103 GDScript files, 0 errors** | Official Funplay `get_script_errors`, Claude Code, 2026-10-12 after the summon rule. |
+| Automated tests (latest code) | **PASS — 1850 checks / 0 failures across all 35 `tests/*_test.gd` suites** | `validation/20261012-p3-03b-regression-summary.log` (supersedes the Codex run 1842/0 in `20261012-p3-03-regression-summary.log`). See §2. |
 | Automated tests (stale) | None. | — |
-| Python differential (`compare_arcade_*.py`) | **PASS — 902 checks / 0 failures across 11 scripts** (new in the totals: `compare_arcade_enemies.py` 214, strict, 5 recorded E3 notes) | `validation/20261012-p3-02-compare-*.log`. See §2. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 920 checks / 0 unexpected differences across 12 scripts** (cards: 3 notes; enemies: 5 E3 exceptions, not exact equivalence) | `validation/20261012-p3-03b-regression-summary.log`. |
 | Runtime (visual) | Not verified. Nothing added on 2026-10-12 has been seen on screen: special chest, reroll, boss codex, bar markers, death overlay, level-up pick lock, result report, ID/name entry, ranking. No music heard. | — |
 | Human playtest | **No recorded full human playthrough for any phase.** | — |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
 
-Current totals are 1812 suite checks plus 902 Python differential checks (§2). Do not add the two into one number; older figures are superseded.
+Current totals are 1850 suite checks and 920 Python differential checks (§2). Do not add the two into one number; repeats and compile-file counts are separate. Human gates remain open.
 
-## 2. Latest automated results (full regression after P3-02, 2026-10-12 about 23:30 KST, Claude Code)
+## 2. Latest automated results (P3-03, 2026-10-12 KST, Codex)
+
+P3-03: fixed G1 (shockwave collision before player movement/trails); new moving-player differential failed 12/18 before the fix and passed 18/0 after it. Full regression now has 35 suites **1842/0**, 12 differentials **920/0**, official MCP compile **103/0**. Report: `docs/ai/P3-03_COMBAT_REVIEW.md`; code identity, commands, complete final outputs and log paths: `validation/20261012-p3-03-regression-summary.log`. All earlier totals/log tables below are historical, superseded by that summary.
+
+The new 30-check boundary suite covers shield/phase/invincible temporal contacts, pause/cards/resume at 15/60/120 FPS, death and boss entry. Existing mixed soak covers two simulated minutes at each of those rates (25 kinds, six hazard collections); 300-second bot loop: 681 kills, level 24, 8 chests. Headless timing is not rendered FPS, balance or human-playtest evidence.
+
+Environment limits: sandboxed Godot logs contain a native root-certificate-store diagnostic; the same new suite outside the sandbox passes without it. Storage differential initially failed to create a temporary subdirectory in the sandbox; approved outside-sandbox retry passed 23/0. No real score records or source files were altered. Editor MCP console error filter returned zero lines; that is separate from test logs.
+
+**Gate remains blocked:** the existing cap discards temporal contacts (18 enemies + 5 hits -> only 2 reservations). MASTER_PLAN P3-02 requires explicit resolution; calling this deliberate in the implementation handoff is not user approval. Awaiting user choice; P3-02 remains awaiting_verification, P3-03 blocked, P5-02 not started.
+
+### Historical evidence (P3-02 and earlier)
 
 P3-02 run: 34 suites, **1812 checks / 0 failures** (new suite `enemy_logic_fixes_test.gd` 65); 11 differentials, **902 checks / 0 failures** (the ten below unchanged in count, plus `compare_arcade_enemies.py` 214 with 5 recorded notes). Per-suite lines and log names of this run are in `validation/20261012-p3-02-regression-summary.log`; the tables below still show the log names of the P5-01 run and are superseded by that file. P3-02 results are implementer evidence; acceptance is the Astra gate P3-03.
 
@@ -88,7 +98,7 @@ Python differential against `reference/arcade/` (Python 3.14.5, arcade 3.3.3), a
 | `compare_arcade_store.py` | 23 | PASS | `20261012-p5-01-compare-store.log` |
 
 `compare_arcade_cards.py` is strict with three recorded notes (N1-N3 of `P2-02_CARD_AUDIT.md`). `compare_arcade_store.py` and the storage/flow suites work only in fresh folders under the OS temp directory and remove them; the project's `user://scores.json` did not exist before or after these runs.
-Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness (300 s bot: 576 kills, Lv.24, 6 chests). `special_mixed_soak_test.gd` was run once at its default settings; the 15/60/120 step matrix was not separately exercised.
+Bot runs use high HP / invincibility; they prove loop stability, not difficulty or fairness. Correction from P3-03: `special_mixed_soak_test.gd` itself iterates 15/60/120 steps per second; the matrix IS exercised by one suite invocation. See latest results above; the older 576-kill bot outcome is historical.
 
 ## 3. Implementation vs verification by phase
 
@@ -104,6 +114,9 @@ Bot runs use high HP / invincibility; they prove loop stability, not difficulty 
 Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 4. Known blockers and risks
+
+19. Temporal summon rule (user decision 2026-10-12, replaces the cap policy in items 17 and 18): a temporal shot that touches the player reserves a *weakened* temporal meteor (`summoned = true`): 40% health and 70% radius of an ordinary roll, and its own volley has 5 shots instead of 10 (`RunState.SUMMON_HEALTH`, `SUMMON_SIZE`, `SpecialEnemies.SUMMONED_BULLET_COUNT`; the user gave no numbers, so these are implementer defaults to tune after the prototype). Summoned meteors plus pending reservations have a separate ceiling of 10 (`SUMMON_CAP`); they do not use the 20 ordinary slots and ordinary spawning ignores them, so up to 30 meteors can be alive. A hit beyond the ceiling of 10 reserves nothing; nothing is reserved during a boss fight and a boss entrance clears reservations. Hatching-meteor children (kind 21) still use the ordinary 20 as in the source: the user's word '부화체' was read as the summoned meteors; confirm if hatch children should also move to the separate ceiling.
+18. P3-03: G1 fixed (shockwaves now resolve after movement and comet trails, matching the source). All final automated checks pass, but temporal-cap policy awaits the user; do not close the gate or promote P3-02 yet. Choose preserve-all queued summons under a live cap, explicit cap bypass, or explicit acceptance of dropping contacts. See `P3-03_COMBAT_REVIEW.md`. The older item 17 describes current code, NOT approved policy. E3 sniper swept-collision difference remains recorded.
 
 1. Version control: resolved by P0-04 (local Git, baseline `3aee103`). No remote; nothing is pushed. Claude commits locally at sensible checkpoints (user decision 2026-10-12); Codex commits only on request.
 2. Stale boss attack test: resolved by P0-02 (61/0 on current code).
@@ -131,6 +144,6 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json`. `P3-02` is implemented and waits for the Astra gate `P3-03` (Codex Astra High, started by the user). After that gate: `P5-02` (Astra gate #2), then `P6-01`. 16 of 31 queue tasks are done; P3-02 counts after P3-03, P5-01 after P5-02.
+See `docs/ai/CURRENT_TASK.json`. P3-03 is closed (Astra review by Codex, summon rule decided by the user and implemented by Claude Opus; that last change has implementer evidence only and is to be re-read at P5-02/P6-04). P3-02 is accepted with it. Next is P5-02 (Astra gate #2); Codex reached its usage limit, so the user decides whether to wait for it or to substitute a fresh Opus review. P6-01 (Claude Opus) follows. 18 of 31 queue tasks are done; P5-01 counts after P5-02.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
 P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

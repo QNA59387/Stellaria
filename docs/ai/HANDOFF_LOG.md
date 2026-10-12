@@ -432,3 +432,31 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P3-03 combat gate, Codex Astra High, started by the user. Then P5-02 (Astra), P6-01 (Opus).
 - Queue progress: 16 of 31 done (51.6%); P3-02 counts after P3-03.
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-12 KST — P3-03 — Codex — automated pass, policy blocked
+
+- Objective: independent accumulated combat integration review (P2-04, P4-04, P3-02, plus regression of P5-01 counters), functional logic only.
+- Model/effort: assigned Codex Astra High; user confirmed proceeding after the model prompt. No independent active-effort field is exposed by the inspection tools.
+- Completed: inspected preceding handoffs, actual diffs since `3aee103`, preserved Arcade flow and existing harnesses. Found/fixed G1: `RunState.tick` checked shockwaves before player movement and comet trails; now follows the source order. New moving-player differential failed 12/18 before the fix, passes 18/0. Added 30 boundary checks for protected temporal contacts, 15/60/120 frame pause/cards/resume, death and both boss entrances.
+- Files: gameplay `scripts/core/run_state.gd` only; new `tests/combat_gate_snapshot.gd`, `tests/compare_arcade_combat_gate.py`, `tests/combat_gate_test.gd`; review `docs/ai/P3-03_COMBAT_REVIEW.md`; updated PROJECT_STATE, TASKS, SOURCE_PARITY_MATRIX, TEST_PROTOCOL, HANDOFF_LOG, CURRENT_TASK; new validation logs. Existing untracked UID files preserved.
+- Tests: all 35 Godot suites **1842/0**, 12 Python comparators **920/0 unexpected differences** (3 card notes and 5 enemy E3 exceptions are not exact equalities). Summary `validation/20261012-p3-03-regression-summary.log` contains raw final outputs, commands, log paths and changed-file Git blob identities. Counts exclude retries, snapshots and compile files.
+- Integration: mixed soak at 15/60/120 simulation steps per second, two simulated minutes each, all 25 kinds/six hazard arrays; 300-second bot loop passes. Corrected the old statement that the rate matrix had not run. Synthetic survivability is not balance evidence.
+- Official MCP: project/scene/tree inspected; compile 103 files/0 GDScript errors, editor error log 0 lines, not playing, time scale 1. No direct HTTP, GUI Play/Stop, sound, source/addon edit or live participant-record write.
+- Environmental diagnostics: sandboxed Godot emitted native root-certificate-store errors; identical 30-check boundary suite outside sandbox passed with no diagnostic. Storage comparison first failed at creating its temp subdirectory; approved outside-sandbox retry passed 23/0. Failed attempts retained. Boundary fixture's first 3 failed assertions incorrectly counted surviving meteors instead of actual summon emissions; fixture corrected without gameplay change.
+- BLOCKED, NOT COMPLETE: current cap still drops temporal hits (18 enemies + 5 contacts -> 2 reservations). MASTER_PLAN requires explicit resolution. The user was asked to choose all reservations queued under the live cap (recommended), cap bypass after 0.8 s, or explicit acceptance of dropped contacts. No answer recorded in this handoff. P3-02 remains awaiting_verification, P3-03 blocked, no parity rows promoted. Claude must not treat this as a completed gate or start dependent P6-01.
+- Other limits: E3 sniper swept collision remains a documented decision/difference; five exception keys are not exhaustive equality checks. Prior intentional death/chest/cap differences remain. No on-screen/audio/user-playtest evidence; HV gates stay pending.
+- Next action/model: user answers temporal-cap policy; Codex Astra High implements/verifies that bounded decision and closes P3-03. Then P5-02, Codex Astra High (not started), followed by P6-01, Claude Opus. Do not redo unchanged successful suites without a relevant code change.
+- Queue progress: **16/31 (51.6%)**; task-count progress, not gameplay percentage.
+- Git identity: base `c19ae26cd3fd5cdb4c79b0672a0de895683c898e` plus local uncommitted P3-03 edits. No commit or push requested/performed.
+
+## 2026-10-12 KST — P3-03 closed — Claude Opus 5.5 (Claude Code, local), taken over from Codex
+
+- Context: Codex stopped at its usage limit with P3-03 blocked on the temporal-cap policy. The user told Claude to continue. Codex's uncommitted work (G1 fix, combat gate tests, review, docs) was inspected and kept unchanged.
+- User decision (in place of the three listed options): ordinary ceiling stays 20; temporal-hit summons are weakened temporal meteors with different health and size; they have their own ceiling of 10.
+- Implemented: `run_state.gd` (`SUMMON_CAP`, `SUMMON_HEALTH` 0.4, `SUMMON_SIZE` 0.7, `summoned_count`, `has_spawn_slot`, `queue_temporal_summon`, flagged spawn), `special_enemies.gd` (5-shot volley for summoned meteors). Numbers are implementer defaults.
+- Tests: `enemy_logic_fixes_test.gd` 73/0; `temporal_enemy_test.gd`, `special_integration_test.gd`, `special_mixed_soak_test.gd` adapted. Full regression 35 suites 1850/0, 12 comparisons 920/0 (`validation/20261012-p3-03b-regression-summary.log`); Funplay compile 103 files, 0 errors.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Not verified: the summon rule has no cross-model review and nothing was seen on screen. Open questions: hatching-meteor children and the separate ceiling; E3 sniper; tuning of 0.4 / 0.7 / 5.
+- Next task/model: P5-02 event-meta gate, Codex Astra High when its usage allows, or a fresh Opus subagent review if the user approves the substitution. Then P6-01, Claude Opus.
+- Queue progress: 18 of 31 done (58.1%).
+- Git state: committed on `main` right after this entry, including Codex's P3-03 files and the Godot `.uid` files.

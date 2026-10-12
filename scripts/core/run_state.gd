@@ -83,6 +83,9 @@ var fields: Array[Dictionary] = []
 var trails: Array[Dictionary] = []
 var hostile: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
+const SUMMON_CAP := 10
+const SUMMON_HEALTH := 0.4
+const SUMMON_SIZE := 0.7
 var mine_zones: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
 var prism_waves: Array[Dictionary] = []
@@ -214,13 +217,16 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if not dying: invincible = maxf(0, invincible - dt)
 	# The source spawns a boss after this countdown, so the entrance grace is still whole.
 	if encounter_stage != stage_before and encounter_stage in ["mid_boss","final_boss"]: invincible = maxf(invincible,2.5)
-	SpecialEnemies.step_waves(self,dt)
 	if over: return
 	for warning: Dictionary in temporal_summons.duplicate():
 		warning.life = maxf(0,float(warning.life)-dt)
 		if warning.life <= 0.000001:
 			temporal_summons.erase(warning)
-			spawn_enemy(warning.pos,19)
+			var spawnling: Dictionary = spawn_enemy(warning.pos,19)
+			# User rule (2026-10-12): a summoned meteor is a weakened temporal meteor.
+			spawnling.summoned = true
+			spawnling.max_hp = float(spawnling.max_hp)*SUMMON_HEALTH; spawnling.hp = spawnling.max_hp
+			spawnling.radius = float(spawnling.radius)*SUMMON_SIZE
 			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
 			event.emit("teleport")
 	if not dying:
@@ -290,6 +296,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				player_burn_timer = 1.0
 				feedback.emit("burn",player)
 	if over: return
+	# Source tick: move the player, resolve comet trails, then expand/hit shockwaves.
+	# Testing waves before movement both steals valid dodges and changes which
+	# concurrent hazard establishes the player's invincibility window.
+	SpecialEnemies.step_waves(self,dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp <= 0: continue
@@ -503,13 +513,20 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	enemies.append(enemy)
 	return enemy
 
+func summoned_count() -> int:
+	var count := 0
+	for enemy: Dictionary in enemies:
+		if enemy.get("summoned",false): count += 1
+	return count
+
 func has_spawn_slot() -> bool:
-	return not BossFlow.fighting(self) and enemies.size()+temporal_summons.size() < 20
+	# Summoned temporal meteors have their own ceiling and do not use ordinary slots.
+	return not BossFlow.fighting(self) and enemies.size()-summoned_count() < 20
 
 func queue_temporal_summon(at: Vector2) -> void:
-	# Reserve against the same twenty-enemy ceiling used by normal spawning.
-	# Five simultaneous hits still reserve five independent meteors when space exists.
-	if not has_spawn_slot(): return
+	# User rule (2026-10-12): summoned meteors and their reservations share a separate
+	# ceiling of SUMMON_CAP; the ordinary twenty-meteor ceiling does not apply to them.
+	if BossFlow.fighting(self) or summoned_count()+temporal_summons.size() >= SUMMON_CAP: return
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 

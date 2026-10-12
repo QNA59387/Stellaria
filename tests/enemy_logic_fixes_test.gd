@@ -137,13 +137,38 @@ func verify() -> void:
 	var kinds: Array = []
 	for enemy: Dictionary in s.enemies: kinds.append(int(enemy.kind))
 	check(s.enemies.size() == 5 and kinds.count(19) == 5 and s.temporal_summons.is_empty(),"after the warning five temporal meteors appear")
-	# Policy: reservations count against the 20-meteor cap, and a hit that finds the cap full
-	# (or lands during a boss fight) reserves nothing. This is deliberate and recorded in
-	# PROJECT_STATE; it is not silent loss by accident.
+	# User rule (2026-10-12): summoned meteors are weakened and have their own ceiling of ten,
+	# separate from the ordinary twenty. Nothing is reserved during a boss fight.
+	var reference: Dictionary = s.meteors[19]
+	check(s.enemies.all(func(n: Dictionary) -> bool: return n.summoned and n.hp == n.max_hp and float(n.radius) <= float(reference.radius)*1.2*State.SUMMON_SIZE+0.001 and float(n.radius) >= float(reference.radius)*0.8*State.SUMMON_SIZE-0.001),"summoned meteors are marked and smaller")
+	var seed_state := State.new(); seed_state.setup(root.get_node("App").source_catalog,7); seed_state.elapsed = 100.0
+	var twin := State.new(); twin.setup(root.get_node("App").source_catalog,7); twin.elapsed = 100.0
+	var normal: Dictionary = seed_state.spawn_enemy(Vector2(300,300),19)
+	twin.spawning = false; twin.treasure_next = INF; twin.mid_boss_spawned = true; twin.final_boss_spawned = true; twin.player = Vector2(1000,600); twin.next_xp = 1000000000000
+	twin.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
+	twin.tick(0.0,Vector2.ZERO,twin.player,false)
+	check(twin.enemies.size() == 1 and is_equal_approx(twin.enemies[0].max_hp,normal.max_hp*0.4) and is_equal_approx(twin.enemies[0].radius,normal.radius*0.7),"a summoned meteor has 40% health and 70% size of the same roll")
+	s = fresh(); e = place(s,19,Vector2(300,300)); e.speed = 0.0; e.summoned = true
+	Special.fire_temporal_volley(s,e)
+	var summoned_delays: Array = []
+	for shot: Dictionary in s.hostile: summoned_delays.append(float(shot.retarget_at))
+	check(s.hostile.size() == 5 and is_equal_approx(summoned_delays.min(),1.0) and is_equal_approx(summoned_delays.max(),2.0),"a summoned meteor fires five shots with the same 1 to 2 s retarget spread")
 	s = fresh()
-	for i in 18: place(s,0,Vector2(100+40*i,200))
+	for i in 20: place(s,0,Vector2(100+40*i,200))
 	for i in 5: s.queue_temporal_summon(Vector2(300,300))
-	check(s.temporal_summons.size() == 2 and s.enemies.size()+s.temporal_summons.size() == 20,"cap policy: only as many reservations as free slots")
+	check(s.temporal_summons.size() == 5 and not s.has_spawn_slot(),"five hits reserve five summons even when twenty ordinary meteors are alive")
+	for i in 50: tick(s,1.0/60)
+	check(s.summoned_count() == 5 and s.enemies.size() == 25 and not s.has_spawn_slot(),"the summons appear beside the full ordinary list")
+	s.enemies = s.enemies.filter(func(n: Dictionary) -> bool: return n.get("summoned",false) or int(n.id) % 2 == 0)
+	check(s.has_spawn_slot(),"summoned meteors do not use ordinary slots")
+	s = fresh()
+	for i in 14: s.queue_temporal_summon(Vector2(300,300))
+	check(s.temporal_summons.size() == 10,"at most ten reservations")
+	for i in 50: tick(s,1.0/60)
+	s.queue_temporal_summon(Vector2(300,300))
+	check(s.summoned_count() == 10 and s.temporal_summons.is_empty(),"with ten summoned meteors alive a further hit reserves nothing")
+	s.enemies.pop_back(); s.queue_temporal_summon(Vector2(300,300)); s.queue_temporal_summon(Vector2(300,300))
+	check(s.temporal_summons.size() == 1,"a freed place can be reserved again, counting reservations")
 	s = fresh(320); s.mid_boss_spawned = false
 	Boss.begin(s,13)
 	s.queue_temporal_summon(Vector2(300,300))

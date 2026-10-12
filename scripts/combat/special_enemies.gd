@@ -8,6 +8,7 @@ const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Col
 const EXPLOSION_RADIUS := 150.0
 const EXPLOSION_DAMAGE := 28.0
 const TEMPORAL_BULLET_COUNT := 10
+const SUMMONED_BULLET_COUNT := 5
 const TEMPORAL_BULLET_DAMAGE := 10.0
 const MINE_RADIUS := 80.0
 const MINE_DAMAGE := 28.0
@@ -282,12 +283,13 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 
 static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
-	for i in TEMPORAL_BULLET_COUNT:
+	var count := SUMMONED_BULLET_COUNT if e.get("summoned",false) else TEMPORAL_BULLET_COUNT
+	for i in count:
 		if s.hostile.size() >= 240: break
-		var angle := i*TAU/TEMPORAL_BULLET_COUNT
+		var angle := i*TAU/count
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
 			"damage":TEMPORAL_BULLET_DAMAGE*s.difficulty(s.elapsed,0.12),"radius":7.0,
-			"source":19,"age":0.0,"temporal":true,"retarget_at":lerpf(1.0,2.0,float(i)/9.0),
+			"source":19,"age":0.0,"temporal":true,"retarget_at":lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
 	s.event.emit("enemy_shoot")
 

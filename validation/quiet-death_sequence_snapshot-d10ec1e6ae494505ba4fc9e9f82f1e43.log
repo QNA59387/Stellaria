@@ -1,0 +1,5 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+DEATH_SEQUENCE_SNAPSHOT:{"drones_while_dying":[4,true],"duration":2.6,"fatal_contact_kill":[1,true,false],"frozen_clocks":[5.0,100.0,0],"give_up":[true,false,1500],"intro_holds_death":[[0.5,2.6],[0.0,2.1,true]],"no_second_death":[[2.1,0.0,true],[2.1,0.0,true]],"pickup_while_dying":[0,1,1],"player_clocks":[1.0,5.0,3,0.1,0.28,-0.28],"recoil_while_dying":[35.0,0],"revive":[false,false,100.0,3.0,0.0],"shot_passes_wreck":[1,true,0.0],"slow_motion_30fps":[128.000030517578,1.6,false],"slow_motion_60fps":[128.000030517578,1.6,false],"slow_motion_big_steps":[[107.000007629395,1.6,false],[109.800010681152,1.5,false],[116.800018310547,0.0,true]],"spawn_while_dying":[2,0.487333333333333],"timeline":[[true,false,0.0,2.6,0,[640.0,340.0]],[true,1.95,100.0,640.0,340.0],157,true,false,100.0,640.0,2234]}

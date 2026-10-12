@@ -54,12 +54,12 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P3-02 (enemy fixes E1, E2, E4, E5, N1) is implemented and awaits verification; E3 waits for a user decision.
-Next: P3-03 (Astra gate #1, the user starts Codex) → P5-02 (Astra gate #2) → P6-01 → P6-04 → user plays the whole loop.
+P3-03 (combat gate #1) is closed: Codex Astra review and G1 fix, then the user's temporal summon rule (weakened summons, separate ceiling of 10) implemented by Claude Opus after Codex reached its usage limit. P3-02 is accepted with it.
+Next: P5-02 (Astra gate #2). Codex is at its usage limit; the user decides between waiting and a fresh Opus review as a substitute. Then P6-01 → P6-04 → user plays the whole loop.
 P5-01 (local event meta) is implemented and waits for P5-02.
 After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
 ASTRA-H runs only at P3-03 combat gate, P5-02 event-meta gate, and P6-03 final release gate unless the user approves extra use.
-The queue has 31 tasks since plan 1.1 (P6-08 added).
+The queue has 31 tasks since plan 1.1 (P6-08 added). 18 of 31 are done.
 
 ## NEXT / LATER — default order
 
@@ -143,14 +143,14 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 ### P3-02 — Confirmed enemy fixes and temporal extension checks
 
 - Model: OPUS; P3-03 is the cross-model combat gate
-- Status: implemented 2026-10-12, awaiting verification at P3-03 (34 suites 1812/0, 11 differentials 902/0)
+- Status: done 2026-10-12 (accepted at P3-03; the cap policy was replaced by the user's summon rule)
 - Depends on: P3-01
 - Scope and acceptance: MASTER_PLAN.md task P3-02.
 
 ### P3-03 — Combat integration gate #1
 
 - Model: ASTRA-H
-- Status: todo
+- Status: done 2026-10-12. Codex Astra review + G1 fix (`P3-03_COMBAT_REVIEW.md`); blocker resolved by the user's summon rule, implemented by Claude Opus (35 suites 1850/0, 12 comparisons 920/0). The summon rule itself has implementer evidence only.
 - Depends on: P3-02, P2-04, P4-04; include P5-01 evidence if it already changed combat-result data
 - Scope and acceptance: MASTER_PLAN.md task P3-03.
 
@@ -243,6 +243,8 @@ The queue has 31 tasks since plan 1.1 (P6-08 added).
 - Scope and acceptance: MASTER_PLAN.md task P0-05.
 
 ## BLOCKED / conditional work
+
+- P3-03: temporal contacts at the 20-meteor ceiling are dropped by current code (18 live + 5 contacts -> 2 reservations). User must choose preserve-all queued spawns, bypass the live cap, or explicitly accept dropping contacts. Do not silently choose, mark the gate done, start P5-02, or let Claude start dependent P6-01 before resolution.
 
 - User decision 2026-10-12: the Cloudflare shared leaderboard (P5-03/P5-04) is deferred until the base game is fully built; do not start it earlier, including mock work, without a new instruction. Live checks additionally require a designated test event/endpoint.
 - P5-04 remains blocked until that endpoint is available. No test writes to production.

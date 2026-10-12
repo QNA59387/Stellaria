@@ -1,12 +1,12 @@
 {
-  "task_id": "P3-03",
-  "owner": "unassigned (reserved for Codex Astra High; the user starts it)",
+  "task_id": "P5-02",
+  "owner": "unassigned (planned: Codex Astra High; waiting for the user's choice because Codex reached its usage limit)",
   "agent": "",
   "status": "idle",
   "started_at": "",
   "files_in_scope": [],
   "acceptance_criteria": [
-    "MASTER_PLAN.md task P3-03: combat integration gate #1 over P2-04, P4-04 and P3-02"
+    "MASTER_PLAN.md task P5-02: event-meta integration gate #2 over P5-01"
   ],
-  "notes": "P3-02 (Claude Opus 5.5) is implemented and awaiting verification at this gate: see the 2026-10-12 P3-02 entry in HANDOFF_LOG.md and the Resolution section of P3-01_ENEMY_AUDIT.md. Evidence: validation/20261012-p3-02-regression-summary.log. Claude does not take this task. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "P3-03 was closed on 2026-10-12: Codex Astra review and G1 fix, then the user's temporal summon rule implemented by Claude Opus (see P3-03_COMBAT_REVIEW.md, Resolution). That last change has implementer evidence only; re-read it in this gate. Evidence: validation/20261012-p3-03b-regression-summary.log. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

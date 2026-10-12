@@ -1,0 +1,452 @@
+P3-03 combat integration regression, 2026-10-12 KST
+Base HEAD: c19ae26cd3fd5cdb4c79b0672a0de895683c898e, plus uncommitted P3-03 changes.
+Git blob identities (git hash-object, not commit IDs):
+scripts/core/run_state.gd c4162d0d7b3c890f1df7c337b873f6d71ea739b2
+tests/combat_gate_snapshot.gd d6a9db215b3d1a1e567cac16bc658e07ba63ae70
+tests/compare_arcade_combat_gate.py 00854bb5608b2dfb20a1524a94c5ced314c6a6ae
+tests/combat_gate_test.gd 1b043a29eda32d8b3a5eaa43b89c5b1a2bf7113e
+
+Commands (all wrapped in rtk proxy):
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-QuietTest.ps1 -TestScript <suite> -TimeoutSeconds 120
+python -I -B tests/compare_arcade_<name>.py
+New boundary suite used TimeoutSeconds 60. Every engine invocation is headless/Dummy audio/CreateNoWindow.
+Store comparison initial sandbox attempt failed before comparison (temporary subdirectory PermissionError); approved outside-sandbox retry passed. Full initial output retained below.
+Sandboxed engine processes emitted a native root-certificate-store diagnostic, not a GDScript error. Same boundary suite rerun outside sandbox passed with no diagnostic. No TLS/network fix attempted.
+
+FINAL UNIQUE COUNTS: 35 suites, 1842 checks, 0 failed assertions, 0 nonzero final exits.
+12 comparators, 920 checks, 0 unexpected differences, 0 nonzero final exits.
+Counts are separate. Card comparator records 3 known differences; enemy comparator records 5 E3 exceptions; these are NOT 920 exact equalities.
+foundation_test.gd prints no check count, so contributes 0 counted assertions.
+Snapshot runs, failed/repeated attempts and compile files are not added as extra checks.
+
+
+=== advanced_special_batch_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ADVANCED_SPECIAL_BATCH: PASS (42 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-advanced_special_batch_test-61ae32562cdb4cdca0c7aef98909dbcc.log
+
+
+=== boss_attack_patterns_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_ATTACK_PATTERNS checks=61 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_attack_patterns_test-468d1d9ae0f54dd29c49c8a90c2b164c.log
+
+
+=== boss_codex_music_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_CODEX_MUSIC checks=62 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_codex_music_test-b82585addf9f4de19c8707de9a746456.log
+
+
+=== boss_foundation_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_FOUNDATION checks=63 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_foundation_test-e2b639e599cc4a5c901b07b0dd9e65fa.log
+
+
+=== boss_integration_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_INTEGRATION checks=98 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_integration_test-33a4c8a2a92a432184638f44d4ce0dde.log
+
+
+=== boss_rewards_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_REWARDS checks=115 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_rewards_test-a48870433d6e4ac8b5681f6d67c4e173.log
+
+
+=== boss_special_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+BOSS_SPECIAL checks=99 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-boss_special_test-8e214ae9b71848cdadcf3427cc6c2394.log
+
+
+=== card_effects_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+CARD_EFFECTS: PASS (88 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-card_effects_test-45043d4569704f34b8f2b93f8fbe5889.log
+
+
+=== card_logic_fixes_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+CARD_LOGIC_FIXES checks=63 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-card_logic_fixes_test-516aaac5a936495eb0647088e86c9233.log
+
+
+=== combat_parity_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+COMBAT_PARITY checks=201 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-combat_parity_test-112acff541db4d3e82750b995a67efc3.log
+
+
+=== comet_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+COMET_ENEMY: PASS (21 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-comet_enemy_test-d0431074859d470f90ce36d53852fce4.log
+
+
+=== death_sequence_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+DEATH_SEQUENCE checks=58 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-death_sequence_test-4955ea8eb84b420497253a6eb81583c4.log
+
+
+=== echo_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ECHO_ENEMY: PASS (21 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-echo_enemy_test-f7a9ce41f05b480898628d4d1229ca50.log
+
+
+=== enemy_combat_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ENEMY_COMBAT: PASS (76 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-enemy_combat_test-d32ef8750bec4d0fb674f71a2b91e113.log
+
+
+=== enemy_logic_fixes_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ENEMY_LOGIC_FIXES checks=65 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-enemy_logic_fixes_test-81558117e6c346b49f9311f17592ea71.log
+
+
+=== event_flow_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+EVENT_FLOW checks=53 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-event_flow_test-69b1a497e49449a5a74a5458292292c8.log
+
+
+=== explosive_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+EXPLOSIVE_ENEMY: PASS (23 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-explosive_enemy_test-ac01869282994e38afc7e3d23cc8781b.log
+
+
+=== foundation_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+FOUNDATION_CHECKS: PASS (0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-foundation_test-a2353507351b4e0a8ce3a58923f5a1bc.log
+
+
+=== hatching_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+HATCHING_ENEMY: PASS (22 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-hatching_enemy_test-a8fb513df3b54bd7b8eaaa0a24c26481.log
+
+
+=== isolated_script_diagnostics_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ISOLATED_DIAGNOSTICS checks=5 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-isolated_script_diagnostics_test-6712927d70c741cb849a7b37eddfbfab.log
+
+
+=== phase1_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SOAK: time=180.000000000035 kills=383 orbs=376 cards=17 enemies=20 bullets=8
+PHASE1_CHECKS: PASS (156 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-phase1_test-cb351e3442c940a697c37b00d37352d6.log
+
+
+=== phase2_end_to_end_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PHASE2_END_TO_END: PASS (10 checks, 0 failures; time=300.000000000056 kills=681 level=24 chests=8)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-phase2_end_to_end_test-a59dac58907a496490de2ba7a8e490dd.log
+
+
+=== phase2_followup_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PHASE2_FOLLOWUP: PASS (52 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-phase2_followup_test-28310219cda546f19624407f8687b163.log
+
+
+=== phase2_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PHASE2_SOAK: time=300.000000000056 kills=628 cards=37 chests=7
+PHASE2_CHECKS: PASS (27 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-phase2_test-d461ec0ed08c48bfa8cc7df59a0a325d.log
+
+
+=== progression_scaffold_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PROGRESSION_SCAFFOLD: PASS (10 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-progression_scaffold_test-bc05df21a3514161984fc90ffffe8ff4.log
+
+
+=== pulse_core_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+PULSE_CORE_ENEMY: PASS (26 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-pulse_core_enemy_test-301f362d73434788a5c8f43eceec6ee8.log
+
+
+=== ranged_support_batch_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+RANGED_SUPPORT_BATCH: PASS (55 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-ranged_support_batch_test-3c28df5143a04bef95ce4087838d8430.log
+
+
+=== score_store_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCORE_STORE checks=40 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-score_store_test-65a5667fa64b4695b4eeb3ae20e5e883.log
+
+
+=== shockwave_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SHOCKWAVE_ENEMY: PASS (30 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-shockwave_enemy_test-0172aeedc37f426fb77274aa23957637.log
+
+
+=== special_enemies_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SPECIAL_ENEMIES: PASS (28 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-special_enemies_test-f43a19c9771248139497479cf974db28.log
+
+
+=== special_integration_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SPECIAL_INTEGRATION checks=70 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-special_integration_test-e5419b5e91574f40b0c851a1265d566d.log
+
+
+=== special_mixed_soak_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+MIXED_SOAK fps=15 seconds=120.07 kills=338 cards=16 kinds=25 hazards=["temporal_summons", "trails", "hostile", "prism_waves", "mine_zones", "waves"]
+MIXED_SOAK fps=60 seconds=120.02 kills=570 cards=19 kinds=25 hazards=["temporal_summons", "trails", "hostile", "prism_waves", "mine_zones", "waves"]
+MIXED_SOAK fps=120 seconds=120.01 kills=346 cards=16 kinds=25 hazards=["temporal_summons", "trails", "hostile", "mine_zones", "prism_waves", "waves"]
+MIXED_SOAK checks=18 failures=0
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-special_mixed_soak_test-32ef6a7840d141d9afcfaa37d39cd2ea.log
+
+
+=== temporal_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+TEMPORAL_ENEMY: PASS (27 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-temporal_enemy_test-6673a82a8b0c45af96db54b40a2b9a84.log
+
+
+=== void_mine_enemy_test.gd, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+VOID_MINE_ENEMY: PASS (27 checks, 0 failures)
+ERROR: Failed to read the root certificate store.
+   at: get_system_ca_certificates (platform/windows/os_windows.cpp:2570)
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-void_mine_enemy_test-7980e80cb6f64d58b775b0f16166a673.log
+
+
+=== compare_arcade_boss_attacks.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_BOSS_ATTACK_DIFFERENTIAL checks=12 failures=0
+
+
+=== compare_arcade_boss_codex.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_BOSS_CODEX_DIFFERENTIAL checks=8 failures=0
+
+
+=== compare_arcade_boss_integration.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_BOSS_INTEGRATION checks=25 failures=0
+
+
+=== compare_arcade_boss_rewards.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_BOSS_REWARDS_DIFFERENTIAL checks=55 failures=0
+
+
+=== compare_arcade_boss_special.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_BOSS_SPECIAL_DIFFERENTIAL checks=35 failures=0
+
+
+=== compare_arcade_cards.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_CARD_AUDIT checks=368 failures=0 notes=3
+
+
+=== compare_arcade_combat.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_DIFFERENTIAL checks=54 failures=0
+
+
+=== compare_arcade_combat_gate.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-combat_gate_snapshot-4d118939a12840faa74fe9a606c33830.log
+ARCADE_COMBAT_GATE checks=18 failures=0
+
+
+=== compare_arcade_death.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_DEATH_DIFFERENTIAL checks=17 failures=0
+
+
+=== compare_arcade_enemies.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_ENEMY_AUDIT checks=214 failures=0 notes=5
+
+
+=== compare_arcade_meta.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_META_DIFFERENTIAL checks=91 failures=0
+
+
+=== compare_arcade_store.py, final exit=0 ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+ARCADE_STORE_DIFFERENTIAL checks=23 failures=0
+
+
+=== combat_gate_test.gd, final exit=0 ===
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+COMBAT_GATE checks=30 failures=0
+QUIET_TEST exit=0 log=C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\validation\quiet-combat_gate_test-790f248f8f6645f4b4aec3351c7e4d93.log
+
+
+=== initial compare_arcade_store.py sandbox failure (not hidden) ===
+[rtk] /!\ No hook installed — run `rtk init -g` for automatic token savings
+Traceback (most recent call last):
+  File "C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot\tests\compare_arcade_store.py", line 48, in <module>
+    (work / "samples").mkdir()
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\김은준PC\AppData\Local\Python\pythoncore-3.14-64\Lib\pathlib\__init__.py", line 1011, in mkdir
+    os.mkdir(self, mode)
+    ~~~~~~~~^^^^^^^^^^^^
+PermissionError: [WinError 5] 액세스가 거부되었습니다: 'C:\\Users\\김은준PC\\AppData\\Local\\Temp\\stellaria-store-zy_gvj2u\\samples'
+
+MCP after changes:
+get_script_errors path=res:// language=gdscript max_files=300: checked=103 error_count=0.
+get_console_logs severity=error max_lines=80 include_rotated=false: line_count=0 in editor's godot.log.
+get_play_state: is_playing_scene=false, current_scene_path=res://scenes/main.tscn, time_scale=1.0.
+The editor log is not the quiet-test logs; native certificate diagnostics above are reported separately.
+

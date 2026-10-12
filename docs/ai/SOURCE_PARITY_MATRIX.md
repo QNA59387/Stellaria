@@ -14,6 +14,10 @@ Allowed statuses (no others):
 "Current" evidence = log newer than the last code edit (2026-10-11 13:43). Older logs are cited but do not make a row `VERIFIED`.
 Rule: a similarly named script is never evidence by itself.
 
+Note (2026-10-12, summon rule): by user decision temporal-hit summons are weakened temporal meteors (40% health, 70% radius, 5-shot volley) under a separate ceiling of 10; this is a user extension with no source counterpart. P3-03 is closed.
+
+Note (2026-10-12, P3-03): automated integration review found/fixed G1 (shockwave collision before player movement/trails). New differential 18/0 and boundary suite 30/0; full regression 35 suites 1842/0, 12 comparators 920/0, MCP compile 103/0. See `P3-03_COMBAT_REVIEW.md` and `validation/20261012-p3-03-regression-summary.log`. No new status promotion: gate remains blocked on explicit resolution of the temporal-cap conflict. Existing cap behavior is not user approval. E3 sniper exception is not source equivalence; visual/human gates remain pending.
+
 Note (2026-10-12, P3-02): findings E1, E2, E4, E5 and note N1 are fixed; `compare_arcade_enemies.py` is strict and reports 214 keys equal apart from five recorded E3 keys (sniper swept collision, user decision). Rows stay unpromoted until the P3-03 gate.
 
 Note (2026-10-12, P3-01): every non-boss kind was compared with the source in `tests/compare_arcade_enemies.py` (214 keys, 187 equal); per-kind results and the open findings E1-E5 are in `docs/ai/P3-01_ENEMY_AUDIT.md`. Section C rows are promoted after P3-02 and the P3-03 gate, not before.

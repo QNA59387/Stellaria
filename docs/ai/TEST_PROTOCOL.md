@@ -84,6 +84,8 @@ Editor Play/Stop and Funplay `enter_play_mode` / `exit_play_mode` / `capture_*` 
 
 ## 7. Regression procedure (every task)
 
+P3-03 additions: `combat_gate_test.gd` checks protected temporal contacts and pause/card/death/boss boundaries (30 checks); `python -I -B tests/compare_arcade_combat_gate.py` compares moving-player shockwaves and trail damage priority at 15/60/120 FPS (18 keys). Use the quiet runner for the GDScript suite. `special_mixed_soak_test.gd` already contains all three simulation rates; one invocation covers the rate matrix. Never count retained E3 exceptions as exact source equalities or a cap-policy assertion as user approval.
+
 1. Before: section 3 checks when inspecting live Godot; reuse current evidence for unchanged code and run focused baseline checks where gaps exist.
 2. After: compile and affected/new suites. Run full regression for shared simulation/persistence changes, independent bundle acceptance, and release; docs-only changes need document checks.
 3. Failures are fixed in the same task only if they are inside `files_in_scope`; otherwise open a new task.
