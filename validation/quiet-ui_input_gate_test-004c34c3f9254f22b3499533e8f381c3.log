@@ -1,0 +1,17 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+root size (64, 64) visible rect [P: (0.0, 0.0), S: (1280.0, 720.0)]
+P1 after R: ranking=true focus=Button '게임 시작  /  ENTER'
+P1 after ENTER down: ranking=false focus=Button '게임 시작  /  ENTER'
+P1 after ENTER up: ranking=false current_scene=Run:<Node2D#39577454146> menu valid=true children=[App:<Node#27514635698>, FunplayMcpRuntimeBridge:<Node#27866957236>, MainMenu:<Control#33386661327>, Run:<Node2D#39577454146>]
+P2 result: kind=result focus=Button '기록 입력 / ENTER'
+P2 after DOWN: focus=Button '일시정지 / ESC'
+P2 after ENTER down: page=identity focus=LineEdit ''
+P2 after ENTER up: valid=true page=identity current_scene=<Object#null> children=[App:<Node#27514635698>, FunplayMcpRuntimeBridge:<Node#27866957236>, Run:<Node2D#42983228879>]
+P3 pause focus=Button '계속하기 / ESC'
+P3 after echo RIGHT focus=Button '일시정지 / ESC' tab=0
+P3 after ENTER kind=pause confirm=false focus=Button '계속하기 / ESC'
+P3 after ENTER2 kind= over=false
+P4 click tab -> tab=0
+P4 click close -> paused=true kind=pause
+UI_INPUT_GATE checks=0 failures=0

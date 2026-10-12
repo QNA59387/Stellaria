@@ -132,10 +132,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	else: return
 	get_viewport().set_input_as_handled()
 
-func _label(text: String, size: int = 20, parent: Node = null) -> Label:
+func _label(text: String, font_size: int = 20, parent: Node = null) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_font_size_override("font_size", font_size)
 	(parent if parent != null else column).add_child(label)
 	return label
 

@@ -56,7 +56,7 @@ func verify() -> void:
 	s.owned[freeze_card.id] = 1; s.stats.freeze = 1.0; s.freeze_timer = 1.5
 	s.owned[nova_card.id] = 1; s.stats.nova = 1.0; s.special_timer = 3.0
 	var running := Info.status_lines(s)
-	check(running.has("위상 방어  ×2") and running.has("급속  7.2초") or running.has("급속  7.3초"),"running buffs are listed with their remaining time")
+	check(running.has("위상 방어  ×2") and (running.has("급속  7.2초") or running.has("급속  7.3초")),"running buffs are listed with their remaining time")
 	check(running.has("%s  다음 발동까지 1.5초 / 3초" % freeze_card.name),"freeze cooldown uses the source period of 4 - rank")
 	check(running.has("%s  다음 발동까지 5.0초 / 8초" % nova_card.name),"timed skills show period minus the elapsed part")
 	check(Info.cooldown(s,"damage") == [0.0,0.0],"an effect without a timer has no cooldown")

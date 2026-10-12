@@ -57,6 +57,10 @@ static func status_lines(s: RefCounted) -> Array[String]:
 			lines.append("%s  다음 발동까지 %.1f초 / %.0f초" % [card.name, timer[0], timer[1]])
 	return lines
 
+## Python "{:g}" for the magnitudes shown here: at most four decimals, no trailing zeros.
+static func _plain(value: float) -> String:
+	return ("%.4f" % value).rstrip("0").rstrip(".")
+
 static func stat_lines(s: RefCounted) -> Array[String]:
 	var specials: Array[String] = []
 	for card: Dictionary in s.pool:
@@ -74,7 +78,7 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 		"관통  %d" % int(s.stat("pierce")),
 		"경험치 보너스  %.0f%%" % (s.stat("xp") * 100),
 		"버프 드롭  %.1f%%" % (buff_drop_chance(s) * 100),
-		"경험치 수집  %.0f (+%.0f%%)" % [100 * (1 + s.stat("magnet")), s.stat("magnet") * 100],
+		"경험치 수집  %s (+%s%%)" % [_plain(100 * (1 + s.stat("magnet"))), _plain(s.stat("magnet") * 100)],
 		"상자 감별  +%.0f점" % (s.stat("chest_luck") * 100),
 		"특수 효과  %s" % ("없음" if specials.is_empty() else ", ".join(specials)),
 	]
@@ -158,7 +162,7 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 	for i in probabilities.size(): lines.append("%s  %.2f%%" % [rarities[i], probabilities[i] * 100])
 	return lines
 
-static func lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: Dictionary) -> Array[String]:
+static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: Dictionary) -> Array[String]:
 	match tab:
 		STATS: return stat_lines(s)
 		OWNED: return card_lines(s, catalog.rarities, true)

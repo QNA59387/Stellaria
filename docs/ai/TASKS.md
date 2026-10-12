@@ -54,11 +54,11 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-P5-02 (event-meta gate #2) is closed: fresh Opus subagent review by user decision, seven defects fixed (36 suites 1997/0, 12 comparisons 920/0). P5-01 is accepted with it.
-Cross-model (Astra) verification of P5-01, of the summon/minion/sniper user rules and of the P5-02 fixes happens once at P6-03.
-P6-01 functional operational UI is implemented (37 suites 2069/0, 12 comparisons 920/0) and awaits P6-04 (fresh Opus subagent review). After P6-04 the user plays the whole loop (PROTOTYPE).
-After the prototype: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
-The queue has 31 tasks since plan 1.1. 20 of 31 are done.
+PROTOTYPE milestone reached (2026-10-13): P2-04, P3-03, P5-02, P6-01 and P6-04 are done. The user now plays the whole loop and reports what to change; no agent task is claimed until then.
+P6-04 (fresh Opus review of the operational UI) fixed nine defects; 38 suites 2192/0, 12 comparisons 920/0.
+Cross-model (Astra) verification of P5-01, the user combat rules, P5-02 and P6-01/P6-04 happens once at P6-03.
+After the playtest: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
+The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 
 ## NEXT / LATER — default order
 
@@ -163,14 +163,14 @@ The queue has 31 tasks since plan 1.1. 20 of 31 are done.
 ### P6-01 — Functional operational UI (menus, back stack, hotkeys, plain lists, input focus)
 
 - Model: OPUS; fresh OPUS reviews in P6-04 with SOL-M support
-- Status: implemented 2026-10-12, awaiting P6-04 (`tests/operational_ui_test.gd` 72/0)
+- Status: done 2026-10-13 (accepted at P6-04)
 - Depends on: P2-04, P3-03, P5-02
 - Scope and acceptance: MASTER_PLAN.md task P6-01 (narrowed in plan 1.1; presentation items moved to P6-08).
 
 ### P6-04 — UI/input acceptance
 
 - Model: fresh OPUS review context + SOL-M + HUMAN
-- Status: todo
+- Status: done 2026-10-13, fresh Opus subagent review, PASS WITH FIXES (`tests/ui_input_gate_test.gd` 123/0). Human checks of mouse, IME, scrolling and fullscreen stay open.
 - Depends on: P6-01
 - Scope and acceptance: MASTER_PLAN.md task P6-04.
 

@@ -150,10 +150,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if state.over:
 		# Result screen keys (source main.py state 'result'). A focused text field takes ENTER itself.
 		if modal_kind != "result" or event.is_echo(): return
-		if event.is_action_pressed("confirm_action"): _result_action()
-		elif result.page == "stats" and (event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")): _result_switch_tab()
-		else: return
-		get_viewport().set_input_as_handled()
+		if event.is_action_pressed("confirm_action"):
+			# Marked first: returning to the menu takes this scene out of the tree at once.
+			get_viewport().set_input_as_handled()
+			_result_action()
+		elif result.page == "stats" and (event.is_action_pressed("switch_report") or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+			_result_switch_tab()
+			get_viewport().set_input_as_handled()
 		return
 	if give_up_confirm:
 		if event.is_echo(): return
@@ -214,7 +217,8 @@ func _build_ui() -> void:
 	hud = Label.new()
 	hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(hud)
-	_button(row, "일시정지 / ESC", _show_pause)
+	# Mouse only: with keyboard focus it could be reached from a modal that covers it.
+	_button(row, "일시정지 / ESC", _show_pause).focus_mode = Control.FOCUS_NONE
 	var bars := HBoxContainer.new()
 	bars.add_theme_constant_override("separation", 14)
 	column.add_child(bars)
@@ -322,7 +326,7 @@ func _bar(parent: Node, title: String, color: Color) -> ProgressBar:
 	return bar
 
 func _update_hud() -> void:
-	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed) / 60, int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
+	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed / 60), int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
 	health.max_value = state.max_hp
 	health.value = state.hp
 	shield_bar.max_value = state.stat("shield")
@@ -561,7 +565,8 @@ func _ask_give_up() -> void:
 	_label("출격을 포기할까요?", 34)
 	_label("지금까지의 기록으로 결과 화면으로 이동합니다.", 20)
 	_button(modal_column, "포기하고 결과 보기 / Q · ENTER", _confirm_give_up).grab_focus()
-	_button(modal_column, "취소 / ESC", _show_panel.bind(Info.PAUSE))
+	# ENTER always confirms here (source), so focus must not be able to rest on cancel.
+	_button(modal_column, "취소 / ESC", _show_panel.bind(Info.PAUSE)).focus_mode = Control.FOCUS_NONE
 
 func _confirm_give_up() -> void:
 	if not give_up_confirm: return
@@ -684,6 +689,10 @@ func _render_identity() -> void:
 	result_input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	result_input.text_changed.connect(_result_text_changed)
 	result_input.text_submitted.connect(func(_text: String) -> void: _result_action())
+	# A focused field would spend ESC on leaving its edit mode; typing would then do nothing
+	# until ENTER or a click. ESC has no meaning on this page (source result state).
+	result_input.gui_input.connect(func(event: InputEvent) -> void:
+		if event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled())
 	modal_column.add_child(result_input)
 	result_message = Label.new()
 	result_message.text = result.message

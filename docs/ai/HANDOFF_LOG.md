@@ -498,3 +498,15 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P6-04 UI/input acceptance, fresh Opus subagent. Then the PROTOTYPE playtest by the user.
 - Queue progress: 20 of 31 done (64.5%); P6-01 counts after P6-04.
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — P6-04 — fresh Opus subagent review (Claude Code, local)
+
+- Scope: acceptance of P6-01 (commit 88d5fdf): one topmost modal per input, mouse reachability, key semantics against the source, list content, settings persistence, warnings, layout.
+- Verdict: PASS WITH FIXES. Findings F1-F10 in PROJECT_STATE item 23; nine fixed by the reviewer, F10 (combat-code warnings) left.
+- Files: `scripts/ui/main_menu.gd`, `scripts/core/run.gd` (UI/input parts), `scripts/core/app.gd`, `scripts/ui/info_panel.gd` (`lines` renamed `tab_lines`), `scripts/ui/panel_view.gd`, `scripts/ui/ranking.gd`, new `tests/ui_input_gate_test.gd` (123/0). Main session tightened one assertion in `tests/operational_ui_test.gd` (operator precedence).
+- Regression (main session): 38 suites 2192/0, 12 comparisons 920/0 (`validation/20261013-p6-04-regression-summary.log`); Funplay compile 108 files, 0 errors.
+- Not verified (human): play in the editor without a debugger break, mouse clicks in a real window (windowed, F11, 960x540), wheel scrolling, Korean IME while composing, readability of the 18 px lists.
+- Open for the user: ESC during a card or chest choice, auto-pause on focus loss, odds columns, default focus of the give-up confirmation, leave-without-record buttons, combat warnings F10.
+- Milestone: PROTOTYPE reached. Next is the user's playtest; then P6-08 (Claude Opus) unless the playtest changes priorities.
+- Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

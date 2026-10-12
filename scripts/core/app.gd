@@ -10,6 +10,8 @@ var score_store_path := "user://scores.json"
 # it in memory only unless a test points settings_path at a temporary file.
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
+# True while a discovery is only in memory (a write failed); the next call tries again.
+var discovered_unsaved := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -30,6 +32,7 @@ func _read_settings() -> Dictionary:
 
 func load_settings() -> void:
 	discovered.clear()
+	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
 	if found is not Array: return
 	for value: Variant in found:
@@ -39,12 +42,11 @@ func load_settings() -> void:
 
 ## Merges newly discovered kinds and stores them; other keys of the file are kept.
 func remember_discovered(found: Dictionary) -> bool:
-	var changed := false
 	for kind: Variant in found:
 		if not discovered.has(int(kind)):
 			discovered[int(kind)] = true
-			changed = true
-	if not changed or settings_path == "": return true
+			discovered_unsaved = true
+	if not discovered_unsaved or settings_path == "": return true
 	var data := _read_settings()
 	var kinds: Array = discovered.keys()
 	kinds.sort()
@@ -58,6 +60,7 @@ func remember_discovered(found: Dictionary) -> bool:
 	if folder == null or folder.rename(temp, settings_path) != OK:
 		DirAccess.remove_absolute(temp)
 		return false
+	discovered_unsaved = false
 	return true
 
 func _register_inputs() -> void:

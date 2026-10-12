@@ -71,7 +71,7 @@ func fill(column: VBoxContainer, index: int) -> void:
 		scroll.custom_minimum_size = SCROLL_SIZE
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		column.add_child(scroll)
-		var lines := Info.lines(tab, state, catalog, discovered)
+		var lines := Info.tab_lines(tab, state, catalog, discovered)
 		if tab in [Info.OWNED, Info.CARDS]:
 			# One entry per card so that long descriptions wrap inside the list.
 			var entries := VBoxContainer.new()
@@ -90,12 +90,12 @@ func fill(column: VBoxContainer, index: int) -> void:
 		give_up_button = _action(actions, "출격 포기 / Q", func() -> void: give_up_requested.emit())
 	close_button.grab_focus()
 
-func _text(value: String, wrap: bool) -> Label:
+func _text(value: String, wrapped: bool) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.add_theme_font_size_override("font_size", 18)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if wrap: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if wrapped: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 func _action(parent: Node, text: String, action: Callable) -> Button:

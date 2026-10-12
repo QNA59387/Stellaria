@@ -1,0 +1,102 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:64)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:98)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:112)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:124)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:130)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:144)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372009759570483.gd:156)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+PROBE info_panel.gd -> 43
+SCRIPT ERROR: Parse Error: The function parameter "wrap" has the same name as a built-in function. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372008736160306.gd:93)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+PROBE panel_view.gd -> 43
+SCRIPT ERROR: Parse Error: The local function parameter "size" is shadowing an already-declared property in the base class "Control". (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/ranking.gd:135)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: Integer division. Decimal part will be discarded. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/core/run_state.gd:847)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:47)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:64)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:98)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:112)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:124)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:130)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:144)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The local variable "lines" is shadowing an already-declared function at line 161 in the current class. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/info_panel.gd:156)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Parse Error: The function parameter "wrap" has the same name as a built-in function. (Warning treated as error.)
+   at: GDScript::reload (res://scripts/ui/panel_view.gd:93)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
+   at: GDScript::reload (gdscript://-9223372008400615984.gd:0)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+PROBE main_menu.gd -> 36
+PROBE app.gd -> 0
+SCRIPT ERROR: Parse Error: Integer division. Decimal part will be discarded. (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372003753327146.gd:329)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+PROBE run.gd -> 43
+SCRIPT ERROR: Parse Error: The local function parameter "size" is shadowing an already-declared property in the base class "Control". (Warning treated as error.)
+   at: GDScript::reload (gdscript://-9223372000867645992.gd:135)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/p604_warn_probe.gd:13)
+PROBE ranking.gd -> 43
+PROBE ui_input_gate_test.gd -> 0
+WARN_PROBE done

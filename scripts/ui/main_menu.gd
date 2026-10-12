@@ -6,6 +6,7 @@ const State = preload("res://scripts/core/run_state.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
 var open_button: Button
+var entries: CenterContainer
 var ranking: Control
 var codex: PanelContainer
 var codex_column: VBoxContainer
@@ -21,13 +22,13 @@ func _ready() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	entries = CenterContainer.new()
+	entries.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(entries)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(900, 0)
 	column.add_theme_constant_override("separation", 20)
-	center.add_child(column)
+	entries.add_child(column)
 	var logo := TextureRect.new()
 	logo.texture = load("res://assets/ui/stellaria-menu-logo.png")
 	logo.custom_minimum_size = Vector2(900, 285)
@@ -83,13 +84,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("leaderboard"): open_ranking()
 	elif event.is_action_pressed("help") or event.is_action_pressed("pause_codex"): open_codex()
-	elif event.is_action_pressed("confirm_action"): start_game()
+	elif event.is_action_pressed("confirm_action"):
+		# A focused entry is pressed by ENTER itself (on release); starting here would ignore the focus.
+		if get_viewport().gui_get_focus_owner() is Button: return
+		# Marked first: changing the scene takes this node out of the tree at once.
+		get_viewport().set_input_as_handled()
+		start_game()
+		return
 	else: return
 	get_viewport().set_input_as_handled()
 
 ## Source menu ESC: the pause panel over a fresh ship, for the codices and odds.
 func open_codex() -> void:
 	if codex != null or ranking != null: return
+	# The covered menu must not keep focus: its buttons would still answer ENTER and SPACE.
+	entries.hide()
 	var preview := State.new()
 	preview.setup(App.source_catalog)
 	panel = PanelView.new()
@@ -122,10 +131,12 @@ func close_codex() -> void:
 	if codex == null: return
 	codex.queue_free()
 	codex = null
+	entries.show()
 	open_button.grab_focus()
 
 func open_ranking() -> void:
 	if ranking != null or codex != null: return
+	entries.hide()
 	ranking = Ranking.new()
 	ranking.name = "Ranking"
 	add_child(ranking)
@@ -136,6 +147,7 @@ func close_ranking() -> void:
 	if ranking == null: return
 	ranking.queue_free()
 	ranking = null
+	entries.show()
 	open_button.grab_focus()
 
 func start_game() -> void:
