@@ -54,9 +54,9 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-WAITING FOR THE USER (2026-10-14): fifth theme pass per the user's second brief of that day is committed (fixed backdrop layer, procedural backdrop and fan-mesh meteor shader disabled, ordinary meteors redesigned as six shapes per size in mint, coral and periwinkle with a weak starlight shader). Screenshots: `validation/20261014-v2-*.png`.
-Needed from the user: (1) the backdrop picture at `assets/theme/background.png`, at least 1920x1080, 16:9, dark navy and indigo with about three broad faint nebulae and a partly visible orange star in the upper right, no objects, no dense stars (the agent cannot generate it; the brief forbids a drawn substitute); (2) the verdict on the meteors; (3) whether to change the size ranges although that changes health and hitboxes.
-Then: bosses and special kinds in the same manner if wanted, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
+WAITING FOR THE USER (2026-10-14): sixth theme pass per the user's third brief of that day is committed. The user's backdrop picture is applied (`assets/theme/background.png`, 1672x941). Meteors are carved shapes (rim chamfer, inner faces leaning different ways, craters with lip, wall and floor) lit per pixel from the upper right by `shaders/rocklight.gdshader`; six shapes per size in mint, coral and blue-lavender. Screenshots: `validation/20261014-v3-*.png`, the reference sample first (`-v3-sample.png`).
+Needed from the user: the verdict on the meteors (colour strength, number of faces, crater depth, small meteors); optionally a backdrop picture of at least 1920x1080.
+Then: special kinds and bosses in the same manner if wanted, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
 Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
 Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.

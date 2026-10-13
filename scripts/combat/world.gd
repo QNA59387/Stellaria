@@ -21,7 +21,7 @@ const IMPACT_TIME := 0.10
 var glows: Array = []
 var glow_layer: Node2D
 # Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
-# starlight tint) and their outline and rim lines. The backdrop is a fixed picture on its own
+# rock light shader) and their outline and highlight lines. The backdrop is a fixed picture on its own
 # CanvasLayer below the world. Warnings, shots and the ship are drawn by this node above them.
 var rock_layer: Node2D
 var edge_layer: Node2D
@@ -44,7 +44,7 @@ func bind(run_state: RefCounted) -> void:
 	var special_path := "res://assets/ui/chests/chest_special.png"
 	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
 	_build_backdrop()
-	rock_layer = _shader_layer("Rocks", "res://shaders/starlight.gdshader", _draw_rocks)
+	rock_layer = _shader_layer("Rocks", "res://shaders/rocklight.gdshader", _draw_rocks)
 	edge_layer = _shader_layer("Edges", "", _draw_edges)
 	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
 	glow_layer = Node2D.new()
@@ -88,7 +88,7 @@ func _process(dt: float) -> void:
 	if rock_layer != null:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
-		if rock_layer.material != null: rock_layer.material.set_shader_parameter("enabled", 1.0 if star_light else 0.0)
+		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
 
 ## A shot landed on the meteor at `at`: flash on the side that faces the player.
 func _add_impact(at: Vector2) -> void:
@@ -144,8 +144,9 @@ func _draw_rocks() -> void:
 	for i in points.size(): order[i] = i
 	RenderingServer.canvas_item_add_triangle_array(rock_layer.get_canvas_item(), order, points, rock_mesh.colors, rock_mesh.uvs)
 
-## Outlines and the warm rim of every meteor, two batches above the bodies.
+## Outlines and edge highlights of every meteor, two batches above the bodies.
 func _draw_edges() -> void:
+	for spot: Array in rock_mesh.glows: glows.append(spot)
 	if rock_mesh.edge.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.edge, rock_mesh.edge_colors, 1.5, true)
 	if rock_mesh.rim.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.rim, rock_mesh.rim_colors, 1.4, true)
 
@@ -302,13 +303,13 @@ func _draw() -> void:
 			var turn := float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
 			if kind in COMET_KINDS:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, MeteorShapes.palette_for(Color(1.0, 0.80, 0.90)), hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: their own shape set and colour.
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.PALETTES[ORDINARY_CLASS[kind]], hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.BASE[ORDINARY_CLASS[kind]], hit_part, star_light)
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, MeteorShapes.palette_for(enemy_color), hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)

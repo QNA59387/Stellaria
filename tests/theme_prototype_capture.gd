@@ -21,10 +21,18 @@ func capture() -> void:
 	var prefix := String(arguments[0]) if arguments.size() > 0 else "theme"
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 
-	# 1. Shape sheet, first the plain design, then with starlight on the backdrop.
+	# 1. Reference sample: one large meteor in three states, enlarged and at gameplay size.
 	var sheet := MeteorSheet.new()
 	root.add_child(sheet)
-	sheet.lit = false; sheet.show_colliders = true; sheet.with_backdrop = false
+	sheet.mode = "sample"; sheet.with_backdrop = true
+	sheet.refresh()
+	for i in 4: await process_frame
+	await shot(prefix + "-sample")
+	if arguments.size() > 1 and String(arguments[1]) == "sample":
+		quit()
+		return
+	# The shape sets: base form with collision circles on plain ground, then lit on the backdrop.
+	sheet.mode = "variants"; sheet.lit = false; sheet.show_colliders = true; sheet.with_backdrop = false
 	sheet.refresh()
 	for i in 4: await process_frame
 	await shot(prefix + "-variants-plain")

@@ -632,3 +632,17 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next worker: put the supplied picture at the path above and capture `-backdrop.png` again; apply the user's verdict on the meteors; decide the size ranges with the user; then bosses, menus, panels, cards, result screen and the rest of P6-08.
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-14 KST — Theme sixth pass: backdrop picture, carved meteors with directional light — Claude Opus 5.5 (Claude Code, local)
+
+- Brief (user, third version of the day): meteors look flat and smooth; make carved rock with deep craters and dramatic light from the upper right; finish one large sample first and compare base form, directional light and light with bloom at gameplay size and enlarged; then extend to all sizes; keep size ranges, hitboxes and rules. The user also attached the backdrop picture.
+- Files: `assets/theme/background.png` (new, from the user's attachment, 1672x941), `scripts/ui/meteor_shapes.gd` (rewritten), `shaders/rocklight.gdshader` (new), `shaders/starlight.gdshader` (removed), `scripts/combat/world.gd` (shader path, base colours, bloom spots from the mesh), `tests/meteor_sheet.gd` (sample and variants modes), `tests/theme_prototype_capture.gd` (sample capture first), `tests/theme_render_test.gd` (56 checks).
+- Rendering method: procedural shape sets with a surface direction per vertex and a per-pixel light shader; details and values in PROJECT_STATE item 35.
+- Sample first: `validation/20261014-v3-sample.png` was captured and corrected once (lit faces went white, too few faces, only two craters) before the method was extended to the three sizes and to the special round kinds.
+- Rotation check: executed. Test: a quarter turn of the meteor turns every point and its surface direction by the same quarter turn, mirrored meteors mirror their directions. Capture: bottom row of the sample sheet, six steps of 60 degrees, the lit side stays in the upper right.
+- Other verification executed: 41 suites 2364/0 and 12 comparisons 920/0 in one run (`validation/20261014-v3-regression-summary.log`); compile 118 files, 0 errors; five more captures from a hidden window (variants plain with collision circles, variants lit, backdrop, staged play, crowd); frame times 2.1 / 6.5 / 13.1 ms.
+- Not executed: play by a person; a capture during real play (the scenes are staged); bosses.
+- Still different from the target: item 35, last sentence.
+- Next worker: apply the user's verdict; consider stronger violet and pink in the shadow of large meteors, less regular facets, a simpler small meteor; rework special kinds and bosses only when asked; then menus, panels, cards, result screen and the rest of P6-08.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

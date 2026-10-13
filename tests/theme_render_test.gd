@@ -35,80 +35,98 @@ func verify() -> void:
 	for i in 200: spread.append(Visuals.noise(i,5))
 	check(spread.min() >= 0.0 and spread.max() < 1.0 and spread.max()-spread.min() > 0.8 and Visuals.noise(7,3) == Visuals.noise(7,3),"the per-meteor noise is stable and spread over 0..1")
 
-	# --- Ordinary meteor art: six shapes per size, no fan from the middle, craters apart.
+	# --- Meteor art: six carved shapes per size, no fan from the middle, few deep craters.
 	var shapes_ok := true
 	var silhouettes := {}
-	var face_counts := {}
 	for size: String in Shapes.SIZES:
 		var set_of: Array = Shapes.variants(size)
 		shapes_ok = shapes_ok and set_of.size() == 6 and Shapes.variants(size) == set_of
 		for shape: Dictionary in set_of:
 			var outline: PackedVector2Array = shape.outline
 			silhouettes[str(outline)] = true
-			face_counts[shape.faces.size()] = true
 			var longest := 0.0
 			var shortest := 9.0
 			for point: Vector2 in outline:
 				longest = maxf(longest, point.length()); shortest = minf(shortest, point.length())
-			shapes_ok = shapes_ok and outline.size() >= 8 and outline.size() <= 14 and is_equal_approx(longest, 1.0) and shortest >= 0.72
-			shapes_ok = shapes_ok and shape.faces.size() >= 3 and shape.faces.size() <= 6 and shape.craters.size() >= 2 and shape.craters.size() <= 5
-			# No point shared by every face: the faces do not converge on one spot (a fan).
-			if shape.faces.size() > 3:
-				var shared: Array = Array(shape.faces[0].polygon)
-				for face: Dictionary in shape.faces: shared = shared.filter(func(corner: Vector2) -> bool: return Array(face.polygon).has(corner))
+			shapes_ok = shapes_ok and outline.size() >= 8 and outline.size() <= 14 and is_equal_approx(longest, 1.0) and shortest >= 0.66
+			# The rim is a ring of cut faces; inside it lie three to eleven broader faces.
+			var inner_faces: Array = shape.faces.slice(outline.size())
+			shapes_ok = shapes_ok and shape.ridges.size() == outline.size() and inner_faces.size() >= 3 and inner_faces.size() <= 11
+			# No corner is shared by every inner face: they do not converge on one spot (a fan).
+			if inner_faces.size() > 3:
+				var shared: Array = Array(inner_faces[0].polygon)
+				for face: Dictionary in inner_faces: shared = shared.filter(func(corner: Vector2) -> bool: return Array(face.polygon).has(corner))
 				shapes_ok = shapes_ok and shared.is_empty()
-			for face: Dictionary in shape.faces:
-				shapes_ok = shapes_ok and face.triangles.size() >= 3 and face.triangles.size() % 3 == 0
-				for corner: Vector2 in face.triangles: shapes_ok = shapes_ok and corner.length() <= 1.0001
-			for i in shape.craters.size():
+			# Inner faces lean different ways (that is what the light reads).
+			var leans := {}
+			for face: Dictionary in inner_faces: leans[str((face.lean as Vector2).snapped(Vector2(0.01, 0.01)))] = true
+			shapes_ok = shapes_ok and leans.size() == inner_faces.size()
+			shapes_ok = shapes_ok and shape.corners.size() % 3 == 0 and shape.corners.size() == shape.facing.size() and shape.corners.size() == shape.shade.size()
+			for i in shape.corners.size(): shapes_ok = shapes_ok and shape.corners[i].length() <= 1.0001 and shape.facing[i].length() < 1.0
+			var count: int = shape.craters.size()
+			shapes_ok = shapes_ok and count >= int(Shapes.CRATER_COUNT[size][0]) and count <= int(Shapes.CRATER_COUNT[size][1])
+			for i in count:
 				var spot: Vector2 = shape.craters[i][0]
 				var crater_size: float = shape.craters[i][1]
-				shapes_ok = shapes_ok and spot.length() + crater_size * 1.25 <= 0.7401
-				for j in i: shapes_ok = shapes_ok and spot.distance_to(shape.craters[j][0]) >= (crater_size + float(shape.craters[j][1])) * 1.35 - 0.0001
-	check(shapes_ok,"every shape: 8-14 rim points, rounded, 3-6 faces that do not all meet in one point, 2-5 separate craters inside")
-	check(silhouettes.size() == 18 and face_counts.size() >= 3,"eighteen different silhouettes; the size classes use different face layouts")
-	for size: String in Shapes.SIZES:
-		var tones: Array = Shapes.PALETTES[size]
-		check(tones[0].get_luminance() > tones[1].get_luminance() and tones[1].get_luminance() > tones[2].get_luminance(),"%s: light, base and shadow tone in order" % size)
-	check(absf(Shapes.PALETTES.small[1].h - Shapes.PALETTES.medium[1].h) > 0.2 and absf(Shapes.PALETTES.medium[1].h - Shapes.PALETTES.large[1].h) > 0.2 and absf(Shapes.PALETTES.small[1].h - Shapes.PALETTES.large[1].h) > 0.1,"the three sizes have clearly different base colours (mint, coral, periwinkle)")
+				shapes_ok = shapes_ok and spot.length() + crater_size * 1.3 <= 0.7201
+				for j in i: shapes_ok = shapes_ok and spot.distance_to(shape.craters[j][0]) >= (crater_size + float(shape.craters[j][1])) * 1.32 - 0.0001
+	check(shapes_ok,"every shape: 8-14 rim points with a ring of cut faces, inner faces that lean differently and do not all meet in one point, separate craters inside")
+	check(silhouettes.size() == 18,"eighteen different silhouettes")
+	check(absf(Shapes.BASE.small.h - Shapes.BASE.medium.h) > 0.2 and absf(Shapes.BASE.medium.h - Shapes.BASE.large.h) > 0.2 and absf(Shapes.BASE.small.h - Shapes.BASE.large.h) > 0.1,"the three sizes have clearly different colours (mint, coral, blue-lavender)")
+	# Crater geometry: the wall faces inward (so its far side takes the light), the floor is flat and dark.
+	var hollow := {"corners": PackedVector2Array(), "facing": PackedVector2Array(), "shade": PackedFloat32Array(), "faces": [], "craters": [], "ridges": []}
+	Shapes._add_crater(hollow, Vector2.ZERO, 0.2, 1.0, 0.0)
+	var wall_inward := true
+	var floor_dark := true
+	var lip_outward := true
+	var parts := {}
+	for i in hollow.corners.size():
+		# The three parts are told apart by how much they are darkened.
+		var dim: float = hollow.shade[i]
+		parts[snappedf(dim, 0.01)] = true
+		if is_equal_approx(dim, 1.0): lip_outward = lip_outward and hollow.facing[i].dot(hollow.corners[i]) > 0.0 and hollow.corners[i].length() >= 0.17
+		elif is_equal_approx(dim, 0.80): wall_inward = wall_inward and hollow.facing[i].dot(hollow.corners[i]) < 0.0 and hollow.facing[i].length() > 0.8
+		else: floor_dark = floor_dark and hollow.facing[i] == Vector2.ZERO and dim <= 0.55 and hollow.corners[i].length() <= 0.105
+	floor_dark = floor_dark and parts.size() == 3
+	check(wall_inward and floor_dark and lip_outward,"a crater has an outward lip, an inward wall and a flat dark floor")
 	# One meteor in the frame mesh: inside its collision circle, same result for the same id.
 	var built := Shapes.empty_mesh()
-	Shapes.append(built, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.PALETTES.large)
-	var inside: bool = built.points.size() > 60 and built.points.size() % 3 == 0 and built.colors.size() == built.points.size() and built.uvs.size() == built.points.size()
-	for i in built.points.size(): inside = inside and built.points[i].distance_to(Vector2(400,300)) <= 30.01 and built.uvs[i].length() <= 1.0001
-	check(inside and built.edge.size() >= 16 and built.edge.size() == built.edge_colors.size() * 2,"a meteor is drawn inside its collision radius, with a closed outline")
+	Shapes.append(built, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.BASE.large)
+	var inside: bool = built.points.size() > 150 and built.points.size() % 3 == 0 and built.colors.size() == built.points.size() and built.uvs.size() == built.points.size()
+	for i in built.points.size(): inside = inside and built.points[i].distance_to(Vector2(400,300)) <= 30.01 and built.uvs[i].length() < 1.0
+	check(inside,"a meteor is drawn inside its collision radius and every point carries a surface direction")
 	var again := Shapes.empty_mesh()
-	Shapes.append(again, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.PALETTES.large)
-	check(again.points == built.points and again.colors == built.colors,"the same id gives the same meteor")
+	Shapes.append(again, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.BASE.large)
+	check(again.points == built.points and again.colors == built.colors and again.uvs == built.uvs,"the same id gives the same meteor")
 	var other := Shapes.empty_mesh()
-	Shapes.append(other, Vector2(400,300), 30.0, "large", 4243, 0.4, Shapes.PALETTES.large)
+	Shapes.append(other, Vector2(400,300), 30.0, "large", 4243, 0.4, Shapes.BASE.large)
 	check(other.points != built.points,"another id gives another meteor")
-	# Light from the upper right: the rim appears only there, and that side stays lighter while the meteor turns.
+	# Turning: the surface directions turn with the meteor, so the light stays in the upper right.
+	var quarter := Shapes.empty_mesh()
+	Shapes.append(quarter, Vector2(400,300), 30.0, "large", 4242, 0.4 + PI / 2, Shapes.BASE.large)
+	var turned_ok: bool = quarter.uvs.size() == built.uvs.size()
+	for i in built.uvs.size(): turned_ok = turned_ok and quarter.uvs[i].is_equal_approx(built.uvs[i].rotated(PI / 2)) and (quarter.points[i] - Vector2(400,300)).is_equal_approx((built.points[i] - Vector2(400,300)).rotated(PI / 2))
+	check(turned_ok,"a quarter turn of the meteor turns every point and its surface direction by the same quarter turn")
+	var mirrored := Shapes.empty_mesh()
+	Shapes.append(mirrored, Vector2.ZERO, 30.0, "large", 4242 + Shapes.VARIANTS, 0.0, Shapes.BASE.large)
+	var straight := Shapes.empty_mesh()
+	Shapes.append(straight, Vector2.ZERO, 30.0, "large", 4242, 0.0, Shapes.BASE.large)
+	var mirror_ok: bool = mirrored.uvs.size() == straight.uvs.size()
+	for i in straight.uvs.size(): mirror_ok = mirror_ok and is_equal_approx(mirrored.points[i].x, -straight.points[i].x) and is_equal_approx(mirrored.uvs[i].x, -straight.uvs[i].x) and is_equal_approx(mirrored.uvs[i].y, straight.uvs[i].y)
+	check(mirror_ok,"a mirrored meteor mirrors its surface directions as well")
+	# Highlights and bloom only toward the star; the dark outline only on the far side.
 	var rim_ok: bool = built.rim.size() >= 2
-	for i in range(0, built.rim.size(), 2): rim_ok = rim_ok and (((built.rim[i] + built.rim[i+1]) * 0.5) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) > 0.3
-	check(rim_ok,"the warm rim is only on the side that faces the upper right")
-	var unlit := Shapes.empty_mesh()
-	Shapes.append(unlit, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.PALETTES.large, 0.0, false)
-	check(unlit.rim.is_empty() and unlit.points == built.points and unlit.colors == built.colors,"without starlight the design is the same, only the rim is left out")
-	var bright_side := true
-	for turn: float in [0.0, 1.3, 2.9, 4.4]:
-		var turned := Shapes.empty_mesh()
-		Shapes.append(turned, Vector2.ZERO, 30.0, "medium", 5, turn, Shapes.PALETTES.medium)
-		var toward := 0.0
-		var away := 0.0
-		var count_toward := 0
-		var count_away := 0
-		# Faces only (they come first in the mesh); craters carry their own light and shadow.
-		var face_corners := 0
-		for face: Dictionary in Shapes.variants("medium")[5].faces: face_corners += face.triangles.size()
-		for i in face_corners:
-			if turned.points[i].dot(Shapes.LIGHT) > 12.0:
-				toward += turned.colors[i].get_luminance(); count_toward += 1
-			elif turned.points[i].dot(Shapes.LIGHT) < -12.0:
-				away += turned.colors[i].get_luminance(); count_away += 1
-		bright_side = bright_side and count_toward > 0 and count_away > 0 and toward / count_toward > away / count_away + 0.08
-	check(bright_side,"however a meteor is turned, its upper right is lighter than its lower left")
-	check(ResourceLoader.exists("res://shaders/starlight.gdshader") and not ResourceLoader.exists("res://shaders/space.gdshader") and not ResourceLoader.exists("res://shaders/meteor.gdshader") and FileAccess.file_exists("res://shaders/disabled/space.gdshader"),"only the starlight shader is active; the old ones are kept aside")
+	for i in range(0, built.rim.size(), 2): rim_ok = rim_ok and (((built.rim[i] + built.rim[i+1]) * 0.5) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) > 0.2
+	var edge_ok: bool = built.edge.size() >= 2 and built.edge.size() < Shapes.variants("large")[4242 % 6].outline.size() * 2
+	for i in range(0, built.edge.size(), 2): edge_ok = edge_ok and (((built.edge[i] + built.edge[i+1]) * 0.5) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) < 0.3
+	check(rim_ok and edge_ok,"sharp highlights lie on the side that faces the star, the dark outline on the other side; no outline all around")
+	var glow_ok := true
+	for spot: Array in built.glows: glow_ok = glow_ok and ((spot[0] as Vector2) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) > 0.5
+	check(glow_ok and built.glows.size() <= 4,"bloom is limited to a few edges that face the star")
+	var plain := Shapes.empty_mesh()
+	Shapes.append(plain, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.BASE.large, 0.0, false)
+	check(plain.rim.is_empty() and plain.glows.is_empty() and plain.points == built.points,"the form is the same without highlights")
+	check(ResourceLoader.exists("res://shaders/rocklight.gdshader") and not ResourceLoader.exists("res://shaders/space.gdshader") and FileAccess.file_exists("res://shaders/disabled/space.gdshader"),"the rock light shader is active; the old backdrop shader is kept aside")
 	# --- Clock sweep of the icon.
 	var icon := TimerIcon.new()
 	icon.size = Vector2(46,46)
