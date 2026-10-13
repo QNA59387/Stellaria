@@ -23,7 +23,7 @@ func verify() -> void:
 	var screen := Rect2(0,0,1280,720)
 
 	# --- Assets: present, readable before the editor imports them, cached.
-	for name: String in ["bg_nebula","bg_stars","glow","flare"]:
+	for name: String in ["bg_space","glow","flare"]:
 		var sprite := Visuals.texture(name)
 		check(sprite != null and sprite.get_width() >= 256 and Visuals.texture(name) == sprite,"theme sprite %s loads and is cached" % name)
 	check(Visuals.texture("no_such_sprite") == null,"a missing sprite is reported as null, not as an error")
@@ -131,7 +131,9 @@ func verify() -> void:
 	check(fits,"every HUD element is inside 1280x720")
 	check(run.health.get_global_rect().end.y < 60 and run.experience.get_global_rect().end.y < 95 and not run.health.get_global_rect().intersects(run.experience.get_global_rect()) and not run.experience.get_global_rect().intersects(run.score_text.get_global_rect()),"the three top groups do not overlap and stay above the play field")
 	var pause: Button = run.key_row.find_child("PauseButton",true,false)
-	check(pause != null and pause.text == "ESC" and pause.focus_mode == Control.FOCUS_NONE and run.key_row.get_child_count() == 5 and run.key_row.get_global_rect().position.y > 620,"five key hints at the bottom right; ESC is a mouse-only button")
+	var hint_icons: Array = run.key_row.find_children("*","Control",true,false).filter(func(n: Node) -> bool: return n.get_script() == TimerIcon)
+	check(pause != null and pause.focus_mode == Control.FOCUS_NONE and run.key_row.get_child_count() == 5 and run.key_row.get_global_rect().position.y > 620,"five key hints at the bottom right; the pause one is a mouse-only button")
+	check(hint_icons.size() == 5 and hint_icons.map(func(n: Control) -> String: return n.glyph) == ["move","mouse","odds","book","pause"] and hint_icons[2].tooltip_text == "P: 카드 확률" and pause.tooltip_text == "ESC: 일시정지","each hint is an icon with its key and meaning on hover")
 	pause.pressed.emit()
 	check(run.state.paused and run.modal_kind == "pause","the ESC cap pauses")
 	run._resume()

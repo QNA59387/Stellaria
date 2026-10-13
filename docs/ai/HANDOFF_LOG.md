@@ -576,3 +576,13 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Not verified: appearance. No screenshot was taken (window capture needs the user's permission each time). Colours, sizes and readability are untested by eye; the tooltip delay and the hover area are Godot defaults.
 - Next: the user looks at the game; adjust the theme from that feedback, then the menu/panels/cards/result styling and the rest of P6-08. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — Space theme, second pass — Claude Opus 5.5 (Claude Code, local)
+
+- User feedback on the first pass: not liked. Wanted the blue background of the reference without added stars, meteors in the flat style of a supplied icon, icon hints at the bottom, the reference font.
+- Changes: `scripts/ui/visuals.gd` (`background`, flat `rock`, `ellipse`, `TAIL_SPEED`, `ROCK_PINK`), `scripts/combat/world.gd` (rock call), `scripts/ui/timer_icon.gd` (five hint glyphs), `scripts/core/run.gd` (`_key_hint`), `assets/theme/` (new `bg_space.png`, four images removed), two tests (pause button by node name, hint icons).
+- Method: an offline PIL preview with the same maths was used to choose the background blend and the crater layout before porting (`validation/20261013-theme-flat-preview.png`).
+- Evidence: 41 suites 2343/0, 12 comparisons 920/0 in one run (`validation/20261013-theme-b-regression-summary.log`); compile 115 files, 0 errors.
+- Not verified: the game screen. Open: font download needs the user's permission (Orbitron, OFL, from the Google Fonts repository); ship, crystals, potions, shots and the HUD bars keep the first-pass look unless the user asks otherwise.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

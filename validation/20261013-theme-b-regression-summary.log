@@ -1,0 +1,55 @@
+advanced_special_batch_test.gd | exit=0 | ADVANCED_SPECIAL_BATCH: PASS (42 checks, 0 failures) | script_errors=0 | quiet-advanced_special_batch_test-78956c7e815440ecab83e7a88b3a04e0.log
+boss_attack_patterns_test.gd | exit=0 | BOSS_ATTACK_PATTERNS checks=61 failures=0 | script_errors=0 | quiet-boss_attack_patterns_test-0f8bdc13cccb405bbd051915a3dfaa3d.log
+boss_codex_music_test.gd | exit=0 | BOSS_CODEX_MUSIC checks=62 failures=0 | script_errors=0 | quiet-boss_codex_music_test-0305652284f44d45bdca96376d56d983.log
+boss_foundation_test.gd | exit=0 | BOSS_FOUNDATION checks=63 failures=0 | script_errors=0 | quiet-boss_foundation_test-cafe674e1a0d44378ce91dc99029db56.log
+boss_integration_test.gd | exit=0 | BOSS_INTEGRATION checks=98 failures=0 | script_errors=0 | quiet-boss_integration_test-114b89696407458d815f1383579d33b0.log
+boss_rewards_test.gd | exit=0 | BOSS_REWARDS checks=116 failures=0 | script_errors=0 | quiet-boss_rewards_test-081afee2db3a4af581d7bd736dfe47a8.log
+boss_special_test.gd | exit=0 | BOSS_SPECIAL checks=100 failures=0 | script_errors=0 | quiet-boss_special_test-2ba0cd29ebc5404aa12f36512c67e684.log
+card_effects_test.gd | exit=0 | CARD_EFFECTS: PASS (88 checks, 0 failures) | script_errors=0 | quiet-card_effects_test-1d90cd548a724b77bfe430142f76ec82.log
+card_logic_fixes_test.gd | exit=0 | CARD_LOGIC_FIXES checks=63 failures=0 | script_errors=0 | quiet-card_logic_fixes_test-3e4b778c6f7c40c78d868153dab22b5f.log
+combat_gate_test.gd | exit=0 | COMBAT_GATE checks=30 failures=0 | script_errors=0 | quiet-combat_gate_test-0465a195603e45c6a2af3d4ad6da27bb.log
+combat_parity_test.gd | exit=0 | COMBAT_PARITY checks=206 failures=0 | script_errors=0 | quiet-combat_parity_test-24889d373d034b43bf1b05cdb5759d38.log
+comet_enemy_test.gd | exit=0 | COMET_ENEMY: PASS (21 checks, 0 failures) | script_errors=0 | quiet-comet_enemy_test-d86f958dde1648e79f60461601a1e849.log
+death_sequence_test.gd | exit=0 | DEATH_SEQUENCE checks=58 failures=0 | script_errors=0 | quiet-death_sequence_test-045784e4ea1247cd977ca63f14068c59.log
+echo_enemy_test.gd | exit=0 | ECHO_ENEMY: PASS (21 checks, 0 failures) | script_errors=0 | quiet-echo_enemy_test-dad23c87d1374bc2b7728e27a7c247d7.log
+enemy_combat_test.gd | exit=0 | ENEMY_COMBAT: PASS (76 checks, 0 failures) | script_errors=0 | quiet-enemy_combat_test-36d46bc8a1a045e092ea4e2ff8029f55.log
+enemy_logic_fixes_test.gd | exit=0 | ENEMY_LOGIC_FIXES checks=89 failures=0 | script_errors=0 | quiet-enemy_logic_fixes_test-cad5314fa0684a8697686822ef9eadca.log
+event_badges_test.gd | exit=0 | EVENT_BADGES checks=36 failures=0 | script_errors=0 | quiet-event_badges_test-f1bc0154eec649c7af239c617d3fd2a1.log
+event_flow_test.gd | exit=0 | EVENT_FLOW checks=54 failures=0 | script_errors=0 | quiet-event_flow_test-d7314d3f7ac4473084d65b1a74426b2b.log
+event_meta_gate_test.gd | exit=0 | EVENT_META_GATE checks=131 failures=0 | script_errors=0 | quiet-event_meta_gate_test-fc8a1fafa2664c76b2979777a7149fd5.log
+explosive_enemy_test.gd | exit=0 | EXPLOSIVE_ENEMY: PASS (23 checks, 0 failures) | script_errors=0 | quiet-explosive_enemy_test-32e6e0b75c4c493b9fadca8dd28bd1b3.log
+foundation_test.gd | exit=0 | FOUNDATION_CHECKS: PASS (0 failures) | script_errors=0 | quiet-foundation_test-14426ee573cc4a29973e0f814d02669d.log
+hatching_enemy_test.gd | exit=0 | HATCHING_ENEMY: PASS (22 checks, 0 failures) | script_errors=0 | quiet-hatching_enemy_test-8572e952a627411292b006a86d74076f.log
+isolated_script_diagnostics_test.gd | exit=0 | ISOLATED_DIAGNOSTICS checks=5 failures=0 | script_errors=0 | quiet-isolated_script_diagnostics_test-81cc702c15ce4f8ca2c10d90a314ffff.log
+operational_ui_test.gd | exit=0 | OPERATIONAL_UI checks=91 failures=0 | script_errors=0 | quiet-operational_ui_test-e899096144e1418ab5745e5193f806e1.log
+phase1_test.gd | exit=0 | PHASE1_CHECKS: PASS (156 checks, 0 failures) | script_errors=0 | quiet-phase1_test-babb7178d5c946a396d18d754f40c897.log
+phase2_end_to_end_test.gd | exit=0 | PHASE2_END_TO_END: PASS (10 checks, 0 failures; time=300.000000000056 kills=732 level=27 chests=7) | script_errors=0 | quiet-phase2_end_to_end_test-299cc429dda94b3ba3134c2e203b5b10.log
+phase2_followup_test.gd | exit=0 | PHASE2_FOLLOWUP: PASS (52 checks, 0 failures) | script_errors=0 | quiet-phase2_followup_test-7c19c70d92154314aecc1eb8b6b2d14e.log
+phase2_test.gd | exit=0 | PHASE2_CHECKS: PASS (27 checks, 0 failures) | script_errors=0 | quiet-phase2_test-240a6b5724a342b881f55b7b2771f427.log
+progression_scaffold_test.gd | exit=0 | PROGRESSION_SCAFFOLD: PASS (10 checks, 0 failures) | script_errors=0 | quiet-progression_scaffold_test-4268a45008394f0b8d331e26b625c8fe.log
+pulse_core_enemy_test.gd | exit=0 | PULSE_CORE_ENEMY: PASS (26 checks, 0 failures) | script_errors=0 | quiet-pulse_core_enemy_test-2ff504ae92d94ab89c5e20f6f29133e7.log
+ranged_support_batch_test.gd | exit=0 | RANGED_SUPPORT_BATCH: PASS (55 checks, 0 failures) | script_errors=0 | quiet-ranged_support_batch_test-df4e94f25a434f069fef040793bc57d5.log
+score_store_test.gd | exit=0 | SCORE_STORE checks=40 failures=0 | script_errors=0 | quiet-score_store_test-d875a4f9bc7b4d4ca11d4f26980ed0f4.log
+shockwave_enemy_test.gd | exit=0 | SHOCKWAVE_ENEMY: PASS (30 checks, 0 failures) | script_errors=0 | quiet-shockwave_enemy_test-e28a3c6fcfe44549894aae17b96512be.log
+special_enemies_test.gd | exit=0 | SPECIAL_ENEMIES: PASS (28 checks, 0 failures) | script_errors=0 | quiet-special_enemies_test-931ee5b1332b4de6b8381dbf9dfe8ea7.log
+special_integration_test.gd | exit=0 | SPECIAL_INTEGRATION checks=70 failures=0 | script_errors=0 | quiet-special_integration_test-b4e4b41d19c546cd928afa8138792667.log
+special_mixed_soak_test.gd | exit=0 | MIXED_SOAK checks=18 failures=0 | script_errors=0 | quiet-special_mixed_soak_test-7f66d22a78004b3d87a3c4dac2d263c7.log
+temporal_enemy_test.gd | exit=0 | TEMPORAL_ENEMY: PASS (27 checks, 0 failures) | script_errors=0 | quiet-temporal_enemy_test-21a6080cdf7e43d5984d6b2332110d41.log
+theme_render_test.gd | exit=0 | THEME_RENDER checks=35 failures=0 | script_errors=0 | quiet-theme_render_test-a5a6e7396fc3473f92753e42bcbb566b.log
+tutorial_test.gd | exit=0 | TUTORIAL checks=52 failures=0 | script_errors=0 | quiet-tutorial_test-c4e28ef145fb40beb018a6554cb03bac.log
+ui_input_gate_test.gd | exit=0 | UI_INPUT_GATE checks=124 failures=0 | script_errors=0 | quiet-ui_input_gate_test-539b973a57344c42833291be8c6b9086.log
+void_mine_enemy_test.gd | exit=0 | VOID_MINE_ENEMY: PASS (27 checks, 0 failures) | script_errors=0 | quiet-void_mine_enemy_test-fbc81244005a492ba61b1c3e9cfc3a5f.log
+compare_arcade_boss_attacks.py | exit=0 | ARCADE_BOSS_ATTACK_DIFFERENTIAL checks=12 failures=0
+compare_arcade_boss_codex.py | exit=0 | ARCADE_BOSS_CODEX_DIFFERENTIAL checks=8 failures=0
+compare_arcade_boss_integration.py | exit=0 | ARCADE_BOSS_INTEGRATION checks=25 failures=0
+compare_arcade_boss_rewards.py | exit=0 | ARCADE_BOSS_REWARDS_DIFFERENTIAL checks=55 failures=0
+compare_arcade_boss_special.py | exit=0 | ARCADE_BOSS_SPECIAL_DIFFERENTIAL checks=35 failures=0
+compare_arcade_cards.py | exit=0 | ARCADE_CARD_AUDIT checks=368 failures=0 notes=3
+compare_arcade_combat.py | exit=0 | ARCADE_DIFFERENTIAL checks=54 failures=0
+compare_arcade_combat_gate.py | exit=0 | ARCADE_COMBAT_GATE checks=18 failures=0
+compare_arcade_death.py | exit=0 | ARCADE_DEATH_DIFFERENTIAL checks=17 failures=0
+compare_arcade_enemies.py | exit=0 | ARCADE_ENEMY_AUDIT checks=214 failures=0 notes=6
+compare_arcade_meta.py | exit=0 | ARCADE_META_DIFFERENTIAL checks=91 failures=0
+compare_arcade_store.py | exit=0 | ARCADE_STORE_DIFFERENTIAL checks=23 failures=0
+SUITES total=41 checks=2343 nonzero_exit=0
+DIFFERENTIALS total=12 checks=920 nonzero_exit=0

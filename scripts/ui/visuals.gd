@@ -1,12 +1,15 @@
 extends RefCounted
-## Shared drawing helpers of the space theme (user direction 2026-10-13): nebula background,
-## lit and cratered meteors, glows, crystals, potions and the ship. Everything is drawn in
+## Shared drawing helpers of the space theme (user direction 2026-10-13): deep blue nebula
+## background, flat faceted meteors after the user's reference icon, crystals, potions and the ship. Everything is drawn in
 ## code on top of a few CC0 sprites (assets/theme/CREDITS.md); a missing sprite only removes
 ## its glow, never the object.
 
 const THEME := "res://assets/theme/"
 const LIGHT_DIRECTION := Vector2(-0.62, -0.78)   # Light comes from the upper left.
-const STONE := Color(0.40, 0.44, 0.56)
+## Meteors faster than this (px/s) trail a flat comet tail.
+const TAIL_SPEED := 150.0
+## Crater colour of the plain grey meteor, from the user's reference icon.
+const ROCK_PINK := Color("f06e8c")
 const BUFF_COLORS := {"luck": Color("97ff8b"), "explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"),
 	"rapid": Color("48e6e7"), "triple": Color("ffbd47"), "pierce": Color("b9c8ff"), "overcharge": Color("ff5f86"), "absorb": Color("7df5ff")}
 
@@ -56,78 +59,46 @@ static func noise(a: int, b: int) -> float:
 	return value - floorf(value)
 
 static func background(canvas: CanvasItem, time: float) -> void:
-	canvas.draw_rect(Rect2(0, 0, 1280, 720), Color("050a1c"))
-	var nebula := texture("bg_nebula")
-	if nebula != null:
-		# Seamless 1024 px tile, drifting slowly.
-		var shift := Vector2(fposmod(time * 5.0, 1024.0), fposmod(time * 2.0, 1024.0))
-		for x in 3:
-			for y in 2:
-				canvas.draw_texture_rect(nebula, Rect2(Vector2(x * 1024.0, y * 1024.0) - shift, Vector2(1024, 1024)), false, Color(0.82, 0.86, 1.0))
-	var stars := texture("bg_stars")
-	if stars != null:
-		var star_shift := Vector2(fposmod(time * 11.0, 1024.0), fposmod(time * 4.5, 1024.0))
-		for x in 3:
-			for y in 2:
-				canvas.draw_texture_rect(stars, Rect2(Vector2(x * 1024.0, y * 1024.0) - star_shift, Vector2(1024, 1024)), false, Color(0.75, 0.85, 1.0, 0.55))
-	else:
-		for i in 100:
-			var at := Vector2((i * 389 + 41) % 1280, (i * 173 + 27) % 720)
-			canvas.draw_circle(at, 1.0 if i % 3 else 1.7, Color(0.38, 0.51, 0.67, 0.4))
-	# A few stars twinkle.
-	for i in 14:
-		var at := Vector2(noise(i, 3) * 1280.0, 95.0 + noise(i, 7) * 610.0)
-		var pulse := 0.5 + 0.5 * sin(time * (1.3 + noise(i, 11) * 2.2) + i)
-		flare(canvas, at, 10.0 + 8.0 * pulse, Color(0.75, 0.9, 1.0, 0.25 + 0.45 * pulse))
-	# Keeps shots and warnings readable on the bright parts of the nebula.
-	canvas.draw_rect(Rect2(0, 0, 1280, 720), Color(0.01, 0.02, 0.07, 0.34))
+	canvas.draw_rect(Rect2(0, 0, 1280, 720), Color("06103a"))
+	var space := texture("bg_space")
+	if space == null: return
+	# One seamless 1024 px tile, drifting slowly. Nothing is added on top of it.
+	var shift := Vector2(fposmod(time * 5.0, 1024.0), fposmod(time * 2.0, 1024.0))
+	for x in 3:
+		for y in 2:
+			canvas.draw_texture_rect(space, Rect2(Vector2(x * 1024.0, y * 1024.0) - shift, Vector2(1024, 1024)), false)
 
-## A meteor body: soft aura, a stone polygon shaded from the upper left, craters, glowing
-## veins in the meteor's colour and a bright rim on the lit side.
-## `points` is the outline (not closed); `vivid` raises the glow for special meteors.
-static func rock(canvas: CanvasItem, center: Vector2, radius: float, points: PackedVector2Array, color: Color, seed_value: int, rotation: float, vivid: float) -> void:
+static func ellipse(center: Vector2, radius: Vector2, turn: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in 14: points.append(center + (Vector2.from_angle(i * TAU / 14.0) * radius).rotated(turn))
+	return points
+
+## A meteor in the flat style of the user's reference icon: a pale faceted body, a flat band of
+## shade away from the light, a few oval craters in the meteor's colour, and a flat comet tail
+## while it moves fast. `points` is the outline (not closed).
+static func rock(canvas: CanvasItem, center: Vector2, radius: float, points: PackedVector2Array, color: Color, seed_value: int, rotation: float, velocity: Vector2 = Vector2.ZERO) -> void:
 	if points.size() < 3: return
-	glow(canvas, center, radius * (1.9 + 0.5 * vivid), Color(color, 0.16 + 0.22 * vivid))
-	var stone := STONE.lerp(color, 0.16 + 0.22 * vivid)
-	var colors := PackedColorArray()
-	for point: Vector2 in points:
-		var facing := (point - center).normalized().dot(LIGHT_DIRECTION)
-		colors.append(stone.darkened(0.62).lerp(stone.lightened(0.42), clampf(0.5 + 0.5 * facing, 0, 1)))
-	canvas.draw_polygon(points, colors)
-	# Inner shade: a darker belly away from the light gives the body volume.
-	canvas.draw_circle(center - LIGHT_DIRECTION * radius * 0.22, radius * 0.58, Color(stone.darkened(0.7), 0.30))
-	canvas.draw_circle(center + LIGHT_DIRECTION * radius * 0.26, radius * 0.40, Color(stone.lightened(0.5), 0.13))
-	# Craters, fixed per meteor and turning with it.
-	var craters := 2 + int(noise(seed_value, 1) * 3.0) if radius >= 12 else 1
+	var body := Color.WHITE.lerp(color, 0.10)
+	var shade := Color.WHITE.lerp(color, 0.45).lerp(Color(0.27, 0.20, 0.43), 0.25)
+	if velocity.length() > TAIL_SPEED:
+		var back := -velocity.normalized()
+		var side := back.orthogonal()
+		canvas.draw_colored_polygon(PackedVector2Array([center + side * radius * 0.95, center - side * radius * 0.95, center + back * radius * 3.6 - side * radius * 0.2]), Color(color.lerp(Color.WHITE, 0.25), 0.6))
+		canvas.draw_colored_polygon(PackedVector2Array([center + side * radius * 0.55, center - side * radius * 0.9, center + back * radius * 2.5 - side * radius * 0.75]), Color(color.lerp(Color.WHITE, 0.5), 0.6))
+	canvas.draw_colored_polygon(points, shade)
+	var lit := PackedVector2Array()
+	for point: Vector2 in points: lit.append(center + (point - center) * 0.86 + LIGHT_DIRECTION * radius * 0.11)
+	canvas.draw_colored_polygon(lit, body)
+	if radius < 7.0: return
+	var craters := 3 if radius < 18.0 else 4
 	for i in craters:
-		var angle := rotation + noise(seed_value, 20 + i) * TAU
-		var at := center + Vector2.from_angle(angle) * radius * (0.18 + 0.36 * noise(seed_value, 40 + i))
-		var size := radius * (0.10 + 0.13 * noise(seed_value, 60 + i))
-		canvas.draw_circle(at, size, stone.darkened(0.72))
-		canvas.draw_arc(at, size, 0.35, 0.35 + PI, 12, Color(stone.lightened(0.55), 0.55), maxf(1.0, size * 0.22), true)
-		if vivid > 0.0 and i == 0:
-			canvas.draw_circle(at, size * 0.62, Color(color, 0.85))
-			canvas.draw_circle(at, size * 0.28, Color(color.lightened(0.7), 0.9))
-	# Veins of light for special meteors.
-	if vivid > 0.0:
-		for i in 3:
-			var angle := rotation + noise(seed_value, 80 + i) * TAU
-			var bend := angle + (noise(seed_value, 90 + i) - 0.5) * 1.1
-			var from := center + Vector2.from_angle(angle) * radius * 0.12
-			var middle := center + Vector2.from_angle(angle) * radius * 0.46
-			var to := center + Vector2.from_angle(bend) * radius * 0.84
-			var vein := PackedVector2Array([from, middle, to])
-			canvas.draw_polyline(vein, Color(color, 0.28 * vivid), maxf(3.0, radius * 0.14), true)
-			canvas.draw_polyline(vein, Color(color.lightened(0.45), 0.9), maxf(1.2, radius * 0.045), true)
-	# Outline, then the lit rim.
-	var closed := PackedVector2Array(points)
-	closed.append(points[0])
-	canvas.draw_polyline(closed, Color(stone.darkened(0.78), 0.95), 2.0, true)
-	for i in points.size():
-		var a := points[i]
-		var b := points[(i + 1) % points.size()]
-		var facing := ((a + b) * 0.5 - center).normalized().dot(LIGHT_DIRECTION)
-		if facing > 0.25: canvas.draw_line(a, b, Color(color.lightened(0.55), 0.35 + 0.55 * facing), 1.6, true)
+		var angle := rotation + 0.6 + i * TAU / maxf(1.0, craters - 1.0) + (noise(seed_value, 20 + i) - 0.5) * 0.5
+		var distance := radius * (0.44 + 0.10 * noise(seed_value, 40 + i)) if i > 0 else 0.0
+		var size := radius * (0.15 + 0.08 * noise(seed_value, 60 + i)) if i > 0 else radius * 0.25
+		var at := center + Vector2.from_angle(angle) * distance + LIGHT_DIRECTION * radius * 0.07
+		var turn := noise(seed_value, 70 + i) * PI
+		canvas.draw_colored_polygon(ellipse(at, Vector2(size, size * 0.76), turn), color.lerp(Color.WHITE, 0.30))
+		canvas.draw_colored_polygon(ellipse(at - LIGHT_DIRECTION * size * 0.22, Vector2(size * 0.74, size * 0.52), turn), color)
 
 ## Experience crystal: a small faceted diamond with a glow.
 static func crystal(canvas: CanvasItem, at: Vector2, size: float, color: Color, time: float) -> void:

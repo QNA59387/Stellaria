@@ -328,8 +328,8 @@ func _build_ui() -> void:
 	key_row.add_theme_constant_override("separation", 10)
 	key_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(key_row)
-	for hint: Array in [["WASD", "이동"], ["클릭", "이동"], ["P", "확률"], ["H", "도감"], ["ESC", "일시정지"]]:
-		_key_hint(String(hint[0]), String(hint[1]))
+	for hint: Array in [["move", "WASD", "이동"], ["mouse", "클릭", "클릭한 곳으로 이동"], ["odds", "P", "카드 확률"], ["book", "H", "도감"], ["pause", "ESC", "일시정지"]]:
+		_key_hint(String(hint[0]), String(hint[1]), String(hint[2]))
 	effects_status = Label.new()
 	effects_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	effects_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -467,44 +467,36 @@ func _hud_text(parent: Node, font_size: int, color: Color, alignment: Horizontal
 	parent.add_child(label)
 	return label
 
-## One key cap with its meaning underneath. ESC is a button so the mouse can pause as well.
-func _key_hint(key: String, meaning: String) -> void:
+## One hint: an icon for what the key does, the key underneath, the meaning on hover
+## (user direction 2026-10-13). The pause icon is a button so the mouse can pause as well.
+func _key_hint(glyph: String, key: String, meaning: String) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	key_row.add_child(column)
-	var cap_style := _bar_style(Color(0.03, 0.06, 0.14, 0.82), Color(0.42, 0.78, 0.95, 0.9), 8)
-	if key == "ESC":
+	var icon := TimerIcon.new()
+	icon.glyph = glyph
+	icon.color = Color("7fd6ff")
+	icon.custom_minimum_size = Vector2(44, 44)
+	icon.tooltip_text = "%s: %s" % [key, meaning]
+	if glyph == "pause":
 		var button := Button.new()
-		button.text = key
-		button.tooltip_text = "일시정지"
 		button.name = "PauseButton"
+		button.flat = true
+		button.tooltip_text = icon.tooltip_text
 		# Mouse only: with keyboard focus it could be reached from a modal that covers it.
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(54, 38)
-		button.add_theme_font_override("font", number_font)
-		button.add_theme_font_size_override("font_size", 15)
-		for state_name: String in ["normal", "hover", "pressed"]: button.add_theme_stylebox_override(state_name, cap_style)
+		button.custom_minimum_size = Vector2(44, 44)
 		button.pressed.connect(_show_pause)
 		column.add_child(button)
-	else:
-		var cap := PanelContainer.new()
-		cap.custom_minimum_size = Vector2(54, 38)
-		cap.add_theme_stylebox_override("panel", cap_style)
-		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		column.add_child(cap)
-		var letter := Label.new()
-		letter.text = key
-		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		letter.add_theme_font_override("font", number_font)
-		letter.add_theme_font_size_override("font_size", 15)
-		letter.add_theme_color_override("font_color", Color("9fe9ff"))
-		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cap.add_child(letter)
+		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(icon)
+	else: column.add_child(icon)
 	var caption := Label.new()
-	caption.text = meaning
+	caption.text = key
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_override("font", number_font)
 	caption.add_theme_font_size_override("font_size", 13)
 	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	caption.add_theme_constant_override("outline_size", 3)

@@ -61,6 +61,34 @@ func _draw() -> void:
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)
 	match glyph:
+		"move":       # four arrows
+			for i in 4:
+				var direction := Vector2.from_angle(i * PI / 2)
+				var side := direction.orthogonal()
+				draw_line(at + direction * unit * 0.2, at + direction * unit * 0.85, bright, 2.4, true)
+				draw_colored_polygon(PackedVector2Array([at + direction * unit * 1.35, at + direction * unit * 0.75 + side * unit * 0.42, at + direction * unit * 0.75 - side * unit * 0.42]), bright)
+		"mouse":      # mouse with the left button lit
+			var body := PackedVector2Array()
+			for i in 16:
+				var angle := i * TAU / 16.0
+				body.append(at + Vector2(cos(angle) * 0.72, sin(angle) * 1.15) * unit)
+			draw_colored_polygon(body, bright)
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-0.66, -0.25) * unit, at + Vector2(-0.52, -0.8) * unit, at + Vector2(-0.2, -1.08) * unit, at + Vector2(-0.06, -1.12) * unit, at + Vector2(-0.06, -0.25) * unit]), Color.WHITE)
+			draw_line(at + Vector2(0, -1.12) * unit, at + Vector2(0, -0.2) * unit, BACK, 1.6, true)
+			draw_line(at + Vector2(-0.7, -0.2) * unit, at + Vector2(0.7, -0.2) * unit, BACK, 1.6, true)
+		"odds":       # a die showing five
+			var half := unit * 1.0
+			draw_rect(Rect2(at - Vector2(half, half), Vector2(half, half) * 2), bright)
+			for pip: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, -0.5), Vector2(0, 0), Vector2(-0.5, 0.5), Vector2(0.5, 0.5)]:
+				draw_circle(at + pip * unit, unit * 0.17, BACK)
+		"book":       # open book
+			draw_colored_polygon(PackedVector2Array([at + Vector2(-1.25, -0.75) * unit, at + Vector2(-0.08, -0.5) * unit, at + Vector2(-0.08, 0.95) * unit, at + Vector2(-1.25, 0.7) * unit]), bright)
+			draw_colored_polygon(PackedVector2Array([at + Vector2(1.25, -0.75) * unit, at + Vector2(0.08, -0.5) * unit, at + Vector2(0.08, 0.95) * unit, at + Vector2(1.25, 0.7) * unit]), Color.WHITE)
+			for row: float in [-0.25, 0.1, 0.45]:
+				draw_line(at + Vector2(0.3, row - 0.12) * unit, at + Vector2(1.0, row - 0.22) * unit, BACK, 1.2, true)
+		"pause":      # two bars
+			draw_rect(Rect2(at + Vector2(-0.75, -0.95) * unit, Vector2(0.5, 1.9) * unit), bright)
+			draw_rect(Rect2(at + Vector2(0.25, -0.95) * unit, Vector2(0.5, 1.9) * unit), bright)
 		"heart":
 			draw_circle(at + Vector2(-0.5, -0.3) * unit, unit * 0.62, color)
 			draw_circle(at + Vector2(0.5, -0.3) * unit, unit * 0.62, color)
