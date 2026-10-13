@@ -586,3 +586,13 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Not verified: the game screen. Open: font download needs the user's permission (Orbitron, OFL, from the Google Fonts repository); ship, crystals, potions, shots and the HUD bars keep the first-pass look unless the user asks otherwise.
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — Visual prototype per the user brief — Claude Opus 5.5 (Claude Code, local)
+
+- Brief (pasted by the user): redesign the backdrop together with three ordinary meteor prototypes as one coherent picture; two backdrop variants; show them in the game with the real ship, shots, crystals and HUD; capture screenshots; stop for approval before touching special enemies or finalising the backdrop.
+- Done: PROJECT_STATE item 31. Files: `scripts/ui/visuals.gd` (`background`, `meteor`, `METEOR_SHAPES`, palette constants, Orbitron), `scripts/combat/world.gd` (`ORDINARY_CLASS`, meteor call), `assets/theme/bg_proto_a.png`, `bg_proto_b.png` (replacing `bg_space.png`), `assets/fonts/Orbitron-Bold.ttf`, `Orbitron-Medium.ttf`, `OFL-Orbitron.txt` (Chakra Petch removed), `tests/theme_prototype_capture.gd` (new, windowed), `tests/theme_render_test.gd` (asset names), `assets/theme/CREDITS.md`.
+- Capture: one windowed Godot process for a few seconds with Dummy audio, started by this session and ended by itself; the editor was not touched. The user brief asked for the screenshots.
+- Evidence: screenshots in `validation/`; 41 suites 2344/0, 12 comparisons 920/0 in one run (`validation/20261013-proto-regression-summary.log`); compile 116 files, 0 errors.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- STOPPED as the brief requires. Waiting for: backdrop A or B; approval or corrections of the three meteors. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

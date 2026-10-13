@@ -8,6 +8,8 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const Visuals = preload("res://scripts/ui/visuals.gd")
+# Meteor kinds 1 (소형), 0 (일반), 2 (대형) and their prototype shape class.
+const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
 const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
 
@@ -174,8 +176,11 @@ func _draw() -> void:
 				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
 			elif kind in Special.DASH_KINDS and enemy.dash > 0:
 				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
-		# The plain meteor has the pink craters of the reference icon; every other kind uses its own colour.
-		Visuals.rock(self, enemy.pos, float(enemy.radius), points, Visuals.ROCK_PINK if kind == 0 else enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity)
+		if ORDINARY_CLASS.has(kind) and not enemy.get("hatchling",false):
+			# Prototype (user brief 2026-10-13): the three ordinary sizes have their own facetted shapes.
+			Visuals.meteor(self, enemy.pos, float(enemy.radius), ORDINARY_CLASS[kind], float(enemy.get("rotation",0.0)), int(enemy.id))
+		else:
+			Visuals.rock(self, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)

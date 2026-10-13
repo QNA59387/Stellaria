@@ -2,12 +2,12 @@
   "task_id": "P6-06",
   "owner": "Claude Opus",
   "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "awaiting_verification",
+  "status": "blocked",
   "started_at": "2026-10-13",
   "files_in_scope": ["scripts/ui/", "scripts/combat/world.gd (drawing only)", "scripts/core/run.gd (HUD)", "assets/theme/", "assets/fonts/", "tests/", "docs/ai/", "validation/ (new logs only)"],
   "acceptance_criteria": [
     "User direction 2026-10-13: space theme after the reference image (background, HUD bars, detailed lit meteors, key hints, potion pickups, buff icons with a clock sweep and hover text)",
     "The user judges the look; the final check is deferred by the user"
   ],
-  "notes": "First pass committed; waiting for the user's look at the screen. P6-08 remains open (settings and volume, codex copy, damage numbers, F3). Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "Blocked on the user since 2026-10-13: the visual prototype (two backdrops, three ordinary meteors; screenshots validation/20261013-proto-*.png) needs approval before special meteors, bosses or the final backdrop are changed. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

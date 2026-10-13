@@ -23,13 +23,13 @@ func verify() -> void:
 	var screen := Rect2(0,0,1280,720)
 
 	# --- Assets: present, readable before the editor imports them, cached.
-	for name: String in ["bg_space","glow","flare"]:
+	for name: String in ["bg_proto_a","bg_proto_b","glow","flare"]:
 		var sprite := Visuals.texture(name)
 		check(sprite != null and sprite.get_width() >= 256 and Visuals.texture(name) == sprite,"theme sprite %s loads and is cached" % name)
 	check(Visuals.texture("no_such_sprite") == null,"a missing sprite is reported as null, not as an error")
 	var fallback: Font = load("res://assets/fonts/BMHANNAPro.ttf")
 	check(Visuals.number_font(fallback) != null,"the number font loads or falls back")
-	check(FileAccess.file_exists("res://assets/theme/CREDITS.md") and FileAccess.file_exists("res://assets/fonts/OFL-ChakraPetch.txt"),"asset credits and the font licence are in the project")
+	check(FileAccess.file_exists("res://assets/theme/CREDITS.md") and FileAccess.file_exists("res://assets/fonts/OFL-Orbitron.txt"),"asset credits and the font licence are in the project")
 	var spread: Array = []
 	for i in 200: spread.append(Visuals.noise(i,5))
 	check(spread.min() >= 0.0 and spread.max() < 1.0 and spread.max()-spread.min() > 0.8 and Visuals.noise(7,3) == Visuals.noise(7,3),"the per-meteor noise is stable and spread over 0..1")

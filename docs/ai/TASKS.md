@@ -54,9 +54,9 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-Presentation work is open (user direction 2026-10-13). Space theme first pass is committed: nebula background, redesigned HUD, detailed meteors, potion pickups, buff icons with a clock sweep and hover text, key hints (41 suites 2343/0, 12 comparisons 920/0; nothing seen on screen yet). The user looks at it and decides what to change; the final check of this work is deferred by the user.
+BLOCKED ON THE USER (2026-10-13): the visual prototype of the user brief is committed and shown (screenshots `validation/20261013-proto-a.png`, `-b.png`, `-closeup.png`). The brief says to stop until it is approved. Needed: backdrop A or B, and whether the three ordinary meteors are right. Do not change special meteors, bosses or the final backdrop before that.
+After approval: redraw the special meteors and bosses in the same manner, finalise the backdrop, then menu/panels/cards/result styling and the rest of P6-08 (settings and volume, codex copy, damage numbers, F3).
 Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
-Open items: rest of P6-08 (settings and volume, codex copy, damage numbers, F3); theme for the menu, modal panels, cards and result screen; P6-07 presentation acceptance.
 Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 
