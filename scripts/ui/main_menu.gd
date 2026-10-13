@@ -27,17 +27,18 @@ func _ready() -> void:
 	add_child(entries)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(900, 0)
-	column.add_theme_constant_override("separation", 20)
+	column.add_theme_constant_override("separation", 14)
 	entries.add_child(column)
 	var logo := TextureRect.new()
 	logo.texture = load("res://assets/ui/stellaria-menu-logo.png")
-	logo.custom_minimum_size = Vector2(900, 285)
+	logo.custom_minimum_size = Vector2(900, 240)
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	column.add_child(logo)
 	_label(column, "GODOT  /  1회차 기반 구축", 24, Color("40dfe8"))
 	_label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 18, Color("95abc3"))
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
+	_button(column, "튜토리얼  /  T", start_tutorial)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "도감  /  H · ESC", open_codex)
 	_button(column, "종료", func() -> void: get_tree().quit())
@@ -81,6 +82,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("pause_codex") or event.is_action_pressed("confirm_action"):
 			close_codex()
 			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("tutorial"):
+		# Marked first: changing the scene takes this node out of the tree at once.
+		get_viewport().set_input_as_handled()
+		start_tutorial()
 		return
 	if event.is_action_pressed("leaderboard"): open_ranking()
 	elif event.is_action_pressed("help") or event.is_action_pressed("pause_codex"): open_codex()
@@ -151,6 +157,12 @@ func close_ranking() -> void:
 	open_button.grab_focus()
 
 func start_game() -> void:
+	App.tutorial_mode = false
+	get_tree().change_scene_to_file("res://scenes/run.tscn")
+
+## Hands-on practice run; nothing of it is recorded.
+func start_tutorial() -> void:
+	App.tutorial_mode = true
 	get_tree().change_scene_to_file("res://scenes/run.tscn")
 
 func _capture() -> void:

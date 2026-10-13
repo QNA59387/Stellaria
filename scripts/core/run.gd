@@ -9,6 +9,8 @@ const Badges = preload("res://scripts/meta/badges.gd")
 const ScoreStore = preload("res://scripts/meta/score_store.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
+const Tutorial = preload("res://scripts/ui/tutorial.gd")
+const Spotlight = preload("res://scripts/ui/spotlight.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -24,6 +26,12 @@ var modal_kind := ""
 var panel := PanelView.new()
 var give_up_confirm := false
 var paused_before_panel := false
+# Tutorial run (App.tutorial_mode): no result, no record, no stored discoveries.
+var tutorial: RefCounted = null
+var spotlight: Control
+var tutorial_box: PanelContainer
+var tutorial_step: Label
+var tutorial_goal: Label
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
@@ -64,6 +72,9 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
+	if App.tutorial_mode:
+		tutorial = Tutorial.new()
+		tutorial.start(state)
 	# Source main.py: meteors discovered in earlier runs stay unlocked in the codex.
 	for kind: int in App.discovered: state.discovered[kind] = true
 	panel.setup(state, App.source_catalog, state.discovered, true)
@@ -133,6 +144,9 @@ func _physics_process(dt: float) -> void:
 	elif not state.cards.is_empty(): card_age += dt
 	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
+	if tutorial != null:
+		tutorial.update(dt)
+		_update_tutorial()
 	_update_hud()
 
 func _input(event: InputEvent) -> void:
@@ -149,6 +163,11 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if tutorial != null and tutorial.done and event.is_action_pressed("confirm_action") and not event.is_echo():
+		# Marked first: the scene is replaced at once.
+		get_viewport().set_input_as_handled()
+		_leave_tutorial(true)
+		return
 	if state.dying: return # Input is locked until the result screen.
 	if state.over:
 		# Result screen keys (source main.py state 'result'). A focused text field takes ENTER itself.
@@ -163,10 +182,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if give_up_confirm:
 		if event.is_echo(): return
-		if event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action"): _confirm_give_up()
-		elif event.is_action_pressed("pause_codex"): _show_panel(Info.PAUSE)
-		else: return
+		var confirm: bool = event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")
+		if not confirm and not event.is_action_pressed("pause_codex"): return
+		# Marked first: giving up a tutorial replaces the scene at once.
 		get_viewport().set_input_as_handled()
+		if confirm: _confirm_give_up()
+		else: _show_panel(Info.PAUSE)
 		return
 	if state.paused and PanelView.is_panel(modal_kind) and not event.is_echo() and (event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")):
 		# Source pause keys: Q asks to give up, ENTER closes like ESC.
@@ -285,6 +306,7 @@ func _build_ui() -> void:
 	death_fade.color = Color(8/255.0,4/255.0,12/255.0,0)
 	death_fade.hide()
 	root.add_child(death_fade)
+	if tutorial != null: _build_tutorial_ui(root)
 	death_title = Label.new()
 	death_title.text = "SIGNAL LOST"
 	death_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -562,7 +584,7 @@ func _show_panel(tab: int) -> void:
 		paused_before_panel = state.paused
 	state.paused = true
 	give_up_confirm = false
-	App.remember_discovered(state.discovered)
+	if tutorial == null: App.remember_discovered(state.discovered)
 	_clear_modal(PanelView.kind(tab))
 	panel.fill(modal_column, tab)
 
@@ -580,6 +602,9 @@ func _ask_give_up() -> void:
 func _confirm_give_up() -> void:
 	if not give_up_confirm: return
 	give_up_confirm = false
+	if tutorial != null:
+		_leave_tutorial(false)
+		return
 	state.finish()
 
 func _resume() -> void:
@@ -597,8 +622,80 @@ func _notification(what: int) -> void:
 	# Source on_deactivate: a run that is being played pauses when the window loses focus.
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and overlay != null and modal_kind in ["", "cards"]: _show_pause()
 
+func _build_tutorial_ui(root: Control) -> void:
+	# Below the modal layer: card choices and the pause panel stay fully visible.
+	spotlight = Spotlight.new()
+	spotlight.name = "Spotlight"
+	spotlight.hide()
+	root.add_child(spotlight)
+	tutorial_box = PanelContainer.new()
+	tutorial_box.name = "TutorialGoal"
+	tutorial_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	tutorial_box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tutorial_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tutorial_box.offset_bottom = -14
+	tutorial_box.custom_minimum_size = Vector2(900, 0)
+	tutorial_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tutorial_box)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	tutorial_box.add_child(row)
+	var texts := VBoxContainer.new()
+	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(texts)
+	tutorial_step = Label.new()
+	tutorial_step.add_theme_font_size_override("font_size", 15)
+	texts.add_child(tutorial_step)
+	tutorial_goal = Label.new()
+	tutorial_goal.add_theme_font_size_override("font_size", 21)
+	tutorial_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	texts.add_child(tutorial_goal)
+	var skip := Button.new()
+	skip.name = "SkipTutorial"
+	skip.text = "건너뛰고 출격"
+	skip.focus_mode = Control.FOCUS_NONE
+	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	skip.pressed.connect(_leave_tutorial.bind(true))
+	row.add_child(skip)
+
+func _update_tutorial() -> void:
+	if not is_instance_valid(tutorial_box): return
+	# The pause panel fills the screen; the goal line returns when it closes.
+	tutorial_box.visible = not PanelView.is_panel(modal_kind) and modal_kind != "give_up"
+	tutorial_step.text = tutorial.progress()
+	tutorial_goal.text = tutorial.goal() if tutorial.note == "" else tutorial.note
+	spotlight.show_holes(tutorial_holes())
+
+## Screen rectangles the spotlight leaves bright for the current step.
+func tutorial_holes() -> Array[Rect2]:
+	var holes: Array[Rect2] = []
+	if tutorial == null: return holes
+	for target: String in tutorial.highlights():
+		match target:
+			"player": holes.append(Rect2(state.player - Vector2(80, 80), Vector2(160, 160)))
+			"experience": holes.append(experience.get_global_rect().grow(8))
+			"vitals": holes.append(health.get_global_rect().merge(shield_bar.get_global_rect()).grow(8))
+			"boss_bar": holes.append(boss_status.get_global_rect().grow(8))
+			"enemy":
+				var enemy: Dictionary = tutorial.focus_enemy()
+				if not enemy.is_empty():
+					var reach: float = float(enemy.radius) + 60.0
+					holes.append(Rect2(enemy.pos - Vector2(reach, reach), Vector2(reach, reach) * 2))
+	return holes
+
+## Ends a tutorial run. Nothing of it is kept; `to_run` starts a real run, otherwise the menu.
+func _leave_tutorial(to_run: bool) -> void:
+	App.tutorial_mode = false
+	if to_run: get_tree().reload_current_scene()
+	else: get_tree().change_scene_to_file("res://scenes/main.tscn")
+
 func _show_result() -> void:
 	give_up_confirm = false
+	if tutorial != null:
+		# A tutorial has no report and no record.
+		_leave_tutorial(false)
+		return
 	App.remember_discovered(state.discovered)
 	if not result_prepared:
 		result_prepared = true

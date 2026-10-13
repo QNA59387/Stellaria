@@ -1,0 +1,26 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: every menu entry is on screen
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:123)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)
+ERROR: DOWN moves to the ranking entry
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:149)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)
+ERROR: ENTER on the ranking entry opens the ranking, not the game
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:151)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)
+ERROR: DOWN twice moves to the codex entry
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:155)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)

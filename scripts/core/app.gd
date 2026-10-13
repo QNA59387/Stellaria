@@ -10,6 +10,8 @@ var score_store_path := "user://scores.json"
 # it in memory only unless a test points settings_path at a temporary file.
 # User decision (2026-10-13): the event build has no way to leave the report without a
 # record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
+# Set by the menu's tutorial entry; the next Run scene is a tutorial and is not recorded.
+var tutorial_mode := false
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
@@ -75,6 +77,7 @@ func _register_inputs() -> void:
 		"probability": [KEY_P], "help": [KEY_H], "mute_audio": [KEY_M],
 		"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
 		"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
+		"tutorial": [KEY_T],
 	}
 	for action: String in bindings:
 		if not InputMap.has_action(action):

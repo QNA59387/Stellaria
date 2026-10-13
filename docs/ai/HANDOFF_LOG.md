@@ -553,3 +553,15 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Not verified: nothing seen on screen; no review yet (the fresh Opus review covers P6-08 as a whole); thresholds are implementer defaults.
 - Next: checkpoint B, the tutorial. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — P6-08 checkpoint B — Claude Opus 5.5 (Claude Code, local)
+
+- Objective (user decision): a tutorial learned by doing, with a spotlight that darkens everything except what matters, ending with a practice mini boss.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- New: `scripts/ui/tutorial.gd` (six steps), `scripts/ui/spotlight.gd` (shade with holes), `tests/tutorial_test.gd` (52/0). Changed: `scripts/core/run.gd` (tutorial hooks, goal line, holes, leaving without result; the give-up key is marked handled before a scene change), `scripts/core/app.gd` (`tutorial_mode`, key T), `scripts/ui/main_menu.gd` (entry, key, tighter layout).
+- Evidence: PROJECT_STATE item 28 and section 1. Full run 39 of 40 suites; `ui_input_gate_test.gd` failed on the menu (fifth entry off screen, focus order) and passed alone after the fix (124/0); three more menu-related suites rerun. 12 comparisons 920/0. Compile 112 files, 0 errors.
+- Harness fix: the scratchpad regression script now counts a suite without a summary line as failed (it reported exit 0 for a suite that stopped early).
+- Not verified: nothing seen on screen: whether the shade reads well, whether the goal line is noticed, real duration with a person, the feel of the practice boss. No review yet (the fresh Opus review covers P6-08 as a whole).
+- Open for the user: should the start entry lead newcomers into the tutorial automatically; step numbers (boss health 350, read time 3 s, move distance 300 px).
+- Next: the user looks at badges, leaderboard and tutorial; then the remaining P6-08 items. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.
