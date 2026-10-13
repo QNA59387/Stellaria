@@ -1,0 +1,43 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: pause (and its give-up button) is unavailable during a special draw
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:401)
+ERROR: number key picks the special card after the reveal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:413)
+ERROR: capped card is replaced by the only card left (source replacements[0] fallback)
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:414)
+ERROR: replacing a capped card restarts the reveal lock
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:415)
+ERROR: input is refused again while the replacement is revealed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:417)
+ERROR: a pick that changes no card keeps the reveal age
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:419)
+ERROR: duplicate slot is pickable and the third pick closes the modal
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:421)
+ERROR: number keys do nothing once the draw is closed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/boss_rewards_test.gd:15)
+       [1] verify (res://tests/boss_rewards_test.gd:423)
+BOSS_REWARDS checks=115 failures=8

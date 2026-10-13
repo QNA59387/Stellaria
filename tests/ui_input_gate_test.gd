@@ -107,6 +107,7 @@ func write_text(path: String, text: String) -> void:
 
 func verify() -> void:
 	app = root.get_node("App")
+	app.allow_skip_record = true # The two leave-without-record buttons are a test/trial option.
 	var catalog: Dictionary = app.source_catalog
 	work = OS.get_temp_dir().path_join("stellaria-godot-gate-%08x%08x" % [randi(),randi()])
 	DirAccess.make_dir_recursive_absolute(work)
@@ -283,13 +284,15 @@ func verify() -> void:
 	hud_pause = find_button(run.get_node("HUD"),"일시정지")
 	run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and fits(run.modal_column),"fixture: three level-up cards, on screen")
-	for code: Key in [KEY_ESCAPE,KEY_P,KEY_H,KEY_Q,KEY_ENTER,KEY_SPACE,KEY_TAB,KEY_1,KEY_2,KEY_3,KEY_R]: press(code)
+	# ESC, P and H open the pause panel over the cards (user decision 2026-10-13, as in the source);
+	# that path is covered in operational_ui_test.gd.
+	for code: Key in [KEY_Q,KEY_ENTER,KEY_SPACE,KEY_TAB,KEY_1,KEY_2,KEY_3,KEY_R]: press(code)
 	click(run.card_buttons[1]); click(hud_pause); click_at(Vector2(640,700))
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and run.state.owned.is_empty() and not run.state.paused and not run.state.destination.is_finite(),"nothing acts while the cards are being revealed")
 	check(focus_within(run.modal_column),"focus stays on the cards")
 	run.card_age = 10.0; run._update_hud()
-	for code: Key in [KEY_ESCAPE,KEY_P,KEY_H,KEY_Q,KEY_TAB,KEY_R]: press(code)
-	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.paused,"panel keys stay refused once the cards are ready")
+	for code: Key in [KEY_Q,KEY_TAB,KEY_R]: press(code)
+	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.paused,"give-up, tab and ranking keys do nothing on ready cards")
 	var wanted := String(run.state.cards[1].id)
 	click(run.card_buttons[1]); await frames()
 	check(run.state.cards.is_empty() and run.state.owned == {wanted:1} and run.modal_kind == "" and not run.overlay.visible,"a card answers a mouse click: one card, the clicked one")
@@ -317,7 +320,7 @@ func verify() -> void:
 	check(run.state.cards.size() == 3,"no pick before all three are revealed")
 	click(run.card_buttons[2]); await frames()
 	run.card_age += 5.0; run._update_hud()
-	press(KEY_ESCAPE); click(run.card_buttons[0]); await frames()
+	click(run.card_buttons[0]); await frames()
 	after = 0
 	for count: int in run.state.owned.values(): after += count
 	check(run.state.cards.is_empty() and after == total + 1 and run.modal_kind == "" and not run.state.paused,"the roulette ends with one pick")
@@ -326,11 +329,11 @@ func verify() -> void:
 	check(run.state.open_chest(0) and run.modal_kind == "cards" and run.state.chest_choices,"fixture: a chest is open")
 	await frames()
 	check(fits(run.modal_column),"the chest choice is on screen")
-	for code: Key in [KEY_ESCAPE,KEY_P,KEY_H,KEY_Q,KEY_TAB]: press(code)
-	check(run.modal_kind == "cards" and run.state.chest_selected == -1 and not run.state.paused,"panel keys are refused on the chest")
+	for code: Key in [KEY_Q,KEY_TAB]: press(code)
+	check(run.modal_kind == "cards" and run.state.chest_selected == -1 and not run.state.paused,"give-up and tab keys do nothing on the chest")
 	click(run.card_buttons[1]); await frames()
 	check(run.state.chest_selected == 1 and is_instance_valid(run.chest_confirm_button) and run.chest_confirm_button.disabled and fits(run.modal_column),"a chest card answers a mouse click; confirm waits for the reveal")
-	click(run.chest_confirm_button); press(KEY_ENTER); press(KEY_SPACE); press(KEY_1); press(KEY_ESCAPE)
+	click(run.chest_confirm_button); press(KEY_ENTER); press(KEY_SPACE); press(KEY_1)
 	check(run.state.chest_choices and run.state.chest_selected == 1 and run.modal_kind == "cards","nothing confirms or changes the choice during the reveal")
 	run.state.chest_reveal_timer = 5.0; run._update_hud()
 	wanted = String(run.state.cards[1].id)
@@ -342,13 +345,13 @@ func verify() -> void:
 	check(run.state.open_chest(7) and run.state.special_draw and run.modal_kind == "cards","fixture: a special chest is open")
 	await frames()
 	check(fits(run.modal_column),"the special chest is on screen")
-	for code: Key in [KEY_ESCAPE,KEY_P,KEY_H,KEY_Q,KEY_ENTER,KEY_SPACE,KEY_1]: press(code)
+	for code: Key in [KEY_Q,KEY_ENTER,KEY_SPACE,KEY_1]: press(code)
 	click(run.special_buttons[0])
 	check(run.state.special_picks == 0 and run.modal_kind == "cards" and not run.state.paused,"nothing acts while the special cards are being revealed")
 	run.special_card_age = 10.0; run._update_hud()
 	click(run.special_buttons[0]); await frames()
 	check(run.state.special_picks == 1 and run.state.special_draw,"a special card answers a mouse click: one pick")
-	run.special_card_age = 10.0; run._update_hud(); press(KEY_ESCAPE); press(KEY_2); await frames()
+	run.special_card_age = 10.0; run._update_hud(); press(KEY_2); await frames()
 	run.special_card_age = 10.0; run._update_hud(); press(KEY_1); await frames()
 	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"the third pick closes the chest and the game goes on")
 

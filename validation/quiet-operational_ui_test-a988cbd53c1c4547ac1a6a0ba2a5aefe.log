@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: panel, hotkeys and give-up are refused while cards are open
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/operational_ui_test.gd:16)
+       [1] verify (res://tests/operational_ui_test.gd:151)
+OPERATIONAL_UI checks=72 failures=1

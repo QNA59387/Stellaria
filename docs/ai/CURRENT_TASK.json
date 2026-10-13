@@ -1,10 +1,10 @@
 {
-  "task_id": "",
-  "owner": "none",
+  "task_id": "P6-08",
+  "owner": "unassigned (next: Claude Opus)",
   "agent": "",
   "status": "idle",
   "started_at": "",
   "files_in_scope": [],
-  "acceptance_criteria": [],
-  "notes": "PROTOTYPE milestone reached on 2026-10-13 (P6-04 closed). Waiting for the user's playtest of the whole loop. Next agent task after it: P6-08 (Claude Opus) unless the user reprioritises. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "acceptance_criteria": ["MASTER_PLAN.md task P6-08"],
+  "notes": "Prototype played by the user on 2026-10-13 without reported problems; PROTO-U2 decisions are committed. Order: P6-08, P6-02, P6-06, P6-07, P6-05, P5-03/P5-04, P6-03. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

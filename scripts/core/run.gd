@@ -23,6 +23,7 @@ var modal_column: VBoxContainer
 var modal_kind := ""
 var panel := PanelView.new()
 var give_up_confirm := false
+var paused_before_panel := false
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
@@ -126,7 +127,9 @@ func _exit_tree() -> void:
 	_release_audio()
 
 func _physics_process(dt: float) -> void:
-	if state.special_draw: special_card_age += dt
+	# Reveal clocks stand still while the pause panel covers the cards.
+	if modal_kind != "cards": pass
+	elif state.special_draw: special_card_age += dt
 	elif not state.cards.is_empty(): card_age += dt
 	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
@@ -171,22 +174,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: _resume()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over and state.cards.is_empty():
-		if state.paused: _resume()
+	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over:
+		# Source: ESC opens the panel during play, also over a card or chest choice.
+		if PanelView.is_panel(modal_kind): _resume()
 		else: _show_pause()
 		get_viewport().set_input_as_handled()
-	elif not state.cards.is_empty():
-		for i in 3:
-			if event.is_action_pressed("select_card_%d" % (i + 1)) and not event.is_echo():
-				_select_card(i)
-				get_viewport().set_input_as_handled()
-				break
 	elif event.is_action_pressed("probability") and not event.is_echo():
 		_show_probability()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("help") and not event.is_echo():
 		_show_codex()
 		get_viewport().set_input_as_handled()
+	elif PanelView.is_panel(modal_kind):
+		return
+	elif not state.cards.is_empty():
+		for i in 3:
+			if event.is_action_pressed("select_card_%d" % (i + 1)) and not event.is_echo():
+				_select_card(i)
+				get_viewport().set_input_as_handled()
+				break
 	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
 		state.destination = get_global_mouse_position().clamp(State.BOUNDS.position, State.BOUNDS.end)
 		get_viewport().set_input_as_handled()
@@ -549,8 +555,11 @@ func _show_card_catalog(owned_only: bool = false) -> void:
 ## Source open_settings: the pause panel with its tabs. Refused while another modal
 ## (cards, chest, result) owns the screen, so that exactly one modal receives input.
 func _show_panel(tab: int) -> void:
-	if state.over or state.dying or not state.cards.is_empty(): return
-	if state.paused and not PanelView.is_panel(modal_kind) and modal_kind != "give_up": return
+	if state.over or state.dying: return
+	if not PanelView.is_panel(modal_kind) and modal_kind != "give_up":
+		# Opened from play or over a card or chest choice (source pause_return).
+		if modal_kind not in ["", "cards"]: return
+		paused_before_panel = state.paused
 	state.paused = true
 	give_up_confirm = false
 	App.remember_discovered(state.discovered)
@@ -574,10 +583,19 @@ func _confirm_give_up() -> void:
 	state.finish()
 
 func _resume() -> void:
-	state.paused = false
 	give_up_confirm = false
+	if not state.cards.is_empty() and not state.over:
+		# Back to the choice that the panel covered; its reveal clocks continue.
+		state.paused = paused_before_panel
+		_show_cards()
+		return
+	state.paused = false
 	overlay.hide()
 	modal_kind = ""
+
+func _notification(what: int) -> void:
+	# Source on_deactivate: a run that is being played pauses when the window loses focus.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and overlay != null and modal_kind in ["", "cards"]: _show_pause()
 
 func _show_result() -> void:
 	give_up_confirm = false
@@ -666,10 +684,11 @@ func _render_result() -> void:
 	modal_column.add_child(result_message)
 	_label("TAB / ← → 로 배지와 상세 통계 전환", 14)
 	_button(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action).grab_focus()
-	# Not in the source (there the report can only be left through the record entry):
-	# leaving without a record, kept so the loop can be tested without filling the ranking.
-	_button(modal_column, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene())
-	if not result.saved: _button(modal_column, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+	# Source: an unsaved report can only be left through the record entry. The two extra
+	# buttons exist for tests and local trials only (App.allow_skip_record).
+	if result.saved or App.allow_skip_record:
+		_button(modal_column, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene())
+	if not result.saved and App.allow_skip_record: _button(modal_column, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
 
 func _result_set_tab(index: int) -> void:
 	result.tab = index

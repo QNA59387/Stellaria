@@ -369,11 +369,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp > 0 and is_minion(enemy):
+			# User decision (2026-10-13): a minion whose time runs out is an ordinary kill.
 			enemy.hp = float(enemy.hp)-float(enemy.max_hp)*dt/MINION_LIFETIME
-			if enemy.hp <= 0:
-				# Ran out of time: gone without kill credit, score or drops.
-				enemies.erase(enemy)
-				continue
 		if enemy.hp <= 0:
 			enemies.erase(enemy)
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)

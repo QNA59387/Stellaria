@@ -510,3 +510,16 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Milestone: PROTOTYPE reached. Next is the user's playtest; then P6-08 (Claude Opus) unless the playtest changes priorities.
 - Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — PROTO-U2 — Claude Opus 5.5 (Claude Code, local)
+
+- Context: the user played the prototype loop and reported no problems, then answered four open questions and set the order of the remaining tasks.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Implemented: pause panel over card/chest choices with return to the same choice (`run.gd` `_show_panel`, `_resume`, `paused_before_panel`, reveal clocks only advance while the card modal is shown; P/H before the card keys in `_unhandled_input`); auto-pause on `NOTIFICATION_APPLICATION_FOCUS_OUT`; `App.allow_skip_record` (default off) gates the two leave-without-record buttons; minion expiry is an ordinary kill (`run_state.gd`).
+- Tests: `operational_ui_test.gd` 91/0 (new cases for all four decisions), `ui_input_gate_test.gd` 123/0 and `boss_rewards_test.gd` 116/0 adapted (ESC/P/H are no longer refused on cards), `phase1_test.gd` and the gate suite switch the trial option on, `enemy_logic_fixes_test.gd` expects credited expiry. Full regression 38 suites 2212/0, 12 comparisons 920/0 (`validation/20261013-u02-regression-summary.log`); Funplay compile 108 files, 0 errors.
+- Plan change: order after the prototype is P6-08 → P6-02 → P6-06 → P6-07 → P6-05 → P5-03/P5-04 → P6-03 (MASTER_PLAN section order list, TASKS NOW).
+- Not verified: focus loss with a real window, the card return path on screen; no cross-model review. Expired minions now give experience and drops, which can change pacing: to be judged in P6-05.
+- Still open: combat-code warnings F10; odds tab columns and meteor codex details (P6-08 scope).
+- Next task/model: P6-08, Claude Opus 5.5; reviewer fresh Opus subagent.
+- Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

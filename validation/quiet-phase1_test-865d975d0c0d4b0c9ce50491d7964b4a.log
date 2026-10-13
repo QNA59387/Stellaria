@@ -1,0 +1,7 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SOAK: time=180.000000000035 kills=422 orbs=407 cards=19 enemies=1 bullets=3
+SCRIPT ERROR: Invalid access to property or key 'pressed' on a base object of type 'Nil'.
+   at: run_checks (res://tests/phase1_test.gd:160)
+   GDScript backtrace (most recent call first):
+       [0] run_checks (res://tests/phase1_test.gd:160)

@@ -8,6 +8,9 @@ var source_catalog: Dictionary = {}
 var score_store_path := "user://scores.json"
 # Meteor kinds discovered in any run (source settings.json 'discovered'). Headless runs keep
 # it in memory only unless a test points settings_path at a temporary file.
+# User decision (2026-10-13): the event build has no way to leave the report without a
+# record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
+var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
 # True while a discovery is only in memory (a write failed); the next call tries again.

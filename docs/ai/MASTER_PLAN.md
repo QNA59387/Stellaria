@@ -181,10 +181,11 @@ Before the prototype (FUNCTION track):
 9. PROTOTYPE milestone: the user plays the whole loop; OPUS fixes what is broken or unusable.
 
 After the prototype (PRESENTATION track and release):
+Order set by the user on 2026-10-13 after the prototype playtest: design first, then balance, then the shared leaderboard.
 10. P6-08 OPUS settings/audio controls, copy, damage numbers and UI polish.
-11. P6-05 OPUS plus HUMAN balance rehearsal.
-12. P6-02 OPUS original presentation → P6-06 OPUS user-asset/theme extension → P6-07 fresh OPUS and HUMAN presentation acceptance.
-13. P5-03/P5-04 OPUS shared online leaderboard when the user opens it and a test endpoint is supplied.
+11. P6-02 OPUS original presentation → P6-06 OPUS user-asset/theme extension → P6-07 fresh OPUS and HUMAN presentation acceptance.
+12. P6-05 OPUS plus HUMAN balance rehearsal (after the design work, user decision 2026-10-13).
+13. P5-03/P5-04 OPUS shared online leaderboard, after the design and balance work, when a test endpoint is supplied.
 14. P6-03 ASTRA-H FINAL RELEASE GATE #3 plus HUMAN event acceptance.
 
 P0-05 documentation cleanup is optional and may run at any idle handoff.

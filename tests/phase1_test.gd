@@ -156,6 +156,7 @@ func run_checks() -> void:
 	await process_frame
 	check(current_scene.name == "Run", "menu button enters Run")
 	current_scene.state.score = 9999
+	root.get_node("App").allow_skip_record = true # test/trial option, off in the event build
 	current_scene.state.finish()
 	result_button(current_scene,"기록 없이 다시 출격").pressed.emit()
 	await process_frame

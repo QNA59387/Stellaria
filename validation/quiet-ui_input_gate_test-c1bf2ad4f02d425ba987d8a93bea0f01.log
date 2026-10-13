@@ -1,0 +1,19 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: nothing acts while the cards are being revealed
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:288)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)
+ERROR: panel keys stay refused once the cards are ready
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/ui_input_gate_test.gd:19)
+       [1] verify (res://tests/ui_input_gate_test.gd:292)
+       [2] frames (res://tests/ui_input_gate_test.gd:52)
+SCRIPT ERROR: Invalid access of index '1' on a base object of type: 'Array[Dictionary]'.
+   at: verify (res://tests/ui_input_gate_test.gd:293)
+   GDScript backtrace (most recent call first):
+       [0] verify (res://tests/ui_input_gate_test.gd:293)
+       [1] frames (res://tests/ui_input_gate_test.gd:52)

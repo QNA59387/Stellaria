@@ -54,10 +54,10 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-PROTOTYPE milestone reached (2026-10-13): P2-04, P3-03, P5-02, P6-01 and P6-04 are done. The user now plays the whole loop and reports what to change; no agent task is claimed until then.
-P6-04 (fresh Opus review of the operational UI) fixed nine defects; 38 suites 2192/0, 12 comparisons 920/0.
-Cross-model (Astra) verification of P5-01, the user combat rules, P5-02 and P6-01/P6-04 happens once at P6-03.
-After the playtest: P6-08, P6-05, P6-02, P6-06, P6-07, P5-03/P5-04, P6-03.
+The user played the prototype on 2026-10-13 and reported no problems. Four decisions from that playtest are implemented (PROTO-U2: pause panel over card choices, auto-pause on focus loss, no leave-without-record buttons in the event build, expired minions count as kills); 38 suites 2212/0, 12 comparisons 920/0.
+Order set by the user: P6-08 → P6-02 → P6-06 → P6-07 → P6-05 → P5-03/P5-04 → P6-03 (design first, balance later, shared leaderboard after both).
+Next: P6-08 presentation-side UI, copy and audio controls (Claude Opus).
+Cross-model (Astra) verification of everything since P3-03 happens once at P6-03.
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 
 ## NEXT / LATER — default order

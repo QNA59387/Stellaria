@@ -173,7 +173,7 @@ func verify() -> void:
 	for i in 60*3: tick(s,1.0/60)
 	check(s.enemies.has(minion) and absf(float(minion.hp)/float(minion.max_hp)-0.1) < 0.001,"damage from the player adds to the decay")
 	for i in 70: tick(s,1.0/60)
-	check(not s.enemies.has(minion) and s.kills == 0 and s.score == 0 and s.gems.is_empty(),"when its time runs out it disappears without kill credit, score or drops")
+	check(not s.enemies.has(minion) and s.kills == 1 and s.score > 0 and s.discovered.has(19),"when its time runs out it counts as an ordinary kill (user decision 2026-10-13)")
 	s = fresh(); s.player = Vector2(1000,600)
 	s.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
 	tick(s); minion = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0
@@ -197,7 +197,7 @@ func verify() -> void:
 	for i in 300: tick(s,1.0/60)
 	check(young_full > 0 and absf(float(young[0].hp)/float(young[0].max_hp)-0.5) < 0.001,"a hatchling has lost half its health after five seconds")
 	for i in 310: tick(s,1.0/60)
-	check(s.enemies.filter(func(n: Dictionary) -> bool: return n.get("hatchling",false)).is_empty() and s.kills == 0 and s.enemies.has(nest),"hatchlings expire after ten seconds without credit; the parent stays")
+	check(s.enemies.filter(func(n: Dictionary) -> bool: return n.get("hatchling",false)).is_empty() and s.kills == 3 and s.enemies.has(nest),"hatchlings expire after ten seconds as three kills; the parent stays")
 	# Sniper (user rule): the aim follows the player until SNIPER_LOCK before the shot.
 	for moving: bool in [false,true]:
 		for late: bool in [false,true]:

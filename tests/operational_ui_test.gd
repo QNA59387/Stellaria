@@ -146,9 +146,64 @@ func verify() -> void:
 	run = new_run(); await process_frame
 	run.state.xp = run.state.next_xp; run.state._check_level()
 	check(run.modal_kind == "cards" and not run.state.cards.is_empty(),"fixture: level-up cards are open")
-	press(KEY_ESCAPE); press(KEY_P); press(KEY_H); press(KEY_Q)
-	run._show_pause(); run._show_card_catalog(); run._ask_give_up()
-	check(run.modal_kind == "cards" and not run.give_up_confirm,"panel, hotkeys and give-up are refused while cards are open")
+	# User decision 2026-10-13, as in the source: the panel opens over a card or chest choice.
+	var offered: Array = run.state.cards.duplicate(true)
+	var was_paused: bool = run.state.paused
+	run.card_age = 0.7
+	press(KEY_Q); run._ask_give_up()
+	check(run.modal_kind == "cards" and not run.give_up_confirm,"Q does nothing on the cards themselves")
+	press(KEY_ESCAPE)
+	check(run.modal_kind == "pause" and run.state.paused and run.state.cards == offered,"ESC opens the pause panel over the cards")
+	run._physics_process(1.0)
+	press(KEY_1); press(KEY_2); press(KEY_3)
+	check(run.state.cards == offered and run.state.owned.is_empty() and run.card_age == 0.7,"number keys pick nothing and the reveal clock stands still under the panel")
+	press(KEY_RIGHT); press(KEY_H); press(KEY_P)
+	check(run.modal_kind == "probability" and run.state.cards == offered,"tabs and hotkeys work over the cards")
+	press(KEY_ESCAPE)
+	check(run.modal_kind == "cards" and run.overlay.visible and run.state.paused == was_paused and run.card_buttons.size() == 3 and run.card_age == 0.7 and run.state.cards == offered,"ESC returns to the same cards")
+	press(KEY_P)
+	check(run.modal_kind == "probability","P shows the odds during a card choice")
+	press(KEY_ENTER)
+	check(run.modal_kind == "cards" and run.state.owned.is_empty(),"ENTER closes the panel and does not pick a card")
+	run.card_age = 10.0; run._update_hud(); press(KEY_2)
+	check(run.state.cards.is_empty() and run.state.owned.size() == 1 and run.modal_kind == "" and not run.state.paused,"after returning a card can be picked and play goes on")
+	run.state.xp = run.state.next_xp; run.state._check_level()
+	press(KEY_ESCAPE); press(KEY_Q); press(KEY_Q)
+	check(run.state.over and run.modal_kind == "result","giving up is possible from the panel during a card choice")
+	run.queue_free(); await process_frame
+	run = new_run(); await process_frame
+	check(run.state.open_chest(0) and run.modal_kind == "cards" and run.state.chest_choices,"fixture: a chest is open")
+	press(KEY_ESCAPE)
+	check(run.modal_kind == "pause","ESC opens the panel over a chest")
+	press(KEY_ESCAPE)
+	check(run.modal_kind == "cards" and run.state.chest_choices and run.state.chest_selected == -1,"and returns to the chest")
+	run.queue_free(); await process_frame
+	# Source on_deactivate: losing the window pauses a run that is being played.
+	run = new_run(); await process_frame
+	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(run.state.paused and run.modal_kind == "pause","losing the window focus opens the pause panel")
+	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(run.state.paused and run.modal_kind == "pause","getting the focus back does not resume by itself")
+	press(KEY_RIGHT); run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(run.panel.tab == Info.STATS,"an open panel is left as it is")
+	press(KEY_ESCAPE); press(KEY_ESCAPE); press(KEY_Q)
+	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(run.modal_kind == "give_up" and run.give_up_confirm,"the give-up confirmation is left as it is")
+	press(KEY_Q)
+	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(run.state.over and run.modal_kind == "result","nothing happens on the result screen")
+	# User decision 2026-10-13: an unsaved report can only be left through the record entry.
+	var labels: Array = run.modal_column.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
+	check(not app.allow_skip_record and labels.has("기록 입력 / ENTER") and not labels.any(func(text: String) -> bool: return text.contains("기록 없이") or text.contains("다시 출격")),"the report offers only the record entry by default")
+	app.allow_skip_record = true; run._render_result()
+	labels = run.modal_column.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
+	check(labels.has("기록 없이 다시 출격") and labels.has("기록 없이 메인 메뉴"),"the trial option brings the two buttons back")
+	app.allow_skip_record = false
+	run.queue_free(); await process_frame
+	run = new_run(); await process_frame
+	run.state.xp = run.state.next_xp; run.state._check_level()
+	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(run.modal_kind == "pause" and not run.state.cards.is_empty(),"focus loss during a card choice opens the panel over it")
 	run.queue_free(); await process_frame
 	run = new_run(); await process_frame
 	run.state.start_death()

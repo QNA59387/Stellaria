@@ -397,8 +397,14 @@ func verify() -> void:
 	run.state.chests.append({"pos":run.state.player,"tier":7,"source":"treasure"})
 	tick(run.state); run._update_hud()
 	check(run.state.special_draw and run.special_buttons.size() == 2 and run.special_card_age == 0.0,"two-card special modal starts a fresh reveal")
+	# User decision 2026-10-13, as in the source: the pause panel opens over a draw and returns to it.
+	run.special_card_age = 0.5
 	run._show_pause()
-	check(not run.state.paused and run.modal_kind == "cards","pause (and its give-up button) is unavailable during a special draw")
+	check(run.state.paused and run.modal_kind == "pause","the pause panel opens over a special draw")
+	run._physics_process(1.0)
+	run._resume()
+	check(not run.state.paused and run.modal_kind == "cards" and run.state.special_draw and run.special_buttons.size() == 2 and run.special_card_age == 0.5,"closing it returns to the same draw with its reveal clock unchanged")
+	run.special_card_age = 0.0
 	var keys: Array[InputEventKey] = []
 	for code: int in [KEY_1,KEY_2,KEY_3]:
 		var press := InputEventKey.new()
