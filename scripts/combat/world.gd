@@ -15,6 +15,13 @@ const IMPACT_TIME := 0.10
 # Bright spots of this frame for the additive pass: [position, radius, colour].
 var glows: Array = []
 var glow_layer: Node2D
+# Two layers behind this node's own drawing: the shader backdrop, then all meteor bodies as
+# one mesh lit by shaders/meteor.gdshader. Warnings, shots and the ship are drawn above them.
+var backdrop: Node2D
+var rock_layer: Node2D
+var seam_layer: Node2D
+var rock_mesh := {"points": PackedVector2Array(), "colors": PackedColorArray(), "uvs": PackedVector2Array(), "seams": PackedVector2Array()}
+var blank: ImageTexture
 # Recent hits: the flash itself and, per meteor id, the time its rim stays brighter.
 var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
@@ -29,6 +36,12 @@ func bind(run_state: RefCounted) -> void:
 	# until then the divine chest is drawn with the special rarity tint.
 	var special_path := "res://assets/ui/chests/chest_special.png"
 	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
+	var pixel := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	pixel.fill(Color.WHITE)
+	blank = ImageTexture.create_from_image(pixel)
+	backdrop = _shader_layer("Backdrop", "res://shaders/space.gdshader", _draw_backdrop)
+	rock_layer = _shader_layer("Rocks", "res://shaders/meteor.gdshader", _draw_rocks)
+	seam_layer = _shader_layer("Seams", "", _draw_seams)
 	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
 	glow_layer = Node2D.new()
 	glow_layer.name = "Glow"
@@ -68,6 +81,12 @@ func _process(dt: float) -> void:
 			if hit_glow[id] <= 0: hit_glow.erase(id)
 	queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
+	if rock_layer != null: rock_layer.queue_redraw()
+	if seam_layer != null: seam_layer.queue_redraw()
+	if backdrop != null and backdrop.material != null:
+		backdrop.material.set_shader_parameter("time", state.elapsed)
+		backdrop.material.set_shader_parameter("crowd", (state.enemies.size() + state.hostile.size() * 0.25) / 45.0)
+		backdrop.material.set_shader_parameter("focus", state.player)
 
 ## A shot landed on the meteor at `at`: flash on the side that faces the player.
 func _add_impact(at: Vector2) -> void:
@@ -77,6 +96,36 @@ func _add_impact(at: Vector2) -> void:
 		if impacts.size() < 24: impacts.append({"pos": Vector2(enemy.pos) + toward * float(enemy.radius) * 0.85, "away": toward, "life": IMPACT_TIME, "seed": int(enemy.id) + impacts.size()})
 		hit_glow[int(enemy.id)] = IMPACT_TIME
 		return
+
+## A child drawn behind this node with its own shader.
+func _shader_layer(layer_name: String, shader_path: String, painter: Callable) -> Node2D:
+	var layer := Node2D.new()
+	layer.name = layer_name
+	layer.show_behind_parent = true
+	if ResourceLoader.exists(shader_path):
+		var material := ShaderMaterial.new()
+		material.shader = load(shader_path)
+		layer.material = material
+	layer.draw.connect(painter)
+	add_child(layer)
+	return layer
+
+func _draw_backdrop() -> void:
+	if backdrop.material == null: Visuals.background(backdrop)
+	else: backdrop.draw_texture_rect(blank, Rect2(0, 0, 1280, 720), false)
+
+func _draw_rocks() -> void:
+	var points: PackedVector2Array = rock_mesh.points
+	if points.is_empty(): return
+	var order := PackedInt32Array()
+	order.resize(points.size())
+	for i in points.size(): order[i] = i
+	RenderingServer.canvas_item_add_triangle_array(rock_layer.get_canvas_item(), order, points, rock_mesh.colors, rock_mesh.uvs)
+
+## Thin dark seams between the faces of every meteor, in one batch above the lit bodies.
+func _draw_seams() -> void:
+	var seams: PackedVector2Array = rock_mesh.seams
+	if seams.size() >= 2: seam_layer.draw_multiline(seams, Color(0.05, 0.03, 0.16, 0.22), 1.0, true)
 
 func _draw_glow() -> void:
 	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
@@ -143,11 +192,9 @@ func _draw_boss_special() -> void:
 
 func _draw() -> void:
 	glows.clear()
-	if state == null:
-		Visuals.background(self, Time.get_ticks_msec() / 1000.0)
-		return
-	# A crowded field lowers the backdrop a little; the area behind the ship is kept dark.
-	Visuals.background(self, state.elapsed, (state.enemies.size() + state.hostile.size() * 0.25) / 45.0, state.player)
+	rock_mesh.points = PackedVector2Array(); rock_mesh.colors = PackedColorArray(); rock_mesh.uvs = PackedVector2Array(); rock_mesh.seams = PackedVector2Array()
+	if state == null: return
+	Visuals.sparkles(self, 1.0)
 	_draw_boss_special()
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
@@ -225,8 +272,13 @@ func _draw() -> void:
 			# A hit meteor trembles for the length of the flash; its hitbox does not move.
 			var shake := Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 3.0 * hit_part
 			for i in points.size(): points[i] += shake
-		if kind in COMET_KINDS: Visuals.comet(self, enemy.pos, float(enemy.radius), points, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity, glows, hit_part)
-		else: Visuals.lit_rock(self, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), glows, hit_part, kind != 17 and not enemy.get("hatchling",false) and kind not in Special.OUTLINES)
+		var plain_shape: bool = kind != 17 and not enemy.get("hatchling",false) and kind not in Special.OUTLINES
+		if kind in COMET_KINDS: Visuals.comet(self, rock_mesh, enemy.pos, float(enemy.radius), points, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity, glows, hit_part)
+		else: Visuals.rock_mesh(rock_mesh, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), glows, hit_part, plain_shape)
+		# A soft dark line smooths the silhouette of the shaded body.
+		var silhouette := PackedVector2Array(points)
+		silhouette.append(points[0])
+		draw_polyline(silhouette, Color(0.04, 0.03, 0.14, 0.55), 1.4, true)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)

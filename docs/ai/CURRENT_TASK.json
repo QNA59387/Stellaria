@@ -2,12 +2,12 @@
   "task_id": "P6-06",
   "owner": "Claude Opus",
   "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "blocked",
+  "status": "awaiting_verification",
   "started_at": "2026-10-13",
   "files_in_scope": ["scripts/ui/", "scripts/combat/world.gd (drawing only)", "scripts/core/run.gd (HUD)", "assets/theme/", "assets/fonts/", "tests/", "docs/ai/", "validation/ (new logs only)"],
   "acceptance_criteria": [
     "User direction 2026-10-13: space theme after the reference image (background, HUD bars, detailed lit meteors, key hints, potion pickups, buff icons with a clock sweep and hover text)",
     "The user judges the look; the final check is deferred by the user"
   ],
-  "notes": "Blocked on the user since 2026-10-14: the theme does not reach the final reference image; the user must choose the method (shaders, supplied picture assets, or a picture backdrop with shader meteors) before more theme work. Current state and screenshots: PROJECT_STATE item 32, validation/20261014-final3*.png. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "Shader version of the theme committed 2026-10-14 (PROJECT_STATE item 33, screenshots validation/20261014-shader4*.png). Waiting for the user to judge the meteor lighting, the medium meteor colour (original grey-blue or coral) and shader backdrop versus a picture. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

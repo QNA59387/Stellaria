@@ -4,7 +4,6 @@ Files in this folder and the display font come from packs supplied by the projec
 
 | File | Source | Licence |
 |---|---|---|
-| `bg_nebula.png` | Generated offline (Python, Pillow) from low-frequency value noise shaped by rotated ellipses; no source image is used | made for this project |
 | `glow.png` | Kenney Particle Pack 1.1 (`circle_05.png`) | CC0 1.0 |
 | `flare.png` | Kenney Particle Pack 1.1 (`star_07.png`) | CC0 1.0 |
 | `../fonts/Orbitron-Bold.ttf`, `../fonts/Orbitron-Medium.ttf` | Orbitron, supplied by the project owner (`orbitron.zip`) | SIL OFL 1.1, see `../fonts/OFL-Orbitron.txt` |

@@ -23,7 +23,7 @@ func verify() -> void:
 	var screen := Rect2(0,0,1280,720)
 
 	# --- Assets: present, readable before the editor imports them, cached.
-	for name: String in ["bg_nebula","glow","flare"]:
+	for name: String in ["glow","flare"]:
 		var sprite := Visuals.texture(name)
 		check(sprite != null and sprite.get_width() >= 256 and Visuals.texture(name) == sprite,"theme sprite %s loads and is cached" % name)
 	check(Visuals.texture("no_such_sprite") == null,"a missing sprite is reported as null, not as an error")
@@ -45,17 +45,31 @@ func verify() -> void:
 		for i in look.craters.size():
 			var spot: Vector2 = look.craters[i][0]
 			var size: float = look.craters[i][1]
-			craters_ok = craters_ok and spot.length() + size <= 0.70 and size >= 0.13 and size <= 0.22
+			craters_ok = craters_ok and spot.length() + size <= 0.70 and size >= 0.15 and size <= 0.24
 			for j in i:
 				craters_ok = craters_ok and spot.distance_to(look.craters[j][0]) >= (size + float(look.craters[j][1])) * 1.2 - 0.0001
 		for reach: float in look.inner: craters_ok = craters_ok and reach >= 0.46 and reach <= 0.61
 	check(distinct.size() >= 110,"different ids give different looks (%d of 120 distinct)" % distinct.size())
 	check(craters_ok,"craters stay inside the top face and do not overlap; facet reach stays in its range")
-	for base: Color in [Color8(180,195,213),Color8(90,229,151),Color8(71,159,255),Color("ff8f37"),Color("b373ff")]:
-		var tones := Visuals.ramp(base)
-		var rising := true
-		for i in tones.size()-1: rising = rising and tones[i].get_luminance() < tones[i+1].get_luminance()
-		check(tones.size() == 6 and rising and tones[3] == base and (base.s < 0.3 or absf(tones[4].h-base.h) < 0.09),"tones of %s rise from shadow to highlight and keep the colour" % base.to_html(false))
+	# One meteor in the mesh for the shader: triangles only, colour kept, outline flagged, normals short of 1.
+	var outline := PackedVector2Array()
+	for i in 11: outline.append(Vector2(400,300) + Vector2.from_angle(i * TAU / 11.0) * 30.0 * (0.8 + 0.2 * absf(sin(float(7 * 7 + i * 13)))))
+	var built := {"points": PackedVector2Array(), "colors": PackedColorArray(), "uvs": PackedVector2Array()}
+	var spots: Array = []
+	Visuals.rock_mesh(built, Vector2(400,300), 30.0, outline, Color8(71,159,255), 4242, 0.4, spots)
+	var sound: bool = built.points.size() > 60 and built.points.size() % 3 == 0 and built.colors.size() == built.points.size() and built.uvs.size() == built.points.size()
+	var on_edge := 0
+	for i in built.points.size():
+		sound = sound and built.uvs[i].length() <= 0.95 and built.points[i].distance_to(Vector2(400,300)) <= 30.01
+		if built.colors[i].a == 1.0:
+			on_edge += 1
+			sound = sound and outline.has(built.points[i])
+	check(sound and on_edge >= 22,"a meteor becomes a triangle mesh inside its collision radius, with the outline flagged for the rim light")
+	var again := {"points": PackedVector2Array(), "colors": PackedColorArray(), "uvs": PackedVector2Array()}
+	Visuals.rock_mesh(again, Vector2(400,300), 30.0, outline, Color8(71,159,255), 4242, 0.4, [])
+	check(again.points == built.points and again.uvs == built.uvs,"the same meteor builds the same mesh")
+	check(not spots.is_empty() and spots.all(func(spot: Array) -> bool: return (spot[0] - Vector2(400,300)).normalized().dot((Visuals.STAR_POSITION - Vector2(400,300)).normalized()) > 0.7),"only the rim that faces the star blooms")
+	check(ResourceLoader.exists("res://shaders/meteor.gdshader") and ResourceLoader.exists("res://shaders/space.gdshader"),"both shaders are in the project")
 	check(Visuals.STAR_POSITION.x > 1280 and Visuals.STAR_POSITION.y < 0,"the star is outside the upper right corner")
 	# --- Clock sweep of the icon.
 	var icon := TimerIcon.new()
@@ -98,6 +112,7 @@ func verify() -> void:
 	s.invincible = 1.0
 	run._update_hud(); await frames(4)
 	check(draws >= 2,"the world drew itself with all 25 ordinary kinds, pickups, crystals and shots (%d draws)" % draws)
+	check(world.backdrop.show_behind_parent and world.rock_layer.show_behind_parent and world.backdrop.get_index() < world.rock_layer.get_index() and world.rock_layer.material is ShaderMaterial and world.backdrop.material is ShaderMaterial and world.rock_mesh.points.size() > 600,"the backdrop and the meteor mesh are shader layers behind the rest of the world")
 	check(world.glow_layer != null and world.glow_layer.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD and world.glow_layer.get_parent() == world and not world.glows.is_empty(),"bright spots go to an additive pass inside the world, not to the HUD layer")
 	check(run.get_node("HUD") is CanvasLayer and not run.get_node("HUD").is_ancestor_of(world.glow_layer),"the HUD is a separate layer above the world")
 	# A shot that lands flashes briefly on the side facing the ship and is gone a moment later.

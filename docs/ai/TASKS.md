@@ -54,10 +54,9 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-BLOCKED ON THE USER (2026-10-14): the theme does not reach the user's final reference image (the user asked, the agent confirmed). The current code-drawn look is committed as an intermediate state. The user must choose the method before more theme work: (1) shaders for meteors and backdrop, (2) picture assets supplied by the user, (3) a picture backdrop with shader meteors. Do not polish the current drawing further until then.
-Screenshots of the current state: `validation/20261014-final3.png`, `-final3-crowd.png`.
+WAITING FOR THE USER (2026-10-14): the theme is redone with shaders as the user decided (meteor lighting first; the backdrop may be a picture if the shader does not satisfy). Committed with screenshots `validation/20261014-shader4.png`, `-shader4-closeup.png`, `-shader4-crowd.png`. The user judges: (1) the meteor lighting, (2) medium meteor colour: original grey-blue or the coral of the reference, (3) shader backdrop or a picture.
+Then: bosses in the same manner, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
 Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
-Open after the theme: menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
 Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 

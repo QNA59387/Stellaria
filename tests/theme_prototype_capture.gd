@@ -49,7 +49,18 @@ func capture() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	var path := "res://validation/%s.png" % prefix
-	root.get_texture().get_image().save_png(path)
+	var shot := root.get_texture().get_image()
+	shot.save_png(path)
+	# Close-ups at three times the size: large, medium and small meteor, and the comet.
+	var sheet := Image.create(1320, 360, false, shot.get_format())
+	var boxes := [Rect2i(500, 150, 120, 120), Rect2i(770, 370, 110, 110), Rect2i(210, 170, 80, 80), Rect2i(1070, 230, 130, 120)]
+	var across := 0
+	for box: Rect2i in boxes:
+		var piece := shot.get_region(box)
+		piece.resize(box.size.x * 3, box.size.y * 3, Image.INTERPOLATE_NEAREST)
+		sheet.blit_rect(piece, Rect2i(Vector2i.ZERO, piece.get_size()), Vector2i(across, 0))
+		across += piece.get_width()
+	sheet.save_png("res://validation/%s-closeup.png" % prefix)
 	print("CAPTURED ", path)
 	# Crowded late field for readability and frame time: every kind, many hostile shots.
 	for kind in 27:

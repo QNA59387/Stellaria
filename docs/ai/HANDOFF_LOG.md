@@ -606,3 +606,14 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Blocked: method decision by the user (shader, supplied pictures, or a mix). No further polishing of the current drawing until then.
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-14 KST — Theme fourth pass, shaders — Claude Opus 5.5 (Claude Code, local)
+
+- User decision: draw with shaders; the light on the meteors matters most; if the backdrop cannot be done well, replace it with a picture.
+- Done: PROJECT_STATE item 33. New: `shaders/meteor.gdshader`, `shaders/space.gdshader`. Changed: `scripts/ui/visuals.gd` (`rock_mesh`, `_corner`, `_lean`, `sparkles`; flat-tone `lit_rock`, `ramp` and the baked backdrop removed), `scripts/combat/world.gd` (Backdrop, Rocks, Seams layers behind the world's own drawing; shader parameters each frame), `tests/theme_render_test.gd` (49 checks: mesh inside the collision radius, outline flagged, same mesh for the same meteor, bloom only toward the star, layers and shaders present), `tests/theme_prototype_capture.gd` (close-up sheet), `assets/theme/` (baked backdrop removed).
+- Method: four capture rounds from a hidden window, each looked at and corrected: stars too dense and nebula almost absent; faces washed out and sphere-like; faces made flat and distinct with seams, shadow colours lifted, craters enlarged; seams lightened and left off small meteors.
+- Evidence: screenshots in `validation/`; 41 suites 2357/0, 12 comparisons 920/0 in one run (`validation/20261014-shader-regression-summary.log`); compile 116 files, 0 errors; no shader errors in the capture output.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Not claimed: equality with the reference. Shortcomings are listed in item 33 and were told to the user.
+- Waiting for the user: lighting verdict, medium meteor colour, backdrop shader or picture. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.
