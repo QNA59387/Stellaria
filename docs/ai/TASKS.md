@@ -56,7 +56,7 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 The user played the prototype on 2026-10-13 and reported no problems. Four decisions from that playtest are implemented (PROTO-U2: pause panel over card choices, auto-pause on focus loss, no leave-without-record buttons in the event build, expired minions count as kills); 38 suites 2212/0, 12 comparisons 920/0.
 Order set by the user: P6-08 → P6-02 → P6-06 → P6-07 → P6-05 → P5-03/P5-04 → P6-03 (design first, balance later, shared leaderboard after both).
-Next: P6-08 presentation-side UI, copy and audio controls (Claude Opus).
+In progress: P6-08 (Claude Opus). Checkpoint A done 2026-10-13: five event badges with bronze/silver/gold and the five-tab leaderboard (39 suites 2255/0, 12 comparisons 920/0). Checkpoint B: hands-on spotlight tutorial with a practice mini boss (user decision). Then the remaining P6-08 items: settings and volume, tooltips, damage numbers, F3.
 Cross-model (Astra) verification of everything since P3-03 happens once at P6-03.
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 

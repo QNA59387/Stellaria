@@ -13,7 +13,6 @@ var store: RefCounted
 var catalog: Dictionary
 var rows: Array = []
 var tab := 0
-var badge_index := 0
 var detail_row: Variant = null
 var detail_tab := 0
 var admin_state := ""   # "", "pin", "active", "edit", "delete"
@@ -42,14 +41,10 @@ func setup(score_path: String, source_catalog: Dictionary) -> void:
 	render()
 
 func ranked() -> Array:
-	return Report.ranking_rows(rows, tab, catalog.badges, badge_index)
+	return Report.event_ranking_rows(rows, tab)
 
 func set_tab(index: int) -> void:
-	tab = clampi(index, 0, 3)
-	render()
-
-func set_badge(index: int) -> void:
-	badge_index = posmod(index, catalog.badges.size())
+	tab = clampi(index, 0, Report.EVENT_RANK_TABS.size() - 1)
 	render()
 
 func open_detail(row: Dictionary) -> void:
@@ -128,7 +123,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: return
 	elif key == KEY_E and event.shift_pressed: request_admin()
 	elif key in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]: close()
-	elif key in [KEY_1, KEY_2, KEY_3, KEY_4]: set_tab([KEY_1, KEY_2, KEY_3, KEY_4].find(key))
+	elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]: set_tab([KEY_1, KEY_2, KEY_3, KEY_4, KEY_5].find(key))
 	else: return
 	get_viewport().set_input_as_handled()
 
@@ -147,17 +142,14 @@ func _button(text: String, action: Callable, parent: Node = null) -> Button:
 	return button
 
 func row_text(index: int, row: Dictionary) -> String:
-	var badges: Array = catalog.badges
-	var name_text := String(row.get("name", "참가자"))
-	if tab == 3:
-		var badge: Dictionary = badges[badge_index]
-		var tier := int(Badges.row_badges(badges, row).get(badge.id, 0))
-		var orders: Variant = row.get("badge_orders")
-		var order: Variant = orders.get(badge.id) if orders is Dictionary else null
-		return "%d위   %s   [%s]   %s   %s" % [index + 1, name_text, catalog.badge_tier_names[mini(5, tier)],
-			Badges.format_value(badge, Badges.row_metric(row, badge)), "#%d" % int(order) if tier >= 5 and order != null else "-"]
-	var special := " ★" if Badges.row_has_special(badges, row) else ""
-	return "%d위   %s%s   %s점   %.1fs   Lv %d" % [index + 1, name_text, special, Badges.with_commas(int(row.get("score", 0))), float(row.get("time", 0)), int(row.get("level", 0))]
+	# The tab's own number, its grade, and for gold the order in which it was earned.
+	var badge: Dictionary = Badges.EVENT_BADGES[tab]
+	var tier := int(Badges.event_row_badges(row).get(badge.id, 0))
+	var orders: Variant = row.get("badge_orders")
+	var order: Variant = orders.get(badge.id) if orders is Dictionary else null
+	var text := "%d위   %s   %s   [%s]%s" % [index + 1, String(row.get("name", "참가자")), Badges.event_value(badge, Badges.event_row_metrics(row)),
+		Badges.EVENT_TIER_NAMES[tier], " #%d" % int(order) if tier >= Badges.GOLD and order != null else ""]
+	return text if tab == 0 else text + "   ·   %s점" % Badges.with_commas(int(row.get("score", 0)))
 
 func render() -> void:
 	for child: Node in column.get_children():
@@ -172,15 +164,9 @@ func render() -> void:
 	if store.warning != "": _label(store.warning, 16)
 	var tabs := HBoxContainer.new()
 	column.add_child(tabs)
-	for i in Report.RANK_TABS.size():
-		var tab_button := _button("%d %s%s" % [i + 1, Report.RANK_TABS[i], "  ◀" if i == tab else ""], set_tab.bind(i), tabs)
-		tab_button.custom_minimum_size.x = 170
-	if tab == 3:
-		var picker := HBoxContainer.new()
-		column.add_child(picker)
-		_button("◀ 이전 배지", set_badge.bind(badge_index - 1), picker)
-		_label("  %s  (%d / %d)  " % [String(catalog.badges[badge_index].name), badge_index + 1, catalog.badges.size()], 18, picker)
-		_button("다음 배지 ▶", set_badge.bind(badge_index + 1), picker)
+	for i in Report.EVENT_RANK_TABS.size():
+		var tab_button := _button("%d %s%s" % [i + 1, Report.EVENT_RANK_TABS[i], "  ◀" if i == tab else ""], set_tab.bind(i), tabs)
+		tab_button.custom_minimum_size.x = 150
 	if admin_state == "pin": _render_field("관리자 PIN 4자리", "", 4, true, submit_pin)
 	elif admin_state == "edit": _render_field("이름 수정 (최대 24자) · ENTER 저장 · ESC 취소", String(admin_row.get("name", "")), Store.NAME_LIMIT, false, confirm_admin)
 	elif admin_state == "delete":
@@ -244,15 +230,15 @@ func detail_lines() -> Array[String]:
 	# Text of the detail view: badge list (tab 0) or the four statistic groups (tab 1).
 	var lines: Array[String] = []
 	if detail_row == null: return lines
-	var badges: Array = catalog.badges
 	if detail_tab == 0:
-		var tiers: Dictionary = Badges.row_badges(badges, detail_row)
+		var tiers: Dictionary = Badges.event_row_badges(detail_row)
+		var metrics: Dictionary = Badges.event_row_metrics(detail_row)
 		var orders: Variant = detail_row.get("badge_orders")
-		for badge: Dictionary in badges:
+		for badge: Dictionary in Badges.EVENT_BADGES:
 			var tier := int(tiers.get(badge.id, 0))
 			var order: Variant = orders.get(badge.id) if orders is Dictionary else null
-			lines.append("[%s] %s   %s%s" % [catalog.badge_tier_names[mini(5, tier)], String(badge.name),
-				Badges.format_value(badge, Badges.row_metric(detail_row, badge)), "   #%d" % int(order) if tier >= 5 and order != null else ""])
+			lines.append("[%s] %s   %s%s" % [Badges.EVENT_TIER_NAMES[tier], String(badge.name),
+				Badges.event_value(badge, metrics), "   #%d" % int(order) if tier >= Badges.GOLD and order != null else ""])
 	else:
 		for group: Array in Report.ranking_detail_groups(detail_row):
 			lines.append("■ " + String(group[0]))

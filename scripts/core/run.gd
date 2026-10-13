@@ -602,7 +602,7 @@ func _show_result() -> void:
 	App.remember_discovered(state.discovered)
 	if not result_prepared:
 		result_prepared = true
-		result.prepare(state, App.source_catalog.badges)
+		result.prepare(state)
 	_render_result()
 
 func _result_store() -> RefCounted:
@@ -633,12 +633,12 @@ func _result_text_changed(text: String) -> void:
 
 func result_badge_lines() -> Array[String]:
 	var lines: Array[String] = []
-	var metrics: Dictionary = Badges.run_metrics(state)
-	for badge: Dictionary in App.source_catalog.badges:
+	var metrics: Dictionary = Badges.event_run_metrics(state)
+	for badge: Dictionary in Badges.EVENT_BADGES:
 		var tier := int(result.run_badges.get(badge.id, 0))
 		var order: Variant = result.badge_orders.get(badge.id)
-		lines.append("[%s] %s   %s   →   %s%s" % [App.source_catalog.badge_tier_names[mini(5, tier)], String(badge.name),
-			Badges.format_value(badge, metrics.get(badge.metric)), Badges.next_requirement(badge, tier), "   #%d" % int(order) if tier >= 5 and order != null else ""])
+		lines.append("[%s] %s   %s   →   %s%s" % [Badges.EVENT_TIER_NAMES[tier], String(badge.name),
+			Badges.event_value(badge, metrics), Badges.event_next(badge, tier), "   #%d" % int(order) if tier >= Badges.GOLD and order != null else ""])
 	return lines
 
 func _render_result() -> void:
@@ -670,7 +670,7 @@ func _render_result() -> void:
 		groups.name = "StatGroups"
 		groups.add_theme_constant_override("separation", 18)
 		scroll.add_child(groups)
-		for group: Array in Report.result_stat_groups(state, App.source_catalog, result.run_badges):
+		for group: Array in Report.result_stat_groups(state, App.source_catalog, result.run_badges, true):
 			var block := Label.new()
 			var text := "■ %s" % String(group[0])
 			for pair: Array in group[1]: text += "\n%s  %s" % [pair[0], pair[1]]

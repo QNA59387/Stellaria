@@ -138,20 +138,18 @@ static func combo_lines(s: RefCounted) -> Array[String]:
 	lines.append("위상 버프가 막은 피해는 콤보를 끊지 않습니다.")
 	return lines
 
-## Source tab 8: every badge with the grade reached in this run and its conditions.
-static func badge_lines(s: RefCounted, badges: Array, tier_names: Array) -> Array[String]:
-	var metrics := Badges.run_metrics(s)
-	var earned := Badges.evaluate(badges, metrics)
+## Source tab 8 with the five event badges: grade reached in this run and every condition.
+static func badge_lines(s: RefCounted) -> Array[String]:
+	var metrics := Badges.event_run_metrics(s)
+	var earned := Badges.evaluate(Badges.EVENT_BADGES, metrics)
 	var reached := 0
-	for badge: Dictionary in badges:
+	for badge: Dictionary in Badges.EVENT_BADGES:
 		if int(earned.get(badge.id, 0)) > 0: reached += 1
-	var lines: Array[String] = ["현재 출격에서 달성한 배지 %d / %d" % [reached, badges.size()], ""]
-	for badge: Dictionary in badges:
+	var lines: Array[String] = ["현재 출격에서 달성한 배지 %d / %d" % [reached, Badges.EVENT_BADGES.size()], "금 등급은 달성한 순서가 #번호로 기록됩니다.", ""]
+	for badge: Dictionary in Badges.EVENT_BADGES:
 		var conditions: Array[String] = []
-		for index in badge.thresholds.size():
-			var need: Variant = badge.thresholds[index]
-			conditions.append("%s %s" % [tier_names[index + 1], ("%s초 이내" % Badges.number_text(need)) if badge.lower_is_better else ("%s 이상" % Badges.with_commas(int(need)))])
-		lines.append("%s  [%s]  현재 %s" % [badge.name, tier_names[int(earned.get(badge.id, 0))], Badges.format_value(badge, metrics.get(badge.metric))])
+		for index in badge.thresholds.size(): conditions.append("%s %s" % [Badges.EVENT_TIER_NAMES[index + 1], Badges.event_condition(badge, index)])
+		lines.append("%s  [%s]  현재 %s" % [badge.name, Badges.EVENT_TIER_NAMES[int(earned.get(badge.id, 0))], Badges.event_value(badge, metrics)])
 		lines.append("    %s" % badge.description)
 		lines.append("    " + " · ".join(conditions))
 	return lines
@@ -170,6 +168,6 @@ static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: 
 		METEORS: return meteor_lines(catalog.meteors, discovered)
 		BUFFS: return buff_lines()
 		COMBO: return combo_lines(s)
-		BADGES: return badge_lines(s, catalog.badges, catalog.badge_tier_names)
+		BADGES: return badge_lines(s)
 		ODDS: return odds_lines(s, catalog.rarities)
 	return []

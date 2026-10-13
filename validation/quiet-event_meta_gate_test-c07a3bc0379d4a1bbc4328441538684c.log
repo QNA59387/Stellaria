@@ -1,0 +1,9 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: second record saved first in rank with special order 1; the first is unchanged
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_meta_gate_test.gd:54)
+       [1] verify_flow (res://tests/event_meta_gate_test.gd:360)
+       [2] verify (res://tests/event_meta_gate_test.gd:113)
+EVENT_META_GATE checks=131 failures=1

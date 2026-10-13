@@ -93,6 +93,74 @@ static func record_meta(s: RefCounted, run_badges: Dictionary, badge_orders: Dic
 	meta["badge_orders"] = badge_orders
 	return meta
 
+# ---------------------------------------------------------------------------------------
+# Event badge set (user decision 2026-10-13). The twelve source families above stay for the
+# source comparisons; the game shows these five with bronze, silver and gold only. Gold
+# carries its acquisition order (#n), as the source's special grade did.
+const BOSS_GOLD_SECONDS := 120.0
+const GOLD := 3
+const EVENT_TIER_NAMES := ["미획득", "동", "은", "금"]
+const EVENT_BADGES := [
+	{"id": "score", "name": "최고 점수", "metric": "score", "thresholds": [10000, 70000, 140000], "lower_is_better": false, "description": "한 번의 출격에서 획득한 최종 점수입니다."},
+	{"id": "survival", "name": "생존 시간", "metric": "elapsed", "thresholds": [180, 450, 600], "lower_is_better": false, "description": "출격해서 버틴 시간입니다."},
+	{"id": "kills", "name": "운석 파괴", "metric": "kills", "thresholds": [100, 500, 900], "lower_is_better": false, "description": "파괴한 운석의 수입니다."},
+	{"id": "combo", "name": "최고 콤보", "metric": "max_combo", "thresholds": [50, 300, 700], "lower_is_better": false, "description": "피해 없이 이어 간 가장 긴 연속 처치입니다."},
+	{"id": "boss", "name": "보스 격파", "metric": "boss_stage", "thresholds": [1, 2, 3], "lower_is_better": false, "description": "중간 보스, 최종 보스, 그리고 최종 보스 신속 격파입니다."},
+]
+const BOSS_STAGE_TEXT := ["미격파", "중간 보스 격파", "최종 보스 격파", "최종 보스 신속 격파"]
+
+## 0 none, 1 mid boss defeated, 2 final boss defeated, 3 final boss defeated within the limit.
+static func boss_stage(mid_time: Variant, final_time: Variant) -> int:
+	if final_time != null: return 3 if float(final_time) <= BOSS_GOLD_SECONDS else 2
+	return 1 if mid_time != null else 0
+
+static func event_run_metrics(s: RefCounted) -> Dictionary:
+	var metrics := run_metrics(s)
+	metrics["boss_stage"] = boss_stage(metrics.mid_boss_time, metrics.final_boss_time)
+	return metrics
+
+## Saved rows keep survival time under "time"; grades are always computed from the numbers.
+static func event_row_metrics(row: Dictionary) -> Dictionary:
+	return {"score": int(row.get("score", 0)), "elapsed": float(row.get("time", 0)), "kills": int(row.get("kills", 0)),
+		"max_combo": int(row.get("max_combo", 0)), "mid_boss_time": row.get("mid_boss_time"), "final_boss_time": row.get("final_boss_time"),
+		"boss_stage": boss_stage(row.get("mid_boss_time"), row.get("final_boss_time"))}
+
+static func event_run_badges(s: RefCounted) -> Dictionary:
+	return evaluate(EVENT_BADGES, event_run_metrics(s))
+
+static func event_row_badges(row: Dictionary) -> Dictionary:
+	return evaluate(EVENT_BADGES, event_row_metrics(row))
+
+static func event_value(badge: Dictionary, metrics: Dictionary) -> String:
+	if String(badge.metric) == "boss_stage":
+		var stage := int(metrics.get("boss_stage", 0))
+		return BOSS_STAGE_TEXT[stage] + ("" if stage < 2 else " (%s초)" % fixed1(float(metrics.final_boss_time)))
+	return format_value(badge, metrics.get(badge.metric))
+
+static func event_condition(badge: Dictionary, index: int) -> String:
+	if String(badge.metric) == "boss_stage":
+		return ["중간 보스 격파", "최종 보스 격파", "최종 보스를 %s초 안에 격파" % number_text(BOSS_GOLD_SECONDS)][index]
+	if String(badge.metric) == "elapsed": return "%s초 이상" % number_text(badge.thresholds[index])
+	return "%s 이상" % with_commas(int(badge.thresholds[index]))
+
+static func event_next(badge: Dictionary, tier: int) -> String:
+	return "최고 등급 달성" if tier >= GOLD else event_condition(badge, tier)
+
+## Gold ordinal per badge: the participant's place among the distinct names that hold gold in
+## that badge, in order of saving (date, then id). A new holder gets the next number.
+static func gold_orders(current: Dictionary, rows: Array, participant: String) -> Dictionary:
+	var ordered := rows.duplicate()
+	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return [String(a.get("date", "")), String(a.get("id", ""))] < [String(b.get("date", "")), String(b.get("id", ""))])
+	var result := {}
+	for badge: Dictionary in EVENT_BADGES:
+		if int(current.get(badge.id, 0)) < GOLD: continue
+		var prior: Array = []
+		for row: Dictionary in ordered:
+			if int(event_row_badges(row).get(badge.id, 0)) >= GOLD and not prior.has(row.get("name")): prior.append(row.get("name"))
+		result[badge.id] = prior.find(participant) + 1 if prior.has(participant) else prior.size() + 1
+	return result
+
 static func participant_name(student_id: String, player_name: String) -> String:
 	# main.py save(): the five-digit ID and the trimmed name, joined by one space.
 	return (student_id + " " + player_name.strip_edges()).strip_edges()

@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+SCRIPT ERROR: Parse Error: Identifier "Badges" not declared in the current scope.
+   at: GDScript::reload (res://tests/event_flow_test.gd:76)
+SCRIPT ERROR: Parse Error: Identifier "Badges" not declared in the current scope.
+   at: GDScript::reload (res://tests/event_flow_test.gd:76)
+ERROR: Failed to load script "res://tests/event_flow_test.gd" with error "Parse error".
+   at: load (modules/gdscript/gdscript.cpp:2907)

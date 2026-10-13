@@ -22,8 +22,9 @@ var badge_orders: Dictionary = {}
 var rows: Array = []
 var last_submit := -1000.0
 
-func prepare(s: RefCounted, badges: Array) -> void:
-	run_badges = Badges.evaluate(badges, Badges.run_metrics(s))
+func prepare(s: RefCounted, _badges: Array = []) -> void:
+	# The game uses the five event badges (user decision 2026-10-13).
+	run_badges = Badges.event_run_badges(s)
 	badge_orders = {}
 	tab = 0
 
@@ -64,10 +65,9 @@ func action(now: float, s: RefCounted, store: RefCounted, catalog: Dictionary) -
 
 func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	if saved: return true
-	var badges: Array = catalog.badges
 	var participant := Badges.participant_name(student_id, player_name)
 	rows = store.load_rows()
-	badge_orders = Badges.assign_red_orders(badges, run_badges, rows, participant)
+	badge_orders = Badges.gold_orders(run_badges, rows, participant)
 	var tiers := {}
 	for card: Dictionary in catalog.upgrades: tiers[card.id] = int(card.tier)
 	var result: Dictionary = store.save(participant, int(s.score), s.elapsed, s.run_id, Badges.record_meta(s, run_badges, badge_orders, tiers))

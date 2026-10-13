@@ -357,7 +357,7 @@ func verify_flow(catalog: Dictionary) -> void:
 	check(flow2.student_id == "" and flow2.player_name == "" and flow2.message == "" and not flow2.saved and flow2.rank == 0 and flow2.rows.is_empty() and flow2.input_stage == "id" and flow2.run_badges != flow.run_badges,"the next participant starts clean")
 	flow2.action(100.0,s2,store,catalog); flow2.set_student_id("22222"); flow2.action(101.0,s2,store,catalog); flow2.set_player_name("둘째"); flow2.action(102.0,s2,store,catalog)
 	rows = fresh("flow").load_rows()
-	check(flow2.saved and flow2.rank == 1 and rows.size() == 2 and rows[0].name == "22222 둘째" and rows[1].name == "12345 홍길동" and int(rows[0].badges.score) == 5 and int(rows[0].badge_orders.score) == 1 and rows[1].badge_orders.is_empty(),"second record saved first in rank with special order 1; the first is unchanged")
+	check(flow2.saved and flow2.rank == 1 and rows.size() == 2 and rows[0].name == "22222 둘째" and rows[1].name == "12345 홍길동" and int(rows[0].badges.score) == 3 and int(rows[0].badge_orders.score) == 1 and rows[1].badge_orders.is_empty(),"second record saved first in rank with gold order 1; the first is unchanged")
 	check(flow.rank == 1 and flow.message == "기록 저장 완료 · 현재 1위" and flow.student_id == "12345","the first flow object was not touched by the second")
 	# Third participant with the same special badge gets the next number; the same person again keeps theirs.
 	var s3 := participant("run-3",300000,90.0)

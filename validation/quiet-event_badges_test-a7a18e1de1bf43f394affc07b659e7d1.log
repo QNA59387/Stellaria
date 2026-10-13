@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: boss tab: stage, then the faster final boss, then score
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/event_badges_test.gd:12)
+       [1] verify (res://tests/event_badges_test.gd:70)
+EVENT_BADGES checks=36 failures=1

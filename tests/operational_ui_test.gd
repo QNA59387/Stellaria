@@ -83,9 +83,9 @@ func verify() -> void:
 	var combo := Info.combo_lines(s)
 	check(combo[1] == "현재 콤보 30  ·  배율 1.3x" and combo.has("5 콤보  →  1.1x") and combo.has("3,000 콤보  →  5x"),"combo table shows the current multiplier and all sixteen steps")
 	s.score = 30000; s.kills = 99
-	var badges := Info.badge_lines(s,catalog.badges,catalog.badge_tier_names)
-	check(badges[0] == "현재 출격에서 달성한 배지 1 / 12" and badges.has("최고 점수  [은]  현재 30,000") and badges.has("    동 10,000 이상 · 은 30,000 이상 · 금 70,000 이상 · 다이아 140,000 이상 · 스페셜 280,000 이상"),"badge codex shows the grade reached and every condition")
-	check("\n".join(badges).contains("초 이내"),"time badges state their limit")
+	var badges := Info.badge_lines(s)
+	check(badges[0] == "현재 출격에서 달성한 배지 1 / 5" and badges.has("최고 점수  [동]  현재 30,000") and badges.has("    동 10,000 이상 · 은 70,000 이상 · 금 140,000 이상"),"badge codex shows the five event badges with the grade reached and every condition")
+	check(badges.has("보스 격파  [미획득]  현재 미격파") and badges.has("    동 중간 보스 격파 · 은 최종 보스 격파 · 금 최종 보스를 120초 안에 격파") and badges.has("    동 180초 이상 · 은 450초 이상 · 금 600초 이상"),"the boss badge and the time badge state their conditions")
 	var odds := Info.odds_lines(s,catalog.rarities)
 	var total := 0.0
 	for i in 7: total += float(odds[3+i].get_slice("  ",1).trim_suffix("%"))
@@ -108,7 +108,7 @@ func verify() -> void:
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
 	run.panel.tab_buttons[Info.BADGES].pressed.emit()
-	check(run.panel.tab == Info.BADGES and all_text(run.modal_column).contains("현재 출격에서 달성한 배지 0 / 12") and run.panel.give_up_button == null,"clicking a tab shows it")
+	check(run.panel.tab == Info.BADGES and all_text(run.modal_column).contains("현재 출격에서 달성한 배지 0 / 5") and run.panel.give_up_button == null,"clicking a tab shows it")
 	check(run.state.paused and run.state.elapsed == 0.0,"the run stays paused while browsing")
 	press(KEY_ESCAPE)
 	check(not run.state.paused and run.modal_kind == "" and not run.overlay.visible,"ESC closes the panel from any tab")

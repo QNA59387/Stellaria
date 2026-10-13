@@ -4,6 +4,8 @@ extends RefCounted
 ## Pure functions that return strings and sorted rows; drawing is left to the UI.
 const Badges = preload("res://scripts/meta/badges.gd")
 const RANK_TABS := ["점수", "생존 시간", "레벨", "배지"]
+# Leaderboard of the game (user decision 2026-10-13): one tab per event badge.
+const EVENT_RANK_TABS := ["최고 점수", "생존 시간", "운석 파괴", "최고 콤보", "보스 격파"]
 
 static func stat_time(seconds: Variant) -> String:
 	if seconds == null: return "미달성"
@@ -22,7 +24,7 @@ static func time_only(value: Variant) -> String:
 	var text := "" if value == null else str(value)
 	return text.substr(11, 8) if text.length() >= 19 else "--:--:--"
 
-static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: Dictionary) -> Array:
+static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: Dictionary, event_set: bool = false) -> Array:
 	# Four groups of (label, value) rows, all read from this run's counters.
 	var elapsed: float = maxf(s.elapsed, 0.001)
 	var tiers := {}
@@ -42,7 +44,7 @@ static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: D
 	var diamonds := 0
 	for tier: Variant in run_badges.values():
 		if int(tier) > 0: earned += 1
-		if int(tier) >= 4: diamonds += 1
+		if int(tier) >= (Badges.GOLD if event_set else 4): diamonds += 1
 	var growth: Array = [["획득 경험치", whole(s.xp_gained)], ["수집한 오브", whole(s.orbs_collected)], ["선택한 카드", whole(stages)],
 		["카드 종류", whole(s.owned.size())], ["고등급 카드", whole(s.high_cards)]]
 	for tier: int in [4, 5, 6]: growth.append([String(catalog.rarities[tier]) + " 카드", whole(tier_counts.get(tier, 0))])
@@ -56,7 +58,7 @@ static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: D
 		["성장 기록", growth],
 		["보스 · 기타", [["중간 보스 처치", stat_time(s.mid_boss_time)], ["최종 보스 처치", stat_time(s.final_boss_time)],
 			["급속 돌진체 처치", whole(s.rush_kills)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
-			["가장 많이 처치", top_text], ["획득 배지", "%d / %d" % [earned, catalog.badges.size()]], ["다이아 이상", str(diamonds)]]],
+			["가장 많이 처치", top_text], ["획득 배지", "%d / %d" % [earned, Badges.EVENT_BADGES.size() if event_set else catalog.badges.size()]], ["금 배지" if event_set else "다이아 이상", str(diamonds)]]],
 	]
 
 static func ranking_rows(rows: Array, tab: int, badges: Array, badge_index: int = 0) -> Array:
@@ -78,6 +80,29 @@ static func ranking_rows(rows: Array, tab: int, badges: Array, badge_index: int 
 	# Python sorted() is stable; a merge of equal keys must keep the incoming order.
 	var keyed: Array = []
 	for i in sorted.size(): keyed.append([key.call(sorted[i]), i, sorted[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool:
+		if a[0] == b[0]: return int(a[1]) < int(b[1])
+		return a[0] < b[0])
+	var out: Array = []
+	for item: Array in keyed: out.append(item[2])
+	return out
+
+## Leaderboard order of one event tab: the tab's own number first, then score, then the
+## earlier record. The boss tab ranks by stage, then by the faster final boss.
+static func event_ranking_rows(rows: Array, tab: int) -> Array:
+	var key := func(row: Dictionary) -> Array:
+		var score := int(row.get("score", 0))
+		var time := float(row.get("time", 0))
+		var date := String(row.get("date", ""))
+		match tab:
+			0: return [-score, time, date]
+			1: return [-time, -score, date]
+			2: return [-int(row.get("kills", 0)), -score, date]
+			3: return [-int(row.get("max_combo", 0)), -score, date]
+		var final_time: Variant = row.get("final_boss_time")
+		return [-Badges.boss_stage(row.get("mid_boss_time"), final_time), INF if final_time == null else float(final_time), -score, date]
+	var keyed: Array = []
+	for i in rows.size(): keyed.append([key.call(rows[i]), i, rows[i]])
 	keyed.sort_custom(func(a: Array, b: Array) -> bool:
 		if a[0] == b[0]: return int(a[1]) < int(b[1])
 		return a[0] < b[0])

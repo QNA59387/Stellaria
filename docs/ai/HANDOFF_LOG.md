@@ -543,3 +543,13 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. No cross-model review; nothing seen on screen.
 - Next: P6-08 starting with the badge reduction (five families, three grades, gold with #n), the five-tab leaderboard and the spotlight tutorial, all by user decision of 2026-10-13.
 - Queue progress: 22 of 31 done (71.0%).
+
+## 2026-10-13 KST — P6-08 checkpoint A — Claude Opus 5.5 (Claude Code, local)
+
+- Objective (user decision): fewer badges (five families, bronze/silver/gold, boss badge by stage, gold with #n) and a leaderboard with those five tabs instead of separate badge sorting.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Changes: `scripts/meta/badges.gd` (event set and helpers after the source port), `scripts/meta/report.gd` (`EVENT_RANK_TABS`, `event_ranking_rows`, `result_stat_groups` event flag), `scripts/meta/result_flow.gd` (event grades and gold orders at save), `scripts/ui/ranking.gd` (five tabs, keys 1-5, no badge picker, row and detail text), `scripts/core/run.gd` (report badge lines), `scripts/ui/info_panel.gd` (badge tab).
+- Tests: new `tests/event_badges_test.gd` 36/0; `event_flow_test.gd`, `event_meta_gate_test.gd`, `operational_ui_test.gd` adapted to the five badges. Full regression 39 suites 2255/0, 12 comparisons 920/0 (`validation/20261013-p6-08a-regression-summary.log`); Funplay compile 109 files, 0 errors. The source comparison of the twelve families still passes unchanged (91 checks).
+- Not verified: nothing seen on screen; no review yet (the fresh Opus review covers P6-08 as a whole); thresholds are implementer defaults.
+- Next: checkpoint B, the tutorial. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

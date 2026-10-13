@@ -1,10 +1,13 @@
 {
   "task_id": "P6-08",
-  "owner": "unassigned (next: Claude Opus)",
-  "agent": "",
-  "status": "idle",
-  "started_at": "",
-  "files_in_scope": [],
-  "acceptance_criteria": ["MASTER_PLAN.md task P6-08"],
-  "notes": "Prototype played by the user on 2026-10-13 without reported problems; PROTO-U2 decisions are committed. Order: P6-08, P6-02, P6-06, P6-07, P6-05, P5-03/P5-04, P6-03. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "owner": "Claude Opus",
+  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
+  "status": "implementing",
+  "started_at": "2026-10-13",
+  "files_in_scope": ["scripts/meta/", "scripts/ui/", "scripts/core/run.gd", "scripts/core/app.gd", "scripts/core/run_state.gd (tutorial hooks only)", "scenes/ (tutorial scene if needed)", "tests/", "docs/ai/", "validation/ (new logs only)"],
+  "acceptance_criteria": [
+    "User decisions 2026-10-13: five badge families (score, survival, kills, combo, boss) with bronze/silver/gold, boss badge by mid boss / final boss / final boss within a time limit, gold shows its acquisition order as #n; the leaderboard has those five tabs and no separate badge tab; hands-on tutorial with a spotlight and a practice mini boss",
+    "Remaining MASTER_PLAN.md P6-08 items (settings and volume, tooltips, damage numbers, F3) follow in later checkpoints"
+  ],
+  "notes": "Checkpoint A: badges and leaderboard. Checkpoint B: tutorial. Verifier: fresh Opus subagent; cross-model at P6-03. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }
