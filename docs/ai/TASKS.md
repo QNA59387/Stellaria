@@ -54,10 +54,10 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-The user played the prototype on 2026-10-13 and reported no problems. Four decisions from that playtest are implemented (PROTO-U2: pause panel over card choices, auto-pause on focus loss, no leave-without-record buttons in the event build, expired minions count as kills); 38 suites 2212/0, 12 comparisons 920/0.
-Order set by the user: P6-08 → P6-02 → P6-06 → P6-07 → P6-05 → P5-03/P5-04 → P6-03 (design first, balance later, shared leaderboard after both).
-In progress: P6-08 (Claude Opus). Checkpoint A done 2026-10-13: five event badges with bronze/silver/gold and the five-tab leaderboard (39 suites 2255/0, 12 comparisons 920/0). Checkpoint B done 2026-10-13: hands-on spotlight tutorial with a practice mini boss (`tests/tutorial_test.gd` 52/0). Both checkpoints wait for the user to look at them. Remaining P6-08 items: settings and volume, tooltips and codex copy, damage numbers, F3.
-Cross-model (Astra) verification of everything since P3-03 happens once at P6-03.
+Presentation work is open (user direction 2026-10-13). Space theme first pass is committed: nebula background, redesigned HUD, detailed meteors, potion pickups, buff icons with a clock sweep and hover text, key hints (41 suites 2343/0, 12 comparisons 920/0; nothing seen on screen yet). The user looks at it and decides what to change; the final check of this work is deferred by the user.
+Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
+Open items: rest of P6-08 (settings and volume, codex copy, damage numbers, F3); theme for the menu, modal panels, cards and result screen; P6-07 presentation acceptance.
+Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 
 ## NEXT / LATER — default order

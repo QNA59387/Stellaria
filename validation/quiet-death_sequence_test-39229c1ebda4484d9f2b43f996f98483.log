@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: scene loop reaches the result 157 physics frames after death despite pause attempts (expected about 156)
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/death_sequence_test.gd:12)
+       [1] verify (res://tests/death_sequence_test.gd:232)
+DEATH_SEQUENCE checks=58 failures=1

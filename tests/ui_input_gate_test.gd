@@ -220,7 +220,7 @@ func verify() -> void:
 
 	# ---------------------------------------------------------------- Playing
 	var run := new_run(); await frames()
-	var hud_pause := find_button(run.get_node("HUD"),"일시정지")
+	var hud_pause := find_button(run.get_node("HUD"),"ESC")
 	for code: Key in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_TAB,KEY_Q,KEY_R,KEY_1,KEY_2,KEY_3,KEY_UP,KEY_LEFT,KEY_F11]: press(code)
 	check(run.modal_kind == "" and not run.state.paused and not run.state.over and not run.overlay.visible and focus_owner() == null,"keys without a meaning do nothing while playing")
 	click_at(Vector2(640,400))
@@ -283,7 +283,7 @@ func verify() -> void:
 
 	# ---------------------------------------------------------------- Level-up cards
 	run = new_run(); await frames()
-	hud_pause = find_button(run.get_node("HUD"),"일시정지")
+	hud_pause = find_button(run.get_node("HUD"),"ESC")
 	run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and fits(run.modal_column),"fixture: three level-up cards, on screen")
 	# ESC, P and H open the pause panel over the cards (user decision 2026-10-13, as in the source);

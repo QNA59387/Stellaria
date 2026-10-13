@@ -7,6 +7,9 @@ var skill_flashes: Array[Dictionary] = []
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
+const Visuals = preload("res://scripts/ui/visuals.gd")
+# Meteors whose glow and veins are drawn at full strength; plain rocks stay grey with a faint aura.
+const PLAIN_KINDS := [0, 1, 2, 3]
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
 const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
 
@@ -101,10 +104,7 @@ func _draw_boss_special() -> void:
 		draw_string(UI_FONT,core.pos+Vector2(-65,-53),"흡수 코어 %.1f초" % core.life,HORIZONTAL_ALIGNMENT_CENTER,130,18,color)
 
 func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color("07101e"))
-	for i in 100:
-		var at := Vector2((i * 389 + 41) % 1280, (i * 173 + 27) % 720)
-		draw_circle(at, 1.0 if i % 3 else 1.7, Color(0.38, 0.51, 0.67, 0.4))
+	Visuals.background(self, Time.get_ticks_msec() / 1000.0 if state == null else state.elapsed)
 	if state == null: return
 	_draw_boss_special()
 	for field: Dictionary in state.fields:
@@ -130,15 +130,10 @@ func _draw() -> void:
 		draw_arc(wave.pos,float(wave.radius),0,TAU,72,Color("8bd0ff"),4,true)
 		draw_arc(wave.pos,maxf(1,float(wave.radius)-8),0,TAU,72,Color(0.55,0.82,1,0.62),1,true)
 	for pickup: Dictionary in state.buff_pickups:
-		var color: Color = BUFF_COLORS[pickup.kind]
-		draw_circle(pickup.pos,11,color.darkened(0.6))
-		draw_arc(pickup.pos,12,0,TAU,20,color,2,true)
-		draw_line(pickup.pos-Vector2(5,0),pickup.pos+Vector2(5,0),color,2)
-		draw_line(pickup.pos-Vector2(0,5),pickup.pos+Vector2(0,5),color,2)
-		draw_string(UI_FONT,pickup.pos+Vector2(-23,28),Effects.BUFF_NAMES[pickup.kind],HORIZONTAL_ALIGNMENT_CENTER,46,14,color)
+		# A potion in the buff's colour; its name and effect are on the HUD icon after pickup.
+		Visuals.potion(self,pickup.pos,BUFF_COLORS[pickup.kind],state.elapsed)
 	for gem: Dictionary in state.gems:
-		draw_circle(gem.pos, 8, Color(0.3, 1, 0.8, 0.12))
-		draw_circle(gem.pos, 4, Color("70f5c2"))
+		Visuals.crystal(self, gem.pos, 6.0 if int(gem.value) < 40 else 8.0, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
 	for merge: Dictionary in state.gem_merges:
 		for orb: Dictionary in merge.orbs:
 			draw_circle(orb.pos,3,Color("70f5c2"))
@@ -181,10 +176,8 @@ func _draw() -> void:
 				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
 			elif kind in Special.DASH_KINDS and enemy.dash > 0:
 				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
-		draw_colored_polygon(points, enemy_color.darkened(0.65))
-		points.append(points[0])
-		draw_polyline(points, enemy_color, 2, true)
-		draw_circle(enemy.pos, enemy.radius * 0.24, enemy_color.darkened(0.35))
+		var vivid := 0.0 if kind in PLAIN_KINDS and not enemy.get("hatchling",false) else (1.0 if kind in state.BossFlow.KINDS else 0.75)
+		Visuals.rock(self, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), vivid)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
@@ -305,7 +298,7 @@ func _draw() -> void:
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
 	for bullet: Dictionary in state.bullets:
-		draw_line(bullet.pos - bullet.velocity.normalized() * 9, bullet.pos, Color("a5f5ff"), float(bullet.get("radius", 4)), true)
+		Visuals.streak(self, bullet.pos - bullet.velocity.normalized() * 16, bullet.pos, Color("6fdcff"), float(bullet.get("radius", 4)))
 	for bullet: Dictionary in state.hostile:
 		if bool(bullet.get("temporal",false)):
 			var bullet_angle: float = bullet.velocity.angle()
@@ -320,8 +313,10 @@ func _draw() -> void:
 			draw_line(bullet.pos-sniper_direction*minf(170,bullet.velocity.length()*0.09),bullet.pos,Color("fff4b0"),2,true)
 			draw_circle(bullet.pos,float(bullet.get("radius",3))+2,Color("fffcec"))
 		else:
-			draw_line(bullet.pos,bullet.pos-bullet.velocity*0.018,Color("ff5878"),2,true)
+			Visuals.glow(self,bullet.pos,float(bullet.get("radius",5))*3.2,Color(1,0.3,0.6,0.55))
+			draw_line(bullet.pos,bullet.pos-bullet.velocity*0.022,Color(1,0.35,0.6,0.7),2.5,true)
 			draw_circle(bullet.pos,float(bullet.get("radius",5)),Color("ff5878"))
+			draw_circle(bullet.pos,float(bullet.get("radius",5))*0.45,Color(1,0.9,0.95))
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = state.BossFlow.COLORS[int(hazard.source)]
@@ -358,14 +353,11 @@ func _draw() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
 	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
-		var angle: float = state.aim.angle() + PI / 2
-		var shape := PackedVector2Array()
-		for local: Vector2 in [Vector2(0,-19), Vector2(13,14), Vector2(0,8), Vector2(-13,14)]:
-			shape.append(pos + local.rotated(angle))
-		draw_colored_polygon(shape, Color("8ae5ff") if state.invincible <= 0 else Color.WHITE)
+		Visuals.ship(self, pos, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0)
 		if state.shield > 0:
-			draw_circle(pos, 25, Color(0.8,0.92,1,0.06))
-			draw_arc(pos, 25, 0, TAU, 48, Color(0.9,0.97,1,0.6), 1.5, true)
+			draw_circle(pos, 27, Color(0.45,0.85,1,0.07))
+			draw_arc(pos, 27, 0, TAU, 48, Color(0.55,0.9,1,0.55), 1.5, true)
+			draw_arc(pos, 27, state.elapsed*1.6, state.elapsed*1.6+1.1, 12, Color(0.9,0.98,1,0.9), 2.0, true)
 		if state.player_burn_ticks > 0:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,true)
 	for flash: Dictionary in flashes:

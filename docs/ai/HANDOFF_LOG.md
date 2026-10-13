@@ -565,3 +565,14 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Open for the user: should the start entry lead newcomers into the tutorial automatically; step numbers (boss health 350, read time 3 s, move distance 300 px).
 - Next: the user looks at badges, leaderboard and tutorial; then the remaining P6-08 items. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — Space theme, first pass (P6-06/P6-02 scope) — Claude Opus 5.5 (Claude Code, local)
+
+- Request: the user supplied a reference image and four asset archives and asked for that look: top HUD bars, background, more detailed lit meteors, key hints at the bottom right, and buff pickups as potions whose active state is an icon with a clockwise time sweep and a hover text.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Assets: archives were unpacked in the scratchpad (separate folders); six images and one font copied into the project; licences and sources in `assets/theme/CREDITS.md`. NULLSIGNAL artwork and SpaceCards were not copied (licence reasons, see PROJECT_STATE item 29).
+- New: `scripts/ui/visuals.gd`, `scripts/ui/timer_icon.gd`, `tests/theme_render_test.gd` (35/0), `assets/theme/*`, `assets/fonts/ChakraPetch-SemiBold.ttf`. Changed: `scripts/combat/world.gd` (drawing only), `scripts/core/run.gd` (HUD construction and update), two tests that looked up the pause button by its old text.
+- Evidence: PROJECT_STATE section 1 and item 29. 40 of 41 suites in the full run, the 41st fixed in the test and rerun alone; 12 comparisons 920/0; compile 115 files, 0 errors.
+- Not verified: appearance. No screenshot was taken (window capture needs the user's permission each time). Colours, sizes and readability are untested by eye; the tooltip delay and the hover area are Godot defaults.
+- Next: the user looks at the game; adjust the theme from that feedback, then the menu/panels/cards/result styling and the rest of P6-08. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

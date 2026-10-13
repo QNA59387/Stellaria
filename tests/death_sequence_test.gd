@@ -223,7 +223,7 @@ func verify() -> void:
 	var loop_frames := 0
 	var pause_button: Button = null
 	for node: Node in run.find_children("*","Button",true,false):
-		if (node as Button).text.begins_with("일시정지"): pause_button = node
+		if node.name == "PauseButton": pause_button = node
 	while not run.state.over and loop_frames < 1000:
 		if loop_frames == 30 and pause_button != null: pause_button.pressed.emit()
 		if loop_frames == 60: run._unhandled_input(pause_key)

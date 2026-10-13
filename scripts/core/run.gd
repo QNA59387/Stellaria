@@ -11,6 +11,8 @@ const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const Spotlight = preload("res://scripts/ui/spotlight.gd")
+const Visuals = preload("res://scripts/ui/visuals.gd")
+const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -20,6 +22,21 @@ var boss_status: VBoxContainer
 var boss_label: Label
 var boss_health: ProgressBar
 var effects_status: Label
+var number_font: Font
+var health_text: Label
+var shield_text: Label
+var experience_text: Label
+var level_text: Label
+var clock_text: Label
+var score_text: Label
+var combo_text: Label
+var combo_bar: ProgressBar
+var buff_row: HBoxContainer
+var skill_row: HBoxContainer
+var key_row: HBoxContainer
+var buff_icons: Dictionary = {}
+var skill_icons: Dictionary = {}
+var buff_peaks: Dictionary = {}
 var overlay: PanelContainer
 var modal_column: VBoxContainer
 var modal_kind := ""
@@ -230,42 +247,98 @@ func _build_ui() -> void:
 	ui_theme.default_font_size = 20
 	root.theme = ui_theme
 	layer.add_child(root)
-	var top := PanelContainer.new()
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_bottom = 88
-	root.add_child(top)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, 10)
-	top.add_child(margin)
-	var column := VBoxContainer.new()
-	margin.add_child(column)
-	var row := HBoxContainer.new()
-	column.add_child(row)
+	number_font = Visuals.number_font(ui_theme.default_font)
+	# Kept for scripts that read the plain status line; the visible HUD is built below.
 	hud = Label.new()
-	hud.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(hud)
-	# Mouse only: with keyboard focus it could be reached from a modal that covers it.
-	_button(row, "일시정지 / ESC", _show_pause).focus_mode = Control.FOCUS_NONE
-	var bars := HBoxContainer.new()
-	bars.add_theme_constant_override("separation", 14)
-	column.add_child(bars)
-	health = _bar(bars, "체력", Color("ff6981"))
-	shield_bar = _bar(bars, "보호막", Color("edf5ff"))
-	experience = _bar(bars, "경험치", Color("66e8bb"))
-	var hint := Label.new()
-	hint.text = "WASD / 방향키 · 좌클릭 이동  |  자동 사격  |  H 도감  |  P 확률  |  ESC 일시정지"
-	hint.add_theme_font_size_override("font_size", 15)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_top = -22
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(hint)
+	hud.hide()
+	root.add_child(hud)
+	# Top left: health and shield bars with their values inside.
+	var vitals := VBoxContainer.new()
+	vitals.name = "Vitals"
+	vitals.position = Vector2(18, 12)
+	vitals.add_theme_constant_override("separation", 6)
+	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vitals)
+	health = _bar(vitals, "heart", Color("ff4d6d"), Vector2(330, 22))
+	health_text = health.get_child(0)
+	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(330, 18))
+	shield_text = shield_bar.get_child(0)
+	# Active buffs under the bars: icons with a clock sweep, details on hover.
+	buff_row = HBoxContainer.new()
+	buff_row.name = "BuffIcons"
+	buff_row.position = Vector2(18, 64)
+	buff_row.add_theme_constant_override("separation", 6)
+	buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(buff_row)
+	# Top centre: level, clock and the experience bar.
+	var middle := VBoxContainer.new()
+	middle.name = "Progress"
+	middle.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	middle.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	middle.offset_top = 6
+	middle.custom_minimum_size.x = 520
+	middle.add_theme_constant_override("separation", 0)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(middle)
+	level_text = _hud_text(middle, 19, Color("7fe9ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	clock_text = _hud_text(middle, 24, Color("f2f7ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	experience = _bar(middle, "", Color("ff4d6d"), Vector2(520, 18))
+	experience_text = experience.get_child(0)
+	# Top right: score, kills and the combo with its timer.
+	var tally := VBoxContainer.new()
+	tally.name = "Tally"
+	tally.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	tally.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tally.offset_top = 8
+	tally.offset_right = -18
+	tally.custom_minimum_size.x = 230
+	tally.add_theme_constant_override("separation", 0)
+	tally.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(tally)
+	score_text = _hud_text(tally, 21, Color("f2f7ff"), HORIZONTAL_ALIGNMENT_RIGHT)
+	combo_text = _hud_text(tally, 18, Color("7fe9ff"), HORIZONTAL_ALIGNMENT_RIGHT)
+	combo_bar = ProgressBar.new()
+	combo_bar.name = "ComboTimer"
+	combo_bar.show_percentage = false
+	combo_bar.max_value = 2.5
+	combo_bar.custom_minimum_size = Vector2(150, 5)
+	combo_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
+	combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	combo_bar.add_theme_stylebox_override("background", _bar_style(Color(0.05, 0.09, 0.18, 0.8), Color(0, 0, 0, 0), 3))
+	combo_bar.add_theme_stylebox_override("fill", _bar_style(Color("7fe9ff"), Color(0, 0, 0, 0), 3))
+	tally.add_child(combo_bar)
+	# Bottom left: timed skills with their cooldown.
+	skill_row = HBoxContainer.new()
+	skill_row.name = "SkillIcons"
+	skill_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	skill_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	skill_row.offset_left = 18
+	skill_row.offset_bottom = -14
+	skill_row.add_theme_constant_override("separation", 8)
+	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(skill_row)
+	# Bottom right: key hints. The pause cap is a real button.
+	key_row = HBoxContainer.new()
+	key_row.name = "KeyHints"
+	key_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	key_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	key_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	key_row.offset_right = -18
+	key_row.offset_bottom = -12
+	key_row.add_theme_constant_override("separation", 10)
+	key_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(key_row)
+	for hint: Array in [["WASD", "이동"], ["클릭", "이동"], ["P", "확률"], ["H", "도감"], ["ESC", "일시정지"]]:
+		_key_hint(String(hint[0]), String(hint[1]))
 	effects_status = Label.new()
-	effects_status.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	effects_status.offset_top = -44
-	effects_status.offset_bottom = -22
+	effects_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	effects_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	effects_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	effects_status.offset_bottom = -70
 	effects_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	effects_status.add_theme_font_size_override("font_size", 15)
+	effects_status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	effects_status.add_theme_constant_override("outline_size", 4)
 	effects_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(effects_status)
 	boss_status = VBoxContainer.new()
@@ -339,19 +412,152 @@ func _build_ui() -> void:
 	center.add_child(modal_column)
 	overlay.hide()
 
-func _bar(parent: Node, title: String, color: Color) -> ProgressBar:
-	var label := Label.new()
-	label.text = title
-	parent.add_child(label)
-	var bar := ProgressBar.new()
-	bar.custom_minimum_size = Vector2(180, 20)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.show_percentage = false
+func _bar_style(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	bar.add_theme_stylebox_override("fill", style)
-	parent.add_child(bar)
+	style.bg_color = fill
+	style.set_corner_radius_all(radius)
+	if border.a > 0:
+		style.border_color = border
+		style.set_border_width_all(2)
+	return style
+
+## A bar with an optional glyph in front and its value written inside (child 0 of the bar).
+func _bar(parent: Node, glyph: String, color: Color, bar_size: Vector2 = Vector2(180, 20)) -> ProgressBar:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(row)
+	if glyph != "":
+		var icon := TimerIcon.new()
+		icon.plain = true
+		icon.glyph = glyph
+		icon.color = color
+		icon.custom_minimum_size = Vector2(bar_size.y + 4, bar_size.y + 4)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = bar_size
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", _bar_style(Color(0.03, 0.06, 0.14, 0.86), Color(0.72, 0.84, 1.0, 0.85), 6))
+	bar.add_theme_stylebox_override("fill", _bar_style(color, Color(0.72, 0.84, 1.0, 0.85), 6))
+	row.add_child(bar)
+	var value := Label.new()
+	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.add_theme_font_override("font", number_font)
+	value.add_theme_font_size_override("font_size", int(bar_size.y) - 5)
+	value.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	value.add_theme_constant_override("outline_size", 3)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(value)
 	return bar
+
+func _hud_text(parent: Node, font_size: int, color: Color, alignment: HorizontalAlignment) -> Label:
+	var label := Label.new()
+	label.horizontal_alignment = alignment
+	label.add_theme_font_override("font", number_font)
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+## One key cap with its meaning underneath. ESC is a button so the mouse can pause as well.
+func _key_hint(key: String, meaning: String) -> void:
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key_row.add_child(column)
+	var cap_style := _bar_style(Color(0.03, 0.06, 0.14, 0.82), Color(0.42, 0.78, 0.95, 0.9), 8)
+	if key == "ESC":
+		var button := Button.new()
+		button.text = key
+		button.tooltip_text = "일시정지"
+		button.name = "PauseButton"
+		# Mouse only: with keyboard focus it could be reached from a modal that covers it.
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(54, 38)
+		button.add_theme_font_override("font", number_font)
+		button.add_theme_font_size_override("font_size", 15)
+		for state_name: String in ["normal", "hover", "pressed"]: button.add_theme_stylebox_override(state_name, cap_style)
+		button.pressed.connect(_show_pause)
+		column.add_child(button)
+	else:
+		var cap := PanelContainer.new()
+		cap.custom_minimum_size = Vector2(54, 38)
+		cap.add_theme_stylebox_override("panel", cap_style)
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(cap)
+		var letter := Label.new()
+		letter.text = key
+		letter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		letter.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		letter.add_theme_font_override("font", number_font)
+		letter.add_theme_font_size_override("font_size", 15)
+		letter.add_theme_color_override("font_color", Color("9fe9ff"))
+		letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.add_child(letter)
+	var caption := Label.new()
+	caption.text = meaning
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size", 13)
+	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	caption.add_theme_constant_override("outline_size", 3)
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(caption)
+
+## Icons in `row` follow `wanted`: {key: {glyph, color, part, caption, tooltip}}.
+func _sync_icons(row: HBoxContainer, icons: Dictionary, wanted: Dictionary) -> void:
+	for key: String in icons.keys():
+		if not wanted.has(key):
+			icons[key].queue_free()
+			icons.erase(key)
+	for key: String in wanted:
+		var entry: Dictionary = wanted[key]
+		if not icons.has(key):
+			var icon := TimerIcon.new()
+			icon.name = "Icon_" + key
+			icon.glyph = String(entry.glyph)
+			icon.color = entry.color
+			icon.font = number_font
+			row.add_child(icon)
+			icons[key] = icon
+		icons[key].tooltip_text = String(entry.tooltip)
+		icons[key].update(float(entry.part), String(entry.caption))
+
+## Active buffs as icons (user direction 2026-10-13): a clock sweep for the time left and the
+## name with its effect on hover, instead of a line of text.
+func buff_icon_entries() -> Dictionary:
+	var wanted := {}
+	if state.phase_charges > 0:
+		wanted["phase"] = {"glyph": "phase", "color": Visuals.BUFF_COLORS.phase, "part": 1.0, "caption": "×%d" % state.phase_charges,
+			"tooltip": "%s: %s" % [State.Effects.BUFF_NAMES.phase, Info.BUFF_DETAILS.phase]}
+	for kind: String in state.active_buffs:
+		var left := float(state.active_buffs[kind])
+		# A refreshed buff can exceed its base time; the sweep is measured against the longest seen.
+		buff_peaks[kind] = maxf(maxf(float(buff_peaks.get(kind, 0.0)), left), float(State.Effects.BUFFS.get(kind, 0.0)))
+		wanted[kind] = {"glyph": kind, "color": Visuals.BUFF_COLORS.get(kind, Color.WHITE), "part": left / maxf(0.001, float(buff_peaks[kind])), "caption": "",
+			"tooltip": "%s: %s  ·  남은 시간 %.1f초" % [State.Effects.BUFF_NAMES[kind], Info.BUFF_DETAILS[kind], left]}
+	for kind: String in buff_peaks.keys():
+		if not state.active_buffs.has(kind): buff_peaks.erase(kind)
+	return wanted
+
+## Timed skills from cards: the sweep clears as the next activation comes closer.
+func skill_icon_entries() -> Dictionary:
+	var wanted := {}
+	for card: Dictionary in state.pool:
+		var effect := String(card.effect)
+		if effect in Info.TIMED_EFFECTS and state.owned.has(card.id) and not wanted.has(effect):
+			var timer := Info.cooldown(state, effect)
+			if timer[1] <= 0: continue
+			wanted[effect] = {"glyph": effect, "color": World.COLORS[clampi(int(card.tier), 0, World.COLORS.size() - 1)], "part": 1.0 - timer[0] / timer[1], "caption": "%.1f" % timer[0],
+				"tooltip": "%s: %s  ·  %.0f초마다 발동" % [card.name, card.description, timer[1]]}
+	return wanted
 
 func _update_hud() -> void:
 	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed / 60), int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
@@ -362,6 +568,18 @@ func _update_hud() -> void:
 	shield_bar.modulate = Color("343b49") if state.shield_lock > 0 else Color.WHITE
 	experience.max_value = state.next_xp
 	experience.value = state.xp
+	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
+	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
+	experience_text.text = "%d / %d" % [int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else ""
+	level_text.text = "Lv %d" % state.level
+	clock_text.text = "%02d:%02d" % [int(state.elapsed / 60), int(state.elapsed) % 60]
+	score_text.text = "SCORE  %s" % Badges.with_commas(state.score)
+	combo_text.text = "COMBO  %d   ×%s" % [state.combo, Badges.number_text(state.combo_multiplier(state.combo))] if state.combo > 0 else "KILLS  %d" % state.kills
+	combo_bar.value = state.combo_timer
+	combo_bar.modulate.a = 1.0 if state.combo > 0 else 0.0
+	_sync_icons(buff_row, buff_icons, buff_icon_entries())
+	_sync_icons(skill_row, skill_icons, skill_icon_entries())
+	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)
 	boss_status.visible = not state.over
 	death_fade.visible = state.dying
@@ -388,10 +606,8 @@ func _update_hud() -> void:
 			boss_markers[i].color = BOSS_MARKER_COLORS[int(boss.kind)]
 			boss_markers[i].size = Vector2(3,boss_health.size.y)
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
+	# Buffs are shown as icons (buff_row); this line keeps the remaining notices.
 	var active: Array[String] = []
-	for kind: String in state.active_buffs:
-		active.append("%s %.1f초" % [State.Effects.BUFF_NAMES[kind], float(state.active_buffs[kind])])
-	if state.phase_charges > 0: active.append("위상 방어 %d회" % state.phase_charges)
 	var unclaimed := 0
 	for reward: Dictionary in state.pending_special_rewards:
 		if not bool(reward.get("claimed", false)): unclaimed += 1
