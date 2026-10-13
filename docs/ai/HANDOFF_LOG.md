@@ -523,3 +523,14 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P6-08, Claude Opus 5.5; reviewer fresh Opus subagent.
 - Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — PROTO-U3 (boss health) — Claude Opus 5.5 (Claude Code, local)
+
+- User report: the boss maximum health keeps rising during the fight. Cause: source behaviour (`engine.py` 844-851 rescales all living enemies, bosses included), ported faithfully.
+- Change by user decision: `run_state.gd` `_scale_enemy_health` returns for boss kinds 13 and 14. Ordinary meteors unchanged.
+- Tests: `boss_special_test.gd` 100/0 (one expectation that encoded the growth corrected; new check that a boss keeps its entrance health over a minute). Full regression 37 of 38 suites passed with 12 comparisons 920/0 (`validation/20261013-u03-regression-summary.log`); `phase2_end_to_end_test.gd` failed on `enemies.size() <= 20`, an assertion that predates the minion rule (minions are outside the ordinary cap); it now counts ordinary meteors and passes alone (10/0). The full run was not repeated after that one-line test change.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
+- Discussed, not implemented, waiting for the user: badge reduction (proposal: score, survival, kills, combo, boss defeat; bronze/silver/gold only; statistics keep the other numbers; ranking badge sort changes) and a hands-on tutorial (one-line goals, spotlight, practice mini boss, skip option, tutorial progress not recorded).
+- Next task/model: P6-08, Claude Opus 5.5, starting with whatever the user confirms of the two proposals.
+- Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.

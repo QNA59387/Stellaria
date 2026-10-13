@@ -43,7 +43,7 @@ func verify() -> void:
 	check(saw_chest and saw_reveal and s.chests_opened > 0,"chest select/reveal/confirm path was observed")
 	check(s.level > 1 and not s.owned.is_empty() and s.orbs_collected > 0,"growth path applies cards and XP")
 	check(s.kills > 0 and s.shots_fired > 0 and s.discovered.size() > 0,"combat and direct-kill codex path progresses")
-	check(s.enemies.size() <= 20 and s.bullets.size() <= 180 and s.hostile.size() <= 240,"entity caps survive integrated run")
+	check(s.enemies.size()-s.minion_count() <= 20 and s.bullets.size() <= 180 and s.hostile.size() <= 240,"entity caps survive integrated run")
 	s.invincible = 0; s.shield = 0; s.hp = 1
 	# Generated cards/pickups can prevent death; isolate the finish-path fixture.
 	s.phase_charges = 0

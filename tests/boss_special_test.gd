@@ -160,8 +160,13 @@ func verify() -> void:
 	s.bullets[0].velocity = Vector2(300,0)
 	s.tick(1,Vector2.ZERO,s.player,false)
 	check(s.boss_cores.is_empty() and s.bullets.is_empty(),"piercing bullet resolves core then boss in distance order")
-	var expected_hp: float = hp*State.difficulty(181,0.18)/State.difficulty(180,0.18)-e.max_hp*0.1-10
+	# User decision 2026-10-13: a boss does not gain health with time, so one second changes nothing.
+	var expected_hp: float = hp-e.max_hp*0.1-10
 	check(is_equal_approx(e.hp,expected_hp),"same bullet damages newly unshielded boss after core break")
+	var steady := fresh(); var steady_boss: Dictionary = steady[1]; var entered: float = steady_boss.max_hp
+	steady_boss.attack = 1000.0; steady[0].hp = 1e9; steady[0].max_hp = 1e9
+	for i in 300: steady[0].tick(0.2,Vector2.ZERO,steady[0].player,false)
+	check(steady[0].elapsed > 230 and steady_boss.max_hp == entered and steady_boss.hp <= entered,"a boss keeps its entrance health for a whole minute of fighting")
 	pair = fresh(); s = pair[0]; e = pair[1]; c = Special.core(s,e); e.hp = e.max_hp*0.05
 	Special.hit_core(s,c,c.hp); s.tick(0,Vector2.ZERO,s.player,false)
 	check(s.mid_boss_defeated_at == s.elapsed and s.pending_special_rewards.size() == 1,"core lethal damage uses standard boss settlement")

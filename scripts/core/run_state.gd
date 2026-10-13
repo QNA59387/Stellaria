@@ -452,6 +452,9 @@ func _drop_gem(enemy: Dictionary) -> void:
 
 func _scale_enemy_health(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return
+	# User decision (2026-10-13): a boss keeps the health it entered with. The source rescales
+	# every living enemy, bosses included, so the bar total kept growing during the fight.
+	if int(enemy.kind) in BossFlow.KINDS: return
 	var desired := difficulty(elapsed,0.18)
 	var previous := float(enemy.get("difficulty_scale",desired))
 	if desired <= previous: return
