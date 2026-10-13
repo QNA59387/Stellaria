@@ -114,6 +114,9 @@ var mid_boss_started_at := -1.0
 var final_boss_started_at := -1.0
 var mid_boss_defeated_at := -1.0
 var final_boss_defeated_at := -1.0
+# Run time from which difficulty also grows 1% per second: set when the final boss falls.
+# The source comparisons preset it to the source's fixed 300 s.
+var surge_time := -1.0
 var final_due := -1.0
 var rush_next := INF
 var boss_intro := 0.0
@@ -158,8 +161,15 @@ func heal(amount: float) -> float:
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
 
-static func difficulty(time: float, growth: float) -> float:
-	return 1.0 + time / 60.0 * growth if time <= 300.0 else (1.0 + 5.0 * growth) * (1.0 + (time - 300.0) * 0.01)
+## Time difficulty. It grows by `growth` per minute; from `surge_start` on (the run time at
+## which the final boss was defeated, negative while it lives) it also grows by 1% per second.
+## User decision 2026-10-13: the source starts that surge at a fixed 300 s instead.
+static func difficulty(time: float, growth: float, surge_start: float = -1.0) -> float:
+	if surge_start < 0 or time <= surge_start: return 1.0 + time / 60.0 * growth
+	return (1.0 + surge_start / 60.0 * growth) * (1.0 + (time - surge_start) * 0.01)
+
+func threat(growth: float) -> float:
+	return difficulty(elapsed, growth, surge_time)
 
 static func segment_hits(a: Vector2, b: Vector2, center: Vector2, radius: float) -> bool:
 	return Geometry2D.get_closest_point_to_segment(center, a, b).distance_squared_to(center) <= radius * radius
@@ -292,7 +302,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			continue
 		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/4.095))
 		if player.distance_to(trail.pos) < 8.5+current_radius:
-			hurt(30*difficulty(elapsed,0.12))
+			hurt(30*threat(0.12))
 			if player_burn_ticks == 0:
 				player_burn_ticks = 5
 				player_burn_timer = 1.0
@@ -455,7 +465,7 @@ func _scale_enemy_health(enemy: Dictionary) -> void:
 	# User decision (2026-10-13): a boss keeps the health it entered with. The source rescales
 	# every living enemy, bosses included, so the bar total kept growing during the fight.
 	if int(enemy.kind) in BossFlow.KINDS: return
-	var desired := difficulty(elapsed,0.18)
+	var desired := threat(0.18)
 	var previous := float(enemy.get("difficulty_scale",desired))
 	if desired <= previous: return
 	var ratio := desired / previous
@@ -470,7 +480,7 @@ func _resolve_enemy_contacts() -> void:
 	for enemy: Dictionary in enemies:
 		if over: return
 		if enemy.hp <= 0: continue
-		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * difficulty(elapsed,0.12)
+		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12)
 		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
 		var body_hit: bool = player.distance_to(enemy.pos) < 8.5+enemy.radius
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,8.5+enemy.radius)
@@ -494,7 +504,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	var meteor: Dictionary = meteors[kind]
 	var is_boss := kind in BossFlow.KINDS
 	var size_factor := 1.0 if is_boss else rng.randf_range(0.8, 1.2)
-	var health_scale := difficulty(elapsed,0.18)*(0.8 if elapsed < 60 else 1.0)
+	var health_scale := threat(0.18)*(0.8 if elapsed < 60 else 1.0)
 	var health := float(meteor.hp) * size_factor * health_scale * 0.271 * (1.25 if kind == 15 else 1.0)
 	if is_boss: health *= 1.5
 	var speed_scale := 1 + elapsed / 500 if elapsed <= 300 else 1.6 + (elapsed - 300) / 250
@@ -506,7 +516,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	SpecialEnemies.initialize(enemy,float(enemy.speed)/(float(meteor.speed)*1.65*speed_scale))
 	if is_boss: BossFlow.initialize(enemy)
 	if kind == 23:
-		var satellite_health := 55.0*difficulty(elapsed,0.18)*(0.8 if elapsed < 60 else 1.0)
+		var satellite_health := 55.0*threat(0.18)*(0.8 if elapsed < 60 else 1.0)
 		enemy.satellites = [satellite_health,satellite_health,satellite_health]
 	if kind == 26:
 		enemy.hp = float(meteor.hp)*size_factor*health_scale*0.271

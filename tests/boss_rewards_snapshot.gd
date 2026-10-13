@@ -6,7 +6,7 @@ const SPECIAL_IDS := ["special_reroll", "special_score", "special_wish", "specia
 func _initialize() -> void: call_deferred("snapshot")
 
 func quiet() -> RefCounted:
-	var s := State.new(); s.setup(root.get_node("App").source_catalog,77)
+	var s := State.new(); s.setup(root.get_node("App").source_catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.spawning = false; s.treasure_next = INF
 	return s
 

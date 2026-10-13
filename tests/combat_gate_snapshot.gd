@@ -5,7 +5,7 @@ func _initialize() -> void: call_deferred("snapshot")
 
 func fresh() -> RefCounted:
 	var s := State.new()
-	s.setup(root.get_node("App").source_catalog,77)
+	s.setup(root.get_node("App").source_catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.spawning = false; s.mid_boss_spawned = true; s.final_boss_spawned = true
 	s.treasure_next = INF; s.elapsed = 100; s.player = Vector2(640,380)
 	s.hp = 1000; s.max_hp = 1000; s.shield = 0; s.stats.shield = 0

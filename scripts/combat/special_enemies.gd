@@ -249,7 +249,7 @@ static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 static func explode(s: RefCounted, e: Dictionary) -> void:
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
 	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
-		s.hurt(EXPLOSION_DAMAGE*s.difficulty(s.elapsed,0.12))
+		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 	e.exploded = true
 	e.hp = 0.0
 	s.event.emit("explosion")
@@ -258,7 +258,7 @@ static func death_explosion(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 12 or bool(e.get("exploded",false)): return
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
 	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
-		s.hurt(EXPLOSION_DAMAGE*s.difficulty(s.elapsed,0.12))
+		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 
 static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: float = -1.0) -> void:
 	if warning_dt < 0: warning_dt = dt
@@ -291,7 +291,7 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 		if s.hostile.size() >= 240: break
 		var angle := i*TAU/count
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
-			"damage":TEMPORAL_BULLET_DAMAGE*s.difficulty(s.elapsed,0.12),"radius":7.0,
+			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12),"radius":7.0,
 			"source":19,"age":0.0,"temporal":true,"retarget_at":lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
 	s.event.emit("enemy_shoot")
@@ -308,7 +308,7 @@ static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 		e.warning = maxf(0,float(e.warning)-dt)
 		if e.warning == 0 and s.mine_zones.size() < 24:
 			s.mine_zones.append({"pos":e.pos,"age":0.0,"burst":2,"burst_at":0.0,"hits":0,
-				"damage":MINE_DAMAGE*s.difficulty(s.elapsed,0.12),"instant":true})
+				"damage":MINE_DAMAGE*s.threat(0.12),"instant":true})
 			s.effect.emit("mine_armed",e.pos,Vector2.ZERO,MINE_RADIUS)
 
 static func step_mines(s: RefCounted, dt: float) -> void:
@@ -341,7 +341,7 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 		if e.warning == 0:
 			s.effect.emit("pulse_core",e.pos,Vector2.ZERO,PULSE_RADIUS)
 			if e.pos.distance_to(s.player) < PULSE_RADIUS:
-				s.hurt(PULSE_DAMAGE*s.difficulty(s.elapsed,0.12))
+				s.hurt(PULSE_DAMAGE*s.threat(0.12))
 			fire_pulse_volley(s,e)
 
 static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
@@ -350,7 +350,7 @@ static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 		if s.hostile.size() >= 240: break
 		var angle := i*TAU/PULSE_BULLET_COUNT
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
-			"damage":PULSE_DAMAGE*s.difficulty(s.elapsed,0.12),"radius":5.0,
+			"damage":PULSE_DAMAGE*s.threat(0.12),"radius":5.0,
 			"source":18,"age":0.0})
 	s.event.emit("enemy_shoot")
 
@@ -379,7 +379,7 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 		wave.radius = minf(float(wave.limit),old_radius+WAVE_SPEED*wave_dt)
 		var distance: float = wave.pos.distance_to(s.player)
 		if not bool(wave.hit) and old_radius-8.5-6.0 <= distance and distance <= float(wave.radius)+8.5+6.0:
-			s.hurt(WAVE_DAMAGE*s.difficulty(s.elapsed,0.12))
+			s.hurt(WAVE_DAMAGE*s.threat(0.12))
 			wave.hit = true
 		if float(wave.radius) >= float(wave.limit): s.waves.erase(wave)
 
@@ -406,7 +406,7 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		var direction: Vector2 = e.pos.direction_to(e.aim)
 		var offset: Vector2 = s.player-e.pos
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < 8.5+7.0:
-			s.hurt(LASER_DAMAGE*s.difficulty(s.elapsed,0.12))
+			s.hurt(LASER_DAMAGE*s.threat(0.12))
 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
@@ -431,7 +431,7 @@ static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	s.hostile.append({"pos":e.pos,"velocity":e.pos.direction_to(e.aim)*speed,
-		"damage":SNIPER_DAMAGE*s.difficulty(s.elapsed,0.12),"radius":3.0,"source":22,"age":0.0})
+		"damage":SNIPER_DAMAGE*s.threat(0.12),"radius":3.0,"source":22,"age":0.0})
 	s.event.emit("sniper")
 
 static func step_support(s: RefCounted, dt: float) -> void:
@@ -548,7 +548,7 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 		var line := prism_line(owners[int(edge.owner)],edge)
 		edge.a = line[0]; edge.b = line[1]
 		if Geometry2D.get_closest_point_to_segment(s.player,edge.a,edge.b).distance_to(s.player) <= 11.5+int(edge.tier):
-			s.hurt(7.0*s.difficulty(s.elapsed,0.12)*(1+int(edge.tier)*0.3))
+			s.hurt(7.0*s.threat(0.12)*(1+int(edge.tier)*0.3))
 
 static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2) -> bool:
 	for edge: Dictionary in s.prism_waves:
@@ -654,7 +654,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
 	if Geometry2D.get_closest_point_to_segment(s.player,old,e.pos).distance_to(s.player) < float(e.radius)+8.5:
-		s.hurt(75.0*s.difficulty(s.elapsed,0.12))
+		s.hurt(75.0*s.threat(0.12))
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
 

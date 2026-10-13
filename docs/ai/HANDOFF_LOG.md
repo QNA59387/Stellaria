@@ -534,3 +534,12 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next task/model: P6-08, Claude Opus 5.5, starting with whatever the user confirms of the two proposals.
 - Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-13 KST — PROTO-U4 (difficulty surge) — Claude Opus 5.5 (Claude Code, local)
+
+- User decision: the 1% per second growth must start when the final boss is defeated; before that the per-minute growth balances the run. The source's fixed 300 s start is treated as a source mistake.
+- Changes: `run_state.gd` (`difficulty` third argument, `threat`, `surge_time`), `boss_flow.gd` (sets `surge_time` on the final boss defeat), all combat scripts call `s.threat(growth)`. Snapshots for the source comparisons preset `surge_time = 300.0`.
+- Evidence: PROJECT_STATE item 26. Boss health stays fixed at its entrance value (item 25).
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. No cross-model review; nothing seen on screen.
+- Next: P6-08 starting with the badge reduction (five families, three grades, gold with #n), the five-tab leaderboard and the spotlight tutorial, all by user decision of 2026-10-13.
+- Queue progress: 22 of 31 done (71.0%).

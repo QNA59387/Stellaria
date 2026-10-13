@@ -12,6 +12,10 @@ func fresh(at_time: float = 0) -> RefCounted:
 	s.setup(root.get_node("App").source_catalog,8102027)
 	s.elapsed = at_time; s.spawning = false; s.player = Vector2(1000,600)
 	s.shield = 0; s.shield_lock = 100
+	# The late-growth cases below describe the surge of 1% per second. In the source it starts at
+	# 300 s; here it starts when the final boss falls (user decision 2026-10-13), so these
+	# fixtures place that moment at 300 s.
+	s.surge_time = 300.0
 	return s
 func advance(s: RefCounted, dt: float = 0) -> void:
 	s.tick(dt,Vector2.ZERO,s.player,false)
@@ -102,5 +106,19 @@ func verify() -> void:
 	advance(s)
 	check(s.dying and not s.over and s.hp == 0,"fatal player contact starts the death sequence and leech cannot refill HP")
 	check(s.kills == 1,"contact recoil kill in the fatal tick is still counted (source Game.tick continues)")
+	# User decision 2026-10-13: without a defeated final boss there is no surge, however late it is.
+	check(is_equal_approx(State.difficulty(600,0.18),1+10*0.18) and is_equal_approx(State.difficulty(600,0.18,400),(1+400.0/60*0.18)*3.0) and State.difficulty(300,0.18,400) == State.difficulty(300,0.18),"difficulty grows per minute and surges only from the given moment")
+	s = fresh(400); s.surge_time = -1.0
+	var calm: Dictionary = s.spawn_enemy(Vector2(200,200),0); calm.speed = 0
+	var calm_hp: float = calm.max_hp
+	s.elapsed = 460; advance(s)
+	check(is_equal_approx(calm.max_hp,calm_hp*(1+460.0/60*0.18)/(1+400.0/60*0.18)) and is_equal_approx(s.threat(0.12),1+460.0/60*0.12),"while the final boss lives a late run only has the per-minute growth")
+	var final_boss: Dictionary = State.BossFlow.begin(s,14)
+	check(not final_boss.is_empty() and s.surge_time < 0,"fixture: the final boss is alive, no surge yet")
+	final_boss.hp = 0; s.enemies.erase(final_boss); State.BossFlow.defeated(s,final_boss)
+	check(s.surge_time == s.elapsed and s.final_boss_defeated_at == s.elapsed,"the surge starts at the moment the final boss falls")
+	var at_defeat: float = s.threat(0.18)
+	s.elapsed += 10.0
+	check(is_equal_approx(s.threat(0.18),at_defeat*1.1),"ten seconds later difficulty is 10% higher")
 	print("COMBAT_PARITY checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

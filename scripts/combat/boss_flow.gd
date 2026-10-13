@@ -121,7 +121,7 @@ static func _shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = 
 	var speed := BULLET_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	var shot := {"pos":e.pos if origin == Vector2.INF else origin,
 		"velocity":Vector2.from_angle(angle)*speed,
-		"damage":RANGED_DAMAGE[int(e.kind)]*s.difficulty(s.elapsed,0.12),
+		"damage":RANGED_DAMAGE[int(e.kind)]*s.threat(0.12),
 		"radius":5.0,"source":int(e.kind),"age":0.0}
 	s.hostile.append(shot)
 	s.event.emit("enemy_shoot")
@@ -143,7 +143,7 @@ static func _triple_laser(s: RefCounted, e: Dictionary) -> void:
 		var direction := Vector2.from_angle(angle-[-0.16,0.0,0.16][index])
 		s.boss_hazards.append({"owner":int(e.id),"from":e.pos,"to":e.pos+direction*1600,
 			"delay":0.08+index*0.48,"age":0.0,"hit":false,"width":width,
-			"source":13,"damage":RANGED_DAMAGE[13]*s.difficulty(s.elapsed,0.12)})
+			"source":13,"damage":RANGED_DAMAGE[13]*s.threat(0.12)})
 
 static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float, raw_dt: float) -> void:
 	if int(e.phase) >= 2 and ready:
@@ -247,6 +247,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	elif int(e.kind) == 14 and s.final_boss_defeated_at < 0:
 		s.final_boss_spawned = true
 		s.final_boss_defeated_at = s.elapsed
+		if s.surge_time < 0: s.surge_time = s.elapsed
 		s.rush_next = s.elapsed+30
 		s.encounter_stage = "survival"
 	else: return

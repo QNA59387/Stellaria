@@ -15,7 +15,7 @@ var catalog: Dictionary
 func _initialize() -> void: call_deferred("snapshot")
 
 func quiet(elapsed: float = 100.0, slow: float = 0.0) -> RefCounted:
-	var s := State.new(); s.setup(catalog,77)
+	var s := State.new(); s.setup(catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.spawning = false; s.treasure_next = INF; s.mid_boss_spawned = true; s.final_boss_spawned = true
 	s.elapsed = elapsed; s.player = PLAYER; s.hp = 1e9; s.max_hp = 1e9; s.shield = 0.0; s.invincible = 0.0
 	s.stats.shield = 0.0; s.stats.slow = slow; s.stats.buff_drop = -1.0; s.stats.crit = -0.05

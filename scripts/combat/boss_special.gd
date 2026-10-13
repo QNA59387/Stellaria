@@ -18,7 +18,7 @@ static func clear(s: RefCounted) -> void:
 	s.boss_arena_radius = 730.0
 
 static func ranged(s: RefCounted, e: Dictionary) -> float:
-	return s.BossFlow.RANGED_DAMAGE[int(e.kind)]*s.difficulty(s.elapsed,0.12)
+	return s.BossFlow.RANGED_DAMAGE[int(e.kind)]*s.threat(0.12)
 
 static func core(s: RefCounted, e: Dictionary) -> Dictionary:
 	if shielded(s,e): return {}

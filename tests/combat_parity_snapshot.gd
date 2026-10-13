@@ -3,7 +3,7 @@ const State = preload("res://scripts/core/run_state.gd")
 func _initialize() -> void: call_deferred("snapshot")
 func fresh(time: float) -> RefCounted:
 	var s := State.new()
-	s.setup(root.get_node("App").source_catalog,77)
+	s.setup(root.get_node("App").source_catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.spawning = false; s.elapsed = time; s.player = Vector2(1000,600)
 	s.shield = 0; s.shield_lock = 100; s.invincible = 10
 	return s

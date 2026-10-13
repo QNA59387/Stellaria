@@ -63,6 +63,6 @@ static func shot(s: RefCounted, e: Dictionary, angle: float) -> void:
 	if s.hostile.size() >= 240: return
 	var speed: float = 330.0 * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30
 	s.hostile.append({"pos": e.pos, "velocity": Vector2.from_angle(angle) * speed,
-		"damage": float(DAMAGE[int(e.kind)]) * s.difficulty(s.elapsed, 0.12),
+		"damage": float(DAMAGE[int(e.kind)]) * s.threat(0.12),
 		"radius": 5.0, "source": int(e.kind), "age": 0.0})
 	s.event.emit("enemy_shoot")

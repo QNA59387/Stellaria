@@ -6,7 +6,7 @@ const Music = preload("res://scripts/core/music_director.gd")
 func _initialize() -> void: call_deferred("snapshot")
 
 func quiet(kind: int) -> Array:
-	var s := State.new(); s.setup(root.get_node("App").source_catalog,77)
+	var s := State.new(); s.setup(root.get_node("App").source_catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.elapsed = 320; s.spawning = false; s.treasure_next = INF; s.player = Vector2(900,320)
 	s.hp = 1000000; s.max_hp = s.hp; s.shield = 0; s.invincible = 100
 	var e: Dictionary = Boss.begin(s,kind)
@@ -37,7 +37,7 @@ func snapshot() -> void:
 	for name: String in cases:
 		var keys: Array = []
 		for time: float in times:
-			var s := State.new(); s.setup(catalog,77)
+			var s := State.new(); s.setup(catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 			s.elapsed = time
 			for kind: int in cases[name]: s.enemies.append({"kind":kind,"hp":1.0})
 			keys.append(Music.key_for_state(s))

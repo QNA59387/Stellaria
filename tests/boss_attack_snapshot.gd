@@ -4,7 +4,7 @@ const Boss = preload("res://scripts/combat/boss_flow.gd")
 func _initialize() -> void: call_deferred("snapshot")
 func fresh(kind: int, phase: int = 1) -> Array:
 	var s := State.new()
-	s.setup(root.get_node("App").source_catalog,77)
+	s.setup(root.get_node("App").source_catalog,77); s.surge_time = 300.0 # source SPIKE_TIME
 	s.elapsed = 180 if kind == 13 else 320; s.spawning = false
 	s.player = Vector2(900,320)
 	var e: Dictionary = Boss.begin(s,kind)

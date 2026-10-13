@@ -1,0 +1,143 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: existing enemy receives late growth kind 0
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 1
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 2
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 3
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 4
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 5
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 6
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 7
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 8
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 9
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 10
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 11
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 12
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 15
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 16
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 17
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 18
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 19
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 20
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 21
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 22
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 23
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 24
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 25
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: existing enemy receives late growth kind 26
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:32)
+ERROR: amplifier and time growth compose once
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:41)
+ERROR: amplifier healing and damaged HP scale together
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:42)
+ERROR: time growth precedes raw burn damage
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/combat_parity_test.gd:9)
+       [1] verify (res://tests/combat_parity_test.gd:57)
+COMBAT_PARITY checks=201 failures=28
