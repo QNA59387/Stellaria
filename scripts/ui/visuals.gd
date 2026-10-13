@@ -1,63 +1,25 @@
 extends RefCounted
-## Shared drawing helpers of the space theme. Prototype stage (user brief 2026-10-13): a painted
-## low-contrast backdrop in two variants and facetted grey ordinary meteors in three size
-## classes; special meteors keep the earlier flat style until the prototype is approved. Everything is drawn in
+## Shared drawing helpers of the space theme (final reference, user brief 2026-10-14): dark navy
+## backdrop with nebula masses and a star in the upper right, and meteors that keep the game's
+## own colours and outlines but are lit as facetted rocks from that star. Everything is drawn in
 ## code on top of a few CC0 sprites (assets/theme/CREDITS.md); a missing sprite only removes
 ## its glow, never the object.
 
 const THEME := "res://assets/theme/"
 const LIGHT_DIRECTION := Vector2(-0.62, -0.78)   # Light comes from the upper left.
-## Prototype backdrop: "a" dark navy with a cyan nebula, "b" dark indigo with a violet nebula.
-static var background_variant := "a"
-const STAR_COUNT := 64
-# Ordinary meteors: neutral grey; the shadow side takes the navy of the background.
-const METEOR_LIGHT := Color(0.69, 0.71, 0.76)
-const METEOR_SHADOW := Color(0.11, 0.13, 0.26)
-const METEOR_OUTLINE := Color(0.07, 0.06, 0.17)
-const METEOR_RIM := Color(0.62, 0.90, 1.0)
-## Unit shapes (radius 1, y down). `planes` are the flat facets, `top` the index of the plane that
-## faces the viewer, `craters` are [centre, size, plane index, turn]. Three different silhouettes
-## and facet layouts, not one shape at three scales.
-const METEOR_SHAPES := {
-	"small": {  # a chipped wedge: three planes meeting off-centre
-		"outline": [Vector2(-0.55, -0.85), Vector2(0.45, -0.95), Vector2(1.0, -0.15), Vector2(0.6, 0.8), Vector2(-0.35, 0.95), Vector2(-1.0, 0.1)],
-		"planes": [
-			[Vector2(-0.55, -0.85), Vector2(0.45, -0.95), Vector2(1.0, -0.15), Vector2(-0.1, -0.15)],
-			[Vector2(-0.1, -0.15), Vector2(1.0, -0.15), Vector2(0.6, 0.8), Vector2(-0.35, 0.95)],
-			[Vector2(-0.55, -0.85), Vector2(-0.1, -0.15), Vector2(-0.35, 0.95), Vector2(-1.0, 0.1)]],
-		"top": -1,
-		"craters": [[Vector2(0.2, -0.52), 0.19, 0, 0.3]]},
-	"medium": {  # a rounded block: a five-sided top plane with five side planes
-		"outline": [Vector2(-0.3, -1.0), Vector2(0.5, -0.85), Vector2(1.0, -0.25), Vector2(0.9, 0.45), Vector2(0.3, 1.0), Vector2(-0.5, 0.9), Vector2(-1.0, 0.3), Vector2(-0.85, -0.5)],
-		"planes": [
-			[Vector2(-0.45, -0.5), Vector2(0.3, -0.45), Vector2(0.5, 0.15), Vector2(-0.05, 0.5), Vector2(-0.6, 0.1)],
-			[Vector2(-0.85, -0.5), Vector2(-0.3, -1.0), Vector2(0.5, -0.85), Vector2(0.3, -0.45), Vector2(-0.45, -0.5)],
-			[Vector2(0.5, -0.85), Vector2(1.0, -0.25), Vector2(0.9, 0.45), Vector2(0.5, 0.15), Vector2(0.3, -0.45)],
-			[Vector2(0.5, 0.15), Vector2(0.9, 0.45), Vector2(0.3, 1.0), Vector2(-0.05, 0.5)],
-			[Vector2(-0.05, 0.5), Vector2(0.3, 1.0), Vector2(-0.5, 0.9), Vector2(-1.0, 0.3), Vector2(-0.6, 0.1)],
-			[Vector2(-0.6, 0.1), Vector2(-1.0, 0.3), Vector2(-0.85, -0.5), Vector2(-0.45, -0.5)]],
-		"top": 0,
-		"craters": [[Vector2(-0.05, -0.08), 0.24, 0, 0.2], [Vector2(-0.38, 0.62), 0.13, 4, 1.1]]},
-	"large": {  # a long boulder with a notch: a six-sided top plane with six side planes
-		"outline": [Vector2(-0.55, -0.9), Vector2(0.1, -1.0), Vector2(0.7, -0.75), Vector2(1.0, -0.1), Vector2(0.8, 0.55), Vector2(0.35, 0.95), Vector2(-0.25, 0.8), Vector2(-0.7, 0.95), Vector2(-1.0, 0.35), Vector2(-0.9, -0.4)],
-		"planes": [
-			[Vector2(-0.5, -0.45), Vector2(0.1, -0.6), Vector2(0.6, -0.3), Vector2(0.55, 0.3), Vector2(0.0, 0.5), Vector2(-0.6, 0.25)],
-			[Vector2(-0.9, -0.4), Vector2(-0.55, -0.9), Vector2(0.1, -1.0), Vector2(0.1, -0.6), Vector2(-0.5, -0.45)],
-			[Vector2(0.1, -1.0), Vector2(0.7, -0.75), Vector2(1.0, -0.1), Vector2(0.6, -0.3), Vector2(0.1, -0.6)],
-			[Vector2(0.6, -0.3), Vector2(1.0, -0.1), Vector2(0.8, 0.55), Vector2(0.55, 0.3)],
-			[Vector2(0.55, 0.3), Vector2(0.8, 0.55), Vector2(0.35, 0.95), Vector2(-0.25, 0.8), Vector2(0.0, 0.5)],
-			[Vector2(0.0, 0.5), Vector2(-0.25, 0.8), Vector2(-0.7, 0.95), Vector2(-1.0, 0.35), Vector2(-0.6, 0.25)],
-			[Vector2(-0.6, 0.25), Vector2(-1.0, 0.35), Vector2(-0.9, -0.4), Vector2(-0.5, -0.45)]],
-		"top": 0,
-		"craters": [[Vector2(-0.15, -0.12), 0.21, 0, 0.0], [Vector2(0.32, 0.12), 0.12, 0, 0.9], [Vector2(-0.55, 0.6), 0.14, 5, 0.5], [Vector2(0.45, -0.66), 0.10, 2, 0.2]]},
-}
-## Meteors faster than this (px/s) trail a flat comet tail.
-const TAIL_SPEED := 150.0
-## Crater colour of the plain grey meteor, from the user's reference icon.
-const ROCK_PINK := Color("f06e8c")
+## The star sits outside the upper right corner; every meteor is lit from there.
+const STAR_POSITION := Vector2(1350, -95)
+const STAR_COUNT := 110
+const SPARKLE_COUNT := 7
+## Share of backdrop brightness taken away when the field is crowded.
+const CROWD_DIM := 0.18
+const WARM := Color(1.0, 0.80, 0.64)
+const NAVY := Color(0.06, 0.05, 0.20)
+const COOL_SHADOW := Color(0.14, 0.13, 0.45)
 const BUFF_COLORS := {"luck": Color("97ff8b"), "explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"),
 	"rapid": Color("48e6e7"), "triple": Color("ffbd47"), "pierce": Color("b9c8ff"), "overcharge": Color("ff5f86"), "absorb": Color("7df5ff")}
-
+const OVAL_STEPS := 10
+static var _layouts := {}
 static var _textures := {}
 static var _fonts := {}
 
@@ -103,101 +65,183 @@ static func noise(a: int, b: int) -> float:
 	var value := sin(float(a) * 12.9898 + float(b) * 78.233) * 43758.5453
 	return value - floorf(value)
 
-static func background(canvas: CanvasItem, time: float) -> void:
-	# A painted, low-contrast backdrop: dark base, a few broad flat nebula shapes with the middle
-	# of the play field and the HUD strip left dark, then sparse tiny stars that are mostly dim.
-	canvas.draw_rect(Rect2(0, 0, 1280, 720), Color("05091a") if background_variant == "a" else Color("09071a"))
-	var space := texture("bg_proto_" + background_variant)
-	if space != null: canvas.draw_texture_rect(space, Rect2(0, 0, 1280, 720), false)
+## Backdrop (final reference, user brief 2026-10-14): a baked 1280x720 picture of dark navy
+## space with a few broad nebula masses and the star in the upper right corner, sparse dim
+## stars and a handful of small sparkles. `dim` (0..1) lowers it when the field is crowded;
+## the area behind `focus` (the player) is darkened so shots stay readable.
+static func background(canvas: CanvasItem, time: float, dim: float = 0.0, focus: Vector2 = Vector2.INF) -> void:
+	canvas.draw_rect(Rect2(0, 0, 1280, 720), Color("05061a"))
+	var space := texture("bg_nebula")
+	var level := 1.0 - CROWD_DIM * clampf(dim, 0.0, 1.0)
+	if space != null: canvas.draw_texture_rect(space, Rect2(0, 0, 1280, 720), false, Color(level, level, level))
 	for i in STAR_COUNT:
-		# Very slow drift; the stars wrap around, the nebula does not move.
-		var at := Vector2(fposmod(noise(i, 3) * 1280.0 - time * (0.8 + noise(i, 5) * 1.4), 1280.0), 96.0 + noise(i, 7) * 600.0)
-		var bright := noise(i, 11) > 0.82
-		var alpha := 0.45 + 0.25 * noise(i, 13) if bright else 0.12 + 0.20 * noise(i, 13)
-		var star := Color(0.80, 0.88, 1.0, alpha)
+		var at := Vector2(fposmod(noise(i, 3) * 1280.0 - time * (0.6 + noise(i, 5) * 1.0), 1280.0), noise(i, 7) * 720.0)
+		var bright := noise(i, 11) > 0.86
+		var alpha := 0.50 + 0.25 * noise(i, 13) if bright else 0.14 + 0.22 * noise(i, 13)
+		var star := Color(0.80, 0.86, 1.0, alpha * level)
 		if bright: canvas.draw_rect(Rect2(at, Vector2(2, 2)), star)
 		else: canvas.draw_rect(Rect2(at, Vector2(1, 1)), star)
+	for i in SPARKLE_COUNT:
+		var at := Vector2(60.0 + noise(i, 31) * 1160.0, 110.0 + noise(i, 37) * 560.0)
+		flare(canvas, at, 7.0 + 3.0 * noise(i, 41), Color(1.0, 0.45, 0.85, 0.75 * level) if i % 2 == 0 else Color(0.55, 0.75, 1.0, 0.75 * level))
+	if focus != Vector2.INF: glow(canvas, focus, 210.0, Color(0.015, 0.015, 0.06, 0.55))
 
-## An ordinary meteor of one size class ("small", "medium", "large"). Each class has its own
-## silhouette and facet layout (METEOR_SHAPES); the facets are lit from the upper left as the
-## meteor turns, the shadow side sinks into the navy of the background, and the lit edge has a
-## thin cool rim. Neutral grey, flat tones, dark navy-purple outline, craters cut into the planes.
-static func meteor(canvas: CanvasItem, center: Vector2, radius: float, size_class: String, rotation: float, seed_value: int) -> void:
-	var shape: Dictionary = METEOR_SHAPES[size_class]
-	var flip := -1.0 if seed_value % 2 == 1 else 1.0
-	var place := func(local: Vector2) -> Vector2: return center + (Vector2(local.x * flip, local.y) * radius).rotated(rotation)
-	var planes: Array = shape.planes
-	var tones: Array[float] = []
-	for index in planes.size():
-		var polygon := PackedVector2Array()
-		var middle := Vector2.ZERO
-		for local: Vector2 in planes[index]:
-			polygon.append(place.call(local))
-			middle += local
-		middle /= float(planes[index].size())
-		# The top plane faces the viewer; side planes take the light by the way they face.
-		var facing := (Vector2(middle.x * flip, middle.y).rotated(rotation)).normalized().dot(LIGHT_DIRECTION)
-		var tone := 0.66 if index == int(shape.top) else clampf(0.42 + 0.46 * facing, 0.0, 1.0)
-		tone = roundf(tone * 5.0) / 5.0
-		tones.append(tone)
-		canvas.draw_colored_polygon(polygon, METEOR_SHADOW.lerp(METEOR_LIGHT, tone))
-		var edge := PackedVector2Array(polygon)
-		edge.append(polygon[0])
-		canvas.draw_polyline(edge, Color(METEOR_OUTLINE, 0.28), 1.0, true)
-	for crater: Array in shape.craters:
-		var at: Vector2 = place.call(crater[0])
-		var size := float(crater[1]) * radius
-		var tone: float = tones[int(crater[2])]
-		var turn := rotation * flip + float(crater[3])
-		# The pit, then its lit inner wall on the side away from the light.
-		canvas.draw_colored_polygon(ellipse(at, Vector2(size, size * 0.78), turn), METEOR_SHADOW.lerp(METEOR_LIGHT, maxf(0.0, tone - 0.34)))
-		canvas.draw_colored_polygon(ellipse(at - LIGHT_DIRECTION * size * 0.30, Vector2(size * 0.70, size * 0.50), turn), METEOR_SHADOW.lerp(METEOR_LIGHT, minf(1.0, tone + 0.14)))
-		canvas.draw_colored_polygon(ellipse(at + LIGHT_DIRECTION * size * 0.10, Vector2(size * 0.62, size * 0.46), turn), METEOR_SHADOW.lerp(METEOR_LIGHT, maxf(0.0, tone - 0.22)))
-	var outline := PackedVector2Array()
-	for local: Vector2 in shape.outline: outline.append(place.call(local))
-	var closed := PackedVector2Array(outline)
-	closed.append(outline[0])
-	canvas.draw_polyline(closed, METEOR_OUTLINE, 2.0 if radius >= 14.0 else 1.5, true)
-	# Cool rim on the edges that face the light, just inside the outline.
-	for i in outline.size():
-		var from := outline[i]
-		var to := outline[(i + 1) % outline.size()]
-		var facing := ((from + to) * 0.5 - center).normalized().dot(LIGHT_DIRECTION)
-		if facing > 0.45:
-			var inset := ((from + to) * 0.5 - center).normalized() * -1.8
-			canvas.draw_line(from + inset, to + inset, Color(METEOR_RIM, 0.30 + 0.45 * (facing - 0.45) / 0.55), 1.2, true)
+## Tones of one meteor colour, dark to light: deep shadow, cool shadow, dark base, base, lit
+## face, highlight. The lit end takes a little of the star's warm light; the colour itself stays.
+static func ramp(base: Color) -> Array[Color]:
+	return [base.darkened(0.58).lerp(NAVY, 0.30), base.darkened(0.38).lerp(COOL_SHADOW, 0.22), base.darkened(0.16), base,
+		base.lightened(0.30).lerp(WARM, 0.18), base.lightened(0.52).lerp(WARM, 0.30)]
+
+## Fixed look of one meteor, made once from its id and reused every frame: how far the top
+## face reaches toward each side, and where its craters are (unit coordinates).
+static func layout(id: int, vertex_count: int) -> Dictionary:
+	var key := id * 32 + vertex_count
+	if _layouts.has(key): return _layouts[key]
+	if _layouts.size() > 600: _layouts.clear()
+	var inner: Array[float] = []
+	for j in (vertex_count + 1) / 2: inner.append(0.46 + 0.15 * noise(id, 100 + j))
+	var craters: Array = []
+	var wanted := 2 + int(noise(id, 1) * 2.99)
+	for attempt in 14:
+		if craters.size() >= wanted: break
+		var spot := Vector2.from_angle(noise(id, 200 + attempt) * TAU) * (0.10 + 0.34 * noise(id, 230 + attempt))
+		var size := 0.13 + 0.09 * noise(id, 260 + attempt)
+		var free := true
+		for other: Array in craters:
+			if spot.distance_to(other[0]) < (size + float(other[1])) * 1.2: free = false
+		if free: craters.append([spot, size, noise(id, 290 + attempt) * PI])
+	var result := {"inner": inner, "craters": craters}
+	_layouts[key] = result
+	return result
+
+## A meteor lit by the star in the upper right. `points` is the outline in world space (the
+## game's own shape for this meteor, not closed). Side faces take their tone from the way they
+## face the star, the top is a fan of facets, craters are cut in with a lit far lip, the star
+## side gets a thin warm rim and the far side a dark edge. `boost` (0..1) is a fresh hit.
+## Bright spots for the additive glow pass are appended to `glows` as [position, radius, colour].
+## All faces of one meteor go to the renderer as a single triangle list, and its edges as three
+## line batches, so a crowded field stays cheap.
+static func lit_rock(canvas: CanvasItem, center: Vector2, radius: float, points: PackedVector2Array, base: Color, id: int, rotation: float, glows: Array, boost: float = 0.0, with_top: bool = true) -> void:
+	var count := points.size()
+	if count < 3: return
+	var to_star := STAR_POSITION - center
+	var light := to_star.normalized()
+	# Meteors nearer to the star catch a little more of its light.
+	var near := clampf(1.0 - to_star.length() / 1700.0, 0.0, 1.0) * 0.10
+	var tones := ramp(base)
+	var mesh := PackedVector2Array()
+	var paint := PackedColorArray()
+	var shade := Color(NAVY, 0.40)
+	var shifted := center - light * radius * 0.07
+	for i in count: _triangle(mesh, paint, shifted, points[i] - light * radius * 0.07, points[(i + 1) % count] - light * radius * 0.07, shade)
+	if with_top and radius >= 6.0:
+		var info := layout(id, count)
+		var half: int = (count + 1) / 2
+		var inner := PackedVector2Array()
+		for j in half:
+			var middle := (points[2 * j] + points[(2 * j + 1) % count]) * 0.5
+			inner.append(center + (middle - center) * float(info.inner[j]) + light * radius * 0.05)
+		for j in half:
+			var start := 2 * j
+			var corner := inner[j]
+			var next := inner[(j + 1) % half]
+			var last := points[(start + 2) % count] if start + 1 < count else points[0]
+			var middle := (points[start] + last + corner + next) * 0.25
+			var tone := tones[clampi(int(roundf((0.44 + 0.46 * (middle - center).normalized().dot(light) + near) * 4.0)), 0, 4)]
+			if start + 1 < count:
+				_triangle(mesh, paint, corner, points[start], points[start + 1], tone)
+				_triangle(mesh, paint, corner, points[start + 1], last, tone)
+			else: _triangle(mesh, paint, corner, points[start], last, tone)
+			_triangle(mesh, paint, corner, last, next, tone)
+		var top := center + light * radius * 0.07
+		for j in half:
+			var from := inner[j]
+			var to := inner[(j + 1) % half]
+			var facing := ((from + to) * 0.5 - top).normalized().dot(light)
+			_triangle(mesh, paint, top, from, to, tones[clampi(int(roundf((0.62 + 0.20 * facing + near) * 4.0)), 2, 4)])
+		for crater: Array in info.craters:
+			var at := center + (crater[0] as Vector2).rotated(rotation) * radius
+			var size := float(crater[1]) * radius
+			var turn := rotation + float(crater[2])
+			# Lit far lip, pit, then the shadow under the lip that faces away from the star.
+			_oval(mesh, paint, at - light * size * 0.16, Vector2(size, size * 0.8), turn, tones[5])
+			_oval(mesh, paint, at, Vector2(size * 0.9, size * 0.72), turn, tones[2])
+			_oval(mesh, paint, at + light * size * 0.26, Vector2(size * 0.60, size * 0.46), turn, tones[1])
+	else:
+		# Shaped meteors (darts, wedges): each edge is one face seen from the middle.
+		for i in count:
+			var from := points[i]
+			var to := points[(i + 1) % count]
+			var facing := ((from + to) * 0.5 - center).normalized().dot(light)
+			_triangle(mesh, paint, center, from, to, tones[clampi(int(roundf((0.50 + 0.42 * facing + near) * 4.0)), 0, 4)])
+	var order := PackedInt32Array()
+	order.resize(mesh.size())
+	for i in mesh.size(): order[i] = i
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, mesh, paint)
+	var edge := PackedVector2Array()
+	var far := PackedVector2Array()
+	var rim := PackedVector2Array()
+	var rim_paint := PackedColorArray()
+	for i in count:
+		var from := points[i]
+		var to := points[(i + 1) % count]
+		var normal := ((from + to) * 0.5 - center).normalized()
+		var facing := normal.dot(light)
+		if facing < -0.2:
+			far.append(from); far.append(to)
+		else:
+			edge.append(from); edge.append(to)
+		if facing > 0.3:
+			var strength := (facing - 0.3) / 0.7
+			rim.append(from - normal * 1.6); rim.append(to - normal * 1.6)
+			rim_paint.append(Color(WARM, minf(1.0, 0.30 + 0.60 * strength + boost * 0.5)))
+			if strength > 0.6 or boost > 0.0: glows.append([(from + to) * 0.5, maxf(8.0, radius * 0.45), Color(WARM, 0.10 * strength + 0.35 * boost)])
+	if edge.size() > 0: canvas.draw_multiline(edge, Color(tones[0], 0.85), 1.3, true)
+	if far.size() > 0: canvas.draw_multiline(far, NAVY, 2.6, true)
+	if rim.size() > 0: canvas.draw_multiline_colors(rim, rim_paint, 1.6, true)
+
+static func _triangle(mesh: PackedVector2Array, paint: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, color: Color) -> void:
+	mesh.append(a); mesh.append(b); mesh.append(c)
+	paint.append(color); paint.append(color); paint.append(color)
+
+static func _oval(mesh: PackedVector2Array, paint: PackedColorArray, center: Vector2, radius: Vector2, turn: float, color: Color) -> void:
+	var previous := center + (Vector2.RIGHT * radius).rotated(turn)
+	for i in range(1, OVAL_STEPS + 1):
+		var point := center + (Vector2.from_angle(i * TAU / OVAL_STEPS) * radius).rotated(turn)
+		_triangle(mesh, paint, center, previous, point, color)
+		previous = point
+
+## The fast special meteors (comet, rush): a pale pink-white body with a magenta rim and a long
+## sharp pink and violet tail. Ordinary meteors never get a tail.
+static func comet(canvas: CanvasItem, center: Vector2, radius: float, points: PackedVector2Array, id: int, rotation: float, velocity: Vector2, glows: Array, boost: float = 0.0) -> void:
+	if velocity.length() > 40.0:
+		var back := -velocity.normalized()
+		var side := back.orthogonal()
+		for layer: Array in [[5.6, 0.95, Color(0.55, 0.22, 0.95, 0.42)], [4.2, 0.72, Color(1.0, 0.25, 0.78, 0.55)], [2.6, 0.42, Color(1.0, 0.82, 0.95, 0.85)]]:
+			canvas.draw_colored_polygon(PackedVector2Array([center + side * radius * float(layer[1]), center - side * radius * float(layer[1]), center + back * radius * float(layer[0])]), layer[2])
+		for offset: float in [-0.75, 0.6]:
+			canvas.draw_line(center + side * radius * offset, center + side * radius * offset * 0.4 + back * radius * 4.8, Color(1.0, 0.45, 0.9, 0.6), 2.0, true)
+		glows.append([center + back * radius * 1.4, radius * 2.4, Color(1.0, 0.3, 0.8, 0.30)])
+	lit_rock(canvas, center, radius, points, Color(1.0, 0.88, 0.94), id, rotation, glows, boost)
+	var closed := PackedVector2Array(points)
+	closed.append(points[0])
+	canvas.draw_polyline(closed, Color(1.0, 0.30, 0.78, 0.95), 2.2, true)
+	glows.append([center, radius * 2.0, Color(1.0, 0.35, 0.8, 0.38)])
+
+## Short flash where a shot lands: a pink-white spark, a few shards flying off, for `part`
+## from 1 (just hit) to 0.
+static func impact(canvas: CanvasItem, at: Vector2, away: Vector2, part: float, seed_value: int, glows: Array) -> void:
+	canvas.draw_circle(at, 2.5 + 5.0 * part, Color(1.0, 0.92, 0.97, 0.95 * part))
+	glows.append([at, 30.0, Color(1.0, 0.55, 0.85, 0.85 * part)])
+	for i in 4:
+		var direction := away.rotated((noise(seed_value, i) - 0.5) * 2.2)
+		var from := at + direction * (6.0 + 22.0 * (1.0 - part))
+		canvas.draw_line(from, from + direction * (5.0 + 5.0 * noise(seed_value, 10 + i)), Color(1.0, 0.7, 0.9, part), 2.0, true)
 
 static func ellipse(center: Vector2, radius: Vector2, turn: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	for i in 14: points.append(center + (Vector2.from_angle(i * TAU / 14.0) * radius).rotated(turn))
+	for i in 12: points.append(center + (Vector2.from_angle(i * TAU / 12.0) * radius).rotated(turn))
 	return points
-
-## A meteor in the flat style of the user's reference icon: a pale faceted body, a flat band of
-## shade away from the light, a few oval craters in the meteor's colour, and a flat comet tail
-## while it moves fast. `points` is the outline (not closed).
-static func rock(canvas: CanvasItem, center: Vector2, radius: float, points: PackedVector2Array, color: Color, seed_value: int, rotation: float, velocity: Vector2 = Vector2.ZERO) -> void:
-	if points.size() < 3: return
-	var body := Color.WHITE.lerp(color, 0.10)
-	var shade := Color.WHITE.lerp(color, 0.45).lerp(Color(0.27, 0.20, 0.43), 0.25)
-	if velocity.length() > TAIL_SPEED:
-		var back := -velocity.normalized()
-		var side := back.orthogonal()
-		canvas.draw_colored_polygon(PackedVector2Array([center + side * radius * 0.95, center - side * radius * 0.95, center + back * radius * 3.6 - side * radius * 0.2]), Color(color.lerp(Color.WHITE, 0.25), 0.6))
-		canvas.draw_colored_polygon(PackedVector2Array([center + side * radius * 0.55, center - side * radius * 0.9, center + back * radius * 2.5 - side * radius * 0.75]), Color(color.lerp(Color.WHITE, 0.5), 0.6))
-	canvas.draw_colored_polygon(points, shade)
-	var lit := PackedVector2Array()
-	for point: Vector2 in points: lit.append(center + (point - center) * 0.86 + LIGHT_DIRECTION * radius * 0.11)
-	canvas.draw_colored_polygon(lit, body)
-	if radius < 7.0: return
-	var craters := 3 if radius < 18.0 else 4
-	for i in craters:
-		var angle := rotation + 0.6 + i * TAU / maxf(1.0, craters - 1.0) + (noise(seed_value, 20 + i) - 0.5) * 0.5
-		var distance := radius * (0.44 + 0.10 * noise(seed_value, 40 + i)) if i > 0 else 0.0
-		var size := radius * (0.15 + 0.08 * noise(seed_value, 60 + i)) if i > 0 else radius * 0.25
-		var at := center + Vector2.from_angle(angle) * distance + LIGHT_DIRECTION * radius * 0.07
-		var turn := noise(seed_value, 70 + i) * PI
-		canvas.draw_colored_polygon(ellipse(at, Vector2(size, size * 0.76), turn), color.lerp(Color.WHITE, 0.30))
-		canvas.draw_colored_polygon(ellipse(at - LIGHT_DIRECTION * size * 0.22, Vector2(size * 0.74, size * 0.52), turn), color)
 
 ## Experience crystal: a small faceted diamond with a glow.
 static func crystal(canvas: CanvasItem, at: Vector2, size: float, color: Color, time: float) -> void:

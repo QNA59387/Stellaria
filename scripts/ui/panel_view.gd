@@ -61,7 +61,7 @@ func fill(column: VBoxContainer, index: int) -> void:
 		tab_buttons.append(button)
 	if tab == Info.PAUSE:
 		var hint := Label.new()
-		hint.text = "←/→ 또는 TAB: 탭 전환  ·  ESC: 닫기" + ("  ·  Q: 출격 포기" if in_run else "")
+		hint.text = "좌우 방향키 또는 TAB: 탭 전환  ·  ESC: 닫기" + ("  ·  Q: 출격 포기" if in_run else "")
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hint.add_theme_font_size_override("font_size", 18)
 		column.add_child(hint)

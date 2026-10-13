@@ -1,8 +1,8 @@
 extends SceneTree
 ## Captures the visual prototype of the user brief of 2026-10-13: the real run screen with the
-## player, shots, experience crystals, the HUD and only small, medium and large ordinary
-## meteors, once on each backdrop variant. Needs a rendering window (not headless); run it
-## only with the user's permission. Writes validation/<prefix>-a.png and -b.png and quits.
+## player, shots, experience crystals, the HUD and ordinary meteors of the three sizes, then
+## a crowded field with every kind for readability and frame time. Needs a rendering window (not headless); run it
+## only with the user's permission. Writes validation/<prefix>.png and <prefix>-crowd.png and quits.
 ## Usage: godot --path . --audio-driver Dummy -s tests/theme_prototype_capture.gd -- <prefix>
 const Visuals = preload("res://scripts/ui/visuals.gd")
 
@@ -35,11 +35,41 @@ func capture() -> void:
 		s.bullets.append({"pos": s.player + direction * (60.0 + 38.0 * i), "velocity": direction * 300.0, "damage": 1.0, "radius": 4.0, "age": 0.1, "pierce": 0, "hit": {}})
 	s.hostile.clear()
 	run._update_hud()
-	for variant: String in ["a", "b"]:
-		Visuals.background_variant = variant
-		for i in 6: await process_frame
-		await RenderingServer.frame_post_draw
-		var path := "res://validation/%s-%s.png" % [prefix, variant]
-		root.get_texture().get_image().save_png(path)
-		print("CAPTURED ", path)
+	# A shot that has just landed on the meteor to the right of the ship, and a comet coming in.
+	var comet: Dictionary = s.spawn_enemy(Vector2(1120, 300), 20)
+	comet.speed = 0.0; comet.velocity = Vector2(-260, 150)
+	for i in 6: await process_frame
+	# A hidden window has no focus, which pauses the run (source behaviour): undo that here.
+	if run.modal_kind != "": run._resume()
+	var calm_start := Time.get_ticks_usec()
+	for i in 120: await process_frame
+	var calm_frame := (Time.get_ticks_usec() - calm_start) / 120000.0
+	# The flash lasts a tenth of a second: trigger it right before the picture.
+	run.get_node("World")._add_impact(s.enemies[5].pos)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var path := "res://validation/%s.png" % prefix
+	root.get_texture().get_image().save_png(path)
+	print("CAPTURED ", path)
+	# Crowded late field for readability and frame time: every kind, many hostile shots.
+	for kind in 27:
+		if kind in [13, 14]: continue
+		for copy in 2:
+			var crowd: Dictionary = s.spawn_enemy(Vector2(90 + (kind * 97 + copy * 431) % 1100, 130 + (kind * 61 + copy * 257) % 520), kind)
+			crowd.speed = 0.0
+	for i in 20: await process_frame
+	if run.modal_kind != "": run._resume()
+	var rocks_start := Time.get_ticks_usec()
+	for i in 120: await process_frame
+	var rocks_frame := (Time.get_ticks_usec() - rocks_start) / 120000.0
+	for i in 220:
+		s.hostile.append({"pos": Vector2(40 + (i * 53) % 1200, 110 + (i * 37) % 560), "velocity": Vector2(40, 30), "age": 0.0, "radius": 5.0, "damage": 0.0, "source": 6})
+	for i in 30: await process_frame
+	if run.modal_kind != "": run._resume()
+	var started := Time.get_ticks_usec()
+	for i in 120: await process_frame
+	var per_frame := (Time.get_ticks_usec() - started) / 120000.0
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://validation/%s-crowd.png" % prefix)
+	print("CROWD enemies=%d hostile=%d frame_ms=%.2f meteors_only_frame_ms=%.2f calm_frame_ms=%.2f (12 meteors)" % [s.enemies.size(), s.hostile.size(), per_frame, rocks_frame, calm_frame])
 	quit()

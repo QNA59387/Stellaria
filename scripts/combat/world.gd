@@ -8,8 +8,16 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const Visuals = preload("res://scripts/ui/visuals.gd")
-# Meteor kinds 1 (소형), 0 (일반), 2 (대형) and their prototype shape class.
-const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
+# Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 급속 돌진체.
+const COMET_KINDS := [20, 26]
+## Length of the flash where a shot lands, in seconds.
+const IMPACT_TIME := 0.10
+# Bright spots of this frame for the additive pass: [position, radius, colour].
+var glows: Array = []
+var glow_layer: Node2D
+# Recent hits: the flash itself and, per meteor id, the time its rim stays brighter.
+var impacts: Array[Dictionary] = []
+var hit_glow: Dictionary = {}
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
 const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
 
@@ -21,7 +29,18 @@ func bind(run_state: RefCounted) -> void:
 	# until then the divine chest is drawn with the special rarity tint.
 	var special_path := "res://assets/ui/chests/chest_special.png"
 	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
+	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
+	glow_layer = Node2D.new()
+	glow_layer.name = "Glow"
+	var additive := CanvasItemMaterial.new()
+	additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	glow_layer.material = additive
+	glow_layer.draw.connect(_draw_glow)
+	add_child(glow_layer)
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
+		if kind == "hit_enemy":
+			_add_impact(at)
+			return
 		for flash: Dictionary in flashes:
 			if flash.kind == kind and flash.life > 0.30 and flash.pos.distance_squared_to(at) < 144: return
 		flashes.append({"kind": kind, "pos": at, "life": 0.45})
@@ -41,7 +60,26 @@ func _process(dt: float) -> void:
 		for flash: Dictionary in skill_flashes.duplicate():
 			flash.life -= dt
 			if flash.life <= 0: skill_flashes.erase(flash)
+		for hit: Dictionary in impacts.duplicate():
+			hit.life -= dt
+			if hit.life <= 0: impacts.erase(hit)
+		for id: int in hit_glow.keys():
+			hit_glow[id] -= dt
+			if hit_glow[id] <= 0: hit_glow.erase(id)
 	queue_redraw()
+	if glow_layer != null: glow_layer.queue_redraw()
+
+## A shot landed on the meteor at `at`: flash on the side that faces the player.
+func _add_impact(at: Vector2) -> void:
+	for enemy: Dictionary in state.enemies:
+		if enemy.pos != at: continue
+		var toward: Vector2 = Vector2(enemy.pos).direction_to(state.player)
+		if impacts.size() < 24: impacts.append({"pos": Vector2(enemy.pos) + toward * float(enemy.radius) * 0.85, "away": toward, "life": IMPACT_TIME, "seed": int(enemy.id) + impacts.size()})
+		hit_glow[int(enemy.id)] = IMPACT_TIME
+		return
+
+func _draw_glow() -> void:
+	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
 
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
 	var phase := int(e.phase)
@@ -104,8 +142,12 @@ func _draw_boss_special() -> void:
 		draw_string(UI_FONT,core.pos+Vector2(-65,-53),"흡수 코어 %.1f초" % core.life,HORIZONTAL_ALIGNMENT_CENTER,130,18,color)
 
 func _draw() -> void:
-	Visuals.background(self, Time.get_ticks_msec() / 1000.0 if state == null else state.elapsed)
-	if state == null: return
+	glows.clear()
+	if state == null:
+		Visuals.background(self, Time.get_ticks_msec() / 1000.0)
+		return
+	# A crowded field lowers the backdrop a little; the area behind the ship is kept dark.
+	Visuals.background(self, state.elapsed, (state.enemies.size() + state.hostile.size() * 0.25) / 45.0, state.player)
 	_draw_boss_special()
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
@@ -134,6 +176,7 @@ func _draw() -> void:
 		Visuals.potion(self,pickup.pos,BUFF_COLORS[pickup.kind],state.elapsed)
 	for gem: Dictionary in state.gems:
 		Visuals.crystal(self, gem.pos, 6.0 if int(gem.value) < 40 else 8.0, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
+		glows.append([gem.pos, 16.0, Color(0.3, 0.8, 1.0, 0.30)])
 	for merge: Dictionary in state.gem_merges:
 		for orb: Dictionary in merge.orbs:
 			draw_circle(orb.pos,3,Color("70f5c2"))
@@ -176,11 +219,14 @@ func _draw() -> void:
 				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
 			elif kind in Special.DASH_KINDS and enemy.dash > 0:
 				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
-		if ORDINARY_CLASS.has(kind) and not enemy.get("hatchling",false):
-			# Prototype (user brief 2026-10-13): the three ordinary sizes have their own facetted shapes.
-			Visuals.meteor(self, enemy.pos, float(enemy.radius), ORDINARY_CLASS[kind], float(enemy.get("rotation",0.0)), int(enemy.id))
-		else:
-			Visuals.rock(self, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity)
+		# The game's own colour and outline of this kind, lit from the star in the upper right.
+		var hit_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
+		if hit_part > 0:
+			# A hit meteor trembles for the length of the flash; its hitbox does not move.
+			var shake := Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 3.0 * hit_part
+			for i in points.size(): points[i] += shake
+		if kind in COMET_KINDS: Visuals.comet(self, enemy.pos, float(enemy.radius), points, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity, glows, hit_part)
+		else: Visuals.lit_rock(self, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), glows, hit_part, kind != 17 and not enemy.get("hatchling",false) and kind not in Special.OUTLINES)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
@@ -302,6 +348,8 @@ func _draw() -> void:
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
 	for bullet: Dictionary in state.bullets:
 		Visuals.streak(self, bullet.pos - bullet.velocity.normalized() * 16, bullet.pos, Color("6fdcff"), float(bullet.get("radius", 4)))
+		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
+	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:
 		if bool(bullet.get("temporal",false)):
 			var bullet_angle: float = bullet.velocity.angle()
@@ -316,8 +364,8 @@ func _draw() -> void:
 			draw_line(bullet.pos-sniper_direction*minf(170,bullet.velocity.length()*0.09),bullet.pos,Color("fff4b0"),2,true)
 			draw_circle(bullet.pos,float(bullet.get("radius",3))+2,Color("fffcec"))
 		else:
-			Visuals.glow(self,bullet.pos,float(bullet.get("radius",5))*3.2,Color(1,0.3,0.6,0.55))
-			draw_line(bullet.pos,bullet.pos-bullet.velocity*0.022,Color(1,0.35,0.6,0.7),2.5,true)
+			# Plain and cheap: there can be more than two hundred of these.
+			draw_circle(bullet.pos,float(bullet.get("radius",5))+2.0,Color(1,0.3,0.55,0.35))
 			draw_circle(bullet.pos,float(bullet.get("radius",5)),Color("ff5878"))
 			draw_circle(bullet.pos,float(bullet.get("radius",5))*0.45,Color(1,0.9,0.95))
 	for hazard: Dictionary in state.boss_hazards:

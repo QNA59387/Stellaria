@@ -54,9 +54,10 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-BLOCKED ON THE USER (2026-10-13): the visual prototype of the user brief is committed and shown (screenshots `validation/20261013-proto-a.png`, `-b.png`, `-closeup.png`). The brief says to stop until it is approved. Needed: backdrop A or B, and whether the three ordinary meteors are right. Do not change special meteors, bosses or the final backdrop before that.
-After approval: redraw the special meteors and bosses in the same manner, finalise the backdrop, then menu/panels/cards/result styling and the rest of P6-08 (settings and volume, codex copy, damage numbers, F3).
+BLOCKED ON THE USER (2026-10-14): the theme does not reach the user's final reference image (the user asked, the agent confirmed). The current code-drawn look is committed as an intermediate state. The user must choose the method before more theme work: (1) shaders for meteors and backdrop, (2) picture assets supplied by the user, (3) a picture backdrop with shader meteors. Do not polish the current drawing further until then.
+Screenshots of the current state: `validation/20261014-final3.png`, `-final3-crowd.png`.
 Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
+Open after the theme: menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
 Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 

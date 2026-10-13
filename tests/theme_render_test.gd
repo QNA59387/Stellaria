@@ -23,7 +23,7 @@ func verify() -> void:
 	var screen := Rect2(0,0,1280,720)
 
 	# --- Assets: present, readable before the editor imports them, cached.
-	for name: String in ["bg_proto_a","bg_proto_b","glow","flare"]:
+	for name: String in ["bg_nebula","glow","flare"]:
 		var sprite := Visuals.texture(name)
 		check(sprite != null and sprite.get_width() >= 256 and Visuals.texture(name) == sprite,"theme sprite %s loads and is cached" % name)
 	check(Visuals.texture("no_such_sprite") == null,"a missing sprite is reported as null, not as an error")
@@ -34,6 +34,29 @@ func verify() -> void:
 	for i in 200: spread.append(Visuals.noise(i,5))
 	check(spread.min() >= 0.0 and spread.max() < 1.0 and spread.max()-spread.min() > 0.8 and Visuals.noise(7,3) == Visuals.noise(7,3),"the per-meteor noise is stable and spread over 0..1")
 
+	# --- Meteor look: fixed per id, different between ids, craters inside and apart.
+	var first: Dictionary = Visuals.layout(4242, 11)
+	check(Visuals.layout(4242, 11) == first and first.inner.size() == 6 and first.craters.size() >= 2 and first.craters.size() <= 4,"the same meteor id always gives the same facets and craters")
+	var distinct := {}
+	var craters_ok := true
+	for id in range(1, 121):
+		var look: Dictionary = Visuals.layout(id, 11)
+		distinct[str(look.inner) + str(look.craters.size())] = true
+		for i in look.craters.size():
+			var spot: Vector2 = look.craters[i][0]
+			var size: float = look.craters[i][1]
+			craters_ok = craters_ok and spot.length() + size <= 0.70 and size >= 0.13 and size <= 0.22
+			for j in i:
+				craters_ok = craters_ok and spot.distance_to(look.craters[j][0]) >= (size + float(look.craters[j][1])) * 1.2 - 0.0001
+		for reach: float in look.inner: craters_ok = craters_ok and reach >= 0.46 and reach <= 0.61
+	check(distinct.size() >= 110,"different ids give different looks (%d of 120 distinct)" % distinct.size())
+	check(craters_ok,"craters stay inside the top face and do not overlap; facet reach stays in its range")
+	for base: Color in [Color8(180,195,213),Color8(90,229,151),Color8(71,159,255),Color("ff8f37"),Color("b373ff")]:
+		var tones := Visuals.ramp(base)
+		var rising := true
+		for i in tones.size()-1: rising = rising and tones[i].get_luminance() < tones[i+1].get_luminance()
+		check(tones.size() == 6 and rising and tones[3] == base and (base.s < 0.3 or absf(tones[4].h-base.h) < 0.09),"tones of %s rise from shadow to highlight and keep the colour" % base.to_html(false))
+	check(Visuals.STAR_POSITION.x > 1280 and Visuals.STAR_POSITION.y < 0,"the star is outside the upper right corner")
 	# --- Clock sweep of the icon.
 	var icon := TimerIcon.new()
 	icon.size = Vector2(46,46)
@@ -75,6 +98,18 @@ func verify() -> void:
 	s.invincible = 1.0
 	run._update_hud(); await frames(4)
 	check(draws >= 2,"the world drew itself with all 25 ordinary kinds, pickups, crystals and shots (%d draws)" % draws)
+	check(world.glow_layer != null and world.glow_layer.material.blend_mode == CanvasItemMaterial.BLEND_MODE_ADD and world.glow_layer.get_parent() == world and not world.glows.is_empty(),"bright spots go to an additive pass inside the world, not to the HUD layer")
+	check(run.get_node("HUD") is CanvasLayer and not run.get_node("HUD").is_ancestor_of(world.glow_layer),"the HUD is a separate layer above the world")
+	# A shot that lands flashes briefly on the side facing the ship and is gone a moment later.
+	var struck: Dictionary = s.enemies[0]
+	s.feedback.emit("hit_enemy",struck.pos)
+	check(world.impacts.size() == 1 and world.hit_glow.has(int(struck.id)) and world.impacts[0].pos.distance_to(struck.pos) <= float(struck.radius) and world.flashes.all(func(f: Dictionary) -> bool: return f.kind != "hit_enemy"),"a hit adds one flash on the meteor's surface")
+	var facing_ship: Vector2 = Vector2(struck.pos).direction_to(s.player)
+	check(world.impacts[0].away.is_equal_approx(facing_ship) and is_equal_approx(float(world.impacts[0].life),world.IMPACT_TIME) and world.IMPACT_TIME >= 0.05 and world.IMPACT_TIME <= 0.12,"the flash faces the ship and lasts a tenth of a second")
+	for i in 40: s.feedback.emit("hit_enemy",struck.pos)
+	check(world.impacts.size() <= 24,"many hits at once are capped")
+	world._process(0.2)
+	check(world.impacts.is_empty() and world.hit_glow.is_empty(),"flashes and the brighter rim end by themselves")
 	s.enemies.clear(); s.elapsed = 180.0; s.mid_boss_spawned = false
 	var boss: Dictionary = State.BossFlow.begin(s,13); boss.pos = Vector2(640,300); boss.warning = 0.4; boss.phase = 2
 	var before := draws

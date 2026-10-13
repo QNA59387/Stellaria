@@ -596,3 +596,13 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed.
 - STOPPED as the brief requires. Waiting for: backdrop A or B; approval or corrections of the three meteors. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-14 KST — Theme third pass, judged insufficient — Claude Opus 5.5 (Claude Code, local)
+
+- Brief: match a final reference image (dark navy space, restrained violet and blue nebula, star in the upper right lighting every meteor, coloured facetted meteors with rim light, hit flash, limited glow, readable when crowded), without changing rules. The user added that the original meteor colours and shape features matter most.
+- Done: PROJECT_STATE item 32. Files: `scripts/ui/visuals.gd` (background, ramp, layout, lit_rock, comet, impact; flat rock and prototype shapes removed), `scripts/combat/world.gd` (glow layer, impacts, calls), `assets/theme/bg_nebula.png` (replacing the two prototype backdrops), `scripts/ui/panel_view.gd` (hint text), `tests/theme_render_test.gd` (50 checks), `tests/theme_prototype_capture.gd` (staged scene, crowded scene, frame times).
+- Verification: 41 suites 2358/0 and 12 comparisons 920/0 in one run (`validation/20261014-final-regression-summary.log`); compile 116 files, 0 errors; three capture rounds from a hidden window (`Start-Process -WindowStyle Hidden`, Dummy audio, no focus taken), with one round of corrections after looking at the first capture (shadow tones, crater size, star) and one for performance.
+- Outcome: the user asked whether the agent thought it resembled the reference; the honest answer was no. An earlier progress message of this session had called it close to the reference; that was an overstatement and is corrected here.
+- Blocked: method decision by the user (shader, supplied pictures, or a mix). No further polishing of the current drawing until then.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
+- Git state: committed on `main` right after this entry.
