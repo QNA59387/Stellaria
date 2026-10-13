@@ -4,10 +4,10 @@
   "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
   "status": "awaiting_verification",
   "started_at": "2026-10-13",
-  "files_in_scope": ["scripts/ui/", "scripts/combat/world.gd (drawing only)", "scripts/core/run.gd (HUD)", "assets/theme/", "assets/fonts/", "tests/", "docs/ai/", "validation/ (new logs only)"],
+  "files_in_scope": ["scripts/ui/meteor_shapes.gd", "scripts/ui/visuals.gd", "scripts/combat/world.gd (drawing only)", "shaders/", "assets/theme/", "tests/theme_render_test.gd", "tests/theme_prototype_capture.gd", "tests/meteor_sheet.gd", "docs/ai/", "validation/ (new logs and captures only)"],
   "acceptance_criteria": [
-    "User direction 2026-10-13: space theme after the reference image (background, HUD bars, detailed lit meteors, key hints, potion pickups, buff icons with a clock sweep and hover text)",
-    "The user judges the look; the final check is deferred by the user"
+    "User brief 2026-10-14 (second version): procedural backdrop disabled and a fixed backdrop picture applied; fan-mesh meteor shader disabled; six shapes each for small, medium and large meteors in mint, coral and periwinkle, readable without lighting; weak starlight from the upper right and the hit effect added last; no rule changes",
+    "The user judges the look"
   ],
-  "notes": "Shader version of the theme committed 2026-10-14 (PROJECT_STATE item 33, screenshots validation/20261014-shader4*.png). Waiting for the user to judge the meteor lighting, the medium meteor colour (original grey-blue or coral) and shader backdrop versus a picture. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "Completed scope 2026-10-14: backdrop layer (waiting for the picture), disabled shaders kept in shaders/disabled/, 18 meteor shapes, starlight shader, debug sheet and captures (validation/20261014-v2-*.png), 41 suites 2364/0, 12 comparisons 920/0. Open: backdrop picture assets/theme/background.png must come from the user (min 1920x1080, 16:9; spec in TASKS.md NOW); size ranges of the brief not applied because size drives health and hitbox; user verdict on the meteors pending. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
 }

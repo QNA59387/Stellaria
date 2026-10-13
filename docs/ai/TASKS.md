@@ -54,8 +54,9 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
-WAITING FOR THE USER (2026-10-14): the theme is redone with shaders as the user decided (meteor lighting first; the backdrop may be a picture if the shader does not satisfy). Committed with screenshots `validation/20261014-shader4.png`, `-shader4-closeup.png`, `-shader4-crowd.png`. The user judges: (1) the meteor lighting, (2) medium meteor colour: original grey-blue or the coral of the reference, (3) shader backdrop or a picture.
-Then: bosses in the same manner, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
+WAITING FOR THE USER (2026-10-14): fifth theme pass per the user's second brief of that day is committed (fixed backdrop layer, procedural backdrop and fan-mesh meteor shader disabled, ordinary meteors redesigned as six shapes per size in mint, coral and periwinkle with a weak starlight shader). Screenshots: `validation/20261014-v2-*.png`.
+Needed from the user: (1) the backdrop picture at `assets/theme/background.png`, at least 1920x1080, 16:9, dark navy and indigo with about three broad faint nebulae and a partly visible orange star in the upper right, no objects, no dense stars (the agent cannot generate it; the brief forbids a drawn substitute); (2) the verdict on the meteors; (3) whether to change the size ranges although that changes health and hitboxes.
+Then: bosses and special kinds in the same manner if wanted, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.
 Also committed and waiting for the user's look: five event badges, five-tab leaderboard, hands-on tutorial.
 Order after the presentation work: P6-05 (balance), P5-03/P5-04 (shared leaderboard), P6-03 (Astra final gate).
 The queue has 31 tasks since plan 1.1. 22 of 31 are done.

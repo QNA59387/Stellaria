@@ -8,6 +8,11 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const Visuals = preload("res://scripts/ui/visuals.gd")
+const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
+# Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
+const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
+## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
+const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 급속 돌진체.
 const COMET_KINDS := [20, 26]
 ## Length of the flash where a shot lands, in seconds.
@@ -15,13 +20,15 @@ const IMPACT_TIME := 0.10
 # Bright spots of this frame for the additive pass: [position, radius, colour].
 var glows: Array = []
 var glow_layer: Node2D
-# Two layers behind this node's own drawing: the shader backdrop, then all meteor bodies as
-# one mesh lit by shaders/meteor.gdshader. Warnings, shots and the ship are drawn above them.
-var backdrop: Node2D
+# Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
+# starlight tint) and their outline and rim lines. The backdrop is a fixed picture on its own
+# CanvasLayer below the world. Warnings, shots and the ship are drawn by this node above them.
 var rock_layer: Node2D
-var seam_layer: Node2D
-var rock_mesh := {"points": PackedVector2Array(), "colors": PackedColorArray(), "uvs": PackedVector2Array(), "seams": PackedVector2Array()}
-var blank: ImageTexture
+var edge_layer: Node2D
+var rock_mesh := MeteorShapes.empty_mesh()
+var backdrop_layer: CanvasLayer
+## Comparison switch for the debug scene: false shows the plain meteor design.
+var star_light := true
 # Recent hits: the flash itself and, per meteor id, the time its rim stays brighter.
 var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
@@ -36,12 +43,9 @@ func bind(run_state: RefCounted) -> void:
 	# until then the divine chest is drawn with the special rarity tint.
 	var special_path := "res://assets/ui/chests/chest_special.png"
 	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
-	var pixel := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	pixel.fill(Color.WHITE)
-	blank = ImageTexture.create_from_image(pixel)
-	backdrop = _shader_layer("Backdrop", "res://shaders/space.gdshader", _draw_backdrop)
-	rock_layer = _shader_layer("Rocks", "res://shaders/meteor.gdshader", _draw_rocks)
-	seam_layer = _shader_layer("Seams", "", _draw_seams)
+	_build_backdrop()
+	rock_layer = _shader_layer("Rocks", "res://shaders/starlight.gdshader", _draw_rocks)
+	edge_layer = _shader_layer("Edges", "", _draw_edges)
 	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
 	glow_layer = Node2D.new()
 	glow_layer.name = "Glow"
@@ -81,12 +85,10 @@ func _process(dt: float) -> void:
 			if hit_glow[id] <= 0: hit_glow.erase(id)
 	queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
-	if rock_layer != null: rock_layer.queue_redraw()
-	if seam_layer != null: seam_layer.queue_redraw()
-	if backdrop != null and backdrop.material != null:
-		backdrop.material.set_shader_parameter("time", state.elapsed)
-		backdrop.material.set_shader_parameter("crowd", (state.enemies.size() + state.hostile.size() * 0.25) / 45.0)
-		backdrop.material.set_shader_parameter("focus", state.player)
+	if rock_layer != null:
+		rock_layer.queue_redraw()
+		edge_layer.queue_redraw()
+		if rock_layer.material != null: rock_layer.material.set_shader_parameter("enabled", 1.0 if star_light else 0.0)
 
 ## A shot landed on the meteor at `at`: flash on the side that faces the player.
 func _add_impact(at: Vector2) -> void:
@@ -110,9 +112,29 @@ func _shader_layer(layer_name: String, shader_path: String, painter: Callable) -
 	add_child(layer)
 	return layer
 
-func _draw_backdrop() -> void:
-	if backdrop.material == null: Visuals.background(backdrop)
-	else: backdrop.draw_texture_rect(blank, Rect2(0, 0, 1280, 720), false)
+## Fixed backdrop (user brief 2026-10-14): a picture on its own layer below the world, filling
+## the screen without distortion. Until the picture exists the layer is plain dark navy.
+func _build_backdrop() -> void:
+	backdrop_layer = CanvasLayer.new()
+	backdrop_layer.name = "Backdrop"
+	backdrop_layer.layer = -10
+	add_child(backdrop_layer)
+	var base := ColorRect.new()
+	base.name = "Base"
+	base.color = Color("05061a")
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop_layer.add_child(base)
+	var picture := Visuals.texture(BACKGROUND_NAME)
+	if picture == null: return
+	var image := TextureRect.new()
+	image.name = "Picture"
+	image.texture = picture
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	backdrop_layer.add_child(image)
 
 func _draw_rocks() -> void:
 	var points: PackedVector2Array = rock_mesh.points
@@ -122,10 +144,10 @@ func _draw_rocks() -> void:
 	for i in points.size(): order[i] = i
 	RenderingServer.canvas_item_add_triangle_array(rock_layer.get_canvas_item(), order, points, rock_mesh.colors, rock_mesh.uvs)
 
-## Thin dark seams between the faces of every meteor, in one batch above the lit bodies.
-func _draw_seams() -> void:
-	var seams: PackedVector2Array = rock_mesh.seams
-	if seams.size() >= 2: seam_layer.draw_multiline(seams, Color(0.05, 0.03, 0.16, 0.22), 1.0, true)
+## Outlines and the warm rim of every meteor, two batches above the bodies.
+func _draw_edges() -> void:
+	if rock_mesh.edge.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.edge, rock_mesh.edge_colors, 1.5, true)
+	if rock_mesh.rim.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.rim, rock_mesh.rim_colors, 1.4, true)
 
 func _draw_glow() -> void:
 	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
@@ -192,9 +214,8 @@ func _draw_boss_special() -> void:
 
 func _draw() -> void:
 	glows.clear()
-	rock_mesh.points = PackedVector2Array(); rock_mesh.colors = PackedColorArray(); rock_mesh.uvs = PackedVector2Array(); rock_mesh.seams = PackedVector2Array()
+	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
-	Visuals.sparkles(self, 1.0)
 	_draw_boss_special()
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
@@ -266,19 +287,28 @@ func _draw() -> void:
 				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
 			elif kind in Special.DASH_KINDS and enemy.dash > 0:
 				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
-		# The game's own colour and outline of this kind, lit from the star in the upper right.
 		var hit_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
-		if hit_part > 0:
-			# A hit meteor trembles for the length of the flash; its hitbox does not move.
-			var shake := Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 3.0 * hit_part
+		# A hit meteor trembles for the length of the flash; its hitbox does not move.
+		var shake := Vector2.ZERO
+		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
+		if enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
+			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake
-		var plain_shape: bool = kind != 17 and not enemy.get("hatchling",false) and kind not in Special.OUTLINES
-		if kind in COMET_KINDS: Visuals.comet(self, rock_mesh, enemy.pos, float(enemy.radius), points, int(enemy.id), float(enemy.get("rotation",0.0)), enemy.velocity, glows, hit_part)
-		else: Visuals.rock_mesh(rock_mesh, enemy.pos, float(enemy.radius), points, enemy_color, int(enemy.id), float(enemy.get("rotation",0.0)), glows, hit_part, plain_shape)
-		# A soft dark line smooths the silhouette of the shaded body.
-		var silhouette := PackedVector2Array(points)
-		silhouette.append(points[0])
-		draw_polyline(silhouette, Color(0.04, 0.03, 0.14, 0.55), 1.4, true)
+			draw_colored_polygon(points, enemy_color.darkened(0.12).lerp(Color.WHITE, 0.3 * hit_part))
+			var closed := PackedVector2Array(points)
+			closed.append(points[0])
+			draw_polyline(closed, enemy_color.darkened(0.65), 1.6, true)
+		else:
+			var turn := float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
+			if kind in COMET_KINDS:
+				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, MeteorShapes.palette_for(Color(1.0, 0.80, 0.90)), hit_part, star_light)
+			elif ORDINARY_CLASS.has(kind):
+				# Small, medium and large ordinary meteors: their own shape set and colour.
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.PALETTES[ORDINARY_CLASS[kind]], hit_part, star_light)
+			else:
+				# Round special kinds keep their own colour on the shape set of their size.
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, MeteorShapes.palette_for(enemy_color), hit_part, star_light)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)

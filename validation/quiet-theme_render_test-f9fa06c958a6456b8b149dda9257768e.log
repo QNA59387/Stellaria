@@ -1,0 +1,8 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+
+ERROR: however a meteor is turned, its upper right is lighter than its lower left
+   at: push_error (core/variant/variant_utility.cpp:1024)
+   GDScript backtrace (most recent call first):
+       [0] check (res://tests/theme_render_test.gd:17)
+       [1] verify (res://tests/theme_render_test.gd:107)
+THEME_RENDER checks=56 failures=1
