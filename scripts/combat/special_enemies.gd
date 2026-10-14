@@ -35,6 +35,13 @@ const BUFF_HP := 0.15
 const LENS_RADIUS := 200.0
 const SHIELD_RADIUS := 100.0
 const SHIELD_PERIOD := 2.0
+## User rule (2026-10-14): each of the orbit meteor's three satellites is a shield plate that
+## covers 110 degrees of the orbit (r+18 from the centre) and is 0.36 r thick.
+const SHIELD_ARC := deg_to_rad(110.0)
+## User rule (2026-10-14): the hatching meteor carries five small meteors circling it and
+## drops one every two seconds (was three at a time every 5.625 s).
+const HATCH_TOTAL := 5
+const HATCH_INTERVAL := 2.0
 const PRISM_LIFETIME := 6.5
 const RUSH_SPEED := 4200.0
 const RUSH_WARNING := 1.35
@@ -109,7 +116,7 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 		e.trail_pos = e.pos
 		return
 	if int(e.kind) == 21:
-		e.attack = 5.625
+		e.attack = HATCH_INTERVAL
 		e.hatch_count = 0
 		e.hatchling = false
 		return
@@ -189,10 +196,11 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	e.attack -= dt
 	if int(e.kind) == 21:
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-		if e.attack <= 0 and int(e.hatch_count) < 3:
-			hatch(s,e,[-1.0,0.0,1.0])
+		if e.attack <= 0 and int(e.hatch_count) < HATCH_TOTAL:
+			# Drop the next circling small meteor where it is now.
+			hatch_at(s,e,hatch_orbit_position(e,int(e.hatch_count)))
 			e.hatch_count = int(e.hatch_count)+1
-			e.attack = 5.625
+			e.attack = HATCH_INTERVAL
 			s.feedback.emit("hatch",e.pos)
 			s.event.emit("hatch")
 		return true
@@ -584,12 +592,10 @@ static func first_satellite_contact(s: RefCounted, bullet: Dictionary, previous:
 		var satellites: Array = enemy.get("satellites",[])
 		for index in satellites.size():
 			if float(satellites[index]) <= 0: continue
-			var sat := satellite_position(enemy,index)
-			var center := Vector2(sat.x,sat.y)
-			var contact: float = s.segment_contact(previous,bullet.pos,center,sat.z+float(bullet.get("radius",4)))
+			var contact := plate_contact(enemy,index,previous,bullet.pos,float(bullet.get("radius",4)))
 			if contact < first:
 				first = contact
-				result = {"contact":contact,"enemy":enemy,"index":index,"center":center}
+				result = {"contact":contact,"enemy":enemy,"index":index,"center":previous.lerp(bullet.pos,contact)}
 	return result
 
 static func hit_satellite(s: RefCounted, bullet: Dictionary, contact: Dictionary) -> void:
@@ -602,9 +608,30 @@ static func player_hits_satellite(e: Dictionary, player: Vector2) -> bool:
 	var satellites: Array = e.get("satellites",[])
 	for index in satellites.size():
 		if float(satellites[index]) <= 0: continue
-		var sat := satellite_position(e,index)
-		if player.distance_to(Vector2(sat.x,sat.y)) < 8.5+sat.z: return true
+		if in_plate(e,index,player,8.5): return true
 	return false
+
+## Half the thickness of a shield plate.
+static func plate_half_width(e: Dictionary) -> float:
+	return maxf(4.0,float(e.radius)*0.18)
+
+## Whether `point` (with `margin`) touches the `index`-th shield plate.
+static func in_plate(e: Dictionary, index: int, point: Vector2, margin: float) -> bool:
+	var sat := satellite_position(e,index)
+	var middle: Vector2 = Vector2(sat.x,sat.y)-e.pos
+	var offset: Vector2 = point-e.pos
+	if absf(offset.length()-middle.length()) > plate_half_width(e)+margin: return false
+	var reach := SHIELD_ARC*0.5+margin/maxf(1.0,middle.length())
+	return absf(middle.angle_to(offset)) <= reach
+
+## First fraction (0..1) of the segment a->b that touches the plate, INF if none. Sampled finely
+## enough that a bullet cannot pass through a plate in one step.
+static func plate_contact(e: Dictionary, index: int, a: Vector2, b: Vector2, margin: float) -> float:
+	var steps := maxi(1,ceili(a.distance_to(b)/maxf(2.0,plate_half_width(e))))
+	for i in steps+1:
+		var t := float(i)/float(steps)
+		if in_plate(e,index,a.lerp(b,t),margin): return t
+	return INF
 
 static func segments_near(a: Vector2, b: Vector2, c: Vector2, d: Vector2, radius: float) -> bool:
 	if Geometry2D.segment_intersects_segment(a,b,c,d) != null: return true
@@ -683,6 +710,15 @@ static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
 	for offset: float in offsets:
 		var child: Dictionary = s.spawn_enemy(e.pos+Vector2(offset*float(e.radius),0),1)
 		child.hatchling = true
+
+## Where the hatching meteor's `index`-th circling small meteor is now (they turn with age).
+static func hatch_orbit_position(e: Dictionary, index: int) -> Vector2:
+	return e.pos+Vector2.from_angle(float(e.age)*0.9+index*TAU/HATCH_TOTAL)*float(e.radius)*2.0
+
+static func hatch_at(s: RefCounted, e: Dictionary, position: Vector2) -> void:
+	if s.BossFlow.fighting(s): return
+	var child: Dictionary = s.spawn_enemy(position,1)
+	child.hatchling = true
 
 static func emit_comet_trail(s: RefCounted, e: Dictionary) -> void:
 	if not bool(e.trail_started):

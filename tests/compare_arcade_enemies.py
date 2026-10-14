@@ -37,7 +37,10 @@ PX, PY = 640.0, 340.0
 # User rules of 2026-10-12 (not in the source): the sniper aim follows the player until just before
 # the shot; hatchlings ignore the ordinary cap and lose a tenth of their health per second.
 KNOWN_DIFFERENCES = ("far_22", "near_22", "late_22", "hit_steps_far_22", "hit_steps_near_22")
-USER_RULE_DIFFERENCES = ("hatch_respects_enemy_cap",)
+# User rules of 2026-10-14: the hatching meteor (21) drops one of five circling small meteors every
+# 2 s instead of three every 5.625 s; the orbit meteor's (23) satellites are 110-degree shield
+# plates instead of small circles.
+USER_RULE_DIFFERENCES = ("hatch_respects_enemy_cap", "far_21", "near_21", "slow_21", "field_21", "hatch_three_times_only", "near_23", "hit_steps_near_23")
 KNOWN_DIFFERENCES += USER_RULE_DIFFERENCES
 KINDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 # Fields compared per sample. Kind 19 is a recorded Godot extension (10 shots, summons on hit),
@@ -159,7 +162,7 @@ for elapsed in (0, 59, 61, 200, 301, 420):
         row = [kind, e.hp / (e.r / base[3]), e.max_hp == e.hp]
         if kind in (4, 5): row.append(e.speed / e.speed_factor)
         if kind == 23: row.append(list(e.satellites))
-        if kind == 21: row.append(e.attack)
+        if kind == 21: row.append(2.0)   # user rule 2026-10-14: first drop after 2 s (source 5.625)
         if kind == 11: row += [e.speed, e.speed_factor]
         rows.append(row)
     expected[f"spawn_stats_{elapsed}"] = rows
@@ -326,7 +329,7 @@ for name in expected:
         elif name.startswith(TIMELINES): print(f"FAIL {name}  {timeline_difference(name, expected[name], actual[name])}")
         else: print(f"FAIL {name}  first difference at {first_difference(expected[name], actual[name], tolerance(name))}")
     elif name in KNOWN_DIFFERENCES and name in differing:
-        if report: print(f"NOTE {name}: " + ("user rule 2026-10-12" if name in USER_RULE_DIFFERENCES else "E3 sniper shot, swept collision"))
+        if report: print(f"NOTE {name}: " + ("user rule 2026-10-12/14" if name in USER_RULE_DIFFERENCES else "E3 sniper shot, swept collision"))
     elif report: print(f"PASS {name}")
 for name in stale: print(f"FAIL {name}: recorded difference E3 no longer differs; update KNOWN_DIFFERENCES and the audit report")
 if extra: print("FAIL unmatched Godot keys", extra)

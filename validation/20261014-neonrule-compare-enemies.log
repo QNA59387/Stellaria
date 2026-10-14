@@ -1,0 +1,14 @@
+FAIL far_21  t=1.0s attack: Arcade=5.625 Godot=2.0
+FAIL near_21  t=1.0s attack: Arcade=5.625 Godot=2.0
+FAIL slow_21  t=2.0s attack: Arcade=5.332500000000002 Godot=1.7075
+FAIL field_21  t=2.5s attack: Arcade=5.383333333333321 Godot=1.75833333333333
+FAIL near_23  t=2.5s damage: Arcade=0.0 Godot=24.0806666666667
+FAIL hit_steps_near_23  first difference at [0]: Arcade=153 Godot=121
+FAIL spawn_stats_0  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL spawn_stats_59  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL spawn_stats_61  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL spawn_stats_200  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL spawn_stats_301  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL spawn_stats_420  first difference at [19][3]: Arcade=5.625 Godot=2.0
+FAIL hatch_three_times_only  first difference at [0][0]: Arcade=4 Godot=2
+ARCADE_ENEMY_AUDIT checks=214 failures=13 notes=6

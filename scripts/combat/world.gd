@@ -403,7 +403,7 @@ func _draw() -> void:
 			draw_colored_polygon(core,Color("cdffaa"))
 			draw_polyline(PackedVector2Array(Array(core)+[core[0]]),Color("f5ffe1"),1.5,true)
 		elif kind == 21:
-			if int(enemy.hatch_count) < 3:
+			if int(enemy.hatch_count) < Special.HATCH_TOTAL:
 				if enemy.attack < 1:
 					draw_arc(enemy.pos,enemy.radius+15+4*sin(state.elapsed*14),0,TAU,32,enemy_color,2,true)
 					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"부화 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)

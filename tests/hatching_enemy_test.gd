@@ -16,34 +16,35 @@ func fresh() -> RefCounted:
 func verify() -> void:
 	var s = fresh()
 	var e: Dictionary = s.spawn_enemy(Vector2(300,240),21)
-	check(e.attack == 5.625 and e.hatch_count == 0,"source hatch timer and count")
+	# User rule (2026-10-14): five small meteors circle the parent; one drops every two seconds.
+	check(e.attack == Special.HATCH_INTERVAL and Special.HATCH_INTERVAL == 2.0 and Special.HATCH_TOTAL == 5 and e.hatch_count == 0,"hatch timer and count")
 	check(e.hp > 0 and e.radius >= 25.6 and e.radius <= 38.4,"catalog stats and size variation")
 	e.speed = 0
-	Special.step(s,e,5.0)
-	check(e.hatch_count == 0 and is_equal_approx(e.attack,0.625),"no early hatch")
-	var origin: Vector2 = e.pos
-	Special.step(s,e,0.625)
-	check(e.hatch_count == 1 and e.attack == 5.625,"first hatch and cooldown reset")
+	Special.step(s,e,1.5)
+	check(e.hatch_count == 0 and is_equal_approx(e.attack,0.5),"no early hatch")
+	var expected: Vector2 = Special.hatch_orbit_position(e,0)
+	Special.step(s,e,0.5)
+	check(e.hatch_count == 1 and e.attack == Special.HATCH_INTERVAL,"first drop and cooldown reset")
 	var children: Array = s.enemies.filter(func(child): return child.get("hatchling",false))
-	check(children.size() == 3 and children.all(func(child): return int(child.kind) == 1),"three small hatchlings")
-	check(children[0].pos.x < origin.x and children[1].pos.x == origin.x and children[2].pos.x > origin.x,"source hatch offsets")
-	for cycle in 2: Special.step(s,e,5.625)
-	check(e.hatch_count == 3 and s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 9,"three batches cap at nine hatchlings")
+	check(children.size() == 1 and int(children[0].kind) == 1,"one small hatchling per drop")
+	check(children[0].pos.distance_to(expected) < 40.0 and children[0].pos.distance_to(e.pos) > float(e.radius),"dropped from its place on the orbit")
+	for cycle in 4: Special.step(s,e,Special.HATCH_INTERVAL)
+	check(e.hatch_count == 5 and s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 5,"five drops in all")
 	Special.step(s,e,20)
-	check(e.hatch_count == 3 and s.enemies.size() == 10,"no hatch after cap")
+	check(e.hatch_count == 5 and s.enemies.size() == 6,"no drop after the fifth")
 	s = fresh(); e = s.spawn_enemy(Vector2(260,220),21); e.speed = 0
 	for i in 18: s.spawn_enemy(Vector2(900+i,600),0)
-	Special.step(s,e,5.625)
-	check(e.hatch_count == 1 and s.enemies.size() == 22,"hatchlings are outside the ordinary cap (user rule 2026-10-12)")
+	Special.step(s,e,Special.HATCH_INTERVAL)
+	check(e.hatch_count == 1 and s.enemies.size() == 20,"hatchlings are outside the ordinary cap (user rule 2026-10-12)")
 	s = fresh(); e = s.spawn_enemy(Vector2(250,220),21); e.hp = 0
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.gems.size() == 1 and s.gems[0].value == 12,"early kill doubles parent XP")
 	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 2,"death creates two hatchlings")
 	check(s.discovered.has(21) and s.kills == 1,"direct parent kill unlocks codex")
 	s = fresh(); e = s.spawn_enemy(Vector2(250,220),21); e.speed = 0
-	Special.step(s,e,5.625); e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
+	Special.step(s,e,Special.HATCH_INTERVAL); e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.gems[0].value == 6,"post-hatch kill has normal XP")
-	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 5,"death children add to living hatchlings")
+	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 3,"death children add to living hatchlings")
 	s = fresh(); s.elapsed = 74.9
 	var early_kinds: Dictionary = {}
 	for i in 1000: early_kinds[int(EnemyCombat.roll_kind(s))] = true
@@ -56,9 +57,9 @@ func verify() -> void:
 	var before: Vector2 = e.pos
 	Special.step(s,e,0.1)
 	check(e.pos.distance_to(before) > 0 and e.velocity.length() < 70,"parent uses source 70-percent drift")
-	s.stats.slow = 0.5; e.attack = 5.625; e.speed = 0
+	s.stats.slow = 0.5; e.attack = Special.HATCH_INTERVAL; e.speed = 0
 	s.tick(0.2,Vector2.ZERO,Vector2.ZERO,false)
-	check(is_equal_approx(e.attack,5.525),"global slow scales hatch clock once")
+	check(is_equal_approx(e.attack,Special.HATCH_INTERVAL-0.1),"global slow scales hatch clock once")
 	s.paused = true; var paused_attack: float = e.attack
 	s.tick(10,Vector2.ZERO,Vector2.ZERO,false)
 	check(e.attack == paused_attack,"pause freezes hatch clock")
