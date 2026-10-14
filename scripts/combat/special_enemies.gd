@@ -3,6 +3,10 @@ extends RefCounted
 ## Future patterns belong in separate handlers; unknown kinds keep their old path.
 const KINDS := [4, 5, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
 const DASH_KINDS := [4, 5]
+## Half-width a dashing 돌진 / 연쇄 돌진 adds to its own radius for contact and for the danger lane
+## (was 8.5 for contact and 16 for the lane; user asked 2026-10-15 for the lane to be as wide as the
+## meteor itself).
+const DASH_MARGIN := 0.0
 const CONTACT_DAMAGE := {4:34.0, 5:30.0, 9:20.0, 10:16.0, 11:16.0, 12:26.0, 15:18.0, 16:22.0, 17:18.0, 18:26.0, 19:18.0, 20:22.0, 21:20.0, 22:16.0, 23:20.0, 25:24.0, 26:75.0}
 const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 11:Color("ffbd47"), 12:Color("ff5d82"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
 const EXPLOSION_RADIUS := 150.0

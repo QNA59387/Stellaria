@@ -1,7 +1,7 @@
 {
   "task_id": "P6-06",
   "owner": null,
-  "agent": "Codex GPT-6; effort not exposed. User explicitly transferred visual refinement from Claude on 2026-10-14.",
+  "agent": "Claude Sonnet 5.5 finished the 2026-10-15 neon meteor visual pass; ownership released. See HANDOFF_LOG.",
   "status": "idle",
   "started_at": "2026-10-14",
   "background_checkpoint": "Background-only grade: brightness*.72, saturation*.78, mild5-tap detail softening; warm upper-right star masked out. Original texture and meteors unchanged. Exact frozen foreground A/B captures validation/20261014-background-recede-background-before/after.png. User approval pending, queue22/31.",
@@ -10,7 +10,18 @@
   "cavity_checkpoint": "UV-anchored, albedo-gated cavity illumination cap added to v1 shader. No normal/asset changes. Captures 20261014-crater-occlusion-sheet.png and -game-game.png inspected; shader logs clean, MCP26/0. Four cardinal rotations checked, not all angles or mirrored combinations. Visual mitigation, not regenerated physically correct normals. Human approval pending; queue22/31.",
   "contrast_checkpoint": "User requested stronger light/deeper shadows to read angular planes. Shader only: shadow base .24->.13, reduced violet fill, narrower terminator, stronger key/sheen. V1 artwork/normals unchanged. validation/20261014-v1-contrast-game.png inspected, GPU log clean; painted12/0, MCP26/0. Human look pending; queue22/31, no full regression rerun.",
   "latest_checkpoint": "User REJECTED v2. Restored original v1 albedo and normals without sphere blending; lighting only: peach key, violet fill and directional magenta reflection. Imported Texture2D resource loading fixes export-warning path (export itself not tested). Evidence validation/20261014-v1-relit-final-game.png and clean GPU log; sprite 12/0, MCP scripts 26/0. Human approval pending; no new art generation. Next scoped tuning Codex, queue22/31 unchanged.",
-  "files_in_scope": ["scripts/ui/meteor_shapes.gd", "scripts/ui/visuals.gd", "scripts/combat/world.gd (drawing only)", "shaders/", "assets/theme/", "tests/theme_render_test.gd", "tests/theme_prototype_capture.gd", "tests/meteor_sheet.gd", "docs/ai/", "validation/ (new logs and captures only)"],
+  "files_in_scope": [
+    "scripts/ui/meteor_shapes.gd",
+    "scripts/ui/visuals.gd",
+    "scripts/combat/world.gd (drawing only)",
+    "shaders/",
+    "assets/theme/",
+    "tests/theme_render_test.gd",
+    "tests/theme_prototype_capture.gd",
+    "tests/meteor_sheet.gd",
+    "docs/ai/",
+    "validation/ (new logs and captures only)"
+  ],
   "acceptance_criteria": [
     "User brief 2026-10-14 (second version): procedural backdrop disabled and a fixed backdrop picture applied; fan-mesh meteor shader disabled; six shapes each for small, medium and large meteors in mint, coral and periwinkle, readable without lighting; weak starlight from the upper right and the hit effect added last; no rule changes",
     "The user judges the look"

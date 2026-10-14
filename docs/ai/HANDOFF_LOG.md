@@ -825,3 +825,14 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - User: in the 3x3 sheet, numbers 2, 3, 4 and 8 (지뢰, 산탄, 광선, 프리즘) looked out of place; shards were fine. Cause: their bodies were the tumbling 3D crystal and their barrels a separately drawn side-view cylinder, unlike every other special kind. Now all four use `NeonCut.gem` bodies that face their target (mine: twelve-sided violet gem with golden cut-gem spikes; beam: octagonal gem; shotgun: irregular heptagon gem; prism: hexagonal centre gem), and `_cylinder` builds barrels from cut-gem blocks and an octagonal muzzle cap in the same light. Floating shards kept.
 - User also asked what the centre meteor of the sheet is: 중력 렌즈 (kind 15), which the sample sheet called 소환.
 - Verified: theme 58/0, special_integration 70/0; sheet `validation/20261014-neonunify-kinds.png`; game capture no errors. Queue 22/31 (71.0%).
+
+## 2026-10-15 Claude Sonnet 5.5 — special meteor redraw + meteor collision (user request)
+- scripts/ui/neon_kinds.gd: mine = black large crystal + red rotating 3D spikes; shotgun = single medium crystal + cannon; laser = round shaded ball + cannon; hatcher restored to earlier look; 소환 neon design removed (kind 15 falls back to older drawing, rules unchanged). neon_gem.gd gained optional `palette`. Sheet labels in tests/neon_dash_capture.gd.
+- RULE CHANGE (user asked): scripts/core/run_state.gd `_bump_enemies` — meteors push apart and bounce; bosses, treasure, dashers, rushers excluded.
+- Evidence: validation/20261015-fix9-kinds.png; enemy_combat 76/0, special_integration 70/0, enemy_logic_fixes 89/0, mixed soak 18/0. Human look/feel pending. Not verified: 소환 fallback in-game, collision feel/balance.
+
+## 2026-10-15 Claude Sonnet 5.5 — neon special meteors, full set (user-directed visual work)
+- scripts/ui/neon_kinds.gd now draws 20 kinds (6,7,8,9,10,12-26 except 11): see header of each function. neon_gem.gd gained pose/palette/taper/barrel/spin helpers; neon_specials.gd: dash crystals rebuilt as 3D solids with engraved chevrons.
+- RULE CHANGES the user asked for: meteors bump each other (run_state `_bump_enemies`); dash lane/contact width = meteor's own radius (`DASH_MARGIN` 0); 연쇄 돌진 radius 24->14 (data/source_catalog.json); 분열 neon look removed (rules untouched); 소환/중력 렌즈 kind 15 drawn as black hole; comet trail drawn as one ribbon in world.gd.
+- Evidence: validation/20261015-everything2.png, 20261015-everything5.gif, 20261015-warp5.gif; headless suites special_integration 70/0, enemy_combat 76/0, boss_foundation 63/0, advanced_special_batch 43/0, combat_gate 30/0. step1_verify has 29 failures that predate this work.
+- Not verified: in-game feel (comet trail, teleport, bosses), human approval of every look. validation/anim/ (1.4 GB of frames) is scratch output, not committed.

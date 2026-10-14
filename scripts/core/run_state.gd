@@ -338,6 +338,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		enemy.rotation += dt * 0.3
 		if combat_ready: EnemyCombat.fire(self, enemy)
 	if over: return
+	_bump_enemies()
 	_resolve_enemy_contacts()
 	if over: return
 	Effects.skills(self, dt, target, mouse)
@@ -474,6 +475,38 @@ func _scale_enemy_health(enemy: Dictionary) -> void:
 	enemy.difficulty_scale = desired
 	# Original engine scales the body only, not satellites or one-hit shields.
 
+## Meteors collide with each other (user request 2026-10-15): overlapping circles are pushed
+## apart by mass (radius squared) and bounce off with part of their closing speed; their own
+## drift pulls their velocity back to course afterwards. Bosses, treasure, charging dashers and
+## rushers keep their scripted paths.
+func _bump_enemies() -> void:
+	var count := enemies.size()
+	for i in count:
+		var a: Dictionary = enemies[i]
+		if _keeps_path(a): continue
+		for j in range(i + 1, count):
+			var b: Dictionary = enemies[j]
+			if _keeps_path(b): continue
+			var offset: Vector2 = b.pos - a.pos
+			var reach := float(a.radius) + float(b.radius)
+			var d2 := offset.length_squared()
+			if d2 >= reach * reach: continue
+			var d := sqrt(d2)
+			var normal: Vector2 = offset / d if d > 0.001 else Vector2.from_angle(float(i * 7 + j) * 0.7)
+			var mass_a := float(a.radius) * float(a.radius)
+			var mass_b := float(b.radius) * float(b.radius)
+			var push := reach - d
+			a.pos -= normal * push * mass_b / (mass_a + mass_b)
+			b.pos += normal * push * mass_a / (mass_a + mass_b)
+			var closing: float = (Vector2(b.get("velocity", Vector2.ZERO)) - Vector2(a.get("velocity", Vector2.ZERO))).dot(normal)
+			if closing < 0.0:
+				var impulse := -1.6 * closing / (1.0 / mass_a + 1.0 / mass_b)
+				a.velocity = Vector2(a.get("velocity", Vector2.ZERO)) - normal * impulse / mass_a
+				b.velocity = Vector2(b.get("velocity", Vector2.ZERO)) + normal * impulse / mass_b
+
+func _keeps_path(e: Dictionary) -> bool:
+	return int(e.kind) in BossFlow.KINDS or int(e.kind) == 24 or float(e.get("dash", 0.0)) > 0.0 or e.has("rush_entry") or e.hp <= 0
+
 func _resolve_enemy_contacts() -> void:
 	# Source engine.py checks contact before player skills/projectiles and death
 	# settlement. Enemy recoil is per tick, even when the player is invulnerable.
@@ -482,8 +515,9 @@ func _resolve_enemy_contacts() -> void:
 		if enemy.hp <= 0: continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12)
 		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
-		var body_hit: bool = player.distance_to(enemy.pos) < 8.5+enemy.radius
-		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,8.5+enemy.radius)
+		var reach: float = (SpecialEnemies.DASH_MARGIN if int(enemy.kind) in SpecialEnemies.DASH_KINDS else 8.5) + enemy.radius
+		var body_hit: bool = player.distance_to(enemy.pos) < reach
+		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
 		if body_hit or swept_hit:
 			hurt(amount)
 			if int(enemy.kind) not in [4,5,26]:

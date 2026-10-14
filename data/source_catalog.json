@@ -142,7 +142,7 @@
       "name": "연쇄 돌진",
       "hp": 65,
       "speed": 80,
-      "radius": 24,
+      "radius": 14,
       "score": 280,
       "first_spawn_seconds": 0,
       "color_rgb": [

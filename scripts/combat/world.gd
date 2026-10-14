@@ -181,12 +181,15 @@ func _draw_name(enemy: Dictionary, kind: int) -> void:
 	if kind >= state.meteors.size(): return
 	var label: String = str(state.meteors[kind].get("name", ""))
 	if label == "": return
-	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else (NeonSpecials.SPLIT_COLOUR if kind == 3 else Special.COLORS.get(kind, Color.WHITE)))
+	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else Special.COLORS.get(kind, Color.WHITE))
 	var at: Vector2 = Vector2(enemy.pos) + Vector2(-60, float(enemy.radius) * DRAW_SCALE + 20)
 	draw_string_outline(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 4, Color(0.02, 0.01, 0.06, 0.85))
 	draw_string(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, colour.lerp(Color.WHITE, 0.25))
 
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
+	if int(e.kind) in NeonKinds.KINDS:
+		# The neon bodies draw their own phase details; only the phase-change ring is shared.
+		return
 	var phase := int(e.phase)
 	var r := float(e.radius)
 	if int(e.kind) == 13:
@@ -255,12 +258,11 @@ func _draw() -> void:
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
 		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
-	for trail: Dictionary in state.trails:
-		var life_ratio: float = clampf(float(trail.life)/4.095,0,1)
-		var radius: float = float(trail.radius)*sqrt(life_ratio)
-		var alpha: float = minf(1,float(trail.life)/0.9)
-		draw_circle(trail.pos,radius*1.35,Color(1,0.15,0.05,0.16*alpha))
-		draw_circle(trail.pos,radius*0.72,Color(1,0.8,0.24,0.72*alpha))
+	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
+	var comet_heads := {}
+	for comet: Dictionary in state.enemies:
+		if int(comet.kind) in COMET_KINDS and comet.hp > 0: comet_heads[int(comet.id)] = Vector2(comet.pos)
+	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads)
 	for zone: Dictionary in state.mine_zones:
 		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)
 		draw_circle(zone.pos,Special.MINE_RADIUS,Color(0.27,0.07,0.41,0.42))
@@ -319,7 +321,7 @@ func _draw() -> void:
 			if kind in Special.DASH_KINDS and enemy.warning > 0:
 				# The source game's danger lane (width r+16 each side), drawn in neon.
 				var endpoint: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*Special.dash_length(enemy)
-				NeonSpecials.charge_lane(self, neon_lines, enemy.pos, endpoint, (float(enemy.radius) + 16.0) * 2.0, NeonSpecials.colour_of(kind == 5), state.elapsed)
+				NeonSpecials.charge_lane(self, neon_lines, Vector2(enemy.pos) - Vector2(enemy.pos).direction_to(enemy.aim) * NeonSpecials.tail_reach(float(enemy.radius) * DRAW_SCALE, kind == 5), endpoint, (float(enemy.radius) + Special.DASH_MARGIN) * 2.0, NeonSpecials.colour_of(kind == 5), state.elapsed)
 		var hit_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
@@ -344,9 +346,6 @@ func _draw() -> void:
 			if kind in COMET_KINDS:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
-			elif kind == 3:
-				# 분열: a crystal with a smaller piece breaking off (sample sheet 2026-10-14).
-				NeonSpecials.split(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, int(enemy.id), hit_part)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
 				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part)
@@ -367,7 +366,7 @@ func _draw() -> void:
 			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS,0,TAU,64,Color(1,0.36,0.50,0.35+charge*0.35),2,true)
 			draw_arc(enemy.pos,enemy.radius+8,0,TAU*charge,32,Color.WHITE,3,true)
 			draw_string(UI_FONT,enemy.pos+Vector2(-38,enemy.radius+30),"폭발 준비",HORIZONTAL_ALIGNMENT_CENTER,76,12,enemy_color)
-		if kind == 18:
+		if kind == 18 and kind not in NeonKinds.KINDS:
 			var pulse: float = 0.5+0.5*sin(state.elapsed*7)
 			draw_circle(enemy.pos,enemy.radius*(0.30+0.08*pulse),Color("fff2a6"))
 			draw_arc(enemy.pos,enemy.radius*(0.58+0.10*pulse),0,TAU,28,Color("ffbd47"),2,true)
@@ -399,7 +398,7 @@ func _draw() -> void:
 				for offset in [-0.6,0.0,0.6]:
 					var origin: Vector2 = Vector2(enemy.pos)+rush_direction.orthogonal()*float(enemy.radius)*float(offset)
 					draw_line(origin-rush_direction*380,origin,Color(1,0.37,0.22,0.62),12,true)
-		if kind == 19 and float(enemy.get("warning",0)) > 0:
+		if kind == 19 and float(enemy.get("warning",0)) > 0 and kind not in NeonKinds.KINDS:
 			var warp_progress: float = clampf(1.0-float(enemy.warning)/1.2,0,1)
 			draw_line(enemy.pos,enemy.aim,Color(enemy_color,0.35),2,true)
 			draw_arc(enemy.aim,34,0,TAU,40,Color(enemy_color,0.8),2,true)

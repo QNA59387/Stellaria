@@ -1,8 +1,7 @@
 extends RefCounted
-## Neon crystal looks for three special meteors (user sample sheet 2026-10-14): 분열 (kind 3)
-## is a lilac crystal with a smaller piece breaking off; 돌진 (kind 4) is an orange arrow
-## crystal trailing one continuous flame; 연쇄 돌진 (kind 5) is a long red crystal with bold
-## glowing chevrons and shards along its sides. Hitboxes are untouched; only drawing changes.
+## Neon crystal looks for two special meteors: 돌진 (kind 4) is an orange pointed crystal
+## trailing one continuous flame; 연쇄 돌진 (kind 5) is a longer, sharper red crystal with arrow
+## marks engraved into it and shards along its sides. Both are true 3D crystals. Hitboxes are untouched; only drawing changes.
 ##
 ## The dash kinds are cut like gems: a flat top (the table) inside the rim, joined to it by
 ## sloping bevel faces, lit per face by the star in the upper right; the rim is a neon tube with
@@ -14,7 +13,6 @@ extends RefCounted
 
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 
-const SPLIT_COLOUR := Color(0.82, 0.56, 1.0)
 const DASH_COLOUR := Color(1.0, 0.56, 0.20)
 const CHAIN_COLOUR := Color(1.0, 0.30, 0.40)
 ## Direction to the star: upper right on screen and toward the viewer.
@@ -27,17 +25,12 @@ const DASH_TABLE := [Vector2(0.10, -0.08), 0.50]
 const CHAIN_RIM := [Vector2(1.35, 0.0), Vector2(0.62, 0.54), Vector2(-0.62, 0.64), Vector2(-1.05, 0.30), Vector2(-1.05, -0.30), Vector2(-0.62, -0.64), Vector2(0.62, -0.54)]
 const CHAIN_TABLE := [Vector2(0.05, -0.04), 0.66]
 ## Chevrons on the chain crystal: tip x positions (they point forward).
-const CHEVRONS := [-0.50, -0.24, 0.02]
+const CHEVRONS := [-0.66, 0.0, 0.66]
 
-## 분열: the main crystal and a smaller piece breaking away from it, both tumbling, with a few
-## fragments in the crack between them.
-static func split(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, seed_value: int, hit: float) -> void:
-	var away := Vector2.from_angle(float(seed_value % 8) * TAU / 8.0)
-	NeonGem.draw(canvas, glow, center - away * radius * 0.25, radius * 0.78, turn, "large", seed_value, hit, SPLIT_COLOUR)
-	NeonGem.draw(canvas, glow, center + away * radius * 0.98, radius * 0.42, turn * 1.4 + 1.0, "large", seed_value + 5, hit, SPLIT_COLOUR)
-	for i in 3:
-		var at := center + away * radius * (0.52 + 0.10 * float(i)) + away.orthogonal() * radius * (float(i) - 1.0) * 0.30
-		_shard(canvas, glow, at, radius * (0.10 - 0.02 * float(i)), turn * 2.0 + float(i), SPLIT_COLOUR, 1.0)
+## How far behind the centre a dash crystal's tail reaches (its drawn half length), so the danger
+## lane can start at the tail instead of at the middle of the body.
+static func tail_reach(radius: float, chain: bool) -> float:
+	return radius * 0.88 * (1.75 if chain else 1.7) * 0.95
 
 static func colour_of(chain: bool) -> Color:
 	return CHAIN_COLOUR if chain else DASH_COLOUR
@@ -51,64 +44,34 @@ static func dash(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		# Trembling while it gathers itself.
 		center += Vector2(sin(elapsed * 61.0 + float(seed_value)), cos(elapsed * 53.0)) * radius * 0.04
 		colour = colour.lerp(Color.WHITE, 0.18 + 0.12 * sin(elapsed * 18.0))
-	var rim_shape: Array = CHAIN_RIM if chain else DASH_RIM
-	var table_shape: Array = CHAIN_TABLE if chain else DASH_TABLE
-	var hub: Vector2 = table_shape[0]
-	var reach: float = table_shape[1]
-	var place := func(unit: Vector2) -> Vector2: return center + unit.rotated(heading) * radius
+	# A true 3D crystal: one corner leads along the heading and the body is stretched along it, so
+	# the faces slope hard toward a point (steeper and longer for the chain dash).
+	var stretch := 1.75 if chain else 1.7
+	var thin := 0.72 if chain else 0.80
+	var body_radius := radius * 0.88
+	var half_length := body_radius * stretch * 0.95
+	var tail_at := center - forward * half_length
+	var nose := center + forward * half_length
+	# Outline used for the afterimages while dashing.
 	var rim := PackedVector2Array()
-	var table := PackedVector2Array()
-	for corner: Vector2 in rim_shape:
-		rim.append(place.call(corner))
-		table.append(place.call(hub.lerp(corner, reach)))
-	var width := clampf(radius * 0.06, 0.8, 2.4)
+	for i in 14:
+		var a := TAU * float(i) / 14.0
+		rim.append(center + forward * cos(a) * half_length + forward.orthogonal() * sin(a) * body_radius * thin)
 	(glow.spots as Array).append([center, radius * (3.0 if charging else 2.3), Color(colour, 0.30 if charging else 0.22)])
-	var tail := -0.80 if not chain else -1.05
 	if dashing:
 		_afterimages(canvas, glow, rim, -forward, radius, colour)
 	if chain:
-		_flame(glow, place.call(Vector2(tail + 0.55, 0.0)), -forward, radius * (3.2 if dashing else 1.4), radius * 0.62, colour, elapsed, seed_value)
+		_flame(glow, tail_at + forward * radius * 0.3, -forward, radius * (3.2 if dashing else 1.4), radius * 0.62, colour, elapsed, seed_value)
 		_side_shards(canvas, glow, center, radius, heading, colour, elapsed, seed_value, 2.0 if dashing else 1.0)
 	else:
-		_flame(glow, place.call(Vector2(tail + 0.55, 0.0)), -forward, radius * (3.6 if dashing else 1.9), radius * 0.70, colour, elapsed, seed_value)
+		_flame(glow, tail_at + forward * radius * 0.3, -forward, radius * (3.6 if dashing else 1.9), radius * 0.70, colour, elapsed, seed_value)
 		_sparks(canvas, glow, center, radius, -forward, colour, elapsed, seed_value, 2.0 if dashing else 1.0)
 	if charging: _gathering(canvas, glow, center, radius, colour, elapsed, seed_value)
-	# Faces: the table looks almost straight at the viewer; each bevel slopes out toward its
-	# rim edge. Corners on the rim are a little darker, so each face has a gentle gradient.
-	var light := LIGHT.normalized()
-	var dark := colour.darkened(0.50).lerp(Color(0.24, 0.06, 0.30), 0.30)
-	var bright := colour.lerp(Color.WHITE, 0.30)
-	var points := PackedVector2Array()
-	var colours := PackedColorArray()
-	var table_tone := _tone(dark, bright, Vector3(0.12, -0.12, 1.0).normalized().dot(light))
-	var middle: Vector2 = place.call(hub)
-	for i in table.size():
-		points.append(middle); points.append(table[i]); points.append(table[(i + 1) % table.size()])
-		colours.append(table_tone.lightened(0.10)); colours.append(table_tone); colours.append(table_tone)
-	for i in rim.size():
-		var j := (i + 1) % rim.size()
-		var out := (((rim[i] + rim[j]) * 0.5) - middle).normalized()
-		var slope := Vector3(out.x, out.y, 0.55).normalized()
-		var tone := _tone(dark, bright, slope.dot(light))
-		var edge := tone.darkened(0.18)
-		for corner: Vector2 in [table[i], table[j], rim[j], table[i], rim[j], rim[i]]:
-			points.append(corner)
-			colours.append(tone if corner == table[i] or corner == table[j] else edge)
-	_triangles(canvas, points, colours)
-	# Facet lines, opaque so nothing doubles where they meet.
-	var lines := PackedVector2Array()
-	for i in table.size():
-		lines.append(table[i]); lines.append(table[(i + 1) % table.size()])
-		lines.append(table[i]); lines.append(rim[i])
-	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.45), width * 0.6, true)
-	if chain: _chevrons(canvas, glow, center, radius, heading, colour, elapsed, dashing)
-	var loop := PackedVector2Array(rim)
-	loop.append(rim[0])
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.80), maxf(0.6, width * 0.45), true)
-	(glow.loops as Array).append([loop, colour, clampf(radius / 26.0, 0.4, 1.3)])
-	# A bright glint at the nose, where the star catches the point.
-	(glow.spots as Array).append([rim[0], radius * 0.55, Color(colour.lerp(Color.WHITE, 0.6), 0.45)])
+	# The crystal rolls slowly about its flight axis, so both flat sides (each engraved the same
+	# way on the chain dash) come round to face the viewer.
+	var roll := elapsed * (16.0 if dashing else 0.9) + float(seed_value % 6)
+	_crystal(canvas, glow, center, half_length, heading, roll, colour_of(chain).lerp(Color.WHITE, 0.6 * hit), chain, elapsed, dashing, radius / 1.18)
+	(glow.spots as Array).append([nose, radius * 0.55, Color(colour.lerp(Color.WHITE, 0.6), 0.45)])
 
 ## The charge warning in the source game's form: a bordered danger lane along the dash, a
 ## faint fill, chevrons running down the centre toward the target and a pulsing diamond at the
@@ -254,27 +217,111 @@ static func _afterimages(canvas: CanvasItem, glow: Dictionary, rim: PackedVector
 		canvas.draw_polyline(ghost, Color(colour, fade), 1.5, true)
 		(glow.loops as Array).append([ghost, Color(colour * fade, 1.0), 0.5])
 
-## Bold chevrons on the chain crystal: a dark outline for contrast, a bright fill pulsing from
-## back to front like a charge, and a glow copy.
-static func _chevrons(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, heading: float, colour: Color, elapsed: float, dashing: bool) -> void:
+## The dash crystal as one 3D solid: a pointed nose, a hexagonal body whose two flat sides (top
+## and bottom) are long faces, and a short tapered tail. It is turned about its flight axis by
+## `roll` and lit per face like the other crystals. On the chain dash both flat faces carry the
+## same engraved arrows, so it is symmetric front and back. `half_length` is nose to centre.
+static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half_length: float, heading: float, roll: float, colour: Color, chain: bool, elapsed: float, dashing: bool, thin: float) -> void:
+	var spin := Basis(Vector3(0, 0, 1), heading) * Basis(Vector3(1, 0, 0), roll)
+	var width := thin
+	var height := width * 0.78
+	var rings := [[-0.05, 1.0], [-0.74, 1.0], [-1.0, 0.70]]
+	var ring_points: Array = []
+	for ring: Array in rings:
+		var points3: Array[Vector3] = []
+		for k in 6:
+			var a := float(k) * TAU / 6.0
+			points3.append(spin * Vector3(float(ring[0]) * half_length, cos(a) * width * float(ring[1]), sin(a) * height * float(ring[1])))
+		ring_points.append(points3)
+	var nose3 := spin * Vector3(half_length, 0.0, 0.0)
+	var faces: Array = []   # each: [corner list (3D), tag]
+	for k in 6:
+		var j := (k + 1) % 6
+		faces.append([[nose3, ring_points[0][k], ring_points[0][j]], ""])
+		faces.append([[ring_points[0][k], ring_points[1][k], ring_points[1][j], ring_points[0][j]], "flat" if k == 1 or k == 4 else ""])
+		faces.append([[ring_points[1][k], ring_points[2][k], ring_points[2][j], ring_points[1][j]], ""])
+	var light := LIGHT.normalized()
+	var dark := colour.darkened(0.62)
+	var bright := colour.lerp(Color.WHITE, 0.55)
+	var points := PackedVector2Array()
+	var colours := PackedColorArray()
+	var lines := PackedVector2Array()
+	var hull_points := PackedVector2Array()
+	var engraved: Array = []
+	for face: Array in faces:
+		var corners: Array = face[0]
+		var middle3 := Vector3.ZERO
+		for corner: Vector3 in corners: middle3 += corner
+		middle3 /= float(corners.size())
+		var normal: Vector3 = ((corners[1] as Vector3) - (corners[0] as Vector3)).cross((corners[2] as Vector3) - (corners[0] as Vector3)).normalized()
+		if normal.dot(middle3) < 0.0: normal = -normal
+		for corner: Vector3 in corners: hull_points.append(center + Vector2(corner.x, corner.y))
+		if normal.z <= 0.0: continue
+		var tone := dark.lerp(bright, pow(maxf(normal.dot(light), 0.0), 1.4))
+		tone = tone.lerp(Color.WHITE, pow(maxf(normal.dot(light), 0.0), 8.0) * 0.5)
+		for k in range(1, corners.size() - 1):
+			for corner: Vector3 in [corners[0], corners[k], corners[k + 1]]:
+				points.append(center + Vector2(corner.x, corner.y)); colours.append(tone)
+		for k in corners.size():
+			var c0: Vector3 = corners[k]
+			var c1: Vector3 = corners[(k + 1) % corners.size()]
+			lines.append(center + Vector2(c0.x, c0.y)); lines.append(center + Vector2(c1.x, c1.y))
+		if chain and face[1] == "flat": engraved.append([corners, normal, middle3])
+	_triangles(canvas, points, colours)
+	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.45), 1.0, true)
+	for item: Array in engraved: _engrave(canvas, center, item[0], item[1], item[2], colour, elapsed, dashing, half_length)
+	var hull := Geometry2D.convex_hull(hull_points)
+	if hull.size() > 2:
+		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), maxf(1.2, half_length * 0.06), true)
+		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.80), maxf(0.6, half_length * 0.025), true)
+		(glow.loops as Array).append([hull, colour, clampf(half_length / 40.0, 0.4, 1.3)])
+
+## Three sharp arrows cut into one flat face, in that face's own plane: the floor sunk below the
+## surface and every wall lit by its own normal. Laid out inside the face, so nothing sticks out.
+## `corners` run nose edge first (0, 3) then tail edge (1, 2).
+## Fills a polygon unless it is degenerate (an edge-on face), which the engine refuses to triangulate.
+static func _fill(canvas: CanvasItem, polygon: PackedVector2Array, colour: Color) -> void:
+	if Geometry2D.triangulate_polygon(polygon).is_empty(): return
+	canvas.draw_colored_polygon(polygon, colour)
+
+static func _engrave(canvas: CanvasItem, center: Vector2, corners: Array, normal: Vector3, middle3: Vector3, colour: Color, elapsed: float, dashing: bool, half_length: float) -> void:
+	# Along runs tail to nose, the way the arrows point.
+	var along3: Vector3 = ((corners[0] - corners[1]) + (corners[3] - corners[2])).normalized()
+	var across3 := normal.cross(along3).normalized()
+	var length := 0.0
+	var across := 0.0
+	for corner: Vector3 in corners:
+		length = maxf(length, absf((corner - middle3).dot(along3)))
+		across = maxf(across, absf((corner - middle3).dot(across3)))
+	var scale := minf(length * 0.92, across * 0.80 / 0.24)
+	var depth := half_length * 0.05
 	var rate := 12.0 if dashing else 6.0
+	var light := LIGHT.normalized()
+	var dark := colour.darkened(0.62)
+	var bright := colour.lerp(Color.WHITE, 0.55)
 	for k in CHEVRONS.size():
 		var tip: float = CHEVRONS[k]
-		var pulse := 0.6 + 0.4 * maxf(0.0, sin(elapsed * rate - float(k) * 1.2))
-		# Small, inlaid in the table (user direction 2026-10-14: big ones looked detached).
-		var thick := 0.075
-		var unit := [Vector2(tip + 0.20, 0.0), Vector2(tip, 0.24), Vector2(tip - thick, 0.24), Vector2(tip + 0.20 - thick * 1.3, 0.0), Vector2(tip - thick, -0.24), Vector2(tip, -0.24)]
-		var shape := PackedVector2Array()
-		for point: Vector2 in unit: shape.append(center + point.rotated(heading) * radius)
-		var outline := PackedVector2Array(shape)
-		outline.append(shape[0])
-		canvas.draw_polyline(outline, colour.darkened(0.55), maxf(0.8, radius * 0.035), true)
-		var fill := colour.lerp(Color.WHITE, 0.30 + 0.45 * pulse)
-		var arms := [[0, 1, 2, 3], [0, 3, 4, 5]]
-		for quad: Array in arms:
-			canvas.draw_colored_polygon(PackedVector2Array([shape[quad[0]], shape[quad[1]], shape[quad[2]], shape[quad[3]]]), fill)
-			var corners := []
-			var glow_colours := []
-			for corner: int in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]:
-				corners.append(shape[corner]); glow_colours.append(Color(colour, 0.30 * pulse))
-			_glow_triangles(glow, corners, glow_colours)
+		var pulse := 0.5 + 0.5 * maxf(0.0, sin(elapsed * rate - float(k) * 1.2))
+		var unit := [Vector2(tip + 0.34, 0.0), Vector2(tip - 0.12, 0.24), Vector2(tip - 0.24, 0.24), Vector2(tip + 0.18, 0.0), Vector2(tip - 0.24, -0.24), Vector2(tip - 0.12, -0.24)]
+		var top: Array[Vector3] = []
+		for point: Vector2 in unit: top.append(middle3 + along3 * point.x * scale + across3 * point.y * scale)
+		var sunk: Array[Vector3] = []
+		for point3: Vector3 in top: sunk.append(point3 - normal * depth)
+		var floor_2d := PackedVector2Array()
+		for point3: Vector3 in sunk: floor_2d.append(center + Vector2(point3.x, point3.y))
+		var floor_tone := dark.lerp(bright, pow(maxf(normal.dot(light), 0.0), 1.8) * 0.5).lerp(colour, 0.22 * pulse)
+		_fill(canvas, PackedVector2Array([floor_2d[0], floor_2d[1], floor_2d[2], floor_2d[3]]), floor_tone)
+		_fill(canvas, PackedVector2Array([floor_2d[0], floor_2d[3], floor_2d[4], floor_2d[5]]), floor_tone)
+		var centre_top := (top[0] + top[3]) * 0.5
+		for i in top.size():
+			var j := (i + 1) % top.size()
+			var outward := (top[j] - top[i]).cross(normal).normalized()
+			if outward.dot((top[i] + top[j]) * 0.5 - centre_top) < 0.0: outward = -outward
+			var wall_normal := -outward
+			if wall_normal.z <= 0.0: continue
+			var tone := dark.lerp(bright, pow(maxf(wall_normal.dot(light), 0.0), 1.2))
+			_fill(canvas, PackedVector2Array([center + Vector2(top[i].x, top[i].y), center + Vector2(top[j].x, top[j].y), center + Vector2(sunk[j].x, sunk[j].y), center + Vector2(sunk[i].x, sunk[i].y)]), tone)
+		var rim := PackedVector2Array()
+		for point3: Vector3 in top: rim.append(center + Vector2(point3.x, point3.y))
+		rim.append(rim[0])
+		canvas.draw_polyline(rim, Color(colour.darkened(0.55), 0.9), maxf(0.8, half_length * 0.03), true)

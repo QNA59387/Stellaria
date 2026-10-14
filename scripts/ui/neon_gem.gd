@@ -24,6 +24,9 @@ static var _vertices: Array[Vector3] = []
 static var _faces: Array = []        # each: PackedInt32Array of five corners in order
 static var _normals: Array[Vector3] = []
 static var _edges: Array = []        # each: [a, b, face_a, face_b]
+## The visible faces of the last crystal drawn: [screen polygon, tone, 3D corners about the centre,
+## 3D normal] each, so engravings can be cut into one face in its own plane.
+static var last_faces: Array = []
 
 static func _random(seed_value: int, index: int) -> float:
 	var value := sin(float(seed_value) * 12.9898 + float(index) * 78.233) * 43758.5453
@@ -87,20 +90,47 @@ static func _build() -> void:
 
 ## Draws one crystal on `canvas` and queues its glowing front edges in `glow`
 ## (see empty_glow). `turn` is the meteor's own rotation; `hit` (0..1) is a fresh hit.
-static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, size: String, seed_value: int, hit: float = 0.0, tint: Color = Color(0, 0, 0, 0)) -> void:
+static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, size: String, seed_value: int, hit: float = 0.0, tint: Color = Color(0, 0, 0, 0), palette: Array = [], pose: Dictionary = {}) -> void:
 	_build()
+	last_faces = []
 	# `tint` (when given) replaces the size colour, for special kinds drawn as crystals.
 	var colour: Color = (tint if tint.a > 0.0 else COLOUR[size] as Color).lerp(Color.WHITE, 0.6 * hit)
 	# Each meteor tumbles about its own axis, tilted toward the viewer so the turn is visible.
 	var axis := Vector3(_random(seed_value, 1) - 0.5, _random(seed_value, 2) - 0.5, 0.6 + 0.4 * _random(seed_value, 3)).normalized()
 	var start := Basis(Vector3(_random(seed_value, 4), _random(seed_value, 5), _random(seed_value, 6)).normalized(), _random(seed_value, 7) * TAU)
 	var spin := Basis(axis, turn * TUMBLE) * start
+	# `pose` (optional) fixes the body along an aim: {"angle", "stretch": Vector3 along x/y/z of the
+	# model}. The crystal is stretched in model space (so its faces and lighting stay true) and rolls
+	# about its long axis.
+	var stretch: Vector3 = pose.get("stretch", Vector3.ONE)
+	var pre := Basis.IDENTITY
+	if pose.has("axis") or pose.has("angle"):
+		var aim: Vector3 = pose.get("axis", Vector3(cos(float(pose.get("angle", 0.0))), sin(float(pose.get("angle", 0.0))), 0.0))
+		var roll: float = float(pose.roll) if pose.has("roll") else turn * 0.8 + _random(seed_value, 8) * TAU * (0.0 if pose.get("align", false) else 1.0)
+		spin = Basis(Quaternion(Vector3.RIGHT, aim.normalized())) * Basis(Vector3(1, 0, 0), roll)
+		# "align": a face of the crystal looks straight along the aim, so a cannon can sit flat on it.
+		if pose.get("align", false): pre = Basis(Quaternion(_normals[0], Vector3.RIGHT))
+		# "point": a corner of the crystal leads along the aim, so stretching it makes a pointed nose.
+		if pose.get("point", false): pre = Basis(Quaternion((_vertices[0] as Vector3).normalized(), Vector3.RIGHT))
 	var light := LIGHT.normalized()
 	var flat := PackedVector2Array()
 	flat.resize(_vertices.size())
+	var solid: Array[Vector3] = []
+	solid.resize(_vertices.size())
+	# "taper" (0..1): the front half narrows toward the nose by that much, a sharper point.
+	var taper: float = float(pose.get("taper", 0.0))
+	var nose_reach := 0.0001
+	if taper > 0.0:
+		for vertex in _vertices: nose_reach = maxf(nose_reach, ((pre * vertex).x) * stretch.x)
 	for i in _vertices.size():
-		var p := spin * _vertices[i]
+		var m := pre * _vertices[i]
+		var shaped := Vector3(m.x * stretch.x, m.y * stretch.y, m.z * stretch.z)
+		if taper > 0.0:
+			var narrowing := 1.0 - taper * clampf(shaped.x / nose_reach, 0.0, 1.0)
+			shaped = Vector3(shaped.x, shaped.y * narrowing, shaped.z * narrowing)
+		var p := spin * shaped
 		flat[i] = center + Vector2(p.x, p.y) * radius
+		solid[i] = p * radius
 	var lit := PackedFloat32Array()
 	lit.resize(_faces.size())
 	var front := PackedByteArray()
@@ -110,17 +140,35 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	var fill := PackedVector2Array()
 	var fill_colours := PackedColorArray()
 	for f in _faces.size():
-		var normal := spin * (_normals[f] as Vector3)
+		var base_normal: Vector3 = pre * (_normals[f] as Vector3)
+		var normal := spin * Vector3(base_normal.x / stretch.x, base_normal.y / stretch.y, base_normal.z / stretch.z).normalized()
+		if taper > 0.0:
+			# The narrowed shape bends its faces, so take each normal from the real corners.
+			var corners: PackedInt32Array = _faces[f]
+			var around := (solid[corners[1]] - solid[corners[0]]).cross(solid[corners[2]] - solid[corners[0]])
+			var middle := Vector3.ZERO
+			for corner in corners: middle += solid[corner]
+			if around.dot(middle) < 0.0: around = -around
+			normal = around.normalized()
 		front[f] = 1 if normal.z > 0.0 else 0
 		lit[f] = maxf(normal.dot(light), 0.0)
 		if front[f] == 0: continue
 		# Solid pale-violet faces (user direction 2026-10-14), shaded by the star: deep violet
 		# away from it, pale lavender toward it, with a hint of the size colour.
 		var shine := pow(lit[f], 1.8)
-		var tone := FACE_SHADOW.lerp(FACE_LIT, shine).lerp(colour, 0.18)
+		var tone: Color = (palette[0] as Color).lerp(palette[1] as Color, shine).lerp(colour, 0.06) if palette.size() >= 2 else FACE_SHADOW.lerp(FACE_LIT, shine).lerp(colour, 0.18)
 		# Specular: the face that mirrors the star flares toward white.
 		tone = tone.lerp(Color.WHITE, pow(lit[f], 10.0) * 0.55)
+		# "twinkle" (the clock): each face flashes bright now and then, out of step with the others.
+		if pose.has("twinkle"): tone = tone.lerp(Color.WHITE, pow(maxf(0.0, sin(float(pose.twinkle) * 2.6 + float(f) * 1.9 + float(seed_value))), 5.0) * 0.8)
+		# A palette may carry a third entry: face opacity, for glassy bodies.
+		if palette.size() == 3: tone.a = float(palette[2])
 		var face: PackedInt32Array = _faces[f]
+		var outline := PackedVector2Array()
+		for index in face: outline.append(flat[index])
+		var corners3: Array[Vector3] = []
+		for index in face: corners3.append(solid[index])
+		last_faces.append([outline, tone, corners3, normal])
 		for k in range(1, face.size() - 1):
 			fill.append(flat[face[0]]); fill.append(flat[face[k]]); fill.append(flat[face[k + 1]])
 			for n in 3: fill_colours.append(tone)
@@ -160,9 +208,9 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
 	# Hot core of the neon tube.
 	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), true)
-	(glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
+	if pose.get("halo", true): (glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
 	# Soft bloom of the crystal's own colour around it.
-	(glow.spots as Array).append([center, radius * 1.9, Color(colour, 0.16)])
+	if pose.get("halo", true): (glow.spots as Array).append([center, radius * 1.9, Color(colour, 0.16)])
 
 ## Orders silhouette corners into one loop; empty if the silhouette is not a single loop.
 static func _walk(next_on_rim: Dictionary) -> PackedInt32Array:
@@ -210,3 +258,125 @@ static func draw_glow_back(canvas: CanvasItem, glow: Dictionary) -> void:
 	order.resize(points.size())
 	for i in points.size(): order[i] = i
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.back_colors)
+
+
+## A cannon cut like the crystals: three stacked hexagonal prisms (mount ring, tube, muzzle ring) along
+## `direction` from `base`, tipped a little toward the viewer so the muzzle face shows. Faces are
+## solid and lit like the crystal faces, edges glow in `colour`; the bore lights with `bore` (0..1).
+## Returns the muzzle centre.
+static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, axis_in: Vector3, length: float, half: float, colour: Color, bore: float, palette: Array = [], holes: int = 1, roll: float = 0.0) -> Vector2:
+	var axis := axis_in.normalized()
+	var u := axis.cross(Vector3(0, 0, 1)).normalized()
+	if axis.cross(Vector3(0, 0, 1)).length() < 0.05: u = Vector3.RIGHT
+	var v := axis.cross(u).normalized()
+	var reach := length
+	var light := LIGHT.normalized()
+	var sides := 6
+	var fill := PackedVector2Array()
+	var fill_colours := PackedColorArray()
+	var lines := PackedVector2Array()
+	var shadow: Color = palette[0] if palette.size() >= 2 else FACE_SHADOW
+	var lit_colour: Color = palette[1] if palette.size() >= 2 else FACE_LIT
+	var parts := [[0.0, 0.14, 1.18], [0.14, 0.86, 1.0], [0.86, 1.0, 1.18]]
+	var origin := base3
+	var tip := Vector2.ZERO
+	for part: Array in parts:
+		var ring0: Array = []
+		var ring1: Array = []
+		for k in sides:
+			var a := TAU * float(k) / float(sides) + 0.26 + roll
+			var radial := (u * cos(a) + v * sin(a)) * half * float(part[2])
+			ring0.append(origin + axis * reach * float(part[0]) + radial)
+			ring1.append(origin + axis * reach * float(part[1]) + radial)
+		for k in sides:
+			var j := (k + 1) % sides
+			var mid_angle := TAU * (float(k) + 0.5) / float(sides) + 0.26 + roll
+			var normal := u * cos(mid_angle) + v * sin(mid_angle)
+			if normal.z <= 0.0: continue
+			var shine := pow(maxf(normal.dot(light), 0.0), 1.8)
+			var tone := shadow.lerp(lit_colour, shine).lerp(colour, 0.12)
+			for corner: Vector3 in [ring0[k], ring1[k], ring1[j], ring0[k], ring1[j], ring0[j]]:
+				fill.append(Vector2(corner.x, corner.y)); fill_colours.append(tone)
+			lines.append(Vector2(ring0[k].x, ring0[k].y)); lines.append(Vector2(ring1[k].x, ring1[k].y))
+		# End cap toward the muzzle.
+		var cap_shine := pow(maxf(axis.dot(light), 0.0), 1.8)
+		var cap_tone := shadow.lerp(lit_colour, cap_shine).lerp(colour, 0.12)
+		for k in sides:
+			var j := (k + 1) % sides
+			var centre3: Vector3 = origin + axis * reach * float(part[1])
+			for corner: Vector3 in [centre3, ring1[k], ring1[j]]:
+				fill.append(Vector2(corner.x, corner.y)); fill_colours.append(cap_tone)
+			lines.append(Vector2(ring1[k].x, ring1[k].y)); lines.append(Vector2(ring1[j].x, ring1[j].y))
+		# Neon silhouette of this prism.
+		var hull_points := PackedVector2Array()
+		for corner: Vector3 in ring0 + ring1: hull_points.append(Vector2(corner.x, corner.y))
+		var hull := Geometry2D.convex_hull(hull_points)
+		var order := PackedInt32Array()
+		order.resize(fill.size())
+		for i in fill.size(): order[i] = i
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
+		fill.clear(); fill_colours.clear()
+		canvas.draw_multiline(lines, colour.darkened(0.1).lerp(Color.WHITE, 0.35), 1.0, true)
+		lines.clear()
+		if hull.size() > 2:
+			# No additive glow loop: it is drawn over everything and made the cannon look see-through.
+			# Outline like the bodies' neon rim (a coloured tube with a hot core), drawn directly.
+			var closed := PackedVector2Array(hull)
+			closed.append(hull[0])
+			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.2), 2.4, true)
+			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.75), 1.0, true)
+		var end3: Vector3 = origin + axis * reach * float(part[1])
+		tip = Vector2(end3.x, end3.y)
+	# The bore(s): dark hexagons in the muzzle face that glow with the charge; `holes` > 1 is a
+	# cluster (one in the middle, the rest round it) for the shotgun.
+	var tip3: Vector3 = origin + axis * reach
+	var bore_colour := Color(0.06, 0.02, 0.10).lerp(colour.lerp(Color.WHITE, 0.45), 0.25 + 0.75 * bore)
+	var spots: Array = [Vector2.ZERO]
+	if holes > 1:
+		for h in holes - 1:
+			spots.append(Vector2.from_angle(PI * 0.25 + roll + TAU * float(h) / float(holes - 1)) * 0.66)
+	var spot_size := 0.62 if holes <= 1 else 0.27
+	var hole_sides := 6 if holes <= 1 else 12
+	for spot: Vector2 in spots:
+		var bore_points := PackedVector2Array()
+		var centre3: Vector3 = tip3 + (u * spot.x + v * spot.y) * half
+		for k in hole_sides:
+			var a := TAU * float(k) / float(hole_sides) + 0.26 + roll
+			var p := centre3 + (u * cos(a) + v * sin(a)) * half * spot_size
+			bore_points.append(Vector2(p.x, p.y))
+		canvas.draw_colored_polygon(bore_points, Color(0.02, 0.0, 0.05).lerp(bore_colour, 0.5 if holes > 1 else 1.0))
+		if holes > 1:
+			var rim_loop := PackedVector2Array(bore_points)
+			rim_loop.append(bore_points[0])
+			canvas.draw_polyline(rim_loop, colour.lerp(Color.WHITE, 0.7), 1.6, true)
+	(glow.spots as Array).append([tip, half * (1.0 + 1.0 * bore), Color(colour, 0.10 + 0.35 * bore)])
+	return tip
+
+
+## How far the aligned face (see "align") lies from the crystal's centre, in radii.
+static func face_reach() -> float:
+	_build()
+	var face: PackedInt32Array = _faces[0]
+	var total := 0.0
+	for index in face: total += (_normals[0] as Vector3).dot(_vertices[index])
+	return total / float(face.size())
+
+
+## The turn a crystal drawn with (seed, turn) and no pose has, so parts can ride on it.
+static func spin_basis(seed_value: int, turn: float) -> Basis:
+	var axis := Vector3(_random(seed_value, 1) - 0.5, _random(seed_value, 2) - 0.5, 0.6 + 0.4 * _random(seed_value, 3)).normalized()
+	var start := Basis(Vector3(_random(seed_value, 4), _random(seed_value, 5), _random(seed_value, 6)).normalized(), _random(seed_value, 7) * TAU)
+	return Basis(axis, turn * TUMBLE) * start
+
+static func face_count() -> int:
+	_build()
+	return _faces.size()
+
+## [outward normal, distance from the centre to the face plane (in radii)] of face `index`.
+static func face_data(index: int) -> Array:
+	_build()
+	var face: PackedInt32Array = _faces[index]
+	var normal: Vector3 = _normals[index]
+	var total := 0.0
+	for corner in face: total += normal.dot(_vertices[corner])
+	return [normal, total / float(face.size())]
