@@ -10,6 +10,7 @@ const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
+const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
@@ -304,7 +305,11 @@ func _draw() -> void:
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
 		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
-		if enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
+		if kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
+			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
+			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
+			NeonSpecials.dash(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part)
+		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake
 			draw_colored_polygon(points, enemy_color.darkened(0.12).lerp(Color.WHITE, 0.3 * hit_part))
@@ -316,6 +321,9 @@ func _draw() -> void:
 			if kind in COMET_KINDS:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
+			elif kind == 3:
+				# 분열: a crystal with a smaller piece breaking off (sample sheet 2026-10-14).
+				NeonSpecials.split(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, int(enemy.id), hit_part)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
 				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part)

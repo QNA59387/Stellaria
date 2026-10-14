@@ -86,9 +86,10 @@ static func _build() -> void:
 
 ## Draws one crystal on `canvas` and queues its glowing front edges in `glow`
 ## (see empty_glow). `turn` is the meteor's own rotation; `hit` (0..1) is a fresh hit.
-static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, size: String, seed_value: int, hit: float = 0.0) -> void:
+static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, size: String, seed_value: int, hit: float = 0.0, tint: Color = Color(0, 0, 0, 0)) -> void:
 	_build()
-	var colour: Color = (COLOUR[size] as Color).lerp(Color.WHITE, 0.6 * hit)
+	# `tint` (when given) replaces the size colour, for special kinds drawn as crystals.
+	var colour: Color = (tint if tint.a > 0.0 else COLOUR[size] as Color).lerp(Color.WHITE, 0.6 * hit)
 	# Each meteor tumbles about its own axis, tilted toward the viewer so the turn is visible.
 	var axis := Vector3(_random(seed_value, 1) - 0.5, _random(seed_value, 2) - 0.5, 0.6 + 0.4 * _random(seed_value, 3)).normalized()
 	var start := Basis(Vector3(_random(seed_value, 4), _random(seed_value, 5), _random(seed_value, 6)).normalized(), _random(seed_value, 7) * TAU)

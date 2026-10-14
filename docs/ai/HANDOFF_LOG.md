@@ -773,3 +773,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 - User: line width should follow size (the smallest showed only outline) and joints where two edges meet looked doubled. `scripts/ui/neon_gem.gd`: width = radius*0.05 clamped 0.7-2.2 px, glow passes scaled by radius/30 (0.35-1.2). Inner edges are opaque lines (no alpha stacking); the silhouette is ordered into one closed polyline per meteor, drawn once and glowed with one strip per pass, so corners are no brighter than sides. Glow data is now `{"loops": [...]}`.
 - Verified: theme 58/0; hidden capture `validation/20261014-neonline-*.png`, 13.86 ms. Joint brightness judged only at capture resolution; user to confirm in play. Queue 22/31 (71.0%).
+
+## 2026-10-14 KST — Neon looks for 분열, 돌진, 연쇄 돌진 — Claude Opus 5.5 (Claude Code, local)
+
+- User sample sheet: 분열 lilac twin crystal, 돌진 orange arrow crystal with flame shards, 연쇄 돌진 long red crystal with chevrons and shards. New `scripts/ui/neon_specials.gd`: `split` draws two tumbling `NeonGem` crystals (main 0.78r, breaking piece 0.42r) in lilac via a new optional `tint` argument; `dash` draws a flat cut gem pointing along the flight/aim heading, faces lit from the upper right, opaque inner lines (hub spokes on 돌진; keel and three chevrons on 연쇄 돌진), rim in the shared neon glow, and drifting shards (plus flame streaks on 돌진). `world.gd`: kinds 3, 4, 5 use these; dash warning lines unchanged; hitboxes unchanged.
+- Verified: theme 58/0; hidden capture `validation/20261014-neonspecial-*.png` (crowd shows all three), 14.33 ms with every kind and 220 shots. Motion of shards not visible in stills. Queue 22/31 (71.0%).
