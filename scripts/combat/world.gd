@@ -11,6 +11,7 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
+const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
@@ -28,6 +29,7 @@ var glows: Array = []
 ## Front edges of the neon crystals, drawn again wide and soft in the additive glow pass.
 var neon_lines := NeonGem.empty_glow()
 var glow_layer: Node2D
+var glow_back_layer: Node2D
 # Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
 # rock light shader) and their outline and highlight lines. The backdrop is a fixed picture on its own
 # CanvasLayer below the world. Warnings, shots and the ship are drawn by this node above them.
@@ -62,6 +64,13 @@ func bind(run_state: RefCounted) -> void:
 	glow_layer.material = additive
 	glow_layer.draw.connect(_draw_glow)
 	add_child(glow_layer)
+	# Additive pass behind the world's own drawing: flames sit behind the crystals they leave.
+	glow_back_layer = Node2D.new()
+	glow_back_layer.name = "GlowBack"
+	glow_back_layer.show_behind_parent = true
+	glow_back_layer.material = additive
+	glow_back_layer.draw.connect(func() -> void: NeonGem.draw_glow_back(glow_back_layer, neon_lines))
+	add_child(glow_back_layer)
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		if kind == "hit_enemy":
 			_add_impact(at)
@@ -93,6 +102,7 @@ func _process(dt: float) -> void:
 			if hit_glow[id] <= 0: hit_glow.erase(id)
 	queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
+	if glow_back_layer != null: glow_back_layer.queue_redraw()
 	if rock_layer != null:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
@@ -303,7 +313,11 @@ func _draw() -> void:
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
 		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
-		if kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
+		if kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
+			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
+			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
+			NeonKinds.draw(self, neon_lines, enemy, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39, state.elapsed, looks_at, hit_part)
+		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
 			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
 			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
 			NeonSpecials.dash(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, float(enemy.warning) > 0, float(enemy.get("dash", 0.0)) > 0)
@@ -341,11 +355,6 @@ func _draw() -> void:
 			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS,0,TAU,64,Color(1,0.36,0.50,0.35+charge*0.35),2,true)
 			draw_arc(enemy.pos,enemy.radius+8,0,TAU*charge,32,Color.WHITE,3,true)
 			draw_string(UI_FONT,enemy.pos+Vector2(-38,enemy.radius+30),"폭발 준비",HORIZONTAL_ALIGNMENT_CENTER,76,12,enemy_color)
-		if kind == 16 and float(enemy.get("warning",0)) > 0:
-			var mine_progress: float = clampf(1.0-float(enemy.warning)/0.35,0,1)
-			draw_circle(enemy.pos,Special.MINE_RADIUS,Color(0.28,0.10,0.55,0.06+mine_progress*0.05))
-			draw_arc(enemy.pos,Special.MINE_RADIUS,0,TAU,48,Color("8d74ff"),2,true)
-			draw_arc(enemy.pos,enemy.radius+(Special.MINE_RADIUS-enemy.radius)*mine_progress,0,TAU,40,Color("65d9ff"),3,true)
 		if kind == 18:
 			var pulse: float = 0.5+0.5*sin(state.elapsed*7)
 			draw_circle(enemy.pos,enemy.radius*(0.30+0.08*pulse),Color("fff2a6"))
@@ -355,51 +364,21 @@ func _draw() -> void:
 				draw_circle(enemy.pos,Special.PULSE_RADIUS,Color(1,0.40,0.20,0.035+0.04*pulse_progress))
 				draw_arc(enemy.pos,Special.PULSE_RADIUS,0,TAU,72,Color("ffbd47"),3,true)
 				draw_arc(enemy.pos,enemy.radius+(Special.PULSE_RADIUS-enemy.radius)*pulse_progress,0,TAU,60,Color("fff2a6"),3,true)
-		if kind == 25:
-			draw_arc(enemy.pos,enemy.radius+7,0,TAU,30,Color("8bd0ff"),2,true)
-			draw_arc(enemy.pos,enemy.radius+14,0,TAU,34,Color(0.55,0.82,1,0.55),1.5,true)
-			if float(enemy.get("warning",0)) > 0:
-				var wave_progress: float = clampf(1.0-float(enemy.warning),0,1)
-				draw_circle(enemy.pos,Special.WAVE_RADIUS,Color(0.55,0.82,1,0.035+0.035*wave_progress))
-				draw_arc(enemy.pos,Special.WAVE_RADIUS,0,TAU,72,Color(0.55,0.82,1,0.65),2,true)
-				draw_arc(enemy.pos,enemy.radius+(Special.WAVE_RADIUS-enemy.radius)*wave_progress,0,TAU,64,Color("d7f1ff"),3,true)
-		if kind in [9,22] and float(enemy.get("warning",0)) > 0:
+		if kind == 25 and float(enemy.get("warning",0)) > 0:
+			var wave_progress: float = clampf(1.0-float(enemy.warning),0,1)
+			draw_circle(enemy.pos,Special.WAVE_RADIUS,Color(NeonKinds.colour_of(25),0.035+0.035*wave_progress))
+			draw_arc(enemy.pos,Special.WAVE_RADIUS,0,TAU,72,Color(NeonKinds.colour_of(25),0.65),2,true)
+			draw_arc(enemy.pos,enemy.radius+(Special.WAVE_RADIUS-enemy.radius)*wave_progress,0,TAU,64,NeonKinds.colour_of(25).lerp(Color.WHITE,0.6),3,true)
+		if kind == 22 and float(enemy.get("warning",0)) > 0:
 			var beam_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
-			var warning_color := Color(enemy_color,0.55 if kind == 9 else 0.40)
-			draw_line(enemy.pos,beam_end,warning_color,5 if kind == 9 else 2,true)
+			var warning_color := Color(enemy_color,0.40)
+			draw_line(enemy.pos,beam_end,warning_color,2,true)
 			draw_line(enemy.pos,beam_end,Color(1,0.85,0.92,0.38),1,true)
 			draw_circle(enemy.pos,10+6*(0.5+0.5*sin(state.elapsed*9)),Color(enemy_color,0.22))
-		if kind == 9 and float(enemy.get("laser",0)) > 0:
-			var laser_fade: float = clampf(float(enemy.laser)/Special.LASER_DURATION,0,1)
-			var laser_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
-			var laser_width: float = 14.0*(0.25+0.75*laser_fade)
-			draw_line(enemy.pos,laser_end,Color(enemy_color,0.18*laser_fade),laser_width*2.4,true)
-			draw_line(enemy.pos,laser_end,Color(enemy_color,0.88*laser_fade),laser_width,true)
-			draw_line(enemy.pos,laser_end,Color(1,1,1,0.96*laser_fade),maxf(1,laser_width*0.22),true)
 		if kind == 10:
 			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
 			draw_arc(enemy.pos,Special.BUFF_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,true)
 			draw_arc(enemy.pos,enemy.radius+12,0,TAU*buff_progress,40,enemy_color,3,true)
-			for marker in 4:
-				var marker_pos: Vector2 = enemy.pos+Vector2.from_angle(marker*TAU/4.0)*enemy.radius*0.5
-				draw_rect(Rect2(marker_pos-Vector2(4,4),Vector2(8,8)),enemy_color)
-		if kind == 15:
-			draw_circle(enemy.pos,Special.LENS_RADIUS,Color(enemy_color,0.025))
-			draw_arc(enemy.pos,Special.LENS_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,true)
-			for ring_radius in [enemy.radius+7.0,enemy.radius+15.0]: draw_arc(enemy.pos,ring_radius,0,TAU,32,Color(enemy_color,0.72),1.5,true)
-		if kind == 17:
-			draw_arc(enemy.pos,enemy.radius*0.55,0,TAU,24,Color("eadbff"),2,true)
-		if kind == 23:
-			var shield_progress: float = clampf(1-float(enemy.get("support_timer",Special.SHIELD_PERIOD))/Special.SHIELD_PERIOD,0,1)
-			draw_arc(enemy.pos,Special.SHIELD_RADIUS,0,TAU,52,Color(enemy_color,0.26),1,true)
-			draw_arc(enemy.pos,maxf(enemy.radius+22,Special.SHIELD_RADIUS*shield_progress),0,TAU,48,Color(enemy_color,0.62),2,true)
-			var satellites: Array = enemy.get("satellites",[])
-			for satellite_index in satellites.size():
-				if float(satellites[satellite_index]) <= 0: continue
-				var sat := Special.satellite_position(enemy,satellite_index)
-				var sat_pos := Vector2(sat.x,sat.y)
-				draw_circle(sat_pos,sat.z,Color("38495f"))
-				draw_arc(sat_pos,sat.z,0,TAU,20,enemy_color,2,true)
 		if kind == 26:
 			var rush_direction: Vector2 = enemy.velocity.normalized() if enemy.velocity.length_squared() > 0 else enemy.pos.direction_to(enemy.get("aim",state.player))
 			if float(enemy.get("warning",0)) > 0:
@@ -425,14 +404,9 @@ func _draw() -> void:
 			draw_polyline(PackedVector2Array(Array(core)+[core[0]]),Color("f5ffe1"),1.5,true)
 		elif kind == 21:
 			if int(enemy.hatch_count) < 3:
-				var progress: float = clampf(1.0-float(enemy.attack)/5.625,0,1)
-				draw_arc(enemy.pos,enemy.radius+12,0,TAU*progress,40,enemy_color,3,true)
 				if enemy.attack < 1:
 					draw_arc(enemy.pos,enemy.radius+15+4*sin(state.elapsed*14),0,TAU,32,enemy_color,2,true)
 					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"부화 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)
-			for marker in range(maxi(0,3-int(enemy.hatch_count))):
-				var marker_pos: Vector2 = enemy.pos+Vector2.from_angle(marker*TAU/3.0)*enemy.radius*0.5
-				draw_circle(marker_pos,5,enemy_color)
 		if float(enemy.get("burn_time",0)) > 0:
 			draw_arc(enemy.pos,enemy.radius+3,0,TAU,24,Color("ff752c"),2,true)
 		if int(enemy.get("buff_stacks",0)) > 0:

@@ -67,10 +67,10 @@ static func dash(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	if dashing:
 		_afterimages(canvas, glow, rim, -forward, radius, colour)
 	if chain:
-		_flame(glow, place.call(Vector2(tail + 0.15, 0.0)), -forward, radius * (3.2 if dashing else 1.4), radius * 0.62, colour, elapsed, seed_value)
+		_flame(glow, place.call(Vector2(tail + 0.55, 0.0)), -forward, radius * (3.2 if dashing else 1.4), radius * 0.62, colour, elapsed, seed_value)
 		_side_shards(canvas, glow, center, radius, heading, colour, elapsed, seed_value, 2.0 if dashing else 1.0)
 	else:
-		_flame(glow, place.call(Vector2(tail + 0.15, 0.0)), -forward, radius * (3.6 if dashing else 1.9), radius * 0.70, colour, elapsed, seed_value)
+		_flame(glow, place.call(Vector2(tail + 0.55, 0.0)), -forward, radius * (3.6 if dashing else 1.9), radius * 0.70, colour, elapsed, seed_value)
 		_sparks(canvas, glow, center, radius, -forward, colour, elapsed, seed_value, 2.0 if dashing else 1.0)
 	if charging: _gathering(canvas, glow, center, radius, colour, elapsed, seed_value)
 	# Faces: the table looks almost straight at the viewer; each bevel slopes out toward its
@@ -199,7 +199,13 @@ static func _flame(glow: Dictionary, root: Vector2, back: Vector2, length: float
 			previous_left = left
 			previous_right = right
 			previous_colour = shade
-		_glow_triangles(glow, points, colours)
+		# Behind the crystal, so the flame grows out from under it instead of ending at its rim.
+		var tris: PackedVector2Array = glow.back_tris
+		var tri_colours: PackedColorArray = glow.back_colors
+		for point: Vector2 in points: tris.append(point)
+		for shade: Color in colours: tri_colours.append(shade)
+		glow.back_tris = tris
+		glow.back_colors = tri_colours
 
 ## Sparks thrown back out of the dash flame.
 static func _sparks(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, back: Vector2, colour: Color, elapsed: float, seed_value: int, speed: float) -> void:

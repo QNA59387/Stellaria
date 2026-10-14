@@ -1,0 +1,12 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+CAPTURED 20261014-neon9-sample
+CAPTURED 20261014-neon9-variants-plain
+CAPTURED 20261014-neon9-variants-lit
+CAPTURED 20261014-neon9-backdrop
+CAPTURED 20261014-neon9-game
+CAPTURED 20261014-neon9-background-before
+CAPTURED 20261014-neon9-background-after
+CAPTURED 20261014-neon9-crowd
+FRAMES meteors=65 hostile=220 frame_ms=23.00 meteors_only_frame_ms=16.44 staged_frame_ms=2.97 (15 meteors)

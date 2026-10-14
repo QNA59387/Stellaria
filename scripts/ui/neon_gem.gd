@@ -185,7 +185,7 @@ static func _walk(next_on_rim: Dictionary) -> PackedInt32Array:
 ## triangles with per-corner colour (flames, shard and chevron glow) and soft bloom spots
 ## ([position, radius, colour]).
 static func empty_glow() -> Dictionary:
-	return {"loops": [], "tris": PackedVector2Array(), "tri_colors": PackedColorArray(), "spots": []}
+	return {"loops": [], "tris": PackedVector2Array(), "tri_colors": PackedColorArray(), "spots": [], "back_tris": PackedVector2Array(), "back_colors": PackedColorArray()}
 
 ## Draws the queue on an additive canvas: the bloom spots first, then each silhouette wide and
 ## soft (one strip per pass, so nothing overlaps within a pass), then the triangles in one batch.
@@ -200,3 +200,13 @@ static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
 	order.resize(points.size())
 	for i in points.size(): order[i] = i
 	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.tri_colors)
+
+## Draws the additive triangles meant to sit behind the crystals (flames) on a canvas that is
+## drawn behind the world.
+static func draw_glow_back(canvas: CanvasItem, glow: Dictionary) -> void:
+	var points: PackedVector2Array = glow.back_tris
+	if points.is_empty(): return
+	var order := PackedInt32Array()
+	order.resize(points.size())
+	for i in points.size(): order[i] = i
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.back_colors)
