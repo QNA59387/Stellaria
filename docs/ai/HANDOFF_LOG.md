@@ -673,3 +673,9 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - `shaders/rocklight.gdshader`: shadows go to saturated magenta and violet instead of navy; lit faces and glints brighter.
 - Evidence: theme suite 58/0; hidden capture `validation/20261014-bright-*.png`, 11.25 ms for 65 meteors and 220 shots. Full regression not rerun (drawing only; last full run 2366/0, 920/0).
 - Open: small mint meteors still read grey-blue; halo/rim glow, crater floors (skull look), hit burst are the next steps.
+
+## 2026-10-14 KST — Meteor halo and edge glow — Claude Opus 5.5 (Claude Code, local)
+
+- Step 3 of the user's list: `MeteorShapes.append` adds one faint halo per meteor in its own colour (radius 1.9 r, alpha 0.22) instead of the grey lower-right haze spot; edge highlights toward the star are brighter and take the meteor's colour. `rocklight.gdshader` pulls small (mint) meteors back toward their base hue.
+- Evidence: theme suite 58/0; hidden capture `validation/20261014-halo-*.png`, 10.97 ms for 65 meteors and 220 shots. Full regression not rerun (drawing only).
+- Agent's view of the capture: the halo is subtle, edges read brighter; small meteors are better but still more grey-teal than mint. Next: craters (dark floors look like skulls), hit burst, then special kinds' colour identity.

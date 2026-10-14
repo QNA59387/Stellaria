@@ -42,7 +42,8 @@ void fragment() {
 	colour += vec3(0.94, 0.10, 0.54) * grazing * bounce * pigment * 0.95;
 	float reflected_edge = smoothstep(0.66, 0.90, length(UV)) * smoothstep(0.18, 0.78, dot(UV, normalize(vec2(0.70, 0.72))));
 	colour = mix(colour, vec3(0.83, 0.10, 0.57) * pigment, reflected_edge * 0.56 * (1.0 - 0.65 * mint));
-	colour += base * mint * 0.12;
+	// Small meteors must stay clearly mint: pull their colour back toward the base hue.
+	colour = mix(colour, max(colour, base * 1.10), mint * 0.55);
 
 	COLOR = vec4(mix(base, colour, light), 1.0);
 }

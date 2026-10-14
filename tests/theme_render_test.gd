@@ -142,12 +142,13 @@ func verify() -> void:
 	var edge_ok: bool = built.edge.size() >= 2 and built.edge.size() < Shapes.variants("large")[4242 % 6].outline.size() * 2
 	for i in range(0, built.edge.size(), 2): edge_ok = edge_ok and (((built.edge[i] + built.edge[i+1]) * 0.5) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) < 0.3
 	check(rim_ok and edge_ok,"sharp highlights lie on the side that faces the star, the dark outline on the other side; no outline all around")
-	var glow_ok := true
+	var glow_ok: bool = built.glows.size() >= 1 and built.glows.size() <= 4
 	for spot: Array in built.glows:
 		var offset: Vector2 = (spot[0] as Vector2) - Vector2(400,300)
-		var reflected: bool = (spot[2] as Color).a <= 0.10001 and offset.x > 0 and offset.y > 0
-		glow_ok = glow_ok and (offset.normalized().dot(Shapes.LIGHT) > 0.5 or reflected)
-	check(glow_ok and built.glows.size() <= 4,"bounded stellar bloom plus one dim lower-right nebula reflection")
+		# Either the halo around the meteor (wide, faint, centred) or bloom on an edge facing the star.
+		var halo: bool = offset.length() < 30.0 * 0.2 and float(spot[1]) > 30.0 and (spot[2] as Color).a <= 0.25
+		glow_ok = glow_ok and (halo or offset.normalized().dot(Shapes.LIGHT) > 0.5)
+	check(glow_ok,"one faint halo around the meteor plus a few blooms on edges facing the star")
 	var plain := Shapes.empty_mesh()
 	Shapes.append(plain, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.BASE.large, 0.0, false)
 	check(plain.rim.is_empty() and plain.glows.is_empty() and plain.points == built.points,"the form is the same without highlights")

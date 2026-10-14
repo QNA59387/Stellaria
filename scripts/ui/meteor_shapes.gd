@@ -244,14 +244,15 @@ static func append(mesh: Dictionary, center: Vector2, radius: float, size: Strin
 		var b := center + Vector2(to.x * flip * cos_turn - to.y * sin_turn, to.x * flip * sin_turn + to.y * cos_turn) * radius
 		var strength := (toward - 0.45) / 0.55
 		rim.append(a); rim.append(b)
-		rim_colors.append(Color(WARM, minf(0.80, 0.18 + 0.48 * strength + hit)))
+		rim_colors.append(Color(body.lerp(WARM, 0.55).lightened(0.35), minf(1.0, 0.45 + 0.55 * strength + hit)))
 		# Bloom only on the edges that look almost straight at the star.
 		if strength > 0.60 and radius >= 10.0 and glow_count < 3:
 			# A broad, low-opacity bloom spills beyond the silhouette, not a white spot.
 			glows.append([center + ((a + b) * 0.5 - center) * 1.10, radius * 0.90, Color(WARM, 0.18 * strength)])
 			glow_count += 1
-	if radius >= 14.0:
-		glows.append([center + Vector2(0.65, 0.55) * radius, radius * 0.75, Color(0.80, 0.12, 0.68, 0.10)])
+	# Soft halo around the whole meteor in its own colour, a little toward the star
+	# (user direction 2026-10-14): the rock glows against space instead of a grey haze.
+	glows.append([center + LIGHT * radius * 0.15, radius * 1.9, Color(body.lerp(WARM, 0.35), 0.22)])
 	mesh.rim = rim
 	mesh.rim_colors = rim_colors
 

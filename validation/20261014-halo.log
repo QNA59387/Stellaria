@@ -1,0 +1,10 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+CAPTURED 20261014-halo-sample
+CAPTURED 20261014-halo-variants-plain
+CAPTURED 20261014-halo-variants-lit
+CAPTURED 20261014-halo-backdrop
+CAPTURED 20261014-halo-game
+CAPTURED 20261014-halo-crowd
+FRAMES meteors=65 hostile=220 frame_ms=10.97 meteors_only_frame_ms=4.31 staged_frame_ms=1.59 (15 meteors)
