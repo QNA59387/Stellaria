@@ -665,3 +665,11 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - User then compared the reference with a play screenshot. Gaps reported: objects in the reference are about 1.4-1.5 times larger (a gameplay-scale decision for the user); meteors are duller and darker than the reference (shadows go to navy instead of saturated magenta and violet); no soft halo or glowing rim; dark crater floors make coral meteors read like skulls; facets blur at real size; crystals, shots, hit burst and ship are smaller and less bright. Proposed order: scale decision, then brightness and saturation, halo and rim, lighter hexagonal craters, bigger glowing crystals, shots and hit burst.
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
 - Git state: Codex's round and this cleanup committed on `main` right after this entry.
+
+## 2026-10-14 KST — Meteors brighter and drawn larger — Claude Opus 5.5 (Claude Code, local)
+
+- User decision: draw objects somewhat larger (not as large as the reference) and do step 2 (brightness and saturation).
+- `scripts/combat/world.gd`: `DRAW_SCALE` 1.18 for meteor drawing and the ship; crystals x1.3, shots longer and x1.3 wider. Hitboxes unchanged (drawing only).
+- `shaders/rocklight.gdshader`: shadows go to saturated magenta and violet instead of navy; lit faces and glints brighter.
+- Evidence: theme suite 58/0; hidden capture `validation/20261014-bright-*.png`, 11.25 ms for 65 meteors and 220 shots. Full regression not rerun (drawing only; last full run 2366/0, 920/0).
+- Open: small mint meteors still read grey-blue; halo/rim glow, crater floors (skull look), hit burst are the next steps.

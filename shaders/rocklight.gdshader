@@ -22,10 +22,12 @@ void fragment() {
 	// Shadow keeps the meteor's hue but drops to plum and indigo; the lit end takes the star's peach.
 	float pigment = max(max(base.r, base.g), base.b);
 	float mint = smoothstep(0.06, 0.20, base.g - max(base.r, base.b));
-	vec3 deep = mix(base * vec3(0.23, 0.15, 0.43), night * pigment, 0.35);
-	vec3 dusk = base * vec3(0.48, 0.32, 0.73);
-	vec3 bright = mix(base * 1.20, star_colour * pigment, 0.34);
-	vec3 glint = mix(base, vec3(1.0, 0.88, 0.96) * pigment, 0.68) * 1.20;
+	// User direction 2026-10-14: brighter and more saturated; shadows go to magenta and
+	// violet instead of sinking into navy.
+	vec3 deep = mix(base * vec3(0.42, 0.24, 0.66), vec3(0.42, 0.10, 0.52) * pigment, 0.40);
+	vec3 dusk = mix(base * 0.80, vec3(0.78, 0.26, 0.86) * pigment, 0.30);
+	vec3 bright = mix(base * 1.28, star_colour * pigment, 0.30);
+	vec3 glint = mix(base, vec3(1.0, 0.90, 0.97) * pigment, 0.70) * 1.30;
 	vec3 colour = mix(deep, dusk, smoothstep(-0.32, 0.20, facing));
 	colour = mix(colour, base, smoothstep(0.20, 0.64, facing));
 	colour = mix(colour, bright, smoothstep(0.52, 0.88, facing));

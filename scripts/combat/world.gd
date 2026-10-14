@@ -17,6 +17,10 @@ const BACKGROUND_NAME := "background"
 const COMET_KINDS := [20, 26]
 ## Length of the flash where a shot lands, in seconds.
 const IMPACT_TIME := 0.10
+## User decision 2026-10-14: meteors, ship, crystals and shots are drawn somewhat larger.
+## Hitboxes are unchanged; the carved outline averages about 0.85 of the shape, so at this
+## scale the drawn rock stays close to the collision circle.
+const DRAW_SCALE := 1.18
 # Bright spots of this frame for the additive pass: [position, radius, colour].
 var glows: Array = []
 var glow_layer: Node2D
@@ -244,7 +248,7 @@ func _draw() -> void:
 		# A potion in the buff's colour; its name and effect are on the HUD icon after pickup.
 		Visuals.potion(self,pickup.pos,BUFF_COLORS[pickup.kind],state.elapsed)
 	for gem: Dictionary in state.gems:
-		Visuals.crystal(self, gem.pos, 6.0 if int(gem.value) < 40 else 8.0, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
+		Visuals.crystal(self, gem.pos, (6.0 if int(gem.value) < 40 else 8.0) * 1.3, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
 		glows.append([gem.pos, 16.0, Color(0.3, 0.8, 1.0, 0.30)])
 	for merge: Dictionary in state.gem_merges:
 		for orb: Dictionary in merge.orbs:
@@ -303,13 +307,13 @@ func _draw() -> void:
 			var turn := float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
 			if kind in COMET_KINDS:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: their own shape set and colour.
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.BASE[ORDINARY_CLASS[kind]], hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.BASE[ORDINARY_CLASS[kind]], hit_part, star_light)
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius), MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
+				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
@@ -430,7 +434,7 @@ func _draw() -> void:
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
 	for bullet: Dictionary in state.bullets:
-		Visuals.streak(self, bullet.pos - bullet.velocity.normalized() * 16, bullet.pos, Color("6fdcff"), float(bullet.get("radius", 4)))
+		Visuals.streak(self, bullet.pos - bullet.velocity.normalized() * 22, bullet.pos, Color("6fdcff"), float(bullet.get("radius", 4)) * 1.3)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:
@@ -487,7 +491,9 @@ func _draw() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
 	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
-		Visuals.ship(self, pos, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0)
+		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE)
+		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0)
+		draw_set_transform(Vector2.ZERO)
 		if state.shield > 0:
 			draw_circle(pos, 27, Color(0.45,0.85,1,0.07))
 			draw_arc(pos, 27, 0, TAU, 48, Color(0.55,0.9,1,0.55), 1.5, true)
