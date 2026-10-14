@@ -5,10 +5,12 @@ extends RefCounted
 ## shaders/rocklight.gdshader can light it per pixel: the light stays in the upper right however
 ## the meteor turns, because the directions are turned with the meteor before they are sent.
 ##
-## A shape has: a dented, uneven outline; a ring of steep cut faces along the rim (the chamfer);
-## irregular inner faces cut as Voronoi cells (4, 8 or 11 by size), each leaning its own way
-## with a soft gradient and a slight tone of its own; and craters made of a thin raised lip, a
-## steep inner wall and a dark floor.
+## A shape is a low-poly ball (user direction 2026-10-14: angular, yet reading as a sphere):
+## a dented, uneven outline; a ring of steep cut faces along the rim (the chamfer); irregular
+## flat inner faces cut as Voronoi cells (6, 12 or 18 by size). Every face is flat (one surface
+## direction for the whole face, so cuts stay sharp) and faces where a ball would face at that
+## spot, tilted a little on its own. Craters sit on the ball: they flatten toward the rim, and
+## their lip, wall and floor are lit by the same light, so the wall nearer the star is shaded.
 
 const VARIANTS := 6
 const SIZES := ["small", "medium", "large"]
@@ -42,28 +44,34 @@ static func variants(size: String) -> Array:
 	_sets[size] = made
 	return made
 
-## The x and y of a unit surface direction that leans by `lean` (0 = faces the viewer).
-static func _facing(lean: Vector2) -> Vector2:
-	return lean / sqrt(lean.length_squared() + 1.0)
+## Longest x and y a surface direction may have (0.94 is almost edge-on).
+const EDGE_ON := 0.94
 
-## Adds one face. Its corners lean almost the same way; a little of each corner's own
-## position is mixed in (`soft`) so that the face has a gradient across it.
-static func _add_face(shape: Dictionary, corners: Array, lean: Vector2, soft: float, shade: float) -> void:
+## The x and y of the direction a ball's surface faces at `spot`, plus a tilt of its own.
+static func _sphere(spot: Vector2, tilt: Vector2 = Vector2.ZERO) -> Vector2:
+	var facing := spot + tilt
+	return facing.normalized() * EDGE_ON if facing.length() > EDGE_ON else facing
+
+static func _centroid(polygon: PackedVector2Array) -> Vector2:
+	var sum := Vector2.ZERO
+	for point: Vector2 in polygon: sum += point
+	return sum / float(polygon.size())
+
+## Adds one flat face: all its corners face `facing`, so cuts between faces stay sharp.
+static func _add_face(shape: Dictionary, corners: Array, facing: Vector2, shade: float) -> void:
 	var polygon := PackedVector2Array(corners)
-	shape.faces.append({"polygon": polygon, "lean": lean})
-	_fill(shape, polygon, lean, soft, shade)
-
-static func _fill(shape: Dictionary, polygon: PackedVector2Array, lean: Vector2, soft: float, shade: float) -> void:
+	shape.faces.append({"polygon": polygon, "lean": facing})
 	var order := Geometry2D.triangulate_polygon(polygon)
 	if order.is_empty():
 		order = PackedInt32Array()
 		for i in range(1, polygon.size() - 1):
 			order.append(0); order.append(i); order.append(i + 1)
+	# Low-frequency mineral variation per face, fixed in object space, not pixel noise.
+	var middle := _centroid(polygon)
+	var tint := 0.95 + 0.07 * sin(middle.x * 4.3 + middle.y * 2.8)
 	for i in order:
 		shape.corners.append(polygon[i])
-		shape.facing.append(_facing(lean + polygon[i] * soft))
-		# Low-frequency mineral variation, fixed in object space, not pixel noise.
-		var tint := 0.94 + 0.09 * sin(polygon[i].x * 4.3 + polygon[i].y * 2.8) + 0.045 * cos(polygon[i].y * 5.1 - polygon[i].x)
+		shape.facing.append(facing)
 		shape.shade.append(shade * tint)
 
 ## Clip a face by a Voronoi bisector. Each cell is a broad irregular facet; no
@@ -83,7 +91,7 @@ static func _clip_cell(polygon: PackedVector2Array, normal: Vector2, limit: floa
 	return result
 
 static func _surface_cells(shape: Dictionary, ring: PackedVector2Array, size: String, seed_value: int) -> void:
-	var count := 4 if size == "small" else (8 if size == "medium" else 11)
+	var count := 6 if size == "small" else (12 if size == "medium" else 18)
 	var sites := PackedVector2Array()
 	var turn := _random(seed_value, 610) * TAU
 	# Golden-angle distribution with deterministic jitter avoids rows and regular spokes.
@@ -97,9 +105,11 @@ static func _surface_cells(shape: Dictionary, ring: PackedVector2Array, size: St
 			if i == j: continue
 			cell = _clip_cell(cell, sites[j] - sites[i], (sites[j].length_squared() - sites[i].length_squared()) * 0.5)
 		if cell.size() < 3: continue
-		var lean := sites[i] * 1.85 + Vector2.from_angle(_random(seed_value, 650 + i) * TAU) * 0.27
-		var tone := 0.87 + 0.20 * _random(seed_value, 680 + i)
-		_add_face(shape, Array(cell), lean, 0.85, tone)
+		# Where a ball faces at the middle of the cell, pushed out a little so the ball reads
+		# rounder, and tilted on its own so neighbouring faces catch the light differently.
+		var tilt := Vector2.from_angle(_random(seed_value, 650 + i) * TAU) * 0.14
+		var tone := 0.92 + 0.12 * _random(seed_value, 680 + i)
+		_add_face(shape, Array(cell), _sphere(_centroid(cell) * 1.12, tilt), tone)
 
 static func _build(size: String, seed_value: int) -> Dictionary:
 	var shape := {"corners": PackedVector2Array(), "facing": PackedVector2Array(), "shade": PackedFloat32Array(), "faces": [], "craters": [], "ridges": []}
@@ -126,8 +136,9 @@ static func _build(size: String, seed_value: int) -> Dictionary:
 	for i in count:
 		var next := (i + 1) % count
 		var out := ((outline[i] + outline[next]) * 0.5).normalized()
-		var lean := out.rotated((_random(seed_value, 70 + i) - 0.5) * 0.5) * (1.25 + 0.5 * _random(seed_value, 90 + i))
-		_add_face(shape, [outline[i], outline[next], ring[next], ring[i]], lean, 0.35, 0.96)
+		# Near the edge of the ball: almost edge-on, each a little turned along the rim.
+		var facing := out.rotated((_random(seed_value, 70 + i) - 0.5) * 0.4) * (0.84 + 0.10 * _random(seed_value, 90 + i))
+		_add_face(shape, [outline[i], outline[next], ring[next], ring[i]], _sphere(facing), 0.96)
 		shape.ridges.append([outline[i], outline[next], out])
 	_surface_cells(shape, ring, size, seed_value)
 	# Craters: few, of different size and depth, clear of the rim and of each other.
@@ -145,32 +156,35 @@ static func _build(size: String, seed_value: int) -> Dictionary:
 	for crater: Array in shape.craters: _add_crater(shape, crater[0], crater[1], crater[2], crater[3])
 	return shape
 
-## A crater is a raised lip, a steep wall that faces inward and a dark floor. Because the wall
-## faces inward, the wall away from the light is the lit one and the near wall is in shadow,
-## which is what makes it read as a hollow.
+## A crater is a raised lip, a steep wall that faces inward and a floor. All three face where
+## the ball faces at that spot, tilted outward (lip) or inward (wall), so the shader lights them
+## with the meteor: the wall nearer the star is shaded and the far wall is lit, which is what
+## makes it read as a hollow. Toward the rim the crater flattens along the radius, as on a ball.
 static func _add_crater(shape: Dictionary, at: Vector2, size: float, depth: float, turn: float) -> void:
 	var squash := Vector2(1.0, 0.86)
+	var ball := _sphere(at)
+	var radial := at.normalized() if at.length() > 0.01 else Vector2.RIGHT
+	var flatten := sqrt(maxf(0.35, 1.0 - at.length_squared()))
+	var place := func(offset: Vector2) -> Vector2: return at + offset - radial * offset.dot(radial) * (1.0 - flatten)
+	var steep := 0.55 * sqrt(depth)
 	for i in CRATER_SIDES:
 		var first := (Vector2.from_angle(i * TAU / CRATER_SIDES) * squash).rotated(turn)
 		var second := (Vector2.from_angle((i + 1) * TAU / CRATER_SIDES) * squash).rotated(turn)
 		var out := ((first + second) * 0.5).normalized()
 		# Lip: rises toward the edge of the hole.
-		_ring_quad(shape, at + first * size * 1.22, at + second * size * 1.22, at + second * size, at + first * size, out * 0.65, 1.14, at)
+		_flat_quad(shape, place.call(first * size * 1.22), place.call(second * size * 1.22), place.call(second * size), place.call(first * size), _sphere(ball, out * 0.30), 1.14)
 		# Wall: drops steeply inward.
-		_ring_quad(shape, at + first * size, at + second * size, at + second * size * 0.52, at + first * size * 0.52, -out * 1.9 * depth, 0.90, at)
-		# Floor: flat and in the hole's own shadow.
-		shape.corners.append(at); shape.corners.append(at + first * size * 0.52); shape.corners.append(at + second * size * 0.52)
-		for k in 3:
-			shape.facing.append(Vector2.ZERO)
-			# A shaded floor, not a black hole: dark floors read as eyes.
-			shape.shade.append(0.74 / sqrt(depth))
+		_flat_quad(shape, place.call(first * size), place.call(second * size), place.call(second * size * 0.52), place.call(first * size * 0.52), _sphere(ball, -out * steep), 0.90)
+		# Floor: faces like the ball there, a little darker. Dark floors read as eyes.
+		for corner: Vector2 in [at, place.call(first * size * 0.52), place.call(second * size * 0.52)]:
+			shape.corners.append(corner)
+			shape.facing.append(ball)
+			shape.shade.append(0.78)
 
-static func _ring_quad(shape: Dictionary, a: Vector2, b: Vector2, c: Vector2, d: Vector2, lean: Vector2, shade: float, center: Vector2 = Vector2.ZERO) -> void:
+static func _flat_quad(shape: Dictionary, a: Vector2, b: Vector2, c: Vector2, d: Vector2, facing: Vector2, shade: float) -> void:
 	for corner: Vector2 in [a, b, c, a, c, d]:
 		shape.corners.append(corner)
-		var radial := (corner - center).normalized() * lean.length()
-		if radial.dot(lean) < 0: radial = -radial
-		shape.facing.append(_facing(lean.lerp(radial, 0.85)))
+		shape.facing.append(facing)
 		shape.shade.append(shade)
 
 ## Adds one meteor to the frame's mesh. `mesh` holds "points", "colors" (the meteor's colour,

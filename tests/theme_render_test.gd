@@ -54,9 +54,9 @@ func verify() -> void:
 			for point: Vector2 in outline:
 				longest = maxf(longest, point.length()); shortest = minf(shortest, point.length())
 			shapes_ok = shapes_ok and outline.size() >= 8 and outline.size() <= 14 and is_equal_approx(longest, 1.0) and shortest >= 0.66
-			# The rim is a ring of cut faces; inside it lie three to eleven broader faces.
+			# The rim is a ring of cut faces; inside it lie five to eighteen flat faces.
 			var inner_faces: Array = shape.faces.slice(outline.size())
-			shapes_ok = shapes_ok and shape.ridges.size() == outline.size() and inner_faces.size() >= 3 and inner_faces.size() <= 11
+			shapes_ok = shapes_ok and shape.ridges.size() == outline.size() and inner_faces.size() >= 5 and inner_faces.size() <= 18
 			# No corner is shared by every inner face: they do not converge on one spot (a fan).
 			if inner_faces.size() > 3:
 				var shared: Array = Array(inner_faces[0].polygon)
@@ -84,16 +84,19 @@ func verify() -> void:
 			var covered := 0.0
 			for face: Dictionary in shape.faces: covered += polygon_area(face.polygon)
 			coverage_ok = coverage_ok and absf(covered - polygon_area(shape.outline)) < 0.0001
-			# Each front facet has a gradient while keeping discontinuous normals at cuts.
-			gradients_ok = gradients_ok and shape.facing[0].distance_to(shape.facing[1]) > 0.001 and absf(shape.shade[0] - shape.shade[1]) > 0.00001
-			# The same for the inner cells: within the first triangle of each cell the three corners
-			# face slightly different ways. Cells start after the rim faces (two triangles each).
-			var corner: int = shape.outline.size() * 6
-			for face: Dictionary in shape.faces.slice(shape.outline.size()):
-				gradients_ok = gradients_ok and shape.facing[corner].distance_to(shape.facing[corner + 1]) > 0.001 and shape.facing[corner].distance_to(shape.facing[corner + 2]) > 0.001
-				corner += (face.polygon.size() - 2) * 3
+			# Every face is flat (one surface direction over the whole face) and faces where a ball
+			# would face at its middle: an inner face's direction points the same way as its centre.
+			var corner := 0
+			for face: Dictionary in shape.faces:
+				var span: int = (face.polygon.size() - 2) * 3
+				for k in span: gradients_ok = gradients_ok and shape.facing[corner + k] == face.lean
+				var middle := Vector2.ZERO
+				for point: Vector2 in face.polygon: middle += point
+				middle /= float(face.polygon.size())
+				if middle.length() > 0.25: gradients_ok = gradients_ok and (face.lean as Vector2).dot(middle) > 0.0
+				corner += span
 	check(coverage_ok,"facet areas cover every silhouette exactly, without lost surface area")
-	check(gradients_ok,"surface direction and mineral tone vary within a face on all 18 shapes")
+	check(gradients_ok,"every face is flat and faces outward like a ball on all 18 shapes")
 	check(absf(Shapes.BASE.small.h - Shapes.BASE.medium.h) > 0.2 and absf(Shapes.BASE.medium.h - Shapes.BASE.large.h) > 0.2 and absf(Shapes.BASE.small.h - Shapes.BASE.large.h) > 0.1,"the three sizes have clearly different colours (mint, coral, blue-lavender)")
 	# Crater geometry: the wall faces inward (so its far side takes the light), the floor is flat and dark.
 	var hollow := {"corners": PackedVector2Array(), "facing": PackedVector2Array(), "shade": PackedFloat32Array(), "faces": [], "craters": [], "ridges": []}
@@ -107,7 +110,7 @@ func verify() -> void:
 		var dim: float = hollow.shade[i]
 		parts[snappedf(dim, 0.01)] = true
 		if is_equal_approx(dim, 1.14): lip_outward = lip_outward and hollow.facing[i].dot(hollow.corners[i]) > 0.0 and hollow.corners[i].length() >= 0.17
-		elif is_equal_approx(dim, 0.90): wall_inward = wall_inward and hollow.facing[i].dot(hollow.corners[i]) < 0.0 and hollow.facing[i].length() > 0.8
+		elif is_equal_approx(dim, 0.90): wall_inward = wall_inward and hollow.facing[i].dot(hollow.corners[i]) < 0.0 and hollow.facing[i].length() > 0.5
 		else: floor_dark = floor_dark and hollow.facing[i] == Vector2.ZERO and dim <= 0.80 and hollow.corners[i].length() <= 0.105
 	floor_dark = floor_dark and parts.size() == 3
 	check(wall_inward and floor_dark and lip_outward,"a crater has an outward lip, an inward wall and a flat dark floor")

@@ -685,3 +685,10 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Craters are six-sided pits with a stronger lip (shade 1.14), wall 0.90 and a lighter floor, so coral meteors no longer read as skulls; crater sizes 0.25/0.23/0.21 (small/medium/large). `shaders/rocklight.gdshader` reduces the magenta bounce and reflected edge on mint so small meteors stay mint.
 - Verified: theme suite 58/0; hidden capture `validation/20261014-crater-*.png`, 10.56 ms for 65 meteors and 220 shots. Feel is for the user to judge.
 - Next: step 5 (hit burst, crystals, shots). Queue progress unchanged: 22 of 31 (71.0%).
+
+## 2026-10-14 KST — Theme step 4.5: meteors as low-poly balls — Claude Opus 5.5 (Claude Code, local)
+
+- User: meteors should be more angular and read as spheres, with light to match. `scripts/ui/meteor_shapes.gd`: every face is now flat (one surface direction per face, no gradient inside), and faces where a ball would face at its centre plus a small own tilt; inner faces 6/12/18 by size (was 4/8/11); rim faces near edge-on. Crater lip, wall and floor face along the ball at the crater with an outward or inward tilt, so the shader shades the wall nearer the star; craters flatten toward the rim. Floor shade 0.78. Hitboxes and draw size unchanged; shader unchanged.
+- `tests/theme_render_test.gd`: the gradient check became "every face flat and facing outward like a ball"; inner face count 5-18; wall tilt threshold 0.5.
+- Verified: theme suite 58/0; hidden capture `validation/20261014-sphere-*.png`, 10.47 ms for 65 meteors and 220 shots. Full regression not rerun for this visual-only change. Feel is for the user to judge.
+- Queue progress unchanged: 22 of 31 (71.0%).
