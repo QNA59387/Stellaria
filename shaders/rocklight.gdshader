@@ -42,6 +42,16 @@ void fragment() {
 	colour += vec3(0.94, 0.10, 0.54) * grazing * bounce * pigment * 0.95 * (1.0 - 0.7 * mint);
 	float reflected_edge = smoothstep(0.66, 0.90, length(UV)) * smoothstep(0.18, 0.78, dot(UV, normalize(vec2(0.70, 0.72))));
 	colour = mix(colour, vec3(0.83, 0.10, 0.57) * pigment, reflected_edge * 0.56 * (1.0 - mint));
+	// Reflected starlight (user direction 2026-10-14): a hot glint where a face mirrors the star
+	// toward the viewer, plus a warm sheen on edges that turn to the star.
+	vec3 halfway = normalize(normalize(star_direction) + vec3(0.0, 0.0, 1.0));
+	float mirror = max(dot(normal, halfway), 0.0);
+	vec3 shine = mix(star_colour, vec3(1.0, 0.95, 0.90), 0.5);
+	colour += shine * (pow(mirror, 90.0) * 0.75 + pow(mirror, 12.0) * 0.10);
+	colour += star_colour * smoothstep(0.55, 0.92, length(UV)) * max(facing, 0.0) * 0.45;
+	// Clear, saturated colour: push each pixel away from its own grey.
+	float grey = dot(colour, vec3(0.30, 0.55, 0.15));
+	colour = max(mix(vec3(grey), colour, 1.30), vec3(0.0));
 	// Small meteors must stay clearly mint: pull their colour back toward the base hue.
 	colour = mix(colour, max(colour, base * 1.10), mint * 0.55);
 

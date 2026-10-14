@@ -7,9 +7,10 @@ extends RefCounted
 ##
 ## A shape is a low-poly ball (user direction 2026-10-14: angular, yet reading as a sphere):
 ## a dented, uneven outline; a ring of steep cut faces along the rim (the chamfer); irregular
-## flat inner faces cut as Voronoi cells (6, 12 or 18 by size). Every face is flat (one surface
-## direction for the whole face, so cuts stay sharp) and faces where a ball would face at that
-## spot, tilted a little on its own. Craters sit on the ball: they flatten toward the rim, and
+## inner faces cut as Voronoi cells (few and broad: 3, 5 or 7 by size). Each face faces where a
+## ball would face at its middle, tilted a little on its own; across the face the direction
+## still curves with the ball (user direction 2026-10-14), so light runs over a face as a
+## gradient while the cuts between faces stay sharp. Craters sit on the ball: they flatten toward the rim, and
 ## their lip, wall and floor are lit by the same light, so the wall nearer the star is shaded.
 
 const VARIANTS := 6
@@ -57,7 +58,11 @@ static func _centroid(polygon: PackedVector2Array) -> Vector2:
 	for point: Vector2 in polygon: sum += point
 	return sum / float(polygon.size())
 
-## Adds one flat face: all its corners face `facing`, so cuts between faces stay sharp.
+## How much a face still curves with the ball across its width (0 = flat).
+const CURVE := 0.55
+
+## Adds one face facing `facing` at its middle. Each corner adds the ball's own curve from the
+## middle to that corner, so light runs across the face; neighbours differ, so cuts stay sharp.
 static func _add_face(shape: Dictionary, corners: Array, facing: Vector2, shade: float) -> void:
 	var polygon := PackedVector2Array(corners)
 	shape.faces.append({"polygon": polygon, "lean": facing})
@@ -71,7 +76,7 @@ static func _add_face(shape: Dictionary, corners: Array, facing: Vector2, shade:
 	var tint := 0.95 + 0.07 * sin(middle.x * 4.3 + middle.y * 2.8)
 	for i in order:
 		shape.corners.append(polygon[i])
-		shape.facing.append(facing)
+		shape.facing.append(_sphere(facing + (polygon[i] - middle) * CURVE))
 		shape.shade.append(shade * tint)
 
 ## Clip a face by a Voronoi bisector. Each cell is a broad irregular facet; no
@@ -91,7 +96,7 @@ static func _clip_cell(polygon: PackedVector2Array, normal: Vector2, limit: floa
 	return result
 
 static func _surface_cells(shape: Dictionary, ring: PackedVector2Array, size: String, seed_value: int) -> void:
-	var count := 6 if size == "small" else (12 if size == "medium" else 18)
+	var count := 3 if size == "small" else (5 if size == "medium" else 7)
 	var sites := PackedVector2Array()
 	var turn := _random(seed_value, 610) * TAU
 	# Golden-angle distribution with deterministic jitter avoids rows and regular spokes.

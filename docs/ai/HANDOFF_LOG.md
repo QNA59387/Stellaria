@@ -692,3 +692,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - `tests/theme_render_test.gd`: the gradient check became "every face flat and facing outward like a ball"; inner face count 5-18; wall tilt threshold 0.5.
 - Verified: theme suite 58/0; hidden capture `validation/20261014-sphere-*.png`, 10.47 ms for 65 meteors and 220 shots. Full regression not rerun for this visual-only change. Feel is for the user to judge.
 - Queue progress unchanged: 22 of 31 (71.0%).
+
+## 2026-10-14 KST — Theme step 4.6: fewer faces, light across faces, reflected starlight — Claude Opus 5.5 (Claude Code, local)
+
+- User: the reference has few faces and clear colours; a face need not be one colour; reflected starlight is missing. `scripts/ui/meteor_shapes.gd`: inner faces 3/5/7 by size; each corner adds the ball's curve from the face middle (`CURVE` 0.55), so light runs across a face while cuts stay sharp. `shaders/rocklight.gdshader`: a tight specular glint where a face mirrors the star (Blinn, power 90) with a faint wider sheen, a warm sheen on edges turned to the star, and a saturation push (x1.30 from grey).
+- Test: inner face count 3-7; faces face outward like a ball and curve across their width. Theme suite 58/0; hidden capture `validation/20261014-shine-*.png`, 10.72 ms. Feel is for the user to judge.

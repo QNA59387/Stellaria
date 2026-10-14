@@ -54,9 +54,9 @@ func verify() -> void:
 			for point: Vector2 in outline:
 				longest = maxf(longest, point.length()); shortest = minf(shortest, point.length())
 			shapes_ok = shapes_ok and outline.size() >= 8 and outline.size() <= 14 and is_equal_approx(longest, 1.0) and shortest >= 0.66
-			# The rim is a ring of cut faces; inside it lie five to eighteen flat faces.
+			# The rim is a ring of cut faces; inside it lie three to seven broad faces.
 			var inner_faces: Array = shape.faces.slice(outline.size())
-			shapes_ok = shapes_ok and shape.ridges.size() == outline.size() and inner_faces.size() >= 5 and inner_faces.size() <= 18
+			shapes_ok = shapes_ok and shape.ridges.size() == outline.size() and inner_faces.size() >= 3 and inner_faces.size() <= 7
 			# No corner is shared by every inner face: they do not converge on one spot (a fan).
 			if inner_faces.size() > 3:
 				var shared: Array = Array(inner_faces[0].polygon)
@@ -84,19 +84,19 @@ func verify() -> void:
 			var covered := 0.0
 			for face: Dictionary in shape.faces: covered += polygon_area(face.polygon)
 			coverage_ok = coverage_ok and absf(covered - polygon_area(shape.outline)) < 0.0001
-			# Every face is flat (one surface direction over the whole face) and faces where a ball
-			# would face at its middle: an inner face's direction points the same way as its centre.
+			# Every face faces outward like a ball at its middle, and its direction still curves
+			# across it (corners differ), so light forms a gradient over the face.
 			var corner := 0
 			for face: Dictionary in shape.faces:
 				var span: int = (face.polygon.size() - 2) * 3
-				for k in span: gradients_ok = gradients_ok and shape.facing[corner + k] == face.lean
+				gradients_ok = gradients_ok and shape.facing[corner].distance_to(shape.facing[corner + 1]) > 0.001
 				var middle := Vector2.ZERO
 				for point: Vector2 in face.polygon: middle += point
 				middle /= float(face.polygon.size())
 				if middle.length() > 0.25: gradients_ok = gradients_ok and (face.lean as Vector2).dot(middle) > 0.0
 				corner += span
 	check(coverage_ok,"facet areas cover every silhouette exactly, without lost surface area")
-	check(gradients_ok,"every face is flat and faces outward like a ball on all 18 shapes")
+	check(gradients_ok,"every face faces outward like a ball and curves across its width on all 18 shapes")
 	check(absf(Shapes.BASE.small.h - Shapes.BASE.medium.h) > 0.2 and absf(Shapes.BASE.medium.h - Shapes.BASE.large.h) > 0.2 and absf(Shapes.BASE.small.h - Shapes.BASE.large.h) > 0.1,"the three sizes have clearly different colours (mint, coral, blue-lavender)")
 	# Crater geometry: the wall faces inward (so its far side takes the light), the floor is flat and dark.
 	var hollow := {"corners": PackedVector2Array(), "facing": PackedVector2Array(), "shade": PackedFloat32Array(), "faces": [], "craters": [], "ridges": []}
