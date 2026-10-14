@@ -27,7 +27,7 @@ const DASH_TABLE := [Vector2(0.10, -0.08), 0.50]
 const CHAIN_RIM := [Vector2(1.35, 0.0), Vector2(0.62, 0.54), Vector2(-0.62, 0.64), Vector2(-1.05, 0.30), Vector2(-1.05, -0.30), Vector2(-0.62, -0.64), Vector2(0.62, -0.54)]
 const CHAIN_TABLE := [Vector2(0.05, -0.04), 0.66]
 ## Chevrons on the chain crystal: tip x positions (they point forward).
-const CHEVRONS := [-0.70, -0.30, 0.10]
+const CHEVRONS := [-0.50, -0.24, 0.02]
 
 ## 분열: the main crystal and a smaller piece breaking away from it, both tumbling, with a few
 ## fragments in the crack between them.
@@ -261,19 +261,20 @@ static func _chevrons(canvas: CanvasItem, glow: Dictionary, center: Vector2, rad
 	for k in CHEVRONS.size():
 		var tip: float = CHEVRONS[k]
 		var pulse := 0.6 + 0.4 * maxf(0.0, sin(elapsed * rate - float(k) * 1.2))
-		var thick := 0.17
-		var unit := [Vector2(tip + 0.34, 0.0), Vector2(tip, 0.42), Vector2(tip - thick, 0.42), Vector2(tip + 0.34 - thick * 1.2, 0.0), Vector2(tip - thick, -0.42), Vector2(tip, -0.42)]
+		# Small, inlaid in the table (user direction 2026-10-14: big ones looked detached).
+		var thick := 0.075
+		var unit := [Vector2(tip + 0.20, 0.0), Vector2(tip, 0.24), Vector2(tip - thick, 0.24), Vector2(tip + 0.20 - thick * 1.3, 0.0), Vector2(tip - thick, -0.24), Vector2(tip, -0.24)]
 		var shape := PackedVector2Array()
 		for point: Vector2 in unit: shape.append(center + point.rotated(heading) * radius)
 		var outline := PackedVector2Array(shape)
 		outline.append(shape[0])
-		canvas.draw_polyline(outline, colour.darkened(0.65), maxf(1.0, radius * 0.07), true)
-		var fill := colour.lerp(Color.WHITE, 0.45 + 0.45 * pulse)
+		canvas.draw_polyline(outline, colour.darkened(0.55), maxf(0.8, radius * 0.035), true)
+		var fill := colour.lerp(Color.WHITE, 0.30 + 0.45 * pulse)
 		var arms := [[0, 1, 2, 3], [0, 3, 4, 5]]
 		for quad: Array in arms:
 			canvas.draw_colored_polygon(PackedVector2Array([shape[quad[0]], shape[quad[1]], shape[quad[2]], shape[quad[3]]]), fill)
 			var corners := []
 			var glow_colours := []
 			for corner: int in [quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]]:
-				corners.append(shape[corner]); glow_colours.append(Color(colour, 0.55 * pulse))
+				corners.append(shape[corner]); glow_colours.append(Color(colour, 0.30 * pulse))
 			_glow_triangles(glow, corners, glow_colours)
