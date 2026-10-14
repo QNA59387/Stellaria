@@ -84,9 +84,6 @@ static func _build() -> void:
 			for g in _faces.size():
 				if g != f and Array(_faces[g]).has(a) and Array(_faces[g]).has(b): _edges.append([a, b, f, g])
 
-static func empty_glow() -> Dictionary:
-	return {"points": PackedVector2Array(), "colors": PackedColorArray()}
-
 ## Draws one crystal on `canvas` and queues its glowing front edges in `glow`
 ## (see empty_glow). `turn` is the meteor's own rotation; `hit` (0..1) is a fresh hit.
 static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, turn: float, size: String, seed_value: int, hit: float = 0.0) -> void:
@@ -128,31 +125,60 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		order.resize(fill.size())
 		for i in fill.size(): order[i] = i
 		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
-	var near := PackedVector2Array()
-	var near_colours := PackedColorArray()
-	var glow_points: PackedVector2Array = glow.points
-	var glow_colours: PackedColorArray = glow.colors
+	# Line width follows the size (user direction 2026-10-14): thin on small crystals so their
+	# faces still show, thicker on large ones.
+	var width := clampf(radius * 0.05, 0.7, 2.2)
+	# Inner edges: opaque lines (no alpha), so where two meet nothing doubles up.
+	var inner := PackedVector2Array()
+	var inner_colours := PackedColorArray()
+	var next_on_rim := {}
 	for edge: Array in _edges:
-		var a: Vector2 = flat[edge[0]]
-		var b: Vector2 = flat[edge[1]]
-		if front[edge[2]] == 1 or front[edge[3]] == 1:
-			var catch := maxf(lit[edge[2]] if front[edge[2]] == 1 else 0.0, lit[edge[3]] if front[edge[3]] == 1 else 0.0)
-			var line := Color(colour.lerp(Color.WHITE, 0.45 * catch), 0.55 + 0.45 * catch)
-			near.append(a); near.append(b)
-			near_colours.append(line)
-			glow_points.append(a); glow_points.append(b)
-			glow_colours.append(Color(colour, 0.6 + 0.4 * catch))
-	if not near.is_empty(): canvas.draw_multiline_colors(near, near_colours, 1.6, true)
-	glow.points = glow_points
-	glow.colors = glow_colours
+		var front_a := front[edge[2]] == 1
+		var front_b := front[edge[3]] == 1
+		if not front_a and not front_b: continue
+		if front_a != front_b:
+			# Silhouette edge: collected into one closed loop below.
+			if not next_on_rim.has(edge[0]): next_on_rim[edge[0]] = []
+			if not next_on_rim.has(edge[1]): next_on_rim[edge[1]] = []
+			next_on_rim[edge[0]].append(edge[1]); next_on_rim[edge[1]].append(edge[0])
+			continue
+		var catch := maxf(lit[edge[2]], lit[edge[3]])
+		inner.append(flat[edge[0]]); inner.append(flat[edge[1]])
+		inner_colours.append(colour.darkened(0.15).lerp(Color.WHITE, 0.45 * catch))
+	if not inner.is_empty(): canvas.draw_multiline_colors(inner, inner_colours, width * 0.8, true)
+	# The silhouette as one closed polyline: its joints are mitred in a single strip, so the
+	# corners are no brighter than the sides, in the line and in the glow.
+	var loop := _walk(next_on_rim)
+	if loop.size() < 3: return
+	var rim := PackedVector2Array()
+	for i in loop: rim.append(flat[i])
+	rim.append(rim[0])
+	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.35), width, true)
+	(glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
 
-## Draws the queued front edges wide and soft on an additive canvas, a few batches per frame.
+## Orders silhouette corners into one loop; empty if the silhouette is not a single loop.
+static func _walk(next_on_rim: Dictionary) -> PackedInt32Array:
+	var loop := PackedInt32Array()
+	if next_on_rim.is_empty(): return loop
+	var first: int = next_on_rim.keys()[0]
+	var previous := -1
+	var current := first
+	for step in next_on_rim.size():
+		loop.append(current)
+		var options: Array = next_on_rim[current]
+		if options.size() != 2: return PackedInt32Array()
+		var following: int = options[0] if options[0] != previous else options[1]
+		previous = current
+		current = following
+		if current == first: return loop
+	return PackedInt32Array()
+
+static func empty_glow() -> Dictionary:
+	return {"loops": []}
+
+## Draws each queued silhouette wide and soft on an additive canvas. One strip per pass, so
+## nothing overlaps within a pass.
 static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
-	var points: PackedVector2Array = glow.points
-	if points.is_empty(): return
-	var colours: PackedColorArray = glow.colors
-	for glow_pass: Array in GLOW_PASSES:
-		var faded := PackedColorArray()
-		faded.resize(colours.size())
-		for i in colours.size(): faded[i] = Color(colours[i], colours[i].a * float(glow_pass[1]))
-		canvas.draw_multiline_colors(points, faded, float(glow_pass[0]), true)
+	for entry: Array in glow.loops:
+		for glow_pass: Array in GLOW_PASSES:
+			canvas.draw_polyline(entry[0], Color(entry[1], float(glow_pass[1])), float(glow_pass[0]) * float(entry[2]), true)

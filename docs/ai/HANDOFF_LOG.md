@@ -768,3 +768,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 - User: faces should be pale violet, not see-through, and may change colour with shadow; edges stay neon. `scripts/ui/neon_gem.gd`: front faces are opaque, from `FACE_SHADOW` (deep violet) to `FACE_LIT` (pale lavender) by the star light (lit^1.8), tinted 18% toward the size colour; far edges no longer drawn.
 - Verified: theme 58/0; hidden capture `validation/20261014-neonface-*.png`, 13.37 ms. Rotation feel unverified in stills. Queue 22/31 (71.0%).
+
+## 2026-10-14 KST — Neon crystals: size-based line width, no bright joints — Claude Opus 5.5 (Claude Code, local)
+
+- User: line width should follow size (the smallest showed only outline) and joints where two edges meet looked doubled. `scripts/ui/neon_gem.gd`: width = radius*0.05 clamped 0.7-2.2 px, glow passes scaled by radius/30 (0.35-1.2). Inner edges are opaque lines (no alpha stacking); the silhouette is ordered into one closed polyline per meteor, drawn once and glowed with one strip per pass, so corners are no brighter than sides. Glow data is now `{"loops": [...]}`.
+- Verified: theme 58/0; hidden capture `validation/20261014-neonline-*.png`, 13.86 ms. Joint brightness judged only at capture resolution; user to confirm in play. Queue 22/31 (71.0%).
