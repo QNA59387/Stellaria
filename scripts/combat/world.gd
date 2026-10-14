@@ -296,11 +296,9 @@ func _draw() -> void:
 			for point: Vector2 in Special.OUTLINES[kind]:
 				points.append(enemy.pos+point.rotated(angle)*enemy.radius)
 			if kind in Special.DASH_KINDS and enemy.warning > 0:
+				# The source game's danger lane (width r+16 each side), drawn in neon.
 				var endpoint: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*Special.dash_length(enemy)
-				draw_line(enemy.pos,endpoint,Color(enemy_color,0.45),2,true)
-				draw_arc(enemy.pos,enemy.radius+5,0,TAU,24,enemy_color,2,true)
-			elif kind in Special.DASH_KINDS and enemy.dash > 0:
-				draw_line(enemy.pos-enemy.velocity*0.10,enemy.pos,Color(enemy_color,0.45),enemy.radius*0.55,true)
+				NeonSpecials.charge_lane(self, neon_lines, enemy.pos, endpoint, (float(enemy.radius) + 16.0) * 2.0, NeonSpecials.colour_of(kind == 5), state.elapsed)
 		var hit_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
@@ -308,7 +306,7 @@ func _draw() -> void:
 		if kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
 			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
 			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
-			NeonSpecials.dash(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part)
+			NeonSpecials.dash(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, float(enemy.warning) > 0, float(enemy.get("dash", 0.0)) > 0)
 		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake

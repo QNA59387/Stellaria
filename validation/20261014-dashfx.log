@@ -1,0 +1,12 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+CAPTURED 20261014-dashfx-sample
+CAPTURED 20261014-dashfx-variants-plain
+CAPTURED 20261014-dashfx-variants-lit
+CAPTURED 20261014-dashfx-backdrop
+CAPTURED 20261014-dashfx-game
+CAPTURED 20261014-dashfx-background-before
+CAPTURED 20261014-dashfx-background-after
+CAPTURED 20261014-dashfx-crowd
+FRAMES meteors=65 hostile=220 frame_ms=16.41 meteors_only_frame_ms=8.61 staged_frame_ms=3.37 (15 meteors)
