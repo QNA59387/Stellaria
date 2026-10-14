@@ -1,4 +1,5 @@
 extends RefCounted
+const Visuals = preload("res://scripts/ui/visuals.gd")
 ## Ordinary meteors as neon cut crystals (user choice 2026-10-14, "plan 2"): small, medium and
 ## large share one shape and differ only in size and colour. The crystal is a real 3D body (a
 ## slightly irregular dodecahedron) that tumbles slowly about its own tilted axis, so it reads
@@ -117,6 +118,8 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		# away from it, pale lavender toward it, with a hint of the size colour.
 		var shine := pow(lit[f], 1.8)
 		var tone := FACE_SHADOW.lerp(FACE_LIT, shine).lerp(colour, 0.18)
+		# Specular: the face that mirrors the star flares toward white.
+		tone = tone.lerp(Color.WHITE, pow(lit[f], 10.0) * 0.55)
 		var face: PackedInt32Array = _faces[f]
 		for k in range(1, face.size() - 1):
 			fill.append(flat[face[0]]); fill.append(flat[face[k]]); fill.append(flat[face[k + 1]])
@@ -154,8 +157,12 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	var rim := PackedVector2Array()
 	for i in loop: rim.append(flat[i])
 	rim.append(rim[0])
-	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.35), width, true)
+	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
+	# Hot core of the neon tube.
+	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), true)
 	(glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
+	# Soft bloom of the crystal's own colour around it.
+	(glow.spots as Array).append([center, radius * 1.9, Color(colour, 0.16)])
 
 ## Orders silhouette corners into one loop; empty if the silhouette is not a single loop.
 static func _walk(next_on_rim: Dictionary) -> PackedInt32Array:
@@ -174,12 +181,22 @@ static func _walk(next_on_rim: Dictionary) -> PackedInt32Array:
 		if current == first: return loop
 	return PackedInt32Array()
 
+## Glow queue of a frame: silhouette loops ([closed polyline, colour, scale]), additive
+## triangles with per-corner colour (flames, shard and chevron glow) and soft bloom spots
+## ([position, radius, colour]).
 static func empty_glow() -> Dictionary:
-	return {"loops": []}
+	return {"loops": [], "tris": PackedVector2Array(), "tri_colors": PackedColorArray(), "spots": []}
 
-## Draws each queued silhouette wide and soft on an additive canvas. One strip per pass, so
-## nothing overlaps within a pass.
+## Draws the queue on an additive canvas: the bloom spots first, then each silhouette wide and
+## soft (one strip per pass, so nothing overlaps within a pass), then the triangles in one batch.
 static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
+	for spot: Array in glow.spots: Visuals.glow(canvas, spot[0], float(spot[1]), spot[2])
 	for entry: Array in glow.loops:
 		for glow_pass: Array in GLOW_PASSES:
 			canvas.draw_polyline(entry[0], Color(entry[1], float(glow_pass[1])), float(glow_pass[0]) * float(entry[2]), true)
+	var points: PackedVector2Array = glow.tris
+	if points.is_empty(): return
+	var order := PackedInt32Array()
+	order.resize(points.size())
+	for i in points.size(): order[i] = i
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.tri_colors)
