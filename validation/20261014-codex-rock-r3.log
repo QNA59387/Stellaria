@@ -1,0 +1,10 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+CAPTURED 20261014-codex-rock-r3-sample
+CAPTURED 20261014-codex-rock-r3-variants-plain
+CAPTURED 20261014-codex-rock-r3-variants-lit
+CAPTURED 20261014-codex-rock-r3-backdrop
+CAPTURED 20261014-codex-rock-r3-game
+CAPTURED 20261014-codex-rock-r3-crowd
+FRAMES meteors=65 hostile=220 frame_ms=16.44 meteors_only_frame_ms=9.11 staged_frame_ms=2.84 (15 meteors)

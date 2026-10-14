@@ -6,9 +6,9 @@ shader_type canvas_item;
 
 // Direction to the star: up and to the right on screen, and toward the viewer.
 uniform vec3 star_direction = vec3(0.60, -0.60, 0.53);
-uniform vec3 star_colour : source_color = vec3(1.0, 0.80, 0.66);
+uniform vec3 star_colour : source_color = vec3(1.0, 0.65, 0.79);
 // Weak fill from the opposite side, from the nebula.
-uniform vec3 fill_colour : source_color = vec3(0.62, 0.30, 0.78);
+uniform vec3 fill_colour : source_color = vec3(0.61, 0.22, 0.86);
 uniform vec3 night : source_color = vec3(0.035, 0.03, 0.13);
 // 0 shows only the base colour and form, 1 the full light (for the comparison sheet).
 uniform float light : hint_range(0.0, 1.0) = 1.0;
@@ -20,17 +20,27 @@ void fragment() {
 	float facing = dot(normal, normalize(star_direction));
 
 	// Shadow keeps the meteor's hue but drops to plum and indigo; the lit end takes the star's peach.
-	vec3 deep = mix(base * vec3(0.16, 0.10, 0.38), night, 0.55);
-	vec3 dusk = base * vec3(0.42, 0.30, 0.74);
-	vec3 bright = mix(base * 1.08, star_colour, 0.30);
-	vec3 glint = mix(base, star_colour, 0.70) * 1.08;
-	vec3 colour = mix(deep, dusk, smoothstep(-0.30, 0.12, facing));
-	colour = mix(colour, base, smoothstep(0.12, 0.50, facing));
-	colour = mix(colour, bright, smoothstep(0.56, 0.86, facing));
-	colour = mix(colour, glint, smoothstep(0.90, 1.0, facing) * 0.60);
+	float pigment = max(max(base.r, base.g), base.b);
+	float mint = smoothstep(0.06, 0.20, base.g - max(base.r, base.b));
+	vec3 deep = mix(base * vec3(0.23, 0.15, 0.43), night * pigment, 0.35);
+	vec3 dusk = base * vec3(0.48, 0.32, 0.73);
+	vec3 bright = mix(base * 1.20, star_colour * pigment, 0.34);
+	vec3 glint = mix(base, vec3(1.0, 0.88, 0.96) * pigment, 0.68) * 1.20;
+	vec3 colour = mix(deep, dusk, smoothstep(-0.32, 0.20, facing));
+	colour = mix(colour, base, smoothstep(0.20, 0.64, facing));
+	colour = mix(colour, bright, smoothstep(0.52, 0.88, facing));
+	colour = mix(colour, glint, smoothstep(0.83, 1.0, facing) * 0.78);
 	// Fill light on what faces away from the star.
 	float back = max(dot(normal, normalize(vec3(-0.62, 0.62, 0.30))), 0.0);
-	colour += fill_colour * back * back * 0.16;
+	colour += fill_colour * back * back * pigment * 0.22;
+	// A violet-magenta grazing reflection on the lower-right bevel complements
+	// the warm stellar key. It fades on front-facing planes and inside hollows.
+	float grazing = pow(1.0 - up, 1.5);
+	float bounce = max(dot(normal.xy, normalize(vec2(0.70, 0.72))), 0.0);
+	colour += vec3(0.94, 0.10, 0.54) * grazing * bounce * pigment * 0.95;
+	float reflected_edge = smoothstep(0.66, 0.90, length(UV)) * smoothstep(0.18, 0.78, dot(UV, normalize(vec2(0.70, 0.72))));
+	colour = mix(colour, vec3(0.83, 0.10, 0.57) * pigment, reflected_edge * 0.56 * (1.0 - 0.65 * mint));
+	colour += base * mint * 0.12;
 
 	COLOR = vec4(mix(base, colour, light), 1.0);
 }

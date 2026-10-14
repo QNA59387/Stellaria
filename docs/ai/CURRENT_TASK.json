@@ -1,13 +1,13 @@
 {
   "task_id": "P6-06",
-  "owner": "Claude Opus",
-  "agent": "Claude Code (local), Claude Opus 5.5 (model id confirmed), effort level not exposed to the session",
-  "status": "awaiting_verification",
+  "owner": null,
+  "agent": "Codex GPT-6; effort not exposed. User explicitly transferred visual refinement from Claude on 2026-10-14.",
+  "status": "idle",
   "started_at": "2026-10-13",
   "files_in_scope": ["scripts/ui/meteor_shapes.gd", "scripts/ui/visuals.gd", "scripts/combat/world.gd (drawing only)", "shaders/", "assets/theme/", "tests/theme_render_test.gd", "tests/theme_prototype_capture.gd", "tests/meteor_sheet.gd", "docs/ai/", "validation/ (new logs and captures only)"],
   "acceptance_criteria": [
     "User brief 2026-10-14 (second version): procedural backdrop disabled and a fixed backdrop picture applied; fan-mesh meteor shader disabled; six shapes each for small, medium and large meteors in mint, coral and periwinkle, readable without lighting; weak starlight from the upper right and the hit effect added last; no rule changes",
     "The user judges the look"
   ],
-  "notes": "Completed scope 2026-10-14 (third brief): user backdrop picture applied (assets/theme/background.png, 1672x941); meteors rebuilt as carved shape sets with per-vertex surface directions and shaders/rocklight.gdshader; sample-first captures validation/20261014-v3-*.png; 41 suites 2364/0, 12 comparisons 920/0. Open: user verdict on the meteors; large meteors paler and facets more regular than the reference; small craters unreadable at gameplay size; special kinds and bosses not reworked; no play by a person on this build. Allowed status values: idle, claimed, implementing, awaiting_verification, verifying, blocked, complete."
+  "notes": "User transferred iterative meteor refinement to Codex on 2026-10-14. Implementation and agent visual checks finished; ownership released. Five capture rounds: irregular clipped facets, continuous surface tones, thinner carved craters, pink stellar light and violet/magenta bevel reflection, bounded halos, native packed-array transforms and bounded colour cache. Final evidence: validation/20261014-codex-rock-final-*.png and .log; theme_render 58/0; official MCP 118 scripts/0 errors. Detailed handoff: docs/ai/P6-06_METEOR_REFINEMENT.md. User visual acceptance remains pending; do not mark P6-06 or Phase 6 complete or auto-expand into special/boss redesign. No full regression rerun: simulation/persistence unchanged."
 }

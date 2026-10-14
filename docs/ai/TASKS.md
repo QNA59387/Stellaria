@@ -54,6 +54,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 
 ## NOW
 
+2026-10-14 Codex follow-up supersedes the waiting description below: the user asked Codex to take over iterative meteor lighting/facet refinement. Implemented and captured in five rounds; ownership now idle. Official MCP compile 118/0, focused theme suite 58/0, final hidden/silent capture clean. Inspect `validation/20261014-codex-rock-final-game.png` and `-sample.png`. User visual acceptance of P6-06 remains pending. Read `P6-06_METEOR_REFINEMENT.md` before continuing; changes are uncommitted. No next-task automatic implementation is authorized by this visual handoff. Queue remains 22/31.
+
 WAITING FOR THE USER (2026-10-14): sixth theme pass per the user's third brief of that day is committed. The user's backdrop picture is applied (`assets/theme/background.png`, 1672x941). Meteors are carved shapes (rim chamfer, inner faces leaning different ways, craters with lip, wall and floor) lit per pixel from the upper right by `shaders/rocklight.gdshader`; six shapes per size in mint, coral and blue-lavender. Screenshots: `validation/20261014-v3-*.png`, the reference sample first (`-v3-sample.png`).
 Needed from the user: the verdict on the meteors (colour strength, number of faces, crater depth, small meteors); optionally a backdrop picture of at least 1920x1080.
 Then: special kinds and bosses in the same manner if wanted, menu/panels/cards/result styling, the rest of P6-08 (settings and volume, codex copy, damage numbers, F3), P6-07.

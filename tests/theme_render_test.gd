@@ -19,6 +19,11 @@ func check(ok: bool, message: String) -> void:
 func frames(count: int = 3) -> void:
 	for i in count: await process_frame
 
+func polygon_area(polygon: PackedVector2Array) -> float:
+	var twice := 0.0
+	for i in polygon.size(): twice += polygon[i].cross(polygon[(i + 1) % polygon.size()])
+	return absf(twice) * 0.5
+
 func verify() -> void:
 	var app: Node = root.get_node("App")
 	var screen := Rect2(0,0,1280,720)
@@ -72,6 +77,23 @@ func verify() -> void:
 				for j in i: shapes_ok = shapes_ok and spot.distance_to(shape.craters[j][0]) >= (crater_size + float(shape.craters[j][1])) * 1.32 - 0.0001
 	check(shapes_ok,"every shape: 8-14 rim points with a ring of cut faces, inner faces that lean differently and do not all meet in one point, separate craters inside")
 	check(silhouettes.size() == 18,"eighteen different silhouettes")
+	var coverage_ok := true
+	var gradients_ok := true
+	for size: String in Shapes.SIZES:
+		for shape: Dictionary in Shapes.variants(size):
+			var covered := 0.0
+			for face: Dictionary in shape.faces: covered += polygon_area(face.polygon)
+			coverage_ok = coverage_ok and absf(covered - polygon_area(shape.outline)) < 0.0001
+			# Each front facet has a gradient while keeping discontinuous normals at cuts.
+			gradients_ok = gradients_ok and shape.facing[0].distance_to(shape.facing[1]) > 0.001 and absf(shape.shade[0] - shape.shade[1]) > 0.00001
+			# The same for the inner cells: within the first triangle of each cell the three corners
+			# face slightly different ways. Cells start after the rim faces (two triangles each).
+			var corner: int = shape.outline.size() * 6
+			for face: Dictionary in shape.faces.slice(shape.outline.size()):
+				gradients_ok = gradients_ok and shape.facing[corner].distance_to(shape.facing[corner + 1]) > 0.001 and shape.facing[corner].distance_to(shape.facing[corner + 2]) > 0.001
+				corner += (face.polygon.size() - 2) * 3
+	check(coverage_ok,"facet areas cover every silhouette exactly, without lost surface area")
+	check(gradients_ok,"surface direction and mineral tone vary within a face on all 18 shapes")
 	check(absf(Shapes.BASE.small.h - Shapes.BASE.medium.h) > 0.2 and absf(Shapes.BASE.medium.h - Shapes.BASE.large.h) > 0.2 and absf(Shapes.BASE.small.h - Shapes.BASE.large.h) > 0.1,"the three sizes have clearly different colours (mint, coral, blue-lavender)")
 	# Crater geometry: the wall faces inward (so its far side takes the light), the floor is flat and dark.
 	var hollow := {"corners": PackedVector2Array(), "facing": PackedVector2Array(), "shade": PackedFloat32Array(), "faces": [], "craters": [], "ridges": []}
@@ -121,8 +143,11 @@ func verify() -> void:
 	for i in range(0, built.edge.size(), 2): edge_ok = edge_ok and (((built.edge[i] + built.edge[i+1]) * 0.5) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) < 0.3
 	check(rim_ok and edge_ok,"sharp highlights lie on the side that faces the star, the dark outline on the other side; no outline all around")
 	var glow_ok := true
-	for spot: Array in built.glows: glow_ok = glow_ok and ((spot[0] as Vector2) - Vector2(400,300)).normalized().dot(Shapes.LIGHT) > 0.5
-	check(glow_ok and built.glows.size() <= 4,"bloom is limited to a few edges that face the star")
+	for spot: Array in built.glows:
+		var offset: Vector2 = (spot[0] as Vector2) - Vector2(400,300)
+		var reflected: bool = (spot[2] as Color).a <= 0.10001 and offset.x > 0 and offset.y > 0
+		glow_ok = glow_ok and (offset.normalized().dot(Shapes.LIGHT) > 0.5 or reflected)
+	check(glow_ok and built.glows.size() <= 4,"bounded stellar bloom plus one dim lower-right nebula reflection")
 	var plain := Shapes.empty_mesh()
 	Shapes.append(plain, Vector2(400,300), 30.0, "large", 4242, 0.4, Shapes.BASE.large, 0.0, false)
 	check(plain.rim.is_empty() and plain.glows.is_empty() and plain.points == built.points,"the form is the same without highlights")

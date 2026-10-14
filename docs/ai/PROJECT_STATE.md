@@ -7,13 +7,15 @@ Plan 1.1 (2026-10-12, user decision): **functional-first**. Until the PROTOTYPE 
 TASKS.md is synchronized. This documentation-only update does not change the implementation/test baseline below or promote any parity row.
 Read-only inspection confirmed a clean working tree before planning, an idle claim, the saved regression summary, and special-card source semantics.
 
-- Last updated: 2026-10-14 KST (theme sixth pass: user backdrop picture applied; carved meteors with per-pixel directional light)
-- Updated by: Claude Opus 5.5 via Claude Code
+- Last updated: 2026-10-14 KST (Codex iterative meteor refinement; user visual acceptance pending)
+- Updated by: Codex GPT-6; effort not exposed
 - Project: `Stellaria_Godot_Development`, Godot 4.6.3-stable (official), GDScript, GL Compatibility renderer
 - Project root: `C:\Users\김은준PC\Documents\Codex\2026-09-11\new-chat\Stellaria_Godot`
 - Original source: Python Arcade *STELLARIA v30.0*. Preserved copy is `reference/arcade/` (read-only reference), 192 files. Provenance verified by SHA-256 on 2026-10-12 (P1-01): all 192 files match `reference/source_manifest.json`, the manifest origin folder `Downloads\Stellaria_v30.0`, and `Downloads\Stellaria_v30.0 (2).zip`. See §4 item 7 for copies that do **not** match. Evidence: `validation/20261012-p1-01-source-identity.log`.
 
 ## 1. Snapshot
+
+Latest visual-only follow-up (supersedes the visual/test freshness claims in the historical table below): user explicitly transferred P6-06 refinement from Claude to Codex. Five hidden, silent capture rounds completed. Irregular clipped surface cells, vertex mineral gradients, smoother crater walls, pink stellar key light, violet/magenta grazing reflection and bounded bloom are implemented. CPU vertex transforms and bounded cached colours reduced the observed crowded capture from 16.44 ms in round 3 to 11.13 ms in the final round (65 meteors, 220 shots; staged samples, not a benchmark guarantee). Final sample/game/crowd images: `validation/20261014-codex-rock-final-*.png`; render log has no errors. Official MCP compiled 118 scripts / 0 errors; focused `theme_render_test.gd` passed 58/0 after mesh/cache changes. Earlier full-suite and Python totals below are historical, not rerun in this visual-only follow-up. See `P6-06_METEOR_REFINEMENT.md` for exact evidence and limitations. Ownership released; user look remains pending. Queue remains 22/31; no phase/parity promotion.
 
 | Area | Status | Evidence (date/time KST) |
 |---|---|---|
@@ -21,14 +23,14 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
 | Compile status | **PASS — 118 GDScript files, 0 errors** | Official Funplay `get_script_errors`, Claude Code, 2026-10-14 after the fifth theme pass. |
-| Automated tests (latest code) | **PASS — 2364 checks / 0 failures across all 41 `tests/*_test.gd` suites** | `validation/20261014-v3-regression-summary.log` (one full run, no script errors). |
+| Automated tests (latest code) | **PASS — 2366 checks / 0 failures across all 41 `tests/*_test.gd` suites** | `validation/20261014-review2-regression-summary.log` (full run by Claude after the Codex meteor refinement; an earlier attempt, `-review-`, was interrupted during the comparisons and is not evidence). |
 | Automated tests (stale) | None. | — |
-| Python differential (`compare_arcade_*.py`) | **PASS — 920 checks / 0 unexpected differences across 12 scripts** (cards: 3 notes; enemies: 6 recorded user-rule differences) | `validation/20261014-v3-regression-summary.log`. |
+| Python differential (`compare_arcade_*.py`) | **PASS — 920 checks / 0 unexpected differences across 12 scripts** | `validation/20261014-review2-regression-summary.log`. |
 | Runtime (visual) | **Captured and inspected by the agent on 2026-10-14** from a hidden window (no focus taken, Dummy audio): `validation/20261014-v3-sample.png` (one large meteor: base form / directional light / light with bloom, four times enlarged and at gameplay size, and turned in six steps), `-v3-variants-plain.png`, `-v3-variants-lit.png`, `-v3-backdrop.png`, `-v3-game.png`, `-v3-crowd.png`. Agent verdict: clearly more solid than the fifth pass and in the direction of the reference, still paler and more regular than it; the small meteor shows colour and the main light and shadow but hardly its craters at gameplay size. The user has not judged this pass yet. Tutorial, badges, leaderboard, menus and bosses in detail have still not been seen on screen by an agent. | `tests/theme_prototype_capture.gd`, `tests/meteor_sheet.gd`. |
 | Human playtest | **2026-10-13: the user played the prototype loop and reported no problems** (reported in chat; no written observations, no per-item HV sign-off). | User statement, 2026-10-13. |
 | Git working tree | **Repository initialized 2026-10-11** (branch `main`, local only, no remote). Baseline commit `3aee103` = tree unchanged, 930 files. `core.autocrlf=false` set locally. | `git log`, P0-04. |
 
-Current totals are 2364 suite checks and 920 Python differential checks (§2). Do not add the two into one number. Individual HV gates remain open.
+Current totals are 2366 suite checks and 920 Python differential checks (§2). Do not add the two into one number. Individual HV gates remain open.
 
 ## 2. Latest automated results (P3-03, 2026-10-12 KST, Codex)
 
@@ -160,6 +162,6 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 ## 6. Current task
 
-See `docs/ai/CURRENT_TASK.json`. Sixth theme pass per the user brief of 2026-10-14 (third version) is committed: the backdrop picture supplied by the user is in place and the meteors are carved shapes lit per pixel. Waiting for the user to judge the meteors (screenshots `validation/20261014-v3-*.png`). 22 of 31 queue tasks are done.
+See `docs/ai/CURRENT_TASK.json`. Codex meteor refinement is implemented and agent-checked, uncommitted, with ownership released. Waiting for user visual judgment of `validation/20261014-codex-rock-final-*.png`; the previous v3 images are the before-state. Details: `P6-06_METEOR_REFINEMENT.md`. 22 of 31 queue tasks are done.
 Astra High is reserved for three consolidated gates: `P3-03` combat, `P5-02` event meta, and `P6-03` final release.
 P0-07 changed test tooling only; gameplay behavior and phase acceptance were not changed.

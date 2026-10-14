@@ -646,3 +646,22 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Next worker: apply the user's verdict; consider stronger violet and pink in the shadow of large meteors, less regular facets, a simpler small meteor; rework special kinds and bosses only when asked; then menus, panels, cards, result screen and the rest of P6-08.
 - Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
 - Git state: committed on `main` right after this entry.
+
+## 2026-10-14 KST — Codex iterative meteor refinement (P6-06)
+
+- User explicitly transferred refinement from Claude and authorized repeated visual corrections. Codex GPT-6 implemented and verified; effort not exposed. Claude's awaiting-verification claim was taken over for this request and released to idle afterward.
+- Changes: irregular clipped facets with per-vertex gradients, thinner and smoothly lit crater walls, deeper lavender/indigo shadows, pink key light and magenta grazing bounce, bounded outside-silhouette halos, mint preservation. Native packed transforms and bounded colour caching reduce CPU draw cost. Background, game rules and colliders unchanged.
+- Files: `scripts/ui/meteor_shapes.gd`, `shaders/rocklight.gdshader`, `tests/theme_render_test.gd`, new `tests/Run-MeteorCapture.ps1`, coordination docs and new validation captures/logs. Uncommitted; pre-existing import/UID files preserved.
+- Five silent/hidden capture rounds. Final: `validation/20261014-codex-rock-final-*.png` and `.log` (clean). 65 meteors/220 shots: 11.13 ms vs round 3's 16.44 ms, indicative staged measurements. Ordinary 15-meteor scene: 1.61 ms.
+- Evidence: theme suite 58/0 (`quiet-theme_render_test-3a84c59e58c54c278833f15a8d76c568.log`), final GPU render clean, official MCP 118 scripts/0 errors, console error query 0 lines, editor remains not playing. Full regressions/differentials not rerun for this rendering-only patch.
+- Detailed evidence and limitations: `docs/ai/P6-06_METEOR_REFINEMENT.md`. Not exact painted-reference parity; user visual judgment pending. Next: user views actual capture; further refinement by Codex on request, no automatic special/boss expansion. Queue remains 22/31, no phase promotion.
+
+## 2026-10-14 KST — Review of the Codex meteor refinement — Claude Opus 5.5 (Claude Code, local)
+
+- The user said Codex ran out of tokens and asked for a review. Finding: the Codex round was complete (code, final captures and notes consistent by file times; nothing edited after the final capture) but uncommitted, and Codex had not run the full regression.
+- Verified: theme suite 58/0; full regression 41 suites 2366/0 and 12 comparisons 920/0 (`validation/20261014-review2-regression-summary.log`); compile 118 files, 0 errors; a fresh hidden capture with `tests/Run-MeteorCapture.ps1` (`validation/20261014-review-*.png`), 11.37 ms for 65 meteors and 220 shots. The packed-array transform in `MeteorShapes.append` gives the same result as the former per-vertex formula.
+- Cleaned (no visual change): four helpers left unused by the Voronoi faces removed from `scripts/ui/meteor_shapes.gd` (`_nearest`, `_arc`, `_add_split_face`, `_lean_of`), its header comment corrected; the new gradient check in `tests/theme_render_test.gd` now covers every inner cell instead of only the first two vertices.
+- Reported to the user, not changed: the pink key light and magenta bounce tint all kinds alike, so special kinds lose their identifying colours in a crowd; small mint meteors read grey-blue; up to four wide bloom spots per meteor read as grey haze on the dark backdrop.
+- User then compared the reference with a play screenshot. Gaps reported: objects in the reference are about 1.4-1.5 times larger (a gameplay-scale decision for the user); meteors are duller and darker than the reference (shadows go to navy instead of saturated magenta and violet); no soft halo or glowing rim; dark crater floors make coral meteors read like skulls; facets blur at real size; crystals, shots, hit burst and ship are smaller and less bright. Proposed order: scale decision, then brightness and saturation, halo and rim, lighter hexagonal craters, bigger glowing crystals, shots and hit burst.
+- Agent/model/effort: Claude Code local, `claude-opus-5-5`; effort not exposed. Queue progress: 22 of 31 done (71.0%).
+- Git state: Codex's round and this cleanup committed on `main` right after this entry.
