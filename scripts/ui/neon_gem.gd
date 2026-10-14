@@ -3,9 +3,9 @@ extends RefCounted
 ## large share one shape and differ only in size and colour. The crystal is a real 3D body (a
 ## slightly irregular dodecahedron) that tumbles slowly about its own tilted axis, so it reads
 ## as a ball turning in space rather than a flat badge (user direction 2026-10-14). Each frame
-## it is turned and projected: faces toward the viewer get a faint fill lit from the upper
-## right, their edges glow (brighter where the faces catch the light), and edges on the far
-## side show faintly through the glass. There is no separate heavy outline.
+## it is turned and projected: faces toward the viewer are solid pale violet, shaded by the
+## star in the upper right, and their edges glow in the size colour (brighter where the faces
+## catch the light). There is no separate heavy outline.
 
 ## Neon colour per size class.
 const COLOUR := {"small": Color(0.24, 1.0, 0.76), "medium": Color(1.0, 0.30, 0.42), "large": Color(0.70, 0.40, 1.0)}
@@ -13,6 +13,9 @@ const COLOUR := {"small": Color(0.24, 1.0, 0.76), "medium": Color(1.0, 0.30, 0.4
 const LIGHT := Vector3(0.55, -0.55, 0.63)
 ## Soft glow passes of the front edges in the additive layer: [width in px, opacity].
 const GLOW_PASSES := [[14.0, 0.07], [7.0, 0.16], [3.5, 0.34]]
+## Face colours: the side away from the star and the side facing it.
+const FACE_SHADOW := Color(0.20, 0.12, 0.40)
+const FACE_LIT := Color(0.88, 0.82, 1.0)
 ## How fast the crystal tumbles relative to the meteor's own turn (0.3 rad/s in the rules).
 const TUMBLE := 1.5
 
@@ -112,9 +115,10 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		front[f] = 1 if normal.z > 0.0 else 0
 		lit[f] = maxf(normal.dot(light), 0.0)
 		if front[f] == 0: continue
-		# Faint glass fill, brighter on faces turned to the star.
-		var shine := pow(lit[f], 1.5)
-		var tone := Color(colour.lerp(Color.WHITE, 0.35 * shine), 0.05 + 0.26 * shine + 0.04 * normal.z)
+		# Solid pale-violet faces (user direction 2026-10-14), shaded by the star: deep violet
+		# away from it, pale lavender toward it, with a hint of the size colour.
+		var shine := pow(lit[f], 1.8)
+		var tone := FACE_SHADOW.lerp(FACE_LIT, shine).lerp(colour, 0.18)
 		var face: PackedInt32Array = _faces[f]
 		for k in range(1, face.size() - 1):
 			fill.append(flat[face[0]]); fill.append(flat[face[k]]); fill.append(flat[face[k + 1]])
@@ -126,7 +130,6 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
 	var near := PackedVector2Array()
 	var near_colours := PackedColorArray()
-	var far := PackedVector2Array()
 	var glow_points: PackedVector2Array = glow.points
 	var glow_colours: PackedColorArray = glow.colors
 	for edge: Array in _edges:
@@ -139,9 +142,6 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 			near_colours.append(line)
 			glow_points.append(a); glow_points.append(b)
 			glow_colours.append(Color(colour, 0.6 + 0.4 * catch))
-		else:
-			far.append(a); far.append(b)
-	if not far.is_empty(): canvas.draw_multiline(far, Color(colour, 0.16), 1.0, true)
 	if not near.is_empty(): canvas.draw_multiline_colors(near, near_colours, 1.6, true)
 	glow.points = glow_points
 	glow.colors = glow_colours
