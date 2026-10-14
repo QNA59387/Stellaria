@@ -65,13 +65,13 @@ func verify() -> void:
 	check(Special.intercept_satellite(s,bullet,bullet.pos) and is_equal_approx(orbit.satellites[0],sat_before-20),"satellite intercepts and consumes projectile damage")
 	s.player = Vector2(satellite.x,satellite.y)
 	check(Special.player_hits_satellite(orbit,s.player),"living satellite has player contact collision")
-	# User rule (2026-10-14): each plate covers 110 degrees of the orbit; the 10-degree gaps between
+	# User rule (2026-10-14): each plate covers 100 degrees of the orbit; the 20-degree gaps between
 	# plates let shots through.
 	var plate_mid: Vector2 = Vector2(satellite.x,satellite.y)-orbit.pos
-	var inside_edge: Vector2 = orbit.pos+plate_mid.rotated(deg_to_rad(50.0))
+	var inside_edge: Vector2 = orbit.pos+plate_mid.rotated(deg_to_rad(45.0))
 	var in_gap: Vector2 = orbit.pos+plate_mid.rotated(deg_to_rad(60.0))
 	var any_plate := func(point: Vector2) -> bool: return range(3).any(func(i: int) -> bool: return Special.in_plate(orbit,i,point,0.0))
-	check(Special.in_plate(orbit,0,inside_edge,0.0) and not any_plate.call(in_gap),"plates cover 110 degrees and leave gaps")
+	check(Special.in_plate(orbit,0,inside_edge,0.0) and not any_plate.call(in_gap),"plates cover 100 degrees and leave gaps")
 	var target: Dictionary = s.spawn_enemy(Vector2(480,300),0); target.hp = 100; target.max_hp = 100; orbit.support_timer = 0.1
 	Special.step_support(s,0.1)
 	check(target.ally_shields.size() == 1 and is_equal_approx(target.ally_shields[0].life,4),"orbit grants nearby ally one-hit four-second shield")

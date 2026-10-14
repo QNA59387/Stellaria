@@ -175,6 +175,17 @@ func _draw_glow() -> void:
 	NeonGem.draw_glow(glow_layer, neon_lines)
 	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
 
+## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
+## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
+func _draw_name(enemy: Dictionary, kind: int) -> void:
+	if kind >= state.meteors.size(): return
+	var label: String = str(state.meteors[kind].get("name", ""))
+	if label == "": return
+	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else (NeonSpecials.SPLIT_COLOUR if kind == 3 else Special.COLORS.get(kind, Color.WHITE)))
+	var at: Vector2 = Vector2(enemy.pos) + Vector2(-60, float(enemy.radius) * DRAW_SCALE + 20)
+	draw_string_outline(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 4, Color(0.02, 0.01, 0.06, 0.85))
+	draw_string(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, colour.lerp(Color.WHITE, 0.25))
+
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
 	var phase := int(e.phase)
 	var r := float(e.radius)
@@ -343,6 +354,7 @@ func _draw() -> void:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
+		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
 			var boss_dash := (kind == 13 and int(enemy.boss_pattern)%3 == 1) or (kind == 14 and int(enemy.boss_pattern)%5 == 2)

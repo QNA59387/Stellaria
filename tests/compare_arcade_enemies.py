@@ -38,7 +38,7 @@ PX, PY = 640.0, 340.0
 # the shot; hatchlings ignore the ordinary cap and lose a tenth of their health per second.
 KNOWN_DIFFERENCES = ("far_22", "near_22", "late_22", "hit_steps_far_22", "hit_steps_near_22")
 # User rules of 2026-10-14: the hatching meteor (21) drops one of five circling small meteors every
-# 2 s instead of three every 5.625 s; the orbit meteor's (23) satellites are 110-degree shield
+# 2 s instead of three every 5.625 s; the orbit meteor's (23) satellites are 100-degree shield
 # plates instead of small circles.
 USER_RULE_DIFFERENCES = ("hatch_respects_enemy_cap", "far_21", "near_21", "slow_21", "field_21", "hatch_three_times_only", "near_23", "hit_steps_near_23")
 KNOWN_DIFFERENCES += USER_RULE_DIFFERENCES

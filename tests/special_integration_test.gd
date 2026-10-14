@@ -60,8 +60,8 @@ func verify() -> void:
 	s.fire_bullet(Vector2(350,300),Vector2.RIGHT,10)
 	s.bullets[0].velocity = Vector2(6000,0)
 	tick(s,0.05)
-	# User rule (2026-10-14): the plates cover 110 degrees each, so a shot from outside meets a
-	# plate (or a 10-degree gap) before the core; whichever it meets first takes it, never both.
+	# User rule (2026-10-14): the plates cover 100 degrees each, so a shot from outside meets a
+	# plate (or a 20-degree gap) before the core; whichever it meets first takes it, never both.
 	var plate_took: bool = orbit.satellites != satellites
 	var core_took: bool = is_equal_approx(orbit.hp,100*State.difficulty(0.05,0.18)/0.8-10)
 	check(plate_took != core_took,"orbit core and shield plates compete by contact distance after source HP growth")

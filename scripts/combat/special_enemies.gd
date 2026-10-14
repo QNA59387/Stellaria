@@ -35,9 +35,9 @@ const BUFF_HP := 0.15
 const LENS_RADIUS := 200.0
 const SHIELD_RADIUS := 100.0
 const SHIELD_PERIOD := 2.0
-## User rule (2026-10-14): each of the orbit meteor's three satellites is a shield plate that
-## covers 110 degrees of the orbit (r+18 from the centre) and is 0.36 r thick.
-const SHIELD_ARC := deg_to_rad(110.0)
+## User rule (2026-10-14, revised the same day from 110): each of the orbit meteor's three
+## satellites is a shield plate that covers 100 degrees of the orbit (r+18 from the centre) and is 0.36 r thick.
+const SHIELD_ARC := deg_to_rad(100.0)
 ## User rule (2026-10-14): the hatching meteor carries five small meteors circling it and
 ## drops one every two seconds (was three at a time every 5.625 s).
 const HATCH_TOTAL := 5
