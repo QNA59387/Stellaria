@@ -679,3 +679,9 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Step 3 of the user's list: `MeteorShapes.append` adds one faint halo per meteor in its own colour (radius 1.9 r, alpha 0.22) instead of the grey lower-right haze spot; edge highlights toward the star are brighter and take the meteor's colour. `rocklight.gdshader` pulls small (mint) meteors back toward their base hue.
 - Evidence: theme suite 58/0; hidden capture `validation/20261014-halo-*.png`, 10.97 ms for 65 meteors and 220 shots. Full regression not rerun (drawing only).
 - Agent's view of the capture: the halo is subtle, edges read brighter; small meteors are better but still more grey-teal than mint. Next: craters (dark floors look like skulls), hit burst, then special kinds' colour identity.
+
+## 2026-10-14 KST — Theme step 4: lighter hexagonal craters — Claude Opus 5.5 (Claude Code, local)
+
+- Craters are six-sided pits with a stronger lip (shade 1.14), wall 0.90 and a lighter floor, so coral meteors no longer read as skulls; crater sizes 0.25/0.23/0.21 (small/medium/large). `shaders/rocklight.gdshader` reduces the magenta bounce and reflected edge on mint so small meteors stay mint.
+- Verified: theme suite 58/0; hidden capture `validation/20261014-crater-*.png`, 10.56 ms for 65 meteors and 220 shots. Feel is for the user to judge.
+- Next: step 5 (hit burst, crystals, shots). Queue progress unchanged: 22 of 31 (71.0%).

@@ -18,8 +18,9 @@ const WARM := Color(1.0, 0.62, 0.79)
 const OUTLINE_VERTICES := {"small": [8, 9], "medium": [10, 12], "large": [12, 14]}
 ## Main craters per size: few and large enough to read at gameplay size.
 const CRATER_COUNT := {"small": [1, 2], "medium": [2, 3], "large": [3, 4]}
-const CRATER_SIZE := {"small": 0.24, "medium": 0.22, "large": 0.20}
-const CRATER_SIDES := 12
+const CRATER_SIZE := {"small": 0.25, "medium": 0.23, "large": 0.21}
+## Six-sided pits like the reference (user direction 2026-10-14).
+const CRATER_SIDES := 6
 ## The meteor's own colour per size class.
 const BASE := {"small": Color(0.36, 0.86, 0.76), "medium": Color(0.97, 0.42, 0.58), "large": Color(0.55, 0.48, 0.88)}
 
@@ -154,14 +155,15 @@ static func _add_crater(shape: Dictionary, at: Vector2, size: float, depth: floa
 		var second := (Vector2.from_angle((i + 1) * TAU / CRATER_SIDES) * squash).rotated(turn)
 		var out := ((first + second) * 0.5).normalized()
 		# Lip: rises toward the edge of the hole.
-		_ring_quad(shape, at + first * size * 1.12, at + second * size * 1.12, at + second * size, at + first * size, out * 0.55, 1.0, at)
+		_ring_quad(shape, at + first * size * 1.22, at + second * size * 1.22, at + second * size, at + first * size, out * 0.65, 1.14, at)
 		# Wall: drops steeply inward.
-		_ring_quad(shape, at + first * size, at + second * size, at + second * size * 0.52, at + first * size * 0.52, -out * 1.9 * depth, 0.80, at)
+		_ring_quad(shape, at + first * size, at + second * size, at + second * size * 0.52, at + first * size * 0.52, -out * 1.9 * depth, 0.90, at)
 		# Floor: flat and in the hole's own shadow.
 		shape.corners.append(at); shape.corners.append(at + first * size * 0.52); shape.corners.append(at + second * size * 0.52)
 		for k in 3:
 			shape.facing.append(Vector2.ZERO)
-			shape.shade.append(0.50 / depth)
+			# A shaded floor, not a black hole: dark floors read as eyes.
+			shape.shade.append(0.74 / sqrt(depth))
 
 static func _ring_quad(shape: Dictionary, a: Vector2, b: Vector2, c: Vector2, d: Vector2, lean: Vector2, shade: float, center: Vector2 = Vector2.ZERO) -> void:
 	for corner: Vector2 in [a, b, c, a, c, d]:

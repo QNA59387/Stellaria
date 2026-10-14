@@ -106,9 +106,9 @@ func verify() -> void:
 		# The three parts are told apart by how much they are darkened.
 		var dim: float = hollow.shade[i]
 		parts[snappedf(dim, 0.01)] = true
-		if is_equal_approx(dim, 1.0): lip_outward = lip_outward and hollow.facing[i].dot(hollow.corners[i]) > 0.0 and hollow.corners[i].length() >= 0.17
-		elif is_equal_approx(dim, 0.80): wall_inward = wall_inward and hollow.facing[i].dot(hollow.corners[i]) < 0.0 and hollow.facing[i].length() > 0.8
-		else: floor_dark = floor_dark and hollow.facing[i] == Vector2.ZERO and dim <= 0.55 and hollow.corners[i].length() <= 0.105
+		if is_equal_approx(dim, 1.14): lip_outward = lip_outward and hollow.facing[i].dot(hollow.corners[i]) > 0.0 and hollow.corners[i].length() >= 0.17
+		elif is_equal_approx(dim, 0.90): wall_inward = wall_inward and hollow.facing[i].dot(hollow.corners[i]) < 0.0 and hollow.facing[i].length() > 0.8
+		else: floor_dark = floor_dark and hollow.facing[i] == Vector2.ZERO and dim <= 0.80 and hollow.corners[i].length() <= 0.105
 	floor_dark = floor_dark and parts.size() == 3
 	check(wall_inward and floor_dark and lip_outward,"a crater has an outward lip, an inward wall and a flat dark floor")
 	# One meteor in the frame mesh: inside its collision circle, same result for the same id.

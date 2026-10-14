@@ -39,9 +39,9 @@ void fragment() {
 	// the warm stellar key. It fades on front-facing planes and inside hollows.
 	float grazing = pow(1.0 - up, 1.5);
 	float bounce = max(dot(normal.xy, normalize(vec2(0.70, 0.72))), 0.0);
-	colour += vec3(0.94, 0.10, 0.54) * grazing * bounce * pigment * 0.95;
+	colour += vec3(0.94, 0.10, 0.54) * grazing * bounce * pigment * 0.95 * (1.0 - 0.7 * mint);
 	float reflected_edge = smoothstep(0.66, 0.90, length(UV)) * smoothstep(0.18, 0.78, dot(UV, normalize(vec2(0.70, 0.72))));
-	colour = mix(colour, vec3(0.83, 0.10, 0.57) * pigment, reflected_edge * 0.56 * (1.0 - 0.65 * mint));
+	colour = mix(colour, vec3(0.83, 0.10, 0.57) * pigment, reflected_edge * 0.56 * (1.0 - mint));
 	// Small meteors must stay clearly mint: pull their colour back toward the base hue.
 	colour = mix(colour, max(colour, base * 1.10), mint * 0.55);
 
