@@ -1,5 +1,21 @@
 # TASKS
 
+Latest P6-06 A/B: validation/20261014-background-recede-background-before.png vs -after.png. Background grading only, meteor shader unchanged; user chooses look next. Codex follow-up, effort not exposed;22/31 unchanged.
+
+Latest visual checkpoint: validation/20261014-nebula-fill-game.png; less white highlight, navy/violet shadow and broad weak cool fill. Await user look approval; next current Codex scoped tuning, effort not exposed.22/31 unchanged.
+
+Newest P6-06 capture: validation/20261014-stellar-key-game.png. Star-position-based warm key and reduced lower magenta reflection; user appearance approval next. Current Codex for scoped follow-up (effort not exposed),22/31 unchanged.
+
+Latest P6-06 evidence: 20261014-crater-occlusion-sheet.png / -game-game.png, cavity floor illumination capped while retaining v1 exterior lighting. Shader-only visual mitigation; user review pending. Next current Codex on feedback, queue22/31 unchanged.
+
+Latest appearance evidence: validation/20261014-v1-contrast-game.png (stronger key, deeper shadows, v1 artwork untouched). P6-06 awaits human judgment; next optional tuning current Codex, effort not exposed. 22/31 unchanged.
+
+Current P6-06: v2 rejected; v1 restored and relit only. Use validation/20261014-v1-relit-final-game.png for user judgment. Next requested tuning stays with Codex; no automatic acceptance. Queue22/31, idle.
+
+Newest visual checkpoint: painted v2 reduces small facets and strengthens localized pink/magenta reflection; validation/20261014-painted-v2-game.png is current. Theme 58/0, painted 12/0, MCP 26/0. P6-06 awaits user visual judgment; Codex handles next requested adjustment, effort not exposed. Queue remains 22/31; no automatic phase completion.
+
+Latest P6-06 checkpoint (2026-10-14): painted ordinary sprites installed with separate albedo/normal, three size-class pigments, rotation-safe world lighting and bounded halo. Theme 58/0 and painted lifecycle 12/0; hidden gameplay/crowd/rotation captures in validation/20261014-painted-*. User appearance acceptance remains NEXT. One shared painted silhouette, independent variant artwork still incomplete. No full-suite rerun or queue promotion; 22/31, claim idle. See PROJECT_STATE newest checkpoint.
+
 Live queue, task status and ownership. Detailed scope and acceptance criteria live in [MASTER_PLAN.md](MASTER_PLAN.md).
 Phase exit criteria: [ROADMAP.md](ROADMAP.md). Observed results: [PROJECT_STATE.md](PROJECT_STATE.md).
 The original seven-row queue has been expanded without renaming its task IDs. Phase number is not execution order.
@@ -53,6 +69,8 @@ The original seven-row queue has been expanded without renaming its task IDs. Ph
 - P3-01 — Per-enemy logic audit: done 2026-10-12, Claude Opus 5.5; 214 source comparisons (187 equal), report `docs/ai/P3-01_ENEMY_AUDIT.md`. No gameplay file changed.
 
 ## NOW
+
+Latest checkpoint: standalone large meteor art sample created by Codex after the user's approval of the art-first workflow. View `validation/20261014-art-v1-comparison.png` (current procedural / proposed PNG). Await user appearance judgment; then build aligned lighting data and variants. No live-game sprite replacement yet. `P6-06_METEOR_ART_SAMPLE.md` has the asset, prompt, clean capture evidence and limits. This supersedes the older visual checkpoint descriptions below.
 
 2026-10-14 Codex follow-up supersedes the waiting description below: the user asked Codex to take over iterative meteor lighting/facet refinement. Implemented and captured in five rounds; ownership now idle. Official MCP compile 118/0, focused theme suite 58/0, final hidden/silent capture clean. Inspect `validation/20261014-codex-rock-final-game.png` and `-sample.png`. User visual acceptance of P6-06 remains pending. Read `P6-06_METEOR_REFINEMENT.md` before continuing; changes are uncommitted. No next-task automatic implementation is authorized by this visual handoff. Queue remains 22/31.
 

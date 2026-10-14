@@ -697,3 +697,69 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 - User: the reference has few faces and clear colours; a face need not be one colour; reflected starlight is missing. `scripts/ui/meteor_shapes.gd`: inner faces 3/5/7 by size; each corner adds the ball's curve from the face middle (`CURVE` 0.55), so light runs across a face while cuts stay sharp. `shaders/rocklight.gdshader`: a tight specular glint where a face mirrors the star (Blinn, power 90) with a faint wider sheen, a warm sheen on edges turned to the star, and a saturation push (x1.30 from grey).
 - Test: inner face count 3-7; faces face outward like a ball and curve across their width. Theme suite 58/0; hidden capture `validation/20261014-shine-*.png`, 10.72 ms. Feel is for the user to judge.
+
+## 2026-10-14 KST — Large meteor art sample — Codex GPT-6
+
+- User approved making one actual art sample first. Built-in image generation produced `assets/theme/meteor_large_art_v1.png` (1254 square RGBA); Godot verified transparent corner/alpha and actual-size rendering.
+- New isolated comparison scene `tests/meteor_art_capture.gd`; runner supports `-ArtSample`. Evidence: `validation/20261014-art-v1-comparison.png`, clean `validation/20261014-art-v1.log`, hidden and silent. Current procedural body on left, proposed lit sprite on right. No gameplay changes.
+- Full prompt, assessment and limitations: `docs/ai/P6-06_METEOR_ART_SAMPLE.md`. Baked lighting only: no normal map, rotating relighting or live-game replacement claimed. User appearance acceptance is the next checkpoint; then aligned lighting assets and variants. Current Codex can continue on user direction; effort not exposed. Ownership idle, queue 22/31 unchanged. Changes uncommitted.
+
+## 2026-10-14 KST — Painted ordinary meteor integration — Codex
+
+- User approved dense sample facets provisionally, emphasizing spherical angular volume and distinct colors. Added grayscale albedo and approximate generated normal map; new painted_meteors.gd and painted_meteor.gdshader; world.gd drawing integration for ordinary meteors only. World-oriented key light, pink reflected edge, bounded halo, mint/coral/lavender. Gameplay radii/rules unchanged; existing 1.18 visual scale preserved.
+- Hidden/silent gameplay and crowd capture: validation/20261014-painted-r1-game.png and -crowd.png; rotation sheet validation/20261014-painted-rotation-sheet.png. Inspected game and rotation sheet. Clean GPU logs; 58/0 theme assertions, 12/0 new lifecycle assertions, official Funplay scripts scan 26/0 and no current error log lines. Quiet tests emit OS certificate-store warning/error; no test failures, exit 0. Full regression not rerun.
+- One shared artwork with mirrored/rotated/aspect variants, not six unique art shapes per class. Normal map approximate, dense facets still visible. P6-06 not complete until user visual approval/remaining variant work. Next agent: inspect these captures and user feedback before changing art again. Current Codex can handle scoped tuning; no model switch was performed. English documentation updated, ownership idle, queue 22/31, changes uncommitted.
+
+## 2026-10-14 — Painted v2 simplification and reflection — Codex
+
+- User requested fewer facets and visible reflected light. Built-in image generation produced versioned albedo/normal v2 assets; original v1 preserved. Changed painted_meteors.gd map paths, painted_meteor.gdshader broad light/sphere blend/directional magenta reflection, and world.gd local halo only. No simulation edits. Prompts and limitations in P6-06_METEOR_ART_SAMPLE.md.
+- New evidence: validation/20261014-painted-v2-game.png, -crowd.png and -rotation-sheet.png; agent inspected gameplay and rotation captures. Theme 58/0, painted lifecycle 12/0, official MCP scripts 26/0, error log empty, editor not playing. Hidden GPU logs clean; known headless certificate-store message persists, exit 0. Full regression not rerun.
+- Facets visibly reduced; pink right-side reflection visible; crater shading softer and generated normals remain approximate. User visual approval and independent shape variants pending. Files uncommitted; ownership idle; P6-06 open; queue 22/31 (71%). Next scoped tuning: current Codex after user feedback, reasoning effort not exposed. Do not auto-promote presentation acceptance.
+
+## 2026-10-14 — Restore v1; lighting only — Codex
+
+- User rejected v2 and explicitly required the r1 artwork plus reference lighting. Restored v1 albedo/normal paths and removed spherical normal blending. No asset generation/edit, no geometry or gameplay changes. Shader adds peach key, violet fill, plane-sensitive magenta bounce. Existing local halo retained. Changes: scripts/ui/painted_meteors.gd, shaders/painted_meteor.gdshader, coordination docs.
+- Fixed raw-image export warning by loading imported Texture2D and retrieving images for shared mipmapped textures. Exported build not tested. Final hidden/silent log validation/20261014-v1-relit-final.log clean; gameplay capture inspected. Painted lifecycle12/0 (quiet-painted_meteor_test-0ae5e0ca8dee48369f9ddb5218b6851f.log), MCP scripts26/0. Known certificate-store headless error persists, exit0. Full regression not rerun.
+- Human look approval pending; not a claim of exact reference reproduction. Queue22/31(71%), P6-06 open, ownership idle, uncommitted. Next: user checks current capture; current Codex handles requested lighting tuning, effort not exposed. Do not restore rejected v2.
+
+## 2026-10-14 — Stronger faceted contrast — Codex
+
+- User requested stronger illumination and deeper shadows to read more angular. Only shaders/painted_meteor.gdshader changed: shadow base .24 to .13, violet fill reduced, diffuse transition narrowed from [-.15,.72] to [.12,.68], key/sheen strengthened. V1 assets/normals/geometry and gameplay unchanged.
+- Hidden/silent validation/20261014-v1-contrast-game.png inspected; GPU log clean. Painted12/0 in quiet-painted_meteor_test-e0e9464032cf4ecb86ee6f94fcd18e27.log; MCP26/0, error log empty. Known headless certificate-store message persists, exit0. No full regression rerun. User appearance approval pending. Claim idle, uncommitted, P6-06 open, queue22/31(71%); next feedback-driven adjustment current Codex, effort not exposed.
+
+## 2026-10-14 — Rotation-dependent crater appearance mitigation — Codex
+
+- User reported some rotations looked convex. Modified only painted_meteor.gdshader: four v1-specific UV regions, gated by darker albedo, cap cavity illumination after lighting. Preserves exterior key/reflection and existing darker detail. Not a physical normal-map repair; artwork and normals unchanged.
+- Hidden silent captures validation/20261014-crater-occlusion-sheet.png (3 classes x4 cardinal rotations) and 20261014-crater-occlusion-game-game.png inspected; GPU logs clean. MCP26/0. No headless/full regression rerun because only shader changed. Exact all-angle/mirrored human perception remains unverified.
+- Ownership idle; P6-06 open, queue22/31(71%); user judgment next, current Codex for further scoped adjustment, effort not exposed. Uncommitted. Do not claim a reconstructed 3D surface.
+
+## 2026-10-14 — Star-direction warm lighting — Codex
+
+- User required illumination from the upper star rather than a pink under-light. painted_meteors.gd defines fixed backdrop STAR_POSITION=(1190,-100), passes it to shader. Shader obtains meteor centre from MODEL_MATRIX and computes key direction, blends warm orange/peach to cream by facing, heavily reduces magenta lower bounce. world.gd primary halo shares star direction, warm color; lower violet halo reduced. V1 art/normals, rotation and cavity occlusion unchanged; no rules changed.
+- Hidden/silent stellar-key game/crowd and stellar-rotation sheet captured; gameplay and sheet inspected. GPU logs clean. Painted12/0, log quiet-painted_meteor_test-8a71b6495ea5445eb145367fd05d478b.log; MCP26/0. Known headless certificate-store error, exit0. Full regression/export not rerun.
+- Star coordinate is an art-directed estimate for fixed1280x720 backdrop, not detected from background; no physical light transport or nebula sampling claimed. Human aesthetic and every-angle checks remain pending. Owner idle, P6-06 open,22/31(71%); next user judgment/current Codex tuning, effort not exposed, uncommitted.
+
+## 2026-10-14 — Background color integration — Codex
+
+- User approved reducing the cutout appearance. Only painted_meteor.gdshader changed: less white sheen and key desaturation, slightly broader diffuse transition, navy/violet shadow floor and weak broad cool fill. V1 normals/art, star direction and cavity cap preserved. No game rules changed; no image generation.
+- Hidden/silent validation/20261014-nebula-fill-game.png inspected; GPU log clean, MCP26/0. Shader-only task, no full regression rerun. Background fill is art-directed, not measured light sampling; user visual judgment remains pending.
+- Shared docs updated, ownership idle, P6-06 open, queue22/31(71%), uncommitted. Next user feedback then current Codex scoped tuning; effort not exposed.
+
+## 2026-10-14 — Recede background; frozen foreground A/B — Codex
+
+- User approved changing background only. Added shaders/background_grade.gdshader and attachment in world.gd: brightness*.72, saturation*.78, mild5-tap smoothing. Warm upper-right region preserved by spatial/color mask. Original image and meteor shader untouched. Not all stars individually masked; small distant stars may soften too.
+- Updated theme_prototype_capture.gd to freeze World updates and capture strength0/1 pair with same foreground. Hidden silent validation/20261014-background-recede-background-before.png and -after.png; after inspected. GPU logs clean. No game rules changed. Human approval pending; full regression/export not rerun.
+- Shared docs updated, idle, uncommitted, P6-06 open,22/31(71%). Next user compare A/B; current Codex for requested tuning, effort not exposed.
+
+## 2026-10-14 KST — Neon crystal meteors (user choice "plan 2") — Claude Opus 5.5 (Claude Code, local)
+
+- User switched the art direction to neon line art and chose the cut-crystal shape: small, medium and large ordinary meteors share one shape and differ only in size and colour (mint, coral, violet); the neon glow is required. New `scripts/ui/neon_gem.gd`: seven-corner cut outline, a top face with five facet lines, faint fill, bright outline with a near-white core, and three wide soft passes of the outline in the additive Glow layer. Hit flashes the colour toward white.
+- `scripts/combat/world.gd`: ordinary kinds draw `NeonGem`; new `USE_PAINTED_METEORS := false` switches off the Codex painted-meteor layer without deleting it (that work is still uncommitted in the tree). Special kinds, comets and bosses are unchanged.
+- Verified: theme 58/0, painted 12/0; hidden capture `validation/20261014-neon-*.png`, 13.37 ms for 65 meteors and 220 shots (was about 10.5 ms; the glow passes cost about 2.5 ms, still under 16.7 ms). Full regression not rerun. Look is for the user to judge.
+- Not committed: world.gd also holds Codex's uncommitted painted-meteor and background-grade edits that depend on untracked files, so a partial commit would not build. Queue 22/31 (71.0%).
+
+## 2026-10-14 KST — Painted meteors removed; neon crystals tumble in 3D — Claude Opus 5.5 (Claude Code, local)
+
+- User asked to delete Codex's painted-meteor work and to make the neon crystals read as a slowly turning ball instead of a flat outline. Removed (user-approved): `scripts/ui/painted_meteors.gd`, `shaders/painted_meteor.gdshader`, `assets/theme/meteor_large_*`, `tests/painted_meteor_test.gd`, `tests/painted_meteor_capture.gd`, `tests/meteor_art_capture.gd` (with .uid/.import files), their wiring in `world.gd` and switches in `tests/Run-MeteorCapture.ps1`. Kept: Codex's background grade (`shaders/background_grade.gdshader`) and its before/after capture; `docs/ai/P6-06_METEOR_ART_SAMPLE.md` stays as history.
+- `scripts/ui/neon_gem.gd` rewritten: one shared slightly irregular dodecahedron, tumbling about a per-meteor tilted axis at 1.5x the meteor's turn (0.45 rad/s). Faces toward the viewer get a faint glass fill lit from the upper right; their edges glow, brighter where the faces catch the light; far edges show faintly. No separate heavy outline. Fills are one fan-triangle batch per meteor; glow is three batched passes per frame.
+- Verified: theme 58/0; hidden capture `validation/20261014-neon3d-*.png`, 12.84 ms for 65 meteors and 220 shots. The tumbling motion itself is not visible in still captures; the user should check it in play. Full regression not rerun. Queue 22/31 (71.0%).

@@ -83,6 +83,17 @@ func capture() -> void:
 	run.get_node("World")._add_impact(s.enemies[7].pos)
 	await process_frame
 	await shot(prefix + "-game")
+	# Freeze visual updates for an exact same-foreground background A/B pair.
+	var world: Node = run.get_node("World")
+	world.set_process(false)
+	var grade: ShaderMaterial = world.get_node("Backdrop/Picture").material
+	grade.set_shader_parameter("strength", 0.0)
+	await process_frame
+	await shot(prefix + "-background-before")
+	grade.set_shader_parameter("strength", 1.0)
+	await process_frame
+	await shot(prefix + "-background-after")
+	world.set_process(true)
 
 	# 4. Crowded late field for readability and frame time: every kind, many hostile shots.
 	for kind in 27:

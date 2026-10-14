@@ -9,6 +9,7 @@ const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
+const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
@@ -23,6 +24,8 @@ const IMPACT_TIME := 0.10
 const DRAW_SCALE := 1.18
 # Bright spots of this frame for the additive pass: [position, radius, colour].
 var glows: Array = []
+## Front edges of the neon crystals, drawn again wide and soft in the additive glow pass.
+var neon_lines := NeonGem.empty_glow()
 var glow_layer: Node2D
 # Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
 # rock light shader) and their outline and highlight lines. The backdrop is a fixed picture on its own
@@ -134,6 +137,9 @@ func _build_backdrop() -> void:
 	var image := TextureRect.new()
 	image.name = "Picture"
 	image.texture = picture
+	var grade := ShaderMaterial.new()
+	grade.shader = preload("res://shaders/background_grade.gdshader")
+	image.material = grade
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -155,6 +161,7 @@ func _draw_edges() -> void:
 	if rock_mesh.rim.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.rim, rock_mesh.rim_colors, 1.4, true)
 
 func _draw_glow() -> void:
+	NeonGem.draw_glow(glow_layer, neon_lines)
 	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
 
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
@@ -219,6 +226,7 @@ func _draw_boss_special() -> void:
 
 func _draw() -> void:
 	glows.clear()
+	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
 	_draw_boss_special()
@@ -309,8 +317,8 @@ func _draw() -> void:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
 			elif ORDINARY_CLASS.has(kind):
-				# Small, medium and large ordinary meteors: their own shape set and colour.
-				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, ORDINARY_CLASS[kind], int(enemy.id), turn, MeteorShapes.BASE[ORDINARY_CLASS[kind]], hit_part, star_light)
+				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
+				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part)
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
