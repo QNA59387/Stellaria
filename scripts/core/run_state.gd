@@ -19,7 +19,8 @@ const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 const BOUNDS := Rect2(18, 95, 1244, 601)
 const SPECIAL_CHEST_CHANCE := 0.01
-const SPECIAL_PICKS := 3
+# User request 2026-10-15: one special card per draw (it was three picks per chest).
+const SPECIAL_PICKS := 1
 # Source config.DEATH_DURATION and the 0.28 slow-motion factor of Game.update.
 const DEATH_DURATION := 2.6
 const DEATH_TIME_SCALE := 0.28
@@ -32,9 +33,14 @@ var hp := 100.0
 var max_hp := 100.0
 var shield := 25.0
 var shield_lock := 0.0
-## Stamina (user request 2026-10-15): 100 in five cells of 20. Q dashes for one cell, with no cooldown;
-## it refills 10 per second while moving and 25 per second while standing still.
-const STAMINA_MAX := 100.0
+## Stamina (user request 2026-10-15, revised): 60 in three cells of 20, so at most three dashes. Q dashes for one
+## cell, with no cooldown; it refills 5 per second while moving and 12.5 per second while standing still.
+## The base shot. The source's 10 is kept as a test override (card maths is checked against it); the game
+## runs at 7 (user request 2026-10-15).
+static var default_base_damage := 7.0
+var base_damage := default_base_damage
+const STAMINA_MAX := 60.0
+const CELL := 20.0
 const DASH_COST := 20.0
 const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
@@ -129,6 +135,7 @@ var final_boss_defeated_at := -1.0
 var surge_time := -1.0
 var final_due := -1.0
 var rush_next := INF
+var rush_spawned := 0
 var boss_intro := 0.0
 var pending_special_rewards: Array[Dictionary] = []
 # Run statistics for the result screen, badges and the saved record (source engine.py
@@ -272,7 +279,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: movement = player.direction_to(destination)
 	if not dying:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
-		stamina = minf(STAMINA_MAX, stamina + dt * (10.0 if moving else 25.0))
+		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying:
@@ -309,12 +316,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		event.emit("shoot")
 	spawn_timer -= dt
 	if spawning and spawn_timer <= 0:
-		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001)
+		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
+		# old pace over the first 150 s.
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0))
 		if has_spawn_slot(): spawn_enemy()
-	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
-		# Source: with a full enemy list this treasure is skipped, not postponed.
-		if has_spawn_slot(): spawn_enemy(Vector2.INF, 24)
-		treasure_next = elapsed + rng.randf_range(35, 50)
+	# User request 2026-10-15: the treasure meteor and its chest system are gone; nothing spawns a treasure.
 	var trail_scale := maxf(0.3,1-stat("slow"))
 	for trail: Dictionary in trails.duplicate():
 		trail.life -= dt*trail_scale
@@ -474,6 +480,13 @@ func _record_defeat(enemy: Dictionary) -> void:
 	# Timed self-detonation is not a player defeat and cannot unlock the codex.
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
+## User request 2026-10-15 (no chests): a fallen boss showers experience, worth `levels` level-ups in all.
+func drop_boss_experience(at: Vector2, levels: float) -> void:
+	var pieces := 18
+	var each := int(maxf(1.0, float(next_xp) * levels / float(pieces)))
+	for i in pieces:
+		gems.append({"pos": at, "value": each, "velocity": Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(90, 220), "attract": 0.35})
+
 func _drop_gem(enemy: Dictionary) -> void:
 	var gem_base := 180 if int(enemy.kind) in BossFlow.KINDS else (12 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6)
 	gems.append({"pos":enemy.pos,"value":int(gem_base*pow(1+elapsed/180,1.25)),
@@ -541,6 +554,10 @@ func _resolve_enemy_contacts() -> void:
 			if int(enemy.kind) not in [4,5,26]:
 				Effects.damage(self,enemy,25.0,false,false)
 
+## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
+func max_stamina() -> float:
+	return STAMINA_MAX + CELL * stat("special_dash")
+
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
 func try_dash(movement: Vector2, mouse: Vector2) -> bool:
@@ -586,8 +603,9 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 		var satellite_health := 55.0*threat(0.18)*(0.8 if elapsed < 60 else 1.0)
 		enemy.satellites = [satellite_health,satellite_health,satellite_health]
 	if kind == 26:
-		enemy.hp = float(meteor.hp)*size_factor*health_scale*0.271
-		enemy.max_hp = enemy.hp
+		# User request 2026-10-15: a fixed 100,000 hp.
+		enemy.hp = 100000.0
+		enemy.max_hp = 100000.0
 		SpecialEnemies.prepare_rush(self,enemy)
 	if kind in EnemyCombat.KINDS:
 		enemy.attack = rng.randf_range(0.8, 1.6)
@@ -670,7 +688,9 @@ func start_death() -> void:
 	event.emit("kill")
 
 func attack_damage() -> float:
-	return 10.0 * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
+	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
+	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
+	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
 	if bullets.size() >= 180: return
@@ -719,6 +739,8 @@ func _check_level() -> void:
 	level += 1
 	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
 	draw_count += 1
+	# User request 2026-10-15: every tenth level offers one special card (a draw of three, pick one).
+	if level % 10 == 0 and _open_special_chest(): return
 	luck_roulette = level % 10 == 0
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
 	_apply_wish()
@@ -873,6 +895,12 @@ func apply_special(index: int) -> bool:
 	high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	match String(card.effect):
+		"hp":
+			max_hp += float(card.value)
+			hp = minf(max_hp, hp + float(card.value))
+		"shield":
+			if shield_lock <= 0: shield = stat("shield")
+		"special_dash": stamina = minf(max_stamina(), stamina + CELL)
 		"special_score": score = round_half_even(score * 3, 2)
 		"special_combo": combo_guards += 1
 		"special_reroll": card_rerolls += 1

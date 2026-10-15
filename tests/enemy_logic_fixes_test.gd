@@ -35,7 +35,7 @@ func verify() -> void:
 	var s := fresh()
 	var e := place(s,19,Vector2(300,380)); e.velocity = Vector2(100,0); e.attack = 1.2
 	tick(s,1.0/60)
-	check(e.warning > 1.18 and e.velocity.x > 97 and e.velocity.x < 102,"the warning starts while the meteor is still moving")
+	check(e.warning > 0.98 and e.velocity.x > 97 and e.velocity.x < 102,"the warning starts while the meteor is still moving")
 	var start: Vector2 = e.pos
 	var speed_then: float = e.velocity.x
 	for i in 30: tick(s,1.0/60)
@@ -45,7 +45,7 @@ func verify() -> void:
 	var steps := 31
 	while e.warning > 0 and steps < 200:
 		tick(s,1.0/60); steps += 1
-	check(steps >= 71 and steps <= 73 and e.pos == aim and e.velocity == Vector2.ZERO and e.attack == 3.0,"after 1.2 s it teleports to the locked point, stops, and waits three seconds")
+	check(steps >= 59 and steps <= 61 and e.pos == aim and e.velocity == Vector2.ZERO and e.attack == 3.0,"after 1.0 s it teleports to the locked point, stops, and waits three seconds")
 	check(s.hostile.size() == Special.TEMPORAL_BULLET_COUNT,"the teleport fires its volley")
 	# The teleport point: 150 px from the player at the source angle, mirrored into y-down space, clamped like the source.
 	for age: float in [0.0,0.5,PI/2,2.0,4.0]:
@@ -165,7 +165,8 @@ func verify() -> void:
 	s = fresh(); s.player = Vector2(1000,600)
 	s.temporal_summons.append({"pos":Vector2(300,300),"life":0.0,"duration":0.8})
 	tick(s)
-	var minion: Dictionary = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0
+	var minion: Dictionary = s.enemies[0]; minion.speed = 0.0; minion.attack = 100.0; minion.warped_once = true; minion.warning = 0.0   # the first tick already started its leap warning (user request 2026-10-15)
+	
 	var full: float = minion.max_hp
 	for i in 60: tick(s,1.0/60)
 	check(absf(float(minion.hp)/float(minion.max_hp)-0.9) < 0.001,"after one second a summon has lost a tenth of its maximum health")

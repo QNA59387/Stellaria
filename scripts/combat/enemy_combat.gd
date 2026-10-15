@@ -4,7 +4,8 @@ const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const KINDS := [6, 7, 8]
 const MAX_COMETS := 2
 const DAMAGE := {6: 8.0, 7: 6.0, 8: 7.0}
-const PERIOD := {6: 2.0, 7: 0.6, 8: 2.0}
+# User request 2026-10-15: 연사 (7) fires at 0.8x the speed, so its period is 0.6 / 0.8 = 0.75 s.
+const PERIOD := {6: 2.0, 7: 0.75, 8: 2.0}
 
 static func roll_kind(s: RefCounted) -> int:
 	var opening_count := 0
@@ -37,7 +38,7 @@ static func roll_kind(s: RefCounted) -> int:
 			if int(enemy.kind) == 17 and enemy.hp > 0: prism_count += 1
 		if prism_count < 2: others.append(17)
 	if s.elapsed >= 170: others.append(25)
-	if s.elapsed >= 180: others.append(11)
+	# User request 2026-10-15: the accelerating meteor (kind 11) is gone from the game.
 	if s.elapsed >= 200: others.append(18)
 	if s.elapsed >= 210: others.append(19)
 	return weighted(s, others,

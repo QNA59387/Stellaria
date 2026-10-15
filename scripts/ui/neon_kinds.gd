@@ -924,7 +924,6 @@ static func _single(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 	var attack := float(enemy.get("attack", 1.0))
 	var ready := clampf(1.0 - attack / 2.0, 0.0, 1.0)
 	var fired := clampf((attack - 1.75) / 0.25, 0.0, 1.0)
-	_orbiters(canvas, glow, center, facing, body, elapsed, colour, 3, 1.30, 1.22, int(options.seed))
 	var aim3 := Vector3(facing.x, facing.y, 0.30).normalized()
 	var radius := body * 0.90
 	var palette := [Color(0.20, 0.12, 0.44), Color(0.90, 0.82, 1.0)]
@@ -939,7 +938,7 @@ static func _single(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 static func _rapid(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
 	var facing := center.direction_to(aim) if aim.distance_squared_to(center) > 1.0 else Vector2.RIGHT
 	var attack := float(enemy.get("attack", 0.3))
-	var ready := clampf(1.0 - attack / 0.6, 0.0, 1.0)
+	var ready := clampf(1.0 - attack / 0.75, 0.0, 1.0)
 	var aim3 := Vector3(facing.x, facing.y, 0.50).normalized()
 	var radius := body * 0.82
 	var back := -facing
@@ -1242,7 +1241,7 @@ static func _pulse_core(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	var warning := float(enemy.get("warning", 0.0))
 	var attack := float(enemy.get("attack", 3.0))
-	var progress := clampf(1.0 - warning / 1.2, 0.0, 1.0) if warning > 0.0 else 0.0
+	var progress := clampf(1.0 - warning / 1.0, 0.0, 1.0) if warning > 0.0 else 0.0
 	var since_arrival := clampf(3.0 - attack, 0.0, 3.0) if warning <= 0.0 else 99.0
 	var arriving := since_arrival < 0.7
 	var tilt := -0.22

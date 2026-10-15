@@ -49,7 +49,7 @@ func verify() -> void:
 	check(s.kills == 1 and s.total_damage == 10.0,"an execute kills without adding the remaining HP to the statistic")
 	s = fresh(); s.stats.storm = 1; e = foe(s,Vector2(300,300),1.0)
 	tick(s,0.5)
-	check(e.hp <= 0 and is_equal_approx(s.total_damage,10.0*0.8*0.5),"skill damage is counted in full as well")
+	check(e.hp <= 0 and is_equal_approx(s.total_damage,7.0*0.8*0.5),"skill damage is counted in full as well")
 	s = fresh(320); s.mid_boss_spawned = false; s.final_boss_spawned = false
 	var boss: Dictionary = Boss.begin(s,13)
 	var core: Dictionary = BossSpecial.core(s,boss)
@@ -82,23 +82,13 @@ func verify() -> void:
 	s.advance_frame(0.25,Vector2.ZERO,s.player,false)
 	check(s.confirm_chest_card(),"the chest confirms once 1.55 s have really passed")
 
-	# --- F5: a treasure meteor is skipped, not postponed, when the enemy list is full.
+	# --- F5 (user request 2026-10-15): the treasure meteor and its chests are gone; nothing spawns a treasure.
 	s = fresh(100); s.spawning = true; s.spawn_timer = INF; s.treasure_next = 50; s.final_boss_spawned = false
-	for i in 20: foe(s,Vector2(100+40*i,150))
-	tick(s)
+	for i in 600: tick(s, 0.1)
 	var treasures := 0
 	for enemy: Dictionary in s.enemies:
 		if int(enemy.kind) == 24: treasures += 1
-	check(treasures == 0 and s.treasure_next >= 135 and s.treasure_next <= 150,"full enemy list: treasure skipped and rescheduled 35-50 s later")
-	s.enemies.clear(); tick(s)
-	check(s.enemies.is_empty(),"the skipped treasure does not appear when a slot frees")
-	s = fresh(100); s.spawning = true; s.spawn_timer = INF; s.treasure_next = 50; s.final_boss_spawned = false
-	tick(s)
-	check(s.enemies.size() == 1 and int(s.enemies[0].kind) == 24 and s.treasure_next >= 135,"with room the treasure spawns on schedule")
-	s = fresh(200); s.spawning = true; s.spawn_timer = INF; s.mid_boss_spawned = false; s.final_boss_spawned = false; s.treasure_next = 50
-	boss = Boss.begin(s,13); s.boss_intro = 0
-	tick(s)
-	check(s.enemies.size() == 1 and s.treasure_next == 50,"a boss fight neither spawns nor reschedules the treasure")
+	check(treasures == 0 and s.chests.is_empty(), "no treasure meteor spawns and no chest appears")
 
 	# --- F6: homing drone rounds follow the player's aim target.
 	s = fresh(); s.stats.homing = 1; s.stats.drone = 1; s.drone_timer = 0
@@ -182,7 +172,9 @@ func verify() -> void:
 	check(run.state.cards.size() == 3,"the queued draw cannot be picked through by a double click")
 	run.state.xp = 0; run.card_age = 3.0; run._select_card(0)
 	check(run.state.cards.is_empty() and not run.overlay.visible,"queued draw resolved after its flip")
-	# Luck roulette: each card must be revealed by a click or key first.
+	# Luck roulette: each card must be revealed by a click or key first. (Every tenth level now offers a special
+	# card first; with every special card at its cap the old roulette is what opens, which is what is tested here.)
+	for special: Dictionary in run.state.special_pool: run.state.owned[special.id] = int(special.cap)
 	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
 	check(run.state.level == 10 and run.state.luck_roulette and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"roulette cards start face down and clickable")
 	check(run.card_hint.text.contains("모두 공개"),"roulette asks to reveal all cards")

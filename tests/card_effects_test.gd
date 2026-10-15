@@ -44,6 +44,7 @@ func hit(s: RefCounted, e: Dictionary, amount: float = 100) -> Dictionary:
 	return bullet
 
 func verify() -> void:
+	State.default_base_damage = 10.0   # the source's base shot; the game itself now starts at 7
 	catalog = root.get_node("App").source_catalog
 	var s = fresh()
 	take(s,"missile")

@@ -75,7 +75,10 @@ static func advance(s: RefCounted, dt: float) -> void:
 		begin(s,14)
 	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot():
 		s.spawn_enemy(Vector2.INF,26)
-		s.rush_next = s.elapsed+maxf(12,36-maxf(0,s.elapsed-300)*0.04)
+		# User request 2026-10-15: the first comes 30 s after the final boss falls, then the gap shrinks by
+		# 5 s each time (30, 25, 20, 15, 10, 5) and stays at 5 s.
+		s.rush_spawned += 1
+		s.rush_next = s.elapsed+maxf(5.0,35.0-5.0*float(s.rush_spawned))
 
 static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void:
 	e.phase_flash = maxf(0,float(e.phase_flash)-raw_dt)
@@ -263,12 +266,11 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.hostile.clear()
 	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
 	s.BossSpecial.clear(s)
-	# Source drop_chest(e,'mid_boss'/'final_boss'): a guaranteed tier-7 chest at the
-	# boss position. The record stays for the whole run; `claimed` flips when the
-	# chest is opened, so a reward can be neither lost silently nor granted twice.
-	var reward := {"boss_kind":int(e.kind),"tier":7,"pos":e.pos,"earned_at":s.elapsed,"claimed":false}
-	s.pending_special_rewards.append(reward)
-	s.chests.append({"pos":e.pos,"tier":7,"source":"mid_boss" if int(e.kind) == 13 else "final_boss","reward":reward})
+	# User request 2026-10-15: the treasure/special chest is gone. A fallen boss showers experience instead:
+	# the mid boss is worth 1.5 level-ups, the final boss 3.
+	s.drop_boss_experience(e.pos, 1.5 if int(e.kind) == 13 else 3.0)
+	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
+	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.event.emit("boss_defeated")
 
 static func codex_lines(kind: int) -> Array[String]:
@@ -287,6 +289,19 @@ static func codex_text(kind: int, boss_name: String) -> String:
 	# Same string as source panels.py ENEMIES[kind].
 	return boss_name+"\n"+"\n".join(codex_lines(kind))
 
+## The alive 급속 돌진체 with the least health left (the one shown on the boss bar), or {}.
+static func current_rusher(s: RefCounted) -> Dictionary:
+	var best: Dictionary = {}
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) == 26 and enemy.hp > 0 and (best.is_empty() or float(enemy.hp) < float(best.hp)): best = enemy
+	return best
+
+static func rusher_count(s: RefCounted) -> int:
+	var count := 0
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) == 26 and enemy.hp > 0: count += 1
+	return count
+
 static func status_text(s: RefCounted) -> String:
 	var boss := current(s)
 	if not boss.is_empty():
@@ -294,6 +309,9 @@ static func status_text(s: RefCounted) -> String:
 		if s.BossSpecial.shielded(s,boss): text += " · 코어를 파괴하세요"
 		elif boss.overdrive_timer > 0: text += " · 과부하 %d초" % ceili(boss.overdrive_timer)
 		return text
+	var rusher := current_rusher(s)
+	if not rusher.is_empty():
+		return "급속 돌진체 ×%d · %d / %d · 다음까지 %d초" % [rusher_count(s), ceili(maxf(0,rusher.hp)), ceili(rusher.max_hp), ceili(maxf(0,s.rush_next-s.elapsed))]
 	if s.final_boss_defeated_at >= 0:
 		return "최종 보스 격파 · 급속 돌진체까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))

@@ -434,7 +434,7 @@
     {
       "id": 26,
       "name": "급속 돌진체",
-      "hp": 1100,
+      "hp": 100000,
       "speed": 150,
       "radius": 100,
       "score": 1800,
@@ -988,24 +988,6 @@
       "cap": 5
     },
     {
-      "id": "chest_luck",
-      "name": "상자 감별",
-      "tier": 2,
-      "effect": "chest_luck",
-      "value": 0.1,
-      "description": "보물 운석 상자에서 레어 이상이 나올 확률 증가",
-      "cap": 3
-    },
-    {
-      "id": "greater_chest_luck",
-      "name": "정밀 감별",
-      "tier": 4,
-      "effect": "chest_luck",
-      "value": 0.2,
-      "description": "보물 운석 상자에서 레어 이상이 나올 확률 크게 증가",
-      "cap": 2
-    },
-    {
       "id": "missile",
       "name": "유도 폭발탄",
       "tier": 3,
@@ -1253,8 +1235,8 @@
       "name": "별의 예지",
       "tier": 5,
       "effect": "luck",
-      "value": 0.75,
-      "description": "카드 뽑기 행운 +75%",
+      "value": 0.6,
+      "description": "카드 뽑기 행운 +60%",
       "cap": 3
     },
     {
@@ -1316,8 +1298,8 @@
       "name": "천구의 축복",
       "tier": 6,
       "effect": "luck",
-      "value": 1.8,
-      "description": "카드 뽑기 행운 +180%",
+      "value": 1.4,
+      "description": "카드 뽑기 행운 +140%",
       "cap": 1
     },
     {
@@ -1532,8 +1514,8 @@
       "name": "행운 성좌",
       "tier": 5,
       "effect": "luck",
-      "value": 1.05,
-      "description": "카드 뽑기 행운 +105%",
+      "value": 0.8,
+      "description": "카드 뽑기 행운 +80%",
       "cap": 2
     },
     {
@@ -1550,8 +1532,8 @@
       "name": "천공의 가속",
       "tier": 6,
       "effect": "rate",
-      "value": 1.44,
-      "description": "공격 속도 +144%",
+      "value": 1.0,
+      "description": "공격 속도 +100%",
       "cap": 1
     },
     {
@@ -1568,8 +1550,8 @@
       "name": "별무리의 가호",
       "tier": 6,
       "effect": "luck",
-      "value": 3.0,
-      "description": "카드 뽑기 행운 +300%",
+      "value": 2.0,
+      "description": "카드 뽑기 행운 +200%",
       "cap": 1
     },
     {
@@ -1615,6 +1597,96 @@
       "effect": "special_combo",
       "value": 1,
       "description": "피해로 인한 콤보 초기화를 1회 막습니다.",
+      "cap": 3
+    },
+    {
+      "id": "special_power",
+      "name": "한계 돌파",
+      "tier": 7,
+      "effect": "damage",
+      "value": 0.4,
+      "description": "공격력 +40%",
+      "cap": 3
+    },
+    {
+      "id": "special_rapid",
+      "name": "광속 사격",
+      "tier": 7,
+      "effect": "rate",
+      "value": 0.35,
+      "description": "공격 속도 +35%",
+      "cap": 3
+    },
+    {
+      "id": "special_crit",
+      "name": "치명 각성",
+      "tier": 7,
+      "effect": "crit",
+      "value": 0.12,
+      "description": "치명타 확률 +12%p",
+      "cap": 3
+    },
+    {
+      "id": "special_fortress",
+      "name": "불굴의 선체",
+      "tier": 7,
+      "effect": "hp",
+      "value": 80,
+      "description": "최대 체력 +80, 같은 양 회복",
+      "cap": 3
+    },
+    {
+      "id": "special_aegis",
+      "name": "성벽 방벽",
+      "tier": 7,
+      "effect": "shield",
+      "value": 70,
+      "description": "보호막 최대치 +70, 즉시 충전",
+      "cap": 3
+    },
+    {
+      "id": "special_dash",
+      "name": "질주의 숨결",
+      "tier": 7,
+      "effect": "special_dash",
+      "value": 1,
+      "description": "대쉬 가능 횟수 +1칸",
+      "cap": 2
+    },
+    {
+      "id": "special_harvest",
+      "name": "풍요의 별",
+      "tier": 7,
+      "effect": "xp",
+      "value": 0.35,
+      "description": "경험치 획득 +35%",
+      "cap": 3
+    },
+    {
+      "id": "special_magnet",
+      "name": "중력 수확",
+      "tier": 7,
+      "effect": "magnet",
+      "value": 0.6,
+      "description": "경험치 수집 반경 +60%",
+      "cap": 2
+    },
+    {
+      "id": "special_time",
+      "name": "시간 지연",
+      "tier": 7,
+      "effect": "slow",
+      "value": 0.08,
+      "description": "적 이동 및 공격 진행 속도 8% 감소",
+      "cap": 3
+    },
+    {
+      "id": "special_recover",
+      "name": "재생의 빛",
+      "tier": 7,
+      "effect": "shield_regen",
+      "value": 0.25,
+      "description": "보호막 초당 재생 +0.25",
       "cap": 3
     }
   ],

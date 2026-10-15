@@ -1,11 +1,12 @@
 extends RefCounted
 ## Minimal port of Arcade gem merging and normal chest reveal states.
 ## Special (tier 7) chests skip this reveal/confirm flow; see RunState.apply_special.
-const MERGE_INTERVAL := 1.0
-const MERGE_DURATION := 1.4
-const CELL_SIZE := 130.0
-const MIN_CLUSTER := 6
-const MAX_MERGES := 4
+# User request 2026-10-15: loose experience gathers into big orbs much sooner (it piled up late in a run).
+const MERGE_INTERVAL := 0.35
+const MERGE_DURATION := 0.8
+const CELL_SIZE := 170.0
+const MIN_CLUSTER := 4
+const MAX_MERGES := 14
 const CHEST_CONFIRM_TIME := 1.55
 
 static func tick_merges(s: RefCounted, dt: float) -> void:

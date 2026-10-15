@@ -1,15 +1,15 @@
 extends Control
-## The stamina gauge under the shield bar (user request 2026-10-15): 100 in five cells of 20, yellow.
+## The stamina gauge under the shield bar (user request 2026-10-15): three cells of 20 (more with the special card), yellow.
 ## Each cell fills as the stamina passes through it; a dash empties one cell (it flashes as it goes) and
 ## while there is less than one full cell the first cell throbs red-orange to say a dash is not ready.
 
-const CELLS := 5
+const CELL_VALUE := 20.0
 const GAP := 4.0
 const YELLOW := Color(1.0, 0.84, 0.18)
 
-var value := 100.0
-var max_value := 100.0
-var _shown := 100.0
+var value := 60.0
+var max_value := 60.0
+var _shown := 60.0
 var _flash := 0.0
 
 func _init() -> void:
@@ -23,10 +23,11 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var cell_w := (size.x - GAP * float(CELLS - 1)) / float(CELLS)
-	var per_cell := max_value / float(CELLS)
+	var cells := maxi(1, roundi(max_value / CELL_VALUE))
+	var cell_w := (size.x - GAP * float(cells - 1)) / float(cells)
+	var per_cell := CELL_VALUE
 	var time := Time.get_ticks_msec() * 0.001
-	for k in CELLS:
+	for k in cells:
 		var rect := Rect2(float(k) * (cell_w + GAP), 0.0, cell_w, size.y)
 		var fill := clampf((_shown - float(k) * per_cell) / per_cell, 0.0, 1.0)
 		var points := PackedVector2Array([rect.position + Vector2(4, 0), Vector2(rect.end.x, rect.position.y), rect.end - Vector2(4, 0), Vector2(rect.position.x, rect.end.y)])

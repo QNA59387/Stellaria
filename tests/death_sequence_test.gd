@@ -143,7 +143,7 @@ func verify() -> void:
 		s.fire_bullet(e.pos,Vector2.RIGHT,10)
 		s.hostile.append({"pos":s.player,"velocity":Vector2.ZERO,"age":0.0,"radius":5.0,"damage":100.0,"source":13})
 		s.tick(0,Vector2.ZERO,s.player,false)
-		check(s.kills == 1 and s.pending_special_rewards.size() == 1 and s.chests.size() == 1 and s.mid_boss_defeated_at == 320,"boss kill is recorded in the fatal tick (revive %d)" % revive)
+		check(s.kills == 1 and s.pending_special_rewards.size() == 1 and s.chests.is_empty() and s.mid_boss_defeated_at == 320,"boss kill is recorded in the fatal tick (revive %d)" % revive)
 		check(s.dying == (revive == 0) and not s.over and results[0] == 0,"player death starts the sequence unless revived (revive %d)" % revive)
 		settle(s)
 		check(s.over == (revive == 0) and results[0] == (1 if revive == 0 else 0) and s.kills == 1 and s.pending_special_rewards.size() == 1,"one result, one boss record (revive %d)" % revive)
@@ -175,7 +175,7 @@ func verify() -> void:
 		frame(s); guard += 1
 	check(s.over and guard == 157 and s.level == 1 and s.cards.is_empty() and s.xp >= s.next_xp,"a level-up earned on the wreck never opens a draw and the run still ends on time (%d frames)" % guard)
 	# Spawning goes on while dying (source: only the player side is frozen).
-	s = fresh(); s.spawning = true; s.spawn_timer = 0; s.hurt(50)
+	s = fresh(); s.spawning = true; s.spawn_timer = 0; s.elapsed = 150.0; s.hurt(50)   # past the thinned-out opening (user request 2026-10-15)
 	for i in 120: frame(s)
 	check(s.enemies.size() == 2,"ordinary spawning continues at slow-motion pace during the sequence")
 	# A modal state cannot coexist with the sequence: every draw entry point refuses.

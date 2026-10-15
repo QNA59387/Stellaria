@@ -64,7 +64,7 @@ func verify() -> void:
 	s.elapsed = 180
 	var late: Dictionary = {}
 	for i in 2500: late[int(EnemyCombat.roll_kind(s))] = true
-	check(late.has(11),"natural pool includes echo from 180 seconds")
+	check(not late.has(11),"the accelerating meteor (echo, kind 11) no longer spawns (user request 2026-10-15)")
 	check(Special.COLORS[11] == Color("ffbd47"),"source representative color")
 	print("ECHO_ENEMY: ","PASS" if failures == 0 else "FAIL"," (",checks," checks, ",failures," failures)")
 	quit(0 if failures == 0 else 1)

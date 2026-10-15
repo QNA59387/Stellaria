@@ -13,6 +13,8 @@ const DASH_KINDS := [4, 5]
 ## (was 8.5 for contact and 16 for the lane; user asked 2026-10-15 for the lane to be as wide as the
 ## meteor itself).
 const DASH_MARGIN := 0.0
+## Seconds of warning before a 시공 도약 leaps.
+const TEMPORAL_WARNING := 1.0
 const CONTACT_DAMAGE := {4:34.0, 5:30.0, 9:20.0, 10:16.0, 11:16.0, 12:26.0, 15:18.0, 16:22.0, 17:18.0, 18:26.0, 19:18.0, 20:22.0, 21:20.0, 22:16.0, 23:20.0, 25:24.0, 26:75.0}
 const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 11:Color("ffbd47"), 12:Color("ff5d82"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
 const EXPLOSION_RADIUS := 150.0
@@ -286,11 +288,14 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 	# Source Game.tick: the movement code runs every tick; during the warning its target is
 	# zero, so the meteor glides to a halt instead of stopping dead.
 	drift(e,Vector2.ZERO if e.warning > 0 else e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-	if e.attack <= 1.2 and e.warning <= 0 and inside and e.screen_time >= 3.0:
+	# User request 2026-10-15: one second after it shows on screen it leaps (the warning is that second);
+	# afterwards it leaps again every three seconds.
+	if e.warning <= 0 and inside and (not bool(e.get("warped_once", false)) or e.attack <= TEMPORAL_WARNING):
 		# Arcade offset (cos age, sin age) in y-up space; clamp x 35..1245, Arcade y 35..620.
 		var age := float(e.age)
 		e.aim = (s.player+Vector2(cos(age),-sin(age))*150.0).clamp(Vector2(35,100),Vector2(1245,685))
-		e.warning = 1.2
+		e.warning = TEMPORAL_WARNING
+		e.warped_once = true
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0:

@@ -83,19 +83,50 @@ static func ellipse(center: Vector2, radius: Vector2, turn: float) -> PackedVect
 	for i in 12: points.append(center + (Vector2.from_angle(i * TAU / 12.0) * radius).rotated(turn))
 	return points
 
-## Experience crystal: a small faceted diamond with a glow.
+## Experience crystal (user request 2026-10-15: sharper and cooler): a cut gem that turns about its tall axis
+## (its width swings as it does), a lit crown of three facets over a deeper pavilion, the facet nearest the
+## star flaring white, a bright outline, a bloom that breathes and a four-point glint that twinkles.
+## `color` is the base hue (mint for small, gold for large).
 static func crystal(canvas: CanvasItem, at: Vector2, size: float, color: Color, time: float) -> void:
-	var bob := sin(time * 3.0 + at.x * 0.05) * 1.5
-	var center := at + Vector2(0, bob)
-	glow(canvas, center, size * 2.6, Color(color, 0.42))
-	var top := center + Vector2(0, -size)
-	var right := center + Vector2(size * 0.68, 0)
-	var bottom := center + Vector2(0, size)
-	var left := center + Vector2(-size * 0.68, 0)
-	canvas.draw_colored_polygon(PackedVector2Array([top, right, bottom, left]), color.darkened(0.25))
-	canvas.draw_colored_polygon(PackedVector2Array([top, center, left]), color.lightened(0.55))
-	canvas.draw_colored_polygon(PackedVector2Array([top, right, center]), color.lightened(0.2))
-	canvas.draw_polyline(PackedVector2Array([top, right, bottom, left, top]), Color(color.lightened(0.7), 0.9), 1.0, true)
+	var phase := at.x * 0.05 + at.y * 0.03
+	var bob := sin(time * 3.0 + phase) * 1.8
+	var c := at + Vector2(0, bob)
+	var turn := time * 1.6 + phase
+	var swing := cos(turn)                 # -1..1: which face is toward us
+	var wide := size * (0.72 * (0.55 + 0.45 * absf(swing)))
+	var breathe := 0.75 + 0.25 * sin(time * 4.0 + phase)
+	glow(canvas, c, size * 3.0 * breathe, Color(color, 0.40))
+	var top := c + Vector2(0, -size * 1.30)
+	var crown_l := c + Vector2(-wide, -size * 0.35)
+	var crown_r := c + Vector2(wide, -size * 0.35)
+	var mid := c + Vector2(wide * 0.46 * swing, -size * 0.35)     # the crown's middle ridge swings with the turn
+	var belt_l := c + Vector2(-wide * 0.78, size * 0.12)
+	var belt_r := c + Vector2(wide * 0.78, size * 0.12)
+	var tip := c + Vector2(0, size * 1.42)
+	var dark := color.darkened(0.55)
+	var base := color.darkened(0.15)
+	var lit := color.lightened(0.45)
+	var hot := color.lerp(Color.WHITE, 0.82)
+	# Pavilion (under the belt), then the crown facets.
+	canvas.draw_colored_polygon(PackedVector2Array([crown_l, crown_r, tip]), dark)
+	canvas.draw_colored_polygon(PackedVector2Array([crown_l, mid, tip]), base.darkened(0.1 + 0.2 * maxf(0.0, swing)))
+	canvas.draw_colored_polygon(PackedVector2Array([crown_r, mid, tip]), base.lightened(0.05 + 0.15 * maxf(0.0, -swing)))
+	canvas.draw_colored_polygon(PackedVector2Array([top, crown_l, mid]), lit.darkened(0.15 * maxf(0.0, swing)))
+	canvas.draw_colored_polygon(PackedVector2Array([top, mid, crown_r]), lit.darkened(0.15 * maxf(0.0, -swing)))
+	var flare := clampf(0.5 + 0.5 * sin(turn * 2.0 + 1.0), 0.0, 1.0)
+	canvas.draw_colored_polygon(PackedVector2Array([top, mid, crown_r if swing >= 0.0 else crown_l]), Color(hot, 0.20 + 0.55 * pow(flare, 3.0)))
+	var outline := PackedVector2Array([top, crown_r, belt_r, tip, belt_l, crown_l, top])
+	canvas.draw_polyline(outline, Color(color.lightened(0.75), 0.95), 1.2, true)
+	canvas.draw_line(crown_l, crown_r, Color(hot, 0.55), 1.0, true)
+	canvas.draw_line(top, mid, Color(hot, 0.4), 1.0, true)
+	canvas.draw_line(mid, tip, Color(hot, 0.3), 1.0, true)
+	# A twinkling glint at the crown.
+	var twinkle := pow(maxf(0.0, sin(time * 5.0 + phase * 3.0)), 6.0)
+	if twinkle > 0.05:
+		var glint := top + Vector2(size * 0.18, size * 0.55)
+		var arm := size * (0.6 + 0.7 * twinkle)
+		canvas.draw_line(glint - Vector2(arm, 0), glint + Vector2(arm, 0), Color(1, 1, 1, twinkle), 1.2, true)
+		canvas.draw_line(glint - Vector2(0, arm), glint + Vector2(0, arm), Color(1, 1, 1, twinkle), 1.2, true)
 
 ## Buff pickup (user request 2026-10-15: not a potion but a clearly visible special effect): an
 ## energy orb in the buff's colour with a rising light column, two turning frames, orbiting sparks

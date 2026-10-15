@@ -87,7 +87,7 @@ func bind(run_state: RefCounted) -> void:
 	state.effect.connect(func(kind: String, at: Vector2, to: Vector2, radius: float) -> void:
 		for flash: Dictionary in skill_flashes:
 			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 func _process(dt: float) -> void:
@@ -301,8 +301,15 @@ func _draw() -> void:
 			var spoke_angle: float = spoke*TAU/10.0-float(zone.age)*1.35
 			draw_line(zone.pos+Vector2.from_angle(spoke_angle)*22,zone.pos+Vector2.from_angle(spoke_angle)*(Special.MINE_RADIUS-11),Color(0.84,0.36,1,0.57),2)
 	for wave: Dictionary in state.waves:
-		draw_arc(wave.pos,float(wave.radius),0,TAU,72,Color("8bd0ff"),4,true)
-		draw_arc(wave.pos,maxf(1,float(wave.radius)-8),0,TAU,72,Color(0.55,0.82,1,0.62),1,true)
+		# A shockwave you can read at a glance: a wide pale band trailing the front, a thick bright ring,
+		# a white-hot edge and a bloom, all moving with the front.
+		var front: float = float(wave.radius)
+		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(0.40,0.70,1.0,0.22),26,true)
+		draw_arc(wave.pos,front,0,TAU,72,Color(0.40,0.78,1.0,0.95),9,true)
+		draw_arc(wave.pos,front,0,TAU,72,Color(0.92,0.98,1.0,1.0),3,true)
+		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(0.55,0.82,1.0,0.65),2,true)
+		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
+		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
 		Visuals.buff_orb(self,pickup.pos,BUFF_COLORS[pickup.kind],String(pickup.kind),state.elapsed)
@@ -391,11 +398,22 @@ func _draw() -> void:
 			draw_line(enemy.pos,enemy.pos+boss_direction*1600,Color(1,0.88,0.73,0.7),2,true)
 			draw_arc(enemy.pos,enemy.radius+9,0,TAU,36,Color.WHITE,3,true)
 		if kind == 12 and float(enemy.get("warning",0)) > 0:
+			# A readable danger zone: a red fill that deepens with the charge, a thick pulsing edge, hazard
+			# ticks round it, a ring that closes in from the edge and a count.
 			var charge: float = clampf(1.0-float(enemy.warning),0,1)
-			draw_circle(enemy.pos,Special.EXPLOSION_RADIUS,Color(1,0.18,0.32,0.035+charge*0.035))
-			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS,0,TAU,64,Color(1,0.36,0.50,0.35+charge*0.35),2,true)
-			draw_arc(enemy.pos,enemy.radius+8,0,TAU*charge,32,Color.WHITE,3,true)
-			draw_string(UI_FONT,enemy.pos+Vector2(-38,enemy.radius+30),"폭발 준비",HORIZONTAL_ALIGNMENT_CENTER,76,12,enemy_color)
+			var pulse := 0.5 + 0.5 * sin(state.elapsed * (8.0 + 16.0 * charge))
+			draw_circle(enemy.pos,Special.EXPLOSION_RADIUS,Color(1,0.12,0.18,0.10+0.20*charge))
+			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS,0,TAU,72,Color(1,0.30,0.38,0.55+0.40*pulse),5,true)
+			draw_arc(enemy.pos,Special.EXPLOSION_RADIUS-9,0,TAU,72,Color(1,0.85,0.7,0.35+0.3*charge),2,true)
+			for tick_index in 24:
+				var tick_angle: float = float(tick_index)*TAU/24.0+state.elapsed*0.6
+				var tick_dir := Vector2.from_angle(tick_angle)
+				draw_line(enemy.pos+tick_dir*(Special.EXPLOSION_RADIUS-14),enemy.pos+tick_dir*(Special.EXPLOSION_RADIUS+(8 if tick_index%2==0 else 2)),Color(1,0.5,0.4,0.9),3,true)
+			draw_arc(enemy.pos,lerpf(Special.EXPLOSION_RADIUS,float(enemy.radius)+8.0,charge),0,TAU,64,Color(1,1,1,0.9),3,true)
+			draw_arc(enemy.pos,enemy.radius+8,0,TAU*charge,32,Color.WHITE,4,true)
+			glows.append([enemy.pos,Special.EXPLOSION_RADIUS*0.9,Color(1,0.2,0.25,0.12+0.22*charge)])
+			draw_string_outline(UI_FONT,enemy.pos+Vector2(-60,enemy.radius+36),"폭발!",HORIZONTAL_ALIGNMENT_CENTER,120,20,5,Color(0,0,0,0.8))
+			draw_string(UI_FONT,enemy.pos+Vector2(-60,enemy.radius+36),"폭발!",HORIZONTAL_ALIGNMENT_CENTER,120,20,Color(1,0.85,0.8))
 		if kind == 18 and kind not in NeonKinds.KINDS:
 			var pulse: float = 0.5+0.5*sin(state.elapsed*7)
 			draw_circle(enemy.pos,enemy.radius*(0.30+0.08*pulse),Color("fff2a6"))
@@ -406,10 +424,17 @@ func _draw() -> void:
 				draw_arc(enemy.pos,Special.PULSE_RADIUS,0,TAU,72,Color("ffbd47"),3,true)
 				draw_arc(enemy.pos,enemy.radius+(Special.PULSE_RADIUS-enemy.radius)*pulse_progress,0,TAU,60,Color("fff2a6"),3,true)
 		if kind == 25 and float(enemy.get("warning",0)) > 0:
+			# The reach of the wave drawn as a clear zone, with the front already racing out inside it.
 			var wave_progress: float = clampf(1.0-float(enemy.warning),0,1)
-			draw_circle(enemy.pos,Special.WAVE_RADIUS,Color(NeonKinds.colour_of(25),0.035+0.035*wave_progress))
-			draw_arc(enemy.pos,Special.WAVE_RADIUS,0,TAU,72,Color(NeonKinds.colour_of(25),0.65),2,true)
-			draw_arc(enemy.pos,enemy.radius+(Special.WAVE_RADIUS-enemy.radius)*wave_progress,0,TAU,64,NeonKinds.colour_of(25).lerp(Color.WHITE,0.6),3,true)
+			var wave_colour: Color = NeonKinds.colour_of(25)
+			var wave_pulse := 0.5 + 0.5 * sin(state.elapsed * 14.0)
+			draw_circle(enemy.pos,Special.WAVE_RADIUS,Color(wave_colour,0.07+0.10*wave_progress))
+			draw_arc(enemy.pos,Special.WAVE_RADIUS,0,TAU,96,Color(wave_colour,0.60+0.35*wave_pulse),5,true)
+			draw_arc(enemy.pos,Special.WAVE_RADIUS-8,0,TAU,96,Color(wave_colour.lerp(Color.WHITE,0.5),0.35),2,true)
+			var front_radius: float = enemy.radius+(Special.WAVE_RADIUS-enemy.radius)*wave_progress
+			draw_arc(enemy.pos,front_radius,0,TAU,72,Color(wave_colour,0.35),20,true)
+			draw_arc(enemy.pos,front_radius,0,TAU,72,wave_colour.lerp(Color.WHITE,0.7),4,true)
+			glows.append([enemy.pos,Special.WAVE_RADIUS*0.8,Color(wave_colour,0.10+0.14*wave_progress)])
 		if kind == 22 and float(enemy.get("warning",0)) > 0:
 			var beam_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
 			var warning_color := Color(enemy_color,0.40)
@@ -423,13 +448,15 @@ func _draw() -> void:
 		if kind == 26:
 			var rush_direction: Vector2 = enemy.velocity.normalized() if enemy.velocity.length_squared() > 0 else enemy.pos.direction_to(enemy.get("aim",state.player))
 			if float(enemy.get("warning",0)) > 0:
-				draw_line(enemy.pos,enemy.pos+rush_direction*1800,Color(enemy_color,0.45),enemy.radius*2.3,true)
+				# The same danger lane as the dash meteors: as wide as the meteor, starting at its tail.
+				var rush_tail: Vector2 = Vector2(enemy.pos) - rush_direction * float(enemy.radius) * DRAW_SCALE * 0.9
+				NeonSpecials.charge_lane(self, neon_lines, rush_tail, Vector2(enemy.pos) + rush_direction * 1800.0, float(enemy.radius) * 2.0, NeonKinds.colour_of(26), state.elapsed)
 			if float(enemy.get("dash",0)) > 0:
 				for offset in [-0.6,0.0,0.6]:
 					var origin: Vector2 = Vector2(enemy.pos)+rush_direction.orthogonal()*float(enemy.radius)*float(offset)
 					draw_line(origin-rush_direction*380,origin,Color(1,0.37,0.22,0.62),12,true)
 		if kind == 19 and float(enemy.get("warning",0)) > 0 and kind not in NeonKinds.KINDS:
-			var warp_progress: float = clampf(1.0-float(enemy.warning)/1.2,0,1)
+			var warp_progress: float = clampf(1.0-float(enemy.warning)/1.0,0,1)
 			draw_line(enemy.pos,enemy.aim,Color(enemy_color,0.35),2,true)
 			draw_arc(enemy.aim,34,0,TAU,40,Color(enemy_color,0.8),2,true)
 			draw_arc(enemy.aim,26,0,TAU*warp_progress,36,Color("65e7ff"),3,true)
@@ -529,7 +556,22 @@ func _draw() -> void:
 		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
 		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
 		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(0.70,0.32,1,alpha)
-		if flash.kind == "satellite_break":
+		if flash.kind == "enemy_explosion":
+			# A blast you cannot miss: a white-hot flash, a fireball filling the blast radius, a thick shock
+			# ring leaving it and sparks thrown out.
+			var burst: float = clampf(1.0-float(flash.life)/0.9,0.0,1.0)
+			var fade: float = 1.0-burst
+			var reach: float = float(flash.radius)
+			draw_circle(flash.pos,reach*(0.35+0.65*burst),Color(1,0.40,0.18,0.55*fade*fade))
+			draw_circle(flash.pos,reach*(0.18+0.35*burst),Color(1,0.85,0.55,0.75*fade*fade))
+			draw_arc(flash.pos,reach*(0.2+0.8*burst),0,TAU,72,Color(1,0.55,0.35,0.95*fade),12.0*fade+2.0,true)
+			draw_arc(flash.pos,reach*(0.2+0.8*burst),0,TAU,72,Color(1,0.97,0.9,fade),3.0,true)
+			for spark in 16:
+				var spark_dir := Vector2.from_angle(float(spark)*TAU/16.0+float(flash.pos.x)*0.01)
+				var spark_from: Vector2 = flash.pos+spark_dir*reach*(0.15+0.85*burst)
+				draw_line(spark_from,spark_from+spark_dir*(10.0+30.0*fade),Color(1,0.8,0.5,fade),3.0,true)
+			glows.append([flash.pos,reach*(0.9+0.6*burst),Color(1,0.45,0.2,0.40*fade)])
+		elif flash.kind == "satellite_break":
 			_draw_plate_break(flash)
 		elif flash.kind == "chain": draw_line(flash.pos,flash.to,Color(0.5,0.9,1,alpha),2,true)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))

@@ -56,6 +56,8 @@ Latest visual-only follow-up (supersedes the visual/test freshness claims in the
 
 Current totals are 2366 suite checks and 920 Python differential checks (§2). Do not add the two into one number. Individual HV gates remain open.
 
+> 2026-10-15 (Claude): chests removed (boss XP showers), specials every 10 levels (one pick), dash 3 cells, rush meteor 100k HP, base damage 7; full headless suite green, visuals not eye-checked. See HANDOFF_LOG.
+
 ## 2. Latest automated results (P3-03, 2026-10-12 KST, Codex)
 
 P3-03: fixed G1 (shockwave collision before player movement/trails); new moving-player differential failed 12/18 before the fix and passed 18/0 after it. Full regression now has 35 suites **1842/0**, 12 differentials **920/0**, official MCP compile **103/0**. Report: `docs/ai/P3-03_COMBAT_REVIEW.md`; code identity, commands, complete final outputs and log paths: `validation/20261012-p3-03-regression-summary.log`. All earlier totals/log tables below are historical, superseded by that summary.

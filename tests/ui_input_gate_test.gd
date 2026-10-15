@@ -311,21 +311,15 @@ func verify() -> void:
 	var after := 0
 	for count: int in run.state.owned.values(): after += count
 	check(run.state.cards.is_empty() and int(run.state.owned[wanted]) == before + 1 and after == total + 1 and run.modal_kind == "","the number key picks one card; repeats and ENTER find nothing left")
-	# Luck roulette (every tenth level): reveal by click, then pick.
+	# Special draw (every tenth level, replaces the luck roulette): reveal by click, then pick.
 	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
-	check(run.state.luck_roulette and run.modal_kind == "cards" and run.card_buttons[0].text.contains("???") and fits(run.modal_column),"fixture: face-down luck roulette, on screen")
+	check(run.state.special_draw and run.modal_kind == "cards" and run.special_buttons.size() == 3 and fits(run.modal_column),"fixture: special draw, on screen")
 	total = after
-	click(run.card_buttons[0]); await frames()
-	press(KEY_2); await frames()
-	check(not run.card_buttons[0].text.contains("???") and not run.card_buttons[1].text.contains("???") and run.card_buttons[2].text.contains("???") and run.state.cards.size() == 3,"a click and a number key each turn one card over")
-	press(KEY_1); press(KEY_ENTER)
-	check(run.state.cards.size() == 3,"no pick before all three are revealed")
-	click(run.card_buttons[2]); await frames()
-	run.card_age += 5.0; run._update_hud()
-	click(run.card_buttons[0]); await frames()
+	run.special_card_age = 10.0; run._update_hud(); await frames()
+	click(run.special_buttons[0]); await frames()
 	after = 0
 	for count: int in run.state.owned.values(): after += count
-	check(run.state.cards.is_empty() and after == total + 1 and run.modal_kind == "" and not run.state.paused,"the roulette ends with one pick")
+	check(run.state.cards.is_empty() and after == total + 1 and run.modal_kind == "" and not run.state.paused,"the special draw ends with one pick")
 
 	# ---------------------------------------------------------------- Chest
 	check(run.state.open_chest(0) and run.modal_kind == "cards" and run.state.chest_choices,"fixture: a chest is open")
@@ -352,10 +346,7 @@ func verify() -> void:
 	check(run.state.special_picks == 0 and run.modal_kind == "cards" and not run.state.paused,"nothing acts while the special cards are being revealed")
 	run.special_card_age = 10.0; run._update_hud()
 	click(run.special_buttons[0]); await frames()
-	check(run.state.special_picks == 1 and run.state.special_draw,"a special card answers a mouse click: one pick")
-	run.special_card_age = 10.0; run._update_hud(); press(KEY_2); await frames()
-	run.special_card_age = 10.0; run._update_hud(); press(KEY_1); await frames()
-	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"the third pick closes the chest and the game goes on")
+	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"a special card answers a mouse click: one pick closes the draw and the game goes on")
 
 	# ---------------------------------------------------------------- Death sequence and result
 	run.state.start_death()

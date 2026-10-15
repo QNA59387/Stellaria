@@ -16,16 +16,16 @@ func fresh() -> RefCounted:
 
 func verify() -> void:
 	var s := fresh()
-	check(is_equal_approx(s.stamina, 100.0), "starts full")
+	check(is_equal_approx(s.stamina, 60.0), "starts full (three cells)")
 	var start: Vector2 = s.player
 	check(s.try_dash(Vector2.RIGHT, s.player + Vector2(200, 0)), "a dash with stamina")
-	check(is_equal_approx(s.stamina, 80.0), "a dash costs one cell (20)")
+	check(is_equal_approx(s.stamina, 40.0), "a dash costs one cell (20)")
 	for i in 20: s.tick(0.01, Vector2.RIGHT, s.player + Vector2(200, 0))
 	check(s.player.x - start.x > 120.0, "the dash covers ground (%.0f px)" % (s.player.x - start.x))
 	check(s.dash_time == 0.0, "the dash is over after 0.15 s")
 	# No cooldown: another dash straight away.
 	check(s.try_dash(Vector2.RIGHT, s.player), "no cooldown")
-	check(is_equal_approx(s.stamina, 60.0 + 0.0) or s.stamina < 100.0, "second cell spent")
+	check(s.stamina > 19.0 and s.stamina < 22.0, "second cell spent (%.1f)" % s.stamina)
 	# Empty the gauge and try again.
 	s = fresh()
 	var made := 0
@@ -33,16 +33,16 @@ func verify() -> void:
 		if s.try_dash(Vector2.LEFT, s.player):
 			made += 1
 			for k in 20: s.tick(0.01, Vector2.LEFT, s.player)
-	check(made == 5, "five dashes from a full gauge, got %d" % made)
+	check(made == 3, "three dashes from a full gauge, got %d" % made)
 	check(not s.try_dash(Vector2.LEFT, s.player), "no dash under one cell")
 	# Refill rates.
 	s = fresh()
 	s.stamina = 0.0
 	for i in 100: s.tick(0.01, Vector2.ZERO, s.player)
-	check(absf(s.stamina - 25.0) < 0.6, "25 per second standing still: %.2f" % s.stamina)
+	check(absf(s.stamina - 12.5) < 0.4, "12.5 per second standing still: %.2f" % s.stamina)
 	s.stamina = 0.0
 	for i in 100: s.tick(0.01, Vector2.RIGHT, s.player + Vector2(300, 0))
-	check(absf(s.stamina - 10.0) < 0.6, "10 per second moving: %.2f" % s.stamina)
+	check(absf(s.stamina - 5.0) < 0.4, "5 per second moving: %.2f" % s.stamina)
 	# The break event.
 	s = fresh()
 	var broken := [0]

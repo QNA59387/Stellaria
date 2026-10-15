@@ -590,7 +590,7 @@ func _update_hud() -> void:
 	else:
 		shield_bar.modulate = Color.WHITE
 	if stamina_bar != null:
-		stamina_bar.max_value = State.STAMINA_MAX
+		stamina_bar.max_value = state.max_stamina()
 		stamina_bar.value = state.stamina
 	experience.max_value = state.next_xp
 	experience.value = state.xp
@@ -607,6 +607,7 @@ func _update_hud() -> void:
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
 	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)
+	var rusher: Dictionary = State.BossFlow.current_rusher(state) if boss.is_empty() else {}
 	boss_status.visible = not state.over
 	death_fade.visible = state.dying
 	if state.dying:
@@ -618,7 +619,12 @@ func _update_hud() -> void:
 		death_caption.modulate = Color(180/255.0,190/255.0,210/255.0,180/255.0*progress)
 	boss_label.text = State.BossFlow.status_text(state)
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
-	boss_health.visible = not boss.is_empty()
+	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
+	if boss.is_empty() and not rusher.is_empty():
+		# The 급속 돌진체 shares the boss bar (no phase markers).
+		boss_health.max_value = rusher.max_hp
+		boss_health.value = maxf(0, rusher.hp)
+		boss_health.self_modulate = Color(1.0, 0.30, 0.78)
 	if not boss.is_empty():
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)
@@ -653,7 +659,7 @@ func _update_hud() -> void:
 			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
 	if state.special_draw and is_instance_valid(special_hint):
 		var revealed := _special_ready()
-		special_hint.text = "스페셜 효과를 3번 선택하세요 · %d/%d" % [state.special_picks, State.SPECIAL_PICKS] if revealed else "스페셜 카드 공개 중…"
+		special_hint.text = "스페셜 카드 한 장을 선택하세요" if revealed else "스페셜 카드 공개 중…"
 		for button: Button in special_buttons:
 			if is_instance_valid(button): button.disabled = not revealed
 
@@ -750,7 +756,7 @@ func _show_special_cards() -> void:
 	if key != special_card_key:
 		special_card_key = key
 		special_card_age = 0.0
-	_label("SPECIAL CHEST  /  레벨 %d" % state.level, 36)
+	_label("SPECIAL CARD  /  레벨 %d" % state.level, 36)
 	special_hint = Label.new()
 	special_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	special_hint.add_theme_font_size_override("font_size", 20)

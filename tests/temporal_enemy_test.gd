@@ -26,16 +26,17 @@ func verify() -> void:
 	check(e.attack >= 0.8 and e.attack <= 1.6,"source first attack random range")
 	check(Special.CONTACT_DAMAGE[19] == 18 and Special.COLORS[19] == Color("b373ff"),"source contact damage and color")
 	var start: Vector2 = e.pos
-	Special.step(s,e,2.9)
-	check(e.warning == 0 and e.pos != start,"three-second grace moves without warning")
+	Special.step(s,e,0.5)
+	check(e.warning > 0 and e.warning < 1.0,"user request 2026-10-15: the leap warning starts as soon as it is on screen (1 s)")
 	e.pos = Vector2(-10,300); Special.step(s,e,1.0)
 	check(e.screen_time == 0,"offscreen time resets grace")
-	e.pos = Vector2(400,300); e.velocity = Vector2.ZERO; e.screen_time = 3; e.attack = 1.2; e.age = PI/2
+	e.pos = Vector2(400,300); e.velocity = Vector2.ZERO; e.screen_time = 3; e.warning = 0.0; e.warped_once = true; e.attack = 1.0; e.age = PI/2
 	Special.step(s,e,0.1)
-	check(is_equal_approx(e.warning,1.1) and e.velocity.length() < float(e.speed)*0.7,"ready meteor begins and advances 1.2 second warning")
+	check(is_equal_approx(e.warning,0.9) and e.velocity.length() < float(e.speed)*0.7,"a meteor that has leapt before warns again once its wait is down to one second")
 	check(e.aim.is_equal_approx((s.player+Vector2(0,-150)).clamp(Vector2(35,100),Vector2(1245,685))),"destination snapshots source offset rule (mirrored into y-down space)")
 	var destination: Vector2 = e.aim
-	Special.step(s,e,1.1)
+	s.hostile.clear()
+	Special.step(s,e,0.9)
 	check(e.pos.is_equal_approx(destination) and is_equal_approx(e.attack,3),"warning completion teleports and starts cooldown")
 	check(s.hostile.size() == 10,"teleport fires requested ten bullets")
 	var delays: Array[float] = []
