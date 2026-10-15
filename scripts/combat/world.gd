@@ -281,6 +281,10 @@ func _draw() -> void:
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
 		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
+	# The dash leaves a fading trail of cyan light behind the player.
+	for point: Dictionary in state.dash_trail:
+		var fade: float = clampf(float(point.life) / 0.28, 0.0, 1.0)
+		draw_circle(point.pos, 12.0 * (0.4 + 0.6 * fade), Color(0.45, 0.95, 1.0, 0.45 * fade))
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
 	var comet_heads := {}
 	for comet: Dictionary in state.enemies:

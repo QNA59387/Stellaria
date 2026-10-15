@@ -86,6 +86,10 @@ func _draw_glyph(at: Vector2, unit: float) -> void:
 			draw_colored_polygon(PackedVector2Array([at + Vector2(1.25, -0.75) * unit, at + Vector2(0.08, -0.5) * unit, at + Vector2(0.08, 0.95) * unit, at + Vector2(1.25, 0.7) * unit]), Color.WHITE)
 			for row: float in [-0.25, 0.1, 0.45]:
 				draw_line(at + Vector2(0.3, row - 0.12) * unit, at + Vector2(1.0, row - 0.22) * unit, BACK, 1.2, true)
+		"dash":       # two forward chevrons
+			for k in 2:
+				var x := (-0.7 + 0.9 * float(k)) * unit
+				draw_polyline(PackedVector2Array([at + Vector2(x, -0.95 * unit), at + Vector2(x + 0.7 * unit, 0.0), at + Vector2(x, 0.95 * unit)]), bright, 2.6, true)
 		"pause":      # two bars
 			draw_rect(Rect2(at + Vector2(-0.75, -0.95) * unit, Vector2(0.5, 1.9) * unit), bright)
 			draw_rect(Rect2(at + Vector2(0.25, -0.95) * unit, Vector2(0.5, 1.9) * unit), bright)

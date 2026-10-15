@@ -1,0 +1,42 @@
+extends Control
+## The stamina gauge under the shield bar (user request 2026-10-15): 100 in five cells of 20, yellow.
+## Each cell fills as the stamina passes through it; a dash empties one cell (it flashes as it goes) and
+## while there is less than one full cell the first cell throbs red-orange to say a dash is not ready.
+
+const CELLS := 5
+const GAP := 4.0
+const YELLOW := Color(1.0, 0.84, 0.18)
+
+var value := 100.0
+var max_value := 100.0
+var _shown := 100.0
+var _flash := 0.0
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(330, 12)
+
+func _process(dt: float) -> void:
+	if value < _shown - 0.5: _flash = 1.0
+	_shown = move_toward(_shown, value, dt * 220.0)
+	_flash = move_toward(_flash, 0.0, dt * 3.0)
+	queue_redraw()
+
+func _draw() -> void:
+	var cell_w := (size.x - GAP * float(CELLS - 1)) / float(CELLS)
+	var per_cell := max_value / float(CELLS)
+	var time := Time.get_ticks_msec() * 0.001
+	for k in CELLS:
+		var rect := Rect2(float(k) * (cell_w + GAP), 0.0, cell_w, size.y)
+		var fill := clampf((_shown - float(k) * per_cell) / per_cell, 0.0, 1.0)
+		var points := PackedVector2Array([rect.position + Vector2(4, 0), Vector2(rect.end.x, rect.position.y), rect.end - Vector2(4, 0), Vector2(rect.position.x, rect.end.y)])
+		draw_colored_polygon(points, Color(0.04, 0.05, 0.10, 0.85))
+		if fill > 0.0:
+			var filled := PackedVector2Array([rect.position + Vector2(4, 0), Vector2(rect.position.x + cell_w * fill, rect.position.y), Vector2(rect.position.x + cell_w * fill - 4.0, rect.end.y), Vector2(rect.position.x, rect.end.y)])
+			var colour := YELLOW.lerp(Color.WHITE, 0.55 * _flash if fill >= 0.99 else 0.0)
+			draw_colored_polygon(filled, colour)
+			draw_line(rect.position + Vector2(4, 1), Vector2(rect.position.x + cell_w * fill, rect.position.y + 1.0), Color(1, 1, 1, 0.55), 1.0, true)
+		var edge := Color(0.95, 0.80, 0.25, 0.85)
+		if k == 0 and _shown < per_cell - 0.01:
+			edge = Color(1.0, 0.45, 0.25).lerp(Color(1.0, 0.8, 0.5), 0.5 + 0.5 * sin(time * 9.0))
+		draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[3], points[0]]), edge, 1.4, true)

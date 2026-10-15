@@ -32,6 +32,16 @@ var hp := 100.0
 var max_hp := 100.0
 var shield := 25.0
 var shield_lock := 0.0
+## Stamina (user request 2026-10-15): 100 in five cells of 20. Q dashes for one cell, with no cooldown;
+## it refills 10 per second while moving and 25 per second while standing still.
+const STAMINA_MAX := 100.0
+const DASH_COST := 20.0
+const DASH_TIME := 0.15
+const DASH_SPEED := 1000.0
+var stamina := STAMINA_MAX
+var dash_time := 0.0
+var dash_dir := Vector2.ZERO
+var dash_trail: Array = []
 var invincible := 0.0
 var stats: Dictionary = {"shield": 25.0}
 var enemies: Array[Dictionary] = []
@@ -260,14 +270,25 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	elif destination != Vector2.INF:
 		if player.distance_to(destination) < 6: destination = Vector2.INF
 		else: movement = player.direction_to(destination)
+	if not dying:
+		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
+		stamina = minf(STAMINA_MAX, stamina + dt * (10.0 if moving else 25.0))
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying:
 		var decay := exp(-4.5 * dt)
 		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
 		velocity = target_velocity + (velocity - target_velocity) * decay
+		if dash_time > 0.0:
+			# The dash: a short burst along its direction, leaving a fading trail.
+			player += dash_dir * DASH_SPEED * minf(dt, dash_time)
+			velocity = dash_dir * DASH_SPEED * 0.25
+			dash_time = maxf(0.0, dash_time - dt)
+			dash_trail.append({"pos": player, "life": 0.28})
 		player = player.clamp(BOUNDS.position, BOUNDS.end)
 		BossSpecial.constrain_player(self)
+	for trail_point: Dictionary in dash_trail: trail_point.life = float(trail_point.life) - dt
+	dash_trail = dash_trail.filter(func(point: Dictionary) -> bool: return float(point.life) > 0.0)
 	var target: Dictionary = {}
 	var closest := INF
 	for enemy: Dictionary in enemies+boss_cores:
@@ -520,6 +541,21 @@ func _resolve_enemy_contacts() -> void:
 			if int(enemy.kind) not in [4,5,26]:
 				Effects.damage(self,enemy,25.0,false,false)
 
+## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
+## click destination, or else toward the mouse). Returns whether it happened.
+func try_dash(movement: Vector2, mouse: Vector2) -> bool:
+	if over or dying or paused or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
+	var direction := movement
+	if direction.length_squared() < 0.01 and destination != Vector2.INF: direction = player.direction_to(destination)
+	if direction.length_squared() < 0.01 and player.distance_to(mouse) > 8.0: direction = player.direction_to(mouse)
+	if direction.length_squared() < 0.0001: direction = aim
+	if direction.length_squared() < 0.0001: return false
+	stamina -= DASH_COST
+	dash_dir = direction.normalized()
+	dash_time = DASH_TIME
+	event.emit("dash")
+	return true
+
 func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	uid += 1
 	if kind < 0:
@@ -594,7 +630,9 @@ func hurt(amount: float) -> void:
 		hits_taken += 1
 		shield = maxf(0, shield - amount)
 		invincible = 0.28
-		if shield <= 0: shield_lock = 10.0
+		if shield <= 0:
+			shield_lock = 10.0
+			event.emit("shield_break")
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
 	hp = maxf(0, hp - amount)

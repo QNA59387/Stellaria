@@ -15,6 +15,8 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
+const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
+const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -44,6 +46,8 @@ var modal_column: VBoxContainer
 var modal_kind := ""
 var panel := PanelView.new()
 var give_up_confirm := false
+var stamina_bar: Control
+var edge_alert: Control
 var paused_before_panel := false
 # Tutorial run (App.tutorial_mode): no result, no record, no stored discoveries.
 var tutorial: RefCounted = null
@@ -110,6 +114,8 @@ func _ready() -> void:
 	add_child(aim_point)
 	_build_ui()
 	state.cards_requested.connect(_show_cards)
+	state.event.connect(func(kind: String) -> void:
+		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break())
 	state.finished.connect(_show_result)
 	_build_audio()
 	_update_hud()
@@ -117,9 +123,9 @@ func _ready() -> void:
 func _build_audio() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for kind: String in ["ambient", "shoot", "enemy_shoot", "sniper", "laser", "shield_cast", "hit", "kill", "xp"]:
+	for kind: String in ["ambient", "shoot", "enemy_shoot", "sniper", "laser", "shield_cast", "shield_break", "hit", "kill", "xp"]:
 		var player := AudioStreamPlayer.new()
-		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast"}.get(kind, kind)
+		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast", "shield_break": "shield-break"}.get(kind, kind)
 		player.stream = load("res://assets/audio/%s.wav" % file)
 		player.volume_db = -22 if kind == "ambient" else (-13 if kind == "shoot" else -8)
 		add_child(player)
@@ -237,6 +243,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_select_card(i)
 				get_viewport().set_input_as_handled()
 				break
+	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("dash") and not event.is_echo():
+		state.try_dash(Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
+		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
 		state.destination = get_global_mouse_position().clamp(State.BOUNDS.position, State.BOUNDS.end)
 		get_viewport().set_input_as_handled()
@@ -253,6 +262,10 @@ func _build_ui() -> void:
 	ui_theme.default_font_size = 20
 	root.theme = ui_theme
 	layer.add_child(root)
+	edge_alert = EdgeAlert.new()
+	edge_alert.name = "EdgeAlert"
+	edge_alert.run = self
+	root.add_child(edge_alert)
 	number_font = Visuals.number_font(ui_theme.default_font)
 	# Kept for scripts that read the plain status line; the visible HUD is built below.
 	hud = Label.new()
@@ -269,10 +282,13 @@ func _build_ui() -> void:
 	health_text = health.get_child(0)
 	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(330, 18))
 	shield_text = shield_bar.get_child(0)
+	stamina_bar = StaminaBar.new()
+	stamina_bar.name = "Stamina"
+	vitals.add_child(stamina_bar)
 	# Active buffs under the bars: icons with a clock sweep, details on hover.
 	buff_row = HBoxContainer.new()
 	buff_row.name = "BuffIcons"
-	buff_row.position = Vector2(18, 64)
+	buff_row.position = Vector2(18, 84)
 	buff_row.add_theme_constant_override("separation", 6)
 	buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(buff_row)
@@ -288,7 +304,7 @@ func _build_ui() -> void:
 	root.add_child(middle)
 	level_text = _hud_text(middle, 19, Color("7fe9ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	clock_text = _hud_text(middle, 24, Color("f2f7ff"), HORIZONTAL_ALIGNMENT_CENTER)
-	experience = _bar(middle, "", Color("ff4d6d"), Vector2(520, 18))
+	experience = _bar(middle, "", Color("9dff7a"), Vector2(520, 18))
 	experience_text = experience.get_child(0)
 	# Top right: score, kills and the combo with its timer.
 	var tally := VBoxContainer.new()
@@ -334,7 +350,7 @@ func _build_ui() -> void:
 	key_row.add_theme_constant_override("separation", 10)
 	key_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(key_row)
-	for hint: Array in [["move", "WASD", "이동"], ["mouse", "클릭", "클릭한 곳으로 이동"], ["odds", "P", "카드 확률"], ["book", "H", "도감"], ["pause", "ESC", "일시정지"]]:
+	for hint: Array in [["move", "WASD", "이동"], ["mouse", "클릭", "클릭한 곳으로 이동"], ["odds", "P", "카드 확률"], ["book", "H", "도감"], ["pause", "ESC", "일시정지"], ["dash", "Q", "대쉬 (스태미나 1칸)"]]:
 		_key_hint(String(hint[0]), String(hint[1]), String(hint[2]))
 	effects_status = Label.new()
 	effects_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
@@ -451,6 +467,9 @@ func _bar(parent: Node, glyph: String, color: Color, bar_size: Vector2 = Vector2
 	row.add_child(bar)
 	var value := Label.new()
 	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The number font sits its digits high in the line box; nudge them down so they are centred in the bar.
+	value.offset_top = 2.0
+	value.offset_bottom = 2.0
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.add_theme_font_override("font", number_font)
@@ -563,7 +582,16 @@ func _update_hud() -> void:
 	health.value = state.hp
 	shield_bar.max_value = state.stat("shield")
 	shield_bar.value = state.shield
-	shield_bar.modulate = Color("343b49") if state.shield_lock > 0 else Color.WHITE
+	if state.shield_lock > 0:
+		# Broken: the bar refills slowly over the recharge time in a dull blue that warms as it nears the end.
+		var recharge: float = 1.0 - state.shield_lock / 10.0
+		shield_bar.value = state.stat("shield") * recharge
+		shield_bar.modulate = Color(0.45, 0.55, 0.70).lerp(Color(0.75, 1.0, 1.0), recharge) * Color(1, 1, 1, 0.65 + 0.2 * sin(Time.get_ticks_msec() * 0.004))
+	else:
+		shield_bar.modulate = Color.WHITE
+	if stamina_bar != null:
+		stamina_bar.max_value = State.STAMINA_MAX
+		stamina_bar.value = state.stamina
 	experience.max_value = state.next_xp
 	experience.value = state.xp
 	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
