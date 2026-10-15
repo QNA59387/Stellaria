@@ -15,6 +15,7 @@ const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
 const CardRules = preload("res://scripts/core/card_rules.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
+const CardLines = preload("res://scripts/core/card_lines.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -47,6 +48,8 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
+var attribute := "무속성"
 var dash_dir := Vector2.ZERO
 var dash_trail: Array = []
 var invincible := 0.0
@@ -783,6 +786,11 @@ func _apply_card(index: int) -> bool:
 	owned[card.id] = int(owned.get(card.id, 0)) + 1
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
+	if bool(card.get("line", false)):
+		# An attribute line: the value is only the stat it adds; no special cases follow.
+		_close_draw()
+		_check_level()
+		return true
 	if card.effect == "hp":
 		max_hp += float(card.value)
 		hp = minf(max_hp, hp + float(card.value))
@@ -822,7 +830,19 @@ func _apply_card(index: int) -> bool:
 	return true
 
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
+	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
+	if fixed_tier < 0 and not luck_roulette and not chest_choices:
+		return CardLines.draw(available, stats, owned, level, attribute, luck_multiplier(false), count, rng)
 	return CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
+
+func set_attribute(group: String) -> bool:
+	if group not in CardLines.GROUPS: return false
+	attribute = group
+	return true
+
+## Draw odds in percent per group for the current attribute (the HUD window prints them).
+func attribute_odds() -> Dictionary:
+	return CardLines.odds(attribute)
 
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
 	return CardRules.available(pool, owned, level, min_tier)

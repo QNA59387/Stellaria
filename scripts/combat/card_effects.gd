@@ -8,7 +8,7 @@ const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true) -> void:
 	if enemy.hp <= 0 or amount <= 0: return
 	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy): return
-	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08
+	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.12*s.stat("frost_brittle")
 	var shields: Array = enemy.get("ally_shields",[])
 	if not shields.is_empty():
@@ -105,9 +105,16 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		visual(s,"chain",source.pos,32,other.pos)
 		source = other
 	rank = float(bullet.get("incendiary",0))
+	if rank <= 0 and s.Synergy.ignites(s): rank = 1.0
 	if rank > 0:
 		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*(0.005+0.0025*rank))
 		enemy.burn_time = s.Synergy.burn_time(s)
+		var spread := float(s.stat("ignite_area"))
+		if spread > 0:
+			for other: Dictionary in nearby(s,enemy.pos,spread,enemy.id):
+				other.burn = maxf(float(other.get("burn",0)),other.max_hp*(0.005+0.0025*rank))
+				other.burn_time = s.Synergy.burn_time(s)
+			visual(s,"blast",enemy.pos,spread)
 	var execution := float(bullet.get("execute",0))
 	if execution > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < minf(0.3,0.10+0.05*execution):
 		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.

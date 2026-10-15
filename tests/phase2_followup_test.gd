@@ -65,7 +65,7 @@ func verify() -> void:
 	var unique := true
 	for i in 6000:
 		var seen: Dictionary = {}
-		for card: Dictionary in s.draw_cards(s.available_cards(), 3):
+		for card: Dictionary in Rules.draw(s.available_cards(), 3, s.rng, s.luck_multiplier(false)): # the tier table; attribute draws are tested in card_lines_test
 			unique = unique and not seen.has(card.id)
 			seen[card.id] = true
 			counts[int(card.tier)] += 1

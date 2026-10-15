@@ -10,6 +10,7 @@ const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
 	"fire_power": ["화염"], "fire_weaken": ["화염"], "fire_spread": ["화염"],
+	"fire_burn": ["화염"], "fire_time": ["화염"], "ignite_area": ["화염"], "fire_chain": ["화염"], "fire_blast": ["화염"], "fire_vuln": ["화염"],
 	"freeze": ["빙결"], "slow": ["빙결"], "frost_brittle": ["빙결"], "frost_shatter": ["빙결"],
 	"chain": ["전기"], "cascade": ["전기"], "rebound": ["전기"], "storm": ["전기"], "judgment": ["전기"],
 	"shock_power": ["전기"], "arc_reach": ["전기"],
@@ -43,10 +44,21 @@ static func level(s: RefCounted, family: String) -> int:
 
 # --- Fire -----------------------------------------------------------------------------------------------
 static func burn_scale(s: RefCounted) -> float:
-	return 1.0 + 0.4 * s.stat("fire_power") + 0.4 * level(s, "화염")
+	return 1.0 + 0.4 * s.stat("fire_power") + 0.4 * level(s, "화염") + 0.01 * s.stat("fire_burn")
 
 static func burn_time(s: RefCounted) -> float:
-	return 3.5 + 1.5 * level(s, "화염")
+	return 3.5 + 1.5 * level(s, "화염") + s.stat("fire_time")
+
+## Any fire line makes the shots ignite on their own (the old 소이탄 cards still do it too).
+static func ignites(s: RefCounted) -> bool:
+	for key: String in ["fire_burn", "fire_time", "ignite_area", "fire_chain", "fire_blast", "fire_vuln"]:
+		if s.stat(key) > 0: return true
+	return false
+
+## 화염 취약: a burning enemy takes this much more from a hit.
+static func fire_vulnerability(s: RefCounted, enemy: Dictionary) -> float:
+	if float(enemy.get("burn_time", 0.0)) <= 0.0: return 1.0
+	return 1.0 + 0.01 * s.stat("fire_vuln")
 
 ## Damage an enemy that is on fire deals to the player (contact and shots): -15% per rank of 그을린 장갑.
 static func enemy_damage_factor(s: RefCounted, enemy: Dictionary) -> float:
@@ -103,8 +115,13 @@ static func regen_bonus(s: RefCounted) -> float:
 static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 	var rank: float = s.stat("life_kill")
 	if rank > 0: s.heal(0.6 * rank * (1.0 + level(s, "흡수")))
-	if float(enemy.get("burn_time", 0.0)) > 0.0 and s.stat("fire_spread") > 0:
-		var reach: float = 90.0 + 40.0 * s.stat("fire_spread")
+	var burning := float(enemy.get("burn_time", 0.0)) > 0.0
+	if burning and s.stat("fire_blast") > 0:
+		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 110.0, enemy.id):
+			s.Effects.damage(s, other, s.attack_damage() * 0.01 * s.stat("fire_blast"))
+		s.Effects.visual(s, "blast", enemy.pos, 110)
+	if burning and (s.stat("fire_spread") > 0 or s.stat("fire_chain") > 0):
+		var reach: float = (90.0 + 40.0 * s.stat("fire_spread") if s.stat("fire_spread") > 0 else 40.0) + s.stat("fire_chain")
 		for other: Dictionary in s.Effects.nearby(s, enemy.pos, reach, enemy.id):
 			other.burn = maxf(float(other.get("burn", 0.0)), float(other.max_hp) * 0.005 * burn_scale(s))
 			other.burn_time = burn_time(s)

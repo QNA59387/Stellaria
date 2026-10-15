@@ -1,0 +1,160 @@
+extends RefCounted
+## Attribute card lines (user direction 2026-10-16, docs/ai/DECKBUILD_DESIGN.md). A line is one card ("화상 피해");
+## drawing it rolls its rarity inside and the value comes from that rarity. Picks stack, every line has a limit, and a
+## line only offers values up to the first one that reaches the room left under the limit. The old cards stay in the pool.
+## This file holds the line data, the offer rules and the attribute draw odds; run_state.gd applies a picked line.
+
+const CardRules = preload("res://scripts/core/card_rules.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
+
+const NEUTRAL := "무속성"
+const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성"]
+const BASE_WEIGHT := 5.0
+const NEUTRAL_WEIGHT := 40.0
+const CHOSEN_BONUS := 25.0
+const MAX_PICKS := 5
+## Step lines (counts) offer +1..+4 with these weights instead of a rarity.
+const STEP_WEIGHTS := [50.0, 30.0, 15.0, 5.0]
+
+## kind "rarity": `values` are the seven rarities (일반 .. 신성). kind "steps": `values` are the offered steps.
+## `unit` is printed after the number; `limit` is the most the line may reach in total.
+const LINES := [
+	{"id": "fire_burn", "attr": "화염", "name": "화상 피해", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [20, 30, 45, 60, 80, 100, 140], "text": "화상 피해"},
+	{"id": "fire_time", "attr": "화염", "name": "화상 지속", "kind": "rarity", "unit": "초", "limit": 6.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.5, 3.5], "text": "화상 지속 시간"},
+	{"id": "ignite_area", "attr": "화염", "name": "점화 범위", "kind": "rarity", "unit": "px", "limit": 200.0, "values": [20, 30, 40, 55, 70, 90, 120], "text": "맞은 적 주변 점화 범위"},
+	{"id": "fire_chain", "attr": "화염", "name": "화상 전이 범위", "kind": "rarity", "unit": "px", "limit": 300.0, "values": [20, 30, 45, 60, 80, 100, 140], "text": "불타던 적이 죽을 때 번지는 범위"},
+	{"id": "fire_blast", "attr": "화염", "name": "소각 폭발", "kind": "rarity", "unit": "%", "limit": 1000.0, "values": [30, 50, 80, 120, 180, 260, 400], "text": "불타는 적 처치 시 폭발 피해(공격력 기준)"},
+	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
+]
+
+static func line_by_id(id: String) -> Dictionary:
+	for line: Dictionary in LINES:
+		if line.id == id: return line
+	return {}
+
+static func number_text(value: float) -> String:
+	return "%d" % int(value) if is_equal_approx(value, roundf(value)) else "%.1f" % value
+
+## Rarity indexes (steps for step lines) the line may offer, given the total it already has.
+static func allowed(line: Dictionary, current: float, level: int) -> Array[int]:
+	var result: Array[int] = []
+	var room := float(line.limit) - current
+	if room <= 0.0001: return result
+	var values: Array = line.values
+	for i in values.size():
+		if String(line.kind) == "rarity" and i == 6 and level < CardRules.DIVINE_LEVEL: break
+		result.append(i)
+		if float(values[i]) >= room: break
+	return result
+
+static func available(line: Dictionary, stats: Dictionary, owned: Dictionary, level: int) -> bool:
+	if int(owned.get("line:" + String(line.id), 0)) >= MAX_PICKS: return false
+	return not allowed(line, float(stats.get(line.id, 0.0)), level).is_empty()
+
+## Rolls the rarity (or step) of `line`; `lucky` is the usual luck multiplier of the draw.
+static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator) -> int:
+	var options := allowed(line, current, level)
+	if options.is_empty(): return -1
+	var weights: Array[float] = []
+	var total := 0.0
+	for index: int in options:
+		var weight: float
+		if String(line.kind) == "rarity": weight = float(CardRules.WEIGHTS[index]) * (1.0 + maxf(0.0, lucky - 1.0) * index * 0.75)
+		else: weight = float(STEP_WEIGHTS[index])
+		weights.append(weight)
+		total += weight
+	var pick := rng.randf() * total
+	for i in options.size():
+		pick -= weights[i]
+		if pick <= 0.0: return options[i]
+	return options[options.size() - 1]
+
+## The card (a Dictionary like the catalog's) for `line` at rarity/step `index`.
+static func make_card(line: Dictionary, index: int, current: float) -> Dictionary:
+	var value := minf(float(line.values[index]), float(line.limit) - current)
+	var after := current + value
+	var unit := String(line.unit)
+	var description := "%s +%s%s  (현재 +%s → +%s  ·  한도 %s%s)" % [
+		line.text, number_text(value), unit, number_text(current), number_text(after), number_text(float(line.limit)), unit]
+	return {"id": "line:" + String(line.id), "name": line.name, "tier": index if String(line.kind) == "rarity" else mini(3, index),
+		"effect": line.id, "value": value, "description": description, "cap": MAX_PICKS, "line": true, "attr": line.attr}
+
+## The attribute group of a catalog card: its first family mark, or neutral.
+static func group_of(card: Dictionary) -> String:
+	var tags := Synergy.tags_of(card)
+	return NEUTRAL if tags.is_empty() else String(tags[0])
+
+## Draw odds in percent for every group, for the chosen attribute. Seven attributes at 5, neutral at 40, the chosen one +25.
+static func odds(chosen: String) -> Dictionary:
+	var weights := {}
+	var total := 0.0
+	for group: String in GROUPS:
+		var weight: float = NEUTRAL_WEIGHT if group == NEUTRAL else BASE_WEIGHT
+		if group == chosen: weight += CHOSEN_BONUS
+		weights[group] = weight
+		total += weight
+	for group: String in GROUPS: weights[group] = weights[group] / total * 100.0
+	return weights
+
+## Draws `count` distinct cards: first an attribute group by the odds (groups without anything to offer drop out),
+## then an entry inside it. Old cards keep their rarity weights inside the group; a line weighs as much as an average
+## old card and rolls its rarity when chosen.
+static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, level: int, chosen: String, lucky: float, count: int, rng: RandomNumberGenerator, with_lines: bool = true) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var taken := {}
+	var group_odds := odds(chosen)
+	while result.size() < count:
+		var entries := {}
+		for group: String in GROUPS: entries[group] = []
+		for card: Dictionary in pool:
+			if not taken.has(card.id): entries[group_of(card)].append({"card": card})
+		if with_lines:
+			for line: Dictionary in LINES:
+				if not taken.has("line:" + String(line.id)) and available(line, stats, owned, level): entries[line.attr].append({"line": line})
+		var weights := {}
+		var total := 0.0
+		for group: String in GROUPS:
+			var list: Array = entries[group]
+			if list.is_empty(): continue
+			weights[group] = float(group_odds[group])
+			total += float(weights[group])
+		if total <= 0.0: break
+		var roll_value := rng.randf() * total
+		var group_pick := ""
+		for group: String in weights:
+			group_pick = group
+			roll_value -= float(weights[group])
+			if roll_value <= 0.0: break
+		var list: Array = entries[group_pick]
+		var old: Array[Dictionary] = []
+		for entry: Dictionary in list:
+			if entry.has("card"): old.append(entry.card)
+		var counts := CardRules.counts_for(old)
+		var tier_weights := CardRules.distribution(counts, lucky)
+		var entry_weights: Array[float] = []
+		var entry_total := 0.0
+		for entry: Dictionary in list:
+			var weight := 1.0
+			if entry.has("card"):
+				var tier := int(entry.card.tier)
+				weight = float(old.size()) * tier_weights[tier] / maxf(1.0, float(counts[tier]))
+			entry_weights.append(weight)
+			entry_total += weight
+		var pick := rng.randf() * entry_total
+		var chosen_entry: Dictionary = list[list.size() - 1]
+		for i in list.size():
+			pick -= entry_weights[i]
+			if pick <= 0.0:
+				chosen_entry = list[i]
+				break
+		if chosen_entry.has("card"):
+			result.append(chosen_entry.card)
+			taken[chosen_entry.card.id] = true
+		else:
+			var line: Dictionary = chosen_entry.line
+			var current := float(stats.get(line.id, 0.0))
+			var index := roll(line, current, level, lucky, rng)
+			taken["line:" + String(line.id)] = true
+			if index < 0: continue
+			result.append(make_card(line, index, current))
+	return result

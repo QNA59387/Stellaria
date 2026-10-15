@@ -17,6 +17,7 @@ const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
+const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 var state := State.new()
 var hud: Label
@@ -49,6 +50,7 @@ var panel := PanelView.new()
 var give_up_confirm := false
 var stamina_bar: Control
 var buff_plate: Control
+var attribute_panel: Control
 var skill_plate: Control
 var edge_alert: Control
 var paused_before_panel := false
@@ -238,6 +240,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("help") and not event.is_echo():
 		_show_codex()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("attribute") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
+		attribute_panel.visible = not attribute_panel.visible
+		get_viewport().set_input_as_handled()
 	elif PanelView.is_panel(modal_kind):
 		return
 	elif not state.cards.is_empty():
@@ -345,6 +350,11 @@ func _build_ui() -> void:
 	combo_bar.add_theme_stylebox_override("background", _bar_style(Color(0.05, 0.09, 0.18, 0.8), Color(0, 0, 0, 0), 3))
 	combo_bar.add_theme_stylebox_override("fill", _bar_style(Color("7fe9ff"), Color(0, 0, 0, 0), 3))
 	tally.add_child(combo_bar)
+	# Right side: the attribute window (open at the start of a run, E toggles it).
+	attribute_panel = AttributePanel.new()
+	attribute_panel.visible = tutorial == null
+	attribute_panel.chosen.connect(_choose_attribute)
+	root.add_child(attribute_panel)
 	# Bottom left: timed skills with their cooldown.
 	skill_plate = _plate(root, Vector2(14, 632), Vector2(330, 58), 12.0)
 	skill_plate.hide()
@@ -507,6 +517,10 @@ func _bar(parent: Node, glyph: String, color: Color, bar_size: Vector2 = Vector2
 	bar.add_child(value)
 	return bar
 
+func _choose_attribute(group: String) -> void:
+	if state.set_attribute(group): attribute_panel.visible = false
+	attribute_panel.update_odds(state.attribute)
+
 func _hud_text(parent: Node, font_size: int, color: Color, alignment: HorizontalAlignment) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = alignment
@@ -633,6 +647,7 @@ func _update_hud() -> void:
 	_sync_icons(buff_row, buff_icons, buff_icon_entries())
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
 	buff_plate.visible = not buff_icons.is_empty()
+	attribute_panel.update_odds(state.attribute)
 	skill_plate.visible = not skill_icons.is_empty()
 	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)
