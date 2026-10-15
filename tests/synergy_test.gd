@@ -35,7 +35,7 @@ func verify() -> void:
 	for family: String in Synergy.FAMILIES:
 		var cards: Array = s.pool.filter(func(c: Dictionary) -> bool: return family in Synergy.tags_of(c))
 		check(cards.size() >= 3, "family %s has at least three cards (%d)" % [family, cards.size()])
-	check(Synergy.tag_text({"effect": "fire_power"}) == "〔화염〕" and Synergy.tag_text({"effect": "damage"}) == "", "tag text for faces")
+	check(Synergy.tag_text({"effect": "fire_power"}) == "[화염]" and Synergy.tag_text({"effect": "damage"}) == "", "tag text for faces")
 	# Set bonus levels.
 	check(Synergy.level(s, "화염") == 0, "no fire cards, no set bonus")
 	give(s, "fire_power", 3)

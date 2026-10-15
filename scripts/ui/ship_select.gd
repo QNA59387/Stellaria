@@ -34,9 +34,9 @@ class Preview extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var time := Time.get_ticks_msec() * 0.001
-		var centre := size * 0.5 + Vector2(0, 6.0 * sin(time * 1.6))
-		Visuals.glow(self, centre + Vector2(0, 40), 150.0, Color(ship_style.get("neon", Color("46e4ff")), 0.18))
-		draw_set_transform(centre, 0.0, Vector2.ONE * 6.5)
+		var centre := size * 0.5 + Vector2(0, -8.0 + 5.0 * sin(time * 1.6))
+		Visuals.glow(self, centre + Vector2(0, 30), 90.0, Color(ship_style.get("neon", Color("46e4ff")), 0.12))
+		draw_set_transform(centre, 0.0, Vector2.ONE * 3.8)
 		Visuals.ship(self, Vector2.ZERO, -PI * 0.5, time, false, true, ship_style)
 		draw_set_transform(Vector2.ZERO)
 
@@ -120,11 +120,18 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	for ship: Dictionary in Ships.SHIPS:
 		var button := Button.new()
 		button.name = "Ship_" + String(ship.id)
-		button.text = "%s   ·   %s" % [ship.name, ship.role]
+		button.text = "%s  -  %s" % [ship.name, ship.role]
 		button.custom_minimum_size = Vector2(300, 62)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
 		button.add_theme_font_size_override("font_size", 21)
+		var chosen_style := StyleBoxFlat.new()
+		chosen_style.bg_color = Color(ship.style.get("neon", ACCENT), 0.22)
+		chosen_style.border_color = ship.style.get("neon", ACCENT)
+		chosen_style.set_border_width_all(2)
+		chosen_style.set_corner_radius_all(3)
+		button.add_theme_stylebox_override("pressed", chosen_style)
+		button.add_theme_stylebox_override("hover_pressed", chosen_style)
 		button.pressed.connect(_choose.bind(String(ship.id)))
 		list.add_child(button)
 		list_buttons[ship.id] = button
@@ -194,7 +201,7 @@ func _choose(id: String) -> void:
 	chart.set_data(Ships.AXES, scores, tips, colour)
 	(preview_view as Preview).ship_style = ship.style
 	name_label.text = String(ship.name)
-	role_label.text = "%s  ·  속성 %s" % [ship.role, ship.attr]
+	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s" % [ship.pros, ship.cons]
 	var lines: Array[String] = ["시작 카드"]

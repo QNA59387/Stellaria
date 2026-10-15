@@ -955,3 +955,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-16 Claude Sonnet 5.5 - ships: data table, start cards, hexagon, selection screen, saving
 - New `ships.gd`, `ship_select.gd`; `RunState.apply_ship` (+ `_apply_card_effects` split out of `_apply_card`); `Visuals.ship` takes a style (colours, wing/nose/wide); the world draws the chosen ship; `App.selected_ship` / `remember_ship` (settings.json); records carry `ship`; ranking detail shows it. Details and the computed hexagons: docs/ai/SHIPS.md.
 - Tests: ship_test 95/0; menu/ui/phase1/tutorial/card/operational tests adapted (start now opens the selection; start cards count as owned). Full suite green. Visual check pending in this entry's next step.
+
+## 2026-10-16 Claude Sonnet 5.5 - eye checks (the user lifted the window ban) and fixes
+- Windowed captures (tests/ship_capture.gd, feature_capture.gd, special_capture.gd, run with a timeout): ship selection for six ships, perk choice, special draw (deal, drum roll, faces), laser with reflection, seekers, cold zone, parry ring. Evidence: validation/20261016-*.png.
+- Fixed from what the eyes showed: the special draw never dealt its cards (card_age did not advance for it) - now it does; the ship preview was too large and glowing; "·" and 〔〕 are missing from the menu font (list text and card tags now use "-" and [ ]); a degenerate shard polygon error in CardView at the end of a burst; the perk choice buttons got a styled plate; the selected ship button is highlighted.
+- Still unlooked: the laser reflection from a corner case, the stun ring close up, the execute notch, the top HUD plates at 100% scale; they appear in the captures but small.

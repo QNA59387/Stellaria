@@ -175,8 +175,7 @@ func _exit_tree() -> void:
 func _physics_process(dt: float) -> void:
 	# Reveal clocks stand still while the pause panel covers the cards.
 	if modal_kind != "cards": pass
-	elif state.special_draw: special_card_age += dt
-	elif not state.cards.is_empty(): card_age += dt
+	elif not state.cards.is_empty(): card_age += dt # the special draw plays like the ordinary one
 	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	if tutorial != null:
@@ -819,6 +818,18 @@ func _show_perks() -> void:
 		button.custom_minimum_size = Vector2(390, 200)
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.add_theme_font_size_override("font_size", 21)
+		var plate := StyleBoxFlat.new()
+		plate.bg_color = Color(0.04, 0.09, 0.18, 0.96)
+		plate.border_color = Color(1.0, 0.30, 0.88)
+		plate.set_border_width_all(3)
+		plate.set_corner_radius_all(6)
+		button.add_theme_stylebox_override("normal", plate)
+		var lit := plate.duplicate()
+		lit.bg_color = Color(0.10, 0.17, 0.30, 0.98)
+		lit.border_color = Color(1.0, 0.62, 0.95)
+		button.add_theme_stylebox_override("hover", lit)
+		button.add_theme_stylebox_override("focus", lit)
+		button.add_theme_stylebox_override("pressed", lit)
 		card_buttons.append(button)
 		if i == 0: button.grab_focus()
 

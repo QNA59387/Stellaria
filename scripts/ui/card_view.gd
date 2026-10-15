@@ -237,6 +237,7 @@ func _draw_glow() -> void:
 				if age <= 0.0 or age > 0.7: continue
 				var at := centre + Vector2.from_angle(angle) * (90.0 + 250.0 * age * (0.6 + 0.4 * _rand(k, 5)))
 				var size := (5.0 + 5.0 * _rand(k, 6)) * (1.0 - age / 0.7)
+				if size < 0.6: continue # a shard shrunk to nothing is not a polygon
 				var turn := angle + age * 6.0
 				var tint: Color = second if k % 2 == 0 else colour
 				var diamond := PackedVector2Array([at + Vector2.from_angle(turn) * size * 1.6, at + Vector2.from_angle(turn + PI * 0.5) * size, at + Vector2.from_angle(turn + PI) * size * 1.6, at + Vector2.from_angle(turn - PI * 0.5) * size])

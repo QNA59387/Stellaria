@@ -51,7 +51,7 @@ static func tags_of(card: Dictionary) -> Array:
 ## "〔화염〕" or "〔전기·화염〕" for the card faces; empty without a family.
 static func tag_text(card: Dictionary) -> String:
 	var tags := tags_of(card)
-	return "" if tags.is_empty() else "〔%s〕" % "·".join(PackedStringArray(tags))
+	return "" if tags.is_empty() else "[%s]" % "/".join(PackedStringArray(tags))
 
 ## Ranks owned in a family.
 static func count(s: RefCounted, family: String) -> int:
