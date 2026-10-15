@@ -31,6 +31,9 @@ var index := 0
 var glow_layer: Node2D
 var _back_style := StyleBoxFlat.new()
 var _glow_style := StyleBoxFlat.new()
+## 0..1 eased by the clock: how far this card is lifted (hovered) / pushed back (another is hovered).
+var _lift := 0.0
+var _dim := 0.0
 
 func _init() -> void:
 	custom_minimum_size = BOX
@@ -43,6 +46,7 @@ func _init() -> void:
 	_glow_style.shadow_offset = Vector2.ZERO
 
 func _ready() -> void:
+	pivot_offset = BOX * 0.5
 	# The glow and the effects sit behind the card and add light instead of covering it.
 	glow_layer = Node2D.new()
 	glow_layer.show_behind_parent = true
@@ -57,8 +61,34 @@ func _process(_dt: float) -> void:
 	# Reveal the card under the mouse as soon as it has been dealt.
 	if run.modal_kind == "cards" and run._needs_reveal(index) and run.card_age >= DEAL_STEP * float(index) + DEAL_TIME:
 		if _art_rect().has_point(get_local_mouse_position()): run.reveal_card(index)
+	_update_emphasis(_dt)
 	queue_redraw()
 	glow_layer.queue_redraw()
+
+## Once every card is turned, the one under the mouse grows and brightens, the other two shrink
+## and darken, all eased over a fraction of a second (not a jump).
+func _update_emphasis(dt: float) -> void:
+	var all_open := true
+	for i in run.state.cards.size():
+		var revealed: float = run.manual_reveals[i] if i < run.manual_reveals.size() else -1.0
+		if revealed < 0.0 or float(run.card_age) - revealed < FLIP_TIME: all_open = false
+	var mine := all_open and _art_rect().has_point(get_local_mouse_position())
+	var other := false
+	if all_open and not mine:
+		for sibling in get_parent().get_children():
+			if sibling != self and sibling is Control and sibling.has_method("is_pointed") and sibling.is_pointed(): other = true
+	_lift = move_toward(_lift, 1.0 if mine else 0.0, dt * 5.0)
+	_dim = move_toward(_dim, 1.0 if other else 0.0, dt * 5.0)
+	var lift_eased := _lift * _lift * (3.0 - 2.0 * _lift)
+	var dim_eased := _dim * _dim * (3.0 - 2.0 * _dim)
+	scale = Vector2.ONE * (1.0 + 0.16 * lift_eased - 0.08 * dim_eased)
+	var shade := 1.0 - 0.55 * dim_eased
+	modulate = Color(shade, shade, shade, 1.0)
+	z_index = 1 if _lift > 0.02 else 0
+
+## True while the mouse is over this card's face (for the other cards' dimming).
+func is_pointed() -> bool:
+	return _art_rect().has_point(get_local_mouse_position())
 
 func _art_rect() -> Rect2:
 	return Rect2((BOX - CARD) * 0.5, CARD)
@@ -189,7 +219,7 @@ func _draw() -> void:
 	if flip >= 1.0 and since > FLIP_TIME: settle = 0.07 * sin((since - FLIP_TIME) * 22.0) * exp(-(since - FLIP_TIME) * 9.0)
 	var lift := -26.0 * swing - (7.0 if hovered and flip < 0.0 else 0.0)
 	var squeeze := 1.0 if flip < 0.0 else absf(cos(flip * PI))
-	var grow := 1.0 + 0.16 * swing + settle + (0.03 if hovered else 0.0)
+	var grow := 1.0 + 0.16 * swing + settle
 	var centre := _center(dealt) + Vector2(0, lift) + _shake(since, tier)
 	var tilt := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI) * 0.07 * (1.0 if index % 2 == 0 else -1.0)
 	draw_set_transform(centre, tilt, Vector2(maxf(0.02, squeeze) * grow, grow))

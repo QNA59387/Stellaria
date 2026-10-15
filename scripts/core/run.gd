@@ -14,6 +14,7 @@ const Spotlight = preload("res://scripts/ui/spotlight.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
+const AimPoint = preload("res://scripts/ui/aim_point.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -103,6 +104,10 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	world.bind(state)
+	var aim_point := AimPoint.new()
+	aim_point.name = "AimPoint"
+	aim_point.run = self
+	add_child(aim_point)
 	_build_ui()
 	state.cards_requested.connect(_show_cards)
 	state.finished.connect(_show_result)
