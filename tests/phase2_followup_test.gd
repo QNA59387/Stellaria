@@ -46,8 +46,9 @@ func verify() -> void:
 	s.elapsed = 120
 	s.xp = s.next_xp
 	s._check_level()
-	check(s.special_draw and s.cards.size() == 3 and s.cards.all(func(c: Dictionary) -> bool: return int(c.tier) == 7), "tenth level opens a special draw (user request 2026-10-15)")
-	s.special_draw = false; s.chest_choices = false; s.luck_roulette = true   # the old luck roulette's odds are still checked
+	check(s.perk_draw and s.cards.size() == 2, "tenth level opens the perk choice (user request 2026-10-16)")
+	s.cards.clear(); s.perk_draw = false; s.chest_choices = false; s.luck_roulette = true
+	s.cards.assign(s.draw_cards(s.available_cards(2), 3))   # the old luck roulette's odds are still checked
 	compare_probs(s.tier_probabilities(), [0,0,0.41404382805399403,0.3828727236004981,0.16157807924058307,0.03349378934257918,0.008011579762345577], "Python tenth-level probability parity")
 	for card: Dictionary in s.cards: check(int(card.tier) >= 2, "roulette excludes common and uncommon")
 	s.choose_card(0)

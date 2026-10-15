@@ -1,0 +1,162 @@
+extends SceneTree
+## Perks (levels 10/20/30), boss special draws, seekers, absorb lines (2026-10-16).
+const State = preload("res://scripts/core/run_state.gd")
+const Effects = preload("res://scripts/combat/card_effects.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
+const CardLines = preload("res://scripts/core/card_lines.gd")
+const Boss = preload("res://scripts/combat/boss_flow.gd")
+const CardView = preload("res://scripts/ui/card_view.gd")
+var checks := 0
+var failures := 0
+func _initialize() -> void: call_deferred("verify")
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok: failures += 1; push_error(message)
+
+func fresh() -> RefCounted:
+	var s := State.new()
+	s.setup(root.get_node("App").source_catalog, 16102027)
+	s.spawning = false; s.treasure_next = INF; s.player = Vector2(600, 400); s.hp = 100000; s.max_hp = 100000
+	return s
+
+func target(s: RefCounted, at: Vector2) -> Dictionary:
+	var e: Dictionary = s.spawn_enemy(at, 0)
+	e.pos = at; e.hp = 1000000.0; e.max_hp = e.hp
+	return e
+
+func level_up(s: RefCounted) -> void:
+	s.xp = s.next_xp
+	s._check_level()
+
+func verify() -> void:
+	# --- Perks arrive at levels 10 / 20 / 30, two fixed choices, the same for everyone.
+	var s := fresh(); s.level = 8
+	level_up(s)
+	check(s.level == 9 and not s.perk_draw, "level nine is an ordinary draw")
+	s.cards.clear()
+	level_up(s)
+	check(s.level == 10 and s.perk_draw and s.cards.size() == 2 and not s.special_draw, "level ten offers two perks")
+	check(s.cards[0].id == "perk_dash" and s.cards[1].id == "perk_parry", "the pair is fixed")
+	check(s.apply_perk(0) and s.perks.has("perk_dash") and not s.perk_draw and s.cards.is_empty(), "picking a perk closes the draw")
+	var other := fresh(); other.level = 9
+	level_up(other)
+	check(other.cards[0].id == "perk_dash", "every run sees the same pair")
+	s.level = 19; level_up(s)
+	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_split", "level twenty: bullet perks")
+	s.apply_perk(1)
+	s.level = 29; level_up(s)
+	check(s.perk_draw and s.cards[0].id == "perk_overload", "level thirty: timed perks")
+	s.apply_perk(1)
+	s.level = 39; level_up(s)
+	check(not s.perk_draw and s.cards.size() == 3, "beyond thirty it is the roulette / ordinary draw again")
+	# --- 섬광 대쉬: invulnerable while dashing.
+	s = fresh(); s.stats["perk_dash"] = 1.0; s.stamina = 60.0
+	s.try_dash(Vector2.RIGHT, Vector2.ZERO)
+	check(s.invincible >= State.DASH_TIME, "the dash grants invulnerability")
+	# --- 패링.
+	s = fresh(); s.stats["perk_parry"] = 1.0
+	var foe := target(s, Vector2(900, 400))
+	s.hostile.append({"pos": Vector2(660, 400), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
+	s.hostile.append({"pos": Vector2(1100, 100), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
+	check(s.try_parry() and s.hostile.size() == 1 and s.bullets.size() == 1, "parry reflects the near shot and leaves the far one")
+	check(s.invincible >= 0.34 and not s.try_parry(), "a moment of invulnerability, then a cooldown")
+	s.parry_cd = 0.0
+	check(s.try_parry(), "ready again once the cooldown is over")
+	s = fresh()
+	check(not s.try_parry(), "no parry without the perk")
+	# --- 돌아오는 탄.
+	s = fresh(); s.stats["perk_boomerang"] = 1.0
+	foe = target(s, Vector2(1100, 100))
+	s.fire_bullet(Vector2(620, 400), Vector2.RIGHT, 100.0)
+	var bullet: Dictionary = s.bullets[0]
+	check(bool(bullet.boomerang), "the bullet is a boomerang")
+	for i in 20: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), 40.0), "it turns back at 40% damage")
+	for i in 80: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(not s.bullets.has(bullet), "and is gone once it is back at the ship")
+	# --- 분열탄.
+	s = fresh(); s.stats["perk_split"] = 1.0
+	foe = target(s, Vector2(900, 400))
+	Effects.impact(s, {"damage": 100.0, "hit": {}, "velocity": Vector2.RIGHT * 300.0}, foe)
+	check(s.bullets.size() == 2 and is_equal_approx(float(s.bullets[0].damage), 30.0), "two fragments at 30%")
+	# --- 과부하 and 충격 펄스.
+	s = fresh(); s.stats["perk_overload"] = 1.0; s.overload_cd = 0.0
+	s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(s.overload_time > 2.5, "the overload window opens")
+	s = fresh(); s.stats["perk_pulse"] = 1.0; s.pulse_cd = 0.0
+	foe = target(s, Vector2(700, 400))
+	s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(foe.hp < foe.max_hp, "the pulse hits enemies nearby")
+	# --- Boss special draws.
+	s = fresh(); s.elapsed = 320
+	var boss: Dictionary = Boss.begin(s, 13)
+	boss.pos = Vector2(300, 300); s.boss_intro = 0
+	Effects.damage(s, boss, boss.hp + 1)
+	s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(s.special_draw and s.cards.size() == 3, "a fallen boss opens the special draw")
+	s.apply_special(0)
+	check(not s.special_draw, "one pick closes it")
+	s = fresh(); s.level = 5
+	level_up(s)
+	check(not s.cards.is_empty() and not s.special_draw, "an ordinary draw is open")
+	s.queue_special_draw()
+	check(s.special_pending == 1 and not s.special_draw, "a boss draw waits behind the open one")
+	s.choose_card(0)
+	check(s.special_draw, "and opens when it closes")
+	# --- Drum roll lengths.
+	check(CardView.suspense_time(4) < CardView.suspense_time(5) and CardView.suspense_time(5) < CardView.suspense_time(6) and CardView.suspense_time(6) < CardView.suspense_time(7) and CardView.suspense_time(7) >= 3.5, "the drum roll grows 전설 < 신화 < 신성 < 스페셜")
+	# --- 추적 소환수.
+	s = fresh(); s.stats["seeker"] = 1.0
+	var first := target(s, Vector2(900, 400))
+	var second := target(s, Vector2(1000, 500))
+	s.enemies.erase(first)
+	Synergy.on_kill(s, first)
+	check(s.seekers.size() == 1, "a kill opens a seeker where the enemy fell")
+	var guard := 0
+	while not s.seekers.is_empty() and guard < 200:
+		Synergy.step_seekers(s, 0.05)
+		guard += 1
+	check(second.hp < 1000000.0, "the seeker hunts the next enemy")
+	s.stats["seeker_max"] = 2.0
+	for i in 12: Synergy.spawn_seeker(s, Vector2(100, 100), 0)
+	check(s.seekers.size() == Synergy.seeker_cap(s) and Synergy.seeker_cap(s) == 8, "seekers are capped (4 + 2 per rank + the line)")
+	var before: int = s.seekers.size()
+	s.seekers.clear()
+	Synergy.spawn_seeker(s, Vector2(100, 100), 3)
+	check(s.seekers.is_empty() and before == 8, "chains stop after three links")
+	s = fresh(); s.stats["summon_cmd"] = 10.0; s.stats["drone"] = 2.0
+	var plain: float = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain * 1.2), "지휘: +10% per summon")
+	# --- Absorb lines.
+	s = fresh(); s.hp = 50.0; s.stats["kill_heal"] = 2.0
+	Synergy.on_kill(s, target(s, Vector2(800, 400)))
+	check(is_equal_approx(s.hp, 52.0), "처치 회복")
+	s = fresh(); s.hp = 50.0; s.stats["lifesteal"] = 5.0
+	foe = target(s, Vector2(900, 400))
+	Effects.impact(s, {"damage": 40.0, "hit": {}}, foe)
+	check(is_equal_approx(s.hp, 52.0), "흡혈 returns 5% of the hit")
+	s = fresh(); s.stats["exec_pct"] = 20.0
+	check(is_equal_approx(Synergy.execute_threshold(s, 0.0), 0.2) and is_equal_approx(Synergy.execute_threshold(s, 2.0), 0.4), "처형 기준: standalone 20%, with the card at most 40%")
+	foe = target(s, Vector2(900, 400))
+	foe.hp = foe.max_hp * 0.15
+	Effects.impact(s, {"damage": 1.0, "hit": {}}, foe)
+	check(foe.hp <= 0.0, "a target under the line is executed")
+	var big := target(s, Vector2(900, 300))
+	big.kind = 14
+	big.hp = big.max_hp * 0.1
+	Effects.impact(s, {"damage": 1.0, "hit": {}}, big)
+	check(big.hp > 0.0, "bosses are never executed")
+	s.enemies.erase(big)
+	s = fresh(); s.max_hp = 100.0; s.hp = 50.0; s.stats["blood_price"] = 40.0
+	plain = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain * 1.2), "피의 대가: +40% x (1 - hp)")
+	# --- The new lines are offered only after their source.
+	s = fresh()
+	check(not CardLines.available(CardLines.line_by_id("seeker_life"), s.stats, s.owned, 5), "seeker lines wait for a summon source")
+	s.stats["seeker"] = 1.0
+	check(CardLines.available(CardLines.line_by_id("seeker_life"), s.stats, s.owned, 5), "and appear once a seeker card is owned")
+	check(not CardLines.available(CardLines.line_by_id("lifesteal"), s.stats, s.owned, 5), "absorb lines wait for 흡수 sources")
+	s.stats["leech"] = 1.0
+	check(CardLines.available(CardLines.line_by_id("lifesteal"), s.stats, s.owned, 5), "leech switches absorb on")
+	print("PERK checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures > 0 else 0)

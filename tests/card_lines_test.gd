@@ -25,9 +25,9 @@ func target(s: RefCounted, at: Vector2) -> Dictionary:
 func verify() -> void:
 	# --- Odds.
 	var odds := CardLines.odds("화염")
-	check(is_equal_approx(odds["화염"], 30.0) and is_equal_approx(odds["빙결"], 5.0) and is_equal_approx(odds["무속성"], 40.0), "chosen 30, others 5, neutral 40")
+	check(is_equal_approx(odds["화염"], 25.0) and is_equal_approx(odds["빙결"], 3.0) and is_equal_approx(odds["무속성"], 57.0), "chosen 25, others 3, neutral 57")
 	odds = CardLines.odds("무속성")
-	check(is_equal_approx(odds["무속성"], 65.0) and is_equal_approx(odds["전기"], 5.0), "neutral chosen: 65, attributes 5")
+	check(is_equal_approx(odds["무속성"], 79.0) and is_equal_approx(odds["전기"], 3.0), "neutral chosen: 79, attributes 3")
 	var sum := 0.0
 	for group: String in CardLines.GROUPS: sum += float(odds[group])
 	check(is_equal_approx(sum, 100.0), "odds add up to 100")
@@ -50,13 +50,13 @@ func verify() -> void:
 		var cards: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 1, s.rng)
 		if CardLines.group_of(cards[0]) == "화염" or String(cards[0].get("attr", "")) == "화염": fire_first += 1
 	var share := float(fire_first) / float(trials)
-	check(share > 0.24 and share < 0.36, "chosen fire shows up about 30%% of the time (%.3f)" % share)
+	check(share > 0.19 and share < 0.31, "chosen fire shows up about 25%% of the time (%.3f)" % share)
 	var neutral := 0
 	for i in trials:
 		var cards: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "무속성", 1.0, 1, s.rng)
 		if CardLines.group_of(cards[0]) == "무속성" and not cards[0].has("line"): neutral += 1
 	share = float(neutral) / float(trials)
-	check(share > 0.58 and share < 0.72, "neutral chosen: about 65%% neutral cards (%.3f)" % share)
+	check(share > 0.72 and share < 0.86, "neutral chosen: about 79%% neutral cards (%.3f)" % share)
 	var three: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 3, s.rng)
 	check(three.size() == 3 and three[0].id != three[1].id and three[1].id != three[2].id, "three distinct cards")
 	# --- Picking a line stacks and honours the five-pick limit.
@@ -230,6 +230,6 @@ func verify() -> void:
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")
-	check(is_equal_approx(s.attribute_odds()["화염"], 30.0), "state odds follow the choice")
+	check(is_equal_approx(s.attribute_odds()["화염"], 25.0), "state odds follow the choice")
 	print("CARD_LINES checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

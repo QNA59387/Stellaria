@@ -62,7 +62,10 @@ func verify() -> void:
 	check(s.level == 9 and not s.special_draw and s.cards.size() == 3, "level nine offers ordinary cards")
 	s = fresh(60); s.level = 9
 	s.xp = s.next_xp; s._check_level()
-	check(s.level == 10 and s.special_draw and s.cards.size() == 3, "level ten opens a special draw of three")
+	check(s.level == 10 and s.perk_draw and s.cards.size() == 2, "level ten opens the perk choice (the special cards now come from bosses)")
+	s.apply_perk(0)
+	s.queue_special_draw()
+	check(s.special_draw and s.cards.size() == 3, "a boss opens a special draw of three")
 	check(s.cards.all(func(c: Dictionary) -> bool: return int(c.tier) == 7), "all three are special cards")
 	var picked_id: String = s.cards[0].id
 	check(s.apply_special(0), "a special card can be picked")

@@ -500,9 +500,24 @@ func _draw() -> void:
 		if enemy.hp < enemy.max_hp:
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
+			# Where execution starts: a notch on the bar, and the number on the enemy nearest the mouse.
+			var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute")) if kind not in [13, 14] else 0.0
+			if execute_at > 0.0:
+				var notch: Vector2 = enemy.pos + Vector2(-18 + 36 * execute_at, -enemy.radius - 8)
+				draw_line(notch + Vector2(0, -4), notch + Vector2(0, 4), Color("ff4466"), 2)
+				if enemy.pos.distance_to(get_global_mouse_position()) < enemy.radius + 40:
+					draw_string(UI_FONT, enemy.pos + Vector2(-30, -enemy.radius - 14), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("ff8aa0"))
 	for bullet: Dictionary in state.bullets:
 		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
+	for seeker: Dictionary in state.seekers:
+		var heading: Vector2 = seeker.velocity.normalized() if seeker.velocity.length_squared() > 1.0 else Vector2.RIGHT
+		var tail: Vector2 = seeker.pos - heading * 20.0
+		draw_line(tail, seeker.pos, Color(0.72, 0.52, 1.0, 0.55), 6.0, true)
+		draw_line(tail.lerp(seeker.pos, 0.4), seeker.pos, Color(0.95, 0.85, 1.0, 0.9), 2.5, true)
+		var side := heading.orthogonal()
+		draw_colored_polygon(PackedVector2Array([seeker.pos + heading * 9.0, seeker.pos + side * 5.0, seeker.pos - heading * 6.0, seeker.pos - side * 5.0]), Color(0.78, 0.6, 1.0))
+		glows.append([seeker.pos, 16.0, Color(0.6, 0.4, 1.0, 0.5)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:
 		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
@@ -538,6 +553,10 @@ func _draw() -> void:
 	for i in drones:
 		var at := Effects.drone_position(state,i,drones)
 		draw_colored_polygon(PackedVector2Array([at+Vector2(0,-8),at+Vector2(6,6),at+Vector2(-6,6)]),Color("94d0e8"))
+	if state.parry_time > 0.0:
+		var spread: float = 1.0 - state.parry_time / 0.35
+		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, true)
+		draw_arc(state.player, 30.0 + 80.0 * spread, 0, TAU, 48, Color(1, 1, 1, 0.7 * (1.0 - spread)), 2, true)
 	var pos: Vector2 = state.player
 	if state.destination != Vector2.INF and not state.over:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)

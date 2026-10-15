@@ -272,6 +272,8 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.event.emit("boss_defeated")
+	# User request 2026-10-16: the special cards come from the bosses now.
+	s.queue_special_draw()
 
 static func codex_lines(kind: int) -> Array[String]:
 	# Boss pattern description without the name line; percentages come from PHASE_THRESHOLDS.

@@ -9,9 +9,10 @@ const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
 const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성"]
-const BASE_WEIGHT := 5.0
-const NEUTRAL_WEIGHT := 40.0
-const CHOSEN_BONUS := 25.0
+## 2026-10-16 (b): chosen attribute 25%, each other attribute 3%, neutral the rest (57%); a neutral choice gives neutral 79%.
+const BASE_WEIGHT := 3.0
+const NEUTRAL_WEIGHT := 57.0
+const CHOSEN_BONUS := 22.0
 const MAX_PICKS := 5
 ## Step lines (counts) offer +1..+4 with these weights instead of a rarity.
 const STEP_WEIGHTS := [50.0, 30.0, 15.0, 5.0]
@@ -48,6 +49,19 @@ const LINES := [
 	{"id": "crisis_guard", "attr": "체력", "name": "위기 방어", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력 30% 미만일 때 받는 피해 감소"},
 	{"id": "hurt_invuln", "attr": "체력", "name": "피격 무적", "kind": "rarity", "unit": "초", "limit": 1.5, "values": [0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.8], "text": "체력을 잃은 뒤 무적 시간"},
 	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 20.0, "values": [1, 1.5, 2, 3, 4, 5, 7], "text": "최대 체력 100 초과 50마다 공격력"},
+	{"id": "summon_count", "effect": "drone", "stat": "drone", "attr": "소환", "name": "드론 수", "kind": "steps", "unit": "기", "limit": 7.0, "values": [1, 2, 3, 4], "text": "호위 드론"},
+	{"id": "summon_dmg", "attr": "소환", "name": "소환체 피해", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "소환체 피해"},
+	{"id": "summon_rate", "attr": "소환", "name": "소환체 발사 속도", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 17, 23, 30, 40, 55], "text": "드론 발사 속도"},
+	{"id": "seeker_max", "attr": "소환", "name": "추적 소환수 수", "kind": "steps", "unit": "기", "limit": 8.0, "values": [1, 2, 3, 4], "text": "동시에 유지되는 추적 소환수"},
+	{"id": "seeker_life", "attr": "소환", "name": "추적 지속", "kind": "rarity", "unit": "초", "limit": 8.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "추적 소환수 지속 시간"},
+	{"id": "seeker_speed", "attr": "소환", "name": "추적 속도", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 40, 55, 75], "text": "추적 소환수 속도"},
+	{"id": "seeker_dmg", "attr": "소환", "name": "추적 피해", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "추적 소환수 피해"},
+	{"id": "summon_cmd", "attr": "소환", "name": "지휘", "kind": "rarity", "unit": "%", "limit": 30.0, "values": [2, 3, 4, 5, 6, 8, 10], "text": "소환체 하나당 내 공격력"},
+	{"id": "kill_heal", "attr": "흡수", "name": "처치 회복", "kind": "rarity", "unit": "", "limit": 12.0, "values": [0.3, 0.5, 0.8, 1.2, 1.8, 2.5, 4.0], "text": "적을 처치할 때 체력 회복"},
+	{"id": "regen", "attr": "흡수", "name": "초당 재생", "kind": "rarity", "unit": "", "limit": 20.0, "values": [0.2, 0.3, 0.5, 0.8, 1.2, 1.8, 3.0], "text": "초당 체력 재생"},
+	{"id": "lifesteal", "attr": "흡수", "name": "흡혈", "kind": "rarity", "unit": "%", "limit": 20.0, "values": [0.5, 0.8, 1.2, 1.8, 2.5, 3.5, 5.0], "text": "탄이 준 피해의 비율만큼 회복"},
+	{"id": "exec_pct", "attr": "흡수", "name": "처형 기준", "kind": "rarity", "unit": "%p", "limit": 40.0, "values": [3, 5, 8, 11, 15, 20, 26], "text": "체력이 이 비율 이하인 적을 즉시 처형 (보스 제외)"},
+	{"id": "blood_price", "attr": "흡수", "name": "피의 대가", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [8, 12, 18, 25, 35, 50, 70], "text": "체력이 없을수록 공격력 (체력 0%일 때 최대)"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 

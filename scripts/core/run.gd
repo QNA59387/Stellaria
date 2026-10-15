@@ -254,6 +254,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("dash") and not event.is_echo():
 		state.try_dash(Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("reroll_card") and state.stat("perk_parry") > 0:
+		state.try_parry()
+		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
 		state.destination = get_global_mouse_position().clamp(State.BOUNDS.position, State.BOUNDS.end)
 		get_viewport().set_input_as_handled()
@@ -684,6 +687,12 @@ func _update_hud() -> void:
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	# Buffs are shown as icons (buff_row); this line keeps the remaining notices.
 	var active: Array[String] = []
+	if not state.perks.is_empty():
+		var names: Array[String] = []
+		for level_pair: Array in State.Synergy.PERK_PAIRS.values():
+			for perk: Dictionary in level_pair:
+				if state.perks.has(perk.id): names.append(String(perk.name) + (" (우클릭)" if perk.id == "perk_parry" else ""))
+		active.append("특성 · " + " · ".join(names))
 	if state.card_rerolls > 0: active.append("재추첨 %d회" % state.card_rerolls)
 	if state.wish_tokens > 0: active.append("소원 %d회" % state.wish_tokens)
 	if state.combo_guards > 0: active.append("콤보 보호 %d회" % state.combo_guards)
@@ -727,6 +736,9 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 
 func _show_cards() -> void:
 	_clear_modal("cards")
+	if state.perk_draw:
+		_show_perks()
+		return
 	special_card_key = ""
 	var key := "%d:%s:%s:" % [state.level,state.chest_choices,state.special_draw]
 	for shown_card: Dictionary in state.cards: key += String(shown_card.id) + ","
@@ -786,6 +798,29 @@ func _show_cards() -> void:
 		chest_confirm_button.disabled = true
 	_label("카드 수치·중첩 제한은 원본 카탈로그 기준", 17)
 
+## The level 10/20/30 perk choice: two fixed options, side by side, shown face up.
+func _show_perks() -> void:
+	card_key = ""
+	_label("특성 선택  /  레벨 %d" % state.level, 36)
+	var hint := Label.new()
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 20)
+	hint.text = "두 가지 중 하나를 고르세요 · 1 / 2  ·  카드로는 얻을 수 없는 효과입니다"
+	modal_column.add_child(hint)
+	card_buttons.clear()
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 26)
+	modal_column.add_child(row)
+	for i in state.cards.size():
+		var perk: Dictionary = state.cards[i]
+		var button := _button(row, "%d   %s\n\n%s" % [i + 1, perk.name, perk.description], _select_card.bind(i))
+		button.custom_minimum_size = Vector2(390, 200)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", 21)
+		card_buttons.append(button)
+		if i == 0: button.grab_focus()
+
 func _show_special_cards() -> void:
 	# Tier-7 chest: three immediate picks, no confirm button (source apply_special).
 	var key := ""
@@ -823,7 +858,7 @@ func _needs_reveal(index: int) -> bool:
 
 ## The ordinary level-up draw (not a chest, a special chest or the luck roulette): three face-down cards that turn over under the mouse.
 func _is_basic_draw() -> bool:
-	return not state.cards.is_empty() and not _real_chest() and not state.luck_roulette
+	return not state.cards.is_empty() and not _real_chest() and not state.luck_roulette and not state.perk_draw
 
 ## A treasure-chest draw (confirm button); the special draw only borrows the chest flag and plays like an ordinary draw.
 func _real_chest() -> bool:
@@ -845,14 +880,14 @@ func reveal_all_cards() -> void:
 ## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
 func _card_pickable(index: int) -> bool:
 	if state.cards.is_empty(): return false
-	if _real_chest(): return true
+	if state.perk_draw or _real_chest(): return true
 	if _is_basic_draw():
 		return index >= 0 and index < manual_reveals.size() and manual_reveals[index] >= 0 and card_age - manual_reveals[index] >= CardView.FLIP_TIME
 	return _cards_ready()
 
 func _cards_ready() -> bool:
 	if state.cards.is_empty(): return false
-	if _real_chest(): return true
+	if state.perk_draw or _real_chest(): return true
 	if _is_basic_draw():
 		for i in state.cards.size():
 			if _card_pickable(i): return true

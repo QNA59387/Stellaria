@@ -19,7 +19,7 @@ const TIER_SECOND := [Color(0.80, 0.90, 1.0), Color(0.86, 1.0, 0.25), Color(0.20
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 ## Drum-roll before a high rarity turns over (seconds, by rarity 0..7): 전설 and above hold the card
 ## back, shaking faster and faster, before it snaps over.
-const SUSPENSE := [0.0, 0.0, 0.0, 0.0, 0.9, 1.3, 1.7, 2.1]
+const SUSPENSE := [0.0, 0.0, 0.0, 0.0, 1.5, 2.2, 3.0, 3.8]
 ## Seconds the flip takes, and the slide-in of the cards when a draw opens (all quick on purpose).
 const FLIP_TIME := 0.32
 const DEAL_TIME := 0.22
@@ -152,6 +152,20 @@ func _draw_glow() -> void:
 	var second: Color = TIER_SECOND[tier]
 	var power := 0.55 + 0.45 * float(tier) / 6.0
 	var centre := _center(dealt) + _shake(since, tier)
+	var fancy: bool = run.state.special_draw
+	if fancy and dealt > 0.0:
+		# The special draw's steady show: slow god-rays and a ring that cycles through the colours, behind every card.
+		var spin: float = float(run.card_age)
+		for k in 7:
+			var angle := float(k) * TAU / 7.0 + spin * 0.45
+			glow_layer.draw_polygon(PackedVector2Array([centre, centre + Vector2.from_angle(angle - 0.08) * 360.0, centre + Vector2.from_angle(angle + 0.08) * 360.0]), PackedColorArray([Color(second, 0.26 * dealt), Color(colour, 0.0), Color(colour, 0.0)]))
+		var hue := fposmod(spin * 0.25 + float(index) * 0.21, 1.0)
+		glow_layer.draw_arc(centre, 150.0, 0.0, TAU, 80, Color.from_hsv(hue, 0.55, 1.0, 0.6 * dealt), 4.0, true)
+		glow_layer.draw_arc(centre, 160.0 + 6.0 * sin(spin * 2.0), 0.0, TAU, 80, Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.45, 1.0, 0.35 * dealt), 2.0, true)
+		for k in 12:
+			var cycle := fposmod(spin * 0.4 + _rand(k, 11), 1.0)
+			var mote := centre + Vector2((_rand(k, 12) - 0.5) * CARD.x * 1.4, CARD.y * 0.6 - cycle * CARD.y * 1.3)
+			Visuals.glow(glow_layer, mote, 7.0, Color(Color.from_hsv(fposmod(hue + float(k) * 0.08, 1.0), 0.4, 1.0), sin(cycle * PI) * 0.8 * dealt))
 	# The halo: soft and steady (no pulsing, no growing), a little warmer once the card is turned.
 	var squeeze := 1.0 if flip < 0.0 or flip >= 1.0 else maxf(0.25, absf(cos(flip * PI)))
 	var punch := 0.0 if since < FLIP_TIME * 0.5 else clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.30, 0.0, 1.0)
@@ -185,7 +199,7 @@ func _draw_glow() -> void:
 		if flash > 0.0:
 			Visuals.glow(glow_layer, centre, 230.0, Color(second.lerp(Color.WHITE, 0.5), 0.9 * flash))
 		# 2. Shockwave rings: colour on the outside, second colour inside, quick.
-		var rings := 2 + tier / 3
+		var rings := 2 + tier / 3 + (3 if fancy else 0)
 		for ring in rings:
 			var spread := clampf((burst * 1.6) - float(ring) * 0.16, 0.0, 1.0)
 			if spread <= 0.0: continue
@@ -194,7 +208,7 @@ func _draw_glow() -> void:
 			glow_layer.draw_arc(centre, 40.0 + 230.0 * eased, 0.0, TAU, 72, Color(colour, 0.9 * (1.0 - spread) * power), width, true)
 			glow_layer.draw_arc(centre, 30.0 + 214.0 * eased, 0.0, TAU, 72, Color(second, 0.7 * (1.0 - spread) * power), width * 0.55, true)
 		# 3. Rays leaving the card, alternating the two colours.
-		var rays := 8 + tier * 2
+		var rays := 8 + tier * 2 + (12 if fancy else 0)
 		for k in rays:
 			var angle := float(k) * TAU / float(rays) + 0.5 * burst
 			var near := 96.0 + 40.0 * burst
@@ -202,7 +216,7 @@ func _draw_glow() -> void:
 			var tint: Color = colour if k % 2 == 0 else second
 			glow_layer.draw_line(centre + Vector2.from_angle(angle) * near, centre + Vector2.from_angle(angle) * far, Color(tint.lerp(Color.WHITE, 0.35), 0.85 * fade * power), 3.5 * (1.0 - burst) + 1.0, true)
 		# 4. Sparks: a burst thrown out of the card, pulled down by gravity, streaking along their path.
-		var sparks := 20 + tier * 9
+		var sparks := 20 + tier * 9 + (50 if fancy else 0)
 		var life := since - FLIP_TIME * 0.5
 		for k in sparks:
 			var angle := _rand(k, 1) * TAU

@@ -14,6 +14,7 @@ func fresh(time: float = 0) -> RefCounted:
 	s.elapsed = time; s.spawning = false; s.player = Vector2(1000,600)
 	return s
 func tick(s: RefCounted, dt: float = 0) -> void:
+	if s.special_draw: s.apply_special(0) # a fallen boss pays a special draw; take it and go on
 	s.tick(dt,Vector2.ZERO,s.player,false)
 func defeat(s: RefCounted, e: Dictionary) -> void:
 	Effects.damage(s,e,e.hp+1)
@@ -59,6 +60,8 @@ func verify() -> void:
 	defeat(s,e)
 	check(s.kills == 1 and s.discovered.has(13) and s.final_due == 320,"mid defeat schedules final120seconds later")
 	check(s.encounter_stage == "intermission" and not Boss.fighting(s),"mid defeat releases spawn lock")
+	check(s.special_draw and s.cards.size() == 3,"the fallen boss opens a special draw (user request 2026-10-16)")
+	s.apply_special(0)
 	check(s.pending_special_rewards.size() == 1 and bool(s.pending_special_rewards[0].claimed) and s.chests.is_empty(),"the boss pays out at once in experience, with no chest (user request 2026-10-15)")
 	check(s.gems.size() == 19 and s.gems.any(func(g: Dictionary) -> bool: return g.value == int(180*pow(1+200.0/180,1.25))),"boss still drops the source 180 base XP gem, plus its 18-piece experience shower")
 	Boss.defeated(s,e); tick(s)

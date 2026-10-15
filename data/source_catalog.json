@@ -1841,6 +1841,15 @@
       "value": 1,
       "description": "적중하면 근처 적 둘에게 번개가 이어짐 (단계마다 +1명)",
       "cap": 3
+    },
+    {
+      "id": "seeker",
+      "name": "추적 소환수",
+      "tier": 2,
+      "effect": "seeker",
+      "value": 1,
+      "description": "처치한 자리에서 소환수가 다음 적을 추적",
+      "cap": 3
     }
   ],
   "badges": [

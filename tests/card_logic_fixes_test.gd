@@ -175,8 +175,8 @@ func verify() -> void:
 	# Luck roulette: each card must be revealed by a click or key first. (Every tenth level now offers a special
 	# card first; with every special card at its cap the old roulette is what opens, which is what is tested here.)
 	for special: Dictionary in run.state.special_pool: run.state.owned[special.id] = int(special.cap)
-	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
-	check(run.state.level == 10 and run.state.luck_roulette and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"roulette cards start face down and clickable")
+	run.state.level = 39; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
+	check(run.state.level == 40 and run.state.luck_roulette and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"roulette cards start face down and clickable")
 	check(run.card_hint.text.contains("모두 공개"),"roulette asks to reveal all cards")
 	run.card_age = 10.0; run._select_card(0); run._update_hud()
 	check(run.state.cards.size() == 3 and not run.card_buttons[0].text.contains("???") and run.card_buttons[1].text.contains("???") and run.manual_reveals[0] == 10.0,"the first click only reveals that card")
@@ -190,14 +190,14 @@ func verify() -> void:
 	run.card_age = 21.85; run._update_hud(); run._select_card(1)
 	check(run.state.cards.is_empty() and not run.overlay.visible and not run.state.luck_roulette,"roulette pick works 1.35 s after the last reveal")
 	# P2-04: a roulette with fewer than three cards and a reroll of a face-down card cannot lock the modal.
-	run.state.level = 19; run.state.xp = run.state.next_xp
+	run.state.level = 49; run.state.xp = run.state.next_xp
 	var kept := 0
 	for c: Dictionary in run.state.pool:
 		if int(c.tier) >= 2 and int(c.tier) < 7 and int(run.state.owned.get(c.id,0)) < int(c.cap):
 			kept += 1
 			if kept > 2: run.state.owned[c.id] = int(c.cap)
 	run.state._check_level(); run._update_hud()
-	check(run.state.level == 20 and run.state.luck_roulette and run.state.cards.size() == 2 and run.manual_reveals.size() == 2 and run.card_buttons.size() == 2,"a roulette can offer two cards")
+	check(run.state.level == 50 and run.state.luck_roulette and run.state.cards.size() == 2 and run.manual_reveals.size() == 2 and run.card_buttons.size() == 2,"a roulette can offer two cards")
 	run._unhandled_input(key(KEY_3))
 	check(run.state.cards.size() == 2 and run.manual_reveals == [-1.0,-1.0],"the 3 key does nothing when only two cards are offered")
 	run.card_age = 1.0; run._select_card(0); run._select_card(1); run.card_age = 2.34; run._select_card(0)
@@ -206,7 +206,7 @@ func verify() -> void:
 	check(run.state.cards.is_empty() and not run.overlay.visible,"two-card roulette resolves")
 	for c: Dictionary in run.state.pool:
 		if int(c.tier) < 7 and String(c.id) != "power_0": run.state.owned.erase(c.id)
-	run.state.card_rerolls = 1; run.state.level = 29; run.state.xp = run.state.next_xp; run.state._check_level()
+	run.state.card_rerolls = 1; run.state.level = 59; run.state.xp = run.state.next_xp; run.state._check_level()
 	run.card_age = 4.0; run._select_card(0); run._update_hud()
 	check(run.state.luck_roulette and run.manual_reveals[0] == 4.0,"roulette card 1 revealed before the reroll")
 	run._card_gui_input(click,1); run._update_hud()

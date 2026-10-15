@@ -48,6 +48,15 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var perk_draw := false # the level 10/20/30 choice between two perks is open
+var perks := {} # id -> true for the perks picked
+var special_pending := 0 # boss special draws waiting for the current draw to finish
+var seekers: Array[Dictionary] = []
+var parry_cd := 0.0
+var parry_time := 0.0
+var overload_cd := 4.0
+var overload_time := 0.0
+var pulse_cd := 5.0
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
 var attribute := "무속성"
@@ -278,6 +287,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		heal((stat("regen") + Synergy.regen_bonus(self)) * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
+	parry_cd = maxf(0.0, parry_cd - dt)
+	parry_time = maxf(0.0, parry_time - dt)
+	Synergy.step_perks(self, dt)
+	Synergy.step_seekers(self, dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
 	elif destination != Vector2.INF:
@@ -313,7 +326,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * (1.6 if overload_time > 0.0 else 1.0))
 		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
 		for i in count:
 			var amount := attack_damage()
@@ -390,6 +403,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	SpecialEnemies.step_prisms(self,dt)
 	if over: return
 	for bullet: Dictionary in bullets.duplicate():
+		if bool(bullet.get("boomerang", false)) and Synergy.boomerang_step(self, bullet, dt): continue
 		Effects.steer(self, bullet, dt)
 		var previous: Vector2 = bullet.pos
 		bullet.pos += bullet.velocity * dt
@@ -590,6 +604,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	stamina -= DASH_COST
 	dash_dir = direction.normalized()
 	dash_time = DASH_TIME
+	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
 	event.emit("dash")
 	return true
 
@@ -716,7 +731,7 @@ func attack_damage() -> float:
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
 	if bullets.size() >= 180: return
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "boomerang": stat("perk_boomerang") > 0 and not drone, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	bullets.append(bullet)
 	shots_fired += 1
@@ -756,13 +771,18 @@ func finish() -> void:
 
 func _check_level() -> void:
 	# No draw can open during the death sequence; it would block the result.
-	if over or dying or xp < next_xp or not cards.is_empty(): return
+	if over or dying or not cards.is_empty(): return
+	if special_pending > 0:
+		special_pending -= 1
+		if _open_special_chest(): return
+	if xp < next_xp: return
 	xp -= next_xp
 	level += 1
 	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
 	draw_count += 1
-	# User request 2026-10-15: every tenth level offers one special card (a draw of three, pick one).
-	if level % 10 == 0 and _open_special_chest(): return
+	# User request 2026-10-16: levels 10, 20 and 30 offer a perk (two fixed choices, the same for every ship);
+	# the special cards now come from the bosses (queue_special_draw).
+	if level % 10 == 0 and _open_perk_draw(): return
 	luck_roulette = level % 10 == 0
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
 	_apply_wish()
@@ -788,6 +808,7 @@ func _apply_wish() -> void:
 func choose_card(index: int) -> bool:
 	# Compatibility path for deterministic bots: first input selects, the same
 	# input confirms only after the reveal timer. The UI uses the explicit APIs.
+	if perk_draw: return apply_perk(index)
 	if special_draw: return apply_special(index)
 	if chest_choices:
 		if chest_selected < 0: return select_chest_card(index)
@@ -911,6 +932,37 @@ func open_chest(tier: int) -> bool:
 	cards_requested.emit()
 	return true
 
+func _open_perk_draw() -> bool:
+	var pair := Synergy.perk_pair(level, owned)
+	if pair.is_empty(): return false
+	cards = pair
+	perk_draw = true
+	special_draw = false
+	chest_choices = false
+	luck_roulette = false
+	cards_requested.emit()
+	return true
+
+func apply_perk(index: int) -> bool:
+	if over or not perk_draw or index < 0 or index >= cards.size(): return false
+	var perk: Dictionary = cards[index]
+	owned[perk.id] = 1
+	perks[perk.id] = true
+	stats[perk.effect] = 1.0
+	high_cards += 1
+	event.emit("divine")
+	_close_draw()
+	_check_level()
+	return true
+
+## A fallen boss pays one special-card draw; it waits when another draw is open.
+func queue_special_draw() -> void:
+	special_pending += 1
+	_check_level()
+
+func try_parry() -> bool:
+	return Synergy.parry(self)
+
 func _open_special_chest() -> bool:
 	# Source open_chest(7): the chest stays on the ground while every special card is capped.
 	var picks := CardRules.special_choices(special_pool, owned, rng)
@@ -985,6 +1037,7 @@ func reroll_card(index: int) -> bool:
 
 func _close_draw() -> void:
 	cards.clear()
+	perk_draw = false
 	chest_choices = false
 	special_draw = false
 	chest_tier = -1

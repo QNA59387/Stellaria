@@ -112,3 +112,20 @@ Base weights: each of the seven attributes 5%, neutral (무속성) 40%. The chos
   others, "40%" / "65%" for neutral) and updates when the choice changes.
 - Rationale: the attribute should shape the build without making the game all about attributes; neutral cards (damage, rate, crit,
   speed, experience ...) stay the most common single group.
+
+## Revision 2026-10-16 (c): odds, perks, boss specials, summons, absorb
+- **Odds**: chosen attribute 25%, each other attribute 3%, neutral the rest (57%); neutral chosen = neutral 79%, attributes 3% each. The
+  attribute window stays until the ships exist; then each ship's attribute becomes the choice (user agreed: attribute = ship trait).
+- **Perks (특성)** replace the level-10 special cards. Levels 10 / 20 / 30, two FIXED options each, the same for every run, neutral, not
+  obtainable from cards: Lv10 섬광 대쉬 (invulnerable while dashing) vs 패링 (right click: reflect near shots, 4 s cooldown);
+  Lv20 돌아오는 탄 (returns at 40% damage) vs 분열탄 (first hit sheds two 30% fragments); Lv30 과부하 (8 s: 3 s of +60% fire rate) vs
+  충격 펄스 (every 6 s attack x10 around the ship). Beyond 30 the luck roulette returns every tenth level.
+- **Special cards** now come from bosses: each fallen boss (mid and final) opens a special draw (three, pick one) that plays like the
+  ordinary draw but with a steady light show and a bigger reveal burst. Drum roll before the reveal: 전설 1.5 s, 신화 2.2 s, 신성 3.0 s,
+  스페셜 3.8 s. A draw that is open when a boss falls makes the boss draw wait (`special_pending`).
+- **추적 소환수** is a 소환 source card (`seeker`): a kill opens a seeker that hunts the next enemy (cap 4 + 2 per rank + the
+  line, at most three links of chained kills). Lines: 드론 수 [steps], 소환체 피해, 소환체 발사 속도, 추적 소환수 수 [steps], 추적 지속,
+  추적 속도, 추적 피해, 지휘 (signature).
+- **흡수** lines: 처치 회복, 초당 재생, 흡혈, 처형 기준, 피의 대가 (signature). Execution notches are drawn on enemy health bars and the
+  nearest enemy to the mouse shows "처형 N%". 흡수 turns on with 생체 흡수탄 or 공허 처형탄.
+- Starting cards of future ships must also be ordinary draw cards (user).

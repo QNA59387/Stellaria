@@ -312,7 +312,7 @@ func verify() -> void:
 	for count: int in run.state.owned.values(): after += count
 	check(run.state.cards.is_empty() and int(run.state.owned[wanted]) == before + 1 and after == total + 1 and run.modal_kind == "","the number key picks one card; repeats and ENTER find nothing left")
 	# Special draw (every tenth level, replaces the luck roulette): reveal by click, then pick.
-	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
+	run.state.queue_special_draw(); await frames()
 	check(run.state.special_draw and run.modal_kind == "cards" and run.card_buttons.size() == 3 and fits(run.modal_column),"fixture: special draw (an ordinary face-down draw), on screen")
 	total = after
 	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); await frames()

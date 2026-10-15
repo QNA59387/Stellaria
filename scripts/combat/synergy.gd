@@ -15,6 +15,8 @@ const TAGS := {
 	"shock_count": ["전기"], "shock_range": ["전기"], "shock_dmg": ["전기"], "shock_stun": ["전기"], "shock_hp": ["전기"],
 	"barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"],
 	"hp_pct": ["체력"], "full_guard": ["체력"], "full_atk": ["체력"], "crisis_guard": ["체력"], "hurt_invuln": ["체력"], "giant": ["체력"],
+	"seeker": ["소환"], "summon_dmg": ["소환"], "summon_rate": ["소환"], "seeker_max": ["소환"], "seeker_life": ["소환"], "seeker_speed": ["소환"], "seeker_dmg": ["소환"], "summon_cmd": ["소환"],
+	"kill_heal": ["흡수"], "lifesteal": ["흡수"], "exec_pct": ["흡수"], "blood_price": ["흡수"],
 	"fire_burn": ["화염"], "fire_time": ["화염"], "ignite_area": ["화염"], "fire_chain": ["화염"], "fire_blast": ["화염"], "fire_vuln": ["화염"],
 	"freeze": ["빙결"], "slow": ["빙결"], "frost_brittle": ["빙결"], "frost_shatter": ["빙결"],
 	"chain": ["전기"], "cascade": ["전기"], "rebound": ["전기"], "storm": ["전기"], "judgment": ["전기"],
@@ -28,7 +30,7 @@ const TAGS := {
 
 ## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
 ## modifier cards and card lines are not offered. 방벽, 체력 and neutral are always on.
-const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit"], "흡수": ["leech"]}
+const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"]}
 ## Catalog cards that only modify an attribute (offered once it is on).
 const MODIFIER_CARDS := ["fire_power", "fire_weaken", "fire_spread", "frost_brittle", "frost_shatter", "shock_power", "arc_reach", "summon_power", "summon_link", "life_kill"]
 
@@ -155,6 +157,8 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("vital_power") > 0: factor *= 1.0 + 0.04 * s.stat("vital_power") * maxf(0.0, s.max_hp - 100.0) / 50.0
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
+	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
+	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
 	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp - 100.0) / 50.0
 	return factor
@@ -171,10 +175,10 @@ static func shield_lock_time(s: RefCounted) -> float:
 	return maxf(3.0, 10.0 - s.stat("barrier_wait"))
 
 static func summon_scale(s: RefCounted) -> float:
-	return 1.0 + 0.35 * s.stat("summon_power")
+	return 1.0 + 0.35 * s.stat("summon_power") + 0.01 * s.stat("summon_dmg")
 
 static func drone_interval(s: RefCounted) -> float:
-	return 0.55 * (1.0 - 0.15 * level(s, "소환"))
+	return 0.55 * (1.0 - 0.15 * level(s, "소환")) / (1.0 + 0.01 * s.stat("summon_rate"))
 
 # --- Barrier --------------------------------------------------------------------------------------------
 static func shield_regen_bonus(s: RefCounted) -> float:
@@ -198,6 +202,8 @@ static func regen_bonus(s: RefCounted) -> float:
 
 ## One enemy has just died. `was_burning` and `was_frozen` are read before the kill cleared anything.
 static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
+	spawn_seeker(s, enemy.pos, int(enemy.get("seeker_gen", 0)))
+	if s.stat("kill_heal") > 0: s.heal(s.stat("kill_heal") * (1.0 + level(s, "흡수")))
 	var rank: float = s.stat("life_kill")
 	if rank > 0: s.heal(0.6 * rank * (1.0 + level(s, "흡수")))
 	var burning := float(enemy.get("burn_time", 0.0)) > 0.0
@@ -215,3 +221,122 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 110.0, enemy.id):
 			s.Effects.damage(s, other, s.attack_damage() * 3.0 * s.stat("frost_shatter"))
 		s.Effects.visual(s, "freeze", enemy.pos, 110)
+
+# --- 추적 소환수 (seekers) --------------------------------------------------------------------------------
+static func seeker_cap(s: RefCounted) -> int:
+	return 4 + 2 * int(s.stat("seeker")) + int(s.stat("seeker_max"))
+
+## A kill opens a seeker where the enemy fell; a seeker's own kill may open the next one, up to three links.
+static func spawn_seeker(s: RefCounted, at: Vector2, gen: int) -> void:
+	if s.stat("seeker") <= 0 or gen >= 3 or s.seekers.size() >= seeker_cap(s): return
+	s.seekers.append({"pos": at, "velocity": Vector2.from_angle(s.rng.randf() * TAU) * 240.0, "life": 4.0 + s.stat("seeker_life"), "gen": gen})
+
+static func step_seekers(s: RefCounted, dt: float) -> void:
+	for seeker: Dictionary in s.seekers.duplicate():
+		seeker.life = float(seeker.life) - dt
+		if seeker.life <= 0.0:
+			s.seekers.erase(seeker)
+			continue
+		var target: Dictionary = {}
+		var best := INF
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or int(enemy.kind) == 24: continue
+			var distance: float = seeker.pos.distance_squared_to(enemy.pos)
+			if distance < best:
+				best = distance
+				target = enemy
+		var speed: float = 380.0 * (1.0 + 0.01 * s.stat("seeker_speed"))
+		if target.is_empty():
+			seeker.velocity = seeker.velocity.lerp(Vector2.ZERO, minf(1.0, dt * 2.0))
+			seeker.pos += seeker.velocity * dt
+			continue
+		seeker.velocity = seeker.velocity.lerp(seeker.pos.direction_to(target.pos) * speed, minf(1.0, dt * 7.0))
+		seeker.pos += seeker.velocity * dt
+		if seeker.pos.distance_to(target.pos) < float(target.radius) + 10.0:
+			target.seeker_gen = int(seeker.gen) + 1
+			s.Effects.damage(s, target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")))
+			s.Effects.visual(s, "blast", target.pos, 46)
+			s.seekers.erase(seeker)
+
+# --- Absorb ---------------------------------------------------------------------------------------------
+## Health fraction at or under which a hit executes (0 = none). `rank` is the 공허 처형탄 stage.
+static func execute_threshold(s: RefCounted, rank: float) -> float:
+	var base := minf(0.3, 0.10 + 0.05 * rank) if rank > 0 else 0.0
+	return minf(0.4, base + 0.01 * s.stat("exec_pct"))
+
+# --- Perks (specialties chosen at level 10, 20, 30; the same for every ship) -------------------------------
+const PERK_PAIRS := {
+	10: [
+		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬하는 동안 무적이 됩니다."},
+		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 가까운 적 탄을 적에게 되받아치고 잠깐 무적이 됩니다. (재사용 4초)"},
+	],
+	20: [
+		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 일정 거리 뒤 되돌아와 다시 적을 꿰뚫습니다. (돌아올 때 피해 40%)"},
+		{"id": "perk_split", "name": "분열탄", "description": "탄이 처음 맞힌 적에서 파편 둘로 갈라집니다. (파편 피해 30%)"},
+	],
+	30: [
+		{"id": "perk_overload", "name": "과부하", "description": "8초마다 3초 동안 공격 속도가 60% 빨라집니다."},
+		{"id": "perk_pulse", "name": "충격 펄스", "description": "6초마다 주변 적에게 공격력 10배의 충격파를 보냅니다."},
+	],
+}
+
+static func perk_pair(level: int, owned: Dictionary) -> Array[Dictionary]:
+	var pair: Array[Dictionary] = []
+	if not PERK_PAIRS.has(level): return pair
+	for perk: Dictionary in PERK_PAIRS[level]:
+		if int(owned.get(perk.id, 0)) > 0: return []
+		pair.append({"id": perk.id, "name": perk.name, "tier": 7, "effect": perk.id, "value": 1.0, "description": perk.description, "cap": 1, "perk": true})
+	return pair
+
+## Per-tick perk timers: 과부하 windows and 충격 펄스.
+static func step_perks(s: RefCounted, dt: float) -> void:
+	s.overload_time = maxf(0.0, s.overload_time - dt)
+	if s.stat("perk_overload") > 0:
+		s.overload_cd -= dt
+		if s.overload_cd <= 0.0:
+			s.overload_cd = 8.0
+			s.overload_time = 3.0
+			s.feedback.emit("revive", s.player)
+	if s.stat("perk_pulse") > 0 and not s.dying:
+		s.pulse_cd -= dt
+		if s.pulse_cd <= 0.0:
+			s.pulse_cd = 6.0
+			for enemy: Dictionary in s.enemies:
+				if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 260.0 + enemy.radius:
+					s.Effects.damage(s, enemy, s.attack_damage() * 10.0)
+			s.Effects.visual(s, "nova", s.player, 260)
+
+## 돌아오는 탄: after 0.65 s the bullet turns round and pierces everything on the way back for 40% damage.
+## Returns true when the bullet reached the ship and was removed.
+static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
+	if not bool(bullet.get("returning", false)) and float(bullet.age) >= 0.65:
+		bullet.returning = true
+		bullet.hit = {}
+		bullet.damage = float(bullet.damage) * 0.4
+		bullet.pierce = 99
+		bullet.target_id = 0
+	if not bool(bullet.get("returning", false)): return false
+	var speed: float = maxf(bullet.velocity.length(), 300.0) * 1.15
+	bullet.velocity = bullet.velocity.lerp(bullet.pos.direction_to(s.player) * speed, minf(1.0, dt * 7.0))
+	if bullet.pos.distance_to(s.player) < 24.0:
+		s.bullets.erase(bullet)
+		return true
+	return false
+
+## 패링: reflects every enemy shot near the ship back at the nearest enemy and gives a moment of invulnerability.
+static func parry(s: RefCounted) -> bool:
+	if s.stat("perk_parry") <= 0 or s.parry_cd > 0.0 or s.over or s.dying or s.paused: return false
+	s.parry_cd = 4.0
+	s.parry_time = 0.35
+	s.invincible = maxf(s.invincible, 0.35)
+	var reflected := 0
+	for shot: Dictionary in s.hostile.duplicate():
+		if s.player.distance_to(shot.pos) > 140.0: continue
+		s.hostile.erase(shot)
+		var target: Array[Dictionary] = s.Effects.nearby(s, shot.pos, INF)
+		var direction: Vector2 = shot.pos.direction_to(target[0].pos) if not target.is_empty() else shot.velocity.normalized() * -1.0
+		s.fire_bullet(shot.pos, direction, s.attack_damage() * 2.5)
+		reflected += 1
+	s.event.emit("parry")
+	s.feedback.emit("phase", s.player)
+	return true

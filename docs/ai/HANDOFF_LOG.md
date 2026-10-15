@@ -935,3 +935,9 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Treasure meteor (kind 24) spawns again every 35-50 s with a golden trail (`enemy.trail`, drawn in world.gd) and showers about 1.2 level-ups of experience (no chest). Bosses now shower 2.5 (mid) and 5 (final) level-ups.
 - 방벽 lines: 보호막 최대치, 재충전 속도, 재생성 대기 단축, 방벽 공명, 방벽 무적, 반격 파동. 체력 lines: 최대 체력, 풀피 방어, 풀피 공격, 위기 방어, 피격 무적, 거목. Lines may name an `effect`/`stat` different from their id (보호막 최대치 adds to the existing shield stat).
 - Tests: card_lines_test 68/0; phase2 and ui_input_gate adapted; full suite green. Not eye-checked: window, trail, special draw face-down look.
+
+## 2026-10-16 Claude Sonnet 5.5 - perks, boss special draws, seekers, absorb lines, new odds
+- Odds 25 / 3 / 57 (neutral chosen 79). Perks at levels 10/20/30 (two fixed choices; perk modal `_show_perks`, `state.perk_draw`, `apply_perk`); the level-10 special draw is gone, bosses open special draws through `queue_special_draw` (waits behind an open draw); special draw gets a light show (`CardView` fancy) and longer drum rolls (1.5 / 2.2 / 3.0 / 3.8 s).
+- New: 추적 소환수 card, summon lines (8) and absorb lines (5), `Synergy.step_seekers/spawn_seeker`, execution threshold with health-bar notch, perk effects (dash invulnerability, right-click parry, boomerang bullets, split fragments, overload, pulse). Seekers and the parry ring are drawn in world.gd.
+- Tests: new perk_test 40/0; card_lines 68/0; foundation/phase2/boss/ui/card_logic tests adapted (levels 10/20/30 are perk levels now; the roulette tests use levels 40/50/60); full suite green. Not eye-checked: perk window, special draw show, seekers, parry ring, execution notches.
+- Not built: ships (spec pasted by the user is kept for later), 소환/흡수 are not yet in the odds table of the P key.
