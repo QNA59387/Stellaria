@@ -1,0 +1,85 @@
+extends RefCounted
+## The six ships (user request 2026-10-16). One table drives the selection screen, the run start and the hexagon chart.
+##  - `mods` are stat changes applied once at the start of a run (before the start cards): hp and shield move the maximum and
+##    the current value, everything else adds to the stat of the same name (`special_dash` = dash cells, negative removes one).
+##  - `cards` are ordinary catalog card ids granted at the start. They count as owned (so their stacking cap applies and they can
+##    still be drawn up to it) and add their stats, but they do not count as draws or as high-rarity cards.
+##  - `attr` is the ship's attribute: the starting choice of the attribute window (it can still be changed there).
+##  - The hexagon scores (0-10) are computed from the real starting state, see `metrics`; the targets in the design brief
+##    (docs/ai/SHIPS.md) were goals, not values.
+
+const DEFAULT := "orion"
+const AXES := ["화력", "연사", "다수 대응", "기동력", "내구력", "보호막"]
+
+const SHIPS := [
+	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "무속성",
+		"desc": "공격과 방어가 고른 입문용 기체.", "pros": "약점이 없어 어떤 카드와도 어울림", "cons": "특출난 강점도 없음",
+		"mods": {}, "cards": ["power_0", "shield_0"],
+		"style": {}},
+	{"id": "flare", "name": "플레어", "role": "화염형", "attr": "화염",
+		"desc": "탄이 적을 불태우는 화력형. 화염 속성으로 시작합니다.", "pros": "지속 피해와 높은 화력, 화염 카드가 처음부터 열림", "cons": "내구력과 보호막이 낮음",
+		"mods": {"damage": 0.25, "rate": 0.15, "hp": -15.0, "shield": -5.0, "speed": -0.05}, "cards": ["incendiary", "thermal"],
+		"style": {"hull": Color("fff1e6"), "neon": Color("ff7048"), "flame": Color("ff9a48"), "wing": 1.1}},
+	{"id": "splitter", "name": "스플리터", "role": "다중 사격형", "attr": "무속성",
+		"desc": "처음부터 두 발씩 쏘는 연사형. 한 발의 피해는 낮습니다.", "pros": "빠른 연사와 동시 사격으로 초반 정리가 쉬움", "cons": "한 발 한 발이 약하고 내구력이 낮음",
+		"mods": {"damage": -0.2, "rate": 0.3, "hp": -30.0, "shield": -5.0}, "cards": ["double", "rapid_0"],
+		"style": {"hull": Color("eafff1"), "neon": Color("7dff9c"), "flame": Color("7dffb0"), "wide": 1.15, "nose": 0.9}},
+	{"id": "titan", "name": "타이탄", "role": "방어형", "attr": "방벽",
+		"desc": "단단한 선체와 큰 보호막을 가진 느린 기체.", "pros": "체력과 보호막이 가장 높아 오래 버팀", "cons": "화력, 연사, 이동이 모두 낮음",
+		"mods": {"damage": -0.15, "rate": -0.35, "hp": 60.0, "speed": -0.3, "special_dash": -1.0}, "cards": ["shield_1", "shield_charge_1"],
+		"style": {"hull": Color("d8e4f5"), "neon": Color("5aa8ff"), "flame": Color("78b8ff"), "wide": 1.45, "wing": 0.7, "nose": 0.85}},
+	{"id": "swift", "name": "스위프트", "role": "기동형", "attr": "무속성",
+		"desc": "빠르게 움직이며 쏘는 가벼운 기체. 대쉬를 한 번 더 쓸 수 있습니다.", "pros": "이동과 연사가 빠르고 대쉬가 4칸", "cons": "체력이 낮고 한 발이 약함",
+		"mods": {"rate": 0.3, "speed": 0.35, "hp": -30.0, "special_dash": 1.0}, "cards": ["engine_1", "rapid_0"],
+		"style": {"hull": Color("fffbe0"), "neon": Color("ffe45c"), "flame": Color("ffd24a"), "wing": 1.3, "nose": 1.15, "wide": 0.85}},
+	{"id": "piercer", "name": "피어서", "role": "관통형", "attr": "무속성",
+		"desc": "느리지만 한 발이 강하고 적을 꿰뚫는 기체.", "pros": "단일 대상 화력이 가장 높고 관통함", "cons": "연사가 느려 정리가 더딤",
+		"mods": {"damage": 0.45, "rate": -0.5}, "cards": ["pierce", "power_1"],
+		"style": {"hull": Color("efe6ff"), "neon": Color("b58cff"), "flame": Color("c8a4ff"), "wing": 0.8, "nose": 1.5, "wide": 0.9}},
+]
+
+static func ids() -> Array[String]:
+	var result: Array[String] = []
+	for ship: Dictionary in SHIPS: result.append(String(ship.id))
+	return result
+
+static func safe_id(id: Variant) -> String:
+	return String(id) if String(id) in ids() else DEFAULT
+
+static func by_id(id: Variant) -> Dictionary:
+	var wanted := safe_id(id)
+	for ship: Dictionary in SHIPS:
+		if ship.id == wanted: return ship
+	return SHIPS[0]
+
+static func style_of(id: Variant) -> Dictionary:
+	return by_id(id).style
+
+## A preview state with the ship applied, for the chart and the selection screen.
+static func preview(id: String, catalog: Dictionary) -> RefCounted:
+	var state: RefCounted = load("res://scripts/core/run_state.gd").new()
+	state.setup(catalog, 1)
+	state.apply_ship(id)
+	return state
+
+## The six raw numbers behind the chart, their scores and the text shown in each tooltip, in AXES order.
+static func metrics(s: RefCounted) -> Array[Dictionary]:
+	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
+	var bullets: float = 1.0 + s.stat("shots")
+	var pierce: float = 1.0 + s.stat("pierce")
+	var burn: float = 1.5 if s.stat("incendiary") > 0 else 1.0
+	var cover: float = bullets * pierce * burn
+	var cells: float = s.max_stamina() / 20.0
+	var move: float = minf(2.2, 1.0 + s.stat("speed")) * (1.0 + 0.15 * (cells - 3.0))
+	var tough: float = s.max_hp / 100.0 * (1.0 + 0.1 * s.stat("regen"))
+	var shield: float = s.stat("shield") / 25.0 * sqrt((0.5 + s.stat("shield_regen")) / 0.5)
+	var rows: Array[Dictionary] = []
+	rows.append({"score": 6.0 * damage / 7.0, "text": "한 발 피해 %.1f (기준 7 = 6점)" % damage})
+	rows.append({"score": 6.0 * rate / 2.0, "text": "초당 %.1f회 사격 (기준 2.0 = 6점, 한 번에 나가는 탄 수와 별개)" % rate})
+	rows.append({"score": 6.0 + 2.0 * log(cover) / log(2.0), "text": "탄 %d발 × 관통 %d%s = 동시 대응 %.1f (1.0 = 6점, 두 배마다 +2점)" % [int(bullets), int(pierce) , " × 화상 1.5" if burn > 1.0 else "", cover]})
+	rows.append({"score": 6.0 * move, "text": "이동 ×%.2f, 대쉬 %d칸 → 기동 %.2f (1.0 = 6점)" % [minf(2.2, 1.0 + s.stat("speed")), int(cells), move]})
+	rows.append({"score": 6.0 * tough, "text": "최대 체력 %d, 재생 %.1f/초 → 내구 %.2f (100 = 6점)" % [int(s.max_hp), s.stat("regen"), tough]})
+	rows.append({"score": 6.0 * shield, "text": "보호막 %d, 재충전 %.2f/초 → %.2f (25 = 6점)" % [int(s.stat("shield")), 0.5 + s.stat("shield_regen"), shield]})
+	for row: Dictionary in rows: row["score"] = clampf(float(row.score), 0.0, 10.0)
+	return rows

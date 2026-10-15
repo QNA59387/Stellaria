@@ -217,6 +217,7 @@ func verify() -> void:
 	menu = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); current_scene = menu; await frames()
 	menu.start_game(); await frames()
+	menu.ship_select.launch_button.pressed.emit(); await frames()
 	check(current_scene.name == "Run" and current_scene.tutorial == null and not app.tutorial_mode,"the start entry clears the tutorial flag")
 	current_scene.queue_free(); current_scene = null; await frames()
 

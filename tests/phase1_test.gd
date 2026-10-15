@@ -156,8 +156,10 @@ func run_checks() -> void:
 	await process_frame
 	current_scene.open_button.pressed.emit()
 	await process_frame
+	current_scene.ship_select.launch_button.pressed.emit()
 	await process_frame
-	check(current_scene.name == "Run", "menu button enters Run")
+	await process_frame
+	check(current_scene.name == "Run", "menu button and Launch enter Run")
 	current_scene.state.score = 9999
 	root.get_node("App").allow_skip_record = true # test/trial option, off in the event build
 	current_scene.state.finish()

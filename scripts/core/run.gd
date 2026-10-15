@@ -100,6 +100,7 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
+	if tutorial == null: state.apply_ship(App.selected_ship)
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)

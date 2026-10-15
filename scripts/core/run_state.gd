@@ -16,6 +16,7 @@ const CardRules = preload("res://scripts/core/card_rules.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
+const Ships = preload("res://scripts/core/ships.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -48,6 +49,8 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
+var ship_applied := false
 var perk_draw := false # the level 10/20/30 choice between two perks is open
 var perks := {} # id -> true for the perks picked
 var special_pending := 0 # boss special draws waiting for the current draw to finish
@@ -847,6 +850,13 @@ func _apply_card(index: int) -> bool:
 	owned[card.id] = int(owned.get(card.id, 0)) + 1
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
+	_apply_card_effects(card)
+	_close_draw()
+	_check_level()
+	return true
+
+## What a card does beyond adding its value to its stat (health, shield, the big cards). Shared by draws and start cards.
+func _apply_card_effects(card: Dictionary) -> void:
 	if bool(card.get("line", false)):
 		# An attribute line: the value is the stat it adds, plus what the stat has to move right away.
 		match String(card.effect):
@@ -854,9 +864,7 @@ func _apply_card(index: int) -> bool:
 			"hp_pct":
 				max_hp += float(card.value)
 				hp = minf(max_hp, hp + float(card.value))
-		_close_draw()
-		_check_level()
-		return true
+		return
 	if card.effect == "hp":
 		max_hp += float(card.value)
 		hp = minf(max_hp, hp + float(card.value))
@@ -891,8 +899,33 @@ func _apply_card(index: int) -> bool:
 		"judgment":
 			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 3000)
 			Effects.visual(self, "judgment", player, 500)
-	_close_draw()
-	_check_level()
+
+## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.
+## A second call, or an unknown id, falls back safely and changes nothing more.
+func apply_ship(id: Variant) -> bool:
+	if ship_applied: return false
+	ship_applied = true
+	var ship := Ships.by_id(id)
+	ship_id = String(ship.id)
+	for key: String in ship.mods:
+		var value := float(ship.mods[key])
+		match key:
+			"hp":
+				max_hp += value
+				hp = max_hp
+			"shield":
+				stats["shield"] = stat("shield") + value
+				shield = stat("shield")
+			_: stats[key] = stat(key) + value
+	for card_id: String in ship.cards:
+		for card: Dictionary in pool:
+			if card.id != card_id: continue
+			owned[card.id] = int(owned.get(card.id, 0)) + 1
+			stats[card.effect] = stat(card.effect) + float(card.value)
+			_apply_card_effects(card)
+			break
+	attribute = String(ship.attr)
+	stamina = max_stamina()
 	return true
 
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:

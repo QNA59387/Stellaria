@@ -82,7 +82,7 @@ static func record_meta(s: RefCounted, run_badges: Dictionary, badge_orders: Dic
 		var tier := int(card_tiers.get(id, -1))
 		if counts.has(tier): counts[tier] += 1
 	var meta := {
-		"level": int(s.level), "started_at": s.started_at, "ended_at": s.ended_at,
+		"ship": String(s.ship_id) if String(s.ship_id) != "" else "orion", "level": int(s.level), "started_at": s.started_at, "ended_at": s.ended_at,
 		"damage": int(s.total_damage), "kills": int(s.kills), "healed": int(s.healed),
 		"legendary": counts[4], "mythic": counts[5], "divine": counts[6],
 	}

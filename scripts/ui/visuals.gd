@@ -197,39 +197,46 @@ static func _buff_glyph(canvas: CanvasItem, c: Vector2, kind: String, ink: Color
 			canvas.draw_circle(c, 4.0, ink)
 ## The player's ship, nose along `angle` (radians, 0 = right). Redesigned 2026-10-15 in the neon-cut look of the
 ## meteors: a slim faceted dart, swept wings with lit and shaded panels, twin engines, a gem cockpit.
-static func ship(canvas: CanvasItem, at: Vector2, angle: float, time: float, hit_flash: bool, moving: bool) -> void:
+## `style` (optional) recolours and reshapes it per ship: hull, neon, flame (colours); wing, nose, wide (size factors).
+static func ship(canvas: CanvasItem, at: Vector2, angle: float, time: float, hit_flash: bool, moving: bool, style: Dictionary = {}) -> void:
+	var wing_k: float = float(style.get("wing", 1.0))
+	var nose_k: float = float(style.get("nose", 1.0))
+	var wide_k: float = float(style.get("wide", 1.0))
+	var hull_c: Color = style.get("hull", Color("f2f8ff"))
+	var neon_c: Color = style.get("neon", Color("46e4ff"))
+	var flame_c: Color = style.get("flame", Color(0.35, 0.85, 1.0))
 	var f := Vector2.from_angle(angle)
 	var s := f.orthogonal()
 	var flare := 1.0 + (0.6 if moving else 0.0)
 	var white := hit_flash
-	var lit := Color.WHITE if white else Color("f2f8ff")
-	var mid := Color.WHITE if white else Color("b8cdf0")
-	var shade := Color.WHITE if white else Color("5d78b4")
-	var deep := Color.WHITE if white else Color("273a6e")
-	var neon := Color.WHITE if white else Color("46e4ff")
-	glow(canvas, at - f * 14.0, 22.0, Color(0.3, 0.75, 1.0, 0.45))
+	var lit := Color.WHITE if white else hull_c
+	var mid := Color.WHITE if white else hull_c.darkened(0.2).lerp(neon_c, 0.12)
+	var shade := Color.WHITE if white else hull_c.darkened(0.5).lerp(neon_c, 0.2)
+	var deep := Color.WHITE if white else hull_c.darkened(0.72).lerp(neon_c, 0.15)
+	var neon := Color.WHITE if white else neon_c
+	glow(canvas, at - f * 14.0, 22.0, Color(flame_c, 0.45))
 	# Twin engine flames, flickering.
 	for k in [-1.0, 1.0]:
-		var root: Vector2 = at - f * 12.0 + s * 4.5 * k
+		var root: Vector2 = at - f * 12.0 + s * 4.5 * k * wide_k
 		var len := (13.0 + 4.0 * sin(time * 34.0 + k)) * flare
-		canvas.draw_colored_polygon(PackedVector2Array([root + s * 2.8, root - f * len, root - s * 2.8]), Color(0.35, 0.85, 1.0, 0.9))
+		canvas.draw_colored_polygon(PackedVector2Array([root + s * 2.8, root - f * len, root - s * 2.8]), Color(flame_c, 0.9))
 		canvas.draw_colored_polygon(PackedVector2Array([root + s * 1.3, root - f * len * 0.55, root - s * 1.3]), Color(0.95, 1.0, 1.0, 0.95))
 	# Wings: a lit upper panel and a shaded lower one on each side.
 	for k in [-1.0, 1.0]:
-		var root_front: Vector2 = at + f * 3.0 + s * 4.0 * k
-		var tip: Vector2 = at - f * 15.0 + s * 19.0 * k
-		var root_back: Vector2 = at - f * 12.0 + s * 6.0 * k
-		var fold: Vector2 = at - f * 4.0 + s * 12.0 * k
+		var root_front: Vector2 = at + f * 3.0 + s * 4.0 * k * wide_k
+		var tip: Vector2 = at - f * 15.0 + s * 19.0 * k * wing_k * wide_k
+		var root_back: Vector2 = at - f * 12.0 + s * 6.0 * k * wide_k
+		var fold: Vector2 = at - f * 4.0 + s * 12.0 * k * (0.5 + 0.5 * wing_k) * wide_k
 		canvas.draw_colored_polygon(PackedVector2Array([root_front, fold, root_back]), mid if k > 0 else shade)
 		canvas.draw_colored_polygon(PackedVector2Array([fold, tip, root_back]), shade if k > 0 else deep)
 		canvas.draw_polyline(PackedVector2Array([root_front, fold, tip, root_back]), Color(neon, 0.9), 1.3, true)
 		canvas.draw_circle(tip, 1.7, Color(1.0, 0.45, 0.55) if k < 0 else Color(0.5, 1.0, 0.7))
 	# Fuselage: two halves meeting in a bright spine.
-	var nose: Vector2 = at + f * 22.0
-	var shoulder_l: Vector2 = at + f * 1.0 + s * 6.5
-	var shoulder_r: Vector2 = at + f * 1.0 - s * 6.5
-	var tail_l: Vector2 = at - f * 13.0 + s * 4.0
-	var tail_r: Vector2 = at - f * 13.0 - s * 4.0
+	var nose: Vector2 = at + f * 22.0 * nose_k
+	var shoulder_l: Vector2 = at + f * 1.0 + s * 6.5 * wide_k
+	var shoulder_r: Vector2 = at + f * 1.0 - s * 6.5 * wide_k
+	var tail_l: Vector2 = at - f * 13.0 + s * 4.0 * wide_k
+	var tail_r: Vector2 = at - f * 13.0 - s * 4.0 * wide_k
 	var spine_back: Vector2 = at - f * 11.0
 	canvas.draw_colored_polygon(PackedVector2Array([nose, shoulder_l, tail_l, spine_back]), lit)
 	canvas.draw_colored_polygon(PackedVector2Array([nose, shoulder_r, tail_r, spine_back]), shade)

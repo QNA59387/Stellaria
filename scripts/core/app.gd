@@ -15,6 +15,8 @@ var tutorial_mode := false
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
+# The ship picked last (settings.json "ship"); an unknown or missing value means the default ship.
+var selected_ship := "orion"
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 
@@ -36,6 +38,7 @@ func _read_settings() -> Dictionary:
 	return json.data if json.data is Dictionary else {}
 
 func load_settings() -> void:
+	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	discovered.clear()
 	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
@@ -44,6 +47,23 @@ func load_settings() -> void:
 		# Source panels.load: whole numbers inside the meteor table only.
 		if (value is int or value is float) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < source_catalog.get("meteors", []).size():
 			discovered[int(value)] = true
+
+## Remembers the chosen ship in memory and in settings.json (other keys of the file are kept).
+func remember_ship(id: String) -> bool:
+	selected_ship = load("res://scripts/core/ships.gd").safe_id(id)
+	if settings_path == "": return true
+	var data := _read_settings()
+	data["ship"] = selected_ship
+	var temp := settings_path.get_basename() + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	var folder := DirAccess.open(settings_path.get_base_dir())
+	if folder == null or folder.rename(temp, settings_path) != OK:
+		DirAccess.remove_absolute(temp)
+		return false
+	return true
 
 ## Merges newly discovered kinds and stores them; other keys of the file are kept.
 func remember_discovered(found: Dictionary) -> bool:

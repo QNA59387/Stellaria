@@ -6,6 +6,7 @@ signal closed
 
 const Store = preload("res://scripts/meta/score_store.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
+const Ships = preload("res://scripts/core/ships.gd")
 const Report = preload("res://scripts/meta/report.gd")
 const ADMIN_PIN := "1128" # Same value as the source (main.py submit_admin_pin).
 
@@ -247,7 +248,7 @@ func detail_lines() -> Array[String]:
 
 func _render_detail() -> void:
 	_label(String(detail_row.get("name", "참가자")), 30)
-	_label("%s점  ·  %.1f초  ·  LEVEL %d" % [Badges.with_commas(int(detail_row.get("score", 0))), float(detail_row.get("time", 0)), int(detail_row.get("level", 0))], 17)
+	_label("%s점  ·  %.1f초  ·  LEVEL %d  ·  기체 %s" % [Badges.with_commas(int(detail_row.get("score", 0))), float(detail_row.get("time", 0)), int(detail_row.get("level", 0)), String(Ships.by_id(detail_row.get("ship", "orion")).name)], 17)
 	var scroll := ScrollContainer.new()
 	scroll.name = "DetailScroll"
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -139,7 +139,7 @@ func verify() -> void:
 	check(run.card_buttons.all(func(b: Button) -> bool: return not b.text.contains("???")) and run.overlay.find_children("*", "Control", true, false).any(func(n: Node) -> bool: return n.get_script() == run.CardView),"the basic draw is drawn by CardView")
 	var flip: float = run.CardView.FLIP_TIME
 	run._select_card(0)
-	check(run.state.cards.size() == 3 and run.state.owned.is_empty() and run.manual_reveals[0] == 0.0,"a click on a face-down card only turns it over")
+	check(run.state.cards.size() == 3 and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() and run.manual_reveals[0] == 0.0,"a click on a face-down card only turns it over")
 	run._select_card(0)
 	run._unhandled_input(key(KEY_1))
 	check(run.state.cards.size() == 3,"no pick while a card is still turning")

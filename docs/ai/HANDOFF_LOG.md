@@ -951,3 +951,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude Sonnet 5.5 - Lv30 pair: 레이저 / 최후의 반격; 벽 반사탄 +3 pierce
 - `perk_lastword` in `hurt()` (once per run, `last_word_used`); the 거울 분신 pair entry is removed but its code remains dormant. perk_test 49/0, full suite green.
+
+## 2026-10-16 Claude Sonnet 5.5 - ships: data table, start cards, hexagon, selection screen, saving
+- New `ships.gd`, `ship_select.gd`; `RunState.apply_ship` (+ `_apply_card_effects` split out of `_apply_card`); `Visuals.ship` takes a style (colours, wing/nose/wide); the world draws the chosen ship; `App.selected_ship` / `remember_ship` (settings.json); records carry `ship`; ranking detail shows it. Details and the computed hexagons: docs/ai/SHIPS.md.
+- Tests: ship_test 95/0; menu/ui/phase1/tutorial/card/operational tests adapted (start now opens the selection; start cards count as owned). Full suite green. Visual check pending in this entry's next step.

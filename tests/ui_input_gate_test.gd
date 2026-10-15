@@ -201,12 +201,19 @@ func verify() -> void:
 	# Starting the game: one ENTER, one new scene.
 	current_scene = menu
 	key(KEY_ENTER,true); await frames(); key(KEY_ENTER,false); await frames()
-	check(started_scene() == "Run" and not is_instance_valid(menu),"ENTER on the play entry starts the game")
+	check(started_scene() == "MainMenu" and menu.ship_select != null and not menu.entries.visible,"ENTER on the play entry opens the ship selection")
+	click(menu.ship_select.back_button); await frames()
+	check(menu.ship_select == null and menu.entries.visible and menu.open_button.has_focus(),"Back returns to the menu")
+	key(KEY_ENTER,true); await frames(); key(KEY_ENTER,false); await frames()
+	click(menu.ship_select.launch_button); await frames()
+	check(started_scene() == "Run" and not is_instance_valid(menu),"Launch starts the game")
 	drop_scene(); await frames()
 	menu = new_menu(); await frames()
 	current_scene = menu
 	click(menu.open_button); await frames()
-	check(started_scene() == "Run","the play entry answers a mouse click")
+	check(started_scene() == "MainMenu" and menu.ship_select != null,"the play entry answers a mouse click by opening the ship selection")
+	click(menu.ship_select.launch_button); await frames()
+	check(started_scene() == "Run","Launch answers a mouse click")
 	drop_scene(); await frames()
 	# Without a focused entry ENTER starts the game from _unhandled_input, which must not use
 	# the scene after it has left the tree (a script error stops a debug session there).
@@ -214,7 +221,9 @@ func verify() -> void:
 	current_scene = menu
 	root.gui_release_focus()
 	key(KEY_KP_ENTER,true); await frames(); key(KEY_KP_ENTER,false); await frames()
-	check(started_scene() == "Run","ENTER starts the game when no entry has focus")
+	check(started_scene() == "MainMenu" and menu.ship_select != null,"ENTER opens the ship selection when no entry has focus")
+	click(menu.ship_select.launch_button); await frames()
+	check(started_scene() == "Run","and Launch starts the game")
 	drop_scene(); await frames()
 	DirAccess.remove_absolute(app.score_store_path)
 
@@ -290,14 +299,14 @@ func verify() -> void:
 	# that path is covered in operational_ui_test.gd.
 	for code: Key in [KEY_Q,KEY_ENTER,KEY_SPACE,KEY_TAB,KEY_1,KEY_2,KEY_3,KEY_R]: press(code)
 	click(run.card_buttons[1]); click(hud_pause); click_at(Vector2(640,700))
-	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and run.state.owned.is_empty() and not run.state.paused and not run.state.destination.is_finite(),"nothing acts while the cards are being revealed")
+	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() and not run.state.paused and not run.state.destination.is_finite(),"nothing acts while the cards are being revealed")
 	check(focus_within(run.modal_column),"focus stays on the cards")
 	run.card_age = 10.0; run._update_hud()
 	for code: Key in [KEY_Q,KEY_TAB,KEY_R]: press(code)
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.paused,"give-up, tab and ranking keys do nothing on ready cards")
 	var wanted := String(run.state.cards[1].id)
 	click(run.card_buttons[1]); await frames()
-	check(run.state.cards.is_empty() and run.state.owned == {wanted:1} and run.modal_kind == "" and not run.overlay.visible,"a card answers a mouse click: one card, the clicked one")
+	check(run.state.cards.is_empty() and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() + 1 and run.state.owned.get(wanted,0) >= 1 and run.modal_kind == "" and not run.overlay.visible,"a card answers a mouse click: one card, the clicked one")
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause","the panel opens again after the draw")
 	press(KEY_ESCAPE)

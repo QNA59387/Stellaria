@@ -5,9 +5,11 @@ const Ranking = preload("res://scripts/ui/ranking.gd")
 const State = preload("res://scripts/core/run_state.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
+const ShipSelect = preload("res://scripts/ui/ship_select.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
+var ship_select: Control
 var codex: PanelContainer
 var codex_column: VBoxContainer
 var panel := PanelView.new()
@@ -76,7 +78,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if ranking != null or event.is_echo(): return
+	if ranking != null or ship_select != null or event.is_echo(): return
 	if codex != null:
 		# Source pause panel opened from the menu: ESC or ENTER returns.
 		if event.is_action_pressed("pause_codex") or event.is_action_pressed("confirm_action"):
@@ -156,7 +158,27 @@ func close_ranking() -> void:
 	entries.show()
 	open_button.grab_focus()
 
+## The start entry opens the ship selection (menu -> ship -> launch).
 func start_game() -> void:
+	if ship_select != null or ranking != null or codex != null: return
+	entries.hide()
+	ship_select = ShipSelect.new()
+	ship_select.name = "ShipSelect"
+	add_child(ship_select)
+	ship_select.setup(App.source_catalog, App.selected_ship)
+	ship_select.launched.connect(launch_run)
+	ship_select.closed.connect(close_ship_select)
+
+func close_ship_select() -> void:
+	if ship_select == null: return
+	ship_select.queue_free()
+	ship_select = null
+	entries.show()
+	open_button.grab_focus()
+
+## Remembers the ship and starts a real run with it.
+func launch_run(ship_id: String) -> void:
+	App.remember_ship(ship_id)
 	App.tutorial_mode = false
 	get_tree().change_scene_to_file("res://scenes/run.tscn")
 
