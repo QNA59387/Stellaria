@@ -24,7 +24,7 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
 ## 전기 (chain; base: 2 enemies, no stun) — signature 체력 비례
 | line | values |
 |---|---|
-| 연쇄 적 수 + | 1 / 1 / 2 / 2 / 3 / 3 / 4 |
+| 연쇄 적 수 + (등급 없음, 단계만) | +1 / +2 / +3 / +4 |
 | 연쇄 거리 +% | 10 / 15 / 20 / 30 / 40 / 55 / 75 |
 | 연쇄 피해 +% | 15 / 20 / 30 / 40 / 55 / 75 / 100 |
 | 감전 스턴 (연쇄에 맞은 적, 초; 첫 픽이 해금) | 0.2 / 0.3 / 0.4 / 0.5 / 0.7 / 0.9 / 1.2 |
@@ -38,7 +38,7 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
 | 냉기 범위 +% | 10 / 15 / 20 / 30 / 40 / 55 / 75 |
 | 냉기 지속 +초 | 0.5 / 0.8 / 1.1 / 1.5 / 2 / 2.6 / 3.5 |
 | 생성 간격 -% | 8 / 12 / 16 / 22 / 28 / 36 / 48 |
-| 냉기 지대 수 + | 1 / 1 / 1 / 1 / 2 / 2 / 3 |
+| 냉기 지대 수 + (등급 없음, 단계만) | +1 / +2 / +3 |
 | 지대 안 적 탄 감속 +% | 10 / 15 / 20 / 28 / 36 / 46 / 60 |
 | **한파**: 지대 안 적이 주는 피해 -% | 5 / 8 / 12 / 16 / 20 / 26 / 35 |
 
@@ -55,7 +55,7 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
 ## 소환 — signature 지휘
 | line | values |
 |---|---|
-| 드론 수 + | 1 / 1 / 1 / 2 / 2 / 3 / 3 |
+| 드론 수 + (등급 없음, 단계만) | +1 / +2 / +3 |
 | 소환체 피해 +% | 15 / 22 / 32 / 45 / 60 / 80 / 110 |
 | 소환체 발사 속도 +% | 8 / 12 / 17 / 23 / 30 / 40 / 55 |
 | 위성 회전 속도·크기 +% | 10 / 15 / 22 / 30 / 40 / 55 / 75 |
@@ -68,7 +68,7 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
 | 처치 시 회복 | 0.3 / 0.5 / 0.8 / 1.2 / 1.8 / 2.5 / 4 |
 | 초당 재생 | 0.2 / 0.3 / 0.5 / 0.8 / 1.2 / 1.8 / 3 |
 | 흡혈 (준 피해의 %) | 0.5 / 0.8 / 1.2 / 1.8 / 2.5 / 3.5 / 5 |
-| 처형 기준 +%p | 2 / 3 / 4 / 5 / 6 / 8 / 10 |
+| 처형 기준 +%p (적 체력 바에 처형선 표시) | 3 / 5 / 8 / 11 / 15 / 20 / 26 |
 | **피의 대가**: 체력이 낮을수록 공격력 (체력 0%에서 최대 +%) | 8 / 12 / 18 / 25 / 35 / 50 / 70 |
 
 ## 체력 — signature 거목
@@ -86,3 +86,20 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
 2. Status support: electric stun and chain count/range/speed, fire vulnerability, frost slow-in-zone with damage reduction.
 3. Lines per family, one family at a time, each with tests.
 4. Retire the old cards the lines replace; keep specials; tune values.
+
+## Revision 2026-10-16 (user)
+- **Count lines have no rarity** (chain targets, drones, cold zones): the offer is simply +1 / +2 / +3 / +4 (smaller steps are the
+  likelier ones).
+- **Stacking is shown**: a card face and the attribute window read "현재 +2 -> 선택 시 +5" so the player always knows picks add up.
+- **Caps with a shrinking offer**: every line has a limit (감속량 60%). A line only offers values up to the first one that reaches the
+  room left, and the total is clamped to the limit. Cap 60, have 58 -> only the smallest (5) is offered; have 51 -> up to 12.
+  At the limit the line leaves the pool. Proposed limits: 감속량 60, 한파 피해 감소 50, 지대 안 탄 감속 70, 풀피 피해 감소 50,
+  위기 방어 50, 처형 기준 40 (bosses stay immune), 흡혈 20, 재충전 속도 +200, 연쇄 적 수 +8, 드론 +7.
+- **처형 (execute)**: raised (3/5/8/11/15/20/26 %p, limit 40%). Every enemy health bar draws a notch where execution starts; the aimed
+  enemy also shows the number ("처형 25%").
+- **Old cards stay.** The new lines are added to the pool. Every old card that applies an element wears that element's mark
+  (`〔화염〕` etc., see synergy.gd TAGS); the rest are neutral (무속성).
+- **Attribute window** (HUD window like the buff window, plus a key): pick exactly one of the seven attributes. The chosen attribute is
+  50% of what the level-up draw offers; the other 50% is shared by the six other attributes and neutral (proposal: neutral 20%,
+  the six others 5% each). Neutral is mostly the old cards (damage, rate, crit, speed, experience ...). The pick is made at the start of
+  a run, switching later is free (it only changes the odds); the window also lists what each attribute has stacked so far.
