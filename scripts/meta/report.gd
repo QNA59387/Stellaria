@@ -3,6 +3,8 @@ extends RefCounted
 ## stat_time, result_stat_groups, ranking_rows and the groups of draw_ranking_detail.
 ## Pure functions that return strings and sorted rows; drawing is left to the UI.
 const Badges = preload("res://scripts/meta/badges.gd")
+const Ships = preload("res://scripts/core/ships.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
 const RANK_TABS := ["점수", "생존 시간", "레벨", "배지"]
 # Leaderboard of the game (user decision 2026-10-13): one tab per event badge.
 const EVENT_RANK_TABS := ["최고 점수", "생존 시간", "운석 파괴", "최고 콤보", "보스 격파"]
@@ -50,7 +52,7 @@ static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: D
 	for tier: int in [4, 5, 6]: growth.append([String(catalog.rarities[tier]) + " 카드", whole(tier_counts.get(tier, 0))])
 	return [
 		["전투 기록", [["결과", "임무 완료" if s.won else "신호 소실"], ["최종 점수", whole(s.score)], ["생존 시간", stat_time(s.elapsed)],
-			["도달 레벨", str(int(s.level))], ["처치한 운석", whole(s.kills)], ["총 피해량", whole(s.total_damage)],
+			["기체", String(Ships.by_id(s.ship_id if String(s.ship_id) != "" else "orion").name)], ["특성", perk_text(s)], ["도달 레벨", str(int(s.level))], ["처치한 운석", whole(s.kills)], ["총 피해량", whole(s.total_damage)],
 			["초당 피해", whole(s.total_damage / elapsed)], ["발사한 탄환", whole(s.shots_fired)], ["최고 콤보", whole(s.max_combo)]]],
 		["생존 기록", [["받은 피해", whole(s.damage_taken)], ["쉴드가 막은 피해", whole(s.shield_absorbed)], ["피격 횟수", whole(s.hits_taken)],
 			["위상 방어", whole(s.phase_blocks)], ["콤보 끊김", whole(s.combo_breaks)], ["회복량", whole(s.healed)],
@@ -109,6 +111,14 @@ static func event_ranking_rows(rows: Array, tab: int) -> Array:
 	var out: Array = []
 	for item: Array in keyed: out.append(item[2])
 	return out
+
+## The perks picked this run, or a dash.
+static func perk_text(s: RefCounted) -> String:
+	var names: Array[String] = []
+	for pair: Array in Synergy.PERK_PAIRS.values():
+		for perk: Dictionary in pair:
+			if s.perks.has(perk.id): names.append(String(perk.name))
+	return " / ".join(names) if not names.is_empty() else "-"
 
 static func ranking_detail_groups(row: Dictionary) -> Array:
 	var n := func(key: String) -> String: return Badges.with_commas(int(row.get(key, 0)))

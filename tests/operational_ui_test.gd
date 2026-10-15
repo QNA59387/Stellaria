@@ -89,7 +89,7 @@ func verify() -> void:
 	var odds := Info.odds_lines(s,catalog.rarities)
 	var total := 0.0
 	for i in 7: total += float(odds[3+i].get_slice("  ",1).trim_suffix("%"))
-	check(odds.size() == 10 and odds[3].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
+	check(odds.size() == 14 and odds[10] == "" and odds[11].begins_with("속성별 확률") and odds[3].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
 
 	# --- Pause panel on the run screen, driven by real keys.
 	var run := new_run(); await process_frame

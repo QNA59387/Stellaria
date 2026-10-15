@@ -158,6 +158,14 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.8부터 · 10레벨마다 레어 이상 / 행운 ×10", ""]
 	var probabilities: Array[float] = s.tier_probabilities()
 	for i in probabilities.size(): lines.append("%s  %.2f%%" % [rarities[i], probabilities[i] * 100])
+	# Which attribute the cards come from (the attribute window changes it; E).
+	var odds: Dictionary = s.attribute_odds()
+	lines.append("")
+	lines.append("속성별 확률 · 현재 선택 %s (E 키로 변경, 고른 속성이 가장 자주 나옵니다)" % s.attribute)
+	var parts: Array[String] = []
+	for group: String in s.CardLines.GROUPS: parts.append("%s %.0f%%" % [group, float(odds[group])])
+	lines.append("    " + "   ".join(parts))
+	lines.append("    화염·빙결·전기·소환·흡수는 소스 카드를 얻어야 그 속성의 강화가 나옵니다.")
 	return lines
 
 static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: Dictionary) -> Array[String]:

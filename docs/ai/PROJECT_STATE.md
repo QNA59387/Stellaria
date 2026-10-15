@@ -58,6 +58,8 @@ Current totals are 2366 suite checks and 920 Python differential checks (§2). D
 
 > 2026-10-15 (Claude): chests removed (boss XP showers), specials every 10 levels (one pick), dash 3 cells, rush meteor 100k HP, base damage 7; full headless suite green, visuals not eye-checked. See HANDOFF_LOG.
 
+> 2026-10-16 (Claude): deck-building batch done and committed locally: attribute card lines (화염/빙결/전기/방벽/소환/흡수/체력, source cards switch attributes on), perks at levels 10/20/30, boss special draws, seekers, six ships with a hexagon chart and saved choice. Full headless suite green (soak excluded); windowed captures in validation/20261016-*. Not yet judged by the user: feel and balance. See HANDOFF_LOG, DECKBUILD_DESIGN.md, SHIPS.md.
+
 ## 2. Latest automated results (P3-03, 2026-10-12 KST, Codex)
 
 P3-03: fixed G1 (shockwave collision before player movement/trails); new moving-player differential failed 12/18 before the fix and passed 18/0 after it. Full regression now has 35 suites **1842/0**, 12 differentials **920/0**, official MCP compile **103/0**. Report: `docs/ai/P3-03_COMBAT_REVIEW.md`; code identity, commands, complete final outputs and log paths: `validation/20261012-p3-03-regression-summary.log`. All earlier totals/log tables below are historical, superseded by that summary.
