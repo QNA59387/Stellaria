@@ -945,3 +945,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-16 Claude Sonnet 5.5 - perks replaced: 벽 반사탄, 레이저, 거울 분신
 - Removed 분열탄, 과부하, 충격 펄스. Lv20 pair = 돌아오는 탄 / 벽 반사탄 (`Synergy.bounce_step`, bullets carry `bounce_left`). Lv30 pair = 레이저 (`Synergy.fire_beam`, hit-scan, 70%, procs on the first 12 targets, beams drawn from `state.beams`) / 거울 분신 (`mirror_position`, `_fire_main`, twin drawn in world.gd).
 - Tests: perk_test 45/0; full suite green. Not eye-checked: beam look, twin ship, bounce feel.
+
+## 2026-10-16 Claude Sonnet 5.5 - bounce changes
+- 벽 반사탄: one bounce, +50% damage after it. 레이저: reflects off the wall once, reflected segment +50% (`Synergy.fire_beam` with `ray_exit` and `_beam_segment`). perk_test 47/0, full suite green. Not eye-checked.

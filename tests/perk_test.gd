@@ -79,9 +79,9 @@ func verify() -> void:
 	foe = target(s, Vector2(100, 700))
 	s.fire_bullet(Vector2(1200, 400), Vector2.RIGHT, 100.0)
 	bullet = s.bullets[0]
-	check(int(bullet.bounce_left) == 3, "the bullet may bounce three times")
+	check(int(bullet.bounce_left) == 1, "the bullet may bounce once")
 	for i in 6: s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(int(bullet.bounce_left) == 2 and bullet.velocity.x < 0.0 and is_equal_approx(float(bullet.damage), 125.0), "it bounced off the edge with +25% damage")
+	check(int(bullet.bounce_left) == 0 and bullet.velocity.x < 0.0 and is_equal_approx(float(bullet.damage), 150.0), "it bounced off the edge with +50% damage")
 	# --- 레이저.
 	s = fresh(); s.stats["perk_laser"] = 1.0
 	var near_foe := target(s, Vector2(800, 400))
@@ -97,7 +97,12 @@ func verify() -> void:
 	s = fresh(); s.stats["perk_laser"] = 1.0
 	var guard_foe := target(s, Vector2(900, 400))
 	Synergy.fire_beam(s, Vector2(620, 400), Vector2.RIGHT, 100.0)
-	check(is_equal_approx(guard_foe.max_hp - guard_foe.hp, 70.0), "the beam does 70% of the shot")
+	check(is_equal_approx(guard_foe.max_hp - guard_foe.hp, 70.0 + 105.0), "the beam does 70% of the shot, and its reflection comes back for 70% x 1.5")
+	s = fresh(); s.stats["perk_laser"] = 1.0
+	var reflected_foe := target(s, Vector2(1100, 560))
+	Synergy.fire_beam(s, Vector2(620, 400), Vector2(1, 1).normalized(), 100.0)
+	check(is_equal_approx(reflected_foe.max_hp - reflected_foe.hp, 105.0), "an enemy only on the reflected segment takes the +50% hit")
+	check(s.beams.size() == 2, "a beam is drawn as two segments")
 	# --- 거울 분신.
 	s = fresh(); s.stats["perk_mirror"] = 1.0
 	var mirrored: Vector2 = s.mirror_position()

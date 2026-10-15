@@ -272,10 +272,10 @@ const PERK_PAIRS := {
 	],
 	20: [
 		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 일정 거리 뒤 되돌아와 다시 적을 꿰뚫습니다. (돌아올 때 피해 40%)"},
-		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 최대 3번 튕기고, 튕길 때마다 피해가 25% 늘어납니다."},
+		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 한 번 튕기고, 튕긴 뒤에는 피해가 50% 늘어납니다."},
 	],
 	30: [
-		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통·탄속이 무한이고 벽에 반사되지 않습니다. (레이저 피해 70%, 돌아오는 탄·벽 반사탄은 적용되지 않음)"},
+		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통·탄속이 무한이고 벽에 한 번 튕기며, 튕긴 광선은 피해가 50% 늘어납니다. (레이저 피해 70%, 돌아오는 탄·벽 반사탄은 적용되지 않음)"},
 		{"id": "perk_mirror", "name": "거울 분신", "description": "화면 중심 반대편에 거울 분신이 생겨 내가 쏘는 적을 함께 쏩니다. (분신 피해 70%)"},
 	],
 }
@@ -294,7 +294,7 @@ static func step_perks(s: RefCounted, dt: float) -> void:
 		beam.life = float(beam.life) - dt
 		if beam.life <= 0.0: s.beams.erase(beam)
 
-## 벽 반사탄: the bullet bounces off the edges of the field up to three times, +25% damage each time and free to hit again.
+## 벽 반사탄: the bullet bounces off the edge of the field once, +50% damage afterwards and free to hit again.
 static func bounce_step(s: RefCounted, bullet: Dictionary) -> void:
 	var edge := Rect2(0.0, 78.0, 1280.0, 642.0)
 	var bounced := false
@@ -304,32 +304,64 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> void:
 	elif bullet.pos.y > edge.end.y: bullet.pos.y = edge.end.y; bullet.velocity.y = -absf(bullet.velocity.y); bounced = true
 	if not bounced: return
 	bullet.bounce_left = int(bullet.bounce_left) - 1
-	bullet.damage = float(bullet.damage) * 1.25
+	bullet.damage = float(bullet.damage) * 1.5
 	bullet.hit = {}
 	bullet.target_id = 0
 
-## 레이저: one hit-scan beam from `from` along `direction`. It reaches the end of the world, pierces everything and
-## does 70% of the shot's damage to each enemy on the line (the shot's card effects apply to the first twelve).
+## The field the beams and bouncing bullets live in.
+const FIELD := Rect2(0.0, 78.0, 1280.0, 642.0)
+
+## Distance along `direction` from `from` to the edge of the field, and whether the edge hit is a side wall.
+static func ray_exit(from: Vector2, direction: Vector2) -> Array:
+	var tx := INF
+	var ty := INF
+	if direction.x > 0.0001: tx = (FIELD.end.x - from.x) / direction.x
+	elif direction.x < -0.0001: tx = (FIELD.position.x - from.x) / direction.x
+	if direction.y > 0.0001: ty = (FIELD.end.y - from.y) / direction.y
+	elif direction.y < -0.0001: ty = (FIELD.position.y - from.y) / direction.y
+	return [maxf(0.0, minf(tx, ty)), tx <= ty]
+
+## 레이저: one hit-scan beam from `from` along `direction`. It pierces everything, has unlimited reach and bounces off the
+## wall once; each segment does 70% of the shot's damage to every enemy on it, the reflected one +50% on top. The shot's card
+## effects apply to the first twelve targets of the whole beam.
 static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float) -> void:
+	var shot := {"damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
+	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
+	var base: float = amount * 0.7 * (1.0 + 0.35 * s.stat("plasma"))
+	var procs := [0]
+	var first := ray_exit(from, direction)
+	var length: float = first[0]
+	_beam_segment(s, from, direction, length, base, shot, procs)
+	var corner: Vector2 = from + direction * length
+	var bounced := direction
+	if bool(first[1]): bounced.x = -bounced.x
+	else: bounced.y = -bounced.y
+	var second := ray_exit(corner, bounced)
+	_beam_segment(s, corner, bounced, second[0], base * 1.5, shot, procs)
+	s.beams.append({"from": from, "to": corner, "life": 0.16, "max": 0.16})
+	s.beams.append({"from": corner, "to": corner + bounced * float(second[0]), "life": 0.16, "max": 0.16})
+	s.shots_fired += 1
+
+static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:
 	var hits: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies + s.boss_cores:
 		if enemy.hp <= 0: continue
 		var offset: Vector2 = enemy.pos - from
 		var along: float = offset.dot(direction)
-		if along <= 0.0 or absf(offset.cross(direction)) >= float(enemy.radius) + 5.0: continue
+		if along <= 0.0 or along > length + float(enemy.radius) or absf(offset.cross(direction)) >= float(enemy.radius) + 5.0: continue
 		hits.append({"enemy": enemy, "along": along})
 	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.along) < float(b.along))
-	var shot := {"damage": amount * 0.7 * (1.0 + 0.35 * s.stat("plasma")), "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
-	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
-	var procs := 0
 	for hit: Dictionary in hits:
 		var enemy: Dictionary = hit.enemy
-		if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, float(shot.damage))
-		elif procs < 12:
-			procs += 1
+		if int(enemy.id) < 0:
+			s.BossSpecial.hit_core(s, enemy, damage)
+		elif int(procs[0]) < 12:
+			procs[0] = int(procs[0]) + 1
+			shot["damage"] = damage
+			shot["hit"] = {}
 			s.Effects.impact(s, shot, enemy)
-	s.beams.append({"from": from, "to": from + direction * 2600.0, "life": 0.16, "max": 0.16})
-	s.shots_fired += 1
+		else:
+			s.Effects.damage(s, enemy, damage)
 
 ## 돌아오는 탄: after 0.65 s the bullet turns round and pierces everything on the way back for 40% damage.
 ## Returns true when the bullet reached the ship and was removed.

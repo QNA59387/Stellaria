@@ -137,3 +137,8 @@ unlimited speed, never reflected by walls; beam damage 70% per enemy, the shot's
 boomerang and bounce do not apply. 거울 분신 puts a twin at the point-mirror of the ship through the field centre; it fires at the same
 target for 70% damage (and with a laser perk it fires beams). 분열탄, 과부하 and 충격 펄스 were removed.
 Other candidates kept for later: 지뢰탄, 블랙홀, 최후의 반격, 탄 포획, 시간 정지 대쉬.
+
+## Revision 2026-10-16 (e): bounce rules (user)
+벽 반사탄 now bounces once with +50% damage afterwards (was three bounces at +25%). The laser also bounces off the wall once (a
+hit-scan beam drawn as two segments); the reflected segment does +50% damage (70% x 1.5 of the shot). Boomerang and the bullet bounce
+still do not apply to beams.
