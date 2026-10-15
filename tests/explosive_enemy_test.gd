@@ -55,7 +55,7 @@ func verify() -> void:
 	var near_hp: float = near.hp/0.8; var far_hp: float = far.hp/0.8
 	var expected_blast: float = s.attack_damage()*1.5
 	explosive.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(absf(near_hp-near.hp-expected_blast) < 0.1,"explosive death damages nearby enemies within 100")
+	check(is_equal_approx(near_hp-near.hp,expected_blast),"explosive death damages nearby enemies within 100")
 	check(is_equal_approx(far.hp,far_hp),"explosive death excludes enemies beyond 100")
 	s = fresh(); s.player = Vector2(900,600); s.stats.creation = 1
 	explosive = s.spawn_enemy(Vector2(300,300),12); near = s.spawn_enemy(Vector2(350,300),0)

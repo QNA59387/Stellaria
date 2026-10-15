@@ -905,3 +905,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-15 Claude Sonnet 5.5 - HUD layout (user choice: experience bar from frame A, vitals from B, the rest from E)
 - `run.gd`: vitals (HP, shield, stamina) in a chamfered plate bottom centre; experience bar along the bottom edge with "Lv N  x / y" (level label hidden); timer, score/combo and buff/skill icons on chamfered plates (new `scripts/ui/hud_plate.gd`); buff and skill plates only show while icons exist; key hints and the boss line unchanged in place but key hints lifted 20 px. The "special chest N" notice is gone.
 - Tests adapted: theme_render (layout, experience text). Not eye-checked in a running game (user gaming): plate sizes and overlaps are known only from rectangles.
+
+## 2026-10-15 Claude Sonnet 5.5 - combo and dash damage bonuses removed (user request)
+- `run_state.gd`: `combo_power()` and `dash_link` deleted; attack_damage no longer scales with combo or dash. 약점 노출 / 근접 사격 cards stay. attack_power_test 9/0, explosive_enemy 23/0, stamina_dash 12/0, card_effects 88/0.
+- Direction note: the user wants a single-run deck-building roguelike for a school event (one play per person, quick turnover): cards carry synergies with each other and the deck is built from them. Design doc still to write.

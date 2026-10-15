@@ -43,13 +43,9 @@ func verify() -> void:
 	s = fresh()
 	var base: float = s.attack_damage()
 	s.combo = 50
-	check(is_equal_approx(s.attack_damage(), base * 1.25), "a 50 combo adds the +25% cap")
-	s.combo = 0
+	check(is_equal_approx(s.attack_damage(), base), "a combo adds no damage")
 	s.stamina = 60.0
-	check(s.try_dash(Vector2.RIGHT, Vector2.ZERO), "dash for the link")
-	check(is_equal_approx(s.attack_damage(), base * 1.3), "a dash leaves a +30% window")
-	s.dash_link = 0.0
-	check(is_equal_approx(s.attack_damage(), base), "the window closes")
+	check(s.try_dash(Vector2.RIGHT, Vector2.ZERO) and is_equal_approx(s.attack_damage(), base), "a dash adds no damage")
 	var ids: Array = s.pool.filter(func(c: Dictionary) -> bool: return c.id in ["weakpoint", "closeshot"])
 	check(ids.size() == 2, "both cards are in the pool")
 	print("ATTACK_POWER checks=%d failures=%d" % [checks, failures])
