@@ -230,7 +230,7 @@ func verify() -> void:
 	s.hp = 82.0; s.max_hp = 100.0; s.shield = 12.4; s.stats.shield = 60.0; s.shield_lock = 0.0
 	s.xp = 30.0; s.next_xp = 90; s.level = 12; s.elapsed = 328.0; s.score = 12430; s.kills = 77; s.combo = 0
 	run._update_hud()
-	check(run.health_text.text == "82 / 100" and run.shield_text.text == "13 / 60" and run.experience_text.text == "30 / 90","bars carry their values")
+	check(run.health_text.text == "82 / 100" and run.shield_text.text == "13 / 60" and run.experience_text.text.ends_with("30 / 90"),"bars carry their values")
 	check(run.level_text.text == "Lv 12" and run.clock_text.text == "05:28" and run.score_text.text == "SCORE  12,430" and run.combo_text.text == "KILLS  77" and run.combo_bar.modulate.a == 0.0,"level, clock, score and kills; no combo bar without a combo")
 	s.combo = 30; s.combo_timer = 1.25; s.shield_lock = 1.5
 	run._update_hud()
@@ -268,7 +268,8 @@ func verify() -> void:
 	for node: Control in [run.health,run.shield_bar,run.experience,run.level_text,run.clock_text,run.score_text,run.combo_text,run.combo_bar,run.key_row,run.buff_row,run.boss_status]:
 		fits = fits and screen.encloses(node.get_global_rect())
 	check(fits,"every HUD element is inside 1280x720")
-	check(run.health.get_global_rect().end.y < 60 and run.experience.get_global_rect().end.y < 95 and not run.health.get_global_rect().intersects(run.experience.get_global_rect()) and not run.experience.get_global_rect().intersects(run.score_text.get_global_rect()),"the three top groups do not overlap and stay above the play field")
+	# HUD layout of 2026-10-15: vitals bottom centre, the experience bar along the bottom edge, timer and score on top.
+	check(run.health.get_global_rect().position.y > 590 and run.experience.get_global_rect().position.y > 690 and not run.health.get_global_rect().intersects(run.experience.get_global_rect()) and not run.clock_text.get_global_rect().intersects(run.score_text.get_global_rect()) and run.clock_text.get_global_rect().end.y < 70,"vitals bottom centre, experience bar along the bottom, clock and score on top without overlap")
 	var pause: Button = run.key_row.find_child("PauseButton",true,false)
 	var hint_icons: Array = run.key_row.find_children("*","Control",true,false).filter(func(n: Node) -> bool: return n.get_script() == TimerIcon)
 	check(pause != null and pause.focus_mode == Control.FOCUS_NONE and run.key_row.get_child_count() == 6 and run.key_row.get_global_rect().position.y > 620,"six key hints at the bottom right; the pause one is a mouse-only button")

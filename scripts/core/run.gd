@@ -16,6 +16,7 @@ const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
+const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 var state := State.new()
 var hud: Label
@@ -47,6 +48,8 @@ var modal_kind := ""
 var panel := PanelView.new()
 var give_up_confirm := false
 var stamina_bar: Control
+var buff_plate: Control
+var skill_plate: Control
 var edge_alert: Control
 var paused_before_panel := false
 # Tutorial run (App.tutorial_mode): no result, no record, no stored discoveries.
@@ -272,47 +275,60 @@ func _build_ui() -> void:
 	hud.hide()
 	root.add_child(hud)
 	# Top left: health and shield bars with their values inside.
+	_plate(root, Vector2(380, 596), Vector2(520, 90), 18.0)
 	var vitals := VBoxContainer.new()
 	vitals.name = "Vitals"
-	vitals.position = Vector2(18, 12)
+	vitals.position = Vector2(398, 608)
 	vitals.add_theme_constant_override("separation", 6)
 	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(vitals)
-	health = _bar(vitals, "heart", Color("ff4d6d"), Vector2(330, 22))
+	health = _bar(vitals, "heart", Color("ff4d6d"), Vector2(458, 22))
 	health_text = health.get_child(0)
-	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(330, 18))
+	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(458, 18))
 	shield_text = shield_bar.get_child(0)
 	stamina_bar = StaminaBar.new()
 	stamina_bar.name = "Stamina"
+	stamina_bar.custom_minimum_size = Vector2(458, 12)
+	stamina_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vitals.add_child(stamina_bar)
 	# Active buffs under the bars: icons with a clock sweep, details on hover.
+	buff_plate = _plate(root, Vector2(14, 12), Vector2(330, 66), 12.0)
+	buff_plate.hide()
 	buff_row = HBoxContainer.new()
 	buff_row.name = "BuffIcons"
-	buff_row.position = Vector2(18, 84)
+	buff_row.position = Vector2(26, 22)
 	buff_row.add_theme_constant_override("separation", 6)
 	buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(buff_row)
 	# Top centre: level, clock and the experience bar.
+	_plate(root, Vector2(560, 8), Vector2(160, 52), 14.0)
 	var middle := VBoxContainer.new()
 	middle.name = "Progress"
 	middle.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	middle.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	middle.offset_top = 6
-	middle.custom_minimum_size.x = 520
+	middle.offset_top = 16
+	middle.custom_minimum_size.x = 160
 	middle.add_theme_constant_override("separation", 0)
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(middle)
 	level_text = _hud_text(middle, 19, Color("7fe9ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	clock_text = _hud_text(middle, 24, Color("f2f7ff"), HORIZONTAL_ALIGNMENT_CENTER)
-	experience = _bar(middle, "", Color("9dff7a"), Vector2(520, 18))
+	level_text.hide() # the level is written on the experience bar now
+	experience = _bar(root, "", Color("9dff7a"), Vector2(1280, 22))
+	var experience_row: Control = experience.get_parent()
+	experience_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	experience_row.offset_top = -22
+	experience_row.offset_bottom = 0
+	experience.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	experience_text = experience.get_child(0)
 	# Top right: score, kills and the combo with its timer.
+	_plate(root, Vector2(1000, 8), Vector2(266, 74), 14.0)
 	var tally := VBoxContainer.new()
 	tally.name = "Tally"
 	tally.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	tally.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	tally.offset_top = 8
-	tally.offset_right = -18
+	tally.offset_top = 14
+	tally.offset_right = -30
 	tally.custom_minimum_size.x = 230
 	tally.add_theme_constant_override("separation", 0)
 	tally.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -330,12 +346,14 @@ func _build_ui() -> void:
 	combo_bar.add_theme_stylebox_override("fill", _bar_style(Color("7fe9ff"), Color(0, 0, 0, 0), 3))
 	tally.add_child(combo_bar)
 	# Bottom left: timed skills with their cooldown.
+	skill_plate = _plate(root, Vector2(14, 632), Vector2(330, 58), 12.0)
+	skill_plate.hide()
 	skill_row = HBoxContainer.new()
 	skill_row.name = "SkillIcons"
 	skill_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	skill_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	skill_row.offset_left = 18
-	skill_row.offset_bottom = -14
+	skill_row.offset_left = 26
+	skill_row.offset_bottom = -34
 	skill_row.add_theme_constant_override("separation", 8)
 	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(skill_row)
@@ -346,7 +364,7 @@ func _build_ui() -> void:
 	key_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	key_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	key_row.offset_right = -18
-	key_row.offset_bottom = -12
+	key_row.offset_bottom = -32
 	key_row.add_theme_constant_override("separation", 10)
 	key_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(key_row)
@@ -356,7 +374,7 @@ func _build_ui() -> void:
 	effects_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	effects_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	effects_status.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	effects_status.offset_bottom = -70
+	effects_status.offset_bottom = -134
 	effects_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	effects_status.add_theme_font_size_override("font_size", 15)
 	effects_status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -433,6 +451,15 @@ func _build_ui() -> void:
 	modal_column.add_theme_constant_override("separation", 20)
 	center.add_child(modal_column)
 	overlay.hide()
+
+## A chamfered backing plate at a fixed place (the HUD layout of 2026-10-15).
+func _plate(parent: Node, at: Vector2, plate_size: Vector2, cut: float) -> Control:
+	var plate := HudPlate.new()
+	plate.position = at
+	plate.size = plate_size
+	plate.cut = cut
+	parent.add_child(plate)
+	return plate
 
 func _bar_style(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -596,7 +623,7 @@ func _update_hud() -> void:
 	experience.value = state.xp
 	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
-	experience_text.text = "%d / %d" % [int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else ""
+	experience_text.text = "Lv %d    %d / %d" % [state.level, int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else "Lv %d" % state.level
 	level_text.text = "Lv %d" % state.level
 	clock_text.text = "%02d:%02d" % [int(state.elapsed / 60), int(state.elapsed) % 60]
 	score_text.text = "SCORE  %s" % Badges.with_commas(state.score)
@@ -605,6 +632,8 @@ func _update_hud() -> void:
 	combo_bar.modulate.a = 1.0 if state.combo > 0 else 0.0
 	_sync_icons(buff_row, buff_icons, buff_icon_entries())
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
+	buff_plate.visible = not buff_icons.is_empty()
+	skill_plate.visible = not skill_icons.is_empty()
 	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)
 	var rusher: Dictionary = State.BossFlow.current_rusher(state) if boss.is_empty() else {}
@@ -640,10 +669,6 @@ func _update_hud() -> void:
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	# Buffs are shown as icons (buff_row); this line keeps the remaining notices.
 	var active: Array[String] = []
-	var unclaimed := 0
-	for reward: Dictionary in state.pending_special_rewards:
-		if not bool(reward.get("claimed", false)): unclaimed += 1
-	if unclaimed > 0: active.append("스페셜 상자 %d개 · 상자에 닿아 획득" % unclaimed)
 	if state.card_rerolls > 0: active.append("재추첨 %d회" % state.card_rerolls)
 	if state.wish_tokens > 0: active.append("소원 %d회" % state.wish_tokens)
 	if state.combo_guards > 0: active.append("콤보 보호 %d회" % state.combo_guards)

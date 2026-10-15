@@ -901,3 +901,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - `Visuals.ship` and new `Visuals.player_bullet` (plasma lance) redrawn in the neon-cut look; world.gd uses them. Not eye-checked in a running game (user gaming).
 - UI frames: validation/20261015-ui-frame-1..5.png and -ui-frames-sheet.png (A corners, B bottom console, C ship-ring arcs, D side rails, E chamfered plates); drawn with Pillow, not in-engine.
 - Tests: new `attack_power_test` 11/0; foundation/phase2/explosive adapted; full suite (soak excluded) green.
+
+## 2026-10-15 Claude Sonnet 5.5 - HUD layout (user choice: experience bar from frame A, vitals from B, the rest from E)
+- `run.gd`: vitals (HP, shield, stamina) in a chamfered plate bottom centre; experience bar along the bottom edge with "Lv N  x / y" (level label hidden); timer, score/combo and buff/skill icons on chamfered plates (new `scripts/ui/hud_plate.gd`); buff and skill plates only show while icons exist; key hints and the boss line unchanged in place but key hints lifted 20 px. The "special chest N" notice is gone.
+- Tests adapted: theme_render (layout, experience text). Not eye-checked in a running game (user gaming): plate sizes and overlaps are known only from rectangles.
