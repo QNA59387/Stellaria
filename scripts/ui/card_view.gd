@@ -25,6 +25,12 @@ const BURST_TIME := 0.9
 const CARD := Vector2(210, 300)
 const BOX := Vector2(244, 346)
 const RADIUS := 14.0
+## Cut corners (the card is a chamfered plate, not a rounded one): the big cuts sit at the top left and
+## bottom right, the small ones at the other two.
+const CUT_BIG := 26.0
+const CUT_SMALL := 9.0
+const FONT_TITLE := preload("res://assets/fonts/HiKR-ExtraBold.ttf")
+const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 
 var run # the run scene (scripts/core/run.gd)
 var index := 0
@@ -42,7 +48,7 @@ func _init() -> void:
 	_back_style.set_border_width_all(3)
 	_back_style.anti_aliasing = true
 	_glow_style.bg_color = Color(0, 0, 0, 0)
-	_glow_style.set_corner_radius_all(18)
+	_glow_style.set_corner_radius_all(6)
 	_glow_style.shadow_offset = Vector2.ZERO
 
 func _ready() -> void:
@@ -230,12 +236,45 @@ func _draw() -> void:
 		_draw_front(rect, card, tier, since)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
+## The outline of a chamfered plate, clockwise from the top edge.
+func _cut_points(rect: Rect2, inset: float = 0.0) -> PackedVector2Array:
+	var r := rect.grow(-inset)
+	var big := maxf(2.0, CUT_BIG - inset * 0.6)
+	var small := maxf(1.0, CUT_SMALL - inset * 0.3)
+	return PackedVector2Array([
+		Vector2(r.position.x + big, r.position.y), Vector2(r.end.x - small, r.position.y), Vector2(r.end.x, r.position.y + small),
+		Vector2(r.end.x, r.end.y - big), Vector2(r.end.x - big, r.end.y), Vector2(r.position.x + small, r.end.y),
+		Vector2(r.position.x, r.end.y - small), Vector2(r.position.x, r.position.y + big)])
+
+func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	var loop := PackedVector2Array(points)
+	loop.append(points[0])
+	return loop
+
+## Short bright brackets at the four corners, drawn in `colour` (a sharp, finished edge).
+func _corner_marks(rect: Rect2, colour: Color, length: float = 16.0) -> void:
+	var r := rect.grow(-7.0)
+	var big := CUT_BIG - 4.0
+	var marks := PackedVector2Array([
+		Vector2(r.position.x + big, r.position.y), Vector2(r.position.x + big + length, r.position.y),
+		Vector2(r.position.x, r.position.y + big), Vector2(r.position.x, r.position.y + big + length),
+		Vector2(r.end.x - length - 4.0, r.position.y), Vector2(r.end.x - 4.0, r.position.y),
+		Vector2(r.end.x, r.position.y + 4.0), Vector2(r.end.x, r.position.y + 4.0 + length),
+		Vector2(r.position.x + 4.0, r.end.y), Vector2(r.position.x + 4.0 + length, r.end.y),
+		Vector2(r.position.x, r.end.y - 4.0), Vector2(r.position.x, r.end.y - 4.0 - length),
+		Vector2(r.end.x - big - length, r.end.y), Vector2(r.end.x - big, r.end.y),
+		Vector2(r.end.x, r.end.y - big - length), Vector2(r.end.x, r.end.y - big)])
+	draw_multiline(marks, colour, 2.0, true)
+
 func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float) -> void:
 	var colour: Color = TIER_COLORS[tier]
 	var edge := Color(0.55, 0.70, 1.0).lerp(colour, 0.35 if hovered else 0.15)
-	_back_style.border_color = Color(edge, dealt)
-	_back_style.bg_color = Color(0.05, 0.07, 0.17, dealt)
-	draw_style_box(_back_style, rect)
+	var outline := _cut_points(rect)
+	var shades := PackedColorArray()
+	for point: Vector2 in outline:
+		var down := clampf((point.y - rect.position.y) / rect.size.y, 0.0, 1.0)
+		shades.append(Color(0.06, 0.08, 0.20, dealt).lerp(Color(0.02, 0.03, 0.09, dealt), down))
+	draw_polygon(outline, shades)
 	var mid := rect.get_center()
 	var t: float = run.card_age
 	# A faint diagonal sheen crossing the back now and then.
@@ -246,66 +285,86 @@ func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float) -> void:
 		var clipped := PackedVector2Array()
 		for point: Vector2 in band: clipped.append(Vector2(clampf(point.x, rect.position.x + 4.0, rect.end.x - 4.0), point.y))
 		draw_colored_polygon(clipped, Color(edge.lerp(Color.WHITE, 0.5), 0.12 * sin(sheen * PI)))
+	# A fine inner frame and a layered diamond with a four-point star.
+	draw_polyline(_closed(_cut_points(rect, 8.0)), Color(edge, 0.30 * dealt), 1.0, true)
 	for k in 4:
 		var size := 86.0 - 18.0 * float(k)
 		var shape := PackedVector2Array([mid + Vector2(0, -size), mid + Vector2(size * 0.62, 0), mid + Vector2(0, size), mid + Vector2(-size * 0.62, 0), mid + Vector2(0, -size)])
-		draw_polyline(shape, Color(edge, (0.55 - 0.1 * float(k)) * dealt), 2.0, true)
+		draw_polyline(shape, Color(edge, (0.60 - 0.1 * float(k)) * dealt), 2.0, true)
 	var star := PackedVector2Array()
-	for i in 8: star.append(mid + Vector2.from_angle(float(i) * PI * 0.25 - PI * 0.5 + t * 0.4) * (22.0 if i % 2 == 0 else 8.0))
-	draw_colored_polygon(star, Color(edge.lerp(Color.WHITE, 0.4), 0.9 * dealt))
-	draw_arc(mid, 92.0, t * 0.6, t * 0.6 + PI * 0.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
-	draw_arc(mid, 92.0, t * 0.6 + PI, t * 0.6 + PI * 1.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
-	var hint := "뒤집기" if hovered else str(index + 1)
-	draw_string(get_theme_default_font(), Vector2(rect.position.x, rect.end.y - 22.0), hint, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color(edge.lerp(Color.WHITE, 0.4), 0.8 * dealt))
-
-## The points of a rounded rectangle, clockwise from the end of the top edge.
-func _round_points(rect: Rect2, radius: float, steps: int = 6) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	var corners := [[Vector2(rect.end.x - radius, rect.position.y + radius), -PI * 0.5], [Vector2(rect.end.x - radius, rect.end.y - radius), 0.0], [Vector2(rect.position.x + radius, rect.end.y - radius), PI * 0.5], [Vector2(rect.position.x + radius, rect.position.y + radius), PI]]
-	for corner: Array in corners:
-		for i in steps + 1: points.append((corner[0] as Vector2) + Vector2.from_angle(float(corner[1]) + float(i) / float(steps) * PI * 0.5) * radius)
-	return points
+	for i in 8: star.append(mid + Vector2.from_angle(float(i) * PI * 0.25 - PI * 0.5 + t * 0.4) * (24.0 if i % 2 == 0 else 7.0))
+	draw_colored_polygon(star, Color(edge.lerp(Color.WHITE, 0.5), 0.95 * dealt))
+	draw_arc(mid, 94.0, t * 0.6, t * 0.6 + PI * 0.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
+	draw_arc(mid, 94.0, t * 0.6 + PI, t * 0.6 + PI * 1.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
+	var rim_colour := Color(edge.lerp(Color.WHITE, 0.15), dealt)
+	draw_polyline(_closed(outline), rim_colour, 2.6, true)
+	_corner_marks(rect, Color(edge.lerp(Color.WHITE, 0.55), 0.95 * dealt))
+	var hint := "뒤집기" if hovered else "0%d" % (index + 1)
+	draw_string(FONT_TITLE if hovered else FONT_NUM, Vector2(rect.position.x, rect.end.y - 22.0), hint, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color(edge.lerp(Color.WHITE, 0.4), 0.9 * dealt))
 
 func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void:
 	var colour: Color = TIER_COLORS[tier]
 	var second: Color = TIER_SECOND[tier]
-	var outline := _round_points(rect, RADIUS)
-	# The face: dark, tinted from the top with the rarity colour into the second colour at the foot.
+	var outline := _cut_points(rect)
+	# The face: near black, tinted from the top with the rarity colour into the second colour at the foot.
 	var face_colours := PackedColorArray()
 	for point: Vector2 in outline:
 		var down := clampf((point.y - rect.position.y) / rect.size.y, 0.0, 1.0)
-		face_colours.append(Color(0.05, 0.06, 0.13).lerp(colour, 0.34 * pow(1.0 - down, 1.6)).lerp(second, 0.22 * pow(down, 2.2)))
+		face_colours.append(Color(0.04, 0.05, 0.11).lerp(colour, 0.30 * pow(1.0 - down, 1.6)).lerp(second, 0.20 * pow(down, 2.2)))
 	draw_polygon(outline, face_colours)
-	# Header band: the rarity gradient left to right, rounded at the top and cut straight below.
-	var band_points := PackedVector2Array()
-	for i in 7: band_points.append(Vector2(rect.end.x - RADIUS, rect.position.y + RADIUS) + Vector2.from_angle(-PI * 0.5 + float(i) / 6.0 * PI * 0.5) * RADIUS)
-	band_points.append(Vector2(rect.end.x, rect.position.y + 46.0))
-	band_points.append(Vector2(rect.position.x, rect.position.y + 46.0))
-	for i in 7: band_points.append(Vector2(rect.position.x + RADIUS, rect.position.y + RADIUS) + Vector2.from_angle(PI + float(i) / 6.0 * PI * 0.5) * RADIUS)
+	# Header: a slanted band in the rarity gradient with a cut corner at the top left.
+	var band := PackedVector2Array([
+		Vector2(rect.position.x + CUT_BIG, rect.position.y), Vector2(rect.end.x - CUT_SMALL, rect.position.y), Vector2(rect.end.x, rect.position.y + CUT_SMALL),
+		Vector2(rect.end.x, rect.position.y + 38.0), Vector2(rect.position.x, rect.position.y + 54.0), Vector2(rect.position.x, rect.position.y + CUT_BIG)])
 	var band_colours := PackedColorArray()
-	for point: Vector2 in band_points: band_colours.append(colour.lerp(second, clampf((point.x - rect.position.x) / rect.size.x, 0.0, 1.0)).darkened(0.10))
-	draw_polygon(band_points, band_colours)
-	var font := get_theme_default_font()
-	# The rarity name pops as the face arrives.
+	for point: Vector2 in band: band_colours.append(colour.lerp(second, clampf((point.x - rect.position.x) / rect.size.x, 0.0, 1.0)).darkened(0.30))
+	draw_polygon(band, band_colours)
+	draw_line(Vector2(rect.end.x, rect.position.y + 38.0), Vector2(rect.position.x, rect.position.y + 54.0), Color(colour.lerp(Color.WHITE, 0.5), 0.9), 2.0, true)
+	# Rarity pips: one lit diamond per rarity step, in the rarity colour, on the left of the band.
+	for k in 8:
+		var at := Vector2(rect.position.x + 34.0 + float(k) * 11.0, rect.position.y + 14.0)
+		var pip := PackedVector2Array([at + Vector2(0, -4.5), at + Vector2(3.5, 0), at + Vector2(0, 4.5), at + Vector2(-3.5, 0)])
+		draw_colored_polygon(pip, Color(colour.lerp(Color.WHITE, 0.5), 1.0) if k <= tier else Color(1, 1, 1, 0.12))
+	# The rarity name, in the rarity colour (brightened) on a dark outline, popping as the face arrives.
 	var pop := 1.0 + 0.35 * clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.3, 0.0, 1.0)
-	var title_size := int(25.0 * pop)
-	draw_string_outline(font, rect.position + Vector2(0, 33), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, 5, Color(0, 0, 0, 0.55))
-	draw_string(font, rect.position + Vector2(0, 33), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, Color(1, 1, 1))
-	draw_multiline_string(font, rect.position + Vector2(14, 86), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 28, 2, Color(1, 1, 1))
-	draw_line(rect.position + Vector2(24, 134), rect.position + Vector2(rect.size.x - 24.0, 134), Color(colour.lerp(second, 0.5), 0.8), 2.0, true)
+	var title_size := int(24.0 * pop)
+	var name_colour := colour.lerp(Color.WHITE, 0.55)
+	draw_string_outline(FONT_TITLE, rect.position + Vector2(0, 40), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, 6, Color(0, 0, 0, 0.75))
+	draw_string(FONT_TITLE, rect.position + Vector2(0, 40), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, name_colour)
+	# The card's name: heavy and white, with a light edge in the rarity colour.
+	draw_multiline_string_outline(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, 5, Color(0, 0, 0, 0.6))
+	draw_multiline_string(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, Color(1, 1, 1))
+	# A sharp divider: a slim bar with a diamond in the middle, in the rarity gradient.
+	var divider_y := rect.position.y + 142.0
+	draw_line(Vector2(rect.position.x + 22.0, divider_y), Vector2(rect.get_center().x - 10.0, divider_y), Color(colour, 0.9), 2.0, true)
+	draw_line(Vector2(rect.get_center().x + 10.0, divider_y), Vector2(rect.end.x - 22.0, divider_y), Color(second, 0.9), 2.0, true)
+	var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
+	draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
 	var description := String(card.description).replace("+", "+ ")
-	draw_multiline_string(font, rect.position + Vector2(16, 164), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, 22, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE)
-	var foot := "%d / %d" % [int(run.state.owned.get(card.id, 0)), int(card.cap)]
-	if since >= FLIP_TIME and _art_rect().has_point(get_local_mouse_position()): foot += "   ·   클릭하여 선택"
-	draw_string(font, Vector2(rect.position.x, rect.end.y - 16.0), foot, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 17, Color(0.78, 0.85, 0.98))
-	# The rim: a gradient between the two colours around the whole card.
-	var rim := PackedVector2Array(outline)
-	rim.append(outline[0])
+	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 174), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, 21, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+	# The foot: the owned count as a little bar of cells (filled for each copy held), then the figures.
+	var owned := int(run.state.owned.get(card.id, 0))
+	var cap := int(card.cap)
+	var foot_y := rect.end.y - 40.0
+	var cells := mini(cap, 10)
+	if cells > 0:
+		var cell_w := minf(16.0, (rect.size.x - 60.0) / float(cells))
+		var start_x := rect.get_center().x - cell_w * float(cells) * 0.5
+		for k in cells:
+			var cell := Rect2(start_x + float(k) * cell_w + 1.0, foot_y, cell_w - 2.0, 5.0)
+			draw_rect(cell, colour.lerp(Color.WHITE, 0.25) if k < owned else Color(1, 1, 1, 0.10))
+	var foot := "%d / %d" % [owned, cap]
+	if since >= FLIP_TIME and _art_rect().has_point(get_local_mouse_position()): foot += "    SELECT"
+	draw_string(FONT_NUM, Vector2(rect.position.x, rect.end.y - 14.0), foot, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color(0.80, 0.88, 1.0))
+	# The rim: a gradient between the two colours around the whole plate, plus bright corner marks.
+	var rim := _closed(outline)
 	var rim_colours := PackedColorArray()
 	for i in rim.size():
 		var along := float(i) / float(rim.size() - 1)
 		rim_colours.append(colour.lerp(second, 0.5 + 0.5 * sin(along * TAU * 2.0)).lerp(Color.WHITE, 0.15))
-	draw_polyline_colors(rim, rim_colours, 3.5, true)
+	draw_polyline_colors(rim, rim_colours, 3.2, true)
+	draw_polyline(_closed(_cut_points(rect, 7.0)), Color(colour.lerp(second, 0.5), 0.35), 1.0, true)
+	_corner_marks(rect, Color(colour.lerp(Color.WHITE, 0.7), 0.95))
 	# A white flash over the face as it comes round, then one quick light sweep (and a recurring shimmer from tier 3).
 	var flash := clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.25, 0.0, 1.0)
 	if flash > 0.0: draw_colored_polygon(outline, Color(1, 1, 1, 0.7 * flash * flash))
