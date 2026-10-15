@@ -5,6 +5,8 @@ signal finished
 signal feedback(kind: String, at: Vector2)
 signal event(kind: String)
 signal effect(kind: String, at: Vector2, to: Vector2, radius: float)
+## One hit on an enemy (damage indicators): where, how much, its kind ("", crit, burn, shock, blast, seeker, execute, block), the enemy id, killing blow.
+signal damaged(at: Vector2, amount: float, tag: String, id: int, lethal: bool)
 
 const BASIC_KINDS := [0, 1, 2, 3]
 const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
@@ -332,12 +334,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
 		for i in count:
 			var amount := attack_damage()
-			if rng.randf() < minf(0.8, 0.05 + stat("crit")): amount *= 2
+			var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
+			if crit: amount *= 2
 			var spread := (i - (count - 1) / 2.0) * 0.12
-			_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id))
+			_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id), crit)
 			if stat("perk_mirror") > 0:
 				var ghost := mirror_position()
-				_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id))
+				_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id), crit)
 		event.emit("shoot")
 	spawn_timer -= dt
 	if spawning and spawn_timer <= 0:
@@ -752,13 +755,13 @@ func mirror_position() -> Vector2:
 	return (BOUNDS.position + BOUNDS.end - player).clamp(BOUNDS.position, BOUNDS.end)
 
 ## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
-func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int) -> void:
-	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount)
-	else: fire_bullet(at, direction, amount, target_id)
+func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false) -> void:
+	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount, crit)
+	else: fire_bullet(at, direction, amount, target_id, false, crit)
 
-func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
+func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false) -> void:
 	if bullets.size() >= 180: return
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	bullets.append(bullet)
 	shots_fired += 1
@@ -1016,6 +1019,12 @@ func apply_perk(index: int) -> bool:
 func queue_special_draw() -> void:
 	special_pending += 1
 	_check_level()
+
+## Radius of the live enemy with this id (damage numbers float above it); 14 when it is gone.
+func enemy_radius(id: int) -> float:
+	for enemy: Dictionary in enemies:
+		if int(enemy.id) == id: return float(enemy.radius)
+	return 14.0
 
 func try_parry() -> bool:
 	return Synergy.parry(self)

@@ -254,7 +254,7 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 		seeker.pos += seeker.velocity * dt
 		if seeker.pos.distance_to(target.pos) < float(target.radius) + 10.0:
 			target.seeker_gen = int(seeker.gen) + 1
-			s.Effects.damage(s, target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")))
+			s.Effects.damage(s, target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
 			s.Effects.visual(s, "blast", target.pos, 46)
 			s.seekers.erase(seeker)
 
@@ -324,8 +324,8 @@ static func ray_exit(from: Vector2, direction: Vector2) -> Array:
 ## 레이저: one hit-scan beam from `from` along `direction`. It pierces everything, has unlimited reach and bounces off the
 ## wall once; each segment does 70% of the shot's damage to every enemy on it, the reflected one +50% on top. The shot's card
 ## effects apply to the first twelve targets of the whole beam.
-static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float) -> void:
-	var shot := {"damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
+static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float, crit: bool = false) -> void:
+	var shot := {"crit": crit, "damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
 	var base: float = amount * 0.7 * (1.0 + 0.35 * s.stat("plasma"))
 	var procs := [0]

@@ -5,9 +5,11 @@ const BUFFS := {"luck":18.0,"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.
 const BUFF_NAMES := {"luck":"행운","explosion":"폭발","repair":"수리","phase":"위상","rapid":"급속","triple":"삼중","pierce":"관통","overcharge":"과충전","absorb":"흡수"}
 const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF,2.0,1.45,1.6,2.8,1.3,1.25,2.25,1.35,4.8,0.9,2.15,7.2]
 
-static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true) -> void:
+static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
 	if enemy.hp <= 0 or amount <= 0: return
-	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy): return
+	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy):
+		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
+		return
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.12*s.stat("frost_brittle")
 	var shields: Array = enemy.get("ally_shields",[])
@@ -17,10 +19,12 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		s.total_damage += amount
 		s.effect.emit("shield_break",enemy.pos,Vector2.ZERO,float(enemy.radius)+24)
 		s.event.emit("shield_break")
+		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return
 	# Source skill_damage / bullet hit: the damage statistic takes the full hit, overkill included.
 	if count_health_damage: s.total_damage += amount
 	enemy.hp -= amount
+	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
 
 static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -43,7 +47,7 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
 			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
-			damage(s,enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false)
+			damage(s,enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false,"burn")
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
 
 static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
@@ -89,13 +93,13 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		enemy.exposed_until = s.elapsed + 3.0
 	var close := float(s.stat("closeshot"))
 	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.18 * close
-	damage(s,enemy,amount)
+	damage(s,enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
 	s.feedback.emit("hit_enemy",enemy.pos)
 	var rank := float(bullet.get("missile",0))
 	if rank > 0:
 		var radius := 55+20*rank
-		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): damage(s,other,bullet.damage*(0.45+0.1*rank))
+		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): damage(s,other,bullet.damage*(0.45+0.1*rank),true,true,"blast")
 		visual(s,"blast",enemy.pos,radius)
 	var source: Dictionary = enemy
 	var shock: float = s.Synergy.shock_scale(s)
@@ -103,7 +107,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		var options := nearby(s,source.pos,145,source.id)
 		if options.is_empty(): break
 		var other: Dictionary = options[0]
-		damage(s,other,bullet.damage*0.55*shock)
+		damage(s,other,bullet.damage*0.55*shock,true,true,"shock")
 		visual(s,"chain",source.pos,32,other.pos)
 		source = other
 	rank = float(bullet.get("incendiary",0))
@@ -121,6 +125,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if threshold > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < threshold:
 		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.
 		enemy.hp = 0.0
+		s.damaged.emit(enemy.pos,0.0,"execute",int(enemy.id),true)
 		visual(s,"execute",enemy.pos,enemy.radius*2)
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
@@ -142,7 +147,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		for i in others.size():
 			var other: Dictionary = others[i]
 			if enemy.pos.distance_to(other.pos) < blast or i < chain:
-				damage(s,other,bullet.damage*0.35*(shock if i < chain else 1.0))
+				damage(s,other,bullet.damage*0.35*(shock if i < chain else 1.0),true,true,"shock" if i < chain else "blast")
 				if i < chain:
 					visual(s,"chain",enemy.pos,0,other.pos)
 					s.Synergy.shock_hit(s,other)

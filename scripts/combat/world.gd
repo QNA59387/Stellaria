@@ -7,6 +7,7 @@ var skill_flashes: Array[Dictionary] = []
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
+const HitNumbers = preload("res://scripts/ui/hit_numbers.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
@@ -34,6 +35,9 @@ var glows: Array = []
 ## Front edges of the neon crystals, drawn again wide and soft in the additive glow pass.
 var neon_lines := NeonGem.empty_glow()
 var glow_layer: Node2D
+var number_layer: Node2D
+var hit_numbers := HitNumbers.new()
+var number_font: Font
 var glow_back_layer: Node2D
 # Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
 # rock light shader) and their outline and highlight lines. The backdrop is a fixed picture on its own
@@ -76,6 +80,16 @@ func bind(run_state: RefCounted) -> void:
 	glow_back_layer.material = additive
 	glow_back_layer.draw.connect(func() -> void: NeonGem.draw_glow_back(glow_back_layer, neon_lines))
 	add_child(glow_back_layer)
+	# Damage indicators sit on top of everything, above the additive glow.
+	number_font = Visuals.number_font(UI_FONT)
+	number_layer = Node2D.new()
+	number_layer.name = "HitNumbers"
+	number_layer.z_index = 40
+	number_layer.draw.connect(func() -> void: hit_numbers.draw(number_layer, number_font))
+	add_child(number_layer)
+	state.damaged.connect(func(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> void:
+		var record := hit_numbers.add(at + Vector2(0, -float(state.enemy_radius(id)) - 6.0), amount, tag, id, lethal)
+		if tag == "crit" and not record.is_empty(): _add_impact(at))
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		if kind == "hit_enemy":
 			_add_impact(at)
@@ -105,7 +119,9 @@ func _process(dt: float) -> void:
 		for id: int in hit_glow.keys():
 			hit_glow[id] -= dt
 			if hit_glow[id] <= 0: hit_glow.erase(id)
+	if not state.paused and state.cards.is_empty() and not state.over: hit_numbers.step(dt)
 	queue_redraw()
+	if number_layer != null: number_layer.queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
 	if glow_back_layer != null: glow_back_layer.queue_redraw()
 	if rock_layer != null:
