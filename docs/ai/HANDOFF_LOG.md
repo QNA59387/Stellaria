@@ -968,3 +968,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-16 Claude Sonnet 5.5 - ship attributes fixed, read-only attribute window, low-health and target-health damage lines
 - Ships: 오리온 체력, 플레어 화염, 스플리터 전기 (감전탄), 타이탄 방벽, 스위프트 빙결 (빙결탄), 피어서 흡수 (생체 흡수탄); no neutral ship; the attribute window buttons are disabled (E shows the chances only).
 - New lines: 위기의 힘 / 위기의 속도 (체력: more damage / fire rate the lower the health), 체력 비례 타격 and 거물 사냥 (neutral lines: a share of the target's current health, capped; more damage to high-max-health targets). Tests: card_lines 80/0, ship 108/0, full suite green. Eye check: validation/20261016b-*.png.
+
+## 2026-10-16 Claude Sonnet 5.5 - damage that grows with health and shield
+- Lines 강철 환산 (neutral: +% per 100 of max health + max shield) and 보호막 환산 (방벽: +% per 25 of max shield above 25); both in `Synergy.attack_factor`, values 2/3/4/6/8/11/15, limit 60. card_lines_test 83/0.

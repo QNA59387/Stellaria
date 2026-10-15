@@ -13,7 +13,7 @@ const TAGS := {
 	"frost_shot": ["빙결"], "shock_shot": ["전기"],
 	"frost_slow": ["빙결"], "frost_area": ["빙결"], "frost_time": ["빙결"], "frost_rate": ["빙결"], "frost_count": ["빙결"], "frost_bullet": ["빙결"], "frost_chill": ["빙결"],
 	"shock_count": ["전기"], "shock_range": ["전기"], "shock_dmg": ["전기"], "shock_stun": ["전기"], "shock_hp": ["전기"],
-	"barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"],
+	"shield_scale": ["방벽"], "barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"],
 	"crisis_atk": ["체력"], "crisis_rate": ["체력"],
 	"hp_pct": ["체력"], "full_guard": ["체력"], "full_atk": ["체력"], "crisis_guard": ["체력"], "hurt_invuln": ["체력"], "giant": ["체력"],
 	"seeker": ["소환"], "summon_dmg": ["소환"], "summon_rate": ["소환"], "seeker_max": ["소환"], "seeker_life": ["소환"], "seeker_speed": ["소환"], "seeker_dmg": ["소환"], "summon_cmd": ["소환"],
@@ -159,6 +159,8 @@ static func attack_factor(s: RefCounted) -> float:
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
+	if s.stat("body_scale") > 0: factor *= 1.0 + 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 100.0
+	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield") - 25.0) / 25.0
 	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
 	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")

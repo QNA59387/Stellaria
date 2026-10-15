@@ -66,6 +66,8 @@ const LINES := [
 	{"id": "crisis_rate", "attr": "체력", "name": "위기의 속도", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 18, 25, 35, 48, 65], "text": "체력이 줄수록 공격 속도 (체력 0%일 때 최대)"},
 	{"id": "target_hp", "attr": "무속성", "name": "체력 비례 타격", "kind": "rarity", "unit": "%", "limit": 12.0, "values": [0.5, 0.8, 1.2, 1.8, 2.5, 3.5, 5.0], "text": "탄이 적의 현재 체력 비율만큼 추가 피해 (상한 있음)"},
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "체력이 많은 적일수록 더 큰 피해 (최대 체력 300 이상이면 ×3)"},
+	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력과 보호막 합 100마다 공격력"},
+	{"id": "shield_scale", "attr": "방벽", "name": "보호막 환산", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 보호막이 기본(25)을 넘는 25마다 공격력"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 

@@ -261,6 +261,15 @@ func verify() -> void:
 	for id: String in ["crisis_atk", "crisis_rate", "target_hp", "big_hunter"]:
 		check(CardLines.available(CardLines.line_by_id(id), s.stats, s.owned, 3), "%s is offered from the start (no source needed)" % id)
 	check(CardLines.line_by_id("target_hp").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
+	# --- Damage that grows with health and shield.
+	s = fresh(); s.max_hp = 160.0; s.stats["shield"] = 45.0; s.stats["body_scale"] = 10.0
+	plain_attack = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.1 * 2.05)), "강철 환산: +10% per 100 of max health plus shield")
+	s = fresh(); s.stats["shield"] = 75.0; s.stats["shield_scale"] = 10.0
+	plain_attack = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.2), "보호막 환산: +10% per 25 of shield above 25")
+	s = fresh()
+	check(CardLines.available(CardLines.line_by_id("body_scale"), s.stats, s.owned, 3) and CardLines.available(CardLines.line_by_id("shield_scale"), s.stats, s.owned, 3), "both lines are offered from the start (neutral and 방벽)")
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")
