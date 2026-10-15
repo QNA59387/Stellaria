@@ -10,6 +10,9 @@ const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
 	"fire_power": ["화염"], "fire_weaken": ["화염"], "fire_spread": ["화염"],
+	"frost_shot": ["빙결"], "shock_shot": ["전기"],
+	"frost_slow": ["빙결"], "frost_area": ["빙결"], "frost_time": ["빙결"], "frost_rate": ["빙결"], "frost_count": ["빙결"], "frost_bullet": ["빙결"], "frost_chill": ["빙결"],
+	"shock_count": ["전기"], "shock_range": ["전기"], "shock_dmg": ["전기"], "shock_stun": ["전기"], "shock_hp": ["전기"],
 	"fire_burn": ["화염"], "fire_time": ["화염"], "ignite_area": ["화염"], "fire_chain": ["화염"], "fire_blast": ["화염"], "fire_vuln": ["화염"],
 	"freeze": ["빙결"], "slow": ["빙결"], "frost_brittle": ["빙결"], "frost_shatter": ["빙결"],
 	"chain": ["전기"], "cascade": ["전기"], "rebound": ["전기"], "storm": ["전기"], "judgment": ["전기"],
@@ -20,6 +23,23 @@ const TAGS := {
 	"leech": ["흡수"], "regen": ["흡수"], "execute": ["흡수"], "rage": ["흡수"], "revive": ["흡수"], "life_kill": ["흡수"],
 	"hp": ["체력"], "heart": ["체력", "흡수"], "vital_power": ["체력"],
 }
+
+## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
+## modifier cards and card lines are not offered. 방벽, 체력 and neutral are always on.
+const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit"], "흡수": ["leech"]}
+## Catalog cards that only modify an attribute (offered once it is on).
+const MODIFIER_CARDS := ["fire_power", "fire_weaken", "fire_spread", "frost_brittle", "frost_shatter", "shock_power", "arc_reach", "summon_power", "summon_link", "life_kill"]
+
+static func active(stats: Dictionary, group: String) -> bool:
+	if not SOURCES.has(group): return true
+	for effect: String in SOURCES[group]:
+		if float(stats.get(effect, 0.0)) > 0.0: return true
+	return false
+
+static func card_allowed(stats: Dictionary, card: Dictionary) -> bool:
+	if String(card.get("effect", "")) not in MODIFIER_CARDS: return true
+	var tags := tags_of(card)
+	return tags.is_empty() or active(stats, String(tags[0]))
 
 static func tags_of(card: Dictionary) -> Array:
 	return TAGS.get(String(card.get("effect", "")), [])
@@ -49,12 +69,6 @@ static func burn_scale(s: RefCounted) -> float:
 static func burn_time(s: RefCounted) -> float:
 	return 3.5 + 1.5 * level(s, "화염") + s.stat("fire_time")
 
-## Any fire line makes the shots ignite on their own (the old 소이탄 cards still do it too).
-static func ignites(s: RefCounted) -> bool:
-	for key: String in ["fire_burn", "fire_time", "ignite_area", "fire_chain", "fire_blast", "fire_vuln"]:
-		if s.stat(key) > 0: return true
-	return false
-
 ## 화염 취약: a burning enemy takes this much more from a hit.
 static func fire_vulnerability(s: RefCounted, enemy: Dictionary) -> float:
 	if float(enemy.get("burn_time", 0.0)) <= 0.0: return 1.0
@@ -62,8 +76,11 @@ static func fire_vulnerability(s: RefCounted, enemy: Dictionary) -> float:
 
 ## Damage an enemy that is on fire deals to the player (contact and shots): -15% per rank of 그을린 장갑.
 static func enemy_damage_factor(s: RefCounted, enemy: Dictionary) -> float:
-	if float(enemy.get("burn_time", 0.0)) <= 0.0: return 1.0
-	return maxf(0.3, 1.0 - 0.15 * s.stat("fire_weaken"))
+	var factor := 1.0
+	if float(enemy.get("burn_time", 0.0)) > 0.0: factor *= maxf(0.3, 1.0 - 0.15 * s.stat("fire_weaken"))
+	# 한파: an enemy inside a cold zone deals less.
+	if s.stat("frost_chill") > 0 and in_frost(s, enemy.pos): factor *= maxf(0.3, 1.0 - 0.01 * s.stat("frost_chill"))
+	return factor
 
 # --- Frost ----------------------------------------------------------------------------------------------
 static func in_frost(s: RefCounted, at: Vector2) -> bool:
@@ -72,11 +89,60 @@ static func in_frost(s: RefCounted, at: Vector2) -> bool:
 	return false
 
 static func field_scale(s: RefCounted) -> float:
-	return 1.0 + 0.25 * level(s, "빙결")
+	return (1.0 + 0.25 * level(s, "빙결")) * (1.0 + 0.01 * s.stat("frost_area"))
+
+## The slow of a cold zone: the card's own plus the 감속량 line, never more than 90%.
+static func zone_power(s: RefCounted, base: float) -> float:
+	return minf(0.9, base + 0.01 * s.stat("frost_slow"))
+
+static func zone_life(s: RefCounted, base: float) -> float:
+	return base + s.stat("frost_time")
+
+static func zone_limit(s: RefCounted) -> int:
+	return 8 + int(s.stat("frost_count"))
+
+## 생성 간격 -%: scales how often zones appear.
+static func zone_rate(s: RefCounted) -> float:
+	return 1.0 - 0.01 * minf(70.0, s.stat("frost_rate"))
+
+## 빙결탄: a hit opens a cold zone where it lands (an existing nearby shot zone is only refreshed).
+static func frost_shot_zone(s: RefCounted, at: Vector2) -> void:
+	var rank: float = s.stat("frost_shot")
+	if rank <= 0 or s.frost_cd > 0.0: return
+	s.frost_cd = 0.5 * zone_rate(s)
+	var radius: float = (62.0 + 8.0 * rank) * field_scale(s)
+	var life := zone_life(s, 2.0)
+	for field: Dictionary in s.fields:
+		if bool(field.get("shot", false)) and at.distance_to(field.pos) < 40.0:
+			field.life = maxf(float(field.life), life)
+			return
+	if s.fields.size() >= zone_limit(s): return
+	s.fields.append({"pos": at, "radius": radius, "power": zone_power(s, 0.25), "life": life, "shot": true})
+	s.Effects.visual(s, "freeze", at, radius)
+
+# --- Lightning lines ------------------------------------------------------------------------------------
+## Targets the chain reaches beyond the hit enemy: 연쇄 번개 cards, 감전탄 (2, +1 per rank beyond the first) and the 연쇄 적 수 line.
+static func chain_targets(s: RefCounted) -> int:
+	var base := int(s.stat("chain")) + (int(s.stat("arc_reach")) if s.stat("chain") > 0 else 0)
+	if s.stat("shock_shot") > 0: base += 1 + int(s.stat("shock_shot"))
+	if base > 0: base += int(s.stat("shock_count"))
+	return base
+
+static func chain_reach(s: RefCounted, base: float) -> float:
+	return base * (1.0 + 0.01 * s.stat("shock_range"))
+
+## Extra effects on an enemy the chain reached: stun, and a share of its current health.
+static func shock_hit(s: RefCounted, enemy: Dictionary) -> void:
+	var boss := int(enemy.kind) in [13, 14]
+	if s.stat("shock_stun") > 0 and not boss and enemy.hp > 0:
+		enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), s.stat("shock_stun"))
+	if s.stat("shock_hp") > 0 and enemy.hp > 0:
+		var cap: float = s.attack_damage() * (3.0 if boss else 30.0)
+		s.Effects.damage(s, enemy, minf(float(enemy.hp) * 0.01 * s.stat("shock_hp"), cap))
 
 # --- Lightning ------------------------------------------------------------------------------------------
 static func shock_scale(s: RefCounted) -> float:
-	return 1.0 + 0.25 * s.stat("shock_power") + 0.25 * level(s, "전기")
+	return (1.0 + 0.25 * s.stat("shock_power") + 0.25 * level(s, "전기")) * (1.0 + 0.01 * s.stat("shock_dmg"))
 
 # --- Damage dealt by the ship (a factor on `attack_damage`) ---------------------------------------------
 static func attack_factor(s: RefCounted) -> float:

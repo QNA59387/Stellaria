@@ -70,9 +70,10 @@ func verify() -> void:
 	# --- The fire effects.
 	s = fresh(); s.stats["fire_burn"] = 100.0
 	var foe := target(s, Vector2(900, 400))
-	check(Synergy.ignites(s), "any fire line makes the shots ignite")
 	Effects.impact(s, {"damage": 10.0, "hit": {}}, foe)
-	check(float(foe.get("burn_time", 0.0)) > 0.0, "a hit ignites")
+	check(float(foe.get("burn_time", 0.0)) <= 0.0, "fire lines alone do not ignite: the source card does")
+	Effects.impact(s, {"damage": 10.0, "hit": {}, "incendiary": 1.0}, foe)
+	check(float(foe.get("burn_time", 0.0)) > 0.0, "a 화염탄 hit ignites")
 	check(is_equal_approx(Synergy.burn_scale(s), 2.0), "화상 피해 +100% doubles burn damage")
 	s.stats["fire_time"] = 2.0
 	check(is_equal_approx(Synergy.burn_time(s), 5.5), "화상 지속 adds seconds")
@@ -86,7 +87,7 @@ func verify() -> void:
 	check(is_equal_approx(before - cold.hp, 100.0), "no bonus on a cold target")
 	s = fresh(); s.stats["ignite_area"] = 100.0
 	var first := target(s, Vector2(900, 400)); var neighbour := target(s, Vector2(960, 400)); var far := target(s, Vector2(1200, 100))
-	Effects.impact(s, {"damage": 10.0, "hit": {}}, first)
+	Effects.impact(s, {"damage": 10.0, "hit": {}, "incendiary": 1.0}, first)
 	check(float(neighbour.get("burn_time", 0.0)) > 0.0 and float(far.get("burn_time", 0.0)) <= 0.0, "점화 범위 ignites the neighbours only")
 	s = fresh(); s.stats["fire_chain"] = 100.0
 	var dying := target(s, Vector2(900, 400)); dying.burn_time = 2.0
@@ -98,6 +99,69 @@ func verify() -> void:
 	neighbour = target(s, Vector2(950, 400)); before = neighbour.hp
 	Synergy.on_kill(s, dying)
 	check(is_equal_approx(before - neighbour.hp, s.attack_damage() * 2.0), "소각 폭발 deals its share of attack damage")
+	# --- An attribute is off until its source card is owned.
+	s = fresh()
+	check(Synergy.active(s.stats, "방벽") and Synergy.active(s.stats, "체력") and Synergy.active(s.stats, "무속성"), "방벽, 체력 and neutral are always on")
+	check(not Synergy.active(s.stats, "화염") and not Synergy.active(s.stats, "빙결") and not Synergy.active(s.stats, "전기"), "화염, 빙결, 전기 start off")
+	var kinds := {}
+	for i in 400:
+		for drawn: Dictionary in CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 3, s.rng):
+			kinds[String(drawn.get("attr", "")) if drawn.has("line") else String(drawn.effect)] = true
+	check(not kinds.has("화염") and not kinds.has("빙결") and not kinds.has("전기") and not kinds.has("fire_power") and not kinds.has("frost_brittle") and not kinds.has("shock_power"), "no element line or modifier is offered before its source")
+	check(kinds.has("incendiary") or kinds.has("frost_shot") or kinds.has("shock_shot"), "the source cards are offered")
+	s.stats["incendiary"] = 1.0
+	kinds.clear()
+	for i in 600:
+		for drawn: Dictionary in CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 3, s.rng):
+			kinds[String(drawn.get("attr", "")) if drawn.has("line") else String(drawn.effect)] = true
+	check(kinds.has("화염") and kinds.has("fire_power") and not kinds.has("빙결"), "owning 화염탄 switches fire on, and only fire")
+	# --- 빙결탄 and the frost lines.
+	s = fresh(); s.stats["frost_shot"] = 1.0; s.stats["frost_area"] = 100.0; s.stats["frost_slow"] = 20.0; s.stats["frost_time"] = 1.0
+	var hit_at := target(s, Vector2(900, 400))
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, hit_at)
+	check(s.fields.size() == 1 and is_equal_approx(s.fields[0].radius, 70.0 * 2.0) and is_equal_approx(s.fields[0].power, 0.45) and is_equal_approx(s.fields[0].life, 3.0), "빙결탄 opens a zone: range, slow and time lines apply")
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, hit_at)
+	check(s.fields.size() == 1, "the next hit within the cooldown opens no second zone")
+	s.frost_cd = 0.0
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, hit_at)
+	check(s.fields.size() == 1 and is_equal_approx(s.fields[0].life, 3.0), "a hit on the same spot only refreshes it")
+	var inside := target(s, Vector2(930, 400))
+	check(Effects.motion_scale(s, inside.pos) < 0.6, "enemies in the zone are slowed for sure")
+	s.stats["frost_chill"] = 30.0
+	check(is_equal_approx(Synergy.enemy_damage_factor(s, inside), 0.7), "한파 cuts what an enemy in the zone deals")
+	check(is_equal_approx(Synergy.enemy_damage_factor(s, target(s, Vector2(100, 100))), 1.0), "and nothing outside")
+	s.stats["frost_bullet"] = 40.0
+	check(Effects.motion_scale(s, Vector2(930, 400), true) < Effects.motion_scale(s, Vector2(930, 400), false) + 0.001, "탄 감속 also slows enemy shots in the zone")
+	s.stats["frost_count"] = 2.0
+	check(Synergy.zone_limit(s) == 10, "냉기 지대 수 raises the zone limit")
+	s.stats["frost_rate"] = 50.0
+	check(is_equal_approx(Synergy.zone_rate(s), 0.5), "생성 간격 단축")
+	# --- 감전탄, chain lines and the stun.
+	s = fresh(); s.stats["shock_shot"] = 1.0
+	var origin := target(s, Vector2(900, 400)); var n1 := target(s, Vector2(980, 400)); var n2 := target(s, Vector2(980, 460)); var n3 := target(s, Vector2(980, 340))
+	var h1: float = n1.hp; var h3: float = n3.hp
+	Effects.impact(s, {"damage": 100.0, "hit": {}}, origin)
+	check(n1.hp < h1 and n2.hp < 1000000.0 and is_equal_approx(n3.hp, h3), "감전탄 chains to two enemies")
+	s.stats["shock_count"] = 1.0
+	h3 = n3.hp
+	Effects.impact(s, {"damage": 100.0, "hit": {}}, origin)
+	check(n3.hp < h3, "연쇄 적 수 +1 reaches a third")
+	s = fresh(); s.stats["shock_shot"] = 1.0; s.stats["shock_stun"] = 0.5; s.stats["shock_hp"] = 2.0; s.stats["shock_dmg"] = 100.0
+	origin = target(s, Vector2(900, 400)); n1 = target(s, Vector2(980, 400)); h1 = n1.hp
+	Effects.impact(s, {"damage": 100.0, "hit": {}}, origin)
+	check(float(n1.get("stun_time", 0.0)) >= 0.5, "감전 스턴 stuns the chained enemy")
+	check(h1 - n1.hp > 100.0 * 0.35 * 2.0 + 150.0, "연쇄 피해 (+100%) and 체력 비례 타격 (capped at 30 shots) add up")
+	s.stats["shock_range"] = 100.0
+	var far_target := target(s, Vector2(900, 400 + 240))
+	var far_hp: float = far_target.hp
+	Effects.impact(s, {"damage": 100.0, "hit": {}}, origin)
+	check(far_target.hp < far_hp, "연쇄 거리 +100% reaches the far enemy (130 -> 260)")
+	var boss_like := target(s, Vector2(900, 440)); boss_like.kind = 13
+	Synergy.shock_hit(s, boss_like)
+	check(float(boss_like.get("stun_time", 0.0)) <= 0.0, "bosses cannot be stunned")
+	s.enemies.erase(boss_like)
+	s.tick(0.5, Vector2.ZERO, s.player, false)
+	check(float(n1.get("stun_time", 0.0)) < 0.5, "the stun runs down")
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")

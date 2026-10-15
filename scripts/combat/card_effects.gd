@@ -54,6 +54,7 @@ static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -
 			# The preserved source uses min for enemies and max for hostile bullets.
 			power = maxf(power,field.power) if projectile else (minf(power,field.power) if found else float(field.power))
 			found = true
+	if projectile and found: power = minf(0.9,power+0.01*s.stat("frost_bullet"))
 	return maxf(0.3,1-s.stat("slow"))*(1-power)
 
 static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
@@ -105,7 +106,6 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		visual(s,"chain",source.pos,32,other.pos)
 		source = other
 	rank = float(bullet.get("incendiary",0))
-	if rank <= 0 and s.Synergy.ignites(s): rank = 1.0
 	if rank > 0:
 		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*(0.005+0.0025*rank))
 		enemy.burn_time = s.Synergy.burn_time(s)
@@ -132,15 +132,18 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	var fragments := int(bullet.get("shrapnel",0))
 	if fragments > 0:
 		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24)
+	s.Synergy.frost_shot_zone(s,enemy.pos)
 	var blast: float = s.stat("blast")
-	var chain := int(s.stat("chain"))+(int(s.stat("arc_reach")) if s.stat("chain") > 0 else 0)
+	var chain: int = s.Synergy.chain_targets(s)
 	if blast > 0 or chain > 0:
-		var others := nearby(s,enemy.pos,maxf(130,blast),enemy.id)
+		var others := nearby(s,enemy.pos,s.Synergy.chain_reach(s,maxf(130,blast)),enemy.id)
 		for i in others.size():
 			var other: Dictionary = others[i]
 			if enemy.pos.distance_to(other.pos) < blast or i < chain:
 				damage(s,other,bullet.damage*0.35*(shock if i < chain else 1.0))
-				if i < chain: visual(s,"chain",enemy.pos,0,other.pos)
+				if i < chain:
+					visual(s,"chain",enemy.pos,0,other.pos)
+					s.Synergy.shock_hit(s,other)
 		if blast > 0: visual(s,"blast",enemy.pos,blast)
 
 static func drone_position(s: RefCounted, i: int, count: int) -> Vector2:
@@ -185,8 +188,8 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 		var rank := mini(3,int(s.stat("freeze")))
 		var radius: float = (110+30*rank)*0.75*s.Synergy.field_scale(s)
 		var at: Vector2 = s.player if target.is_empty() else target.pos
-		if s.fields.size() < 8: s.fields.append({"pos":at,"radius":radius,"power":minf(0.90,(0.30+0.12*rank)*1.30),"life":3.4})
-		s.freeze_timer = maxi(1,4-rank)
+		if s.fields.size() < s.Synergy.zone_limit(s): s.fields.append({"pos":at,"radius":radius,"power":s.Synergy.zone_power(s,minf(0.90,(0.30+0.12*rank)*1.30)),"life":s.Synergy.zone_life(s,3.4)})
+		s.freeze_timer = maxi(1,4-rank)*s.Synergy.zone_rate(s)
 		visual(s,"freeze",at,radius)
 	for effect: String in PERIODS:
 		var period: float = PERIODS[effect]

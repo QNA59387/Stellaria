@@ -48,6 +48,7 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
 var attribute := "무속성"
 var dash_dir := Vector2.ZERO
@@ -276,6 +277,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)))
 		heal((stat("regen") + Synergy.regen_bonus(self)) * dt)
 	combo_timer = maxf(0, combo_timer - dt)
+	frost_cd = maxf(0.0, frost_cd - dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
 	elif destination != Vector2.INF:
@@ -352,6 +354,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		enemy.previous_pos = enemy.pos
 		enemy.swept_contact = float(enemy.get("dash",0)) > 0
 		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos)
+		if float(enemy.get("stun_time", 0.0)) > 0.0:
+			# 감전 스턴: the enemy neither moves nor fires while stunned.
+			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
+			enemy_dt = 0.0
 		enemy.age = float(enemy.get("age", 0)) + enemy_dt
 		if int(enemy.kind) in BossFlow.KINDS:
 			BossFlow.step(self,enemy,enemy_dt,dt)

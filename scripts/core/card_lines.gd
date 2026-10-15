@@ -24,6 +24,18 @@ const LINES := [
 	{"id": "ignite_area", "attr": "화염", "name": "점화 범위", "kind": "rarity", "unit": "px", "limit": 200.0, "values": [20, 30, 40, 55, 70, 90, 120], "text": "맞은 적 주변 점화 범위"},
 	{"id": "fire_chain", "attr": "화염", "name": "화상 전이 범위", "kind": "rarity", "unit": "px", "limit": 300.0, "values": [20, 30, 45, 60, 80, 100, 140], "text": "불타던 적이 죽을 때 번지는 범위"},
 	{"id": "fire_blast", "attr": "화염", "name": "소각 폭발", "kind": "rarity", "unit": "%", "limit": 1000.0, "values": [30, 50, 80, 120, 180, 260, 400], "text": "불타는 적 처치 시 폭발 피해(공격력 기준)"},
+	{"id": "frost_slow", "attr": "빙결", "name": "감속량", "kind": "rarity", "unit": "%p", "limit": 60.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "냉기 지대 감속량"},
+	{"id": "frost_area", "attr": "빙결", "name": "냉기 범위", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 20, 30, 40, 55, 75], "text": "냉기 지대 범위"},
+	{"id": "frost_time", "attr": "빙결", "name": "냉기 지속", "kind": "rarity", "unit": "초", "limit": 8.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "냉기 지대 지속 시간"},
+	{"id": "frost_rate", "attr": "빙결", "name": "생성 간격 단축", "kind": "rarity", "unit": "%", "limit": 70.0, "values": [8, 12, 16, 22, 28, 36, 48], "text": "냉기 지대 생성 간격 단축"},
+	{"id": "frost_count", "attr": "빙결", "name": "냉기 지대 수", "kind": "steps", "unit": "개", "limit": 6.0, "values": [1, 2, 3], "text": "동시에 유지되는 냉기 지대"},
+	{"id": "frost_bullet", "attr": "빙결", "name": "탄 감속", "kind": "rarity", "unit": "%", "limit": 70.0, "values": [10, 15, 20, 28, 36, 46, 60], "text": "냉기 지대 안 적 탄 감속"},
+	{"id": "frost_chill", "attr": "빙결", "name": "한파", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "냉기 지대 안 적이 주는 피해 감소"},
+	{"id": "shock_count", "attr": "전기", "name": "연쇄 적 수", "kind": "steps", "unit": "명", "limit": 8.0, "values": [1, 2, 3, 4], "text": "번개가 이어지는 적"},
+	{"id": "shock_range", "attr": "전기", "name": "연쇄 거리", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 20, 30, 40, 55, 75], "text": "번개 연쇄 거리"},
+	{"id": "shock_dmg", "attr": "전기", "name": "연쇄 피해", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [15, 20, 30, 40, 55, 75, 100], "text": "번개 연쇄 피해"},
+	{"id": "shock_stun", "attr": "전기", "name": "감전 스턴", "kind": "rarity", "unit": "초", "limit": 3.0, "values": [0.2, 0.3, 0.4, 0.5, 0.7, 0.9, 1.2], "text": "번개에 맞은 적 스턴 시간"},
+	{"id": "shock_hp", "attr": "전기", "name": "체력 비례 타격", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 1.5, 2, 3, 4, 5, 7], "text": "번개가 대상 현재 체력의 비율만큼 추가 피해"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 
@@ -49,6 +61,7 @@ static func allowed(line: Dictionary, current: float, level: int) -> Array[int]:
 
 static func available(line: Dictionary, stats: Dictionary, owned: Dictionary, level: int) -> bool:
 	if int(owned.get("line:" + String(line.id), 0)) >= MAX_PICKS: return false
+	if not Synergy.active(stats, String(line.attr)): return false
 	return not allowed(line, float(stats.get(line.id, 0.0)), level).is_empty()
 
 ## Rolls the rarity (or step) of `line`; `lucky` is the usual luck multiplier of the draw.
@@ -107,7 +120,7 @@ static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, 
 		var entries := {}
 		for group: String in GROUPS: entries[group] = []
 		for card: Dictionary in pool:
-			if not taken.has(card.id): entries[group_of(card)].append({"card": card})
+			if not taken.has(card.id) and Synergy.card_allowed(stats, card): entries[group_of(card)].append({"card": card})
 		if with_lines:
 			for line: Dictionary in LINES:
 				if not taken.has("line:" + String(line.id)) and available(line, stats, owned, level): entries[line.attr].append({"line": line})

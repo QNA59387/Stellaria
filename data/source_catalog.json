@@ -1823,6 +1823,24 @@
       "value": 1,
       "description": "최대 체력이 100을 넘는 50마다 공격력 +4%",
       "cap": 3
+    },
+    {
+      "id": "frost_shot",
+      "name": "빙결탄",
+      "tier": 2,
+      "effect": "frost_shot",
+      "value": 1,
+      "description": "적중 지점에 냉기 지대를 만들어 범위 안 적을 확정 감속",
+      "cap": 3
+    },
+    {
+      "id": "shock_shot",
+      "name": "감전탄",
+      "tier": 2,
+      "effect": "shock_shot",
+      "value": 1,
+      "description": "적중하면 근처 적 둘에게 번개가 이어짐 (단계마다 +1명)",
+      "cap": 3
     }
   ],
   "badges": [

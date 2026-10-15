@@ -477,6 +477,9 @@ func _draw() -> void:
 					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"부화 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)
 		if float(enemy.get("burn_time",0)) > 0:
 			draw_arc(enemy.pos,enemy.radius+3,0,TAU,24,Color("ff752c"),2,true)
+		if float(enemy.get("stun_time",0)) > 0:
+			draw_arc(enemy.pos,enemy.radius+7,state.elapsed*8,state.elapsed*8+4.4,18,Color("ffe45c"),3,true)
+			draw_arc(enemy.pos,enemy.radius+12,-state.elapsed*6,-state.elapsed*6+3.2,18,Color("fff6b0"),2,true)
 		if int(enemy.get("buff_stacks",0)) > 0:
 			var buff_pulse: float = 3+3*sin(state.elapsed*5+float(enemy.id))
 			draw_arc(enemy.pos,enemy.radius+8+buff_pulse,0,TAU,36,Color("ad52ff"),3,true)
