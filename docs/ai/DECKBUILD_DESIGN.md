@@ -142,3 +142,7 @@ Other candidates kept for later: 지뢰탄, 블랙홀, 최후의 반격, 탄 포
 벽 반사탄 now bounces once with +50% damage afterwards (was three bounces at +25%). The laser also bounces off the wall once (a
 hit-scan beam drawn as two segments); the reflected segment does +50% damage (70% x 1.5 of the shot). Boomerang and the bullet bounce
 still do not apply to beams.
+
+## Revision 2026-10-16 (f)
+Lv30 pair is now 레이저 / 최후의 반격 (the fatal hit is held off once per run: 20% health, 3 s invulnerable, all enemy shots cleared, a
+blast of attack x20 within 520 px). 거울 분신 stays in the code, dormant, as a candidate. 벽 반사탄 also gives +3 pierce.

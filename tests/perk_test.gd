@@ -45,7 +45,7 @@ func verify() -> void:
 	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_bounce", "level twenty: bullet-path perks")
 	s.apply_perk(1)
 	s.level = 29; level_up(s)
-	check(s.perk_draw and s.cards[0].id == "perk_laser" and s.cards[1].id == "perk_mirror", "level thirty: laser or twin")
+	check(s.perk_draw and s.cards[0].id == "perk_laser" and s.cards[1].id == "perk_lastword", "level thirty: laser or the last word")
 	s.apply_perk(1)
 	s.level = 39; level_up(s)
 	check(not s.perk_draw and s.cards.size() == 3, "beyond thirty it is the roulette / ordinary draw again")
@@ -103,6 +103,15 @@ func verify() -> void:
 	Synergy.fire_beam(s, Vector2(620, 400), Vector2(1, 1).normalized(), 100.0)
 	check(is_equal_approx(reflected_foe.max_hp - reflected_foe.hp, 105.0), "an enemy only on the reflected segment takes the +50% hit")
 	check(s.beams.size() == 2, "a beam is drawn as two segments")
+	# --- 최후의 반격.
+	s = fresh(); s.stats["perk_lastword"] = 1.0; s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0
+	foe = target(s, Vector2(800, 400))
+	s.hostile.append({"pos": Vector2(900, 100), "velocity": Vector2.ZERO, "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
+	s.hurt(50.0)
+	check(not s.dying and is_equal_approx(s.hp, 20.0) and s.hostile.is_empty() and foe.hp < foe.max_hp and s.invincible >= 2.9, "the fatal hit is held off: 20% health, shots gone, a blast")
+	s.invincible = 0.0; s.hp = 5.0
+	s.hurt(50.0)
+	check(s.dying or s.hp <= 0.0, "only once per run")
 	# --- 거울 분신.
 	s = fresh(); s.stats["perk_mirror"] = 1.0
 	var mirrored: Vector2 = s.mirror_position()

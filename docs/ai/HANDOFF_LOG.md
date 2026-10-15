@@ -948,3 +948,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude Sonnet 5.5 - bounce changes
 - 벽 반사탄: one bounce, +50% damage after it. 레이저: reflects off the wall once, reflected segment +50% (`Synergy.fire_beam` with `ray_exit` and `_beam_segment`). perk_test 47/0, full suite green. Not eye-checked.
+
+## 2026-10-16 Claude Sonnet 5.5 - Lv30 pair: 레이저 / 최후의 반격; 벽 반사탄 +3 pierce
+- `perk_lastword` in `hurt()` (once per run, `last_word_used`); the 거울 분신 pair entry is removed but its code remains dormant. perk_test 49/0, full suite green.

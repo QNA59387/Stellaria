@@ -54,6 +54,7 @@ var special_pending := 0 # boss special draws waiting for the current draw to fi
 var seekers: Array[Dictionary] = []
 var parry_cd := 0.0
 var parry_time := 0.0
+var last_word_used := false
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
@@ -708,6 +709,17 @@ func hurt(amount: float) -> void:
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
+		if stat("perk_lastword") > 0 and not last_word_used:
+			# 최후의 반격: the fatal hit is held off once, the shots vanish and a big blast goes off.
+			last_word_used = true
+			hp = maxf(1.0, max_hp * 0.2)
+			invincible = 3.0
+			hostile.clear()
+			for enemy: Dictionary in enemies:
+				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.damage(self, enemy, attack_damage() * 20.0)
+			Effects.visual(self, "judgment", player, 500)
+			feedback.emit("revive", player)
+			return
 		if stat("revive") > 0:
 			stats.revive = stat("revive") - 1
 			hp = max_hp
