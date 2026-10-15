@@ -80,12 +80,6 @@ static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: flo
 	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound})
 
 static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
-	# 분열탄 (perk): the bullet's first hit sheds two fragments at 30% damage.
-	if s.stat("perk_split") > 0 and not bool(bullet.get("split_done", false)) and not bool(bullet.get("returning", false)):
-		bullet["split_done"] = true
-		var heading: float = bullet.velocity.angle() if bullet.has("velocity") else 0.0
-		for side in [-1.0, 1.0]:
-			secondary(s,enemy.pos,Vector2.from_angle(heading+0.55*side)*320.0,float(bullet.damage)*0.3)
 	var amount: float = float(bullet.damage)*(1+s.stat("boss") if int(enemy.kind) in [13,14] else 1.0)
 	# User request 2026-10-15: 약점 노출 - a hit marks the target for 3 s and a marked target takes +12% per rank;
 	# 근접 사격 - a target within 260 px takes +18% per rank.

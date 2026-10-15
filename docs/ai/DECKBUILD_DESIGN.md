@@ -129,3 +129,11 @@ Base weights: each of the seven attributes 5%, neutral (무속성) 40%. The chos
 - **흡수** lines: 처치 회복, 초당 재생, 흡혈, 처형 기준, 피의 대가 (signature). Execution notches are drawn on enemy health bars and the
   nearest enemy to the mouse shows "처형 N%". 흡수 turns on with 생체 흡수탄 or 공허 처형탄.
 - Starting cards of future ships must also be ordinary draw cards (user).
+
+## Revision 2026-10-16 (d): perks replaced (user)
+Lv10 unchanged (섬광 대쉬 / 패링). Lv20: 돌아오는 탄 / **벽 반사탄** (bounces off the field edge up to 3 times, +25% damage each time).
+Lv30: **레이저** / **거울 분신**. 레이저 turns every main-gun shot into a hit-scan beam with unlimited range, unlimited pierce and
+unlimited speed, never reflected by walls; beam damage 70% per enemy, the shot's card effects apply to the first twelve targets, so
+boomerang and bounce do not apply. 거울 분신 puts a twin at the point-mirror of the ship through the field centre; it fires at the same
+target for 70% damage (and with a laser perk it fires beams). 분열탄, 과부하 and 충격 펄스 were removed.
+Other candidates kept for later: 지뢰탄, 블랙홀, 최후의 반격, 탄 포획, 시간 정지 대쉬.

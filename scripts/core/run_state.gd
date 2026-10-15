@@ -54,9 +54,7 @@ var special_pending := 0 # boss special draws waiting for the current draw to fi
 var seekers: Array[Dictionary] = []
 var parry_cd := 0.0
 var parry_time := 0.0
-var overload_cd := 4.0
-var overload_time := 0.0
-var pulse_cd := 5.0
+var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
 var attribute := "무속성"
@@ -326,12 +324,16 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * (1.6 if overload_time > 0.0 else 1.0))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")))
 		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
 		for i in count:
 			var amount := attack_damage()
 			if rng.randf() < minf(0.8, 0.05 + stat("crit")): amount *= 2
-			fire_bullet(player + aim * 20, aim.rotated((i - (count - 1) / 2.0) * 0.12), amount, int(target.id))
+			var spread := (i - (count - 1) / 2.0) * 0.12
+			_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id))
+			if stat("perk_mirror") > 0:
+				var ghost := mirror_position()
+				_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id))
 		event.emit("shoot")
 	spawn_timer -= dt
 	if spawning and spawn_timer <= 0:
@@ -408,6 +410,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var previous: Vector2 = bullet.pos
 		bullet.pos += bullet.velocity * dt
 		bullet.age += dt
+		if int(bullet.get("bounce_left", 0)) > 0: Synergy.bounce_step(self, bullet)
 		if SpecialEnemies.intercept_prism(self,bullet,previous):
 			bullets.erase(bullet)
 			continue
@@ -729,9 +732,18 @@ func attack_damage() -> float:
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
 
+## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
+func mirror_position() -> Vector2:
+	return (BOUNDS.position + BOUNDS.end - player).clamp(BOUNDS.position, BOUNDS.end)
+
+## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
+func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int) -> void:
+	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount)
+	else: fire_bullet(at, direction, amount, target_id)
+
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
 	if bullets.size() >= 180: return
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "boomerang": stat("perk_boomerang") > 0 and not drone, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 3 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	bullets.append(bullet)
 	shots_fired += 1

@@ -941,3 +941,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - New: 추적 소환수 card, summon lines (8) and absorb lines (5), `Synergy.step_seekers/spawn_seeker`, execution threshold with health-bar notch, perk effects (dash invulnerability, right-click parry, boomerang bullets, split fragments, overload, pulse). Seekers and the parry ring are drawn in world.gd.
 - Tests: new perk_test 40/0; card_lines 68/0; foundation/phase2/boss/ui/card_logic tests adapted (levels 10/20/30 are perk levels now; the roulette tests use levels 40/50/60); full suite green. Not eye-checked: perk window, special draw show, seekers, parry ring, execution notches.
 - Not built: ships (spec pasted by the user is kept for later), 소환/흡수 are not yet in the odds table of the P key.
+
+## 2026-10-16 Claude Sonnet 5.5 - perks replaced: 벽 반사탄, 레이저, 거울 분신
+- Removed 분열탄, 과부하, 충격 펄스. Lv20 pair = 돌아오는 탄 / 벽 반사탄 (`Synergy.bounce_step`, bullets carry `bounce_left`). Lv30 pair = 레이저 (`Synergy.fire_beam`, hit-scan, 70%, procs on the first 12 targets, beams drawn from `state.beams`) / 거울 분신 (`mirror_position`, `_fire_main`, twin drawn in world.gd).
+- Tests: perk_test 45/0; full suite green. Not eye-checked: beam look, twin ship, bounce feel.

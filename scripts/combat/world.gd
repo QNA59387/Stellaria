@@ -510,6 +510,11 @@ func _draw() -> void:
 	for bullet: Dictionary in state.bullets:
 		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
+	for beam: Dictionary in state.beams:
+		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
+		draw_line(beam.from, beam.to, Color(0.3, 0.85, 1.0, 0.22 * fade), 16.0 * fade + 4.0, true)
+		draw_line(beam.from, beam.to, Color(0.6, 0.95, 1.0, 0.7 * fade), 6.0 * fade + 2.0, true)
+		draw_line(beam.from, beam.to, Color(1, 1, 1, 0.95 * fade), 2.5, true)
 	for seeker: Dictionary in state.seekers:
 		var heading: Vector2 = seeker.velocity.normalized() if seeker.velocity.length_squared() > 1.0 else Vector2.RIGHT
 		var tail: Vector2 = seeker.pos - heading * 20.0
@@ -565,6 +570,12 @@ func _draw() -> void:
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE)
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0)
 		draw_set_transform(Vector2.ZERO)
+		if state.stat("perk_mirror") > 0:
+			var ghost: Vector2 = state.mirror_position()
+			draw_set_transform(ghost, 0.0, Vector2.ONE * DRAW_SCALE * 0.9)
+			Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false)
+			draw_set_transform(Vector2.ZERO)
+			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, true)
 		if state.shield > 0:
 			draw_circle(pos, 27, Color(0.45,0.85,1,0.07))
 			draw_arc(pos, 27, 0, TAU, 48, Color(0.55,0.9,1,0.55), 1.5, true)

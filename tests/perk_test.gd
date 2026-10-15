@@ -42,10 +42,10 @@ func verify() -> void:
 	level_up(other)
 	check(other.cards[0].id == "perk_dash", "every run sees the same pair")
 	s.level = 19; level_up(s)
-	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_split", "level twenty: bullet perks")
+	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_bounce", "level twenty: bullet-path perks")
 	s.apply_perk(1)
 	s.level = 29; level_up(s)
-	check(s.perk_draw and s.cards[0].id == "perk_overload", "level thirty: timed perks")
+	check(s.perk_draw and s.cards[0].id == "perk_laser" and s.cards[1].id == "perk_mirror", "level thirty: laser or twin")
 	s.apply_perk(1)
 	s.level = 39; level_up(s)
 	check(not s.perk_draw and s.cards.size() == 3, "beyond thirty it is the roulette / ordinary draw again")
@@ -74,19 +74,39 @@ func verify() -> void:
 	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), 40.0), "it turns back at 40% damage")
 	for i in 80: s.tick(0.05, Vector2.ZERO, s.player, false)
 	check(not s.bullets.has(bullet), "and is gone once it is back at the ship")
-	# --- 분열탄.
-	s = fresh(); s.stats["perk_split"] = 1.0
+	# --- 벽 반사탄.
+	s = fresh(); s.stats["perk_bounce"] = 1.0
+	foe = target(s, Vector2(100, 700))
+	s.fire_bullet(Vector2(1200, 400), Vector2.RIGHT, 100.0)
+	bullet = s.bullets[0]
+	check(int(bullet.bounce_left) == 3, "the bullet may bounce three times")
+	for i in 6: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(int(bullet.bounce_left) == 2 and bullet.velocity.x < 0.0 and is_equal_approx(float(bullet.damage), 125.0), "it bounced off the edge with +25% damage")
+	# --- 레이저.
+	s = fresh(); s.stats["perk_laser"] = 1.0
+	var near_foe := target(s, Vector2(800, 400))
+	var far_foe := target(s, Vector2(1200, 402))
+	var off_foe := target(s, Vector2(1000, 500))
+	s.aim = Vector2.RIGHT
+	s.fire_timer = 0.0
+	s.tick(0.05, Vector2.ZERO, Vector2(1200, 400), true)
+	check(s.beams.size() >= 1 and s.bullets.is_empty(), "the laser replaces bullets with a beam")
+	check(near_foe.hp < near_foe.max_hp and far_foe.hp < far_foe.max_hp and is_equal_approx(off_foe.hp, off_foe.max_hp), "the beam pierces everything on its line and nothing beside it")
+	Synergy.step_perks(s, 1.0)
+	check(s.beams.is_empty(), "the flash fades")
+	s = fresh(); s.stats["perk_laser"] = 1.0
+	var guard_foe := target(s, Vector2(900, 400))
+	Synergy.fire_beam(s, Vector2(620, 400), Vector2.RIGHT, 100.0)
+	check(is_equal_approx(guard_foe.max_hp - guard_foe.hp, 70.0), "the beam does 70% of the shot")
+	# --- 거울 분신.
+	s = fresh(); s.stats["perk_mirror"] = 1.0
+	var mirrored: Vector2 = s.mirror_position()
+	check(mirrored.distance_to(s.BOUNDS.position + s.BOUNDS.end - s.player) < 0.01, "the twin sits across the centre of the field")
 	foe = target(s, Vector2(900, 400))
-	Effects.impact(s, {"damage": 100.0, "hit": {}, "velocity": Vector2.RIGHT * 300.0}, foe)
-	check(s.bullets.size() == 2 and is_equal_approx(float(s.bullets[0].damage), 30.0), "two fragments at 30%")
-	# --- 과부하 and 충격 펄스.
-	s = fresh(); s.stats["perk_overload"] = 1.0; s.overload_cd = 0.0
-	s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(s.overload_time > 2.5, "the overload window opens")
-	s = fresh(); s.stats["perk_pulse"] = 1.0; s.pulse_cd = 0.0
-	foe = target(s, Vector2(700, 400))
-	s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(foe.hp < foe.max_hp, "the pulse hits enemies nearby")
+	s.aim = Vector2.RIGHT
+	s.fire_timer = 0.0
+	s.tick(0.05, Vector2.ZERO, Vector2(900, 400), true)
+	check(s.bullets.size() == 2 and is_equal_approx(float(s.bullets[1].damage), float(s.bullets[0].damage) * 0.7), "the twin fires too, at 70%")
 	# --- Boss special draws.
 	s = fresh(); s.elapsed = 320
 	var boss: Dictionary = Boss.begin(s, 13)
