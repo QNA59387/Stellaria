@@ -893,3 +893,11 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Enemies: kind 11 (accelerating meteor) no longer rolled; 시공 도약 leaps 1 s after appearing; 급속 돌진체 100,000 HP, dash-style warning lane, boss-bar entry, spawns 30/25/20/15/10/5 s apart (5 s minimum); 충격파/폭발 warnings and flashes made thicker/brighter.
 - Rules: base damage 7 (small meteor no longer one-shot), thinner opening waves, 연사 rate x0.8, 단발 orbiters removed; XP gems merge faster (0.35 s interval) with a new gem look.
 - Tests: full headless suite (soak excluded) green; boss_rewards rewritten (19), ui_input_gate adapted (121/0). Not verified by eye: user is gaming, no windowed run was made - every new visual (lanes, rings, gem, HUD) needs the user's look.
+
+## 2026-10-15 Claude Sonnet 5.5 - attack-power systems, new ship and shots, calmer edge alerts, five UI frames (user request)
+- Cards (tier 4, cap 3): 약점 노출 (a hit marks the target 3 s, marked targets take +12%/rank) and 근접 사격 (+18%/rank within 260 px). Pool 126, catalog 140.
+- Systems: combo power (+0.5% per combo, cap +25%) and dash link (+30% for 2.5 s after a dash) inside `attack_damage()`; the power orb already existed as the 과충전 buff.
+- `edge_alert.gd`: nothing while the shield recharges; steady (no throb/flicker) red band at low HP, steady faint cyan band at a nearly-empty shield, one fading flash on a break.
+- `Visuals.ship` and new `Visuals.player_bullet` (plasma lance) redrawn in the neon-cut look; world.gd uses them. Not eye-checked in a running game (user gaming).
+- UI frames: validation/20261015-ui-frame-1..5.png and -ui-frames-sheet.png (A corners, B bottom console, C ship-ring arcs, D side rails, E chamfered plates); drawn with Pillow, not in-engine.
+- Tests: new `attack_power_test` 11/0; foundation/phase2/explosive adapted; full suite (soak excluded) green.

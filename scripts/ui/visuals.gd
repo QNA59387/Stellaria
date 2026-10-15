@@ -195,25 +195,71 @@ static func _buff_glyph(canvas: CanvasItem, c: Vector2, kind: String, ink: Color
 				canvas.draw_line(c + d * 8.0, c + d * 4.0, ink, 2.2, true)
 		_:
 			canvas.draw_circle(c, 4.0, ink)
-## The player's ship, nose along `angle` (radians, 0 = right).
+## The player's ship, nose along `angle` (radians, 0 = right). Redesigned 2026-10-15 in the neon-cut look of the
+## meteors: a slim faceted dart, swept wings with lit and shaded panels, twin engines, a gem cockpit.
 static func ship(canvas: CanvasItem, at: Vector2, angle: float, time: float, hit_flash: bool, moving: bool) -> void:
-	var forward := Vector2.from_angle(angle)
-	var side := forward.orthogonal()
-	# Engine flame behind the ship.
-	var flame := 16.0 + 5.0 * sin(time * 30.0) + (9.0 if moving else 0.0)
-	glow(canvas, at - forward * 16.0, 20.0, Color(0.3, 0.75, 1.0, 0.55))
-	canvas.draw_colored_polygon(PackedVector2Array([at - forward * 9.0 + side * 5.0, at - forward * (9.0 + flame), at - forward * 9.0 - side * 5.0]), Color(0.45, 0.85, 1.0, 0.9))
-	canvas.draw_colored_polygon(PackedVector2Array([at - forward * 9.0 + side * 2.5, at - forward * (9.0 + flame * 0.55), at - forward * 9.0 - side * 2.5]), Color(0.92, 0.98, 1.0, 0.95))
-	var hull := Color.WHITE if hit_flash else Color("e9f1ff")
-	var trim := Color.WHITE if hit_flash else Color("3ea0ff")
-	# Wings, hull, cockpit.
-	canvas.draw_colored_polygon(PackedVector2Array([at + forward * 2.0 + side * 6.0, at - forward * 11.0 + side * 16.0, at - forward * 8.0 + side * 5.0]), trim)
-	canvas.draw_colored_polygon(PackedVector2Array([at + forward * 2.0 - side * 6.0, at - forward * 11.0 - side * 16.0, at - forward * 8.0 - side * 5.0]), trim)
-	canvas.draw_colored_polygon(PackedVector2Array([at + forward * 20.0, at + side * 7.0 - forward * 4.0, at - forward * 11.0 + side * 5.0, at - forward * 11.0 - side * 5.0, at - side * 7.0 - forward * 4.0]), hull)
-	canvas.draw_colored_polygon(PackedVector2Array([at + forward * 20.0, at + side * 7.0 - forward * 4.0, at - forward * 11.0 + side * 5.0, at - forward * 11.0]), hull.darkened(0.16))
-	canvas.draw_colored_polygon(PackedVector2Array([at + forward * 11.0, at + side * 3.2 + forward * 1.0, at - forward * 3.0, at - side * 3.2 + forward * 1.0]), Color("1c4f9c") if not hit_flash else Color.WHITE)
-	canvas.draw_circle(at + forward * 5.0, 1.6, Color(0.75, 0.95, 1.0))
-	canvas.draw_polyline(PackedVector2Array([at + forward * 20.0, at + side * 7.0 - forward * 4.0, at - forward * 11.0 + side * 5.0, at - forward * 11.0 - side * 5.0, at - side * 7.0 - forward * 4.0, at + forward * 20.0]), Color(0.10, 0.20, 0.42, 0.9), 1.2, true)
+	var f := Vector2.from_angle(angle)
+	var s := f.orthogonal()
+	var flare := 1.0 + (0.6 if moving else 0.0)
+	var white := hit_flash
+	var lit := Color.WHITE if white else Color("f2f8ff")
+	var mid := Color.WHITE if white else Color("b8cdf0")
+	var shade := Color.WHITE if white else Color("5d78b4")
+	var deep := Color.WHITE if white else Color("273a6e")
+	var neon := Color.WHITE if white else Color("46e4ff")
+	glow(canvas, at - f * 14.0, 22.0, Color(0.3, 0.75, 1.0, 0.45))
+	# Twin engine flames, flickering.
+	for k in [-1.0, 1.0]:
+		var root: Vector2 = at - f * 12.0 + s * 4.5 * k
+		var len := (13.0 + 4.0 * sin(time * 34.0 + k)) * flare
+		canvas.draw_colored_polygon(PackedVector2Array([root + s * 2.8, root - f * len, root - s * 2.8]), Color(0.35, 0.85, 1.0, 0.9))
+		canvas.draw_colored_polygon(PackedVector2Array([root + s * 1.3, root - f * len * 0.55, root - s * 1.3]), Color(0.95, 1.0, 1.0, 0.95))
+	# Wings: a lit upper panel and a shaded lower one on each side.
+	for k in [-1.0, 1.0]:
+		var root_front: Vector2 = at + f * 3.0 + s * 4.0 * k
+		var tip: Vector2 = at - f * 15.0 + s * 19.0 * k
+		var root_back: Vector2 = at - f * 12.0 + s * 6.0 * k
+		var fold: Vector2 = at - f * 4.0 + s * 12.0 * k
+		canvas.draw_colored_polygon(PackedVector2Array([root_front, fold, root_back]), mid if k > 0 else shade)
+		canvas.draw_colored_polygon(PackedVector2Array([fold, tip, root_back]), shade if k > 0 else deep)
+		canvas.draw_polyline(PackedVector2Array([root_front, fold, tip, root_back]), Color(neon, 0.9), 1.3, true)
+		canvas.draw_circle(tip, 1.7, Color(1.0, 0.45, 0.55) if k < 0 else Color(0.5, 1.0, 0.7))
+	# Fuselage: two halves meeting in a bright spine.
+	var nose: Vector2 = at + f * 22.0
+	var shoulder_l: Vector2 = at + f * 1.0 + s * 6.5
+	var shoulder_r: Vector2 = at + f * 1.0 - s * 6.5
+	var tail_l: Vector2 = at - f * 13.0 + s * 4.0
+	var tail_r: Vector2 = at - f * 13.0 - s * 4.0
+	var spine_back: Vector2 = at - f * 11.0
+	canvas.draw_colored_polygon(PackedVector2Array([nose, shoulder_l, tail_l, spine_back]), lit)
+	canvas.draw_colored_polygon(PackedVector2Array([nose, shoulder_r, tail_r, spine_back]), shade)
+	canvas.draw_polyline(PackedVector2Array([nose, shoulder_l, tail_l, spine_back, tail_r, shoulder_r, nose]), Color(neon, 0.95), 1.2, true)
+	canvas.draw_line(nose, spine_back, Color(1, 1, 1, 0.8), 1.0, true)
+	# Cockpit gem and a pulsing core.
+	var gem := PackedVector2Array([at + f * 13.0, at + f * 6.0 + s * 3.0, at + f * 1.0, at + f * 6.0 - s * 3.0])
+	canvas.draw_colored_polygon(gem, Color.WHITE if white else Color("1f6fd0"))
+	canvas.draw_colored_polygon(PackedVector2Array([gem[0], gem[1], gem[2]]), Color.WHITE if white else Color("62d8ff"))
+	canvas.draw_circle(at + f * 7.0 + s * 0.8, 1.1, Color(1, 1, 1, 0.9))
+	canvas.draw_circle(at - f * 9.0, 1.6 + 0.4 * sin(time * 9.0), Color(neon, 0.9))
+
+## One of the player's shots ("plasma lance", 2026-10-15): a faceted cyan bolt with a fading three-part tail.
+static func player_bullet(canvas: CanvasItem, at: Vector2, velocity: Vector2, radius: float, time: float) -> void:
+	var dir := velocity.normalized() if velocity.length_squared() > 0.001 else Vector2.RIGHT
+	var side := dir.orthogonal()
+	var r := maxf(radius, 3.0)
+	for i in 3:
+		var from := at - dir * (r * (2.2 + 3.2 * i))
+		var to := at - dir * (r * (2.2 + 3.2 * (i + 1)))
+		canvas.draw_line(from, to, Color(0.3, 0.82, 1.0, 0.55 - 0.17 * i), r * (1.5 - 0.35 * i), true)
+	var tip := at + dir * r * 3.0
+	var back := at - dir * r * 2.0
+	var up := at + side * r * 0.95
+	var down := at - side * r * 0.95
+	canvas.draw_colored_polygon(PackedVector2Array([tip + dir * 1.5, up + side * 1.5, back - dir * 1.5, down - side * 1.5]), Color(0.02, 0.06, 0.16, 0.6))
+	canvas.draw_colored_polygon(PackedVector2Array([tip, up, back]), Color("bff6ff"))
+	canvas.draw_colored_polygon(PackedVector2Array([tip, back, down]), Color("2fb8ff"))
+	canvas.draw_line(tip, back, Color.WHITE, maxf(1.0, r * 0.45), true)
+	canvas.draw_circle(at + dir * r * 0.4, r * 0.38 * (1.0 + 0.15 * sin(time * 40.0)), Color.WHITE)
 
 ## A glowing streak: wide soft line, bright core.
 static func streak(canvas: CanvasItem, from: Vector2, to: Vector2, color: Color, width: float) -> void:

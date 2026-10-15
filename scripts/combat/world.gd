@@ -490,7 +490,7 @@ func _draw() -> void:
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
 			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
 	for bullet: Dictionary in state.bullets:
-		Visuals.streak(self, bullet.pos - bullet.velocity.normalized() * 22, bullet.pos, Color("6fdcff"), float(bullet.get("radius", 4)) * 1.3)
+		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:

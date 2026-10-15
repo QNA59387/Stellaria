@@ -46,6 +46,7 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var dash_link := 0.0 # seconds of the post-dash damage window
 var dash_dir := Vector2.ZERO
 var dash_trail: Array = []
 var invincible := 0.0
@@ -272,6 +273,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
 		heal(stat("regen") * dt)
 	combo_timer = maxf(0, combo_timer - dt)
+	dash_link = maxf(0.0, dash_link - dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
 	elif destination != Vector2.INF:
@@ -570,6 +572,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	stamina -= DASH_COST
 	dash_dir = direction.normalized()
 	dash_time = DASH_TIME
+	dash_link = 2.5
 	event.emit("dash")
 	return true
 
@@ -687,10 +690,15 @@ func start_death() -> void:
 	feedback.emit("death", player)
 	event.emit("kill")
 
+## User request 2026-10-15 (attack-power systems): a rising kill combo adds up to +25%, and a dash leaves a
+## short +30% window ("dash link").
+func combo_power() -> float:
+	return 1.0 + minf(0.25, float(combo) * 0.005)
+
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
-	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
+	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0) * combo_power() * (1.3 if dash_link > 0.0 else 1.0)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
 	if bullets.size() >= 180: return

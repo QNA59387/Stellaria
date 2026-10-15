@@ -1688,6 +1688,24 @@
       "value": 0.25,
       "description": "보호막 초당 재생 +0.25",
       "cap": 3
+    },
+    {
+      "id": "weakpoint",
+      "name": "약점 노출",
+      "tier": 4,
+      "effect": "weakpoint",
+      "value": 1,
+      "description": "맞힌 적이 3초간 노출되어 받는 피해 +12%",
+      "cap": 3
+    },
+    {
+      "id": "closeshot",
+      "name": "근접 사격",
+      "tier": 4,
+      "effect": "closeshot",
+      "value": 1,
+      "description": "260 이내의 적에게 피해 +18%",
+      "cap": 3
     }
   ],
   "badges": [
