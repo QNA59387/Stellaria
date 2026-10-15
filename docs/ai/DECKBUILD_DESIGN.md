@@ -103,3 +103,12 @@ level-up draw stays (3 offered, pick 1). No cross-family combos (dropped by the 
   50% of what the level-up draw offers; the other 50% is shared by the six other attributes and neutral (proposal: neutral 20%,
   the six others 5% each). Neutral is mostly the old cards (damage, rate, crit, speed, experience ...). The pick is made at the start of
   a run, switching later is free (it only changes the odds); the window also lists what each attribute has stacked so far.
+
+## Revision 2026-10-16 (b): draw odds by attribute (replaces the 50% / 20% / 5% proposal)
+Base weights: each of the seven attributes 5%, neutral (무속성) 40%. The chosen attribute gets +25 points on top of its 5.
+- Chosen 화염 (any attribute): 그 속성 30%, other six 5% each (30%), 무속성 40%.
+- Chosen 무속성: 무속성 65%, all seven attributes 5% each (35%).
+- The attribute window prints under every attribute its chance for the current choice ("30%" for the chosen one, "5%" for the
+  others, "40%" / "65%" for neutral) and updates when the choice changes.
+- Rationale: the attribute should shape the build without making the game all about attributes; neutral cards (damage, rate, crit,
+  speed, experience ...) stay the most common single group.
