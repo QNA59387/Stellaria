@@ -18,6 +18,11 @@ const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 급속 돌진체.
 const COMET_KINDS := [20, 26]
+const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
+## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
+const BULLET_STYLE := 2
+## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
+const BULLET_SCALE := 0.8
 ## Length of the flash where a shot lands, in seconds.
 const IMPACT_TIME := 0.10
 ## User decision 2026-10-14: meteors, ship, crystals and shots are drawn somewhat larger.
@@ -107,6 +112,24 @@ func _process(dt: float) -> void:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
+
+## A shield plate of an orbit meteor broke (it takes one shot, user rule 2026-10-15): a white flash,
+## a ring that spreads and cyan shards flying out of the plate.
+func _draw_plate_break(flash: Dictionary) -> void:
+	var cyan := NeonKinds.colour_of(23)
+	var progress: float = clampf(1.0-float(flash.life)/0.5,0.0,1.0)
+	var fade := 1.0-progress
+	var at: Vector2 = flash.pos
+	var scale := maxf(14.0,float(flash.radius))
+	draw_circle(at,scale*0.5*(1.0-progress*0.5),Color(1,1,1,0.55*fade*fade))
+	draw_arc(at,scale*(0.3+1.4*progress),0,TAU,40,Color(cyan.lerp(Color.WHITE,0.5),0.9*fade),3.0*fade+1.0,true)
+	for i in 14:
+		var angle := float(i)*TAU/14.0+float(i%3)*0.21
+		var direction := Vector2.from_angle(angle)
+		var start := at+direction*scale*(0.2+1.1*progress*(0.7+0.3*float(i%4)/3.0))
+		var length := scale*0.45*fade+3.0
+		draw_line(start,start+direction.rotated(0.5)*length,Color(cyan.lerp(Color.WHITE,0.35),0.95*fade),2.5,true)
+	glows.append([at,scale*(1.2+progress),Color(cyan,0.55*fade)])
 
 ## A shot landed on the meteor at `at`: flash on the side that faces the player.
 func _add_impact(at: Vector2) -> void:
@@ -277,8 +300,8 @@ func _draw() -> void:
 		draw_arc(wave.pos,float(wave.radius),0,TAU,72,Color("8bd0ff"),4,true)
 		draw_arc(wave.pos,maxf(1,float(wave.radius)-8),0,TAU,72,Color(0.55,0.82,1,0.62),1,true)
 	for pickup: Dictionary in state.buff_pickups:
-		# A potion in the buff's colour; its name and effect are on the HUD icon after pickup.
-		Visuals.potion(self,pickup.pos,BUFF_COLORS[pickup.kind],state.elapsed)
+		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
+		Visuals.buff_orb(self,pickup.pos,BUFF_COLORS[pickup.kind],String(pickup.kind),state.elapsed)
 	for gem: Dictionary in state.gems:
 		Visuals.crystal(self, gem.pos, (6.0 if int(gem.value) < 40 else 8.0) * 1.3, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
 		glows.append([gem.pos, 16.0, Color(0.3, 0.8, 1.0, 0.30)])
@@ -293,10 +316,13 @@ func _draw() -> void:
 		var fitted := size * (48.0 / maxf(size.x, size.y))
 		var tint := Color(1.0, 0.2, 0.62) if chest_index == 7 and texture == chest_textures[6] else Color.WHITE
 		draw_texture_rect(texture, Rect2(chest.pos - fitted / 2, fitted), false, tint)
-	for edge: Dictionary in state.prism_waves:
-		var edge_color := Special.COLORS[17]
-		draw_line(edge.a,edge.b,Color(edge_color,0.25),8+int(edge.tier)*2,true)
-		draw_line(edge.a,edge.b,Color(edge_color,0.92),2.5+int(edge.tier),true)
+	var prism_centers := {}
+	for prism_owner: Dictionary in state.enemies:
+		if int(prism_owner.kind) == 17: prism_centers[int(prism_owner.id)] = Vector2(prism_owner.pos)
+	# Two passes: every depth wall first, then every face, so no wall is drawn over a neighbouring face.
+	for prism_layer in 2:
+		for edge: Dictionary in state.prism_waves:
+			NeonKinds.prism_edge(self,neon_lines,edge,prism_centers.get(int(edge.owner),(Vector2(edge.a)+Vector2(edge.b))*0.5),state.elapsed,prism_layer)
 	for enemy: Dictionary in state.enemies:
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
@@ -437,23 +463,8 @@ func _draw() -> void:
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:
-		if bool(bullet.get("temporal",false)):
-			var bullet_angle: float = bullet.velocity.angle()
-			var diamond := PackedVector2Array()
-			for local: Vector2 in [Vector2(10,0),Vector2(0,6),Vector2(-10,0),Vector2(0,-6)]: diamond.append(bullet.pos+local.rotated(bullet_angle))
-			draw_colored_polygon(diamond,Color("5de1ff"))
-			draw_polyline(PackedVector2Array(Array(diamond)+[diamond[0]]),Color("e6b8ff"),2,true)
-			draw_line(bullet.pos-bullet.velocity.normalized()*18,bullet.pos-bullet.velocity.normalized()*7,Color(0.70,0.38,1,0.65),4,true)
-		elif int(bullet.get("source",-1)) == 22:
-			var sniper_direction: Vector2 = bullet.velocity.normalized()
-			draw_line(bullet.pos-sniper_direction*minf(260,bullet.velocity.length()*0.14),bullet.pos,Color(1,0.93,0.47,0.72),5,true)
-			draw_line(bullet.pos-sniper_direction*minf(170,bullet.velocity.length()*0.09),bullet.pos,Color("fff4b0"),2,true)
-			draw_circle(bullet.pos,float(bullet.get("radius",3))+2,Color("fffcec"))
-		else:
-			# Plain and cheap: there can be more than two hundred of these.
-			draw_circle(bullet.pos,float(bullet.get("radius",5))+2.0,Color(1,0.3,0.55,0.35))
-			draw_circle(bullet.pos,float(bullet.get("radius",5)),Color("ff5878"))
-			draw_circle(bullet.pos,float(bullet.get("radius",5))*0.45,Color(1,0.9,0.95))
+		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
+		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)))
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = state.BossFlow.COLORS[int(hazard.source)]
@@ -514,6 +525,8 @@ func _draw() -> void:
 		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
 		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
 		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(0.70,0.32,1,alpha)
-		if flash.kind == "chain": draw_line(flash.pos,flash.to,Color(0.5,0.9,1,alpha),2,true)
+		if flash.kind == "satellite_break":
+			_draw_plate_break(flash)
+		elif flash.kind == "chain": draw_line(flash.pos,flash.to,Color(0.5,0.9,1,alpha),2,true)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,true)

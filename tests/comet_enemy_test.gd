@@ -17,20 +17,22 @@ func verify() -> void:
 	var s = fresh()
 	var e: Dictionary = s.spawn_enemy(Vector2(200,220),20)
 	check(not e.trail_started and e.trail_pos == e.pos,"source trail fields initialize")
-	check(e.radius >= 18.4 and e.radius <= 27.6 and e.hp > 0,"catalog stats and size variation")
+	# User request 2026-10-15: smaller comet (catalog radius 23 -> 15, size variation 0.8-1.2).
+	check(e.radius >= 12.0 and e.radius <= 18.0 and e.hp > 0,"catalog stats and size variation")
 	e.speed = 0
 	Special.step(s,e,0.1)
 	check(e.trail_started and s.trails.size() == 1,"first movement step emits initial trail")
-	check(s.trails[0].life == 4.095 and s.trails[0].owner == e.id,"source lifetime and owner")
+	# User request 2026-10-15: the trail lasts 8 s instead of the source's 4.095 s.
+	check(s.trails[0].life == Special.COMET_TRAIL_LIFE and Special.COMET_TRAIL_LIFE == 8.0 and s.trails[0].owner == e.id,"trail lifetime and owner")
 	var spacing: float = maxf(16,e.radius*1.35)
 	e.pos += Vector2(spacing*3.4,0)
 	Special.emit_comet_trail(s,e)
 	check(s.trails.size() == 4,"distance emits evenly spaced trail circles")
 	check(is_equal_approx(s.trails[1].pos.distance_to(s.trails[2].pos),spacing),"source distance spacing")
-	for i in 300:
+	for i in 1000:
 		e.pos += Vector2(spacing,0)
 		Special.emit_comet_trail(s,e)
-	check(s.trails.size() == 220,"trail entity cap")
+	check(s.trails.size() == Special.TRAIL_CAP and Special.TRAIL_CAP == 900,"trail entity cap")
 	s = fresh(); e = s.spawn_enemy(Vector2(200,220),20); e.speed = 100
 	var before: Vector2 = e.pos
 	Special.step(s,e,0.1)

@@ -165,7 +165,7 @@ func verify() -> void:
 	check(run.modal_kind == "probability","P shows the odds during a card choice")
 	press(KEY_ENTER)
 	check(run.modal_kind == "cards" and run.state.owned.is_empty(),"ENTER closes the panel and does not pick a card")
-	run.card_age = 10.0; run._update_hud(); press(KEY_2)
+	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); press(KEY_2)
 	check(run.state.cards.is_empty() and run.state.owned.size() == 1 and run.modal_kind == "" and not run.state.paused,"after returning a card can be picked and play goes on")
 	run.state.xp = run.state.next_xp; run.state._check_level()
 	press(KEY_ESCAPE); press(KEY_Q); press(KEY_Q)

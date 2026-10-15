@@ -302,7 +302,7 @@ func verify() -> void:
 	check(run.state.paused and run.modal_kind == "pause","the panel opens again after the draw")
 	press(KEY_ESCAPE)
 	run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
-	run.card_age = 10.0; run._update_hud()
+	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud()
 	wanted = String(run.state.cards[2].id)
 	var before := int(run.state.owned.get(wanted,0))
 	var total := 0

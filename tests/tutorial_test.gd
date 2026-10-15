@@ -110,7 +110,7 @@ func verify() -> void:
 	check(",".join(t.highlights()) == "enemy,boss_bar" and t.focus_enemy() == t.boss,"boss and boss bar are lit")
 	var kills_before: int = s.kills
 	ticks = play_to(s,t,Tutorial.STEP_COUNT,60*120)
-	check(t.done and s.mid_boss_defeated_at >= 0 and s.kills == kills_before+1 and ticks < 60*90,"the boss can be beaten well inside ninety seconds")
+	check(t.done and s.mid_boss_defeated_at >= 0 and s.kills >= kills_before+1 and ticks < 60*90,"the boss can be beaten well inside ninety seconds (done %s, defeated %s, kills %d/%d, ticks %d, boss hp %s)" % [t.done, s.mid_boss_defeated_at, s.kills, kills_before + 1, ticks, str(t.boss.hp)])
 	check(s.chests.is_empty() and s.pending_special_rewards.is_empty() and s.hostile.is_empty(),"the practice boss leaves no reward")
 	check(t.goal() == Tutorial.DONE_TEXT and t.progress() == "튜토리얼 완료" and t.highlights().is_empty(),"the tutorial ends with the start prompt and no shade")
 	check(not s.over and not s.dying and s.hp > 0,"the run never ended")

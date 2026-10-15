@@ -154,6 +154,10 @@ func _spawn_dasher() -> void:
 	dasher = state.spawn_enemy(at, 4)
 	# It must survive the player's fire long enough to dash.
 	dasher.hp = 1000000.0; dasher.max_hp = 1000000.0
+	# The danger lane is now only as wide as the meteor (DASH_MARGIN 0, user rule 2026-10-15) and a
+	# random speed factor could make the dash end short of a player who stands still. The practice
+	# dasher always dashes the full standard length (1560 * 0.45 = 702 px), far past the 430 px it starts at.
+	dasher.speed_factor = 1.0
 	dashing = false
 
 func _update_dodge() -> void:

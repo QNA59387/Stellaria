@@ -42,7 +42,7 @@ func verify() -> void:
 	for i in 17: stationary(s.spawn_enemy(Vector2(200+i*20,200),0))
 	s.queue_temporal_summon(Vector2(600,300)); s.queue_temporal_summon(Vector2(800,300))
 	splitter.hp = 0; tick(s,0.01)
-	check(s.enemies.size() == 19 and s.temporal_summons.size() == 2,"split children use only ordinary slots")
+	check(s.enemies.size() == 17 and s.temporal_summons.size() == 2,"a dead split meteor adds no children (split removed 2026-10-15)")
 	s = fresh()
 	var body: Dictionary = s.spawn_enemy(Vector2(220,300),0)
 	var orbit: Dictionary = s.spawn_enemy(Vector2(500,300),23)

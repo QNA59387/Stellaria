@@ -1,9 +1,15 @@
 extends RefCounted
 ## Phase-three dispatch boundary. Return true only when this module owns movement.
 ## Future patterns belong in separate handlers; unknown kinds keep their old path.
+const Muzzle = preload("res://scripts/combat/muzzle.gd")
+## User request 2026-10-15: comet trails last longer (source: 4.095 s) and several comets must all
+## keep their trails, so the shared cap is raised (source: 220 points for all of them together).
+const MINE_SPIN := 1.3
+const COMET_TRAIL_LIFE := 8.0
+const TRAIL_CAP := 900
 const KINDS := [4, 5, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
 const DASH_KINDS := [4, 5]
-## Half-width a dashing 돌진 / 연쇄 돌진 adds to its own radius for contact and for the danger lane
+## Half-width a dashing ?뚯쭊 / ?곗뇙 ?뚯쭊 adds to its own radius for contact and for the danger lane
 ## (was 8.5 for contact and 16 for the lane; user asked 2026-10-15 for the lane to be as wide as the
 ## meteor itself).
 const DASH_MARGIN := 0.0
@@ -313,6 +319,8 @@ static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	# User request 2026-10-15: the mine tumbles as it comes (it had no rotation at all).
+	e.rotation = float(e.get("rotation",0.0))+dt*MINE_SPIN
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
 		e.warning = 0.35
 		e.attack = 3.0
@@ -442,7 +450,7 @@ static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float =
 static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
-	s.hostile.append({"pos":e.pos,"velocity":e.pos.direction_to(e.aim)*speed,
+	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
 		"damage":SNIPER_DAMAGE*s.threat(0.12),"radius":3.0,"source":22,"age":0.0})
 	s.event.emit("sniper")
 
@@ -603,8 +611,12 @@ static func first_satellite_contact(s: RefCounted, bullet: Dictionary, previous:
 	return result
 
 static func hit_satellite(s: RefCounted, bullet: Dictionary, contact: Dictionary) -> void:
+	# User rule (2026-10-15): a shield plate breaks on the first shot it blocks and never comes back
+	# (it had 55 health that damage wore down). The break is shown by the "satellite_break" effect.
 	var satellites: Array = contact.enemy.satellites
-	satellites[int(contact.index)] = float(satellites[int(contact.index)])-float(bullet.damage)
+	satellites[int(contact.index)] = 0.0
+	var plate := satellite_position(contact.enemy,int(contact.index))
+	s.effect.emit("satellite_break",Vector2(plate.x,plate.y),Vector2.ZERO,float(contact.enemy.radius))
 	s.feedback.emit("hit_enemy",contact.center)
 
 static func player_hits_satellite(e: Dictionary, player: Vector2) -> bool:
@@ -728,11 +740,11 @@ static func emit_comet_trail(s: RefCounted, e: Dictionary) -> void:
 	if not bool(e.trail_started):
 		e.trail_started = true
 		e.trail_pos = e.pos
-		if s.trails.size() < 220:
-			s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":4.095,"owner":int(e.id)})
+		if s.trails.size() < TRAIL_CAP:
+			s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id)})
 	var spacing := maxf(16,float(e.radius)*1.35)
 	var travel: float = e.trail_pos.distance_to(e.pos)
-	while travel >= spacing and s.trails.size() < 220:
+	while travel >= spacing and s.trails.size() < TRAIL_CAP:
 		e.trail_pos = e.trail_pos.move_toward(e.pos,spacing)
-		s.trails.append({"pos":e.trail_pos,"radius":float(e.radius),"life":4.095,"owner":int(e.id)})
+		s.trails.append({"pos":e.trail_pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id)})
 		travel = e.trail_pos.distance_to(e.pos)

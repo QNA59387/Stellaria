@@ -142,39 +142,46 @@ func verify() -> void:
 	root.add_child(run); await process_frame
 	run.set_physics_process(false); run.state.spawning = false; run.state.treasure_next = INF
 	run.state.level = 3; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
+	# User request 2026-10-15: the basic draw shows three face-down cards; each turns over when the mouse
+	# (or a click, or its number key) reaches it and can be chosen once its own flip is done.
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.luck_roulette and run.card_age == 0.0,"level-up modal opens with a fresh reveal clock")
-	check(run.card_buttons.size() == 3 and run.card_buttons.all(func(b: Button) -> bool: return b.disabled) and run.card_hint.text.contains("공개 중"),"level-up cards are locked while they are revealed")
-	check(not run.card_buttons[0].text.contains("???"),"ordinary level-up cards are shown face up")
+	check(run.card_buttons.size() == 3 and run.manual_reveals == [-1.0,-1.0,-1.0] and run.card_buttons.all(func(b: Button) -> bool: return not b.disabled) and run.card_hint.text.contains("뒤집"),"level-up cards start face down and can be turned over")
+	check(run.card_buttons.all(func(b: Button) -> bool: return not b.text.contains("???")) and run.overlay.find_children("*", "Control", true, false).any(func(n: Node) -> bool: return n.get_script() == run.CardView),"the basic draw is drawn by CardView")
+	var flip: float = run.CardView.FLIP_TIME
 	run._select_card(0)
-	check(run.state.cards.size() == 3 and run.state.owned.is_empty(),"a click during the reveal picks nothing")
+	check(run.state.cards.size() == 3 and run.state.owned.is_empty() and run.manual_reveals[0] == 0.0,"a click on a face-down card only turns it over")
+	run._select_card(0)
 	run._unhandled_input(key(KEY_1))
-	check(run.state.cards.size() == 3,"a number key during the reveal picks nothing")
-	run.card_age = 2.74; run._update_hud(); run._select_card(1)
-	check(run.state.cards.size() == 3 and run.card_buttons[1].disabled,"three cards stay locked until 0.3 + 2 x 0.55 + 1.35 = 2.75 s")
-	run.card_age = 2.75; run._update_hud()
-	check(run.card_buttons.all(func(b: Button) -> bool: return not b.disabled) and run.card_hint.text.contains("선택하세요"),"cards unlock at 2.75 s")
+	check(run.state.cards.size() == 3,"no pick while a card is still turning")
+	run.card_age = flip - 0.01; run._update_hud(); run._select_card(0)
+	check(run.state.cards.size() == 3 and run.card_buttons[0].disabled,"a card stays locked until its flip is done")
+	run.card_age = flip; run._update_hud()
+	check(not run.card_buttons[0].disabled and not run.card_buttons[1].disabled and run.card_hint.text.contains("선택하세요"),"a turned card unlocks and the others can still be turned")
+	run._unhandled_input(key(KEY_2))
+	check(run.manual_reveals == [0.0,flip,-1.0] and run.state.cards.size() == 3,"a number key turns its card over")
+	run.card_age = 1.3; run._update_hud()
 	var picked := String(run.state.cards[1].id)
 	run._select_card(1)
-	check(run.state.cards.is_empty() and int(run.state.owned.get(picked,0)) == 1 and not run.overlay.visible,"the pick after the reveal is applied and closes the modal")
-	# Reroll restarts the lock.
+	check(run.state.cards.is_empty() and int(run.state.owned.get(picked,0)) == 1 and not run.overlay.visible,"the pick after the flip is applied and closes the modal")
+	# Reroll turns every card face down again.
 	run.state.card_rerolls = 1; run.state.xp = run.state.next_xp; run.state._check_level()
 	run.card_age = 5.0; run._update_hud()
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_RIGHT; click.pressed = true
 	run._card_gui_input(click,2); run._update_hud()
-	check(run.state.card_rerolls == 0 and run.card_age == 0.0 and run.card_buttons.all(func(b: Button) -> bool: return b.disabled),"a reroll restarts the reveal lock")
+	check(run.state.card_rerolls == 0 and run.card_age == 0.0 and run.manual_reveals == [-1.0,-1.0,-1.0],"a reroll turns every card face down again")
 	run._select_card(0)
 	check(run.state.cards.size() == 3,"no pick right after a reroll")
 	run.card_age = 3.0; run._select_card(0)
-	check(run.state.cards.is_empty(),"pick allowed again after the new reveal")
-	# Two queued level-ups: the second draw has its own lock.
+	check(run.state.cards.is_empty(),"pick allowed again after the new flip")
+	# Two queued level-ups: the second draw has its own face-down cards.
 	run.state.xp = run.state.next_xp*40.0; run.state._check_level()
-	run.card_age = 3.0; run._select_card(0); run._update_hud()
-	check(run.state.cards.size() == 3 and run.overlay.visible and run.card_age == 0.0,"a queued level-up opens with its own reveal clock")
+	run.card_age = 3.0; run._select_card(0); run.card_age = 4.0; run._select_card(0); run._update_hud()
+	check(run.state.cards.size() == 3 and run.overlay.visible and run.card_age == 0.0 and run.manual_reveals == [-1.0,-1.0,-1.0],"a queued level-up opens with its own face-down cards")
 	run._select_card(0)
 	check(run.state.cards.size() == 3,"the queued draw cannot be picked through by a double click")
 	run.state.xp = 0; run.card_age = 3.0; run._select_card(0)
-	check(run.state.cards.is_empty() and not run.overlay.visible,"queued draw resolved after its reveal")
+	check(run.state.cards.is_empty() and not run.overlay.visible,"queued draw resolved after its flip")
 	# Luck roulette: each card must be revealed by a click or key first.
 	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
 	check(run.state.level == 10 and run.state.luck_roulette and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"roulette cards start face down and clickable")
@@ -227,13 +234,14 @@ func verify() -> void:
 	check(run.state.cards.is_empty() and not run.overlay.visible,"chest confirm closes the modal")
 	# The real loop advances the clock.
 	run.state.xp = run.state.next_xp; run.state._check_level()
+	run._select_card(0)
 	run.set_physics_process(true)
 	var frames := 0
 	while not run._cards_ready() and frames < 600:
 		await physics_frame
 		frames += 1
 	run.set_physics_process(false)
-	check(run._cards_ready() and frames >= 160 and frames <= 172,"the physics loop unlocks a level-up draw after about 2.75 s (%d frames)" % frames)
+	check(run._cards_ready() and frames >= 18 and frames <= 24,"the physics loop finishes a card's flip after about 0.32 s (%d frames)" % frames)
 	run._select_card(0)
 	check(run.state.cards.is_empty(),"pick accepted after the real-time reveal")
 	run.queue_free(); await process_frame

@@ -61,10 +61,12 @@ func verify() -> void:
 	var satellite := Special.satellite_position(orbit,0)
 	check(is_equal_approx(Vector2(satellite.x,satellite.y).distance_to(orbit.pos),orbit.radius+18),"satellite uses source orbit radius")
 	bullet = {"pos":Vector2(satellite.x,satellite.y),"velocity":Vector2.ZERO,"damage":20.0,"radius":4.0}
-	var sat_before: float = orbit.satellites[0]
-	check(Special.intercept_satellite(s,bullet,bullet.pos) and is_equal_approx(orbit.satellites[0],sat_before-20),"satellite intercepts and consumes projectile damage")
 	s.player = Vector2(satellite.x,satellite.y)
 	check(Special.player_hits_satellite(orbit,s.player),"living satellite has player contact collision")
+	# User rule (2026-10-15): a plate breaks on the first shot it blocks, whatever the damage, and never returns.
+	bullet.damage = 1.0
+	check(Special.intercept_satellite(s,bullet,bullet.pos) and orbit.satellites[0] == 0.0,"satellite breaks on the first blocked projectile")
+	check(not Special.player_hits_satellite(orbit,s.player),"a broken plate no longer touches the player")
 	# User rule (2026-10-14): each plate covers 100 degrees of the orbit; the 20-degree gaps between
 	# plates let shots through.
 	var plate_mid: Vector2 = Vector2(satellite.x,satellite.y)-orbit.pos

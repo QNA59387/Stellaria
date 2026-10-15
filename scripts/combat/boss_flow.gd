@@ -3,6 +3,14 @@ extends RefCounted
 const KINDS := [13,14]
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
+# User request 2026-10-15: the mid boss's second phase fired too many bullets. The source fired a
+# ring of 10 (14 in overdrive) every 0.75 s (0.38 s) and rings of 17 in five volleys.
+const MID_BARRAGE_COUNT := 6
+const MID_BARRAGE_COUNT_OVERDRIVE := 8
+const MID_BARRAGE_PERIOD := 1.2
+const MID_BARRAGE_PERIOD_OVERDRIVE := 0.7
+const MID_RING_VOLLEYS_PHASE2 := 3
+const MID_RING_COUNT_PHASE2 := 12
 # HP ratios at which the next phase starts (source engine.py Game.tick). The phase
 # logic, the HUD markers and the codex text all read this one table.
 const PHASE_THRESHOLDS := {13:[0.5],14:[0.67,0.34]}
@@ -149,8 +157,8 @@ static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning
 	if int(e.phase) >= 2 and ready:
 		e.mid_barrage_timer = float(e.mid_barrage_timer)-raw_dt
 		if e.mid_barrage_timer <= 0:
-			for angle: float in _ring_angles(float(e.age)*0.8,14 if e.overdrive_timer > 0 else 10): _shot(s,e,angle)
-			e.mid_barrage_timer = 0.38 if e.overdrive_timer > 0 else 0.75
+			for angle: float in _ring_angles(float(e.age)*0.8,MID_BARRAGE_COUNT_OVERDRIVE if e.overdrive_timer > 0 else MID_BARRAGE_COUNT): _shot(s,e,angle)
+			e.mid_barrage_timer = MID_BARRAGE_PERIOD_OVERDRIVE if e.overdrive_timer > 0 else MID_BARRAGE_PERIOD
 	if e.dash > 0: return
 	var pattern := int(e.boss_pattern)%3
 	var warning_time := 0.60 if int(e.phase) >= 2 and pattern == 1 else 0.95
@@ -168,8 +176,8 @@ static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning
 		e.dash = 0.62; e.attack = 2.35 if int(e.phase) >= 2 else 3.0
 		s.event.emit("dash")
 	else:
-		var volleys := 5 if int(e.phase) >= 2 else 4
-		var count := 17 if int(e.phase) >= 2 else 14
+		var volleys := MID_RING_VOLLEYS_PHASE2 if int(e.phase) >= 2 else 4
+		var count := MID_RING_COUNT_PHASE2 if int(e.phase) >= 2 else 14
 		for volley in volleys:
 			_queue_volley(s,e,volley*(0.78 if int(e.phase) >= 2 else 1.0),
 				_ring_angles(float(e.age)+volley*0.11,count))

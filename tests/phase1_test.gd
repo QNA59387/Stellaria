@@ -122,7 +122,9 @@ func run_checks() -> void:
 		if not a.gems.is_empty(): goal = a.gems[0].pos
 		a.tick(1.0/60, a.player.direction_to(goal) if a.player.distance_to(goal) > 8 else Vector2.ZERO, goal)
 	check(a.elapsed > 179 and a.kills > 0 and a.orbs_collected > 0 and selections > 0, "180-second deterministic combat/XP/card soak")
-	check(a.enemies.size() <= 20 and a.bullets.size() <= 180, "enemy and projectile caps")
+	# Minions (hatchlings, weakened summons) live outside the ordinary ceiling of 20 (user rules 2026-10-12/14).
+	var ordinary_enemies: int = a.enemies.size() - a.minion_count()
+	check(ordinary_enemies <= 20 and a.bullets.size() <= 180, "enemy and projectile caps (ordinary %d, minions %d, bullets %d)" % [ordinary_enemies, a.minion_count(), a.bullets.size()])
 	print("SOAK: time=", a.elapsed, " kills=", a.kills, " orbs=", a.orbs_collected, " cards=", selections, " enemies=", a.enemies.size(), " bullets=", a.bullets.size())
 	# Real scene/UI checks, not only simulation.
 	var run = load("res://scenes/run.tscn").instantiate()
@@ -132,7 +134,7 @@ func run_checks() -> void:
 	run.state.xp = 90
 	run.state._check_level()
 	check(run.overlay.visible and run.modal_kind == "cards", "level-up signal opens card UI")
-	run.card_age = 10.0 # past the level-up reveal lock (P2-03 F4)
+	run.card_age = 10.0; run.reveal_all_cards() # past the level-up reveal (cards turned over)
 	run._select_card(0)
 	check(not run.overlay.visible, "card UI closes after selection")
 	run._show_pause()

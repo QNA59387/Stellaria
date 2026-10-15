@@ -13,6 +13,7 @@ const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const Spotlight = preload("res://scripts/ui/spotlight.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
+const CardView = preload("res://scripts/ui/card_view.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -616,7 +617,7 @@ func _update_hud() -> void:
 		var pickable := _cards_ready()
 		card_hint.text = _card_help_text(pickable)
 		for i in card_buttons.size():
-			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not pickable and not _needs_reveal(i)
+			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
 	if state.special_draw and is_instance_valid(special_hint):
 		var revealed := _special_ready()
 		special_hint.text = "스페셜 효과를 3번 선택하세요 · %d/%d" % [state.special_picks, State.SPECIAL_PICKS] if revealed else "스페셜 카드 공개 중…"
@@ -668,16 +669,36 @@ func _show_cards() -> void:
 	modal_column.add_child(card_hint)
 	card_buttons.clear()
 	var tier_names := TIER_NAMES
+	var basic := _is_basic_draw()
+	var card_row: HBoxContainer = null
+	if basic:
+		card_row = HBoxContainer.new()
+		card_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		card_row.add_theme_constant_override("separation", 22)
+		modal_column.add_child(card_row)
 	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
 	for i: int in shown:
 		var card: Dictionary = state.cards[i]
 		var description := String(card.description).replace("+", "+ ")
 		var tier := clampi(int(card.tier), 0, tier_names.size() - 1)
 		var face := "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description]
-		if _needs_reveal(i): face = "%d   ???\n클릭 또는 %d 키로 공개" % [i + 1, i + 1]
-		var button := _button(modal_column, face, _select_card.bind(i))
-		button.custom_minimum_size.y = 84
-		button.disabled = state.chest_selected >= 0 or (not state.chest_choices and not _cards_ready() and not _needs_reveal(i))
+		if _needs_reveal(i) and not basic: face = "%d   ???\n클릭 또는 %d 키로 공개" % [i + 1, i + 1]
+		var button: Button
+		if basic:
+			# User request 2026-10-15: the basic draw shows three face-down cards that turn over under the
+			# mouse. CardView draws them; this transparent button over each one keeps click, key, focus,
+			# right-click reroll and the locked/unlocked state exactly where the rules had them.
+			var view := CardView.new()
+			view.run = self
+			view.index = i
+			card_row.add_child(view)
+			button = _button(view, face, _select_card.bind(i))
+			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			button.modulate.a = 0.0
+		else:
+			button = _button(modal_column, face, _select_card.bind(i))
+			button.custom_minimum_size.y = 84
+		button.disabled = state.chest_selected >= 0 or (not state.chest_choices and not _card_pickable(i) and not _needs_reveal(i))
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if i == 0: button.grab_focus()
@@ -722,11 +743,37 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
-	return state.luck_roulette and not state.chest_choices and not state.special_draw and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
+	return (state.luck_roulette or _is_basic_draw()) and not state.chest_choices and not state.special_draw and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
+
+## The ordinary level-up draw (not a chest, a special chest or the luck roulette): three face-down cards that turn over under the mouse.
+func _is_basic_draw() -> bool:
+	return not state.cards.is_empty() and not state.chest_choices and not state.special_draw and not state.luck_roulette
+
+## Turns card index over (hover, click or its number key); the flip takes CardView.FLIP_TIME.
+func reveal_card(index: int) -> void:
+	if _needs_reveal(index): manual_reveals[index] = card_age
+
+## Turns every face-down card of a basic draw over as if each had been flipped a moment ago (tests and
+## accessibility; the player normally does it with the mouse, a click or a number key).
+func reveal_all_cards() -> void:
+	for i in manual_reveals.size():
+		if manual_reveals[i] < 0.0: manual_reveals[i] = card_age - CardView.FLIP_TIME - 0.01
+
+## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
+func _card_pickable(index: int) -> bool:
+	if state.cards.is_empty() or state.special_draw: return false
+	if state.chest_choices: return true
+	if _is_basic_draw():
+		return index >= 0 and index < manual_reveals.size() and manual_reveals[index] >= 0 and card_age - manual_reveals[index] >= CardView.FLIP_TIME
+	return _cards_ready()
 
 func _cards_ready() -> bool:
 	if state.cards.is_empty() or state.special_draw: return false
 	if state.chest_choices: return true
+	if _is_basic_draw():
+		for i in state.cards.size():
+			if _card_pickable(i): return true
+		return false
 	if state.luck_roulette:
 		for started: float in manual_reveals:
 			if started < 0 or card_age - started < CARD_REVEAL_TIME: return false
@@ -736,7 +783,8 @@ func _cards_ready() -> bool:
 func _card_help_text(pickable: bool) -> String:
 	var text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
 	if not state.chest_choices and not pickable:
-		text = "3장을 모두 공개하세요 · 클릭 또는 1 / 2 / 3" if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
+		if _is_basic_draw() and manual_reveals.all(func(started: float) -> bool: return started < 0): text = "카드에 마우스를 올리거나 클릭해 뒤집으세요 · 1 / 2 / 3"
+		else: text = "3장을 모두 공개하세요 · 클릭 또는 1 / 2 / 3" if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
 	if state.card_rerolls > 0: text += " · 우클릭 재추첨 %d회" % state.card_rerolls
 	return text
 
@@ -755,9 +803,10 @@ func _select_card(index: int) -> void:
 		return
 	if _needs_reveal(index):
 		manual_reveals[index] = card_age
-		_show_cards()
+		# Turning a basic card over is only an animation; the roulette rebuilds its face-down text.
+		if not _is_basic_draw(): _show_cards()
 		return
-	if not _cards_ready(): return
+	if not _card_pickable(index): return
 	if state.choose_card(index) and state.cards.is_empty():
 		card_key = ""
 		overlay.hide()

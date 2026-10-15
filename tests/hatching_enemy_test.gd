@@ -18,7 +18,7 @@ func verify() -> void:
 	var e: Dictionary = s.spawn_enemy(Vector2(300,240),21)
 	# User rule (2026-10-14): five small meteors circle the parent; one drops every two seconds.
 	check(e.attack == Special.HATCH_INTERVAL and Special.HATCH_INTERVAL == 2.0 and Special.HATCH_TOTAL == 5 and e.hatch_count == 0,"hatch timer and count")
-	check(e.hp > 0 and e.radius >= 25.6 and e.radius <= 38.4,"catalog stats and size variation")
+	check(e.hp > 0 and e.radius >= 17.6 and e.radius <= 26.4,"catalog stats and size variation (radius 22 since 2026-10-15)")
 	e.speed = 0
 	Special.step(s,e,1.5)
 	check(e.hatch_count == 0 and is_equal_approx(e.attack,0.5),"no early hatch")

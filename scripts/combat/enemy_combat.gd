@@ -1,6 +1,8 @@
 extends RefCounted
 ## Arcade engine.py: basic ranged enemies only; lasers/snipers remain phase three.
+const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const KINDS := [6, 7, 8]
+const MAX_COMETS := 2
 const DAMAGE := {6: 8.0, 7: 6.0, 8: 7.0}
 const PERIOD := {6: 2.0, 7: 0.6, 8: 2.0}
 
@@ -15,8 +17,14 @@ static func roll_kind(s: RefCounted) -> int:
 	if s.elapsed >= 180: shooters.append(9)
 	if not (s.elapsed < 60 and opening_count >= 2) and s.rng.randf() < chance:
 		return weighted(s, shooters, {6: 3.0, 7: 1.0, 8: 0.6, 9:1.5, 22:1.5})
-	var others := [0, 1, 2, 4, 5] if s.elapsed < 60 else [0, 1, 2, 3, 4, 5]
-	if s.elapsed >= 45: others.append(20)
+	# User decision 2026-10-15: the split meteor (kind 3) is gone from the game; the source added it at 60 s.
+	var others := [0, 1, 2, 4, 5]
+	if s.elapsed >= 45:
+		# User request 2026-10-15: at most two comets alive at once.
+		var comets := 0
+		for enemy: Dictionary in s.enemies:
+			if int(enemy.kind) == 20 and enemy.hp > 0: comets += 1
+		if comets < MAX_COMETS: others.append(20)
 	if s.elapsed >= 75: others.append(21)
 	if s.elapsed >= 90: others.append(10)
 	if s.elapsed >= 90: others.append(12)
@@ -54,15 +62,18 @@ static func advance(e: Dictionary, dt: float) -> bool:
 
 static func fire(s: RefCounted, e: Dictionary) -> void:
 	var angle: float = e.pos.angle_to_point(s.player)
+	# User request 2026-10-15: shots leave the drawn muzzle, not the middle of the meteor.
+	var origin: Vector2 = Muzzle.origin(int(e.kind), e.pos, float(e.radius), s.player)
 	if int(e.kind) == 8:
-		for i in range(-2, 3): shot(s, e, angle + i * 0.16)
-	else: shot(s, e, angle)
+		for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
+	else: shot(s, e, angle, origin)
 	e.attack = PERIOD[int(e.kind)]
 
-static func shot(s: RefCounted, e: Dictionary, angle: float) -> void:
+static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> void:
 	if s.hostile.size() >= 240: return
+	if origin == Vector2.INF: origin = e.pos
 	var speed: float = 330.0 * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30
-	s.hostile.append({"pos": e.pos, "velocity": Vector2.from_angle(angle) * speed,
+	s.hostile.append({"pos": origin, "velocity": Vector2.from_angle(angle) * speed,
 		"damage": float(DAMAGE[int(e.kind)]) * s.threat(0.12),
 		"radius": 5.0, "source": int(e.kind), "age": 0.0})
 	s.event.emit("enemy_shoot")

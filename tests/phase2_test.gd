@@ -35,7 +35,8 @@ func run_checks() -> void:
 	var splitter: Dictionary = state.spawn_enemy(Vector2(500,300), 3)
 	splitter.hp = 0
 	state.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
-	check(state.enemies.size() == 2 and int(state.enemies[0].kind) == 1 and int(state.enemies[1].kind) == 1, "split meteor creates two small meteors")
+	# User decision 2026-10-15: the split meteor is gone from the game and no longer splits.
+	check(state.enemies.is_empty(), "dead split meteor leaves nothing behind")
 	state = fresh()
 	var treasure: Dictionary = state.spawn_enemy(Vector2(500,300), 24)
 	treasure.hp = 0
@@ -58,7 +59,7 @@ func run_checks() -> void:
 		var enemy: Dictionary = state.spawn_enemy()
 		kinds[int(enemy.kind)] = true
 		state.enemies.clear()
-	check(kinds.has(0) and kinds.has(1) and kinds.has(2) and kinds.has(3), "basic meteor pool spawns four kinds")
+	check(kinds.has(0) and kinds.has(1) and kinds.has(2) and not kinds.has(3), "basic meteor pool spawns three kinds (no split meteor)")
 	state = fresh(77)
 	state.spawning = true
 	# This soak verifies combat/growth stability, not player survival balance. Source hazards
@@ -75,7 +76,9 @@ func run_checks() -> void:
 		var goal: Vector2 = state.gems[0].pos if not state.gems.is_empty() else Vector2(640,380)
 		state.tick(1.0/60, state.player.direction_to(goal) if state.player.distance_to(goal) > 8 else Vector2.ZERO, goal)
 	check(state.elapsed > 299 and state.kills > 0 and picks > 0 and not state.over, "five-minute combat/growth soak")
-	check(state.enemies.size() <= 20 and state.bullets.size() <= 180, "entity caps after five minutes")
+	# Minions (hatchlings, weakened summons) live outside the ordinary ceiling of 20 (user rules 2026-10-12/14).
+	var ordinary_count: int = state.enemies.size() - state.minion_count()
+	check(ordinary_count <= 20 and state.bullets.size() <= 180, "entity caps after five minutes (ordinary %d, minions %d, bullets %d)" % [ordinary_count, state.minion_count(), state.bullets.size()])
 	for path in ["ambient", "shot", "enemy-shot", "hit", "kill", "xp"]:
 		check(ResourceLoader.exists("res://assets/audio/%s.wav" % path), "audio asset " + path)
 	print("PHASE2_SOAK: time=", state.elapsed, " kills=", state.kills, " cards=", picks, " chests=", state.chests_opened)

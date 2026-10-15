@@ -57,11 +57,12 @@ func verify() -> void:
 	pair = fresh(13,2); s = pair[0]; e = pair[1]
 	e.attack = 10; e.mid_barrage_timer = 0
 	Boss.step(s,e,0,0)
-	check(s.hostile.size() == 10 and is_equal_approx(e.mid_barrage_timer,0.75),"mid phase2 continuous ten-shot barrage cadence")
-	s.hostile.clear(); Boss.step(s,e,0,0.74)
+	# User request 2026-10-15: fewer bullets in the second phase (source: ten shots every 0.75 s).
+	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT and Boss.MID_BARRAGE_COUNT == 6 and is_equal_approx(e.mid_barrage_timer,Boss.MID_BARRAGE_PERIOD) and Boss.MID_BARRAGE_PERIOD == 1.2,"mid phase2 continuous six-shot barrage cadence")
+	s.hostile.clear(); Boss.step(s,e,0,1.19)
 	check(s.hostile.is_empty(),"phase2 barrage cannot repeat early")
 	Boss.step(s,e,0,0.011)
-	check(s.hostile.size() == 10,"phase2 barrage repeats at point75 seconds")
+	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT,"phase2 barrage repeats after 1.2 seconds")
 
 	var expected_queues := {0:[4,16],1:[4,16],3:[4,9],4:[3,20]}
 	for pattern: int in [0,1,3,4]:

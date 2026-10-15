@@ -205,10 +205,29 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	var rim := PackedVector2Array()
 	for i in loop: rim.append(flat[i])
 	rim.append(rim[0])
-	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
-	# Hot core of the neon tube.
-	canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), true)
-	if pose.get("halo", true): (glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
+	if pose.has("rainbow"):
+		# Treasure meteor (user request 2026-10-15): the rim runs through the colour wheel and the
+		# colours travel round it with the clock `pose.rainbow`.
+		var count := rim.size()
+		var bright := PackedColorArray()
+		var hot := PackedColorArray()
+		for i in count:
+			var hue := fposmod(float(i) / float(count - 1) + float(pose.rainbow) * 0.35, 1.0)
+			bright.append(Color.from_hsv(hue, 0.85, 1.0))
+			hot.append(Color.from_hsv(hue, 0.20, 1.0))
+		canvas.draw_polyline_colors(rim, bright, width * 1.9, true)
+		canvas.draw_polyline_colors(rim, hot, maxf(0.7, width * 0.6), true)
+		if pose.get("halo", true):
+			var chunks := 6
+			for chunk in chunks:
+				var from := int(float(count - 1) * float(chunk) / float(chunks))
+				var to := mini(count - 1, int(float(count - 1) * float(chunk + 1) / float(chunks)) + 1)
+				(glow.loops as Array).append([rim.slice(from, to + 1), Color.from_hsv(fposmod(float(chunk) / float(chunks) + float(pose.rainbow) * 0.35, 1.0), 0.8, 1.0), clampf(radius / 30.0, 0.35, 1.2)])
+	else:
+		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
+		# Hot core of the neon tube.
+		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), true)
+		if pose.get("halo", true): (glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
 	# Soft bloom of the crystal's own colour around it.
 	if pose.get("halo", true): (glow.spots as Array).append([center, radius * 1.9, Color(colour, 0.16)])
 

@@ -300,7 +300,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if trail.life <= 0:
 			trails.erase(trail)
 			continue
-		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/4.095))
+		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/SpecialEnemies.COMET_TRAIL_LIFE))
 		if player.distance_to(trail.pos) < 8.5+current_radius:
 			hurt(30*threat(0.12))
 			if player_burn_ticks == 0:
@@ -398,9 +398,6 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				heal(15)
 			else:
 				_drop_gem(enemy)
-			if enemy.kind == 3:
-				for offset in [-20, 20]:
-					if has_spawn_slot(): spawn_enemy(enemy.pos + Vector2(offset,0), 1)
 			if enemy.kind == 21:
 				SpecialEnemies.hatch(self,enemy,[-0.55,0.55])
 			feedback.emit("kill", enemy.pos)

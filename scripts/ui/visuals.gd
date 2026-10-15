@@ -1,5 +1,5 @@
 extends RefCounted
-## Shared drawing helpers of the space theme: sprite loading, glow, crystals, potions, the ship,
+## Shared drawing helpers of the space theme: sprite loading, glow, crystals, buff orbs, the ship,
 ## shots, comet tails and hit flashes. Meteors are in meteor_shapes.gd; the backdrop is a fixed
 ## picture set up in world.gd. Everything is drawn in
 ## code on top of a few CC0 sprites (assets/theme/CREDITS.md); a missing sprite only removes
@@ -97,22 +97,73 @@ static func crystal(canvas: CanvasItem, at: Vector2, size: float, color: Color, 
 	canvas.draw_colored_polygon(PackedVector2Array([top, right, center]), color.lightened(0.2))
 	canvas.draw_polyline(PackedVector2Array([top, right, bottom, left, top]), Color(color.lightened(0.7), 0.9), 1.0, true)
 
-## Buff pickup drawn as a potion flask in the buff's colour.
-static func potion(canvas: CanvasItem, at: Vector2, color: Color, time: float) -> void:
-	var center := at + Vector2(0, sin(time * 3.4 + at.x * 0.03) * 2.5)
-	glow(canvas, center, 30.0, Color(color, 0.5))
-	# Flask body, neck and cork.
-	canvas.draw_circle(center + Vector2(0, 4), 10.5, Color(0.07, 0.10, 0.18, 0.92))
-	canvas.draw_rect(Rect2(center + Vector2(-4, -11), Vector2(8, 9)), Color(0.07, 0.10, 0.18, 0.92))
-	canvas.draw_circle(center + Vector2(0, 5), 8.0, color.darkened(0.15))
-	canvas.draw_rect(Rect2(center + Vector2(-8, -1), Vector2(16, 4)), Color(0.07, 0.10, 0.18, 0.92))
-	canvas.draw_circle(center + Vector2(0, 6), 6.5, color)
-	canvas.draw_circle(center + Vector2(-3, 3), 2.2, Color(1, 1, 1, 0.75))
-	canvas.draw_arc(center + Vector2(0, 4), 10.5, 0, TAU, 24, Color(color.lightened(0.6), 0.95), 1.5, true)
-	canvas.draw_rect(Rect2(center + Vector2(-4, -11), Vector2(8, 9)), Color(color.lightened(0.6), 0.95), false, 1.5)
-	canvas.draw_rect(Rect2(center + Vector2(-5, -15), Vector2(10, 4)), Color("c79a62"))
-	flare(canvas, center + Vector2(5, -3), 9.0, Color(1, 1, 1, 0.5 + 0.4 * sin(time * 5.0 + at.y)))
+## Buff pickup (user request 2026-10-15: not a potion but a clearly visible special effect): an
+## energy orb in the buff's colour with a rising light column, two turning frames, orbiting sparks
+## and a white symbol that says which effect it is. Meant to be seen from across the screen.
+static func buff_orb(canvas: CanvasItem, at: Vector2, color: Color, kind: String, time: float) -> void:
+	var center := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 3.0)
+	var pulse := 0.5 + 0.5 * sin(time * 5.0 + at.y * 0.02)
+	var bright := color.lerp(Color.WHITE, 0.55)
+	# Light column rising from the orb.
+	canvas.draw_polygon(PackedVector2Array([center + Vector2(-9, 0), center + Vector2(9, 0), center + Vector2(3, -95), center + Vector2(-3, -95)]),
+		PackedColorArray([Color(color, 0.50), Color(color, 0.50), Color(color, 0.0), Color(color, 0.0)]))
+	canvas.draw_line(center, center + Vector2(0, -70), Color(bright, 0.55), 2.0, true)
+	glow(canvas, center, 54.0 + 8.0 * pulse, Color(color, 0.60))
+	# Dark disc with a coloured core so the symbol reads on any background.
+	canvas.draw_circle(center, 17.0, Color(0.03, 0.04, 0.10, 0.88))
+	canvas.draw_circle(center, 14.5, Color(color, 0.55 + 0.2 * pulse))
+	canvas.draw_circle(center, 11.5, Color(0.04, 0.05, 0.12, 0.72))
+	# Two square frames turning against each other make an eight-point star.
+	for k in 2:
+		var turn := time * (1.1 if k == 0 else -0.8) + float(k) * PI * 0.25
+		var frame := PackedVector2Array()
+		for corner in 5: frame.append(center + Vector2.from_angle(turn + float(corner) * PI * 0.5) * (22.0 + 2.0 * pulse))
+		canvas.draw_polyline(frame, Color(bright, 0.95 - 0.25 * float(k)), 2.0 - 0.5 * float(k), true)
+	canvas.draw_arc(center, 17.0, time * 2.0, time * 2.0 + PI * 1.3, 18, Color(Color.WHITE, 0.9), 2.0, true)
+	for k in 3:
+		var angle := time * 2.6 + float(k) * TAU / 3.0
+		var spark := center + Vector2.from_angle(angle) * (28.0 + 3.0 * sin(time * 4.0 + float(k)))
+		canvas.draw_circle(spark, 2.6, Color.WHITE)
+		glow(canvas, spark, 9.0, Color(color, 0.7))
+	_buff_glyph(canvas, center, kind, Color(1, 1, 1, 0.97))
 
+## The white symbol inside a buff orb (about 8 px across).
+static func _buff_glyph(canvas: CanvasItem, c: Vector2, kind: String, ink: Color) -> void:
+	match kind:
+		"luck":
+			var star := PackedVector2Array()
+			for i in 8: star.append(c + Vector2.from_angle(float(i) * PI * 0.25 - PI * 0.5) * (8.0 if i % 2 == 0 else 2.6))
+			canvas.draw_colored_polygon(star, ink)
+		"explosion":
+			for i in 8:
+				var d := Vector2.from_angle(float(i) * PI * 0.25)
+				canvas.draw_line(c + d * 3.0, c + d * (8.5 if i % 2 == 0 else 6.0), ink, 2.2, true)
+			canvas.draw_circle(c, 2.6, ink)
+		"repair":
+			canvas.draw_line(c + Vector2(-7, 0), c + Vector2(7, 0), ink, 3.6, true)
+			canvas.draw_line(c + Vector2(0, -7), c + Vector2(0, 7), ink, 3.6, true)
+		"phase":
+			canvas.draw_arc(c, 6.5, 0.0, TAU, 20, ink, 2.2, true)
+			canvas.draw_circle(c, 2.0, ink)
+		"rapid":
+			for k in 2:
+				var x := -5.0 + 6.0 * float(k)
+				canvas.draw_polyline(PackedVector2Array([c + Vector2(x - 2.5, -6), c + Vector2(x + 3.0, 0), c + Vector2(x - 2.5, 6)]), ink, 2.4, true)
+		"triple":
+			for p: Vector2 in [Vector2(0, -5), Vector2(-5, 4), Vector2(5, 4)]: canvas.draw_circle(c + p, 2.7, ink)
+		"pierce":
+			canvas.draw_line(c + Vector2(-8, 0), c + Vector2(8, 0), ink, 2.4, true)
+			canvas.draw_polyline(PackedVector2Array([c + Vector2(3, -5), c + Vector2(8, 0), c + Vector2(3, 5)]), ink, 2.4, true)
+			canvas.draw_line(c + Vector2(-2, -6), c + Vector2(-2, 6), ink, 1.8, true)
+		"overcharge":
+			canvas.draw_polyline(PackedVector2Array([c + Vector2(2, -8), c + Vector2(-4, 1), c + Vector2(1, 1), c + Vector2(-2, 8), c + Vector2(5, -2), c + Vector2(0, -2), c + Vector2(2, -8)]), ink, 2.2, true)
+		"absorb":
+			canvas.draw_circle(c, 2.2, ink)
+			for i in 4:
+				var d := Vector2.from_angle(float(i) * PI * 0.5 + PI * 0.25)
+				canvas.draw_line(c + d * 8.0, c + d * 4.0, ink, 2.2, true)
+		_:
+			canvas.draw_circle(c, 4.0, ink)
 ## The player's ship, nose along `angle` (radians, 0 = right).
 static func ship(canvas: CanvasItem, at: Vector2, angle: float, time: float, hit_flash: bool, moving: bool) -> void:
 	var forward := Vector2.from_angle(angle)

@@ -352,7 +352,7 @@
       "name": "혜성",
       "hp": 55,
       "speed": 155,
-      "radius": 23,
+      "radius": 15,
       "score": 260,
       "first_spawn_seconds": 45,
       "color_rgb": [
@@ -366,7 +366,7 @@
       "name": "부화",
       "hp": 120,
       "speed": 48,
-      "radius": 32,
+      "radius": 22,
       "score": 400,
       "first_spawn_seconds": 75,
       "color_rgb": [

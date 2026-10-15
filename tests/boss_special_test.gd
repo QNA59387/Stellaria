@@ -51,10 +51,10 @@ func verify() -> void:
 	pair = fresh(13,2); s = pair[0]; e = pair[1]
 	e.overdrive_timer = 10; e.mid_barrage_timer = 0
 	Boss.step(s,e,0,0)
-	check(s.hostile.size() == 14 and e.mid_barrage_timer == 0.38,"overdrive fourteen-shot barrage cadence")
+	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT_OVERDRIVE and e.mid_barrage_timer == Boss.MID_BARRAGE_PERIOD_OVERDRIVE,"overdrive eight-shot barrage cadence (source: fourteen shots every 0.38 s)")
 	e.overdrive_timer = 0.1; e.mid_barrage_timer = 0; s.hostile.clear()
 	Boss.step(s,e,0,0.11)
-	check(s.hostile.size() == 10 and e.mid_barrage_timer == 0.75,"overdrive ends at normal cadence")
+	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT and e.mid_barrage_timer == Boss.MID_BARRAGE_PERIOD,"overdrive ends at normal cadence")
 	pair = fresh(); s = pair[0]; e = pair[1]; c = Special.core(s,e); c.pos = Vector2(900,400)
 	s.stats.homing = 1; s.tick(0,Vector2.ZERO,c.pos,true)
 	check(s.bullets.size() == 1 and s.bullets[0].target_id == c.id,"autofire selects core")
