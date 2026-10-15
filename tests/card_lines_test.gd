@@ -227,6 +227,40 @@ func verify() -> void:
 	var shower := 0.0
 	for gem: Dictionary in s.gems: shower += float(gem.value)
 	check(s.chests.is_empty() and shower >= float(xp_before) * 1.1, "it showers experience instead of a chest (%d of %d)" % [int(shower), xp_before])
+	# --- Defence-ship damage: weaker when hurt is stronger, and hits scaled by the target's health.
+	s = fresh(); s.max_hp = 100.0; s.hp = 100.0; s.stats["crisis_atk"] = 50.0
+	plain_attack = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain_attack), "위기의 힘: nothing at full health")
+	s.hp = 40.0
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.3), "위기의 힘: +50% x (1 - hp) at 40% health")
+	s = fresh(); s.max_hp = 100.0; s.hp = 50.0; s.stats["crisis_rate"] = 60.0
+	check(is_equal_approx(Synergy.crisis_rate(s), 1.3), "위기의 속도: +60% x (1 - hp) at half health")
+	s.fire_timer = 0.0
+	s = fresh(); s.max_hp = 100.0; s.hp = 10.0; s.stats["crisis_rate"] = 100.0
+	s.hp = 10.0
+	target(s, Vector2(900, 400))
+	s.tick(0.02, Vector2.ZERO, Vector2(900, 400), true)
+	check(s.fire_timer < 0.3, "a hurt ship's fire interval is shorter (%.3f)" % s.fire_timer)
+	s = fresh(); s.stats["target_hp"] = 2.0
+	foe = target(s, Vector2(900, 400))
+	foe.hp = 500.0; foe.max_hp = 500.0
+	before = foe.hp
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, foe)
+	check(is_equal_approx(before - foe.hp, 10.0 + 10.0), "체력 비례 타격: +2% of the target's current health")
+	foe.hp = 1000000.0
+	before = foe.hp
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, foe)
+	check(before - foe.hp <= 10.0 + s.attack_damage() * 25.0 + 0.01, "the extra is capped at 25 shots on ordinary enemies")
+	s = fresh(); s.stats["big_hunter"] = 20.0
+	var small := target(s, Vector2(900, 400)); small.max_hp = 30.0; small.hp = 30.0
+	var large := target(s, Vector2(900, 300)); large.max_hp = 900.0; large.hp = 900.0
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, small)
+	Effects.impact(s, {"damage": 10.0, "hit": {}}, large)
+	check(is_equal_approx(30.0 - small.hp, 10.0 * (1.0 + 0.2 * 0.1)) and is_equal_approx(900.0 - large.hp, 10.0 * (1.0 + 0.2 * 3.0)), "거물 사냥: more against a big target (x3 at 300 max health and up)")
+	s = fresh()
+	for id: String in ["crisis_atk", "crisis_rate", "target_hp", "big_hunter"]:
+		check(CardLines.available(CardLines.line_by_id(id), s.stats, s.owned, 3), "%s is offered from the start (no source needed)" % id)
+	check(CardLines.line_by_id("target_hp").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")

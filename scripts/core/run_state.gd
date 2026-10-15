@@ -330,7 +330,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self))
 		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
 		for i in count:
 			var amount := attack_damage()

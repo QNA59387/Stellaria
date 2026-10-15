@@ -62,6 +62,10 @@ const LINES := [
 	{"id": "lifesteal", "attr": "흡수", "name": "흡혈", "kind": "rarity", "unit": "%", "limit": 20.0, "values": [0.5, 0.8, 1.2, 1.8, 2.5, 3.5, 5.0], "text": "탄이 준 피해의 비율만큼 회복"},
 	{"id": "exec_pct", "attr": "흡수", "name": "처형 기준", "kind": "rarity", "unit": "%p", "limit": 40.0, "values": [3, 5, 8, 11, 15, 20, 26], "text": "체력이 이 비율 이하인 적을 즉시 처형 (보스 제외)"},
 	{"id": "blood_price", "attr": "흡수", "name": "피의 대가", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [8, 12, 18, 25, 35, 50, 70], "text": "체력이 없을수록 공격력 (체력 0%일 때 최대)"},
+	{"id": "crisis_atk", "attr": "체력", "name": "위기의 힘", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 42, 58, 80], "text": "체력이 줄수록 공격력 (체력 0%일 때 최대)"},
+	{"id": "crisis_rate", "attr": "체력", "name": "위기의 속도", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 18, 25, 35, 48, 65], "text": "체력이 줄수록 공격 속도 (체력 0%일 때 최대)"},
+	{"id": "target_hp", "attr": "무속성", "name": "체력 비례 타격", "kind": "rarity", "unit": "%", "limit": 12.0, "values": [0.5, 0.8, 1.2, 1.8, 2.5, 3.5, 5.0], "text": "탄이 적의 현재 체력 비율만큼 추가 피해 (상한 있음)"},
+	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "체력이 많은 적일수록 더 큰 피해 (최대 체력 300 이상이면 ×3)"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 

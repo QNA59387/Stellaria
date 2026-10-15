@@ -3,6 +3,7 @@ extends SceneTree
 const State = preload("res://scripts/core/run_state.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: call_deferred("verify")
@@ -36,6 +37,14 @@ func verify() -> void:
 		for card_id: String in ship.cards: check(int(s.owned.get(card_id, 0)) == 1, "%s owns its start card %s" % [ship.id, card_id])
 		check(s.draw_count == 0 and s.high_cards == 0, "%s: start cards are no draws and no high-rarity cards" % ship.id)
 		check(is_equal_approx(s.hp, s.max_hp) and s.shield <= s.stat("shield") + 0.001 and is_equal_approx(s.stamina, s.max_stamina()), "%s starts at full health, shield and stamina" % ship.id)
+	# --- One attribute per ship, never neutral, none shared.
+	var attrs := {}
+	for ship: Dictionary in Ships.SHIPS:
+		check(String(ship.attr) != "무속성" and String(ship.attr) in ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력"], "%s has a real attribute" % ship.id)
+		attrs[ship.attr] = true
+		var source := fresh(ship.id)
+		check(Synergy.active(source.stats, String(ship.attr)), "%s's attribute is switched on by its start cards" % ship.id)
+	check(attrs.size() == 6, "six ships, six different attributes")
 	# --- Applied exactly once.
 	var s := fresh("flare")
 	var snapshot: Dictionary = s.stats.duplicate()

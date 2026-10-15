@@ -20,14 +20,17 @@ One table, `scripts/core/ships.gd`, drives the selection screen (`scripts/ui/shi
 Axes: 화력 / 연사 / 다수 대응 / 기동력 / 내구력 / 보호막 (0-10, from the real starting state; formulas in `Ships.metrics`, shown in the
 tooltips). Reference 오리온 without cards = 6 on every axis.
 
-| ship | role | mods | start cards | computed hexagon |
+| ship | attribute | mods | start cards | computed hexagon |
 |---|---|---|---|---|
-| 오리온 | balanced | none | 항성 화력 증폭, 에너지 방벽 (power_0, shield_0) | 6.7 / 6.0 / 6.0 / 6.0 / 6.0 / 8.4 |
-| 플레어 | fire | damage +25%, rate +15%, hp -15, shield -5, speed -5% | 성운 소이탄, 열핵 장전 | 7.5 / 6.9 / 7.2 / 5.7 / 5.1 / 4.8 |
-| 스플리터 | multi-shot | damage -20%, rate +30%, hp -30, shield -5 | 쌍열 포신, 초고속 장전 | 4.8 / 8.5 / 8.0 / 6.0 / 4.2 / 4.8 |
-| 타이탄 | defence | damage -15%, rate -35%, hp +60, speed -30%, one dash cell fewer | 에너지 방벽 II, 쉴드 충전 회로 II | 5.1 / 3.9 / 6.0 / 3.6 / 9.6 / 10 |
-| 스위프트 | mobility | rate +30%, speed +35%, hp -30, one dash cell more | 이온 엔진 II, 초고속 장전 | 6.0 / 8.5 / 6.0 / 10 / 4.2 / 6.0 |
-| 피어서 | pierce | damage +45%, rate -50% | 관통 코어, 항성 화력 증폭 II | 9.8 / 3.0 / 8.0 / 6.0 / 6.0 / 6.0 |
+| 오리온 | 체력 | none | 항성 화력 증폭, 강화 장갑 | 6.7 / 6.0 / 6.0 / 6.0 / 6.9 / 6.0 |
+| 플레어 | 화염 | damage +25%, rate +15%, hp -15, shield -5, speed -5% | 성운 소이탄, 열핵 장전 | 7.5 / 6.9 / 7.2 / 5.7 / 5.1 / 4.8 |
+| 스플리터 | 전기 | damage -20%, rate +42%, hp -30, shield -5 | 쌍열 포신, 감전탄 | 4.8 / 8.5 / 8.0 / 6.0 / 4.2 / 4.8 |
+| 타이탄 | 방벽 | damage -15%, rate -35%, hp +60, speed -30%, one dash cell fewer | 에너지 방벽 II, 쉴드 충전 회로 II | 5.1 / 3.9 / 6.0 / 3.6 / 9.6 / 10 |
+| 스위프트 | 빙결 | rate +42%, speed +35%, hp -30, one dash cell more | 이온 엔진 II, 빙결탄 | 6.0 / 8.5 / 6.0 / 10 / 4.2 / 6.0 |
+| 피어서 | 흡수 | damage +63%, rate -50% | 관통 코어, 생체 흡수탄 | 9.8 / 3.0 / 8.0 / 6.0 / 6.0 / 6.0 |
+
+Every ship has exactly one attribute (no neutral); it cannot be changed in a run. The attribute window (E) is read-only and only shows the
+chances (chosen 25%, others 3% each, neutral cards the rest). 소환 is not used by any ship yet. A ship's start cards switch its attribute on.
 
 Design targets from the brief (6/6/6/6/6/6 etc.) are goals, not values; where the computed numbers differ it is because the real start
 cards add stats (e.g. 오리온's shield card lifts its shield axis to 8.4) and totals are not forced to 36 (computed totals 36.3-40.7).

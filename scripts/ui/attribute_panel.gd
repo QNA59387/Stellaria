@@ -1,7 +1,7 @@
 extends Control
-## The attribute window (user direction 2026-10-16): a small HUD window the player can fold and unfold at any time (click the
-## header or press E). Folded it is one strip showing the chosen attribute; unfolded it lists all eight attributes with the
-## chance each one comes up under the current choice. Choosing folds it again. It never pauses the game.
+## The attribute window: a small HUD window the player can fold and unfold at any time (click the header or press E). The attribute
+## belongs to the ship and cannot be changed in a run (user rule 2026-10-16); the window only shows the chance each attribute
+## comes up under it. It never pauses the game.
 
 signal chosen(group: String)
 
@@ -57,7 +57,8 @@ func _init() -> void:
 		button.custom_minimum_size = Vector2(60, 46)
 		button.focus_mode = Control.FOCUS_NONE
 		button.add_theme_font_size_override("font_size", 13)
-		button.pressed.connect(func() -> void: chosen.emit(group))
+		button.disabled = true # the attribute belongs to the ship (user rule 2026-10-16); the window only shows the chances
+		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		grid.add_child(button)
 		buttons[group] = button
 
@@ -74,7 +75,7 @@ func update_odds(selected: String) -> void:
 	if selected == _shown: return
 	_shown = selected
 	var odds := CardLines.odds(selected)
-	header.text = "속성  ·  %s   [E]" % selected
+	header.text = "기체 속성  -  %s   [E]" % selected
 	header.add_theme_color_override("font_color", COLORS[selected])
 	for group: String in CardLines.GROUPS:
 		var button: Button = buttons[group]
@@ -83,6 +84,7 @@ func update_odds(selected: String) -> void:
 		var on := group == selected
 		button.add_theme_color_override("font_color", colour if on else colour.darkened(0.25))
 		button.add_theme_color_override("font_hover_color", colour.lightened(0.2))
+		button.add_theme_color_override("font_disabled_color", colour if on else colour.darkened(0.25))
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(colour, 0.22) if on else Color(0.04, 0.07, 0.15, 0.85)
 		style.border_color = colour if on else Color(colour, 0.35)
@@ -91,3 +93,4 @@ func update_odds(selected: String) -> void:
 		button.add_theme_stylebox_override("normal", style)
 		button.add_theme_stylebox_override("hover", style)
 		button.add_theme_stylebox_override("pressed", style)
+		button.add_theme_stylebox_override("disabled", style)
