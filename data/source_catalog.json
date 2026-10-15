@@ -1706,6 +1706,123 @@
       "value": 1,
       "description": "260 이내의 적에게 피해 +18%",
       "cap": 3
+    },
+    {
+      "id": "fire_power",
+      "name": "불꽃 증폭",
+      "tier": 3,
+      "effect": "fire_power",
+      "value": 1,
+      "description": "화염 피해 +40%",
+      "cap": 3
+    },
+    {
+      "id": "fire_weaken",
+      "name": "그을린 장갑",
+      "tier": 3,
+      "effect": "fire_weaken",
+      "value": 1,
+      "description": "불타는 적이 주는 피해 -15%",
+      "cap": 3
+    },
+    {
+      "id": "fire_spread",
+      "name": "불씨 전이",
+      "tier": 4,
+      "effect": "fire_spread",
+      "value": 1,
+      "description": "불타던 적이 죽으면 주변 적에게 불이 번짐",
+      "cap": 3
+    },
+    {
+      "id": "frost_brittle",
+      "name": "동상",
+      "tier": 3,
+      "effect": "frost_brittle",
+      "value": 1,
+      "description": "냉기 지대 안의 적이 받는 피해 +12%",
+      "cap": 3
+    },
+    {
+      "id": "frost_shatter",
+      "name": "빙결 파쇄",
+      "tier": 4,
+      "effect": "frost_shatter",
+      "value": 1,
+      "description": "냉기 지대 안에서 죽은 적이 얼음 파편으로 폭발",
+      "cap": 3
+    },
+    {
+      "id": "shock_power",
+      "name": "감전 증폭",
+      "tier": 3,
+      "effect": "shock_power",
+      "value": 1,
+      "description": "연쇄·번개·도탄 피해 +25%",
+      "cap": 3
+    },
+    {
+      "id": "arc_reach",
+      "name": "도약 전류",
+      "tier": 4,
+      "effect": "arc_reach",
+      "value": 1,
+      "description": "연쇄 번개와 연쇄 폭발이 한 번 더 튐",
+      "cap": 2
+    },
+    {
+      "id": "barrier_power",
+      "name": "방벽 공명",
+      "tier": 3,
+      "effect": "barrier_power",
+      "value": 1,
+      "description": "보호막이 있는 동안 공격력 +15%",
+      "cap": 3
+    },
+    {
+      "id": "barrier_burst",
+      "name": "방벽 폭발",
+      "tier": 4,
+      "effect": "barrier_burst",
+      "value": 1,
+      "description": "보호막이 깨질 때 주변에 충격파",
+      "cap": 3
+    },
+    {
+      "id": "summon_power",
+      "name": "지휘 신호",
+      "tier": 3,
+      "effect": "summon_power",
+      "value": 1,
+      "description": "드론과 위성의 피해 +35%",
+      "cap": 3
+    },
+    {
+      "id": "summon_link",
+      "name": "군단 결속",
+      "tier": 4,
+      "effect": "summon_link",
+      "value": 1,
+      "description": "소환체 하나당 내 공격력 +6%",
+      "cap": 3
+    },
+    {
+      "id": "life_kill",
+      "name": "생명 수확",
+      "tier": 3,
+      "effect": "life_kill",
+      "value": 1,
+      "description": "적을 처치할 때마다 체력 0.6 회복",
+      "cap": 3
+    },
+    {
+      "id": "vital_power",
+      "name": "강건한 몸",
+      "tier": 3,
+      "effect": "vital_power",
+      "value": 1,
+      "description": "최대 체력이 100을 넘는 50마다 공격력 +4%",
+      "cap": 3
     }
   ],
   "badges": [

@@ -909,3 +909,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-15 Claude Sonnet 5.5 - combo and dash damage bonuses removed (user request)
 - `run_state.gd`: `combo_power()` and `dash_link` deleted; attack_damage no longer scales with combo or dash. 약점 노출 / 근접 사격 cards stay. attack_power_test 9/0, explosive_enemy 23/0, stamina_dash 12/0, card_effects 88/0.
 - Direction note: the user wants a single-run deck-building roguelike for a school event (one play per person, quick turnover): cards carry synergies with each other and the deck is built from them. Design doc still to write.
+
+## 2026-10-16 Claude Sonnet 5.5 - deck-building step 1: seven card families and synergy cards (user direction)
+- New `scripts/combat/synergy.gd`: families 화염/빙결/전기/방벽/소환/흡수/체력 by card effect, set bonuses at 3 and 6 ranks, plus the rules of 13 new synergy cards (불꽃 증폭, 그을린 장갑, 불씨 전이, 동상, 빙결 파쇄, 감전 증폭, 도약 전류, 방벽 공명, 방벽 폭발, 지휘 신호, 군단 결속, 생명 수확, 강건한 몸). Hooks in run_state (attack_damage, regen, shield break, kills, contact damage), card_effects (burn, shock, summons, frost fields, brittle), enemy_combat and special_enemies (shots from burning enemies). Card faces show 〔family〕.
+- Not covered: boss shots, hazards and special-enemy pulses are not reduced by 그을린 장갑 (only contact, ordinary shots, snipers).
+- Design note: docs/ai/DECKBUILD_DESIGN.md. Tests: synergy_test 25/0; catalog 153, pool 139; full suite (soak excluded) green. Not eye-checked: the tag line on card faces (user gaming).

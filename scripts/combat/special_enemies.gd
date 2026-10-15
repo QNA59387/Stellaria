@@ -456,7 +456,7 @@ static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
-		"damage":SNIPER_DAMAGE*s.threat(0.12),"radius":3.0,"source":22,"age":0.0})
+		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0})
 	s.event.emit("sniper")
 
 static func step_support(s: RefCounted, dt: float) -> void:

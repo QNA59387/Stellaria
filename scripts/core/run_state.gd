@@ -14,6 +14,7 @@ const BossSpecial = preload("res://scripts/combat/boss_special.gd")
 const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
 const CardRules = preload("res://scripts/core/card_rules.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -269,8 +270,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				feedback.emit("burn",player)
 	if over: return
 	if not dying:
-		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen")))
-		heal(stat("regen") * dt)
+		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)))
+		heal((stat("regen") + Synergy.regen_bonus(self)) * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
@@ -417,6 +418,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
 			heal(2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
+			Synergy.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			if over: return
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
@@ -544,7 +546,7 @@ func _resolve_enemy_contacts() -> void:
 	for enemy: Dictionary in enemies:
 		if over: return
 		if enemy.hp <= 0: continue
-		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12)
+		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
 		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
 		var reach: float = (SpecialEnemies.DASH_MARGIN if int(enemy.kind) in SpecialEnemies.DASH_KINDS else 8.5) + enemy.radius
 		var body_hit: bool = player.distance_to(enemy.pos) < reach
@@ -651,6 +653,7 @@ func hurt(amount: float) -> void:
 		if shield <= 0:
 			shield_lock = 10.0
 			event.emit("shield_break")
+			Synergy.on_shield_break(self)
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
 	hp = maxf(0, hp - amount)
@@ -690,7 +693,7 @@ func start_death() -> void:
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
-	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0)
+	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false) -> void:
 	if bullets.size() >= 180: return

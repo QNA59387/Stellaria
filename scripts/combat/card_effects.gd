@@ -9,6 +9,7 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	if enemy.hp <= 0 or amount <= 0: return
 	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy): return
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08
+	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.12*s.stat("frost_brittle")
 	var shields: Array = enemy.get("ally_shields",[])
 	if not shields.is_empty():
 		shields.remove_at(0)
@@ -42,7 +43,7 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
 			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
-			damage(s,enemy,float(enemy.burn)*minf(dt,enemy.burn_time),false,false)
+			damage(s,enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false)
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
 
 static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
@@ -95,17 +96,18 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): damage(s,other,bullet.damage*(0.45+0.1*rank))
 		visual(s,"blast",enemy.pos,radius)
 	var source: Dictionary = enemy
-	for i in mini(4,int(bullet.get("cascade",0))):
+	var shock: float = s.Synergy.shock_scale(s)
+	for i in mini(4,int(bullet.get("cascade",0))+(int(s.stat("arc_reach")) if float(bullet.get("cascade",0)) > 0 else 0)):
 		var options := nearby(s,source.pos,145,source.id)
 		if options.is_empty(): break
 		var other: Dictionary = options[0]
-		damage(s,other,bullet.damage*0.55)
+		damage(s,other,bullet.damage*0.55*shock)
 		visual(s,"chain",source.pos,32,other.pos)
 		source = other
 	rank = float(bullet.get("incendiary",0))
 	if rank > 0:
 		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*(0.005+0.0025*rank))
-		enemy.burn_time = 3.5
+		enemy.burn_time = s.Synergy.burn_time(s)
 	var execution := float(bullet.get("execute",0))
 	if execution > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < minf(0.3,0.10+0.05*execution):
 		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.
@@ -118,19 +120,19 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if rebounds > 0:
 		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
 			if bullet.hit.has(other.id): continue
-			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45,rebounds-1)
+			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45*shock,rebounds-1)
 			break
 	var fragments := int(bullet.get("shrapnel",0))
 	if fragments > 0:
 		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24)
 	var blast: float = s.stat("blast")
-	var chain := int(s.stat("chain"))
+	var chain := int(s.stat("chain"))+(int(s.stat("arc_reach")) if s.stat("chain") > 0 else 0)
 	if blast > 0 or chain > 0:
 		var others := nearby(s,enemy.pos,maxf(130,blast),enemy.id)
 		for i in others.size():
 			var other: Dictionary = others[i]
 			if enemy.pos.distance_to(other.pos) < blast or i < chain:
-				damage(s,other,bullet.damage*0.35)
+				damage(s,other,bullet.damage*0.35*(shock if i < chain else 1.0))
 				if i < chain: visual(s,"chain",enemy.pos,0,other.pos)
 		if blast > 0: visual(s,"blast",enemy.pos,blast)
 
@@ -154,7 +156,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*7*dt)
+			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*7*dt*s.Synergy.summon_scale(s))
 	s.drone_timer -= dt
 	if s.stat("drone") > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)
@@ -162,19 +164,19 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			targets.assign(s.boss_cores)
 			targets.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return mouse.distance_squared_to(a.pos) < mouse.distance_squared_to(b.pos))
 		if not targets.is_empty():
-			s.drone_timer = 0.55
+			s.drone_timer = s.Synergy.drone_interval(s)
 			var count := mini(7,int(s.stat("drone")))
 			for i in count:
 				var at := drone_position(s,i,count)
 				# Source shot(): a homing drone round follows the player's aim target, not the drone's own.
 				var homing_id := int(target.id) if not target.is_empty() and target.hp > 0 else 0
-				s.fire_bullet(at,at.direction_to(targets[0].pos),s.attack_damage()*0.6,homing_id,true)
+				s.fire_bullet(at,at.direction_to(targets[0].pos),s.attack_damage()*0.6*s.Synergy.summon_scale(s),homing_id,true)
 	var old: float = s.special_timer
 	s.special_timer += dt
 	s.freeze_timer -= dt
 	if s.stat("freeze") > 0 and s.freeze_timer <= 0:
 		var rank := mini(3,int(s.stat("freeze")))
-		var radius := (110+30*rank)*0.75
+		var radius: float = (110+30*rank)*0.75*s.Synergy.field_scale(s)
 		var at: Vector2 = s.player if target.is_empty() else target.pos
 		if s.fields.size() < 8: s.fields.append({"pos":at,"radius":radius,"power":minf(0.90,(0.30+0.12*rank)*1.30),"life":3.4})
 		s.freeze_timer = maxi(1,4-rank)

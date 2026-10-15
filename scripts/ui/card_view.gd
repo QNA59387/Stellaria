@@ -10,6 +10,7 @@ extends Control
 ## reroll), so every rule stays where it was.
 
 const Visuals = preload("res://scripts/ui/visuals.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
 
 ## Rarity colours for tiers 0..7 (일반 희귀 레어 에픽 전설 신화 신성 스페셜): a vivid main colour and a
 ## second colour the card, its rim and the effects blend toward.
@@ -385,7 +386,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	draw_line(Vector2(rect.get_center().x + 10.0, divider_y), Vector2(rect.end.x - 22.0, divider_y), Color(second, 0.9), 2.0, true)
 	var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
 	draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
-	var description := String(card.description).replace("+", "+ ")
+	var description := (Synergy.tag_text(card) + " " + String(card.description)).strip_edges().replace("+", "+ ")
 	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 174), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, 21, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 	# The foot: the owned count as a little bar of cells (filled for each copy held), then the figures.
 	var owned := int(run.state.owned.get(card.id, 0))
