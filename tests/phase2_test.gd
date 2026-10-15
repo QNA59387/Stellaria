@@ -41,7 +41,9 @@ func run_checks() -> void:
 	var treasure: Dictionary = state.spawn_enemy(Vector2(500,300), 24)
 	treasure.hp = 0
 	state.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
-	check(state.chests.size() == 1 and state.gems.is_empty(), "treasure meteor drops chest, not XP")
+	check(state.chests.is_empty() and not state.gems.is_empty(), "treasure meteor drops a shower of experience, no chest (user request 2026-10-16)")
+	state.gems.clear()
+	state.chests.append({"pos": Vector2(500,300), "tier": state.roll_chest_tier(), "source": "treasure"})
 	state.player = state.chests[0].pos
 	state.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
 	check(state.chests.is_empty() and state.chest_choices and state.cards.size() > 0 and state.chests_opened == 1, "chest opens fixed-tier choices")

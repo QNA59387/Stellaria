@@ -43,7 +43,7 @@ func verify() -> void:
 	check(s.pending_special_rewards.size() == 1 and bool(s.pending_special_rewards[0].claimed), "one reward record, already paid")
 	var shower := 0.0
 	for gem: Dictionary in s.gems: shower += float(gem.value)
-	check(shower >= float(need) * 1.5, "the mid boss's gems are worth about 1.5 level-ups (%d of %d xp)" % [int(shower), need])
+	check(shower >= float(need) * 2.5, "the mid boss gems are worth about 2.5 level-ups (%d of %d xp)" % [int(shower), need])
 	s = fresh(600)
 	s.mid_boss_spawned = true
 	e = boss(s, 14, Vector2(300, 300))
@@ -51,7 +51,7 @@ func verify() -> void:
 	kill(s, e)
 	shower = 0.0
 	for gem: Dictionary in s.gems: shower += float(gem.value)
-	check(s.chests.is_empty() and shower >= float(need) * 3.0, "the final boss's gems are worth about 3 level-ups (%d of %d xp)" % [int(shower), need])
+	check(s.chests.is_empty() and shower >= float(need) * 5.0, "the final boss gems are worth about 5 level-ups (%d of %d xp)" % [int(shower), need])
 	# --- The treasure meteor never comes.
 	s = fresh(100); s.spawning = true; s.spawn_timer = INF
 	for i in 400: tick(s, 0.1)

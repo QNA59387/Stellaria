@@ -162,6 +162,71 @@ func verify() -> void:
 	s.enemies.erase(boss_like)
 	s.tick(0.5, Vector2.ZERO, s.player, false)
 	check(float(n1.get("stun_time", 0.0)) < 0.5, "the stun runs down")
+	# --- 방벽 lines.
+	s = fresh(); s.stats["shield"] = 100.0; s.shield = 100.0
+	var plain_attack: float = s.base_damage * (1 + s.stat("damage"))
+	s.stats["barrier_atk"] = 20.0
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.2), "방벽 공명: attack while the shield stands")
+	s.shield = 0.0
+	check(is_equal_approx(s.attack_damage(), plain_attack), "no bonus without a shield")
+	s.stats["barrier_wait"] = 2.0
+	check(is_equal_approx(Synergy.shield_lock_time(s), 8.0), "재생성 대기 단축: 10 -> 8 s")
+	s.shield = 1.0; s.shield_lock = 0.0
+	s.stats["barrier_invuln"] = 0.1
+	s.hurt(50.0)
+	check(is_equal_approx(s.shield_lock, 8.0) and is_equal_approx(s.invincible, 0.38), "a break locks for the shortened time; 방벽 무적 extends the grace")
+	s = fresh(); s.stats["shield"] = 100.0; s.shield = 10.0; s.stats["barrier_charge"] = 100.0
+	s.tick(1.0, Vector2.ZERO, s.player, false)
+	check(s.shield > 10.0 + 0.9, "재충전 속도 +100% doubles the regeneration")
+	s = fresh(); s.stats["barrier_wave"] = 5.0; s.stats["shield"] = 10.0; s.shield = 1.0
+	var bystander := target(s, Vector2(700, 400)); before = bystander.hp
+	s.hurt(5.0)
+	check(before - bystander.hp >= s.attack_damage() * 5.0 - 0.001, "반격 파동 hits for its multiple of attack damage")
+	# The line picks themselves: the shield line adds to the same stat and refills it.
+	s = fresh(); s.shield_lock = 0.0
+	s.cards.clear(); s.cards.append(CardLines.make_card(CardLines.line_by_id("barrier_max"), 2, 0.0))
+	var base_shield: float = s.stat("shield")
+	var picked: bool = s.choose_card(0)
+	check(picked and is_equal_approx(s.stat("shield"), base_shield + 24.0) and is_equal_approx(s.shield, base_shield + 24.0), "보호막 최대치 raises and fills the shield")
+	# --- 체력 lines.
+	s = fresh(); s.max_hp = 100.0; s.hp = 100.0
+	s.cards.clear(); s.cards.append(CardLines.make_card(CardLines.line_by_id("hp_pct"), 3, 0.0))
+	check(s.choose_card(0) and is_equal_approx(s.max_hp, 112.0) and is_equal_approx(s.hp, 100.0 + 12.0), "최대 체력 +12% adds twelve")
+	s = fresh(); s.max_hp = 100.0; s.hp = 100.0; s.shield = 0.0; s.stats["full_guard"] = 20.0
+	s.hurt(10.0)
+	check(is_equal_approx(s.hp, 92.0), "풀피 방어 -20% at full health")
+	s.invincible = 0.0
+	s.hurt(10.0)
+	check(is_equal_approx(s.hp, 82.0), "no reduction once health is missing")
+	s = fresh(); s.max_hp = 100.0; s.hp = 20.0; s.shield = 0.0; s.stats["crisis_guard"] = 30.0; s.stats["hurt_invuln"] = 0.5
+	s.hurt(10.0)
+	check(is_equal_approx(s.hp, 13.0) and is_equal_approx(s.invincible, 1.5), "위기 방어 below 30% and 피격 무적")
+	s = fresh(); s.max_hp = 100.0; s.hp = 100.0; s.stats["full_atk"] = 25.0
+	plain_attack = s.base_damage * (1 + s.stat("damage"))
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.25), "풀피 공격 at full health")
+	s.hp = 90.0
+	check(is_equal_approx(s.attack_damage(), plain_attack), "and not below")
+	s.max_hp = 200.0; s.hp = 150.0; s.stats["giant"] = 2.0
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.04), "거목: +2% per 50 over 100")
+	# --- The treasure meteor is back, with a trail, and pays experience.
+	s = fresh(); s.spawning = true; s.treasure_next = 0.0; s.spawn_timer = INF
+	s.tick(0.1, Vector2.ZERO, s.player, false)
+	var treasure_found := false
+	for e: Dictionary in s.enemies:
+		if int(e.kind) == 24: treasure_found = true
+	check(treasure_found, "a treasure meteor spawns again")
+	for i in 10: s.tick(0.1, Vector2.ZERO, s.player, false)
+	var trail_len := 0
+	for e: Dictionary in s.enemies:
+		if int(e.kind) == 24: trail_len = (e.get("trail", []) as Array).size()
+	check(trail_len >= 3, "it leaves a trail (%d points)" % trail_len)
+	for e: Dictionary in s.enemies:
+		if int(e.kind) == 24: e.hp = 0.0
+	var xp_before: int = s.next_xp
+	s.tick(0.02, Vector2.ZERO, s.player, false)
+	var shower := 0.0
+	for gem: Dictionary in s.gems: shower += float(gem.value)
+	check(s.chests.is_empty() and shower >= float(xp_before) * 1.1, "it showers experience instead of a chest (%d of %d)" % [int(shower), xp_before])
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")

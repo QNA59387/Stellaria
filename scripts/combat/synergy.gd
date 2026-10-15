@@ -13,6 +13,8 @@ const TAGS := {
 	"frost_shot": ["빙결"], "shock_shot": ["전기"],
 	"frost_slow": ["빙결"], "frost_area": ["빙결"], "frost_time": ["빙결"], "frost_rate": ["빙결"], "frost_count": ["빙결"], "frost_bullet": ["빙결"], "frost_chill": ["빙결"],
 	"shock_count": ["전기"], "shock_range": ["전기"], "shock_dmg": ["전기"], "shock_stun": ["전기"], "shock_hp": ["전기"],
+	"barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"],
+	"hp_pct": ["체력"], "full_guard": ["체력"], "full_atk": ["체력"], "crisis_guard": ["체력"], "hurt_invuln": ["체력"], "giant": ["체력"],
 	"fire_burn": ["화염"], "fire_time": ["화염"], "ignite_area": ["화염"], "fire_chain": ["화염"], "fire_blast": ["화염"], "fire_vuln": ["화염"],
 	"freeze": ["빙결"], "slow": ["빙결"], "frost_brittle": ["빙결"], "frost_shatter": ["빙결"],
 	"chain": ["전기"], "cascade": ["전기"], "rebound": ["전기"], "storm": ["전기"], "judgment": ["전기"],
@@ -152,7 +154,21 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("summon_link") > 0 and summons > 0: factor *= 1.0 + 0.06 * s.stat("summon_link") * summons
 	if s.stat("vital_power") > 0: factor *= 1.0 + 0.04 * s.stat("vital_power") * maxf(0.0, s.max_hp - 100.0) / 50.0
 	factor *= 1.0 + 0.08 * level(s, "체력")
+	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
+	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
+	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp - 100.0) / 50.0
 	return factor
+
+## Damage taken on health: 풀피 방어 at full health, 위기 방어 below 30%.
+static func hp_hit_factor(s: RefCounted) -> float:
+	var factor := 1.0
+	if s.stat("full_guard") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 - 0.01 * minf(50.0, s.stat("full_guard"))
+	if s.stat("crisis_guard") > 0 and s.hp < s.max_hp * 0.3: factor *= 1.0 - 0.01 * minf(50.0, s.stat("crisis_guard"))
+	return factor
+
+## Seconds a broken shield takes to come back (10, shortened by 재생성 대기 단축, never under 3).
+static func shield_lock_time(s: RefCounted) -> float:
+	return maxf(3.0, 10.0 - s.stat("barrier_wait"))
 
 static func summon_scale(s: RefCounted) -> float:
 	return 1.0 + 0.35 * s.stat("summon_power")
@@ -164,13 +180,16 @@ static func drone_interval(s: RefCounted) -> float:
 static func shield_regen_bonus(s: RefCounted) -> float:
 	return 0.4 * level(s, "방벽")
 
+static func shield_regen_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * s.stat("barrier_charge")
+
 ## The shield has just broken: 방벽 폭발 hits everything close.
 static func on_shield_break(s: RefCounted) -> void:
-	var rank: float = s.stat("barrier_burst")
-	if rank <= 0: return
+	var power: float = 8.0 * s.stat("barrier_burst") + s.stat("barrier_wave")
+	if power <= 0: return
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 260.0 + enemy.radius:
-			s.Effects.damage(s, enemy, s.attack_damage() * 8.0 * rank)
+			s.Effects.damage(s, enemy, s.attack_damage() * power)
 	s.Effects.visual(s, "nova", s.player, 260)
 
 # --- Life and health ------------------------------------------------------------------------------------

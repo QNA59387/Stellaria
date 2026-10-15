@@ -268,7 +268,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.BossSpecial.clear(s)
 	# User request 2026-10-15: the treasure/special chest is gone. A fallen boss showers experience instead:
 	# the mid boss is worth 1.5 level-ups, the final boss 3.
-	s.drop_boss_experience(e.pos, 1.5 if int(e.kind) == 13 else 3.0)
+	s.drop_boss_experience(e.pos, 2.5 if int(e.kind) == 13 else 5.0)
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.event.emit("boss_defeated")

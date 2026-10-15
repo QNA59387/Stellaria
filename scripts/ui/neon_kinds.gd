@@ -575,8 +575,6 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 		dashes.append(muzzle + facing * d); dashes.append(muzzle + facing * minf(d + 9.0, reach))
 		d += 18.0
 	canvas.draw_multiline(dashes, Color(colour, 0.65 if warning > 0.0 else 0.30), 1.5, true)
-	var tip := muzzle + facing * (body * 1.0 + (6.0 * pulse if warning > 0.0 else 0.0))
-	NeonGem.draw(canvas, glow, tip, body * 0.20, 0.0, "small", int(options.seed) + 9, 0.0, colour, [], {"angle": facing.angle(), "point": true, "stretch": Vector3(2.4, 0.6, 0.6), "roll": 0.5})
 ## 중력 렌즈: a black hole in the manner of a film still: a pitch-black shadow, a thin photon ring,
 ## a slanted accretion disc made of hundreds of fine glowing streaks (white-hot inside, orange, then
 ## dim brown outside; brighter on the side swinging toward us, with slow swirls), and the far side

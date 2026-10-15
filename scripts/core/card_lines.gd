@@ -36,6 +36,18 @@ const LINES := [
 	{"id": "shock_dmg", "attr": "전기", "name": "연쇄 피해", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [15, 20, 30, 40, 55, 75, 100], "text": "번개 연쇄 피해"},
 	{"id": "shock_stun", "attr": "전기", "name": "감전 스턴", "kind": "rarity", "unit": "초", "limit": 3.0, "values": [0.2, 0.3, 0.4, 0.5, 0.7, 0.9, 1.2], "text": "번개에 맞은 적 스턴 시간"},
 	{"id": "shock_hp", "attr": "전기", "name": "체력 비례 타격", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 1.5, 2, 3, 4, 5, 7], "text": "번개가 대상 현재 체력의 비율만큼 추가 피해"},
+	{"id": "barrier_max", "effect": "shield", "stat": "shield", "attr": "방벽", "name": "보호막 최대치", "kind": "rarity", "unit": "", "limit": 400.0, "values": [10, 16, 24, 34, 46, 62, 90], "text": "보호막 최대치"},
+	{"id": "barrier_charge", "attr": "방벽", "name": "재충전 속도", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [10, 15, 22, 30, 40, 55, 80], "text": "보호막 재충전 속도"},
+	{"id": "barrier_wait", "attr": "방벽", "name": "재생성 대기 단축", "kind": "rarity", "unit": "초", "limit": 7.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "깨진 보호막이 돌아오는 시간 단축"},
+	{"id": "barrier_atk", "attr": "방벽", "name": "방벽 공명", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [4, 6, 9, 12, 16, 21, 28], "text": "보호막이 있는 동안 공격력"},
+	{"id": "barrier_invuln", "attr": "방벽", "name": "방벽 무적", "kind": "rarity", "unit": "초", "limit": 0.6, "values": [0.04, 0.06, 0.08, 0.11, 0.14, 0.18, 0.25], "text": "보호막이 막은 뒤 무적 시간"},
+	{"id": "barrier_wave", "attr": "방벽", "name": "반격 파동", "kind": "rarity", "unit": "배", "limit": 100.0, "values": [4, 6, 9, 13, 18, 25, 36], "text": "보호막이 깨질 때 충격파(공격력 배수)"},
+	{"id": "hp_pct", "attr": "체력", "name": "최대 체력", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [4, 6, 9, 12, 16, 22, 30], "text": "최대 체력"},
+	{"id": "full_guard", "attr": "체력", "name": "풀피 방어", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력이 가득일 때 받는 피해 감소"},
+	{"id": "full_atk", "attr": "체력", "name": "풀피 공격", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [4, 6, 9, 12, 16, 21, 28], "text": "체력이 가득일 때 공격력"},
+	{"id": "crisis_guard", "attr": "체력", "name": "위기 방어", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력 30% 미만일 때 받는 피해 감소"},
+	{"id": "hurt_invuln", "attr": "체력", "name": "피격 무적", "kind": "rarity", "unit": "초", "limit": 1.5, "values": [0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.8], "text": "체력을 잃은 뒤 무적 시간"},
+	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 20.0, "values": [1, 1.5, 2, 3, 4, 5, 7], "text": "최대 체력 100 초과 50마다 공격력"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 
@@ -62,7 +74,7 @@ static func allowed(line: Dictionary, current: float, level: int) -> Array[int]:
 static func available(line: Dictionary, stats: Dictionary, owned: Dictionary, level: int) -> bool:
 	if int(owned.get("line:" + String(line.id), 0)) >= MAX_PICKS: return false
 	if not Synergy.active(stats, String(line.attr)): return false
-	return not allowed(line, float(stats.get(line.id, 0.0)), level).is_empty()
+	return not allowed(line, float(stats.get(String(line.get("stat", line.id)), 0.0)), level).is_empty()
 
 ## Rolls the rarity (or step) of `line`; `lucky` is the usual luck multiplier of the draw.
 static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator) -> int:
@@ -90,7 +102,7 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var description := "%s +%s%s  (현재 +%s → +%s  ·  한도 %s%s)" % [
 		line.text, number_text(value), unit, number_text(current), number_text(after), number_text(float(line.limit)), unit]
 	return {"id": "line:" + String(line.id), "name": line.name, "tier": index if String(line.kind) == "rarity" else mini(3, index),
-		"effect": line.id, "value": value, "description": description, "cap": MAX_PICKS, "line": true, "attr": line.attr}
+		"effect": line.get("effect", line.id), "value": value, "description": description, "cap": MAX_PICKS, "line": true, "attr": line.attr}
 
 ## The attribute group of a catalog card: its first family mark, or neutral.
 static func group_of(card: Dictionary) -> String:
@@ -165,7 +177,7 @@ static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, 
 			taken[chosen_entry.card.id] = true
 		else:
 			var line: Dictionary = chosen_entry.line
-			var current := float(stats.get(line.id, 0.0))
+			var current := float(stats.get(String(line.get("stat", line.id)), 0.0))
 			var index := roll(line, current, level, lucky, rng)
 			taken["line:" + String(line.id)] = true
 			if index < 0: continue

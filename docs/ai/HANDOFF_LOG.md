@@ -927,3 +927,11 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - New cards: 빙결탄 (a hit opens a cold zone; cooldown 0.5 s; an existing shot zone nearby is refreshed) and 감전탄 (a hit chains to 2 enemies, +1 per rank). Catalog 155, pool 141.
 - New lines: 빙결 (감속량, 냉기 범위, 냉기 지속, 생성 간격 단축, 냉기 지대 수 [steps], 탄 감속, 한파) and 전기 (연쇄 적 수 [steps], 연쇄 거리, 연쇄 피해, 감전 스턴, 체력 비례 타격). Frost lines also modify the old 빙결 장판 zones; electric lines also modify the old 연쇄 번개. Stun freezes movement and fire (bosses immune); a yellow ring marks stunned enemies.
 - Tests: card_lines_test 51/0 (gating, frost zones, chain, stun); full suite green. Not eye-checked: cold zone look, stun ring, the new card faces. Still open: 방벽/소환/흡수/체력 lines, execute notch, P-key odds table.
+
+## 2026-10-16 Claude Sonnet 5.5 - foldable attribute window, special draw like the ordinary draw, treasure meteor back, 방벽 and 체력 lines
+- Attribute window: always present as one header strip ("속성 · 화염 [E]") that folds and unfolds on click or E; unfolded it is a 4x2 grid under the score plate (smaller than before); choosing folds it.
+- Special draw (every 10th level) now uses the ordinary face-down card draw (hover/click to flip, drum roll, same card faces; title SPECIAL CARD). `_real_chest()` separates the real chest flow; `_show_special_cards` is dead code.
+- Removed: the gadget at the end of the sniper meteor's barrel; the box behind the clock.
+- Treasure meteor (kind 24) spawns again every 35-50 s with a golden trail (`enemy.trail`, drawn in world.gd) and showers about 1.2 level-ups of experience (no chest). Bosses now shower 2.5 (mid) and 5 (final) level-ups.
+- 방벽 lines: 보호막 최대치, 재충전 속도, 재생성 대기 단축, 방벽 공명, 방벽 무적, 반격 파동. 체력 lines: 최대 체력, 풀피 방어, 풀피 공격, 위기 방어, 피격 무적, 거목. Lines may name an `effect`/`stat` different from their id (보호막 최대치 adds to the existing shield stat).
+- Tests: card_lines_test 68/0; phase2 and ui_input_gate adapted; full suite green. Not eye-checked: window, trail, special draw face-down look.

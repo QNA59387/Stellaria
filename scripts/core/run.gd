@@ -241,7 +241,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_show_codex()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("attribute") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
-		attribute_panel.visible = not attribute_panel.visible
+		attribute_panel.toggle()
 		get_viewport().set_input_as_handled()
 	elif PanelView.is_panel(modal_kind):
 		return
@@ -306,7 +306,6 @@ func _build_ui() -> void:
 	buff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(buff_row)
 	# Top centre: level, clock and the experience bar.
-	_plate(root, Vector2(560, 8), Vector2(160, 52), 14.0)
 	var middle := VBoxContainer.new()
 	middle.name = "Progress"
 	middle.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -353,6 +352,7 @@ func _build_ui() -> void:
 	# Right side: the attribute window (open at the start of a run, E toggles it).
 	attribute_panel = AttributePanel.new()
 	attribute_panel.visible = tutorial == null
+	attribute_panel.set_expanded(false)
 	attribute_panel.chosen.connect(_choose_attribute)
 	root.add_child(attribute_panel)
 	# Bottom left: timed skills with their cooldown.
@@ -518,7 +518,7 @@ func _bar(parent: Node, glyph: String, color: Color, bar_size: Vector2 = Vector2
 	return bar
 
 func _choose_attribute(group: String) -> void:
-	if state.set_attribute(group): attribute_panel.visible = false
+	if state.set_attribute(group): attribute_panel.set_expanded(false)
 	attribute_panel.update_odds(state.attribute)
 
 func _hud_text(parent: Node, font_size: int, color: Color, alignment: HorizontalAlignment) -> Label:
@@ -625,7 +625,7 @@ func _update_hud() -> void:
 	shield_bar.value = state.shield
 	if state.shield_lock > 0:
 		# Broken: the bar refills slowly over the recharge time in a dull blue that warms as it nears the end.
-		var recharge: float = 1.0 - state.shield_lock / 10.0
+		var recharge: float = 1.0 - state.shield_lock / State.Synergy.shield_lock_time(state)
 		shield_bar.value = state.stat("shield") * recharge
 		shield_bar.modulate = Color(0.45, 0.55, 0.70).lerp(Color(0.75, 1.0, 1.0), recharge) * Color(1, 1, 1, 0.65 + 0.2 * sin(Time.get_ticks_msec() * 0.004))
 	else:
@@ -692,12 +692,12 @@ func _update_hud() -> void:
 		var remaining: float = maxf(0, State.Progression.CHEST_CONFIRM_TIME-state.chest_reveal_timer)
 		chest_reveal_label.text = "카드 공개 완료" if remaining <= 0 else "카드 공개 중… %.1f초" % remaining
 		chest_confirm_button.disabled = remaining > 0
-	if not state.cards.is_empty() and not state.special_draw and not state.chest_choices and is_instance_valid(card_hint):
+	if not state.cards.is_empty() and not _real_chest() and is_instance_valid(card_hint):
 		var pickable := _cards_ready()
 		card_hint.text = _card_help_text(pickable)
 		for i in card_buttons.size():
 			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
-	if state.special_draw and is_instance_valid(special_hint):
+	if is_instance_valid(special_hint) and state.special_draw:
 		var revealed := _special_ready()
 		special_hint.text = "스페셜 카드 한 장을 선택하세요" if revealed else "스페셜 카드 공개 중…"
 		for button: Button in special_buttons:
@@ -727,11 +727,8 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 
 func _show_cards() -> void:
 	_clear_modal("cards")
-	if state.special_draw:
-		_show_special_cards()
-		return
 	special_card_key = ""
-	var key := "%d:%s:" % [state.level,state.chest_choices]
+	var key := "%d:%s:%s:" % [state.level,state.chest_choices,state.special_draw]
 	for shown_card: Dictionary in state.cards: key += String(shown_card.id) + ","
 	if key != card_key:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
@@ -739,7 +736,7 @@ func _show_cards() -> void:
 		card_age = 0.0
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
-	var title := "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
+	var title := "SPECIAL CARD" if state.special_draw else "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
 	_label(title + "  /  레벨 %d" % state.level, 36)
 	card_hint = Label.new()
 	card_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -777,7 +774,7 @@ func _show_cards() -> void:
 		else:
 			button = _button(modal_column, face, _select_card.bind(i))
 			button.custom_minimum_size.y = 84
-		button.disabled = state.chest_selected >= 0 or (not state.chest_choices and not _card_pickable(i) and not _needs_reveal(i))
+		button.disabled = state.chest_selected >= 0 or (not _real_chest() and not _card_pickable(i) and not _needs_reveal(i))
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if i == 0: button.grab_focus()
@@ -822,11 +819,15 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
-	return (state.luck_roulette or _is_basic_draw()) and not state.chest_choices and not state.special_draw and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
+	return (state.luck_roulette or _is_basic_draw()) and not _real_chest() and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
 
 ## The ordinary level-up draw (not a chest, a special chest or the luck roulette): three face-down cards that turn over under the mouse.
 func _is_basic_draw() -> bool:
-	return not state.cards.is_empty() and not state.chest_choices and not state.special_draw and not state.luck_roulette
+	return not state.cards.is_empty() and not _real_chest() and not state.luck_roulette
+
+## A treasure-chest draw (confirm button); the special draw only borrows the chest flag and plays like an ordinary draw.
+func _real_chest() -> bool:
+	return state.chest_choices and not state.special_draw
 
 ## Turns card index over (hover, click or its number key); the flip takes CardView.FLIP_TIME.
 func reveal_card(index: int) -> void:
@@ -843,15 +844,15 @@ func reveal_all_cards() -> void:
 
 ## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
 func _card_pickable(index: int) -> bool:
-	if state.cards.is_empty() or state.special_draw: return false
-	if state.chest_choices: return true
+	if state.cards.is_empty(): return false
+	if _real_chest(): return true
 	if _is_basic_draw():
 		return index >= 0 and index < manual_reveals.size() and manual_reveals[index] >= 0 and card_age - manual_reveals[index] >= CardView.FLIP_TIME
 	return _cards_ready()
 
 func _cards_ready() -> bool:
-	if state.cards.is_empty() or state.special_draw: return false
-	if state.chest_choices: return true
+	if state.cards.is_empty(): return false
+	if _real_chest(): return true
 	if _is_basic_draw():
 		for i in state.cards.size():
 			if _card_pickable(i): return true
@@ -864,23 +865,14 @@ func _cards_ready() -> bool:
 
 func _card_help_text(pickable: bool) -> String:
 	var text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
-	if not state.chest_choices and not pickable:
+	if not _real_chest() and not pickable:
 		if _is_basic_draw() and manual_reveals.all(func(started: float) -> bool: return started < 0): text = "카드에 마우스를 올리거나 클릭해 뒤집으세요 · 1 / 2 / 3"
 		else: text = "3장을 모두 공개하세요 · 클릭 또는 1 / 2 / 3" if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
 	if state.card_rerolls > 0: text += " · 우클릭 재추첨 %d회" % state.card_rerolls
 	return text
 
 func _select_card(index: int) -> void:
-	if state.special_draw:
-		if not _special_ready(): return
-		if state.apply_special(index):
-			if state.special_draw: _show_cards()
-			elif state.cards.is_empty():
-				special_card_key = ""
-				overlay.hide()
-				modal_kind = ""
-		return
-	if state.chest_choices:
+	if _real_chest():
 		if state.select_chest_card(index): _show_cards()
 		return
 	if _needs_reveal(index):

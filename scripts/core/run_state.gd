@@ -274,7 +274,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				feedback.emit("burn",player)
 	if over: return
 	if not dying:
-		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)))
+		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self))
 		heal((stat("regen") + Synergy.regen_bonus(self)) * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
@@ -326,7 +326,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		# old pace over the first 150 s.
 		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0))
 		if has_spawn_slot(): spawn_enemy()
-	# User request 2026-10-15: the treasure meteor and its chest system are gone; nothing spawns a treasure.
+	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
+	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
+		if has_spawn_slot(): spawn_enemy(Vector2.INF, 24)
+		treasure_next = elapsed + rng.randf_range(35, 50)
 	var trail_scale := maxf(0.3,1-stat("slow"))
 	for trail: Dictionary in trails.duplicate():
 		trail.life -= dt*trail_scale
@@ -365,6 +368,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if SpecialEnemies.step(self, enemy, enemy_dt, dt): continue
 		var combat_ready := EnemyCombat.advance(enemy, enemy_dt)
 		if enemy.kind == 24:
+			var trail: Array = enemy.get("trail", [])
+			if trail.is_empty() or enemy.pos.distance_to(trail[trail.size() - 1]) > 5.0:
+				trail.append(enemy.pos)
+				if trail.size() > 26: trail.pop_front()
+				enemy.trail = trail
 			enemy.pos += enemy.velocity * enemy_dt
 			if enemy.hp > 0 and (enemy.age > enemy.treasure_lifetime or (enemy.age > 1.5 and (enemy.pos.y < -70 or enemy.pos.y > 790))):
 				enemies.erase(enemy)
@@ -432,7 +440,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if over: return
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
 			if enemy.kind == 24:
-				chests.append({"pos": enemy.pos, "tier": roll_chest_tier(), "source": "treasure"})
+				# No chest any more: a big shower of experience (about 1.2 level-ups) and a little health.
+				drop_boss_experience(enemy.pos, 1.2)
 				heal(15)
 			else:
 				_drop_gem(enemy)
@@ -658,15 +667,16 @@ func hurt(amount: float) -> void:
 		shield_absorbed += minf(shield, amount)
 		hits_taken += 1
 		shield = maxf(0, shield - amount)
-		invincible = 0.28
+		invincible = 0.28 + stat("barrier_invuln")
 		if shield <= 0:
-			shield_lock = 10.0
+			shield_lock = Synergy.shield_lock_time(self)
 			event.emit("shield_break")
 			Synergy.on_shield_break(self)
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
+	amount *= Synergy.hp_hit_factor(self)
 	hp = maxf(0, hp - amount)
-	invincible = 1.0
+	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
 	hits_taken += 1
 	# Source hurt(): only an HP hit with a live combo spends a guard; shield and
@@ -793,7 +803,12 @@ func _apply_card(index: int) -> bool:
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	if bool(card.get("line", false)):
-		# An attribute line: the value is only the stat it adds; no special cases follow.
+		# An attribute line: the value is the stat it adds, plus what the stat has to move right away.
+		match String(card.effect):
+			"shield": if shield_lock <= 0: shield = stat("shield")
+			"hp_pct":
+				max_hp += float(card.value)
+				hp = minf(max_hp, hp + float(card.value))
 		_close_draw()
 		_check_level()
 		return true

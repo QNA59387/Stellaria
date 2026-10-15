@@ -313,10 +313,10 @@ func verify() -> void:
 	check(run.state.cards.is_empty() and int(run.state.owned[wanted]) == before + 1 and after == total + 1 and run.modal_kind == "","the number key picks one card; repeats and ENTER find nothing left")
 	# Special draw (every tenth level, replaces the luck roulette): reveal by click, then pick.
 	run.state.level = 9; run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
-	check(run.state.special_draw and run.modal_kind == "cards" and run.special_buttons.size() == 3 and fits(run.modal_column),"fixture: special draw, on screen")
+	check(run.state.special_draw and run.modal_kind == "cards" and run.card_buttons.size() == 3 and fits(run.modal_column),"fixture: special draw (an ordinary face-down draw), on screen")
 	total = after
-	run.special_card_age = 10.0; run._update_hud(); await frames()
-	click(run.special_buttons[0]); await frames()
+	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); await frames()
+	click(run.card_buttons[0]); await frames()
 	after = 0
 	for count: int in run.state.owned.values(): after += count
 	check(run.state.cards.is_empty() and after == total + 1 and run.modal_kind == "" and not run.state.paused,"the special draw ends with one pick")
@@ -342,10 +342,10 @@ func verify() -> void:
 	await frames()
 	check(fits(run.modal_column),"the special chest is on screen")
 	for code: Key in [KEY_Q,KEY_ENTER,KEY_SPACE,KEY_1]: press(code)
-	click(run.special_buttons[0])
+	click(run.card_buttons[0])
 	check(run.state.special_picks == 0 and run.modal_kind == "cards" and not run.state.paused,"nothing acts while the special cards are being revealed")
-	run.special_card_age = 10.0; run._update_hud()
-	click(run.special_buttons[0]); await frames()
+	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud()
+	click(run.card_buttons[0]); await frames()
 	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"a special card answers a mouse click: one pick closes the draw and the game goes on")
 
 	# ---------------------------------------------------------------- Death sequence and result

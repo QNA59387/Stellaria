@@ -337,6 +337,14 @@ func _draw() -> void:
 	for enemy: Dictionary in state.enemies:
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
+		if kind == 24:
+			# Treasure meteor: a golden trail that thins out behind it.
+			var trail: Array = enemy.get("trail", [])
+			for t in range(trail.size() - 1):
+				var fade := float(t + 1) / float(trail.size())
+				draw_line(trail[t], trail[t + 1], Color(1.0, 0.78, 0.22, 0.20 * fade), enemy.radius * 2.6 * fade, true)
+				draw_line(trail[t], trail[t + 1], Color(1.0, 0.92, 0.55, 0.75 * fade), enemy.radius * 1.1 * fade, true)
+			if not trail.is_empty(): draw_line(trail[trail.size() - 1], enemy.pos, Color(1.0, 0.95, 0.7, 0.9), enemy.radius * 1.1, true)
 		var points := PackedVector2Array()
 		if kind == 17:
 			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
