@@ -16,6 +16,9 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const TIER_COLORS := [Color(0.62, 0.80, 1.0), Color(0.18, 1.0, 0.45), Color(0.15, 0.58, 1.0), Color(0.74, 0.28, 1.0), Color(1.0, 0.74, 0.08), Color(1.0, 0.16, 0.36), Color(0.20, 1.0, 0.94), Color(1.0, 0.30, 0.88)]
 const TIER_SECOND := [Color(0.80, 0.90, 1.0), Color(0.86, 1.0, 0.25), Color(0.20, 0.95, 1.0), Color(1.0, 0.38, 0.82), Color(1.0, 0.36, 0.12), Color(1.0, 0.72, 0.20), Color(0.70, 0.55, 1.0), Color(0.45, 0.85, 1.0)]
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
+## Drum-roll before a high rarity turns over (seconds, by rarity 0..7): 전설 and above hold the card
+## back, shaking faster and faster, before it snaps over.
+const SUSPENSE := [0.0, 0.0, 0.0, 0.0, 0.9, 1.3, 1.7, 2.1]
 ## Seconds the flip takes, and the slide-in of the cards when a draw opens (all quick on purpose).
 const FLIP_TIME := 0.32
 const DEAL_TIME := 0.22
@@ -96,6 +99,17 @@ func _update_emphasis(dt: float) -> void:
 func is_pointed() -> bool:
 	return _art_rect().has_point(get_local_mouse_position())
 
+static func suspense_time(tier: int) -> float:
+	return float(SUSPENSE[clampi(tier, 0, SUSPENSE.size() - 1)])
+
+## [charge 0..1, beat -1..1] while a high-rarity card is being held back (since < 0 is the time left).
+func _suspense(flip: float, since: float, tier: int) -> Array:
+	var delay := suspense_time(tier)
+	if flip < 0.0 or delay <= 0.0 or since >= 0.0: return [0.0, 0.0]
+	var elapsed := delay + since
+	var x := clampf(elapsed / delay, 0.0, 1.0)
+	return [x, sin(TAU * (2.5 * elapsed + 3.6 * delay * pow(x, 2.5)))]
+
 func _art_rect() -> Rect2:
 	return Rect2((BOX - CARD) * 0.5, CARD)
 
@@ -140,10 +154,27 @@ func _draw_glow() -> void:
 	# The halo: soft and steady (no pulsing, no growing), a little warmer once the card is turned.
 	var squeeze := 1.0 if flip < 0.0 or flip >= 1.0 else maxf(0.25, absf(cos(flip * PI)))
 	var punch := 0.0 if since < FLIP_TIME * 0.5 else clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.30, 0.0, 1.0)
+	var sus := _suspense(flip, since, tier)
+	var charge: float = sus[0]
+	var beat: float = sus[1]
+	if charge > 0.0: punch = maxf(punch, charge * (0.30 + 0.35 * (0.5 + 0.5 * beat)))
 	_glow_style.shadow_color = Color(colour.lerp(Color.WHITE, 0.4 * punch), ((0.26 if flip < 0.0 else 0.34) + 0.55 * punch) * dealt)
 	_glow_style.shadow_size = int(32.0 + 40.0 * punch)
 	var halo := Vector2(CARD.x * squeeze, CARD.y)
 	glow_layer.draw_style_box(_glow_style, Rect2(centre - halo * 0.5, halo))
+	if charge > 0.0:
+		# The drum roll: light gathers, rings contract on the card, sparks stream in and a glow throbs.
+		var roll_time := suspense_time(tier) * charge
+		Visuals.glow(glow_layer, centre, 90.0 + 120.0 * charge, Color(second.lerp(Color.WHITE, 0.2 + 0.5 * charge), (0.10 + 0.45 * charge) * (0.6 + 0.4 * (0.5 + 0.5 * beat))))
+		for ring in 2:
+			var cycle := fposmod(roll_time * (0.9 + 1.6 * charge) + float(ring) * 0.5, 1.0)
+			glow_layer.draw_arc(centre, 40.0 + 220.0 * (1.0 - cycle), 0.0, TAU, 64, Color(colour, 0.7 * cycle * charge), 2.0 + 3.0 * cycle, true)
+		for k in 8 + tier * 3:
+			var cycle := fposmod(roll_time * (0.8 + 1.4 * charge) + _rand(k, 5), 1.0)
+			var angle := _rand(k, 6) * TAU + roll_time * 0.8
+			var spark := centre + Vector2.from_angle(angle) * (30.0 + 250.0 * (1.0 - cycle))
+			Visuals.glow(glow_layer, spark, 6.0, Color((colour if k % 2 == 0 else second).lerp(Color.WHITE, 0.4), 0.8 * cycle * charge))
+		return
 	if flip < 0.0 or since < 0.0: return
 	var burst := clampf((since - FLIP_TIME * 0.5) / BURST_TIME, 0.0, 1.0)
 	if since >= FLIP_TIME * 0.5 and burst < 1.0:
@@ -220,18 +251,23 @@ func _draw() -> void:
 	var tier := _tier()
 	var hovered := _art_rect().has_point(get_local_mouse_position()) and dealt >= 1.0
 	var swing := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI)
-	# A snappy reveal: the card jumps up as it turns and settles with a little bounce.
-	var settle := 0.0
-	if flip >= 1.0 and since > FLIP_TIME: settle = 0.07 * sin((since - FLIP_TIME) * 22.0) * exp(-(since - FLIP_TIME) * 9.0)
-	var lift := -26.0 * swing - (7.0 if hovered and flip < 0.0 else 0.0)
-	var squeeze := 1.0 if flip < 0.0 else absf(cos(flip * PI))
-	var grow := 1.0 + 0.16 * swing + settle
-	var centre := _center(dealt) + Vector2(0, lift) + _shake(since, tier)
-	var tilt := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI) * 0.07 * (1.0 if index % 2 == 0 else -1.0)
+	# A calm turn: eased, a small lift and growth while it is edge on, no bounce afterwards.
+	var eased := flip * flip * (3.0 - 2.0 * flip) if flip >= 0.0 else -1.0
+	var sus := _suspense(flip, since, tier)
+	var charge: float = sus[0]
+	var beat: float = sus[1]
+	var lift := -12.0 * swing - 7.0 * charge - (7.0 if hovered and flip < 0.0 else 0.0)
+	var squeeze := 1.0 if flip < 0.0 else absf(cos(eased * PI))
+	# Held back: it pulses to the beat, and in the last instant draws in before it snaps over.
+	var grow := 1.0 + 0.07 * swing + 0.03 * maxf(0.0, beat) * charge - 0.06 * clampf((charge - 0.88) / 0.12, 0.0, 1.0)
+	var rattle := Vector2(sin(since * 91.0), cos(since * 83.0)) * (1.0 + 7.0 * charge * charge) if charge > 0.0 else Vector2.ZERO
+	var centre := _center(dealt) + Vector2(0, lift) + _shake(since, tier) + rattle
+	var tilt := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI) * 0.03 * (1.0 if index % 2 == 0 else -1.0)
+	if charge > 0.0: tilt += 0.012 * sin(since * 57.0) * charge
 	draw_set_transform(centre, tilt, Vector2(maxf(0.02, squeeze) * grow, grow))
 	var rect := Rect2(-CARD * 0.5, CARD)
 	if flip < 0.5:
-		_draw_back(rect, tier, hovered, dealt)
+		_draw_back(rect, tier, hovered, dealt, charge, beat)
 	else:
 		_draw_front(rect, card, tier, since)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -266,14 +302,21 @@ func _corner_marks(rect: Rect2, colour: Color, length: float = 16.0) -> void:
 		Vector2(r.end.x, r.end.y - big - length), Vector2(r.end.x, r.end.y - big)])
 	draw_multiline(marks, colour, 2.0, true)
 
-func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float) -> void:
+func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float, charge: float = 0.0, beat: float = 0.0) -> void:
 	var colour: Color = TIER_COLORS[tier]
-	var edge := Color(0.55, 0.70, 1.0).lerp(colour, 0.35 if hovered else 0.15)
+	var second: Color = TIER_SECOND[tier]
+	# Each rarity has its own back colour, richer the higher the rarity.
+	var strength := 0.45 + 0.07 * float(tier)
+	var edge := Color(0.55, 0.70, 1.0).lerp(colour, 0.78 if tier > 0 else 0.35).lerp(Color.WHITE, (0.55 * charge * (0.5 + 0.5 * beat)) + (0.12 if hovered else 0.0))
 	var outline := _cut_points(rect)
 	var shades := PackedColorArray()
 	for point: Vector2 in outline:
 		var down := clampf((point.y - rect.position.y) / rect.size.y, 0.0, 1.0)
-		shades.append(Color(0.06, 0.08, 0.20, dealt).lerp(Color(0.02, 0.03, 0.09, dealt), down))
+		var top_colour := Color(0.04, 0.05, 0.13).lerp(colour, strength * (1.0 - down) + 0.35 * charge)
+		var foot_colour := Color(0.02, 0.03, 0.08).lerp(second, 0.22 * strength + 0.25 * charge)
+		var shade := top_colour.lerp(foot_colour, pow(down, 0.8))
+		shade.a = dealt
+		shades.append(shade)
 	draw_polygon(outline, shades)
 	var mid := rect.get_center()
 	var t: float = run.card_age
@@ -284,22 +327,24 @@ func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float) -> void:
 		var band := PackedVector2Array([Vector2(x - 8.0, rect.end.y - 4.0), Vector2(x + 14.0, rect.end.y - 4.0), Vector2(x + 44.0, rect.position.y + 4.0), Vector2(x + 22.0, rect.position.y + 4.0)])
 		var clipped := PackedVector2Array()
 		for point: Vector2 in band: clipped.append(Vector2(clampf(point.x, rect.position.x + 4.0, rect.end.x - 4.0), point.y))
-		draw_colored_polygon(clipped, Color(edge.lerp(Color.WHITE, 0.5), 0.12 * sin(sheen * PI)))
+		draw_colored_polygon(clipped, Color(edge.lerp(Color.WHITE, 0.5), 0.14 * sin(sheen * PI)))
 	# A fine inner frame and a layered diamond with a four-point star.
-	draw_polyline(_closed(_cut_points(rect, 8.0)), Color(edge, 0.30 * dealt), 1.0, true)
+	draw_polyline(_closed(_cut_points(rect, 8.0)), Color(edge, 0.40 * dealt), 1.0, true)
 	for k in 4:
 		var size := 86.0 - 18.0 * float(k)
 		var shape := PackedVector2Array([mid + Vector2(0, -size), mid + Vector2(size * 0.62, 0), mid + Vector2(0, size), mid + Vector2(-size * 0.62, 0), mid + Vector2(0, -size)])
-		draw_polyline(shape, Color(edge, (0.60 - 0.1 * float(k)) * dealt), 2.0, true)
+		draw_polyline(shape, Color(edge, (0.70 - 0.1 * float(k)) * dealt), 2.0, true)
 	var star := PackedVector2Array()
-	for i in 8: star.append(mid + Vector2.from_angle(float(i) * PI * 0.25 - PI * 0.5 + t * 0.4) * (24.0 if i % 2 == 0 else 7.0))
+	var star_spin := t * 0.4 + charge * charge * 6.0
+	for i in 8: star.append(mid + Vector2.from_angle(float(i) * PI * 0.25 - PI * 0.5 + star_spin) * ((24.0 + 10.0 * charge) if i % 2 == 0 else 7.0))
 	draw_colored_polygon(star, Color(edge.lerp(Color.WHITE, 0.5), 0.95 * dealt))
-	draw_arc(mid, 94.0, t * 0.6, t * 0.6 + PI * 0.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
-	draw_arc(mid, 94.0, t * 0.6 + PI, t * 0.6 + PI * 1.8, 20, Color(edge, 0.5 * dealt), 2.0, true)
+	draw_arc(mid, 94.0, t * 0.6, t * 0.6 + PI * 0.8, 20, Color(edge, 0.55 * dealt), 2.0, true)
+	draw_arc(mid, 94.0, t * 0.6 + PI, t * 0.6 + PI * 1.8, 20, Color(edge, 0.55 * dealt), 2.0, true)
 	var rim_colour := Color(edge.lerp(Color.WHITE, 0.15), dealt)
-	draw_polyline(_closed(outline), rim_colour, 2.6, true)
+	draw_polyline(_closed(outline), rim_colour, 2.6 + 1.4 * charge, true)
 	_corner_marks(rect, Color(edge.lerp(Color.WHITE, 0.55), 0.95 * dealt))
 	var hint := "뒤집기" if hovered else "0%d" % (index + 1)
+	if charge > 0.0: hint = ""
 	draw_string(FONT_TITLE if hovered else FONT_NUM, Vector2(rect.position.x, rect.end.y - 22.0), hint, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color(edge.lerp(Color.WHITE, 0.4), 0.9 * dealt))
 
 func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void:

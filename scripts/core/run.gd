@@ -756,7 +756,10 @@ func _is_basic_draw() -> bool:
 
 ## Turns card index over (hover, click or its number key); the flip takes CardView.FLIP_TIME.
 func reveal_card(index: int) -> void:
-	if _needs_reveal(index): manual_reveals[index] = card_age
+	if _needs_reveal(index):
+		# A high rarity is held back for a drum roll (CardView.SUSPENSE) before it turns over.
+		var tier := int(state.cards[index].tier) if index < state.cards.size() else 0
+		manual_reveals[index] = card_age + CardView.suspense_time(tier)
 
 ## Turns every face-down card of a basic draw over as if each had been flipped a moment ago (tests and
 ## accessibility; the player normally does it with the mouse, a click or a number key).
