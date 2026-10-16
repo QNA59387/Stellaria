@@ -191,7 +191,6 @@ def piercer():
         p.sc(c, 52)
         p.cc(c, 26)
     heart(p, (CX, CY-8), 12)
-    p.path([(CX-95, CY-95), (CX-60, CY-140)], CUT, 0)
     p.save("ult_piercer")
 
 if __name__ == "__main__":
