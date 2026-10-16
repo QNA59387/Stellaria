@@ -995,3 +995,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Ultimates implemented (see ultimates.gd): 재정비 / 태양 폭발 / 번개 폭풍 / 철벽 요새 / 절대영도 (freezes enemies, shots and boss attacks) / 절대 균열 (field at the cast position: -5% max health per 0.25 s down to -50%, -25% for bosses, +1 health per enemy cut per tick). State vars `ult_*`; world draws each; tests/ultimates_test.gd 15/0.
 - The target outline follows the enemy's silhouette (`NeonGem.best_rim` captured while the targeted enemy is drawn; polygon fallbacks), thick gold stroke plus a gold tint; the old ring is gone.
 - New enemy health bar (`_draw_enemy_bar`): framed gauge as wide as the enemy, green/amber/red, white lost part, quarter ticks, execution notch, numbers when aimed. Shield-low and shield-break edge bands much weaker (0.055 / 0.16 alpha).
+
+## 2026-10-16 Claude — icons, statuses, red target outline, sniper warning
+- New `scripts/ui/icons.gd`: buff pickup/HUD icons (9), enemy status marks (burn/slow/stun/exposed), per-ship ultimate emblems in the gauge. Dash cooldown note, buff seconds in the HUD.
+- Target outline now red with no dark stroke (no gap), glow added. Sniper warning lane/chevrons/ring, sniper shot afterimage. Shield break throws mild edge chips.
+- Evidence: headless suite all exit 0; windowed capture `validation/20261016st-all.png` eye-checked. Not VERIFIED by a human (feel/readability).

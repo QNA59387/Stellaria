@@ -12,6 +12,7 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
 const HitNumbers = preload("res://scripts/ui/hit_numbers.gd")
+const Icons = preload("res://scripts/ui/icons.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
@@ -200,6 +201,35 @@ func _draw_ultimate_fx() -> void:
 			draw_circle(zone.pos + Vector2.from_angle(angle) * reach * (1.0 - cycle), 2.6 * (1.0 - cycle) + 0.8, Color(0.95, 0.7, 1.0, 0.8 * sin(cycle * PI)))
 		glows.append([zone.pos, reach * 0.9, Color(0.6, 0.2, 0.9, 0.25 * life_part)])
 
+## Burning, slowed, stunned and exposed enemies show it at a glance: an effect on the body and a small icon over the health bar.
+func _draw_status(enemy: Dictionary) -> void:
+	if enemy.hp <= 0: return
+	var found: Array[String] = []
+	var radius: float = float(enemy.radius) * DRAW_SCALE
+	var time: float = state.elapsed
+	if float(enemy.get("burn_time", 0.0)) > 0.0:
+		found.append("burn")
+		for k in 4:
+			var cycle: float = fposmod(time * 1.6 + float(k) * 0.25 + float(int(enemy.id)) * 0.1, 1.0)
+			var base: Vector2 = enemy.pos + Vector2(sin(float(k) * 2.1 + float(int(enemy.id))) * radius * 0.7, radius * 0.4)
+			var top: Vector2 = base + Vector2(sin(time * 5.0 + float(k)) * 3.0, -radius * (0.6 + 0.8 * cycle))
+			draw_colored_polygon(PackedVector2Array([base + Vector2(-5, 0), top, base + Vector2(5, 0)]), Color(1.0, 0.5 + 0.3 * cycle, 0.15, 0.85 * (1.0 - cycle)))
+		draw_arc(enemy.pos, radius + 3.0, 0.0, TAU, 32, Color(1.0, 0.5, 0.15, 0.7), 3.0, true)
+		glows.append([enemy.pos, radius * 2.0, Color(1.0, 0.4, 0.1, 0.28)])
+	if state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("frozen", 0.0)) > 0.0:
+		found.append("slow")
+		draw_circle(enemy.pos, radius, Color(0.55, 0.88, 1.0, 0.22))
+		draw_arc(enemy.pos, radius + 3.0, 0.0, TAU, 32, Color(0.7, 0.95, 1.0, 0.85), 3.0, true)
+		for k in 6:
+			var d := Vector2.from_angle(float(k) * TAU / 6.0 + 0.3)
+			var tip: Vector2 = enemy.pos + d * (radius + 11.0)
+			draw_colored_polygon(PackedVector2Array([enemy.pos + d * (radius - 1.0) + d.orthogonal() * 3.0, tip, enemy.pos + d * (radius - 1.0) - d.orthogonal() * 3.0]), Color(0.85, 0.97, 1.0, 0.9))
+	if float(enemy.get("stun_time", 0.0)) > 0.0: found.append("stun")
+	if float(enemy.get("exposed_until", 0.0)) > time: found.append("exposed")
+	var r := 9.0
+	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
+	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
+
 ## The enemy under the aim: its own silhouette, filled with a gold tint and outlined thick in a colour that stands apart from every meteor
 ## (user request 2026-10-16: an outline following the shape, not a ring).
 func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: PackedVector2Array) -> void:
@@ -215,11 +245,13 @@ func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: Pa
 	var closed := PackedVector2Array(shape)
 	closed.append(shape[0])
 	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
-	draw_colored_polygon(shape, Color(1.0, 0.86, 0.30, 0.16 + 0.06 * pulse))
-	draw_polyline(closed, Color(0.03, 0.02, 0.08, 0.85), 11.0, true)
-	draw_polyline(closed, Color(1.0, 0.90, 0.35, 1.0), 6.0, true)
-	draw_polyline(closed, Color(1.0, 1.0, 0.9, 0.9), 2.0, true)
-	glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1.0, 0.8, 0.25, 0.22)])
+	draw_colored_polygon(shape, Color(1.0, 0.12, 0.12, 0.10 + 0.05 * pulse))
+	draw_polyline(closed, Color(1.0, 0.12, 0.14, 1.0), 6.0, true)
+	draw_polyline(closed, Color(1.0, 0.62, 0.55, 0.9), 2.0, true)
+	var loop_glow := PackedVector2Array(shape)
+	loop_glow.append(shape[0])
+	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(1.0, 0.15, 0.1, 0.30)])
+	for k in shape.size(): glows.append([shape[k], float(enemy.radius) * 0.5, Color(1.0, 0.2, 0.15, 0.20)])
 
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
@@ -490,7 +522,7 @@ func _draw() -> void:
 		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
-		Visuals.buff_orb(self,pickup.pos,BUFF_COLORS[pickup.kind],String(pickup.kind),state.elapsed)
+		Icons.draw_pickup(self, UI_FONT, String(pickup.kind), pickup.pos, state.elapsed)
 	for gem: Dictionary in state.gems:
 		Visuals.xp_gem(self, gem.pos, Visuals.xp_tier(int(gem.value)), state.elapsed)
 		glows.append([gem.pos, 16.0, Color(0.3, 0.8, 1.0, 0.30)])
@@ -640,11 +672,29 @@ func _draw() -> void:
 			draw_arc(enemy.pos,front_radius,0,TAU,72,wave_colour.lerp(Color.WHITE,0.7),4,true)
 			glows.append([enemy.pos,Special.WAVE_RADIUS*0.8,Color(wave_colour,0.10+0.14*wave_progress)])
 		if kind == 22 and float(enemy.get("warning",0)) > 0:
-			var beam_end: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*1600.0
-			var warning_color := Color(enemy_color,0.40)
-			draw_line(enemy.pos,beam_end,warning_color,2,true)
-			draw_line(enemy.pos,beam_end,Color(1,0.85,0.92,0.38),1,true)
-			draw_circle(enemy.pos,10+6*(0.5+0.5*sin(state.elapsed*9)),Color(enemy_color,0.22))
+			# 저격 경고: a wide red lane to the target with chevrons running down it, a closing ring and a "!" over the sniper, and
+			# a marker where the shot will land that fills as the shot nears.
+			var aim_dir: Vector2 = enemy.pos.direction_to(enemy.aim)
+			var beam_end: Vector2 = enemy.pos+aim_dir*1600.0
+			var progress: float = clampf(1.0-float(enemy.warning)/0.9,0.0,1.0)
+			var lane := Color(1.0, 0.22, 0.35)
+			draw_line(enemy.pos,beam_end,Color(lane,0.10+0.14*progress),18.0,true)
+			draw_line(enemy.pos,beam_end,Color(lane,0.45+0.4*progress),2.5,true)
+			var side_dir := aim_dir.orthogonal()
+			for chevron in 18:
+				var distance: float = fposmod(float(chevron) * 80.0 + state.elapsed * (200.0 + 500.0 * progress), 1500.0)
+				var tip: Vector2 = enemy.pos + aim_dir * (enemy.radius + distance)
+				draw_polyline(PackedVector2Array([tip - aim_dir * 12.0 + side_dir * 8.0, tip, tip - aim_dir * 12.0 - side_dir * 8.0]), Color(1.0, 0.85, 0.9, 0.55 + 0.4 * progress), 2.5, true)
+			draw_arc(enemy.pos, enemy.radius + 20.0 - 12.0 * progress, 0.0, TAU, 32, Color(lane, 0.9), 3.0, true)
+			draw_arc(enemy.pos, enemy.radius + 10.0, -PI * 0.5, -PI * 0.5 + TAU * progress, 32, Color.WHITE, 4.0, true)
+			var mark := Vector2(enemy.pos) + Vector2(0, -enemy.radius - 26.0)
+			draw_colored_polygon(PackedVector2Array([mark + Vector2(0, -16), mark + Vector2(15, 11), mark + Vector2(-15, 11)]), Color(lane, 0.95))
+			draw_string(UI_FONT, mark + Vector2(-8, 8), "!", HORIZONTAL_ALIGNMENT_CENTER, 16, 20, Color.WHITE)
+			var target_ring: float = 26.0 - 14.0 * progress
+			draw_arc(enemy.aim, target_ring, 0.0, TAU, 28, Color(lane, 0.95), 3.0, true)
+			draw_line(enemy.aim + Vector2(-target_ring - 8.0, 0), enemy.aim + Vector2(target_ring + 8.0, 0), Color(lane, 0.8), 2.0)
+			draw_line(enemy.aim + Vector2(0, -target_ring - 8.0), enemy.aim + Vector2(0, target_ring + 8.0), Color(lane, 0.8), 2.0)
+			glows.append([enemy.pos, 60.0 + 30.0 * progress, Color(lane, 0.25)])
 		if kind == 10:
 			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
 			draw_arc(enemy.pos,Special.BUFF_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,true)
@@ -694,6 +744,7 @@ func _draw() -> void:
 			draw_circle(shield_pos,10,Color("38495f"))
 			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,true)
 		_draw_enemy_bar(enemy, kind)
+		_draw_status(enemy)
 	for bullet: Dictionary in state.bullets:
 		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
@@ -713,6 +764,14 @@ func _draw() -> void:
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	for bullet: Dictionary in state.hostile:
 		var boss_source := int(bullet.get("source", 0))
+		if boss_source == 22:
+			# 저격 탄: a long afterimage of fading copies behind the bolt.
+			var travel: Vector2 = bullet.velocity.normalized() if bullet.velocity.length_squared() > 1.0 else Vector2.RIGHT
+			for ghost in 9:
+				var back: float = 14.0 * float(ghost + 1)
+				draw_circle(bullet.pos - travel * back, 5.0 * (1.0 - float(ghost) / 10.0) + 1.0, Color(1.0, 0.35, 0.6, 0.45 * (1.0 - float(ghost) / 9.0)))
+			draw_line(bullet.pos - travel * 150.0, bullet.pos, Color(1.0, 0.45, 0.65, 0.35), 4.0, true)
+			draw_line(bullet.pos - travel * 80.0, bullet.pos, Color(1.0, 0.85, 0.92, 0.5), 2.0, true)
 		if boss_source in state.BossFlow.KINDS:
 			# A boss's shot is a bolt of its own colour: a fat halo and a streaking tail.
 			var boss_colour: Color = state.BossFlow.COLORS[boss_source]

@@ -34,6 +34,7 @@ var boss_label: Label
 var boss_health: ProgressBar
 var boss_banner: Control
 var ult_gauge: Control
+var dash_note: Label
 const BOSS_EPITHETS := {13: "거대한 파쇄의 별", 14: "모든 것을 지켜보는 눈", 26: "멈추지 않는 질주"}
 var effects_status: Label
 var number_font: Font
@@ -331,6 +332,16 @@ func _build_ui() -> void:
 	stamina_bar.custom_minimum_size = Vector2(458, 12)
 	stamina_bar.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vitals.add_child(stamina_bar)
+	dash_note = Label.new()
+	dash_note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dash_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	dash_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dash_note.offset_right = -6.0
+	dash_note.add_theme_font_override("font", number_font)
+	dash_note.add_theme_font_size_override("font_size", 11)
+	dash_note.add_theme_color_override("font_color", Color(0.05, 0.04, 0.0, 0.92))
+	dash_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamina_bar.add_child(dash_note)
 	# Active buffs under the bars: icons with a clock sweep, details on hover.
 	buff_plate = _plate(root, Vector2(14, 12), Vector2(330, 66), 12.0)
 	buff_plate.hide()
@@ -653,7 +664,7 @@ func buff_icon_entries() -> Dictionary:
 		var left := float(state.active_buffs[kind])
 		# A refreshed buff can exceed its base time; the sweep is measured against the longest seen.
 		buff_peaks[kind] = maxf(maxf(float(buff_peaks.get(kind, 0.0)), left), float(State.Effects.BUFFS.get(kind, 0.0)))
-		wanted[kind] = {"glyph": kind, "color": Visuals.BUFF_COLORS.get(kind, Color.WHITE), "part": left / maxf(0.001, float(buff_peaks[kind])), "caption": "",
+		wanted[kind] = {"glyph": kind, "color": Visuals.BUFF_COLORS.get(kind, Color.WHITE), "part": left / maxf(0.001, float(buff_peaks[kind])), "caption": "%.1f" % left,
 			"tooltip": "%s: %s  ·  남은 시간 %.1f초" % [State.Effects.BUFF_NAMES[kind], Info.BUFF_DETAILS[kind], left]}
 	for kind: String in buff_peaks.keys():
 		if not state.active_buffs.has(kind): buff_peaks.erase(kind)
@@ -724,6 +735,10 @@ func _update_hud() -> void:
 	buff_plate.visible = not buff_icons.is_empty()
 	attribute_panel.update_odds(state.attribute)
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
+	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
+	var cells: int = int(state.stamina / State.CELL)
+	var to_next: float = 0.0 if state.stamina >= state.max_stamina() - 0.01 else (State.CELL - fposmod(state.stamina, State.CELL)) / (5.0 if state.velocity.length() > 20.0 else 12.5)
+	dash_note.text = "대쉬 %d칸" % cells if to_next <= 0.0 else "대쉬 %d칸 · 다음 칸 %.1f초" % [cells, to_next]
 	ult_gauge.ready_to_fire = state.ult_ready()
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()

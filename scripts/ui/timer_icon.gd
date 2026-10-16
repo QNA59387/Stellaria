@@ -3,6 +3,7 @@ extends Control
 ## runs out. Used for active buffs (left top) and timed skills (left bottom). The name and
 ## effect appear as a tooltip when the mouse rests on the icon.
 
+const Icons = preload("res://scripts/ui/icons.gd")
 const BACK := Color(0.03, 0.06, 0.13, 0.88)
 const SWEEP := Color(0.0, 0.01, 0.04, 0.72)
 
@@ -60,6 +61,9 @@ func _draw() -> void:
 
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)
+	if Icons.is_buff(glyph):
+		Icons.buff_glyph(self, glyph, at, unit * 1.25, color)
+		return
 	match glyph:
 		"move":       # four arrows
 			for i in 4:
