@@ -48,5 +48,5 @@ func _draw() -> void:
 	var shield_live: bool = state.shield_lock <= 0.0 and state.shield > 0.0
 	if _low_shield: _low_shield = shield_live and shield_part < 0.28
 	else: _low_shield = shield_live and shield_part < 0.20
-	if _low_shield: _band(Color(0.30, 0.85, 1.0), 0.16, 110.0)
-	if _flash > 0.0: _band(Color(0.70, 0.95, 1.0), 0.55, 170.0) # the break: a steady band for a moment, then gone
+	if _low_shield: _band(Color(0.30, 0.85, 1.0), 0.055, 70.0)
+	if _flash > 0.0: _band(Color(0.70, 0.95, 1.0), 0.16, 90.0) # the break: a steady band for a moment, then gone

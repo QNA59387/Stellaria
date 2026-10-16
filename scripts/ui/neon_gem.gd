@@ -28,6 +28,11 @@ static var _edges: Array = []        # each: [a, b, face_a, face_b]
 ## 3D normal] each, so engravings can be cut into one face in its own plane.
 static var last_faces: Array = []
 
+## The target outline (user request 2026-10-16) asks for the silhouette of the biggest crystal drawn while `capture` is on.
+static var capture := false
+static var best_rim := PackedVector2Array()
+static var best_area := 0.0
+
 static func _random(seed_value: int, index: int) -> float:
 	var value := sin(float(seed_value) * 12.9898 + float(index) * 78.233) * 43758.5453
 	return value - floorf(value)
@@ -205,6 +210,13 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	var rim := PackedVector2Array()
 	for i in loop: rim.append(flat[i])
 	rim.append(rim[0])
+	if capture:
+		var area := 0.0
+		for i in rim.size() - 1: area += rim[i].x * rim[i + 1].y - rim[i + 1].x * rim[i].y
+		area = absf(area) * 0.5
+		if area > best_area:
+			best_area = area
+			best_rim = rim.duplicate()
 	if pose.has("rainbow"):
 		# Treasure meteor (user request 2026-10-15): the rim runs through the colour wheel and the
 		# colours travel round it with the clock `pose.rainbow`.

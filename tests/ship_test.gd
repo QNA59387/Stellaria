@@ -108,7 +108,7 @@ func verify() -> void:
 	s.event.connect(func(kind: String) -> void: heard.append(kind))
 	check(s.try_ultimate() and s.ult_charge == 0.0 and s.ult_uses == 1 and "ultimate" in heard, "firing spends the charge and announces itself")
 	check(not s.try_ultimate(), "and needs a full charge again")
-	check(Ships.ultimate_text("flare").begins_with("궁극기"), "every ship has an ultimate entry")
+	check(Ships.ultimate_text("flare").begins_with("태양 폭발"), "every ship has an ultimate entry")
 	# --- Gem grades.
 	var Vis = load("res://scripts/ui/visuals.gd")
 	check(Vis.xp_tier(6) == 0 and Vis.xp_tier(7) == 1 and Vis.xp_tier(14) == 2 and Vis.xp_tier(28) == 3 and Vis.xp_tier(60) == 4 and Vis.xp_tier(5000) == 4, "gem grades by value")

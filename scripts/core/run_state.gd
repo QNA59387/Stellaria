@@ -56,6 +56,14 @@ var stamina := STAMINA_MAX
 var dash_time := 0.0
 var ult_charge := 0.0 # 0..Ultimates.MAX
 var ult_uses := 0
+var ult_guard := 0.0 # 오리온: seconds of halved damage taken
+var ult_fire := 0.0 # 플레어: seconds in which a burning enemy spreads its fire when it dies
+var ult_storm := 0.0 # 스플리터: seconds of lightning left
+var ult_storm_tick := 0.0
+var ult_fortress := 0.0 # 타이탄: seconds nothing can hurt the ship
+var ult_absorbed := 0.0 # ... and the damage it held off
+var ult_freeze := 0.0 # 스위프트: seconds in which every enemy and enemy shot stands still
+var ult_zone: Dictionary = {} # 피어서: the field cutting maximum health ({pos, radius, life, tick})
 var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
@@ -269,7 +277,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var stage_before: String = encounter_stage
 	BossFlow.advance(self,dt)
 	BossSpecial.advance(self,dt)
-	BossFlow.advance_attacks(self,dt)
+	if ult_freeze <= 0.0: BossFlow.advance_attacks(self,dt)
 	SpecialEnemies.step_support(self,dt)
 	for enemy: Dictionary in enemies:
 		_scale_enemy_health(enemy)
@@ -309,6 +317,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
 	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt)
+	Ultimates.step(self, dt)
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
 	parry_time = maxf(0.0, parry_time - dt)
@@ -392,7 +401,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	SpecialEnemies.step_waves(self,dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
-		if enemy.hp <= 0: continue
+		if enemy.hp <= 0 or ult_freeze > 0.0: continue # 절대영도: everything stands still
 		# Include enemies spawned during this tick; existing enemies are already
 		# scaled before burn. The stored scale makes this second call idempotent.
 		_scale_enemy_health(enemy)
@@ -466,7 +475,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullets.erase(bullet)
 				break
 		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not Rect2(-40, -50, 1360, 810).has_point(bullet.pos): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
-	Effects.hostile_step(self, dt)
+	if ult_freeze <= 0.0: Effects.hostile_step(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp > 0 and is_minion(enemy):
@@ -709,7 +718,12 @@ func queue_temporal_summon(at: Vector2) -> void:
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
 func hurt(amount: float) -> void:
-	if over or dying or invincible > 0 or amount <= 0: return
+	if over or dying or amount <= 0: return
+	if ult_fortress > 0.0:
+		ult_absorbed += amount # 철벽 요새: stored, not taken
+		return
+	if invincible > 0: return
+	if ult_guard > 0.0: amount *= 0.5 # 재정비
 	if phase_charges > 0:
 		phase_charges -= 1
 		phase_blocks += 1

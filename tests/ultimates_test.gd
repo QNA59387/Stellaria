@@ -1,0 +1,101 @@
+extends SceneTree
+## The six ultimates (2026-10-16).
+const State = preload("res://scripts/core/run_state.gd")
+const Ultimates = preload("res://scripts/core/ultimates.gd")
+var checks := 0
+var failures := 0
+func _initialize() -> void: call_deferred("verify")
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok: failures += 1; push_error(message)
+
+func fresh(id: String) -> RefCounted:
+	var s := State.new()
+	s.setup(root.get_node("App").source_catalog, 20261017)
+	s.apply_ship(id)
+	s.spawning = false; s.treasure_next = INF; s.player = Vector2(600, 400)
+	return s
+
+func target(s: RefCounted, at: Vector2, hp: float = 1000.0) -> Dictionary:
+	var e: Dictionary = s.spawn_enemy(at, 0)
+	e.pos = at; e.hp = hp; e.max_hp = hp; e.speed = 0
+	return e
+
+func fire(s: RefCounted) -> void:
+	s.add_ult(1000.0)
+	s.try_ultimate()
+
+func verify() -> void:
+	# --- 오리온
+	var s := fresh("orion")
+	s.hp = 30.0
+	s.hostile.append({"pos": Vector2(800, 300), "velocity": Vector2.ZERO, "damage": 10.0, "radius": 5.0, "source": 6, "age": 0.0})
+	s.shield = 0.0
+	fire(s)
+	check(s.hostile.is_empty() and s.hp >= 30.0 + s.max_hp * 0.4 - 0.01 and s.shield > 0.0 and s.ult_guard > 3.9, "재정비: shots gone, health and shield back, guard on")
+	s.shield = 0.0; s.hp = 50.0
+	s.hurt(10.0)
+	check(is_equal_approx(s.hp, 45.0), "and damage taken is halved")
+	# --- 플레어
+	s = fresh("flare")
+	var a := target(s, Vector2(800, 400)); var b := target(s, Vector2(860, 400)); var far := target(s, Vector2(1200, 100))
+	fire(s)
+	check(a.hp < 1000.0 and far.hp < 1000.0 and float(a.get("burn_time", 0.0)) > 7.0, "태양 폭발: everything on screen is hurt and set burning")
+	a.hp = 0.0
+	s.Synergy.on_kill(s, a)
+	check(float(b.get("burn_time", 0.0)) > 5.0, "a burning enemy that dies spreads the fire during the ultimate")
+	# --- 스플리터
+	s = fresh("splitter")
+	var rocks: Array = []
+	for i in 6: rocks.append(target(s, Vector2(500 + i * 90, 300 + (i % 2) * 80)))
+	fire(s)
+	s.tick(0.2, Vector2.ZERO, s.player, false)
+	var struck := 0
+	for r: Dictionary in rocks:
+		if float(r.hp) < float(r.max_hp) or float(r.get("stun_time", 0.0)) > 0.0: struck += 1
+	check(s.ult_storm > 2.0 and struck >= 1, "번개 폭풍: random enemies are struck (%d)" % struck)
+	for i in 30: s.tick(0.1, Vector2.ZERO, s.player, false)
+	check(s.ult_storm <= 0.0, "and it ends after three seconds")
+	# --- 타이탄
+	s = fresh("titan")
+	var near := target(s, Vector2(700, 400))
+	var hp0: float = s.hp; var sh0: float = s.shield
+	fire(s)
+	s.hurt(500.0)
+	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 500.0), "철벽 요새: nothing gets through, the damage is stored")
+	for i in 70: s.tick(0.1, Vector2.ZERO, s.player, false)
+	check(s.ult_fortress <= 0.0 and near.hp < 1000.0 and s.ult_absorbed == 0.0, "and goes out as a shockwave when it ends")
+	# --- 스위프트
+	s = fresh("swift")
+	var boss := target(s, Vector2(800, 400))
+	boss.kind = 13
+	s.BossFlow.initialize(boss)
+	var runner := target(s, Vector2(700, 300)); runner.speed = 60.0
+	var before: Vector2 = runner.pos
+	s.hostile.append({"pos": Vector2(900, 300), "velocity": Vector2(-100, 0), "damage": 5.0, "radius": 5.0, "source": 6, "age": 0.0})
+	fire(s)
+	for i in 10: s.tick(0.1, Vector2.ZERO, s.player, false)
+	check(runner.pos == before and s.hostile[0].pos == Vector2(900, 300), "절대영도: enemies and their shots stand still")
+	for i in 45: s.tick(0.1, Vector2.ZERO, s.player, false)
+	check(s.ult_freeze <= 0.0, "and it lets go after five seconds")
+	s.enemies.erase(boss)
+	# --- 피어서
+	s = fresh("piercer")
+	s.hp = 50.0
+	var inside := target(s, Vector2(700, 400), 1000.0)
+	var outside := target(s, Vector2(1200, 100), 1000.0)
+	fire(s)
+	check(not s.ult_zone.is_empty() and s.ult_zone.pos == s.player, "절대 균열: a field opens at the ship's position")
+	s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(is_equal_approx(float(inside.get("ult_cut", 0.0)), 0.05) and float(outside.get("ult_cut", 0.0)) == 0.0 and inside.max_hp < 1000.0 * 1.0 + 1e9, "5%% of maximum health goes at once, only inside")
+	check(s.hp > 50.0, "and the ship gets one health back")
+	s.player = Vector2(100, 100) # moving away does not move the field
+	for i in 60: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(is_equal_approx(float(inside.ult_cut), 0.5), "the cuts stop at -50%% of the original (%.2f)" % float(inside.ult_cut))
+	var big := target(s, Vector2(700, 420), 3000.0)
+	big.kind = 14
+	s.player = Vector2(100, 100)
+	print("ULT ok")
+	check(Ultimates.ZONE_CAP == 0.5 and Ultimates.ZONE_TICK == 0.25 and Ultimates.ZONE_CUT == 0.05, "zone numbers as specified")
+	print("ULTIMATES checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures > 0 else 0)

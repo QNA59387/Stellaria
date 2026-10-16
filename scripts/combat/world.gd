@@ -156,6 +156,112 @@ func _process(dt: float) -> void:
 		edge_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
 
+## What a running ultimate looks like (the cast itself is the "ultimate" flash).
+func _draw_ultimate_fx() -> void:
+	var time: float = state.elapsed
+	if state.ult_guard > 0.0:
+		var pulse: float = 0.5 + 0.5 * sin(time * 8.0)
+		draw_arc(state.player, 40.0 + 3.0 * pulse, 0.0, TAU, 40, Color(0.5, 1.0, 0.8, 0.7), 4.0, true)
+		draw_arc(state.player, 48.0, time * 2.0, time * 2.0 + 2.0, 20, Color(1, 1, 1, 0.8), 2.5, true)
+	if state.ult_fortress > 0.0:
+		var hexagon := PackedVector2Array()
+		for i in 7: hexagon.append(state.player + Vector2.from_angle(float(i) * TAU / 6.0 + time * 0.8) * 62.0)
+		draw_colored_polygon(hexagon.slice(0, 6), Color(0.4, 0.7, 1.0, 0.16))
+		draw_polyline(hexagon, Color(0.7, 0.9, 1.0, 0.95), 5.0, true)
+		draw_polyline(hexagon, Color(1, 1, 1, 0.7), 1.5, true)
+		glows.append([state.player, 110.0, Color(0.4, 0.7, 1.0, 0.35)])
+	if state.ult_freeze > 0.0:
+		var fade: float = clampf(state.ult_freeze / 0.6, 0.0, 1.0)
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.55, 0.85, 1.0, 0.09 * fade))
+		for i in 26:
+			var phase: float = fposmod(time * 0.15 + float(i) * 0.173, 1.0)
+			var at := Vector2(fposmod(float(i) * 197.0 + 80.0 * sin(time * 0.4 + float(i)), 1280.0), 78.0 + phase * 642.0)
+			for arm in 3:
+				var d := Vector2.from_angle(float(arm) * PI / 3.0 + time * 0.3 + float(i))
+				draw_line(at - d * 5.0, at + d * 5.0, Color(0.85, 0.97, 1.0, 0.7), 1.5, true)
+	if state.ult_fire > 0.0:
+		var heat: float = clampf(state.ult_fire / 2.0, 0.0, 1.0) * 0.5 + 0.5
+		for i in 18:
+			var ember := Vector2(fposmod(float(i) * 211.0 + 30.0 * sin(time + float(i)), 1280.0), 720.0 - fposmod(time * (60.0 + float(i % 5) * 20.0) + float(i) * 83.0, 640.0))
+			draw_circle(ember, 2.5, Color(1.0, 0.55, 0.2, 0.6 * heat))
+	if state.ult_storm > 0.0:
+		draw_rect(Rect2(0, 0, 1280, 720), Color(0.7, 0.8, 1.0, 0.03 + 0.03 * sin(time * 40.0)))
+	if not state.ult_zone.is_empty():
+		var zone: Dictionary = state.ult_zone
+		var reach: float = float(zone.radius)
+		var life_part: float = clampf(float(zone.life) / 4.0, 0.0, 1.0)
+		draw_circle(zone.pos, reach, Color(0.5, 0.15, 0.75, 0.10 + 0.05 * sin(time * 5.0)))
+		draw_arc(zone.pos, reach, 0.0, TAU, 96, Color(0.85, 0.45, 1.0, 0.9), 5.0, true)
+		draw_arc(zone.pos, reach * 0.72 * (0.9 + 0.1 * sin(time * 3.0)), time, time + 3.5, 40, Color(1.0, 0.75, 1.0, 0.7), 3.0, true)
+		draw_arc(zone.pos, reach * 0.45, -time * 1.4, -time * 1.4 + 3.0, 32, Color(0.75, 0.5, 1.0, 0.6), 3.0, true)
+		for i in 28:
+			var cycle: float = fposmod(time * 0.6 + float(i) * 0.113, 1.0)
+			var angle: float = float(i) * 2.399 + time * 0.4
+			draw_circle(zone.pos + Vector2.from_angle(angle) * reach * (1.0 - cycle), 2.6 * (1.0 - cycle) + 0.8, Color(0.95, 0.7, 1.0, 0.8 * sin(cycle * PI)))
+		glows.append([zone.pos, reach * 0.9, Color(0.6, 0.2, 0.9, 0.25 * life_part)])
+
+## The enemy under the aim: its own silhouette, filled with a gold tint and outlined thick in a colour that stands apart from every meteor
+## (user request 2026-10-16: an outline following the shape, not a ring).
+func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: PackedVector2Array) -> void:
+	var shape := PackedVector2Array()
+	if rim.size() >= 5: shape = rim.slice(0, rim.size() - 1)
+	elif points.size() >= 3: shape = points
+	else:
+		# No silhouette to follow (a special kind drawn by its own routine): an irregular outline hugging its size.
+		for i in 14:
+			var angle: float = float(i) * TAU / 14.0
+			shape.append(enemy.pos + Vector2.from_angle(angle) * float(enemy.radius) * DRAW_SCALE * (1.0 + 0.07 * sin(float(int(enemy.id)) + float(i) * 2.3)))
+	if Geometry2D.triangulate_polygon(shape).is_empty(): return
+	var closed := PackedVector2Array(shape)
+	closed.append(shape[0])
+	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
+	draw_colored_polygon(shape, Color(1.0, 0.86, 0.30, 0.16 + 0.06 * pulse))
+	draw_polyline(closed, Color(0.03, 0.02, 0.08, 0.85), 11.0, true)
+	draw_polyline(closed, Color(1.0, 0.90, 0.35, 1.0), 6.0, true)
+	draw_polyline(closed, Color(1.0, 1.0, 0.9, 0.9), 2.0, true)
+	glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1.0, 0.8, 0.25, 0.22)])
+
+## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
+## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
+func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
+	var max_hp: float = float(enemy.max_hp)
+	var hp: float = clampf(float(enemy.hp), 0.0, max_hp)
+	var ghost: float = clampf(float(enemy.get("ghost", hp)), 0.0, max_hp)
+	var hit: bool = hp < max_hp or ghost > hp
+	var targeted: bool = int(enemy.id) == state.target_id
+	if kind in state.BossFlow.KINDS or (not hit and not targeted) or enemy.hp <= 0: return
+	var width: float = clampf(float(enemy.radius) * 1.7, 34.0, 120.0)
+	var height := 8.0
+	var left: Vector2 = enemy.pos + Vector2(-width * 0.5, -float(enemy.radius) * DRAW_SCALE - 20.0)
+	var fraction: float = hp / max_hp
+	var ghost_fraction: float = ghost / max_hp
+	var colour := Color(0.35, 0.95, 0.45).lerp(Color(1.0, 0.78, 0.25), clampf((0.75 - fraction) / 0.35, 0.0, 1.0)).lerp(Color(1.0, 0.25, 0.28), clampf((0.35 - fraction) / 0.25, 0.0, 1.0))
+	var cut := 3.0
+	var frame := PackedVector2Array([left + Vector2(cut, -2), left + Vector2(width + 2, -2), left + Vector2(width + 2, height + 2 - cut), left + Vector2(width + 2 - cut, height + 2), left + Vector2(-2, height + 2), left + Vector2(-2, cut - 2)])
+	draw_colored_polygon(frame, Color(0.02, 0.03, 0.07, 0.92))
+	var inner := Rect2(left, Vector2(width, height))
+	if ghost_fraction > fraction:
+		draw_rect(Rect2(left + Vector2(width * fraction, 0), Vector2(width * (ghost_fraction - fraction), height)), Color(1, 1, 1, 0.95))
+	if fraction > 0.0:
+		draw_rect(Rect2(left, Vector2(width * fraction, height)), colour.darkened(0.3))
+		draw_rect(Rect2(left, Vector2(width * fraction, height * 0.55)), colour)
+		draw_rect(Rect2(left, Vector2(width * fraction, 1.5)), Color(1, 1, 1, 0.55))
+	for quarter in range(1, 4): draw_line(left + Vector2(width * float(quarter) * 0.25, 0), left + Vector2(width * float(quarter) * 0.25, height), Color(0, 0, 0, 0.55), 1.0)
+	var closed := PackedVector2Array(frame)
+	closed.append(frame[0])
+	draw_polyline(closed, Color(1.0, 0.92, 0.5, 0.95) if targeted else Color(0.7, 0.8, 0.95, 0.75), 2.0 if targeted else 1.2, true)
+	var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute"))
+	if execute_at > 0.0:
+		var notch: Vector2 = left + Vector2(width * execute_at, 0)
+		draw_line(notch + Vector2(0, -4), notch + Vector2(0, height + 4), Color("ff4466"), 2.0)
+		var skull := PackedVector2Array([notch + Vector2(-3, -7), notch + Vector2(3, -7), notch + Vector2(0, -3)])
+		draw_colored_polygon(skull, Color("ff4466"))
+	if targeted:
+		var label := "%d / %d" % [ceili(hp), ceili(max_hp)]
+		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
+		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
+		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 70, 11, Color("ff8aa0"))
+
 ## The staged death of a boss: blasts popping across the body one after another, then one huge white flash with rings and debris.
 func _draw_boss_death(fx: Dictionary) -> void:
 	var t: float = fx.age
@@ -417,6 +523,11 @@ func _draw() -> void:
 				draw_line(trail[t], trail[t + 1], Color(1.0, 0.78, 0.22, 0.20 * fade), enemy.radius * 2.6 * fade, true)
 				draw_line(trail[t], trail[t + 1], Color(1.0, 0.92, 0.55, 0.75 * fade), enemy.radius * 1.1 * fade, true)
 			if not trail.is_empty(): draw_line(trail[trail.size() - 1], enemy.pos, Color(1.0, 0.95, 0.7, 0.9), enemy.radius * 1.1, true)
+		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
+		if targeted:
+			NeonGem.capture = true
+			NeonGem.best_area = 0.0
+			NeonGem.best_rim = PackedVector2Array()
 		var points := PackedVector2Array()
 		if kind == 17:
 			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
@@ -469,6 +580,9 @@ func _draw() -> void:
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
+		if targeted:
+			NeonGem.capture = false
+			_draw_target_outline(enemy, NeonGem.best_rim, points)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
@@ -579,33 +693,7 @@ func _draw() -> void:
 			var shield_pos: Vector2 = Vector2(enemy.pos)+Vector2.from_angle(state.elapsed*2.1+shield_index*TAU/maxi(1,ally_shields.size()))*(float(enemy.radius)+20)
 			draw_circle(shield_pos,10,Color("38495f"))
 			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,true)
-		if enemy.hp < enemy.max_hp or float(enemy.get("ghost", enemy.hp)) > enemy.hp:
-			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(18, -enemy.radius - 8), Color("263449"), 3)
-			draw_line(enemy.pos + Vector2(-18, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * enemy.hp / enemy.max_hp, -enemy.radius - 8), Color("f6bf73"), 3)
-			# The part just lost stays white until the hits stop, then falls (Souls-style).
-			var ghost_part: float = clampf(float(enemy.get("ghost", enemy.hp)) / float(enemy.max_hp), 0.0, 1.0)
-			var hp_part: float = clampf(float(enemy.hp) / float(enemy.max_hp), 0.0, 1.0)
-			if ghost_part > hp_part:
-				draw_line(enemy.pos + Vector2(-18 + 36 * hp_part, -enemy.radius - 8), enemy.pos + Vector2(-18 + 36 * ghost_part, -enemy.radius - 8), Color(1, 1, 1, 0.95), 3)
-			# Where execution starts: a notch on the bar, and the number on the enemy nearest the mouse.
-			var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute")) if kind not in [13, 14] else 0.0
-			if execute_at > 0.0:
-				var notch: Vector2 = enemy.pos + Vector2(-18 + 36 * execute_at, -enemy.radius - 8)
-				draw_line(notch + Vector2(0, -4), notch + Vector2(0, 4), Color("ff4466"), 2)
-				if enemy.pos.distance_to(get_global_mouse_position()) < enemy.radius + 40:
-					draw_string(UI_FONT, enemy.pos + Vector2(-30, -enemy.radius - 14), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color("ff8aa0"))
-	# The enemy the ship is shooting at: a thick ring in a colour that stands apart, with lock-on brackets.
-	if state.target_id != 0 and not state.over:
-		for enemy: Dictionary in state.enemies:
-			if int(enemy.id) != state.target_id or enemy.hp <= 0: continue
-			var ring: float = float(enemy.radius) * DRAW_SCALE + 5.0
-			var spin: float = state.elapsed * 1.6
-			draw_arc(enemy.pos, ring, 0.0, TAU, 48, Color(0.02, 0.05, 0.12, 0.6), 8.0, true)
-			draw_arc(enemy.pos, ring, 0.0, TAU, 48, Color(1.0, 0.93, 0.45, 0.95), 4.5, true)
-			draw_arc(enemy.pos, ring + 6.0, spin, spin + 1.1, 12, Color(1.0, 1.0, 1.0, 0.9), 3.0, true)
-			draw_arc(enemy.pos, ring + 6.0, spin + PI, spin + PI + 1.1, 12, Color(1.0, 1.0, 1.0, 0.9), 3.0, true)
-			glows.append([enemy.pos, ring * 1.5, Color(1.0, 0.85, 0.3, 0.22)])
-			break
+		_draw_enemy_bar(enemy, kind)
 	for bullet: Dictionary in state.bullets:
 		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
@@ -684,6 +772,7 @@ func _draw() -> void:
 	for i in drones:
 		var at := Effects.drone_position(state,i,drones)
 		draw_colored_polygon(PackedVector2Array([at+Vector2(0,-8),at+Vector2(6,6),at+Vector2(-6,6)]),Color("94d0e8"))
+	_draw_ultimate_fx()
 	if state.parry_time > 0.0:
 		var spread: float = 1.0 - state.parry_time / 0.35
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, true)
@@ -741,6 +830,14 @@ func _draw() -> void:
 			glows.append([flash.pos,reach*(0.9+0.6*burst),Color(1,0.45,0.2,0.40*fade)])
 		elif flash.kind == "satellite_break":
 			_draw_plate_break(flash)
+		elif flash.kind == "ultimate":
+			# The cast: a white flash and big rings leaving the ship.
+			var cast: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)
+			var fade_out: float = 1.0 - cast
+			draw_circle(flash.pos, float(flash.radius) * (0.2 + 0.8 * cast), Color(1, 1, 1, 0.20 * fade_out * fade_out))
+			draw_arc(flash.pos, float(flash.radius) * (0.15 + 0.85 * cast), 0.0, TAU, 80, Color(1.0, 0.95, 0.7, 0.95 * fade_out), 10.0 * fade_out + 2.0, true)
+			draw_arc(flash.pos, float(flash.radius) * (0.1 + 0.7 * cast), 0.0, TAU, 80, Color(0.5, 0.9, 1.0, 0.8 * fade_out), 5.0 * fade_out + 1.0, true)
+			glows.append([flash.pos, float(flash.radius) * 0.9, Color(1.0, 0.9, 0.6, 0.35 * fade_out)])
 		elif flash.kind == "shard_block":
 			# A shot stopped dead by the shard: a bright ring, sparks flying back along the shot and a short flash.
 			var block: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)

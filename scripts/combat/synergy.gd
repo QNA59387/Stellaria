@@ -225,6 +225,10 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 	var rank: float = s.stat("life_kill")
 	if rank > 0: s.heal(0.6 * rank * (1.0 + level(s, "흡수")))
 	var burning := float(enemy.get("burn_time", 0.0)) > 0.0
+	if burning and s.ult_fire > 0.0:
+		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 150.0, enemy.id):
+			other.burn = maxf(float(other.get("burn", 0.0)), float(other.max_hp) * 0.03)
+			other.burn_time = 6.0
 	if burning and s.stat("fire_blast") > 0:
 		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 110.0, enemy.id):
 			s.Effects.damage(s, other, s.attack_damage() * 0.01 * s.stat("fire_blast"))

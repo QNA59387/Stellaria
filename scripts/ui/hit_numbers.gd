@@ -22,6 +22,7 @@ const LOOK := {
 	"blast": {"fill": Color(1.0, 0.42, 0.30), "edge": Color(0.34, 0.03, 0.0), "pop": 1.1, "life": 0.9, "scale": 1.05},
 	"seeker": {"fill": Color(0.84, 0.66, 1.0), "edge": Color(0.20, 0.04, 0.38), "pop": 0.9, "life": 0.8, "scale": 0.92},
 	"execute": {"fill": Color(1.0, 0.45, 0.70), "edge": Color(0.36, 0.0, 0.16), "pop": 1.6, "life": 1.1, "scale": 1.3},
+	"drain": {"fill": Color(0.82, 0.5, 1.0), "edge": Color(0.2, 0.0, 0.35), "pop": 0.6, "life": 0.7, "scale": 0.85},
 	"block": {"fill": Color(0.72, 0.80, 0.90), "edge": Color(0.08, 0.12, 0.2), "pop": 0.5, "life": 0.55, "scale": 0.8},
 }
 
