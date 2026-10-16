@@ -11,6 +11,8 @@ extends Control
 
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
+const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
+const CardLines = preload("res://scripts/core/card_lines.gd")
 
 ## Rarity colours for tiers 0..7 (일반 희귀 레어 에픽 전설 신화 신성 스페셜): a vivid main colour and a
 ## second colour the card, its rim and the effects blend toward.
@@ -152,7 +154,7 @@ func _draw_glow() -> void:
 	var second: Color = TIER_SECOND[tier]
 	var power := 0.55 + 0.45 * float(tier) / 6.0
 	var centre := _center(dealt) + _shake(since, tier)
-	var fancy: bool = run.state.special_draw
+	var fancy: bool = run.state.special_draw or run.state.perk_draw
 	if fancy and dealt > 0.0:
 		# The special draw's steady show: slow god-rays and a ring that cycles through the colours, behind every card.
 		var spin: float = float(run.card_age)
@@ -373,6 +375,9 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		var down := clampf((point.y - rect.position.y) / rect.size.y, 0.0, 1.0)
 		face_colours.append(Color(0.04, 0.05, 0.11).lerp(colour, 0.30 * pow(1.0 - down, 1.6)).lerp(second, 0.20 * pow(down, 2.2)))
 	draw_polygon(outline, face_colours)
+	# The attribute of the card: a motif on the face and a badge on the divider (instead of a text tag).
+	var group := "특성" if bool(card.get("perk", false)) else (String(card.attr) if card.has("attr") else CardLines.group_of(card))
+	AttrIcons.draw_motif(self, group, rect.grow(-6.0), float(run.card_age))
 	# Header: a slanted band in the rarity gradient with a cut corner at the top left.
 	var band := PackedVector2Array([
 		Vector2(rect.position.x + CUT_BIG, rect.position.y), Vector2(rect.end.x - CUT_SMALL, rect.position.y), Vector2(rect.end.x, rect.position.y + CUT_SMALL),
@@ -389,20 +394,26 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	# The rarity name, in the rarity colour (brightened) on a dark outline, popping as the face arrives.
 	var pop := 1.0 + 0.35 * clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.3, 0.0, 1.0)
 	var title_size := int(24.0 * pop)
+	var tier_label: String = "특성" if bool(card.get("perk", false)) else TIER_NAMES[tier]
 	var name_colour := colour.lerp(Color.WHITE, 0.55)
-	draw_string_outline(FONT_TITLE, rect.position + Vector2(0, 40), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, 6, Color(0, 0, 0, 0.75))
-	draw_string(FONT_TITLE, rect.position + Vector2(0, 40), TIER_NAMES[tier], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, name_colour)
+	draw_string_outline(FONT_TITLE, rect.position + Vector2(0, 40), tier_label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, 6, Color(0, 0, 0, 0.75))
+	draw_string(FONT_TITLE, rect.position + Vector2(0, 40), tier_label, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, title_size, name_colour)
 	# The card's name: heavy and white, with a light edge in the rarity colour.
 	draw_multiline_string_outline(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, 5, Color(0, 0, 0, 0.6))
 	draw_multiline_string(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, Color(1, 1, 1))
 	# A sharp divider: a slim bar with a diamond in the middle, in the rarity gradient.
 	var divider_y := rect.position.y + 142.0
-	draw_line(Vector2(rect.position.x + 22.0, divider_y), Vector2(rect.get_center().x - 10.0, divider_y), Color(colour, 0.9), 2.0, true)
-	draw_line(Vector2(rect.get_center().x + 10.0, divider_y), Vector2(rect.end.x - 22.0, divider_y), Color(second, 0.9), 2.0, true)
-	var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
-	draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
-	var description := (Synergy.tag_text(card) + " " + String(card.description)).strip_edges().replace("+", "+ ")
-	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 174), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, 21, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+	var gap := 10.0 if not AttrIcons.has_icon(group) else 24.0
+	draw_line(Vector2(rect.position.x + 22.0, divider_y), Vector2(rect.get_center().x - gap, divider_y), Color(colour, 0.9), 2.0, true)
+	draw_line(Vector2(rect.get_center().x + gap, divider_y), Vector2(rect.end.x - 22.0, divider_y), Color(second, 0.9), 2.0, true)
+	if AttrIcons.has_icon(group):
+		AttrIcons.draw_icon(self, group, Vector2(rect.get_center().x, divider_y), 16.0, float(run.card_age))
+	else:
+		var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
+		draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
+	var description := String(card.description).replace("+", "+ ")
+	var description_size := 21 if description.length() < 44 else (18 if description.length() < 78 else 16)
+	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 170), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, description_size, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 	# The foot: the owned count as a little bar of cells (filled for each copy held), then the figures.
 	var owned := int(run.state.owned.get(card.id, 0))
 	var cap := int(card.cap)

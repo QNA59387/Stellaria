@@ -793,11 +793,8 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 
 func _show_cards() -> void:
 	_clear_modal("cards")
-	if state.perk_draw:
-		_show_perks()
-		return
 	special_card_key = ""
-	var key := "%d:%s:%s:" % [state.level,state.chest_choices,state.special_draw]
+	var key := "%d:%s:%s:%s:" % [state.level,state.chest_choices,state.special_draw,state.perk_draw]
 	for shown_card: Dictionary in state.cards: key += String(shown_card.id) + ","
 	if key != card_key:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
@@ -805,7 +802,7 @@ func _show_cards() -> void:
 		card_age = 0.0
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
-	var title := "SPECIAL CARD" if state.special_draw else "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
+	var title := "특성 선택" if state.perk_draw else "SPECIAL CARD" if state.special_draw else "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
 	_label(title + "  /  레벨 %d" % state.level, 36)
 	card_hint = Label.new()
 	card_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -927,7 +924,7 @@ func _needs_reveal(index: int) -> bool:
 
 ## The ordinary level-up draw (not a chest, a special chest or the luck roulette): three face-down cards that turn over under the mouse.
 func _is_basic_draw() -> bool:
-	return not state.cards.is_empty() and not _real_chest() and not state.luck_roulette and not state.perk_draw
+	return not state.cards.is_empty() and not _real_chest() and not state.luck_roulette
 
 ## A treasure-chest draw (confirm button); the special draw only borrows the chest flag and plays like an ordinary draw.
 func _real_chest() -> bool:
@@ -949,14 +946,14 @@ func reveal_all_cards() -> void:
 ## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
 func _card_pickable(index: int) -> bool:
 	if state.cards.is_empty(): return false
-	if state.perk_draw or _real_chest(): return true
+	if _real_chest(): return true
 	if _is_basic_draw():
 		return index >= 0 and index < manual_reveals.size() and manual_reveals[index] >= 0 and card_age - manual_reveals[index] >= CardView.FLIP_TIME
 	return _cards_ready()
 
 func _cards_ready() -> bool:
 	if state.cards.is_empty(): return false
-	if state.perk_draw or _real_chest(): return true
+	if _real_chest(): return true
 	if _is_basic_draw():
 		for i in state.cards.size():
 			if _card_pickable(i): return true
