@@ -97,7 +97,7 @@ func _register_inputs() -> void:
 		"probability": [KEY_P], "help": [KEY_H], "mute_audio": [KEY_M],
 		"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
 		"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
-		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E],
+		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "ultimate": [KEY_SPACE],
 	}
 	for action: String in bindings:
 		if not InputMap.has_action(action):

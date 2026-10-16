@@ -21,6 +21,7 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
 const Ships = preload("res://scripts/core/ships.gd")
+const Ultimates = preload("res://scripts/core/ultimates.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -53,6 +54,8 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var ult_charge := 0.0 # 0..Ultimates.MAX
+var ult_uses := 0
 var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
@@ -305,6 +308,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		heal(hp_regen_rate() * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
+	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt)
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
 	parry_time = maxf(0.0, parry_time - dt)
@@ -476,6 +480,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
 			heal(2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
+			add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
 			Synergy.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			if over: return
@@ -905,8 +910,8 @@ func _apply_card_effects(card: Dictionary) -> void:
 			stats.damage = stat("damage") + 0.8
 			stats.regen = stat("regen") + 2.0
 		"nebula":
-			stats.shots = stat("shots") + 4
-			stats.rate = stat("rate") + 1.2
+			stats.shots = stat("shots") + 3
+			stats.rate = stat("rate") + 0.8
 			stats.speed = stat("speed") + 0.3
 		"aegis":
 			stats.shield = stat("shield") + 80
@@ -915,7 +920,7 @@ func _apply_card_effects(card: Dictionary) -> void:
 			invincible = maxf(invincible, 1.4)
 		"creation": stats.xp = stat("xp") + 0.5
 		"ruler":
-			stats.damage = stat("damage") + 1.5
+			stats.damage = stat("damage") + 1.2
 			stats.drone = stat("drone") + 3
 			stats.shield = stat("shield") + 100
 			if shield_lock <= 0: shield = stat("shield")
@@ -926,7 +931,7 @@ func _apply_card_effects(card: Dictionary) -> void:
 			hp = minf(max_hp, hp + 120)
 			Effects.meteor(self, 10)
 		"judgment":
-			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 3000)
+			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 800 if int(enemy.kind) in [13, 14] else 3000)
 			Effects.visual(self, "judgment", player, 500)
 
 ## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.
@@ -1064,6 +1069,22 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 				bullets.erase(bullet)
 				return true
 	return false
+
+## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
+func add_ult(amount: float) -> void:
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount)
+
+func ult_ready() -> bool:
+	return ult_charge >= Ultimates.MAX - 0.0001
+
+## Fires the ultimate when it is charged: the charge is spent and the ship's ultimate runs (see ultimates.gd).
+func try_ultimate() -> bool:
+	if over or dying or paused or not ult_ready(): return false
+	ult_charge = 0.0
+	ult_uses += 1
+	event.emit("ultimate")
+	Ultimates.activate(self, ship_id if ship_id != "" else Ships.DEFAULT)
+	return true
 
 func try_parry() -> bool:
 	return Synergy.parry(self)

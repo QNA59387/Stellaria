@@ -19,6 +19,7 @@ const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
+const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 var state := State.new()
@@ -26,10 +27,13 @@ var hud: Label
 var health: ProgressBar
 var shield_bar: ProgressBar
 var experience: ProgressBar
+var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
+var _xp_level_seen := 1
 var boss_status: VBoxContainer
 var boss_label: Label
 var boss_health: ProgressBar
 var boss_banner: Control
+var ult_gauge: Control
 const BOSS_EPITHETS := {13: "거대한 파쇄의 별", 14: "모든 것을 지켜보는 눈", 26: "멈추지 않는 질주"}
 var effects_status: Label
 var number_font: Font
@@ -195,6 +199,7 @@ func _exit_tree() -> void:
 	_release_audio()
 
 func _physics_process(dt: float) -> void:
+	_step_xp(dt)
 	# Reveal clocks stand still while the pause panel covers the cards.
 	if modal_kind != "cards": pass
 	elif not state.cards.is_empty(): card_age += dt # the special draw plays like the ordinary one
@@ -275,6 +280,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				break
 	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("dash") and not event.is_echo():
 		state.try_dash(Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
+		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("ultimate") and not event.is_echo():
+		state.try_ultimate()
 		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("reroll_card") and state.stat("perk_parry") > 0:
 		state.try_parry()
@@ -376,6 +384,10 @@ func _build_ui() -> void:
 	combo_bar.add_theme_stylebox_override("background", _bar_style(Color(0.05, 0.09, 0.18, 0.8), Color(0, 0, 0, 0), 3))
 	combo_bar.add_theme_stylebox_override("fill", _bar_style(Color("7fe9ff"), Color(0, 0, 0, 0), 3))
 	tally.add_child(combo_bar)
+	# The ultimate gauge sits left of the vitals plate.
+	ult_gauge = UltimateGauge.new()
+	ult_gauge.position = Vector2(300, 606)
+	root.add_child(ult_gauge)
 	# Right side: the attribute window (open at the start of a run, E toggles it).
 	attribute_panel = AttributePanel.new()
 	attribute_panel.visible = tutorial == null
@@ -659,6 +671,25 @@ func skill_icon_entries() -> Dictionary:
 				"tooltip": "%s: %s  ·  %.0f초마다 발동" % [card.name, card.description, timer[1]]}
 	return wanted
 
+## The experience shown: it eases up toward the real amount (and fills to the end and wraps at a level-up) instead of jumping.
+## Headless runs (the tests) show the real value at once.
+func _xp_display_value() -> float:
+	var real_fraction: float = clampf(float(state.xp) / maxf(1.0, float(state.next_xp)), 0.0, 1.0)
+	if DisplayServer.get_name() == "headless":
+		_xp_fraction = real_fraction
+		_xp_level_seen = state.level
+		return float(state.xp)
+	return _xp_fraction * float(state.next_xp)
+
+func _step_xp(dt: float) -> void:
+	var target: float = clampf(float(state.xp) / maxf(1.0, float(state.next_xp)), 0.0, 1.0)
+	if state.level > _xp_level_seen: target = 1.0 # fill up first, then start the next level from empty
+	_xp_fraction += (target - _xp_fraction) * minf(1.0, dt * 6.0) + signf(target - _xp_fraction) * minf(absf(target - _xp_fraction), dt * 0.08)
+	if state.level > _xp_level_seen and _xp_fraction > 0.985:
+		_xp_fraction = 0.0
+		_xp_level_seen = state.level
+	elif state.level < _xp_level_seen: _xp_level_seen = state.level
+
 func _update_hud() -> void:
 	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed / 60), int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
 	health.max_value = state.max_hp
@@ -676,7 +707,7 @@ func _update_hud() -> void:
 		stamina_bar.max_value = state.max_stamina()
 		stamina_bar.value = state.stamina
 	experience.max_value = state.next_xp
-	experience.value = state.xp
+	experience.value = _xp_display_value()
 	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
 	health_note.text = "+%s/s" % Badges.number_text(snappedf(state.hp_regen_rate(), 0.01))
 	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
@@ -692,6 +723,9 @@ func _update_hud() -> void:
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
 	buff_plate.visible = not buff_icons.is_empty()
 	attribute_panel.update_odds(state.attribute)
+	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
+	ult_gauge.ready_to_fire = state.ult_ready()
+	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
 	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)

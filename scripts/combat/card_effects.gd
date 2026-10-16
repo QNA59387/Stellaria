@@ -186,11 +186,11 @@ static func meteor(s: RefCounted, count: int) -> void:
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
-		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.8*s.stat("storm")*dt)
+		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.6*s.stat("storm")*dt)
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*7*dt*s.Synergy.summon_scale(s))
+			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s))
 	s.drone_timer -= dt
 	if s.stat("drone") > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)
@@ -230,7 +230,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			if effect == "sun" and absf(enemy.pos.x-s.player.x) >= 56.25+enemy.radius: continue
 			if effect == "nova" and s.player.distance_to(enemy.pos) > 250+enemy.radius: continue
 			var amount: float = s.attack_damage()*5*s.stat(effect)
-			if effect == "judgment": amount = 1000
+			if effect == "judgment": amount = 400.0 if int(enemy.kind) in [13,14] else 1000.0
 			elif effect == "singularity": amount = s.attack_damage()*28
 			elif effect == "nova": amount = s.attack_damage()*2
 			damage(s,enemy,amount)

@@ -978,3 +978,10 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Bosses: mid boss at 120 s with exactly 3000 health, final boss exactly 15000 (`BossFlow.MID_BOSS_*`); new `BossBar` (framed plate, name, epithet, phase, white ghost, hit flash, phase diamonds, opens from the middle), `BossBanner` (arrival, PHASE, 보스 격파 cards), staged death effect, screen shake (`state.shake`), laser/telegraph/bolt effects, mid-boss shards block shots and hurt on touch (`SpecialEnemies.boss_shards`); the boss special draw and level-ups wait for the death sequence (`special_delay`).
 - Enemy mix: shotgun without orbiters; shooters and specials appear earlier and more often.
 - Tests adapted (unlock times, boss health, regen); suite green. Eye checks: validation/20261016-boss-*.png.
+
+## 2026-10-16 Claude Sonnet 5.5 - batch 2: card icons, perk card draw, balance, XP gems, ship hulls, ultimate system
+- Cards: `attr_icons.gd` (badge on the divider + faint animated motif per attribute, 특성 star for perks) replaces the "[화염]" text; perks use the ordinary face-down card draw with the special light show (title "특성 선택", tier label "특성").
+- Balance pass: 버프 드롭률 x4, 쉴드 충전 회로 x2; trimmed 궤도 위성 (350%), 우주 폭풍 (60%), 시간 왜곡 (30%), 무한 성운 (+3 bullets, +80% rate), 은하 절대자 (+120%), 천상의 심판 vs bosses (800 / 400).
+- XP: grades by value (`Visuals.xp_tier`, `xp_gem`: 5 looks from a plain stone to a rayed gold gem); the bar climbs smoothly and wraps at a level-up (`_step_xp`; headless shows real values).
+- Ships: `ship_art.gd` six distinct hulls, drawn 1.3x in play; ultimate SYSTEM: `ultimates.gd` (charge 0.7/s + 1.4 per kill + 25 per boss, Space to fire, neutral placeholder effect), `ultimate_gauge.gd` left of the vitals plate, ship select shows "궁극기 - 효과는 아직 정해지지 않았습니다"; the real effects are to be decided with the user.
+- Tests: ship_test 116/0; suite green apart from known random-draw flakiness (card_logic_fixes / ui_input_gate / operational_ui occasionally when the drawn card equals a start card).

@@ -92,5 +92,25 @@ func verify() -> void:
 	check(meta.ship == "swift", "new records carry the ship id")
 	var plain_meta := Badges.record_meta(plain, {}, {}, {})
 	check(plain_meta.ship == "orion", "a state without a ship records the default")
+	# --- The ultimate system (effects are not designed yet; the placeholder only flashes).
+	s = fresh("titan")
+	check(s.ult_charge == 0.0 and not s.ult_ready() and not s.try_ultimate(), "an ultimate starts empty and cannot fire")
+	s.tick(10.0, Vector2.ZERO, s.player, false)
+	check(s.ult_charge > 5.0 and s.ult_charge < 10.0, "it charges while flying (%.1f)" % s.ult_charge)
+	var before: float = s.ult_charge
+	var victim: Dictionary = s.spawn_enemy(Vector2(900, 500), 0)
+	victim.hp = 0.0
+	s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(s.ult_charge >= before + 1.3, "a kill charges it")
+	s.add_ult(1000.0)
+	check(s.ult_charge == 100.0 and s.ult_ready(), "it caps at full")
+	var heard := []
+	s.event.connect(func(kind: String) -> void: heard.append(kind))
+	check(s.try_ultimate() and s.ult_charge == 0.0 and s.ult_uses == 1 and "ultimate" in heard, "firing spends the charge and announces itself")
+	check(not s.try_ultimate(), "and needs a full charge again")
+	check(Ships.ultimate_text("flare").begins_with("궁극기"), "every ship has an ultimate entry")
+	# --- Gem grades.
+	var Vis = load("res://scripts/ui/visuals.gd")
+	check(Vis.xp_tier(6) == 0 and Vis.xp_tier(7) == 1 and Vis.xp_tier(14) == 2 and Vis.xp_tier(28) == 3 and Vis.xp_tier(60) == 4 and Vis.xp_tier(5000) == 4, "gem grades by value")
 	print("SHIP checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

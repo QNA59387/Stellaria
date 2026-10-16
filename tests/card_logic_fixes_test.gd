@@ -49,7 +49,7 @@ func verify() -> void:
 	check(s.kills == 1 and s.total_damage == 10.0,"an execute kills without adding the remaining HP to the statistic")
 	s = fresh(); s.stats.storm = 1; e = foe(s,Vector2(300,300),1.0)
 	tick(s,0.5)
-	check(e.hp <= 0 and is_equal_approx(s.total_damage,7.0*0.8*0.5),"skill damage is counted in full as well")
+	check(e.hp <= 0 and is_equal_approx(s.total_damage,7.0*0.6*0.5),"skill damage is counted in full as well")
 	s = fresh(320); s.mid_boss_spawned = false; s.final_boss_spawned = false
 	var boss: Dictionary = Boss.begin(s,13)
 	var core: Dictionary = BossSpecial.core(s,boss)

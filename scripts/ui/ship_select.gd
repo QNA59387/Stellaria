@@ -36,7 +36,7 @@ class Preview extends Control:
 		var time := Time.get_ticks_msec() * 0.001
 		var centre := size * 0.5 + Vector2(0, -8.0 + 5.0 * sin(time * 1.6))
 		Visuals.glow(self, centre + Vector2(0, 30), 90.0, Color(ship_style.get("neon", Color("46e4ff")), 0.12))
-		draw_set_transform(centre, 0.0, Vector2.ONE * 3.8)
+		draw_set_transform(centre, 0.0, Vector2.ONE * 3.3)
 		Visuals.ship(self, Vector2.ZERO, -PI * 0.5, time, false, true, ship_style)
 		draw_set_transform(Vector2.ZERO)
 
@@ -199,11 +199,11 @@ func _choose(id: String) -> void:
 		tips.append(String(row.text))
 	var colour: Color = ship.style.get("neon", ACCENT)
 	chart.set_data(Ships.AXES, scores, tips, colour)
-	(preview_view as Preview).ship_style = ship.style
+	(preview_view as Preview).ship_style = Ships.style_of(selected)
 	name_label.text = String(ship.name)
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
-	info_label.text = "장점  %s\n단점  %s" % [ship.pros, ship.cons]
+	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	var lines: Array[String] = ["시작 카드"]
 	for card_id: String in ship.cards:
 		for card: Dictionary in catalog.upgrades:

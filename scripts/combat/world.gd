@@ -386,7 +386,7 @@ func _draw() -> void:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
 		Visuals.buff_orb(self,pickup.pos,BUFF_COLORS[pickup.kind],String(pickup.kind),state.elapsed)
 	for gem: Dictionary in state.gems:
-		Visuals.crystal(self, gem.pos, (6.0 if int(gem.value) < 40 else 8.0) * 1.3, Color("5fd0ff") if int(gem.value) < 40 else Color("ffc94d"), state.elapsed)
+		Visuals.xp_gem(self, gem.pos, Visuals.xp_tier(int(gem.value)), state.elapsed)
 		glows.append([gem.pos, 16.0, Color(0.3, 0.8, 1.0, 0.30)])
 	for merge: Dictionary in state.gem_merges:
 		for orb: Dictionary in merge.orbs:
@@ -693,7 +693,7 @@ func _draw() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
 	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
-		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE)
+		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id))
 		draw_set_transform(Vector2.ZERO)
 		if state.stat("perk_mirror") > 0:
