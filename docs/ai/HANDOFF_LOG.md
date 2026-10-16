@@ -1033,3 +1033,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Ult gauge: tag (percent / SPACE, Orbitron) below the ring so it no longer hides the charge; hover tooltip (name, description, charge). Skill plate moved up (y 524) to clear the gauge. Shield "재충전" text uses HiKR and is centred on the bar.
 - Not done: copying Noto Sans KR from reference/arcade (10 MB; the original game used HiKR + BMHANNA, both already in assets/fonts). Font recommendations still to be given to the user.
 - Evidence: all headless tests exit 0 (theme_render bound adjusted to y > 500); captures validation/20261016h-all.png, 20261016h3.png.
+
+## 2026-10-16 Claude — ult emblems redone after studying the Overwatch set
+- Looked at all 55 Overwatch ultimate icons (wiki sheet, viewed in the in-app browser, nothing copied). Rules taken: one white silhouette filling the tile, bold signature object, detail by equal-width cut lines (13/1024), accents (sparks, rings, streaks). `tools/ult_icons.py` rebuilt: orion winged shield+cross+halo, flare curling-flame sun, splitter jagged storm cloud+3 bolts, titan riveted tower shield with castle top+gate+barrier arcs, swift snowflake with a clock heart, piercer shattered disc with cracks and inflowing spiral arrows. All within radius ~474/512; drawn at r*1.85 in the hex plate.
+- Evidence: all tests exit 0 (card_logic_fixes is the known flaky one, passes on rerun); validation/20261016o2.png. Human check of readability pending.

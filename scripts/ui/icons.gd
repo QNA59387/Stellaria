@@ -136,5 +136,5 @@ static func draw_ult(canvas: CanvasItem, ship_id: String, c: Vector2, r: float, 
 	canvas.draw_polyline(plate + PackedVector2Array([plate[0]]), Color(col, 0.9), 1.8, true)
 	var picture := _ult_texture(ship_id)
 	if picture != null:
-		var side := r * 1.62
+		var side := r * 1.85
 		canvas.draw_texture_rect(picture, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1, 1, 1, 0.98))
