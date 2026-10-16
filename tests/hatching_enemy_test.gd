@@ -45,10 +45,10 @@ func verify() -> void:
 	Special.step(s,e,Special.HATCH_INTERVAL); e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.gems[0].value == 6,"post-hatch kill has normal XP")
 	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 3,"death children add to living hatchlings")
-	s = fresh(); s.elapsed = 74.9
+	s = fresh(); s.elapsed = 54.9
 	var early_kinds: Dictionary = {}
 	for i in 1000: early_kinds[int(EnemyCombat.roll_kind(s))] = true
-	check(not early_kinds.has(21),"natural pool excludes parent before 75 seconds")
+	check(not early_kinds.has(21),"natural pool excludes parent before 55 seconds")
 	s.elapsed = 75
 	var late_kinds: Dictionary = {}
 	for i in 2000: late_kinds[int(EnemyCombat.roll_kind(s))] = true

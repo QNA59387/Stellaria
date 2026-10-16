@@ -83,10 +83,10 @@ func verify() -> void:
 	check(is_equal_approx(s.hp,82),"source contact damage is 18")
 	e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.discovered.has(19),"direct kill unlocks temporal codex entry")
-	s = fresh(); s.elapsed = 209.9
+	s = fresh(); s.elapsed = 149.9
 	var early: Dictionary = {}
 	for i in 1800: early[int(EnemyCombat.roll_kind(s))] = true
-	check(not early.has(19),"natural pool excludes temporal meteor before 210 seconds")
+	check(not early.has(19),"natural pool excludes temporal meteor before 150 seconds")
 	s.elapsed = 210
 	var late: Dictionary = {}
 	for i in 3500: late[int(EnemyCombat.roll_kind(s))] = true

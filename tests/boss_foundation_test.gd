@@ -20,7 +20,7 @@ func defeat(s: RefCounted, e: Dictionary) -> void:
 	Effects.damage(s,e,e.hp+1)
 	tick(s)
 func verify() -> void:
-	var s = fresh(179.9); s.spawning = true; s.spawn_timer = 10; s.treasure_next = INF
+	var s = fresh(119.9); s.spawning = true; s.spawn_timer = 10; s.treasure_next = INF
 	tick(s,0.09)
 	check(Boss.current(s).is_empty(),"mid boss cannot spawn early")
 	s.spawn_enemy(Vector2(400,200),0)
@@ -28,11 +28,11 @@ func verify() -> void:
 	s.mine_zones.append({}); s.waves.append({}); s.trails.append({}); s.prism_waves.append({})
 	tick(s,0.02)
 	var e := Boss.current(s)
-	check(not e.is_empty() and e.kind == 13 and s.enemies.size() == 1,"180-second mid entrance replaces ordinary enemies")
+	check(not e.is_empty() and e.kind == 13 and s.enemies.size() == 1,"120-second mid entrance replaces ordinary enemies")
 	check(s.hostile.is_empty() and s.temporal_summons.is_empty() and s.mine_zones.is_empty() and s.waves.is_empty() and s.trails.is_empty() and s.prism_waves.is_empty(),"entrance clears ordinary hazards and reservations")
 	check(s.kills == 0 and s.discovered.is_empty(),"entrance cleanup is not a defeat")
 	check(s.mid_boss_spawned and s.encounter_stage == "mid_boss","mid encounter state is explicit")
-	check(is_equal_approx(e.max_hp,12500*1.5*0.271*State.difficulty(s.elapsed,0.18)) and e.radius == 57,"mid boss fixed radius and source1.5 HP")
+	check(is_equal_approx(e.max_hp,3000.0) and e.radius == 57,"mid boss: fixed radius and exactly 3000 health")
 	check(s.invincible >= 2.5 and s.boss_intro == 2.2,"source intro and player grace")
 	check(Boss.begin(s,14).is_empty(),"cannot create concurrent bosses")
 	s.spawn_timer = 0; s.treasure_next = 0
@@ -60,7 +60,9 @@ func verify() -> void:
 	defeat(s,e)
 	check(s.kills == 1 and s.discovered.has(13) and s.final_due == 320,"mid defeat schedules final120seconds later")
 	check(s.encounter_stage == "intermission" and not Boss.fighting(s),"mid defeat releases spawn lock")
-	check(s.special_draw and s.cards.size() == 3,"the fallen boss opens a special draw (user request 2026-10-16)")
+	check(s.special_pending == 1 and not s.special_draw,"the fallen boss queues a special draw behind its death sequence (user request 2026-10-16)")
+	tick(s,3.4)
+	check(s.special_draw and s.cards.size() == 3,"which opens a moment later")
 	s.apply_special(0)
 	check(s.pending_special_rewards.size() == 1 and bool(s.pending_special_rewards[0].claimed) and s.chests.is_empty(),"the boss pays out at once in experience, with no chest (user request 2026-10-15)")
 	check(s.gems.size() == 19 and s.gems.any(func(g: Dictionary) -> bool: return g.value == int(180*pow(1+200.0/180,1.25))),"boss still drops the source 180 base XP gem, plus its 18-piece experience shower")
@@ -73,7 +75,7 @@ func verify() -> void:
 	s.elapsed = 320; tick(s)
 	e = Boss.current(s)
 	check(not e.is_empty() and e.kind == 14 and s.enemies.size() == 1,"final entrance uses defeat-relative deadline")
-	check(e.radius == 65 and is_equal_approx(e.max_hp,42000*1.5*0.271*State.difficulty(320,0.18)),"final boss fixed size and source HP")
+	check(e.radius == 65 and is_equal_approx(e.max_hp,15000.0),"final boss: fixed size and exactly 15000 health")
 	speed = e.speed
 	e.hp = e.max_hp*0.6701; tick(s)
 	check(e.phase == 1,"final phase one above67percent")
@@ -100,13 +102,13 @@ func verify() -> void:
 	check(s.enemies.size() == 20 and s.rush_next == deadline,"full cap preserves due rush without overfilling")
 	s.enemies.pop_back(); tick(s)
 	check(s.enemies.size() == 20 and s.rush_next > deadline,"due rush uses next available slot")
-	s = fresh(180); s.spawning = true
+	s = fresh(120); s.spawning = true
 	for i in 20: s.spawn_enemy(Vector2(200,200),0)
 	tick(s)
 	check(not s.mid_boss_spawned,"mid entrance preserves source capacity gate")
 	s.enemies.pop_back(); tick(s)
 	check(s.mid_boss_spawned and s.enemies.size() == 1,"mid entrance has priority when a slot opens")
-	s = fresh(180); e = Boss.begin(s,13)
+	s = fresh(120); e = Boss.begin(s,13)
 	check(not s.discovered.has(13),"seeing boss alone does not unlock codex")
 	e.pos = Vector2(500,200); e.speed = 0
 	s.stats.boss = 1
@@ -141,14 +143,14 @@ func verify() -> void:
 				if e.age >= 5: Effects.damage(s,e,e.hp+1)
 			for enemy: Dictionary in s.enemies:
 				if enemy.kind == 26: rush_seen = true
-		check(s.mid_boss_started_at >= 180 and s.mid_boss_started_at <= 180+1.01/fps,"fixed-step mid deadline at%d FPS" % fps)
+		check(s.mid_boss_started_at >= 120 and s.mid_boss_started_at <= 120+1.01/fps,"fixed-step mid deadline at%d FPS" % fps)
 		check(s.final_boss_started_at >= s.final_due and s.final_boss_started_at <= s.final_due+1.01/fps,"fixed-step final deadline at%d FPS" % fps)
 		check(s.mid_boss_defeated_at > 0 and s.final_boss_defeated_at > 0 and rush_seen,"fixed-step full boss-to-rush lifecycle at%d FPS" % fps)
 		check(spawn_lock_ok and s.pending_special_rewards.size() == 2 and not s.over,"fixed-step lock rewards and survival at%d FPS" % fps)
 	var run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); await process_frame
 	run.set_physics_process(false); run.state.spawning = false
-	run.state.elapsed = 180; e = Boss.begin(run.state,13); run._update_hud()
+	run.state.elapsed = 120; e = Boss.begin(run.state,13); run._update_hud()
 	check(run.boss_health.visible and run.boss_label.text.contains("성간 파쇄자") and run.boss_label.text.contains("1/2"),"live boss HUD shows name and phase")
 	check(is_equal_approx(run.boss_health.max_value,e.max_hp) and is_equal_approx(run.boss_health.value,e.hp),"HUD health uses actual boss values")
 	e.hp = e.max_hp*0.5; tick(run.state); run._update_hud()

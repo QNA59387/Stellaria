@@ -37,8 +37,7 @@ func drawn_colour(item: CanvasItem, base: Color) -> Color:
 
 func marker_contrast(run: Node, marker: ColorRect) -> float:
 	# Largest RGB channel difference between a phase marker and the health-bar fill.
-	var fill: StyleBoxFlat = run.boss_health.get_theme_stylebox("fill")
-	var bar := drawn_colour(run.boss_health,fill.bg_color)
+	var bar: Color = run.boss_health.accent # the bar draws itself in its accent colour now
 	var mark := drawn_colour(marker,marker.color)
 	return maxf(absf(bar.r-mark.r),maxf(absf(bar.g-mark.g),absf(bar.b-mark.b)))
 

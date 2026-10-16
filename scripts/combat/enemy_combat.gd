@@ -11,13 +11,14 @@ static func roll_kind(s: RefCounted) -> int:
 	var opening_count := 0
 	for e: Dictionary in s.enemies:
 		if int(e.kind) in [6, 7] and e.hp > 0: opening_count += 1
-	var chance := 0.12 if s.elapsed < 60 else (0.22 if s.elapsed < 180 else 0.30)
+	# User request 2026-10-16: the shotgun and the other special meteors came too rarely; more often and earlier.
+	var chance := 0.16 if s.elapsed < 60 else (0.30 if s.elapsed < 180 else 0.38)
 	var shooters := [6, 7]
-	if s.elapsed >= 60: shooters.append(8)
-	if s.elapsed >= 120: shooters.append(22)
-	if s.elapsed >= 180: shooters.append(9)
+	if s.elapsed >= 35: shooters.append(8)
+	if s.elapsed >= 80: shooters.append(22)
+	if s.elapsed >= 110: shooters.append(9)
 	if not (s.elapsed < 60 and opening_count >= 2) and s.rng.randf() < chance:
-		return weighted(s, shooters, {6: 3.0, 7: 1.0, 8: 0.6, 9:1.5, 22:1.5})
+		return weighted(s, shooters, {6: 2.4, 7: 1.4, 8: 1.8, 9:1.6, 22:1.6})
 	# User decision 2026-10-15: the split meteor (kind 3) is gone from the game; the source added it at 60 s.
 	var others := [0, 1, 2, 4, 5]
 	if s.elapsed >= 45:
@@ -26,23 +27,23 @@ static func roll_kind(s: RefCounted) -> int:
 		for enemy: Dictionary in s.enemies:
 			if int(enemy.kind) == 20 and enemy.hp > 0: comets += 1
 		if comets < MAX_COMETS: others.append(20)
-	if s.elapsed >= 75: others.append(21)
-	if s.elapsed >= 90: others.append(10)
-	if s.elapsed >= 90: others.append(12)
-	if s.elapsed >= 100: others.append(16)
-	if s.elapsed >= 130: others.append(15)
-	if s.elapsed >= 150: others.append(23)
-	if s.elapsed >= 160:
+	if s.elapsed >= 55: others.append(21)
+	if s.elapsed >= 65: others.append(10)
+	if s.elapsed >= 65: others.append(12)
+	if s.elapsed >= 75: others.append(16)
+	if s.elapsed >= 90: others.append(15)
+	if s.elapsed >= 105: others.append(23)
+	if s.elapsed >= 115:
 		var prism_count := 0
 		for enemy: Dictionary in s.enemies:
 			if int(enemy.kind) == 17 and enemy.hp > 0: prism_count += 1
 		if prism_count < 2: others.append(17)
-	if s.elapsed >= 170: others.append(25)
+	if s.elapsed >= 125: others.append(25)
 	# User request 2026-10-15: the accelerating meteor (kind 11) is gone from the game.
-	if s.elapsed >= 200: others.append(18)
-	if s.elapsed >= 210: others.append(19)
+	if s.elapsed >= 140: others.append(18)
+	if s.elapsed >= 150: others.append(19)
 	return weighted(s, others,
-		{2:0.3, 4:0.17 if s.elapsed < 60 else 0.34, 5:0.06 if s.elapsed < 60 else 0.12, 10:0.08, 12:0.5, 17:0.5, 21:0.5, 25:0.5})
+		{2:0.3, 4:0.17 if s.elapsed < 60 else 0.34, 5:0.06 if s.elapsed < 60 else 0.12, 10:0.12, 12:0.7, 15:0.7, 16:0.7, 17:0.7, 18:0.7, 19:0.7, 21:0.7, 23:0.7, 25:0.7})
 
 static func weighted(s: RefCounted, kinds: Array, weights: Dictionary) -> int:
 	var total := 0.0

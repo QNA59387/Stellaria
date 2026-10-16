@@ -132,12 +132,12 @@ func verify() -> void:
 			var kind := Combat.roll_kind(s)
 			if counts.has(kind): counts[kind] += 1
 		var ratio: float = (counts[6]+counts[7]+counts[8]+counts[9]+counts[22])/20000.0
-		var expected := 0.12 if time < 60 else (0.22 if time < 180 else 0.30)
+		var expected := 0.16 if time < 60 else (0.30 if time < 180 else 0.38)
 		check(absf(ratio-expected)<0.015,"shooter group spawn probability %s" % time)
-		check(absf(float(counts[6])/maxi(1,counts[7])-3)<0.3,"single/burst three-to-one weight")
-		check(counts[8] == 0 if time < 60 else counts[8] > 0,"shotgun unlock time")
-		check(counts[22] == 0 if time < 120 else counts[22] > 0,"sniper unlock time")
-		check(counts[9] == 0 if time < 180 else counts[9] > 0,"laser unlock time")
+		check(absf(float(counts[6])/maxi(1,counts[7])-2.4/1.4)<0.25,"single/burst weight ratio 2.4 : 1.4")
+		check(counts[8] == 0 if time < 35 else counts[8] > 0,"shotgun unlock time")
+		check(counts[22] == 0 if time < 80 else counts[22] > 0,"sniper unlock time")
+		check(counts[9] == 0 if time < 110 else counts[9] > 0,"laser unlock time")
 	s = fresh()
 	shooter(s,6)
 	e = shooter(s,7)

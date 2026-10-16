@@ -102,12 +102,12 @@ func verify() -> void:
 	rush.pos = Vector2(1600,900); Special.step(s,rush,0.01,0.01)
 	check(rush.rush_stage == "approach","rush repeats independent cycle after exit")
 
-	s = fresh(); s.elapsed = 129.9
-	check(not kinds_seen(s,5000).has(15),"natural pool excludes gravity lens before 130 seconds")
-	s.elapsed = 130; check(kinds_seen(s,8000).has(15),"natural pool includes gravity lens from 130 seconds")
-	s.elapsed = 149.9; check(not kinds_seen(s,5000).has(23),"natural pool excludes orbit before 150 seconds")
-	s.elapsed = 150; check(kinds_seen(s,8000).has(23),"natural pool includes orbit from 150 seconds")
-	s.elapsed = 159.9; check(not kinds_seen(s,5000).has(17),"natural pool excludes prism before 160 seconds")
+	s = fresh(); s.elapsed = 89.9
+	check(not kinds_seen(s,5000).has(15),"natural pool excludes gravity lens before 90 seconds")
+	s.elapsed = 90; check(kinds_seen(s,8000).has(15),"natural pool includes gravity lens from 90 seconds")
+	s.elapsed = 104.9; check(not kinds_seen(s,5000).has(23),"natural pool excludes orbit before 105 seconds")
+	s.elapsed = 105; check(kinds_seen(s,8000).has(23),"natural pool includes orbit from 105 seconds")
+	s.elapsed = 114.9; check(not kinds_seen(s,5000).has(17),"natural pool excludes prism before 115 seconds")
 	s.elapsed = 160; check(kinds_seen(s,8000).has(17),"natural pool includes prism from 160 seconds")
 	s.spawn_enemy(Vector2(100,100),17); s.spawn_enemy(Vector2(200,100),17)
 	check(not kinds_seen(s,12000).has(17),"natural pool caps living prisms at two")

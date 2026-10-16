@@ -23,6 +23,9 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		return
 	# Source skill_damage / bullet hit: the damage statistic takes the full hit, overkill included.
 	if count_health_damage: s.total_damage += amount
+	# Souls-style health: the bar does not drop at once. The lost part stays white (`ghost`) and collapses when the hits stop.
+	enemy.ghost = maxf(float(enemy.get("ghost", enemy.hp)), float(enemy.hp))
+	enemy.ghost_wait = 0.55
 	enemy.hp -= amount
 	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
 
@@ -49,6 +52,19 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
 			damage(s,enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false,"burn")
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
+
+## The white part of a health bar waits while hits keep coming, then falls to the real health in a moment.
+static func step_ghosts(s: RefCounted, dt: float) -> void:
+	for enemy: Dictionary in s.enemies:
+		var ghost := float(enemy.get("ghost", enemy.hp))
+		if ghost <= float(enemy.hp):
+			enemy.ghost = float(enemy.hp)
+			continue
+		var wait := float(enemy.get("ghost_wait", 0.0)) - dt
+		enemy.ghost_wait = wait
+		if wait > 0.0: continue
+		var fallen := lerpf(ghost, float(enemy.hp), minf(1.0, dt * 9.0))
+		enemy.ghost = float(enemy.hp) if fallen - float(enemy.hp) < 0.4 else fallen
 
 static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
 	var power := 0.0

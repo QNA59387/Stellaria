@@ -18,6 +18,8 @@ const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
+const BossBar = preload("res://scripts/ui/boss_bar.gd")
+const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 var state := State.new()
 var hud: Label
@@ -27,6 +29,8 @@ var experience: ProgressBar
 var boss_status: VBoxContainer
 var boss_label: Label
 var boss_health: ProgressBar
+var boss_banner: Control
+const BOSS_EPITHETS := {13: "거대한 파쇄의 별", 14: "모든 것을 지켜보는 눈", 26: "멈추지 않는 질주"}
 var effects_status: Label
 var number_font: Font
 var health_text: Label
@@ -50,6 +54,8 @@ var panel := PanelView.new()
 var give_up_confirm := false
 var stamina_bar: Control
 var buff_plate: Control
+var health_note: Label
+var shield_note: Label
 var attribute_panel: Control
 var skill_plate: Control
 var edge_alert: Control
@@ -121,10 +127,26 @@ func _ready() -> void:
 	_build_ui()
 	state.cards_requested.connect(_show_cards)
 	state.event.connect(func(kind: String) -> void:
-		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break())
+		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
+		_boss_cards(kind))
 	state.finished.connect(_show_result)
 	_build_audio()
 	_update_hud()
+
+## Title cards for the boss fights: arrival, phase change, defeat.
+func _boss_cards(kind: String) -> void:
+	if boss_banner == null: return
+	if kind == "boss":
+		var boss: Dictionary = State.BossFlow.current(state)
+		if boss.is_empty(): return
+		var id := int(boss.kind)
+		boss_banner.play_intro(String(App.source_catalog.meteors[id].name), String(BOSS_EPITHETS.get(id, "")), State.BossFlow.COLORS[id])
+	elif kind == "boss_phase":
+		var boss: Dictionary = State.BossFlow.current(state)
+		if boss.is_empty(): return
+		boss_banner.play_phase(String(App.source_catalog.meteors[int(boss.kind)].name), "PHASE %s" % ["I", "II", "III", "IV"][clampi(int(boss.phase) - 1, 0, 3)], State.BossFlow.COLORS[int(boss.kind)])
+	elif kind == "boss_defeated" and state.last_boss_kind >= 0:
+		boss_banner.play_felled(String(App.source_catalog.meteors[state.last_boss_kind].name), State.BossFlow.COLORS[state.last_boss_kind])
 
 func _build_audio() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -294,6 +316,8 @@ func _build_ui() -> void:
 	health_text = health.get_child(0)
 	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(458, 18))
 	shield_text = shield_bar.get_child(0)
+	health_note = _bar_note(health)
+	shield_note = _bar_note(shield_bar)
 	stamina_bar = StaminaBar.new()
 	stamina_bar.name = "Stamina"
 	stamina_bar.custom_minimum_size = Vector2(458, 12)
@@ -397,8 +421,8 @@ func _build_ui() -> void:
 	boss_status = VBoxContainer.new()
 	boss_status.name = "BossStatus"
 	boss_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	boss_status.offset_left = 240; boss_status.offset_right = -240
-	boss_status.offset_top = 94; boss_status.offset_bottom = 150
+	boss_status.offset_left = 240; boss_status.offset_right = -300
+	boss_status.offset_top = 70; boss_status.offset_bottom = 190
 	boss_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(boss_status)
 	boss_label = Label.new()
@@ -407,23 +431,21 @@ func _build_ui() -> void:
 	boss_label.add_theme_font_size_override("font_size",18)
 	boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_status.add_child(boss_label)
-	boss_health = ProgressBar.new()
+	boss_health = BossBar.new()
 	boss_health.name = "BossHealth"
-	boss_health.show_percentage = false
-	boss_health.custom_minimum_size.y = 14
-	boss_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var boss_fill := StyleBoxFlat.new()
-	boss_fill.bg_color = Color.WHITE
-	boss_health.add_theme_stylebox_override("fill",boss_fill)
+	boss_health.custom_minimum_size.y = 64
 	boss_status.add_child(boss_health)
 	for i in 2:
 		var marker := ColorRect.new()
 		marker.name = "PhaseMarker%d" % i
-		marker.color = Color(1,1,1,0.9)
+		marker.color = Color(1,1,1,0.0) # the bar draws its own phase diamonds; these stay as invisible, working markers
 		marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marker.hide()
 		boss_health.add_child(marker)
 		boss_markers.append(marker)
+	boss_banner = BossBanner.new()
+	boss_banner.name = "BossBanner"
+	root.add_child(boss_banner)
 	# Death sequence presentation (source main.py: dark fade, SIGNAL LOST).
 	death_fade = ColorRect.new()
 	death_fade.name = "DeathFade"
@@ -473,6 +495,23 @@ func _plate(parent: Node, at: Vector2, plate_size: Vector2, cut: float) -> Contr
 	plate.cut = cut
 	parent.add_child(plate)
 	return plate
+
+## A small right-aligned note inside a bar (the regeneration per second).
+func _bar_note(bar: ProgressBar) -> Label:
+	var note := Label.new()
+	note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	note.offset_right = -10.0
+	note.offset_top = 2.0
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.add_theme_font_override("font", number_font)
+	note.add_theme_font_size_override("font_size", int(bar.custom_minimum_size.y) - 8)
+	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.72))
+	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	note.add_theme_constant_override("outline_size", 3)
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(note)
+	return note
 
 func _bar_style(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -639,6 +678,8 @@ func _update_hud() -> void:
 	experience.max_value = state.next_xp
 	experience.value = state.xp
 	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
+	health_note.text = "+%s/s" % Badges.number_text(snappedf(state.hp_regen_rate(), 0.01))
+	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
 	experience_text.text = "Lv %d    %d / %d" % [state.level, int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else "Lv %d" % state.level
 	level_text.text = "Lv %d" % state.level
@@ -672,9 +713,25 @@ func _update_hud() -> void:
 		boss_health.max_value = rusher.max_hp
 		boss_health.value = maxf(0, rusher.hp)
 		boss_health.self_modulate = Color(1.0, 0.30, 0.78)
+		var rush_bar: BossBar = boss_health
+		rush_bar.boss_name = "급속 돌진체"
+		rush_bar.epithet = String(BOSS_EPITHETS[26])
+		rush_bar.phase = 1
+		rush_bar.phases = 1
+		rush_bar.accent = Color(1.0, 0.30, 0.78)
+		rush_bar.marks = []
+		rush_bar.ghost_value = float(rusher.get("ghost", rusher.hp))
 	if not boss.is_empty():
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)
+		var bar: BossBar = boss_health
+		bar.boss_name = String(App.source_catalog.meteors[int(boss.kind)].name)
+		bar.epithet = String(BOSS_EPITHETS.get(int(boss.kind), ""))
+		bar.phase = int(boss.phase)
+		bar.phases = int(State.BossFlow.PHASES[int(boss.kind)])
+		bar.accent = State.BossFlow.COLORS[int(boss.kind)]
+		bar.marks = State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)].duplicate()
+		bar.ghost_value = float(boss.get("ghost", boss.hp))
 		# self_modulate tints the bar only. `modulate` would also tint the child phase
 		# markers with the fill colour and hide them on the filled part of the bar.
 		boss_health.self_modulate = State.BossFlow.COLORS[int(boss.kind)]
@@ -682,7 +739,7 @@ func _update_hud() -> void:
 	for i in boss_markers.size():
 		boss_markers[i].visible = i < thresholds.size()
 		if i < thresholds.size():
-			boss_markers[i].color = BOSS_MARKER_COLORS[int(boss.kind)]
+			boss_markers[i].color = Color(BOSS_MARKER_COLORS[int(boss.kind)], 0.0) # invisible: the bar draws the diamonds
 			boss_markers[i].size = Vector2(3,boss_health.size.y)
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	# Buffs are shown as icons (buff_row); this line keeps the remaining notices.

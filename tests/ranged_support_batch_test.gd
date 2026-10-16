@@ -118,12 +118,12 @@ func verify() -> void:
 		check(s.hp == 100-Special.CONTACT_DAMAGE[kind],"source contact damage %d" % kind)
 		e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 		check(s.discovered.has(kind),"direct kill unlocks codex %d" % kind)
-	s = fresh(); s.elapsed = 89.9
-	check(not kinds_seen(s,3000).has(10),"natural pool excludes amplifier before 90 seconds")
-	s.elapsed = 90; check(kinds_seen(s,9000).has(10),"natural pool includes rare amplifier from 90 seconds")
-	s.elapsed = 119.9; check(not kinds_seen(s,3000).has(22),"shooter pool excludes sniper before 120 seconds")
-	s.elapsed = 120; check(kinds_seen(s,4000).has(22),"shooter pool includes sniper from 120 seconds")
-	s.elapsed = 179.9; check(not kinds_seen(s,3000).has(9),"shooter pool excludes laser before 180 seconds")
+	s = fresh(); s.elapsed = 64.9
+	check(not kinds_seen(s,3000).has(10),"natural pool excludes amplifier before 65 seconds")
+	s.elapsed = 65; check(kinds_seen(s,9000).has(10),"natural pool includes rare amplifier from 65 seconds")
+	s.elapsed = 79.9; check(not kinds_seen(s,3000).has(22),"shooter pool excludes sniper before 80 seconds")
+	s.elapsed = 80; check(kinds_seen(s,4000).has(22),"shooter pool includes sniper from 80 seconds")
+	s.elapsed = 109.9; check(not kinds_seen(s,3000).has(9),"shooter pool excludes laser before 110 seconds")
 	s.elapsed = 180; check(kinds_seen(s,4000).has(9),"shooter pool includes laser from 180 seconds")
 	for path in ["laser","sniper","shield-cast"]:
 		check(ResourceLoader.exists("res://assets/audio/%s.wav" % path),"original audio asset " + path)

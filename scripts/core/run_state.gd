@@ -5,6 +5,8 @@ signal finished
 signal feedback(kind: String, at: Vector2)
 signal event(kind: String)
 signal effect(kind: String, at: Vector2, to: Vector2, radius: float)
+## The screen shakes (strength in pixels, duration in seconds); the world applies it.
+signal shake(strength: float, duration: float)
 ## One hit on an enemy (damage indicators): where, how much, its kind ("", crit, burn, shock, blast, seeker, execute, block), the enemy id, killing blow.
 signal damaged(at: Vector2, amount: float, tag: String, id: int, lethal: bool)
 
@@ -51,11 +53,14 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var dash_time := 0.0
+var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
+var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
 var ship_applied := false
 var perk_draw := false # the level 10/20/30 choice between two perks is open
 var perks := {} # id -> true for the perks picked
 var special_pending := 0 # boss special draws waiting for the current draw to finish
+var special_delay := 0.0 # seconds before a waiting boss draw may open (the boss death plays first)
 var seekers: Array[Dictionary] = []
 var parry_cd := 0.0
 var parry_time := 0.0
@@ -186,6 +191,14 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
 
+## Health regained per second: 0.5 for every ship (user rule 2026-10-16) plus the regeneration cards and bonuses.
+func hp_regen_rate() -> float:
+	return 0.5 + stat("regen") + Synergy.regen_bonus(self)
+
+## Shield regained per second while it is up.
+func shield_regen_rate() -> float:
+	return (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self)
+
 func heal(amount: float) -> float:
 	# Source heal(): capped at max HP; the amount really restored feeds the `healed` statistic.
 	var before := hp
@@ -258,6 +271,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	for enemy: Dictionary in enemies:
 		_scale_enemy_health(enemy)
 	Effects.advance_status(self, dt)
+	Effects.step_ghosts(self, dt)
 	SpecialEnemies.step_mines(self,dt)
 	# Source order: mine zones and boss hazards (update_hazards) run before the player's
 	# invincibility counts down in the same tick; trails, waves and contacts run after it.
@@ -287,10 +301,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				feedback.emit("burn",player)
 	if over: return
 	if not dying:
-		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self))
-		heal((stat("regen") + Synergy.regen_bonus(self)) * dt)
+		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * shield_regen_rate())
+		heal(hp_regen_rate() * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
+	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
 	parry_time = maxf(0.0, parry_time - dt)
 	Synergy.step_perks(self, dt)
@@ -328,6 +343,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				closest = distance
 				target = enemy
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
+	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self))
@@ -418,6 +434,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		bullet.pos += bullet.velocity * dt
 		bullet.age += dt
 		if int(bullet.get("bounce_left", 0)) > 0: Synergy.bounce_step(self, bullet)
+		if _shard_block(bullet, previous): continue
 		if SpecialEnemies.intercept_prism(self,bullet,previous):
 			bullets.erase(bullet)
 			continue
@@ -590,6 +607,9 @@ func _resolve_enemy_contacts() -> void:
 		if enemy.hp <= 0: continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
 		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
+		if int(enemy.kind) == 13:
+			for shard_at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
+				if player.distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + 8.5: hurt(amount * 0.6)
 		var reach: float = (SpecialEnemies.DASH_MARGIN if int(enemy.kind) in SpecialEnemies.DASH_KINDS else 8.5) + enemy.radius
 		var body_hit: bool = player.distance_to(enemy.pos) < reach
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
@@ -636,6 +656,9 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	var health_scale := threat(0.18)*(0.8 if elapsed < 60 else 1.0)
 	var health := float(meteor.hp) * size_factor * health_scale * 0.271 * (1.25 if kind == 15 else 1.0)
 	if is_boss: health *= 1.5
+	# User rule 2026-10-16: round, fixed boss health - 3000 for the mid boss, 15000 for the final boss.
+	if kind == 13: health = BossFlow.MID_BOSS_HEALTH
+	elif kind == 14: health = BossFlow.FINAL_BOSS_HEALTH
 	var speed_scale := 1 + elapsed / 500 if elapsed <= 300 else 1.6 + (elapsed - 300) / 250
 	var speed_variation := 1.0 if is_boss else rng.randf_range(0.8,1.2)
 	var enemy := {"id": uid, "kind": kind, "pos": at, "velocity": Vector2.ZERO, "hp": health, "max_hp": health, "radius": float(meteor.radius) * size_factor, "speed": float(meteor.speed) * 1.65 * speed_scale * 0.56 * speed_variation, "rotation": rng.randf() * TAU, "attack": rng.randf_range(0.8,1.6)}
@@ -693,6 +716,7 @@ func hurt(amount: float) -> void:
 		hits_taken += 1
 		shield = maxf(0, shield - amount)
 		invincible = 0.28 + stat("barrier_invuln")
+		shake.emit(2.0, 0.12)
 		if shield <= 0:
 			shield_lock = Synergy.shield_lock_time(self)
 			event.emit("shield_break")
@@ -700,6 +724,7 @@ func hurt(amount: float) -> void:
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
 	amount *= Synergy.hp_hit_factor(self)
+	shake.emit(5.0, 0.25)
 	hp = maxf(0, hp - amount)
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
@@ -801,7 +826,8 @@ func finish() -> void:
 
 func _check_level() -> void:
 	# No draw can open during the death sequence; it would block the result.
-	if over or dying or not cards.is_empty(): return
+	# While a boss dies (special_delay) no draw may interrupt the death sequence and the felled card.
+	if over or dying or not cards.is_empty() or special_delay > 0.0: return
 	if special_pending > 0:
 		special_pending -= 1
 		if _open_special_chest(): return
@@ -1016,8 +1042,9 @@ func apply_perk(index: int) -> bool:
 	return true
 
 ## A fallen boss pays one special-card draw; it waits when another draw is open.
-func queue_special_draw() -> void:
+func queue_special_draw(delay: float = 0.0) -> void:
 	special_pending += 1
+	special_delay = maxf(special_delay, delay)
 	_check_level()
 
 ## Radius of the live enemy with this id (damage numbers float above it); 14 when it is gone.
@@ -1025,6 +1052,18 @@ func enemy_radius(id: int) -> float:
 	for enemy: Dictionary in enemies:
 		if int(enemy.id) == id: return float(enemy.radius)
 	return 14.0
+
+## The mid boss's shards stop a shot dead and are never harmed (user request 2026-10-16).
+func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
+	for enemy: Dictionary in enemies:
+		if int(enemy.kind) != 13 or enemy.hp <= 0: continue
+		var reach := SpecialEnemies.boss_shard_radius(enemy) + float(bullet.get("radius", 4))
+		for at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
+			if segment_contact(previous, bullet.pos, at, reach) < INF:
+				effect.emit("shard_block", at.lerp(bullet.pos, 0.4), Vector2.ZERO, float(enemy.radius))
+				bullets.erase(bullet)
+				return true
+	return false
 
 func try_parry() -> bool:
 	return Synergy.parry(self)

@@ -74,10 +74,10 @@ func verify() -> void:
 	check(is_equal_approx(e.warning,frozen_warning),"pause freezes warning")
 	s.paused = false; s.cards.append(s.pool[0]); s.tick(2,Vector2.ZERO,Vector2.ZERO,false)
 	check(is_equal_approx(e.warning,frozen_warning),"card modal freezes warning")
-	s = fresh(); s.elapsed = 89.9
+	s = fresh(); s.elapsed = 64.9
 	var early: Dictionary = {}
 	for i in 1500: early[int(EnemyCombat.roll_kind(s))] = true
-	check(not early.has(12),"natural pool excludes explosive before 90 seconds")
+	check(not early.has(12),"natural pool excludes explosive before 65 seconds")
 	s.elapsed = 90
 	var late: Dictionary = {}
 	for i in 3000: late[int(EnemyCombat.roll_kind(s))] = true

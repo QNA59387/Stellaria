@@ -69,6 +69,7 @@ func verify() -> void:
 	s.tick(0.2,Vector2.ZERO,Vector2.ZERO,false)
 	check(is_equal_approx(e.warning,0.30),"global and local slow scale enemy warning once")
 	s = fresh(); s.stats.slow = 0.5; s.fields.append({"pos":s.player,"radius":100.0,"power":0.5,"life":10.0})
+	s.stats["regen"] = -0.5
 	s.mine_zones.append(zone(s.player,28,1,0.16)); s.tick(0.16,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.hp == 72 and s.mine_zones.is_empty(),"world mine burst clock ignores movement slow")
 	s = fresh(); s.mine_zones.append(zone(s.player,28,1,0.5)); s.paused = true
@@ -80,10 +81,10 @@ func verify() -> void:
 	check(s.hp == 78,"source contact damage is 22")
 	e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.discovered.has(16),"direct kill unlocks void mine codex entry")
-	s = fresh(); s.elapsed = 99.9
+	s = fresh(); s.elapsed = 74.9
 	var early: Dictionary = {}
 	for i in 1500: early[int(EnemyCombat.roll_kind(s))] = true
-	check(not early.has(16),"natural pool excludes void mine before 100 seconds")
+	check(not early.has(16),"natural pool excludes void mine before 75 seconds")
 	s.elapsed = 100
 	var late: Dictionary = {}
 	for i in 3000: late[int(EnemyCombat.roll_kind(s))] = true

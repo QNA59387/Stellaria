@@ -47,6 +47,7 @@ func verify() -> void:
 	check(s.player_burn_ticks == active_ticks,"trail contact does not refresh active burn")
 	var burn_start_hp: float = s.hp
 	s.player = Vector2(1000,600)
+	s.stats["regen"] = -0.5 # cancels the base 0.5 hp per second regeneration
 	for i in 5: s.tick(1,Vector2.ZERO,Vector2.ZERO,false)
 	check(is_equal_approx(s.hp,burn_start_hp-5) and s.player_burn_ticks == 0,"burn deals one damage once per second five times")
 	check(s.trails.is_empty(),"runtime-code 4.095-second trail expires")

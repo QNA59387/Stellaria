@@ -268,6 +268,7 @@ static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 
 static func explode(s: RefCounted, e: Dictionary) -> void:
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
+	s.shake.emit(4.0, 0.25)
 	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
 		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 	e.exploded = true
@@ -277,6 +278,7 @@ static func explode(s: RefCounted, e: Dictionary) -> void:
 static func death_explosion(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 12 or bool(e.get("exploded",false)): return
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
+	s.shake.emit(4.0, 0.25)
 	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
 		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 
@@ -586,6 +588,19 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 			s.feedback.emit("hit_enemy",(edge.a+edge.b)*0.5)
 			return true
 	return false
+
+## The crystal shards that circle the 성간 파쇄자 (3, 5 in its second phase). They stop every shot and never break
+## (user request 2026-10-16). The drawing in neon_kinds `_crusher` uses the same numbers: orbit = radius x 1.18 x 0.92 x 1.85.
+static func boss_shards(e: Dictionary, elapsed: float) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	if int(e.kind) != 13 or e.hp <= 0: return result
+	var count := 3 if int(e.get("phase", 1)) < 2 else 5
+	var orbit := float(e.radius) * 2.008
+	for i in count: result.append(e.pos + Vector2.from_angle(elapsed * 0.75 + float(i) * TAU / float(count)) * orbit)
+	return result
+
+static func boss_shard_radius(e: Dictionary) -> float:
+	return float(e.radius) * 0.40
 
 static func satellite_position(e: Dictionary, index: int) -> Vector3:
 	var satellites: Array = e.get("satellites",[])

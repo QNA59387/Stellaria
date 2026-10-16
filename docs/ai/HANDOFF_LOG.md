@@ -971,3 +971,10 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude Sonnet 5.5 - damage that grows with health and shield
 - Lines 강철 환산 (neutral: +% per 100 of max health + max shield) and 보호막 환산 (방벽: +% per 25 of max shield above 25); both in `Synergy.attack_factor`, values 2/3/4/6/8/11/15, limit 60. card_lines_test 83/0.
+
+## 2026-10-16 Claude Sonnet 5.5 - batch 1: targeting outline, Souls-style health, boss presentation
+- Target ring on the enemy the ship shoots (`state.target_id`); edge alerts steady with hysteresis (no fading); health regen 0.5/s base with +x/s notes on the bars (`hp_regen_rate`, `shield_regen_rate`).
+- Souls-style health: `enemy.ghost` (white part) set in `Effects.damage`, collapsing in `step_ghosts` after 0.55 s; drawn on enemy bars and the boss bar.
+- Bosses: mid boss at 120 s with exactly 3000 health, final boss exactly 15000 (`BossFlow.MID_BOSS_*`); new `BossBar` (framed plate, name, epithet, phase, white ghost, hit flash, phase diamonds, opens from the middle), `BossBanner` (arrival, PHASE, 보스 격파 cards), staged death effect, screen shake (`state.shake`), laser/telegraph/bolt effects, mid-boss shards block shots and hurt on touch (`SpecialEnemies.boss_shards`); the boss special draw and level-ups wait for the death sequence (`special_delay`).
+- Enemy mix: shotgun without orbiters; shooters and specials appear earlier and more often.
+- Tests adapted (unlock times, boss health, regen); suite green. Eye checks: validation/20261016-boss-*.png.

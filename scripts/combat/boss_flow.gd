@@ -1,6 +1,10 @@
 extends RefCounted
 ## Boss lifecycle and basic rotations; advanced rules are delegated to BossSpecial.
 const KINDS := [13,14]
+## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
+const MID_BOSS_TIME := 120.0
+const MID_BOSS_HEALTH := 3000.0
+const FINAL_BOSS_HEALTH := 15000.0
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
 # User request 2026-10-15: the mid boss's second phase fired too many bullets. The source fired a
@@ -64,12 +68,13 @@ static func begin(s: RefCounted, kind: int) -> Dictionary:
 	s.boss_intro = 2.2
 	s.invincible = maxf(s.invincible,2.5)
 	s.event.emit("boss")
+	s.shake.emit(7.0, 0.9)
 	return boss
 
 static func advance(s: RefCounted, dt: float) -> void:
 	s.boss_intro = maxf(0,s.boss_intro-dt)
 	if not s.spawning or fighting(s): return
-	if not s.mid_boss_spawned and s.elapsed >= 180 and s.has_spawn_slot():
+	if not s.mid_boss_spawned and s.elapsed >= MID_BOSS_TIME and s.has_spawn_slot():
 		begin(s,13)
 	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
 		begin(s,14)
@@ -99,6 +104,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 			if next == 3: s.boss_arena_radius = 700.0
 		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
 		s.event.emit("boss_phase")
+		s.shake.emit(10.0, 0.8)
 	var inside: bool = Rect2(0,78,1280,642).has_point(e.pos)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var ready: bool = inside and float(e.screen_time) >= 3.0
@@ -271,9 +277,12 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.drop_boss_experience(e.pos, 2.5 if int(e.kind) == 13 else 5.0)
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
+	s.last_boss_kind = int(e.kind)
+	s.effect.emit("boss_death", e.pos, Vector2.ZERO, float(e.radius))
+	s.shake.emit(14.0, 1.3)
 	s.event.emit("boss_defeated")
 	# User request 2026-10-16: the special cards come from the bosses now.
-	s.queue_special_draw()
+	s.queue_special_draw(3.3) # after the death sequence and the felled card
 
 static func codex_lines(kind: int) -> Array[String]:
 	# Boss pattern description without the name line; percentages come from PHASE_THRESHOLDS.
@@ -317,4 +326,4 @@ static func status_text(s: RefCounted) -> String:
 	if s.final_boss_defeated_at >= 0:
 		return "최종 보스 격파 · 급속 돌진체까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))
-	return "중간 보스까지 %d초" % ceili(maxf(0,180-s.elapsed))
+	return "중간 보스까지 %d초" % ceili(maxf(0,MID_BOSS_TIME-s.elapsed))

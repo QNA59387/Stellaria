@@ -336,7 +336,7 @@ static func _shotgun(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 	var attack := float(enemy.get("attack", 1.0))
 	var ready := clampf(1.0 - attack / 1.6, 0.0, 1.0)
 	var fired := clampf((attack - 1.35) / 0.25, 0.0, 1.0)
-	_orbiters(canvas, glow, center, facing, body, elapsed, colour, 5, 1.85, 1.20, int(options.seed))
+	# (The satellites that circled the shotgun were removed at the user's request, 2026-10-16.)
 	# One medium crystal with the cannon on its front.
 	var kick := body * 0.10 * fired
 	var medium: Color = NeonGem.COLOUR["medium"]

@@ -306,7 +306,7 @@ func verify() -> void:
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.paused,"give-up, tab and ranking keys do nothing on ready cards")
 	var wanted := String(run.state.cards[1].id)
 	click(run.card_buttons[1]); await frames()
-	check(run.state.cards.is_empty() and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() + 1 and run.state.owned.get(wanted,0) >= 1 and run.modal_kind == "" and not run.overlay.visible,"a card answers a mouse click: one card, the clicked one")
+	check(run.state.cards.is_empty() and run.state.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0) == run.state.Ships.by_id(run.state.ship_id).cards.size() + 1 and run.state.owned.get(wanted,0) >= 1 and run.modal_kind == "" and not run.overlay.visible,"a card answers a mouse click: one card, the clicked one")
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause","the panel opens again after the draw")
 	press(KEY_ESCAPE)

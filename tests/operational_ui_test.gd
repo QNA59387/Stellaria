@@ -166,7 +166,7 @@ func verify() -> void:
 	press(KEY_ENTER)
 	check(run.modal_kind == "cards" and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size(),"ENTER closes the panel and does not pick a card")
 	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); press(KEY_2)
-	check(run.state.cards.is_empty() and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() + 1 and run.modal_kind == "" and not run.state.paused,"after returning a card can be picked and play goes on")
+	check(run.state.cards.is_empty() and run.state.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0) == run.state.Ships.by_id(run.state.ship_id).cards.size() + 1 and run.modal_kind == "" and not run.state.paused,"after returning a card can be picked and play goes on")
 	run.state.xp = run.state.next_xp; run.state._check_level()
 	press(KEY_ESCAPE); press(KEY_Q); press(KEY_Q)
 	check(run.state.over and run.modal_kind == "result","giving up is possible from the panel during a card choice")

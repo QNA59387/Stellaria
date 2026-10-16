@@ -127,7 +127,9 @@ func verify() -> void:
 	boss.pos = Vector2(300, 300); s.boss_intro = 0
 	Effects.damage(s, boss, boss.hp + 1)
 	s.tick(0.0, Vector2.ZERO, s.player, false)
-	check(s.special_draw and s.cards.size() == 3, "a fallen boss opens the special draw")
+	check(s.special_pending == 1 and not s.special_draw, "a fallen boss queues the special draw behind its death sequence")
+	s.tick(3.4, Vector2.ZERO, s.player, false)
+	check(s.special_draw and s.cards.size() == 3, "which opens after the death sequence")
 	s.apply_special(0)
 	check(not s.special_draw, "one pick closes it")
 	s = fresh(); s.level = 5

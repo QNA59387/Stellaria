@@ -75,10 +75,10 @@ func verify() -> void:
 	check(s.hp == 76,"source contact damage is 24")
 	e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.discovered.has(25),"direct kill unlocks shockwave codex entry")
-	s = fresh(); s.elapsed = 169.9
+	s = fresh(); s.elapsed = 124.9
 	var early: Dictionary = {}
 	for i in 2200: early[int(EnemyCombat.roll_kind(s))] = true
-	check(not early.has(25),"natural pool excludes shockwave before 170 seconds")
+	check(not early.has(25),"natural pool excludes shockwave before 125 seconds")
 	s.elapsed = 170
 	var late: Dictionary = {}
 	for i in 4000: late[int(EnemyCombat.roll_kind(s))] = true

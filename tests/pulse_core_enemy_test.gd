@@ -66,10 +66,10 @@ func verify() -> void:
 	check(s.hp == 74,"source contact damage is 26")
 	e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.discovered.has(18),"direct kill unlocks pulse core codex entry")
-	s = fresh(); s.elapsed = 199.9
+	s = fresh(); s.elapsed = 139.9
 	var early: Dictionary = {}
 	for i in 1800: early[int(EnemyCombat.roll_kind(s))] = true
-	check(not early.has(18),"natural pool excludes pulse core before 200 seconds")
+	check(not early.has(18),"natural pool excludes pulse core before 140 seconds")
 	s.elapsed = 200
 	var late: Dictionary = {}
 	for i in 3500: late[int(EnemyCombat.roll_kind(s))] = true
