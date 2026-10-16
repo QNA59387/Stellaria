@@ -17,6 +17,7 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
+const NeonCut = preload("res://scripts/ui/neon_cut.gd")
 const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
@@ -436,6 +437,26 @@ func _draw_status(enemy: Dictionary) -> void:
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
 	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
 
+## The hull of the crystals drawn within `reach` of `centre` (closed: the first point is repeated), or empty when too little was drawn.
+func _drawn_hull(centre: Vector2, reach: float) -> PackedVector2Array:
+	var cloud := PackedVector2Array()
+	for source: Array in [NeonGem.captured, NeonCut.captured]:
+		for rim: PackedVector2Array in source:
+			for point: Vector2 in rim:
+				if point.distance_to(centre) <= reach: cloud.append(point)
+	if cloud.size() < 5: return PackedVector2Array()
+	var hull := Geometry2D.convex_hull(cloud)
+	if hull.size() >= 2 and hull[0] == hull[hull.size() - 1]: hull.remove_at(hull.size() - 1)
+	if hull.size() < 5: return PackedVector2Array()
+	hull.append(hull[0])
+	return hull
+
+func _closed(points: PackedVector2Array) -> PackedVector2Array:
+	if points.size() < 3: return PackedVector2Array()
+	var loop := PackedVector2Array(points)
+	loop.append(points[0])
+	return loop
+
 ## The enemy under the aim: its own silhouette, filled with a gold tint and outlined thick in a colour that stands apart from every meteor
 ## (user request 2026-10-16: an outline following the shape, not a ring).
 func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: PackedVector2Array) -> void:
@@ -796,10 +817,15 @@ func _draw() -> void:
 				draw_line(trail[t], trail[t + 1], Color(1.0, 0.92, 0.55, 0.75 * fade), enemy.radius * 1.1 * fade, true)
 			if not trail.is_empty(): draw_line(trail[trail.size() - 1], enemy.pos, Color(1.0, 0.95, 0.7, 0.9), enemy.radius * 1.1, true)
 		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
-		if targeted:
+		# The shape of the body is read off what is drawn (the aimed meteor gets its outline, a meteor that was just hit flashes white).
+		var flashing: bool = float(hit_glow.get(int(enemy.id), 0.0)) > 0.0
+		if targeted or flashing:
 			NeonGem.capture = true
 			NeonGem.best_area = 0.0
 			NeonGem.best_rim = PackedVector2Array()
+			NeonGem.captured = []
+			NeonCut.capturing = true
+			NeonCut.captured = []
 		var points := PackedVector2Array()
 		if kind == 17:
 			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
@@ -852,13 +878,24 @@ func _draw() -> void:
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
-		if targeted:
+		if targeted or flashing:
 			NeonGem.capture = false
-			# The captured crystal is the outline only for a meteor that is one crystal. The special kinds (단발, bosses, ...) are built of
-			# many pieces and satellites, so the biggest piece is not their shape: they get a blob hugging their size instead.
+			NeonCut.capturing = false
+			# The captured crystal is the shape for a meteor that is one crystal. A special kind or a boss is built of many pieces and
+			# satellites: its shape is the hull of the crystals that sit on its body (the orbiting ones are left out), as it is drawn.
 			var is_neon: bool = kind in NeonKinds.KINDS and not enemy.get("hatchling", false)
 			var shaped: bool = enemy.get("hatchling", false) or kind == 17 or kind in Special.OUTLINES
-			_draw_target_outline(enemy, NeonGem.best_rim if not is_neon and not shaped else PackedVector2Array(), points if not is_neon else PackedVector2Array())
+			var shape := PackedVector2Array()
+			if is_neon: shape = _drawn_hull(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
+			elif shaped: shape = _closed(points)
+			elif NeonGem.best_rim.size() >= 5: shape = NeonGem.best_rim
+			else: shape = _closed(points)
+			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
+			if flashing and shape.size() >= 5:
+				# Hit flash: the whole body goes white for a moment so every hit reads.
+				draw_colored_polygon(shape.slice(0, shape.size() - 1), Color(1, 1, 1, 0.70 * sqrt(flash_part)))
+				glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1, 1, 1, 0.35 * flash_part)])
+			if targeted: _draw_target_outline(enemy, shape, PackedVector2Array())
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
@@ -1046,6 +1083,10 @@ func _draw() -> void:
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = state.BossFlow.COLORS[int(hazard.source)]
+		if active and float(hazard.get("pause", 0.0)) > 0.0:
+			# Switched off while the boss charges: only a faint dashed line shows where it will come back.
+			draw_dashed_line(hazard.from, hazard.to, Color(color, 0.25), 2.0, 14.0, true)
+			continue
 		var beam_flicker: float = 0.85 + 0.15 * sin(state.elapsed * 55.0 + float(hazard.width))
 		if active:
 			var width: float = float(hazard.width) * beam_flicker

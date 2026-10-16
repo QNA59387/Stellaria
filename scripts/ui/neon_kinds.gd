@@ -669,6 +669,18 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 		var newest: Dictionary = run[-1]
 		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < 90.0:
 			run.append({"pos": Vector2(heads[newest.owner]), "reach": float(newest.radius) + 8.5, "core": float(newest.radius), "alpha": 1.0, "owner": newest.owner, "radius": newest.radius})
+	# A trail whose comet is gone ends in a point that thins and fades, instead of being cut off at full width (user request 2026-10-16).
+	for run: Array in runs:
+		var end_point: Dictionary = run[-1]
+		var has_head: bool = heads.has(end_point.owner) and Vector2(heads[end_point.owner]).distance_to(end_point.pos) < 1.0
+		if has_head: continue
+		var taper: int = mini(run.size(), 9)
+		for j in taper:
+			var factor: float = float(j) / float(taper)
+			var piece: Dictionary = run[run.size() - 1 - j]
+			piece.reach = maxf(0.4, float(piece.reach) * factor)
+			piece.core = float(piece.core) * factor
+			piece.alpha = float(piece.alpha) * factor
 	# Across the width: offset from the middle (in reach), brightness and colour.
 	var offsets := [-1.0, -0.66, -0.34, -0.12, 0.0, 0.12, 0.34, 0.66, 1.0]
 	var strengths := [0.05, 0.28, 0.62, 0.95, 1.0, 0.95, 0.62, 0.28, 0.05]

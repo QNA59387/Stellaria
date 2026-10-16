@@ -72,6 +72,12 @@ func _draw() -> void:
 
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)
+	if glyph.begins_with("ult:"):
+		Icons.ult_glyph(self, glyph.substr(4), at, unit * 1.7)
+		return
+	if glyph.begins_with("status:"):
+		Icons.draw_status(self, glyph.substr(7), at, unit * 1.5, Time.get_ticks_msec() * 0.001)
+		return
 	if Icons.is_buff(glyph):
 		Icons.buff_glyph(self, glyph, at, unit * 1.25, color)
 		return

@@ -185,10 +185,10 @@ func verify() -> void:
 	check(run.state.cards.size() == 3,"a revealed card cannot be picked while others are hidden")
 	run._unhandled_input(key(KEY_2)); run.card_age = 20.5; run._unhandled_input(key(KEY_3)); run._update_hud()
 	check(run.manual_reveals == [10.0,20.0,20.5] and run.card_hint.text.contains("공개 중"),"keys reveal the remaining cards")
-	run.card_age = 21.84; run._select_card(1)
-	check(run.state.cards.size() == 3,"pick refused until 1.35 s after the last reveal")
-	run.card_age = 21.85; run._update_hud(); run._select_card(1)
-	check(run.state.cards.is_empty() and not run.overlay.visible and not run.state.luck_roulette,"roulette pick works 1.35 s after the last reveal")
+	run.card_age = 21.39; run._select_card(1)
+	check(run.state.cards.size() == 3,"pick refused until 0.9 s after the last reveal")
+	run.card_age = 21.41; run._update_hud(); run._select_card(1)
+	check(run.state.cards.is_empty() and not run.overlay.visible and not run.state.luck_roulette,"roulette pick works 0.9 s after the last reveal")
 	# P2-04: a roulette with fewer than three cards and a reroll of a face-down card cannot lock the modal.
 	run.state.level = 49; run.state.xp = run.state.next_xp
 	var kept := 0
@@ -200,9 +200,9 @@ func verify() -> void:
 	check(run.state.level == 50 and run.state.luck_roulette and run.state.cards.size() == 2 and run.manual_reveals.size() == 2 and run.card_buttons.size() == 2,"a roulette can offer two cards")
 	run._unhandled_input(key(KEY_3))
 	check(run.state.cards.size() == 2 and run.manual_reveals == [-1.0,-1.0],"the 3 key does nothing when only two cards are offered")
-	run.card_age = 1.0; run._select_card(0); run._select_card(1); run.card_age = 2.34; run._select_card(0)
-	check(run.state.cards.size() == 2,"two-card roulette still waits 1.35 s after the last reveal")
-	run.card_age = 2.35; run._update_hud(); run._select_card(0)
+	run.card_age = 1.0; run._select_card(0); run._select_card(1); run.card_age = 1.89; run._select_card(0)
+	check(run.state.cards.size() == 2,"two-card roulette still waits 0.9 s after the last reveal")
+	run.card_age = 1.91; run._update_hud(); run._select_card(0)
 	check(run.state.cards.is_empty() and not run.overlay.visible,"two-card roulette resolves")
 	for c: Dictionary in run.state.pool:
 		if int(c.tier) < 7 and String(c.id) != "power_0": run.state.owned.erase(c.id)
@@ -212,7 +212,7 @@ func verify() -> void:
 	run._card_gui_input(click,1); run._update_hud()
 	check(run.state.card_rerolls == 0 and run.card_age == 0.0 and run.manual_reveals == [-1.0,-1.0,-1.0] and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"rerolling a face-down roulette card turns every card face down again (source reroll branch)")
 	for i in 3: run._select_card(i)
-	run.card_age = 1.35; run._update_hud(); run._select_card(2)
+	run.card_age = 0.95; run._update_hud(); run._select_card(2)
 	check(run.state.cards.is_empty() and not run.overlay.visible,"the rerolled roulette resolves after a new reveal")
 	run.state.xp = 0
 	# Chest draws keep their own select/confirm flow.

@@ -12,10 +12,7 @@ func fresh(at_time: float = 0) -> RefCounted:
 	s.setup(root.get_node("App").source_catalog,8102027)
 	s.elapsed = at_time; s.spawning = false; s.player = Vector2(1000,600)
 	s.shield = 0; s.shield_lock = 100
-	# The late-growth cases below describe the surge of 1% per second. In the source it starts at
-	# 300 s; here it starts when the final boss falls (user decision 2026-10-13), so these
-	# fixtures place that moment at 300 s.
-	s.surge_time = 300.0
+	# Since 2026-10-16 living enemies stop growing once the final boss has fallen (surge_time set); before that they grow with time.
 	return s
 func advance(s: RefCounted, dt: float = 0) -> void:
 	s.tick(dt,Vector2.ZERO,s.player,false)
@@ -35,8 +32,9 @@ func verify() -> void:
 		check(is_equal_approx(e.max_hp,expected) and is_equal_approx(e.hp/e.max_hp,0.4),"early correction preserves damage ratio kind %d" % kind)
 		s.elapsed = 300; advance(s)
 		check(is_equal_approx(e.max_hp,expected*1.9),"existing enemy grows to five-minute baseline kind %d" % kind)
+		s.surge_time = 300.0
 		s.elapsed = 360; advance(s)
-		check(is_equal_approx(e.max_hp,expected*1.9*1.6),"existing enemy receives late growth kind %d" % kind)
+		check(is_equal_approx(e.max_hp,expected*1.9),"after the final boss a living enemy no longer grows kind %d" % kind)
 		check(e.get("satellites",[]) == satellites,"satellite HP does not share body growth kind %d" % kind)
 	var s = fresh(300)
 	var e: Dictionary = s.spawn_enemy(Vector2(200,200),0)
@@ -45,8 +43,9 @@ func verify() -> void:
 	var amplifier: Dictionary = s.spawn_enemy(Vector2(210,200),10)
 	amplifier.buff_timer = 0; amplifier.speed = 0
 	s.elapsed = 360; advance(s)
-	check(is_equal_approx(e.max_hp,initial*1.15*1.6),"amplifier and time growth compose once")
-	check(is_equal_approx(e.hp,initial*0.65*1.6),"amplifier healing and damaged HP scale together")
+	var growth := (1.0 + 360.0 / 60.0 * 0.18) / (1.0 + 300.0 / 60.0 * 0.18)
+	check(is_equal_approx(e.max_hp,initial*1.15*growth),"amplifier and time growth compose once")
+	check(is_equal_approx(e.hp,initial*0.65*growth),"amplifier healing and damaged HP scale together")
 	var grown: float = e.hp
 	advance(s)
 	check(e.hp == grown,"same elapsed time never scales twice")
@@ -61,7 +60,8 @@ func verify() -> void:
 	s = fresh(300); e = s.spawn_enemy(Vector2(200,200),0)
 	e.speed = 0; e.hp = 100; e.max_hp = 100; e.burn = 10; e.burn_time = 1
 	s.elapsed = 360-0.1; advance(s,0.1)
-	check(is_equal_approx(e.hp,159),"time growth precedes raw burn damage")
+	var late_growth := (1.0 + 360.0 / 60.0 * 0.18) / (1.0 + 300.0 / 60.0 * 0.18)
+	check(is_equal_approx(e.hp,100.0 * late_growth - 1.0),"time growth precedes raw burn damage")
 	for kind: int in [0,1,2,3,6,7,8]:
 		s = fresh(300); e = s.spawn_enemy(Vector2(200,200),kind)
 		s.player = Vector2(1000,200); e.speed = 100; e.velocity = Vector2(20,0)

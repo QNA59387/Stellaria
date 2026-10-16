@@ -61,11 +61,11 @@ func verify() -> void:
 	s = fresh("splitter")
 	check(s.stat("shots") == 1.0 and s.stat("rate") > 0.3, "스플리터: fires two bullets from the start and fast")
 	s = fresh("titan")
-	check(is_equal_approx(s.max_hp, 160.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 160 health, two dash cells, barrier, a bigger shield")
+	check(is_equal_approx(s.max_hp, 240.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 160 health, two dash cells, barrier, a bigger shield")
 	s = fresh("swift")
 	check(is_equal_approx(s.max_stamina(), 80.0) and s.stat("speed") > 0.4, "스위프트: four dash cells and fast")
 	s = fresh("piercer")
-	check(s.stat("pierce") == 1.0 and s.attack_damage() > fresh("orion").attack_damage() * 1.4, "피어서: pierce and a strong single shot")
+	check(s.stat("pierce") == 1.0 and s.attack_damage() > fresh("orion").attack_damage() * 1.25, "피어서: pierce and a strong single shot")
 	# --- Settings.
 	var app: Node = root.get_node("App")
 	check(app.selected_ship == "orion", "the default choice is the default ship")

@@ -25,6 +25,10 @@ static func polygon(count: int, inner: float = 1.0, squash: Vector2 = Vector2.ON
 ## (0..1 core brightness), "elapsed", "seed", "hit", "line" (rim width multiplier), "part"
 ## (true for small attached parts: no bloom, no glints, a narrow glow).
 ## Returns the rim points (screen space) for decorations.
+## While `capturing` (the world sets it for the aimed or just-hit meteor) every rim drawn is kept here, like NeonGem.captured.
+static var capturing := false
+static var captured: Array = []
+
 static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, unit_rim: Array, angle: float, colour: Color, options: Dictionary = {}) -> PackedVector2Array:
 	var hit: float = options.get("hit", 0.0)
 	colour = colour.lerp(Color.WHITE, 0.6 * hit)
@@ -38,6 +42,7 @@ static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: f
 		rim.append(center + corner.rotated(angle) * radius)
 		table.append(center + hub_unit.lerp(corner, reach).rotated(angle) * radius)
 	var middle := center + hub_unit.rotated(angle) * radius
+	if capturing and not bool(options.get("part", false)): captured.append(rim.duplicate())
 	var width := clampf(radius * 0.055, 0.8, 2.4) * float(options.get("line", 1.0))
 	var light := LIGHT.normalized()
 	var dark := colour.darkened(0.55).lerp(Color(0.18, 0.05, 0.30), 0.30)

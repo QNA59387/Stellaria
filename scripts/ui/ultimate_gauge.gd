@@ -61,7 +61,9 @@ func _draw() -> void:
 		if ready_to_fire: fill = 1.0
 		# The lit part is as long as the charge: a segment that is 3/5 full is lit for 3/5 of its length (43% = 8 whole segments + 3/5 of the next).
 		if fill >= 1.0: draw_colored_polygon(shape, Color(colour.lightened(0.15 * pulse if ready_to_fire else 0.0), 1.0))
-		elif fill > 0.0: draw_colored_polygon(segment(c, r, a0, a0 + step * fill, true), colour)
+		elif fill >= 0.08:
+			var part := segment(c, r, a0, a0 + step * fill, true)
+			if not Geometry2D.triangulate_polygon(part).is_empty(): draw_colored_polygon(part, colour)
 	Icons.draw_ult(self, ship_id, c, r - 8.0, pulse if ready_to_fire else 0.0)
 	var tag := Rect2(Vector2(c.x - 27.0, 72.0), Vector2(54, 19))
 	draw_rect(tag, Color(0.02, 0.03, 0.07, 0.95))

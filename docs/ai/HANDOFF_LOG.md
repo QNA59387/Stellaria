@@ -1084,3 +1084,15 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Found while testing: the transparent click button of a level-up card stretched to its text width and overlapped its neighbours (run.gd `clip_text = true` fixes it); this was the cause of the flaky "three level-up cards on screen" check.
 - Mid-boss difficulty: user says it feels like normal escalation (special enemies appear), so nothing changed.
 - Evidence: all headless tests exit 0 (new: user_batch_1016b 11, display_settings 10); captures validation/20261016n-*.png (rusher bar, absorbing core, menace). Human feel check pending.
+
+## 2026-10-17 Claude — late batch (all headless; no windows were opened for the second half)
+- Target outline / hit flash: crystals drawn while `capture` is on are collected in `NeonGem.captured` and `NeonCut.captured`; a special kind or boss gets the hull of the crystals on its body (world.gd `_drawn_hull`), a single crystal keeps its exact rim. The same shape is filled white for a moment when the meteor is hit (hit_glow). The flash was eyeballed once (gem, 폭발, 맥동 성핵 go white); the hull outline of special kinds was NOT eyeballed - the user then asked for no more windows. Please look at 단발/연사/보스 when aimed.
+- Comet trail: a trail without its comet now tapers to a point (neon_kinds.draw_trails). Not eyeballed.
+- After the final boss falls living enemies stop growing (`_scale_enemy_health` returns when surge_time >= 0); later spawns use the time at spawn.
+- 절단자: max 3 alive (`BossFlow.MAX_RUSHERS`), a bar each (run.gd `rush_bars`). Final boss 30000 HP.
+- Laser + several shots already fires one beam per shot (test added). The final boss's turning beams switch off while it winds up or charges and for 0.9 s after (`h.pause`), drawn as a faint dashed line.
+- Ships: each has its own bullet speed (velocity mod: orion 0, flare -10%, splitter +20%, titan -20%, swift +35%, piercer +55%). Orion (+22% damage, +45 HP, regen +1.2, shield +15, shield regen +0.6) and titan (+10% damage, +140 HP, shield +60, shield regen +1.4, regen +2) buffed; hexagon totals orion 45.1, titan 42.1 vs 36-41 for the others.
+- Odds: other attributes 2% each (neutral 63%); card rarity weights 전설 42, 신화 7, 신성 5 (about 0.5%); level-up needs 1.2x the xp (next_xp 108 at level 1).
+- HUD: a running ultimate and the player's burn show as timer icons with a hover tooltip. New 특전 tab in the pause panel lists every perk pair from the start. Card reveal times cut (CARD_REVEAL 0.9 s, special 0.6 s, drum rolls ~40% shorter).
+- Tests adapted: boss_foundation (30000), card_lines (2%/63/86), card_logic_fixes (0.9 s), combat_parity (growth rules), operational_ui and ui_input_gate (ten tabs), perk (drum roll), phase1 (xp 108/129), phase2 and phase2_followup (card count and new golden probabilities). New: tests/user_batch_1016c_test.gd (15 checks).
+- Memory: the user now wants headless only again (no windowed Godot).

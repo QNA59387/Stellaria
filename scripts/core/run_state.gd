@@ -109,7 +109,7 @@ var score := 0
 var kills := 0
 var level := 1
 var xp := 0.0
-var next_xp := 90
+var next_xp := 108
 var combo := 0
 var max_combo := 0
 var combo_timer := 0.0
@@ -575,6 +575,8 @@ func _scale_enemy_health(enemy: Dictionary) -> void:
 	# User decision (2026-10-13): a boss keeps the health it entered with. The source rescales
 	# every living enemy, bosses included, so the bar total kept growing during the fight.
 	if int(enemy.kind) in BossFlow.KINDS: return
+	# User request 2026-10-16: after the final boss falls the living enemies stop growing; only those that spawn later are built at the later time.
+	if surge_time >= 0.0: return
 	var desired := threat(0.18)
 	var previous := float(enemy.get("difficulty_scale",desired))
 	if desired <= previous: return
@@ -874,7 +876,7 @@ func _check_level() -> void:
 	if xp < next_xp: return
 	xp -= next_xp
 	level += 1
-	next_xp = int(2 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3))
+	next_xp = int(2.4 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3)) # 1.2x slower levelling (user request 2026-10-16)
 	draw_count += 1
 	# User request 2026-10-16: levels 10, 20 and 30 offer a perk (two fixed choices, the same for every ship);
 	# the special cards now come from the bosses (queue_special_draw).

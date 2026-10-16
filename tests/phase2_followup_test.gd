@@ -39,9 +39,9 @@ func verify() -> void:
 	catalog = root.get_node("App").source_catalog
 	var s = fresh()
 	# Golden values computed by running the unmodified Python upgrades.tier_probabilities.
-	compare_probs(s.tier_probabilities(), [0.4704704704704705,0.2502502502502503,0.15015015015015012,0.09409409409409412,0.030030030030030033,0.005005005005005006,0], "Python level-one probability parity")
+	compare_probs(s.tier_probabilities(), [0.4639684106614,0.24679170779862,0.14807502467917,0.09279368213228,0.04146100691017,0.00691016781836,0], "level-one probabilities (2026-10-16 weights: 전설 and above x1.4, 신성 0.5%)")
 	s.level = 8
-	compare_probs(s.tier_probabilities(), [0.47,0.25,0.15,0.094,0.03,0.005,0.001], "Python divine unlock probability parity")
+	compare_probs(s.tier_probabilities(), [0.46168958742633,0.24557956777996,0.14734774066798,0.09233791748527,0.04125736738703,0.00687622789784,0.0049115913556], "divine unlock probabilities (신성 about 0.5%)")
 	s.level = 9
 	s.elapsed = 120
 	s.xp = s.next_xp
@@ -49,7 +49,7 @@ func verify() -> void:
 	check(s.perk_draw and s.cards.size() == 2, "tenth level opens the perk choice (user request 2026-10-16)")
 	s.cards.clear(); s.perk_draw = false; s.chest_choices = false; s.luck_roulette = true
 	s.cards.assign(s.draw_cards(s.available_cards(2), 3))   # the old luck roulette's odds are still checked
-	compare_probs(s.tier_probabilities(), [0,0,0.41404382805399403,0.3828727236004981,0.16157807924058307,0.03349378934257918,0.008011579762345577], "Python tenth-level probability parity")
+	compare_probs(s.tier_probabilities(), [0.0,0.0,0.3729872335264,0.34490705643327,0.20377839099979,0.042241562301,0.03608575673955], "tenth-level (roulette) probabilities")
 	for card: Dictionary in s.cards: check(int(card.tier) >= 2, "roulette excludes common and uncommon")
 	s.choose_card(0)
 	check(not s.luck_roulette, "roulette clears after choosing")
@@ -58,7 +58,7 @@ func verify() -> void:
 	s.stats.luck = 1.2
 	for card: Dictionary in s.pool:
 		if int(card.tier) == 0: s.owned[card.id] = int(card.cap)
-	compare_probs(s.tier_probabilities(), [0,0.33576023185127596,0.29688273132112825,0.24584717607973428,0.09754718314837073,0.019438750265073874,0.0045239273344171915], "Python exhausted-tier and luck parity")
+	compare_probs(s.tier_probabilities(), [0.0,0.31530036508463,0.27879190175904,0.23086624626618,0.12824427480916,0.02555592432791,0.02124128775307], "exhausted-tier and luck probabilities")
 	var tiny: Array[Dictionary] = [{"id":"a","tier":0}, {"id":"b","tier":6}, {"id":"c","tier":6}]
 	compare_probs(Rules.probabilities(tiny), [1.0/3,0,0,0,0,0,2.0/3], "three-card marginal handles depleted tier exactly")
 	s = fresh()

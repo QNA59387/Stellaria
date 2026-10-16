@@ -23,6 +23,7 @@ const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const Icons = preload("res://scripts/ui/icons.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -31,6 +32,8 @@ var experience: ProgressBar
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
 var _xp_level_seen := 1
 var boss_status: VBoxContainer
+## The bars of the second and third 절단자, made when they are first needed.
+var rush_bars: Array[BossBar] = []
 var boss_label: Label
 var boss_health: ProgressBar
 var boss_banner: Control
@@ -87,9 +90,9 @@ var death_caption: Label
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 # Source main.py card_reveal_age/cards_ready for a special draw: card i starts
 # at 0.35 + 0.22 * i and is ready 1.0 s later; picks are refused until then.
-const SPECIAL_REVEAL_START := 0.35
-const SPECIAL_REVEAL_STEP := 0.22
-const SPECIAL_REVEAL_TIME := 1.0
+const SPECIAL_REVEAL_START := 0.2
+const SPECIAL_REVEAL_STEP := 0.12
+const SPECIAL_REVEAL_TIME := 0.6
 # Source main.py boss bar: phase markers are drawn in a tint lighter than the fill.
 const BOSS_MARKER_COLORS := {13:Color8(255,218,150),14:Color8(255,190,220)}
 var special_card_age := 0.0
@@ -100,9 +103,9 @@ var special_buttons: Array[Button] = []
 # 0.3 + 0.55 * i and is ready 1.35 s later. On a luck roulette each card is first
 # revealed by a click and is ready 1.35 s after its own reveal. Chest draws use the
 # select/confirm flow instead.
-const CARD_REVEAL_START := 0.3
-const CARD_REVEAL_STEP := 0.55
-const CARD_REVEAL_TIME := 1.35
+const CARD_REVEAL_START := 0.25
+const CARD_REVEAL_STEP := 0.35
+const CARD_REVEAL_TIME := 0.9
 var card_age := 0.0
 var card_key := ""
 var manual_reveals: Array[float] = []
@@ -139,6 +142,15 @@ func _ready() -> void:
 	_update_hud()
 
 ## Title cards for the boss fights: arrival, phase change, defeat.
+func _extra_rush_bar(index: int) -> BossBar:
+	while rush_bars.size() <= index:
+		var bar := BossBar.new()
+		bar.name = "RushBar%d" % (rush_bars.size() + 2)
+		bar.custom_minimum_size.y = 64
+		boss_status.add_child(bar)
+		rush_bars.append(bar)
+	return rush_bars[index]
+
 func _boss_cards(kind: String) -> void:
 	if boss_banner == null: return
 	if kind == "boss":
@@ -651,6 +663,21 @@ func buff_icon_entries() -> Dictionary:
 	if state.phase_charges > 0:
 		wanted["phase"] = {"glyph": "phase", "color": Visuals.BUFF_COLORS.phase, "part": 1.0, "caption": "×%d" % state.phase_charges,
 			"tooltip": "%s: %s" % [State.Effects.BUFF_NAMES.phase, Info.BUFF_DETAILS.phase]}
+	# What the ultimate is doing right now, and burning, as icons too: hover for the effect.
+	var ship_key: String = state.ship_id if state.ship_id != "" else "orion"
+	var ult_info: Dictionary = State.Ships.by_id(ship_key).ultimate
+	var ult_rows: Array = [["ult_guard", state.ult_guard, State.Ultimates.GUARD_TIME, "받는 피해 절반"], ["ult_fire", state.ult_fire, State.Ultimates.FIRE_TIME, "불탄 적이 죽으면 불이 번집니다"],
+		["ult_storm", state.ult_storm, State.Ultimates.STORM_TIME, "무작위 적에게 번개가 내리칩니다"], ["ult_fortress", state.ult_fortress, State.Ultimates.FORTRESS_TIME, "모든 피해 무효 · 막은 피해를 모아 충격파로 돌려줍니다"],
+		["ult_freeze", state.ult_freeze, State.Ultimates.FREEZE_TIME, "적, 적 탄, 보스까지 모두 멈춥니다"]]
+	if not state.ult_zone.is_empty(): ult_rows.append(["ult_zone", float(state.ult_zone.life), State.Ultimates.ZONE_TIME, "영역 안 적의 최대 체력을 깎고 체력을 회복합니다"])
+	for row: Array in ult_rows:
+		var ult_left := float(row[1])
+		if ult_left <= 0.0: continue
+		wanted[String(row[0])] = {"glyph": "ult:" + ship_key, "color": Icons.ULT_COLORS.get(ship_key, Color.WHITE), "part": clampf(ult_left / float(row[2]), 0.0, 1.0), "caption": "%.1f" % ult_left, "urgent": ult_left <= 3.0,
+			"tooltip": "%s: %s  ·  남은 시간 %.1f초" % [ult_info.name, row[3], ult_left]}
+	if state.player_burn_ticks > 0:
+		wanted["player_burn"] = {"glyph": "status:burn", "color": Icons.STATUS_COLORS.burn, "part": clampf(float(state.player_burn_ticks) / 5.0, 0.0, 1.0), "caption": "%d" % state.player_burn_ticks, "urgent": false,
+			"tooltip": "화상: 1초마다 피해를 입습니다  ·  %d번 남음" % state.player_burn_ticks}
 	for kind: String in state.active_buffs:
 		var left := float(state.active_buffs[kind])
 		# A refreshed buff can exceed its base time; the sweep is measured against the longest seen.
@@ -751,20 +778,25 @@ func _update_hud() -> void:
 	boss_label.text = State.BossFlow.status_text(state)
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
-	if boss.is_empty() and not rusher.is_empty():
-		# The 절단자 shares the boss bar (no phase markers).
-		boss_health.max_value = rusher.max_hp
-		boss_health.value = maxf(0, rusher.hp)
-		boss_health.self_modulate = Color(1.0, 0.30, 0.78)
-		var rush_bar: BossBar = boss_health
-		rush_bar.boss_name = "절단자"
+	# Every living 절단자 (at most three) gets a bar of its own; the first one shares the boss bar.
+	var rush_list: Array[Dictionary] = []
+	if boss.is_empty(): rush_list = State.BossFlow.rushers(state)
+	for i in mini(rush_list.size(), State.BossFlow.MAX_RUSHERS):
+		var rush_bar: BossBar = boss_health if i == 0 else _extra_rush_bar(i - 1)
+		var one: Dictionary = rush_list[i]
+		rush_bar.visible = true
+		rush_bar.max_value = one.max_hp
+		rush_bar.value = maxf(0, one.hp)
+		rush_bar.self_modulate = Color(1.0, 0.30, 0.78)
+		rush_bar.boss_name = "절단자" if rush_list.size() == 1 else "절단자 %d" % (i + 1)
 		rush_bar.epithet = ""
 		rush_bar.style = "rush"
 		rush_bar.phase = 1
 		rush_bar.phases = 1
 		rush_bar.accent = Color(1.0, 0.30, 0.78)
 		rush_bar.marks = []
-		rush_bar.ghost_value = float(rusher.get("ghost", rusher.hp))
+		rush_bar.ghost_value = float(one.get("ghost", one.hp))
+	for i in rush_bars.size(): rush_bars[i].visible = i + 1 < rush_list.size()
 	if not boss.is_empty():
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)

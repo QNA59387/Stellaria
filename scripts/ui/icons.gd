@@ -122,6 +122,11 @@ static func _ult_texture(id: String) -> Texture2D:
 	_ult_textures[id] = texture
 	return texture
 
+## The bare emblem of a ship's ultimate (no plate), for the small HUD icons of an ultimate that is running.
+static func ult_glyph(canvas: CanvasItem, ship_id: String, c: Vector2, u: float) -> void:
+	var picture := _ult_texture(ship_id)
+	if picture != null: canvas.draw_texture_rect(picture, Rect2(c - Vector2(u, u) * 0.5, Vector2(u, u)), false, Color(1, 1, 1, 0.98))
+
 ## The ultimate emblem of a ship, in the manner of Overwatch: a dark hexagonal plate and a single-colour (white) painted picture of the ability
 ## (assets/ults, made by tools/ult_icons.py): repair shield, sun burst, thunderhead, fortress, snowflake and time ring, rift.
 static func draw_ult(canvas: CanvasItem, ship_id: String, c: Vector2, r: float, ready_glow: float = 0.0) -> void:

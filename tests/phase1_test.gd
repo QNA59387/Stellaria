@@ -70,9 +70,9 @@ func run_checks() -> void:
 	a.tick(1.0/60, Vector2.ZERO, Vector2(600,200))
 	check(a.shots_fired == 1 and a.bullets.size() == 1, "automatic shooting without mouse click")
 	a = fresh()
-	a.gems.append({"pos": a.player, "value": 90, "velocity": Vector2.ZERO, "attract": 0.0})
+	a.gems.append({"pos": a.player, "value": 108, "velocity": Vector2.ZERO, "attract": 0.0})
 	a.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
-	check(a.level == 2 and a.cards.size() == 3 and a.next_xp == 108, "orb collection opens level-up choices")
+	check(a.level == 2 and a.cards.size() == 3 and a.next_xp == 129, "orb collection opens level-up choices")
 	var before: float = a.elapsed
 	advance(a, 2, Vector2.RIGHT)
 	check(a.elapsed == before and a.player == Vector2(640,380), "cards freeze combat and elapsed time")
@@ -91,7 +91,7 @@ func run_checks() -> void:
 	a = fresh()
 	for card: Dictionary in a.pool: a.owned[card.id] = int(card.cap)
 	for line: Dictionary in a.CardLines.LINES: a.owned["line:" + String(line.id)] = a.CardLines.MAX_PICKS
-	a.xp = 90
+	a.xp = 108
 	a.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
 	check(a.level == 2 and a.cards.is_empty(), "exhausted pool cannot soft-lock run")
 	a = fresh()
@@ -132,7 +132,7 @@ func run_checks() -> void:
 	root.add_child(run)
 	await process_frame
 	run.set_physics_process(false)
-	run.state.xp = 90
+	run.state.xp = 108
 	run.state._check_level()
 	check(run.overlay.visible and run.modal_kind == "cards", "level-up signal opens card UI")
 	run.card_age = 10.0; run.reveal_all_cards() # past the level-up reveal (cards turned over)

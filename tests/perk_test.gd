@@ -140,7 +140,7 @@ func verify() -> void:
 	s.choose_card(0)
 	check(s.special_draw, "and opens when it closes")
 	# --- Drum roll lengths.
-	check(CardView.suspense_time(4) < CardView.suspense_time(5) and CardView.suspense_time(5) < CardView.suspense_time(6) and CardView.suspense_time(6) < CardView.suspense_time(7) and CardView.suspense_time(7) >= 3.5, "the drum roll grows 전설 < 신화 < 신성 < 스페셜")
+	check(CardView.suspense_time(4) < CardView.suspense_time(5) and CardView.suspense_time(5) < CardView.suspense_time(6) and CardView.suspense_time(6) < CardView.suspense_time(7) and CardView.suspense_time(7) >= 2.0, "the drum roll grows 전설 < 신화 < 신성 < 스페셜")
 	# --- 추적 소환수.
 	s = fresh(); s.stats["seeker"] = 1.0
 	var first := target(s, Vector2(900, 400))

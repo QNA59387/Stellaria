@@ -9,10 +9,10 @@ const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
 const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성"]
-## 2026-10-16 (b): chosen attribute 25%, each other attribute 3%, neutral the rest (57%); a neutral choice gives neutral 79%.
-const BASE_WEIGHT := 3.0
-const NEUTRAL_WEIGHT := 57.0
-const CHOSEN_BONUS := 22.0
+## 2026-10-16 (c): chosen attribute 25%, each other attribute 2% (six of them), neutral the rest (63%); a neutral choice gives neutral 79%.
+const BASE_WEIGHT := 2.0
+const NEUTRAL_WEIGHT := 63.0
+const CHOSEN_BONUS := 23.0
 const MAX_PICKS := 5
 ## Step lines (counts) offer +1..+4 with these weights instead of a rarity.
 const STEP_WEIGHTS := [50.0, 30.0, 15.0, 5.0]

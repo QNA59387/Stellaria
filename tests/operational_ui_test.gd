@@ -46,7 +46,7 @@ func verify() -> void:
 
 	# --- Content of the tabs (plain lists).
 	var s := State.new(); s.setup(catalog,6001)
-	check(Info.TABS.size() == 9 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률","nine tabs in source order without settings and sector info")
+	check(Info.TABS.size() == 10 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.PERKS] == "특전","ten tabs: the source order without settings and sector info, then 특전")
 	var stats := Info.stat_lines(s)
 	check(stats[0] == "공격력  7.0" and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5.0%" and stats[4] == "이동 속도  210","base ship statistics use the source formulas")
 	check(stats.has("버프 드롭  1.0%") and stats.has("특수 효과  없음") and stats[-1] == "없음","base ship has the base buff drop chance and nothing running")
@@ -95,16 +95,18 @@ func verify() -> void:
 	var run := new_run(); await process_frame
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause" and run.overlay.visible and run.panel.tab == Info.PAUSE,"ESC opens the pause panel")
-	check(run.panel.tab_buttons.size() == 9 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has nine tabs, a give-up button and focus on continue")
+	check(run.panel.tab_buttons.size() == 10 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has ten tabs, a give-up button and focus on continue")
 	var kinds: Array = []
 	for i in 8:
 		press(KEY_RIGHT); kinds.append(run.modal_kind)
 	check(kinds == ["panel","card_catalog","card_catalog","codex","panel","panel","panel","probability"] and run.panel.tab == Info.ODDS,"RIGHT walks through every tab")
 	check(run.modal_column.get_child_count() == 4 and run.modal_column.get_node_or_null("PanelScroll") != null,"each tab replaces the previous content")
 	press(KEY_RIGHT)
+	check(run.panel.tab == Info.PERKS,"one more RIGHT reaches the 특전 tab")
+	press(KEY_RIGHT)
 	check(run.panel.tab == Info.PAUSE and run.modal_kind == "pause","RIGHT wraps to the first tab")
 	press(KEY_LEFT)
-	check(run.panel.tab == Info.ODDS,"LEFT wraps to the last tab")
+	check(run.panel.tab == Info.PERKS,"LEFT wraps to the last tab")
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
 	run.panel.tab_buttons[Info.BADGES].pressed.emit()

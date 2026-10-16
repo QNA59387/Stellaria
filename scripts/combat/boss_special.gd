@@ -168,7 +168,11 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 	else:
 		var angle: float = h.start+h.speed*maxf(0,h.age-h.delay)
 		h.to = e.pos+Vector2.from_angle(angle)*1800
-	if h.age >= h.delay and h.hit_cooldown <= 0:
+		# While the boss winds up or charges, its turning beams switch off (and for a moment after), so a charge across the screen
+		# can always be dodged (user request 2026-10-16).
+		if float(e.get("dash",0.0)) > 0.0 or float(e.get("warning",0.0)) > 0.0: h.pause = 0.9
+		h.pause = maxf(0.0,float(h.get("pause",0.0))-dt)
+	if h.age >= h.delay and h.hit_cooldown <= 0 and float(h.get("pause",0.0)) <= 0.0:
 		var closest := Geometry2D.get_closest_point_to_segment(s.player,h.from,h.to)
 		if closest.distance_to(s.player) < 8.5+float(h.width)/2:
 			s.hurt(h.damage); h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65

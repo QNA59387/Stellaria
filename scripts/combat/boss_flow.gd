@@ -4,7 +4,9 @@ const KINDS := [13,14]
 ## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
 const MID_BOSS_TIME := 120.0
 const MID_BOSS_HEALTH := 3000.0
-const FINAL_BOSS_HEALTH := 15000.0
+const FINAL_BOSS_HEALTH := 30000.0
+## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
+const MAX_RUSHERS := 3
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
 # User request 2026-10-15: the mid boss's second phase fired too many bullets. The source fired a
@@ -78,7 +80,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		begin(s,13)
 	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
 		begin(s,14)
-	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot():
+	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot() and rusher_count(s) < MAX_RUSHERS:
 		s.spawn_enemy(Vector2.INF,26)
 		# User request 2026-10-15: the first comes 30 s after the final boss falls, then the gap shrinks by
 		# 5 s each time (30, 25, 20, 15, 10, 5) and stays at 5 s.
@@ -364,6 +366,13 @@ static func current_rusher(s: RefCounted) -> Dictionary:
 	for enemy: Dictionary in s.enemies:
 		if int(enemy.kind) == 26 and enemy.hp > 0 and (best.is_empty() or float(enemy.hp) < float(best.hp)): best = enemy
 	return best
+
+## Every living 절단자 in the order they came, for their bars.
+static func rushers(s: RefCounted) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) == 26 and enemy.hp > 0: result.append(enemy)
+	return result
 
 static func rusher_count(s: RefCounted) -> int:
 	var count := 0

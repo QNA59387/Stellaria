@@ -256,7 +256,7 @@ func verify() -> void:
 	for tab in Info.TABS.size():
 		click(run.panel.tab_buttons[(tab + 1) % Info.TABS.size()]); await frames()
 		clicked.append(run.panel.tab)
-	check(clicked == [1,2,3,4,5,6,7,8,0] and run.state.paused,"every tab answers a mouse click")
+	check(clicked == [1,2,3,4,5,6,7,8,9,0] and run.state.paused,"every tab answers a mouse click")
 	press(KEY_1); press(KEY_R)
 	press(KEY_ESCAPE); press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause","two ESC presses are two actions (close, open)")

@@ -24,7 +24,7 @@ const PERK_SECOND := Color(0.64, 0.38, 1.0)
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 ## Drum-roll before a high rarity turns over (seconds, by rarity 0..7): 전설 and above hold the card
 ## back, shaking faster and faster, before it snaps over.
-const SUSPENSE := [0.0, 0.0, 0.0, 0.0, 1.5, 2.2, 3.0, 3.8]
+const SUSPENSE := [0.0, 0.0, 0.0, 0.0, 0.9, 1.3, 1.8, 2.2]
 ## Seconds the flip takes, and the slide-in of the cards when a draw opens (all quick on purpose).
 const FLIP_TIME := 0.32
 const DEAL_TIME := 0.22

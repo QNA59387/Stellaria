@@ -75,7 +75,7 @@ func verify() -> void:
 	s.elapsed = 320; tick(s)
 	e = Boss.current(s)
 	check(not e.is_empty() and e.kind == 14 and s.enemies.size() == 1,"final entrance uses defeat-relative deadline")
-	check(e.radius == 65 and is_equal_approx(e.max_hp,15000.0),"final boss: fixed size and exactly 15000 health")
+	check(e.radius == 65 and is_equal_approx(e.max_hp,30000.0),"final boss: fixed size and exactly 30000 health")
 	speed = e.speed
 	e.hp = e.max_hp*0.6701; tick(s)
 	check(e.phase == 1,"final phase one above67percent")

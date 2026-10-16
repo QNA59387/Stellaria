@@ -32,6 +32,8 @@ static var last_faces: Array = []
 static var capture := false
 static var best_rim := PackedVector2Array()
 static var best_area := 0.0
+## Every crystal rim drawn while `capture` is on (screen space), for the silhouette of a many-crystal body (the hull of them).
+static var captured: Array = []
 
 static func _random(seed_value: int, index: int) -> float:
 	var value := sin(float(seed_value) * 12.9898 + float(index) * 78.233) * 43758.5453
@@ -214,6 +216,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		var area := 0.0
 		for i in rim.size() - 1: area += rim[i].x * rim[i + 1].y - rim[i + 1].x * rim[i].y
 		area = absf(area) * 0.5
+		captured.append(rim.duplicate())
 		if area > best_area:
 			best_area = area
 			best_rim = rim.duplicate()

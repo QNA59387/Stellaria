@@ -25,9 +25,9 @@ func target(s: RefCounted, at: Vector2) -> Dictionary:
 func verify() -> void:
 	# --- Odds.
 	var odds := CardLines.odds("화염")
-	check(is_equal_approx(odds["화염"], 25.0) and is_equal_approx(odds["빙결"], 3.0) and is_equal_approx(odds["무속성"], 57.0), "chosen 25, others 3, neutral 57")
+	check(is_equal_approx(odds["화염"], 25.0) and is_equal_approx(odds["빙결"], 2.0) and is_equal_approx(odds["무속성"], 63.0), "chosen 25, others 2, neutral 63")
 	odds = CardLines.odds("무속성")
-	check(is_equal_approx(odds["무속성"], 79.0) and is_equal_approx(odds["전기"], 3.0), "neutral chosen: 79, attributes 3")
+	check(is_equal_approx(odds["무속성"], 86.0) and is_equal_approx(odds["전기"], 2.0), "neutral chosen: 86, attributes 2")
 	var sum := 0.0
 	for group: String in CardLines.GROUPS: sum += float(odds[group])
 	check(is_equal_approx(sum, 100.0), "odds add up to 100")

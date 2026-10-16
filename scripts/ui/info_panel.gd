@@ -7,7 +7,7 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
 # Source panels.py TABS without "설정" (sliders, P6-08) and "섹터 정보" (not ported yet).
-const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "콤보", "배지 도감", "뽑기 확률"]
+const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "콤보", "배지 도감", "뽑기 확률", "특전"]
 const PAUSE := 0
 const STATS := 1
 const OWNED := 2
@@ -17,6 +17,7 @@ const BUFFS := 5
 const COMBO := 6
 const BADGES := 7
 const ODDS := 8
+const PERKS := 9
 const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {
@@ -168,6 +169,23 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 	lines.append("    화염·빙결·전기·소환·흡수는 소스 카드를 얻어야 그 속성의 강화가 나옵니다.")
 	return lines
 
+## The 특전 (perk) tab: every perk pair from the start, so the choice at levels 10 / 20 / 30 can be planned (user request 2026-10-16).
+static func perk_lines(s: RefCounted) -> Array[String]:
+	var lines: Array[String] = ["레벨 10 · 20 · 30 에서 두 특전 중 하나를 고릅니다. 미리 보고 계획하세요.", ""]
+	var levels: Array = s.Synergy.PERK_PAIRS.keys()
+	levels.sort()
+	for level: int in levels:
+		var pair: Array = s.Synergy.PERK_PAIRS[level]
+		var chosen := false
+		for perk: Dictionary in pair:
+			if s.perks.has(perk.id): chosen = true
+		lines.append("Lv.%d%s" % [level, "   (이미 선택함)" if chosen else ("   (지금 레벨 %d)" % s.level if s.level < level else "   (선택 대기)")])
+		for perk: Dictionary in pair:
+			var mark := "● " if s.perks.has(perk.id) else ("× " if chosen else "○ ")
+			lines.append("    %s%s  —  %s" % [mark, perk.name, perk.description])
+		lines.append("")
+	return lines
+
 static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: Dictionary) -> Array[String]:
 	match tab:
 		STATS: return stat_lines(s)
@@ -178,4 +196,5 @@ static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: 
 		COMBO: return combo_lines(s)
 		BADGES: return badge_lines(s)
 		ODDS: return odds_lines(s, catalog.rarities)
+		PERKS: return perk_lines(s)
 	return []
