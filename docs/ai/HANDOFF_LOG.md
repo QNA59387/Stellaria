@@ -988,3 +988,4 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude Sonnet 5.5 - fixes from the user's screenshots
 - Removed the dotted line in front of the sniper muzzle; ship hulls are now painted PNGs (assets/ships/ship_*.png, made by tools/make_ships.py, drawn as a textured quad with code flames; the polygon drawing stays as fallback); cards: badge smaller and the text moved down so they no longer overlap, the electric motif is now tiny flicking sparks instead of a bolt, special/perk draws get a wider gap; the perk tier label reads "특성".
+- Ship pictures replaced by the ChatGPT sheet the user chose (tools/ships_from_image.py cuts them out; background removed by border flood-fill; flames are baked in).

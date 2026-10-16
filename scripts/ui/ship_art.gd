@@ -52,11 +52,12 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 	var shade := hull.darkened(0.5).lerp(neon, 0.2)
 	var deep := hull.darkened(0.72).lerp(neon, 0.15)
 	if white: mid = Color.WHITE; shade = Color.WHITE; deep = Color.WHITE
-	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.40))
+	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.14))
 	# The hull is a painted picture (assets/ships/, user request 2026-10-16); the code drawing below is only the fallback.
 	var picture := _texture(id)
 	if picture != null and FLAMES.has(id):
-		for entry: Array in FLAMES[id]: _flame(canvas, at + f * float(entry[0]) + s * float(entry[1]), f, s, flare * float(entry[2]), time, flame, float(entry[1]))
+		# The pictures already carry their flames; the engines only glow brighter when the ship moves.
+		for entry: Array in FLAMES[id]: _glow(canvas, at + f * (float(entry[0]) - 6.0) + s * float(entry[1]), 9.0 * flare, Color(flame, 0.22 if moving else 0.0))
 		var corner_s := 32.0
 		var quad := PackedVector2Array([at + f * 37.5 - s * corner_s, at + f * 37.5 + s * corner_s, at - f * 26.5 + s * corner_s, at - f * 26.5 - s * corner_s])
 		var tint := Color(2.6, 2.6, 2.6, 1.0) if white else Color.WHITE
