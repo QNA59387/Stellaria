@@ -261,7 +261,7 @@ func verify() -> void:
 	s.owned[nova.id] = 1; s.stats.nova = 1.0; s.special_timer = 6.0
 	run._update_hud(); await frames()
 	check(run.skill_icons.size() == 1 and is_equal_approx(run.skill_icons["nova"].remaining,0.75) and run.skill_icons["nova"].caption == "2.0" and run.skill_icons["nova"].tooltip_text.begins_with(String(nova.name)+": "),"an owned timed skill shows its cooldown; the clock clears as it comes closer")
-	check(screen.encloses(run.skill_row.get_global_rect()) and run.skill_row.get_global_rect().position.y > 600,"skill icons sit at the bottom left")
+	check(screen.encloses(run.skill_row.get_global_rect()) and run.skill_row.get_global_rect().position.y > 540,"skill icons sit at the bottom left")
 
 	# --- Layout.
 	var fits := true

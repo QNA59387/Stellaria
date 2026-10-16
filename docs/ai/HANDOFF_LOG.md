@@ -1023,3 +1023,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude — gauge gap 1.6 px, exact partial segment
 - Gauge gap narrowed (2.4 -> 1.6 px). The last, part-charged segment is now lit by length (43% = 8 whole segments + 3/5 of the ninth) instead of by brightness. Capture validation/20261016ui5.png (43%).
+
+## 2026-10-16 Claude — percent tag was hidden by the skill plate
+- Cause: the timed-skill plate (14,632,330x58) is added after the gauge and covered x 300-344 of it, hiding the % tag whenever a timed skill existed. Skill plate/row moved up (y 544, row bottom -122); tag made bigger (54x17, 14 px). theme_render test bound adjusted (y > 540). Not reproduced with an actual skill icon in a capture (skills did not appear in the status capture); logic check only.

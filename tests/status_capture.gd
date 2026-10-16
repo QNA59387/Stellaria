@@ -24,6 +24,9 @@ func capture() -> void:
 	var c: Dictionary = s.spawn_enemy(Vector2(900, 250), 2); c.stun_time = 4.0; c.velocity = Vector2.ZERO
 	var sniper: Dictionary = s.spawn_enemy(Vector2(1000, 400), 22); sniper.warning = 0.5; sniper.aim = s.player; sniper.velocity = Vector2.ZERO; sniper.speed = 0
 	s.hostile.append({"pos": Vector2(300, 400), "velocity": Vector2(-300, 0), "damage": 5.0, "radius": 3.0, "source": 22, "age": 0.0})
+	s.ult_charge = 43.0
+	s.active_buffs["rapid"] = 8.0
+	for kind in ["freeze", "nova", "sun"]: s.stats[kind] = 1.0
 	await create_timer(0.7).timeout
 	await shot(prefix + "-all")
 	quit()

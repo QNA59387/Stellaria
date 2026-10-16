@@ -395,14 +395,14 @@ func _build_ui() -> void:
 	attribute_panel.chosen.connect(_choose_attribute)
 	root.add_child(attribute_panel)
 	# Bottom left: timed skills with their cooldown.
-	skill_plate = _plate(root, Vector2(14, 632), Vector2(330, 58), 12.0)
+	skill_plate = _plate(root, Vector2(14, 544), Vector2(330, 58), 12.0)
 	skill_plate.hide()
 	skill_row = HBoxContainer.new()
 	skill_row.name = "SkillIcons"
 	skill_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	skill_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	skill_row.offset_left = 26
-	skill_row.offset_bottom = -34
+	skill_row.offset_bottom = -122
 	skill_row.add_theme_constant_override("separation", 8)
 	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(skill_row)
