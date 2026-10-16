@@ -1006,3 +1006,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Pickups smaller with a soft back light; HUD timer icon: dark sweep now reaches the box corners, drawn under the glyph, frame over it, caption on a dark pill (no colour overlap).
 - Ultimate casts: ship-specific 1.2 s looks (`_draw_ult_cast` in world.gd) plus screen-edge vignettes for fire/frost/storm and a guard glow.
 - Evidence: all headless tests exit 0 after adapting card_effects/operational_ui/theme_render tests; windowed captures validation/20261016u-*.png, 20261016s2-all.png eye-checked (flare, splitter, pickups). Human feel check pending.
+
+## 2026-10-16 Claude — Overwatch-style ultimate emblems, status looks on the rock
+- Ultimate emblems redrawn (`Icons.draw_ult`): angular hex plate, bold white picture per ability (repair shield, sun burst, thunderhead + bolts, fortress shield, snowflake, rift), no round buff badge. Preview tool `tests/ult_icons_capture.gd`.
+- Statuses: burn = rock turns red with lava cracks, soft flames/embers (triangles removed); slow = thin ice sheet with frost cracks and glints; stun = yellow arcs round the rock; exposed = red ring arcs.
+- Evidence: headless suite exit 0 (card_logic_fixes is the known flaky start-card test, passes on rerun); captures validation/20261016ui.png, 20261016s3-all.png. Human feel check pending.

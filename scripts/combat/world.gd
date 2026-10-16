@@ -297,24 +297,62 @@ func _draw_status(enemy: Dictionary) -> void:
 	var radius: float = float(enemy.radius) * DRAW_SCALE
 	var time: float = state.elapsed
 	if float(enemy.get("burn_time", 0.0)) > 0.0:
+		# Fire: the rock itself goes red and glows from inside, lava cracks run across it, soft flames and embers rise off it.
 		found.append("burn")
-		for k in 4:
-			var cycle: float = fposmod(time * 1.6 + float(k) * 0.25 + float(int(enemy.id)) * 0.1, 1.0)
-			var base: Vector2 = enemy.pos + Vector2(sin(float(k) * 2.1 + float(int(enemy.id))) * radius * 0.7, radius * 0.4)
-			var top: Vector2 = base + Vector2(sin(time * 5.0 + float(k)) * 3.0, -radius * (0.6 + 0.8 * cycle))
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-5, 0), top, base + Vector2(5, 0)]), Color(1.0, 0.5 + 0.3 * cycle, 0.15, 0.85 * (1.0 - cycle)))
-		draw_arc(enemy.pos, radius + 3.0, 0.0, TAU, 32, Color(1.0, 0.5, 0.15, 0.7), 3.0, true)
-		glows.append([enemy.pos, radius * 2.0, Color(1.0, 0.4, 0.1, 0.28)])
+		var sd: float = float(int(enemy.id))
+		var flicker: float = 0.5 + 0.5 * sin(time * 9.0 + sd)
+		draw_circle(enemy.pos, radius, Color(1.0, 0.16, 0.04, 0.30 + 0.10 * flicker))
+		draw_circle(enemy.pos, radius * 0.6, Color(1.0, 0.5, 0.1, 0.22))
+		for k in 5:
+			var a0: float = sd * 1.7 + float(k) * 1.26
+			var p0: Vector2 = enemy.pos + Vector2.from_angle(a0) * radius * 0.15
+			var p1: Vector2 = enemy.pos + Vector2.from_angle(a0 + 0.35) * radius * 0.55
+			var p2: Vector2 = enemy.pos + Vector2.from_angle(a0 - 0.2) * radius * 0.92
+			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(1.0, 0.55, 0.1, 0.95), 2.4, true)
+			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(1.0, 0.95, 0.6, 0.8), 0.9, true)
+		draw_arc(enemy.pos, radius + 2.0, 0.0, TAU, 40, Color(1.0, 0.25, 0.08, 0.85), 3.0, true)
+		for k in 7:
+			var cycle: float = fposmod(time * 1.1 + float(k) * 0.143 + sd * 0.1, 1.0)
+			var base: Vector2 = enemy.pos + Vector2(sin(float(k) * 2.3 + sd) * radius * 0.8, radius * 0.2)
+			var at: Vector2 = base + Vector2(sin(time * 4.0 + float(k) * 1.9) * 4.0, -(radius * 0.4 + radius * 1.1 * cycle))
+			draw_circle(at, 6.0 * (1.0 - cycle) + 1.5, Color(1.0, 0.45 + 0.4 * cycle, 0.1, 0.55 * (1.0 - cycle)))
+			draw_circle(at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.95, 0.65, 0.8 * (1.0 - cycle)))
+		glows.append([enemy.pos, radius * 2.3, Color(1.0, 0.25, 0.05, 0.34)])
 	if state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("frozen", 0.0)) > 0.0:
+		# Ice: a thin pale sheet over the whole rock, frost cracks inside it, a bright rim and a few glints.
 		found.append("slow")
-		draw_circle(enemy.pos, radius, Color(0.55, 0.88, 1.0, 0.22))
-		draw_arc(enemy.pos, radius + 3.0, 0.0, TAU, 32, Color(0.7, 0.95, 1.0, 0.85), 3.0, true)
-		for k in 6:
-			var d := Vector2.from_angle(float(k) * TAU / 6.0 + 0.3)
-			var tip: Vector2 = enemy.pos + d * (radius + 11.0)
-			draw_colored_polygon(PackedVector2Array([enemy.pos + d * (radius - 1.0) + d.orthogonal() * 3.0, tip, enemy.pos + d * (radius - 1.0) - d.orthogonal() * 3.0]), Color(0.85, 0.97, 1.0, 0.9))
-	if float(enemy.get("stun_time", 0.0)) > 0.0: found.append("stun")
-	if float(enemy.get("exposed_until", 0.0)) > time: found.append("exposed")
+		var sd2: float = float(int(enemy.id))
+		draw_circle(enemy.pos, radius, Color(0.62, 0.9, 1.0, 0.34))
+		draw_circle(enemy.pos, radius * 0.72, Color(0.85, 0.97, 1.0, 0.14))
+		for k in 7:
+			var a1: float = sd2 * 0.9 + float(k) * TAU / 7.0
+			var q0: Vector2 = enemy.pos + Vector2.from_angle(a1) * radius * 0.1
+			var q1: Vector2 = enemy.pos + Vector2.from_angle(a1 + 0.25) * radius * 0.5
+			var q2: Vector2 = enemy.pos + Vector2.from_angle(a1 - 0.1) * radius * 0.95
+			draw_polyline(PackedVector2Array([q0, q1, q2]), Color(0.92, 0.99, 1.0, 0.85), 1.2, true)
+			draw_line(q1, q1 + Vector2.from_angle(a1 + 1.2) * radius * 0.25, Color(0.92, 0.99, 1.0, 0.7), 1.0, true)
+		draw_arc(enemy.pos, radius + 1.0, 0.0, TAU, 40, Color(0.75, 0.95, 1.0, 0.95), 2.6, true)
+		draw_arc(enemy.pos, radius - 3.0, PI * 1.05, PI * 1.55, 12, Color(1, 1, 1, 0.85), 3.0, true)
+		for k in 3:
+			var glint: Vector2 = enemy.pos + Vector2.from_angle(sd2 + float(k) * 2.1) * radius * 0.7
+			var tw: float = 0.5 + 0.5 * sin(time * 4.0 + float(k) * 2.0)
+			draw_line(glint - Vector2(4, 0) * tw, glint + Vector2(4, 0) * tw, Color(1, 1, 1, 0.9), 1.5, true)
+			draw_line(glint - Vector2(0, 4) * tw, glint + Vector2(0, 4) * tw, Color(1, 1, 1, 0.9), 1.5, true)
+		glows.append([enemy.pos, radius * 1.8, Color(0.5, 0.85, 1.0, 0.22)])
+	if float(enemy.get("stun_time", 0.0)) > 0.0:
+		found.append("stun")
+		for k in 3:
+			var a0: float = time * 7.0 + float(k) * TAU / 3.0 + float(int(enemy.id))
+			var prev: Vector2 = enemy.pos + Vector2.from_angle(a0) * (radius + 2.0)
+			for j in 4:
+				var next: Vector2 = enemy.pos + Vector2.from_angle(a0 + float(j + 1) * 0.22) * (radius + 2.0 + (7.0 if j % 2 == 0 else -2.0))
+				draw_line(prev, next, Color(1.0, 0.95, 0.4, 0.95), 2.2, true)
+				prev = next
+		glows.append([enemy.pos, radius * 1.8, Color(1.0, 0.9, 0.3, 0.22)])
+	if float(enemy.get("exposed_until", 0.0)) > time:
+		found.append("exposed")
+		draw_arc(enemy.pos, radius + 6.0, time * 2.0, time * 2.0 + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, true)
+		draw_arc(enemy.pos, radius + 6.0, time * 2.0 + PI, time * 2.0 + PI + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, true)
 	var r := 9.0
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
 	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)

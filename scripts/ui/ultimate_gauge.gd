@@ -27,5 +27,5 @@ func _draw() -> void:
 	if value > 0.002:
 		draw_arc(c, r, -PI * 0.5, -PI * 0.5 + TAU * clampf(value, 0.0, 1.0), 40, colour, 5.0, true)
 	var font := get_theme_default_font()
-	Icons.draw_ult(self, ship_id, c + Vector2(0, -4), r - 9.0, (0.5 + 0.5 * sin(time * 6.0)) if ready_to_fire else 0.0)
+	Icons.draw_ult(self, ship_id, c + Vector2(0, -6), r - 12.0, (0.5 + 0.5 * sin(time * 6.0)) if ready_to_fire else 0.0)
 	draw_string(font, c + Vector2(-30, r - 2.0), "SPACE" if ready_to_fire else "%d%%" % int(value * 100.0), HORIZONTAL_ALIGNMENT_CENTER, 60, 11, Color(colour.lightened(0.3), 0.95))
