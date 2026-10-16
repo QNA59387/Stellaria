@@ -485,7 +485,7 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			target.hp = float(target.hp)+extra
 			target.speed = float(target.speed)*(1.0+BUFF_SPEED)
 			target.speed_factor = float(target.get("speed_factor",1.0))*(1.0+BUFF_SPEED)
-			s.effect.emit("enemy_buff",target.pos,Vector2.ZERO,float(target.radius)+12.0)
+			s.effect.emit("enemy_buff",target.pos,amplifier.pos,float(target.radius)+12.0)
 		s.effect.emit("buff_cast",amplifier.pos,Vector2.ZERO,BUFF_RADIUS)
 		s.event.emit("shield_cast")
 	for lens: Dictionary in living:
@@ -717,7 +717,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
 	if Geometry2D.get_closest_point_to_segment(s.player,old,e.pos).distance_to(s.player) < float(e.radius)+8.5:
-		s.hurt(75.0*s.threat(0.12), true) # 급속 돌진체: kills through a shield; only invincibility stops it
+		s.hurt(75.0*s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
 

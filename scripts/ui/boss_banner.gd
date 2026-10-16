@@ -64,7 +64,7 @@ func _spaced(text: String, centre: Vector2, font_size: int, spacing: float, colo
 
 func _draw() -> void:
 	if kind == "": return
-	if _font == null: _font = get_theme_default_font()
+	if _font == null: _font = load("res://assets/fonts/VITRO-Core.otf")
 	var w := size.x
 	var centre_y := size.y * (0.40 if kind != "phase" else 0.30)
 	var fade_in := clampf(age / 0.4, 0.0, 1.0)

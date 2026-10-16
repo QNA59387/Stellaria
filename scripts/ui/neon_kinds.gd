@@ -21,7 +21,7 @@ const COLOUR := {
 	14: Color(1.0, 0.35, 0.62),   # 종말의 관측자: boss, eye in rings
 	18: Color(1.0, 0.40, 0.72),   # 맥동 성핵: spiked ball with a pulsing core
 	19: Color(0.55, 0.68, 1.0),   # 시공 도약: ringed sphere
-	26: Color(1.0, 0.30, 0.78),   # 급속 돌진체: giant cracked arrowhead
+	26: Color(1.0, 0.30, 0.78),   # 절단자: giant cracked arrowhead
 	15: Color(1.0, 0.74, 0.42),   # 중력 렌즈: black hole, warm glowing disc
 	20: Color(0.62, 0.52, 1.0),   # 혜성: violet crystal, blue-white tail
 	22: Color(1.0, 0.42, 0.74),   # 저격: pink
@@ -724,7 +724,7 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 
 # ------------------------------------------------------------------------------------------
 # Heavier designs from the concept sheets: 단발, 연사, 폭발, 성간 파쇄자, 종말의 관측자, 맥동 성핵,
-# 시공 도약, 급속 돌진체.
+# 시공 도약, 절단자.
 # ------------------------------------------------------------------------------------------
 
 static func _noise(i: int, j: int) -> float:
@@ -1209,6 +1209,8 @@ static func _pulse_core(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 	var flash := clampf(1.0 - since_fire / 0.3, 0.0, 1.0) if warning <= 0.0 else 0.0
 	var beat := 0.5 + 0.5 * sin(elapsed * 4.0)
 	var ball := body * 0.82
+	# User request 2026-10-16: it moves like a flat picture, not like a tumbling solid - one fixed pose per meteor, no turning in 3D.
+	turn = float(int(options.seed) % 5) * 0.37
 	var spin := NeonGem.spin_basis(int(options.seed), turn)
 	var back: Array = []
 	var front: Array = []
@@ -1391,7 +1393,7 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 			var at := center + Vector2.from_angle(shard_angle) * body * (0.3 + 2.4 * inward)
 			NeonCut.sparkle(canvas, glow, at, body * 0.14 * inward, Color(0.85, 0.9, 1.0))
 
-## 급속 돌진체, after the concept picture: a glossy dark violet arrowhead with a deep V cut in its
+## 절단자, after the concept picture: a glossy dark violet arrowhead with a deep V cut in its
 ## tail and a second, glowing chevron inlaid on top of it, every edge burning pink-white and red
 ## lightning forking across it, a magenta flame and speed streaks behind.
 static func _rush(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:

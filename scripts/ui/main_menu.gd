@@ -6,17 +6,19 @@ const State = preload("res://scripts/core/run_state.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
 const ShipSelect = preload("res://scripts/ui/ship_select.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
 var ship_select: Control
+var display_panel: Control
 var codex: PanelContainer
 var codex_column: VBoxContainer
 var panel := PanelView.new()
 
 func _ready() -> void:
 	var ui_theme := Theme.new()
-	ui_theme.default_font = load("res://assets/fonts/Pretendard-Medium.ttf")
+	ui_theme.default_font = Fonts.ui()
 	ui_theme.default_font_size = 24
 	theme = ui_theme
 	var background := ColorRect.new()
@@ -29,11 +31,11 @@ func _ready() -> void:
 	add_child(entries)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size = Vector2(900, 0)
-	column.add_theme_constant_override("separation", 14)
+	column.add_theme_constant_override("separation", 8)
 	entries.add_child(column)
 	var logo := TextureRect.new()
 	logo.texture = load("res://assets/ui/stellaria-menu-logo.png")
-	logo.custom_minimum_size = Vector2(900, 240)
+	logo.custom_minimum_size = Vector2(900, 190)
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	column.add_child(logo)
@@ -43,6 +45,7 @@ func _ready() -> void:
 	_button(column, "튜토리얼  /  T", start_tutorial)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "도감  /  H · ESC", open_codex)
+	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
 	_label(column, "1회차 최소 플레이 루프    ·    F11 전체 화면", 16, Color("8092aa"))
 	open_button.grab_focus()
@@ -61,7 +64,7 @@ func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 func _button(parent: Node, text: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(360, 52)
+	button.custom_minimum_size = Vector2(360, 46)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(callback)
 	parent.add_child(button)
@@ -78,6 +81,11 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if display_panel != null:
+		if event.is_action_pressed("pause_codex") and not event.is_echo():
+			close_display()
+			get_viewport().set_input_as_handled()
+		return
 	if ranking != null or ship_select != null or event.is_echo(): return
 	if codex != null:
 		# Source pause panel opened from the menu: ESC or ENTER returns.
@@ -139,6 +147,42 @@ func close_codex() -> void:
 	if codex == null: return
 	codex.queue_free()
 	codex = null
+	entries.show()
+	open_button.grab_focus()
+
+## The display settings: window size presets that fit this screen, and full screen.
+func open_display() -> void:
+	if display_panel != null or ranking != null or codex != null or ship_select != null: return
+	entries.hide()
+	display_panel = CenterContainer.new()
+	display_panel.name = "DisplaySettings"
+	display_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(display_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	display_panel.add_child(column)
+	_label(column, "화면 설정", 34, Color("40dfe8"))
+	_label(column, "창 크기를 고르면 바로 적용되고 저장됩니다 · 화면 비율(16:9)은 유지됩니다", 18, Color("95abc3"))
+	for index: int in App.available_resolutions():
+		var size: Vector2i = App.RESOLUTIONS[index]
+		var choice := _button(column, "%d × %d%s" % [size.x, size.y, "   ◀ 현재" if index == App.resolution_index and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN else ""], func() -> void:
+			App.set_resolution(index)
+			close_display()
+			open_display())
+		choice.name = "Resolution_%d" % index
+	var full := _button(column, "전체 화면 켜기/끄기  /  F11", func() -> void:
+		var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		if is_full: App.apply_display())
+	full.name = "FullScreen"
+	var back := _button(column, "돌아가기  /  ESC", close_display)
+	back.name = "Back"
+	back.grab_focus()
+
+func close_display() -> void:
+	if display_panel == null: return
+	display_panel.queue_free()
+	display_panel = null
 	entries.show()
 	open_button.grab_focus()
 

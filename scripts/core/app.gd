@@ -21,6 +21,9 @@ var selected_ship := "orion"
 var ship_scale := 1.0
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
+# Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
+const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+var resolution_index := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -31,6 +34,7 @@ func _ready() -> void:
 	else:
 		push_error("Source catalog failed to load")
 	load_settings()
+	apply_display.call_deferred()
 
 func _read_settings() -> Dictionary:
 	if settings_path == "" or not FileAccess.file_exists(settings_path): return {}
@@ -42,6 +46,7 @@ func _read_settings() -> Dictionary:
 func load_settings() -> void:
 	ship_scale = clampf(float(_read_settings().get("ship_scale", 1.0)), 0.5, 2.0)
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
+	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	discovered.clear()
 	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
@@ -50,6 +55,46 @@ func load_settings() -> void:
 		# Source panels.load: whole numbers inside the meteor table only.
 		if (value is int or value is float) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < source_catalog.get("meteors", []).size():
 			discovered[int(value)] = true
+
+## The sizes that fit on this screen (the first is always offered).
+func available_resolutions() -> Array[int]:
+	var result: Array[int] = []
+	var screen := DisplayServer.screen_get_size() if DisplayServer.get_name() != "headless" else Vector2i(99999, 99999)
+	for i in RESOLUTIONS.size():
+		if i == 0 or (RESOLUTIONS[i].x <= screen.x and RESOLUTIONS[i].y <= screen.y): result.append(i)
+	return result
+
+## Puts the window at the chosen size, centred on its screen (a full-screen window keeps its mode).
+func apply_display() -> void:
+	if DisplayServer.get_name() == "headless": return
+	if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN: return
+	var size: Vector2i = RESOLUTIONS[resolution_index]
+	DisplayServer.window_set_size(size)
+	var screen := DisplayServer.screen_get_size()
+	DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - size) / 2)
+
+func set_resolution(index: int) -> void:
+	resolution_index = clampi(index, 0, RESOLUTIONS.size() - 1)
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	apply_display()
+	remember_setting("resolution", resolution_index)
+
+## Stores one key of settings.json (the rest of the file is kept).
+func remember_setting(key: String, value: Variant) -> bool:
+	if settings_path == "": return true
+	var data := _read_settings()
+	data[key] = value
+	var temp := settings_path.get_basename() + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	var folder := DirAccess.open(settings_path.get_base_dir())
+	if folder == null or folder.rename(temp, settings_path) != OK:
+		DirAccess.remove_absolute(temp)
+		return false
+	return true
 
 ## Remembers the chosen ship in memory and in settings.json (other keys of the file are kept).
 func remember_ship(id: String) -> bool:

@@ -48,7 +48,7 @@ static func _flare(s: RefCounted) -> void:
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp <= 0: continue
 		var boss: bool = int(enemy.kind) in [13, 14]
-		s.Effects.damage(s, enemy, s.attack_damage() * (6.0 if boss else 20.0))
+		s.Effects.damage(s, enemy, s.attack_damage() * (6.0 if boss else 20.0), true, true, "burn")
 		enemy.burn = maxf(float(enemy.get("burn", 0.0)), float(enemy.max_hp) * (0.01 if boss else 0.03))
 		enemy.burn_time = FIRE_TIME
 

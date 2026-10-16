@@ -433,7 +433,7 @@
     },
     {
       "id": 26,
-      "name": "급속 돌진체",
+      "name": "절단자",
       "hp": 100000,
       "speed": 150,
       "radius": 100,
@@ -1080,11 +1080,11 @@
     {
       "id": "double",
       "name": "쌍열 포신",
-      "tier": 3,
+      "tier": 4,
       "effect": "shots",
       "value": 1,
-      "description": "발사 탄환 +1 (기본 강화 최대 3발)",
-      "cap": 2
+      "description": "발사 탄환 +1 (1단계)",
+      "cap": 1
     },
     {
       "id": "pierce",
@@ -1376,12 +1376,23 @@
     },
     {
       "id": "scatter",
-      "name": "산개 포신",
-      "tier": 2,
+      "name": "삼열 포신",
+      "tier": 5,
       "effect": "shots",
       "value": 1,
-      "description": "발사 탄환 +1",
-      "cap": 2
+      "description": "발사 탄환 +1 (2단계 · 쌍열 포신 필요)",
+      "cap": 1,
+      "requires": "double"
+    },
+    {
+      "id": "volley",
+      "name": "사열 포신",
+      "tier": 6,
+      "effect": "shots",
+      "value": 1,
+      "description": "발사 탄환 +1 (3단계 · 삼열 포신 필요)",
+      "cap": 1,
+      "requires": "scatter"
     },
     {
       "id": "thermal",
@@ -1953,7 +1964,7 @@
     },
     {
       "id": "rush",
-      "name": "급속 돌진체",
+      "name": "절단자",
       "metric": "rush_kills",
       "thresholds": [
         1,

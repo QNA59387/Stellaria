@@ -93,7 +93,7 @@ func verify() -> void:
 	check(s.enemies.is_empty(),"rush does not start early and treasure stops after final entrance")
 	s.elapsed = 430; tick(s)
 	check(s.enemies.size() == 1 and s.enemies[0].kind == 26,"first post-final rush naturally spawns")
-	check(is_equal_approx(s.rush_next,430+30.0),"after the first 급속 돌진체 the next comes 30 s later (then 25, 20, 15, 10, 5 s)")
+	check(is_equal_approx(s.rush_next,430+30.0),"after the first 절단자 the next comes 30 s later (then 25, 20, 15, 10, 5 s)")
 	var deadline: float = s.rush_next
 	tick(s)
 	check(s.enemies.size() == 1 and s.rush_next == deadline,"rush schedule cannot duplicate per tick")

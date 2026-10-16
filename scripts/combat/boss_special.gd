@@ -31,7 +31,7 @@ static func core(s: RefCounted, e: Dictionary) -> Dictionary:
 	var result := {"id":-s.uid,"owner":int(e.id),"kind":int(e.kind),"pos":at,
 		"hp":hp,"max_hp":hp,"life":8.0,"radius":36.0}
 	s.boss_cores.append(result); e.special_lock = 8.0
-	s.event.emit("boss")
+	s.event.emit("boss_skill")
 	return result
 
 static func hit_core(s: RefCounted, target: Dictionary, amount: float) -> void:
@@ -66,7 +66,7 @@ static func summon(s: RefCounted, e: Dictionary) -> void:
 	for index in (3 if int(e.phase) >= 2 else 1):
 		s.boss_summons.append({"owner":int(e.id),"pos":s.player.clamp(Vector2(65,100),Vector2(1215,620)),
 			"delay":0.7+index*3.0,"initial":0.7})
-	s.event.emit("boss")
+	s.event.emit("boss_skill")
 
 static func special(s: RefCounted, e: Dictionary, dt: float, ready: bool) -> void:
 	e.special_timer = float(e.special_timer)-dt
@@ -107,7 +107,7 @@ static func special(s: RefCounted, e: Dictionary, dt: float, ready: bool) -> voi
 			2:
 				for x: float in [120,320,520,760,960,1160]: beam(s,e,Vector2(x,720),Vector2(x,78),1.15+absf(640-x)/900,damage)
 				for y: int in [110,260,410,560]: beam(s,e,Vector2(0,720-y),Vector2(1280,720-y),2.15+(y%3)*0.12,damage)
-	s.event.emit("boss")
+	s.event.emit("boss_skill")
 
 static func advance(s: RefCounted, dt: float) -> void:
 	for target: Dictionary in s.boss_cores.duplicate():
@@ -117,7 +117,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		if target.life <= 0:
 			s.boss_cores.erase(target); e.overdrive_timer = 10.0
 			e.special_timer = minf(e.special_timer,0.55); e.attack = minf(e.attack,0.45)
-			e.special_lock = 0.0; s.event.emit("boss")
+			e.special_lock = 0.0; s.event.emit("boss_skill")
 	for marker: Dictionary in s.boss_summons.duplicate():
 		var e := owner(s,int(marker.owner))
 		if e.is_empty(): s.boss_summons.erase(marker); continue
@@ -144,7 +144,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 			e.pos = warp.pos; e.velocity = Vector2.ZERO
 			if s.player.distance_to(e.pos) < e.radius+8.5+24: s.hurt(ranged(s,e))
 			s.effect.emit("boss_phase",e.pos,Vector2.ZERO,e.radius+55)
-			s.boss_teleports.erase(warp); s.event.emit("boss")
+			s.boss_teleports.erase(warp); s.event.emit("boss_skill")
 
 static func advance_marks(s: RefCounted, dt: float) -> void:
 	for mark: Dictionary in s.boss_marks.duplicate():

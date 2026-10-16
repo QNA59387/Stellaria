@@ -20,6 +20,7 @@ var marks: Array = [] # health fractions of the phase thresholds (descending)
 var _last_value := -1.0
 var _flash := 0.0
 var _intro := 0.0
+const NAME_FONT = preload("res://assets/fonts/VITRO-Core.otf")
 var _font: Font
 
 func _init() -> void:
@@ -69,7 +70,7 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 			if not front:
 				# Bat-like wings at both ends (a fan of ribs with a membrane between them) and two horns curving up from the middle.
 				for side: float in [-1.0, 1.0]:
-					var root := Vector2(cx + side * (half - 6.0), cy)
+					var root := Vector2(cx + side * (half - 44.0), cy)
 					var tips: Array[Vector2] = []
 					for k in 6:
 						var ang := (-62.0 + float(k) * 24.0) * PI / 180.0
@@ -121,7 +122,7 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 		"rush":
 			if not front:
 				for side: float in [-1.0, 1.0]:
-					var root := Vector2(cx + side * (half - 4.0), cy)
+					var root := Vector2(cx + side * (half - 44.0), cy)
 					for k in 3:
 						_blade(root, Vector2(side, (float(k) - 1.0) * 0.32).normalized(), 46.0 - 8.0 * absf(float(k) - 1.0), 12.0, 0.0, Color(mid, 0.95), Color(bright, 0.95))
 			else:
@@ -138,7 +139,7 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 						var lean := side * (3.0 + float(k) * 0.4)
 						_blade(Vector2(x, cy - 6.0), Vector2(lean * 0.12, -1.0).normalized(), h, 11.0, lean, Color(mid, 0.96), Color(bright, 0.95))
 						_blade(Vector2(x, cy + 6.0), Vector2(lean * 0.10, 1.0).normalized(), h * 0.55, 8.0, lean * 0.5, Color(dark, 0.96), Color(accent, 0.7))
-					var root := Vector2(cx + side * (half - 2.0), cy)
+					var root := Vector2(cx + side * (half - 44.0), cy)
 					for k in 3:
 						_blade(root, Vector2(side * cos(float(k - 1) * 0.55), sin(float(k - 1) * 0.55)).normalized(), 44.0 - 10.0 * absf(float(k - 1)), 15.0, 0.0, Color(mid, 0.98), Color(bright, 0.95))
 			else:
@@ -202,8 +203,8 @@ func _draw() -> void:
 	# Name, phase and numbers.
 	var name_y := groove.position.y - 14.0
 	if boss_name != "":
-		draw_string_outline(_font, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(0, 0, 0, 0.9))
-		draw_string(_font, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 0.96, 0.9))
+		draw_string_outline(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.9))
+		draw_string(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.96, 0.9))
 	if phases > 1:
 		var phase_text := "PHASE %s" % ["I", "II", "III", "IV"][clampi(phase - 1, 0, 3)]
 		draw_string(_font, Vector2(groove.end.x - 40.0 - 130.0, name_y), phase_text, HORIZONTAL_ALIGNMENT_RIGHT, 130, 14, Color(accent.lightened(0.5), 0.95))

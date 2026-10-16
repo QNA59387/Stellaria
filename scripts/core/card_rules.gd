@@ -23,6 +23,8 @@ static func available(pool: Array[Dictionary], owned: Dictionary, level: int, mi
 	var result: Array[Dictionary] = []
 	for card: Dictionary in pool:
 		var tier := int(card.tier)
+		# A card with `requires` (the bullet-count cards 쌍열 -> 삼열 -> 사열, user request 2026-10-16) only appears once the card before it is owned.
+		if card.has("requires") and int(owned.get(card.requires, 0)) <= 0: continue
 		if tier >= min_tier and tier < 7 and (tier != 6 or level >= DIVINE_LEVEL) and int(owned.get(card.id, 0)) < int(card.cap):
 			result.append(card)
 	return result

@@ -181,16 +181,16 @@ static func meteor(s: RefCounted, count: int) -> void:
 		var index: int = s.rng.randi_range(0,targets.size()-1)
 		var enemy: Dictionary = targets[index]
 		targets.remove_at(index)
-		damage(s,enemy,s.attack_damage()*15)
+		damage(s,enemy,s.attack_damage()*15,true,true,"blast")
 		visual(s,"meteor",enemy.pos,52)
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
-		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.6*s.stat("storm")*dt)
+		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.6*s.stat("storm")*dt,true,true,"shock")
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s))
+			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s),true,true,"summon")
 	s.drone_timer -= dt
 	if s.stat("drone") > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)
@@ -233,7 +233,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			if effect == "judgment": amount = 400.0 if int(enemy.kind) in [13,14] else 1000.0
 			elif effect == "singularity": amount = s.attack_damage()*28
 			elif effect == "nova": amount = s.attack_damage()*2
-			damage(s,enemy,amount)
+			damage(s,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
 
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():
@@ -287,7 +287,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool 
 			s.buff_pickups.append({"pos":enemy.pos,"kind":keys[s.rng.randi_range(0,keys.size()-1)],"age":0.0})
 	var creation: bool = s.stat("creation") > 0
 	if int(enemy.kind) == 12 or creation:
-		for other: Dictionary in nearby(s,enemy.pos,100,enemy.id): damage(s,other,s.attack_damage()*1.5)
+		for other: Dictionary in nearby(s,enemy.pos,100,enemy.id): damage(s,other,s.attack_damage()*1.5,true,true,"blast")
 	if creation:
 		visual(s,"blast",enemy.pos,100)
 		if not defer_creation_heal: finish_kill(s,enemy)
@@ -301,7 +301,7 @@ static func collect(s: RefCounted, kind: String) -> void:
 	s.powers_collected += 1
 	match kind:
 		"explosion":
-			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5))
+			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5),true,true,"blast")
 		"repair": s.heal(maxf(20,s.max_hp*0.5))
 		"phase": s.phase_charges = mini(3,s.phase_charges+1)
 		"absorb":

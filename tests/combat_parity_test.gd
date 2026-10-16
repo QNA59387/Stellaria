@@ -21,7 +21,7 @@ func advance(s: RefCounted, dt: float = 0) -> void:
 	s.tick(dt,Vector2.ZERO,s.player,false)
 func verify() -> void:
 	for kind: int in State.IMPLEMENTED_KINDS:
-		# User request 2026-10-15: the 급속 돌진체 (26) has a fixed 100,000 hp, so the source health scaling
+		# User request 2026-10-15: the 절단자 (26) has a fixed 100,000 hp, so the source health scaling
 		# does not apply to it.
 		if kind == 26: continue
 		var s = fresh()

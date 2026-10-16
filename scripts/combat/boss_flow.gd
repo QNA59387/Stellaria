@@ -271,7 +271,7 @@ static func step_corner_sweeps(s: RefCounted, dt: float) -> void:
 			sweep.t = minf(1.0, float(sweep.t) + SWEEP_SPEED * dt / length)
 			var head: Vector2 = Vector2(sweep.from).lerp(sweep.to, float(sweep.t))
 			s.shake.emit(8.0, 0.1)
-			# The rush body kills on touch, like every 급속 돌진체: only invincibility saves you.
+			# The rush body kills on touch, like every 절단자: only invincibility saves you.
 			if Geometry2D.get_closest_point_to_segment(s.player, previous, head).distance_to(s.player) < 34.0: s.hurt(9999.0, true)
 			if sweep.t >= 1.0:
 				sweep.stage = "void"; sweep.void = SWEEP_VOID
@@ -358,7 +358,7 @@ static func codex_text(kind: int, boss_name: String) -> String:
 	# Same string as source panels.py ENEMIES[kind].
 	return boss_name+"\n"+"\n".join(codex_lines(kind))
 
-## The alive 급속 돌진체 with the least health left (the one shown on the boss bar), or {}.
+## The alive 절단자 with the least health left (the one shown on the boss bar), or {}.
 static func current_rusher(s: RefCounted) -> Dictionary:
 	var best: Dictionary = {}
 	for enemy: Dictionary in s.enemies:
@@ -380,8 +380,8 @@ static func status_text(s: RefCounted) -> String:
 		return text
 	var rusher := current_rusher(s)
 	if not rusher.is_empty():
-		return "급속 돌진체 ×%d · %d / %d · 다음까지 %d초" % [rusher_count(s), ceili(maxf(0,rusher.hp)), ceili(rusher.max_hp), ceili(maxf(0,s.rush_next-s.elapsed))]
+		return "절단자 ×%d · %d / %d · 다음까지 %d초" % [rusher_count(s), ceili(maxf(0,rusher.hp)), ceili(rusher.max_hp), ceili(maxf(0,s.rush_next-s.elapsed))]
 	if s.final_boss_defeated_at >= 0:
-		return "최종 보스 격파 · 급속 돌진체까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+		return "최종 보스 격파 · 절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))
 	return "중간 보스까지 %d초" % ceili(maxf(0,MID_BOSS_TIME-s.elapsed))

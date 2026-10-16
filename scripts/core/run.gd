@@ -22,7 +22,7 @@ const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
-const HUD_KOREAN := preload("res://assets/fonts/Pretendard-Bold.ttf")
+const Fonts = preload("res://scripts/ui/fonts.gd")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -300,8 +300,8 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ui_theme := Theme.new()
-	ui_theme.default_font = load("res://assets/fonts/Pretendard-Medium.ttf")
-	ui_theme.default_font_size = 20
+	ui_theme.default_font = Fonts.ui()
+	ui_theme.default_font_size = 19
 	root.theme = ui_theme
 	layer.add_child(root)
 	edge_alert = EdgeAlert.new()
@@ -715,7 +715,7 @@ func _update_hud() -> void:
 	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
 	# The recharge notice is Korean, which the number font lacks: it gets the display font and sits on the middle of the bar.
-	shield_text.add_theme_font_override("font", HUD_KOREAN if state.shield_lock > 0 else number_font)
+	shield_text.add_theme_font_override("font", Fonts.ui_bold() if state.shield_lock > 0 else number_font)
 	shield_text.offset_top = -1.0 if state.shield_lock > 0 else 2.0
 	shield_text.offset_bottom = -1.0 if state.shield_lock > 0 else 2.0
 	experience_text.text = "Lv %d    %d / %d" % [state.level, int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else "Lv %d" % state.level
@@ -752,12 +752,12 @@ func _update_hud() -> void:
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
 	if boss.is_empty() and not rusher.is_empty():
-		# The 급속 돌진체 shares the boss bar (no phase markers).
+		# The 절단자 shares the boss bar (no phase markers).
 		boss_health.max_value = rusher.max_hp
 		boss_health.value = maxf(0, rusher.hp)
 		boss_health.self_modulate = Color(1.0, 0.30, 0.78)
 		var rush_bar: BossBar = boss_health
-		rush_bar.boss_name = "급속 돌진체"
+		rush_bar.boss_name = "절단자"
 		rush_bar.epithet = ""
 		rush_bar.style = "rush"
 		rush_bar.phase = 1
@@ -881,6 +881,7 @@ func _show_cards() -> void:
 			card_row.add_child(view)
 			button = _button(view, face, _select_card.bind(i))
 			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			button.clip_text = true # the long accessible text must not stretch the click area past the card (it overlapped its neighbours)
 			button.modulate.a = 0.0
 		else:
 			button = _button(modal_column, face, _select_card.bind(i))

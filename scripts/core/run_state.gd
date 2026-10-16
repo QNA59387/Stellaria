@@ -437,6 +437,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if combat_ready: EnemyCombat.fire(self, enemy)
 	if over: return
 	_bump_enemies()
+	_contain_enemies()
 	_resolve_enemy_contacts()
 	if over: return
 	Effects.skills(self, dt, target, mouse)
@@ -612,6 +613,22 @@ func _bump_enemies() -> void:
 				a.velocity = Vector2(a.get("velocity", Vector2.ZERO)) - normal * impulse / mass_a
 				b.velocity = Vector2(b.get("velocity", Vector2.ZERO)) + normal * impulse / mass_b
 
+## Once a meteor or a boss has come in through the edge it cannot leave again (user request 2026-10-16): it is held inside the playfield and
+## bounces off the edge. The treasure meteor and the 절단자 (rush body) are exempt: crossing and leaving the screen is what they do.
+func _contain_enemies() -> void:
+	for e: Dictionary in enemies:
+		if e.hp <= 0 or int(e.kind) in [24, 26]: continue
+		var reach: float = float(e.radius) * 0.6
+		var inside: bool = e.pos.x > reach and e.pos.x < 1280.0 - reach and e.pos.y > 78.0 + reach and e.pos.y < 720.0 - reach
+		if not bool(e.get("entered", false)):
+			if inside: e.entered = true
+			continue
+		if inside: continue
+		var held := Vector2(clampf(e.pos.x, reach, 1280.0 - reach), clampf(e.pos.y, 78.0 + reach, 720.0 - reach))
+		if held.x != e.pos.x: e.velocity.x = absf(e.velocity.x) * signf(held.x - e.pos.x) * 0.8
+		if held.y != e.pos.y: e.velocity.y = absf(e.velocity.y) * signf(held.y - e.pos.y) * 0.8
+		e.pos = held
+
 func _keeps_path(e: Dictionary) -> bool:
 	return int(e.kind) in BossFlow.KINDS or int(e.kind) == 24 or float(e.get("dash", 0.0)) > 0.0 or e.has("rush_entry") or e.hp <= 0
 
@@ -719,7 +736,7 @@ func queue_temporal_summon(at: Vector2) -> void:
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
-## `lethal` (the 급속 돌진체): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
+## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
 	if ult_fortress > 0.0:
@@ -770,7 +787,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			invincible = 3.0
 			hostile.clear()
 			for enemy: Dictionary in enemies:
-				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.damage(self, enemy, attack_damage() * 20.0)
+				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.damage(self, enemy, attack_damage() * 20.0, true, true, "blast")
 			Effects.visual(self, "judgment", player, 500)
 			feedback.emit("revive", player)
 			return
@@ -949,7 +966,7 @@ func _apply_card_effects(card: Dictionary) -> void:
 			hp = minf(max_hp, hp + 120)
 			Effects.meteor(self, 10)
 		"judgment":
-			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 800 if int(enemy.kind) in [13, 14] else 3000)
+			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 800 if int(enemy.kind) in [13, 14] else 3000, true, true, "execute")
 			Effects.visual(self, "judgment", player, 500)
 
 ## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.

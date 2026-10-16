@@ -293,7 +293,7 @@ func verify() -> void:
 	# ---------------------------------------------------------------- Level-up cards
 	run = new_run(); await frames()
 	hud_pause = (run.get_node("HUD").find_child("PauseButton",true,false) as Button)
-	run.state.xp = run.state.next_xp; run.state._check_level(); await frames()
+	run.state.xp = run.state.next_xp; run.state._check_level(); await frames(8) # the cards slide in; give the animation time to settle
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and fits(run.modal_column),"fixture: three level-up cards, on screen")
 	# ESC, P and H open the pause panel over the cards (user decision 2026-10-13, as in the source);
 	# that path is covered in operational_ui_test.gd.

@@ -1065,3 +1065,22 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Fonts the user listed in Downloads (RiaSans, DungGeunMo, VITRO, bithumb gothic, The Jamsil, KkakdugiDrafting, 에이투지체) are reference only for now; nothing installed or used.
 - Known open: tests/ui_input_gate_test.gd fails 2 checks with the Pretendard UI font (see earlier entry).
 - Evidence: captures validation/20261016j/k (bars), 20261016m (sweeps). Human feel check pending.
+
+## 2026-10-16 Claude — big batch after the boss-bar round
+- Boss title replaying at every skill: `boss_special.gd` emitted "boss" (the arrival event) at each skill cast; now "boss_skill". The epithet-on-bar removal from the previous round was not the cause.
+- 급속 돌진체 renamed 절단자 everywhere (catalog, code, tests). It may leave the screen; its bar was already there (style "rush").
+- Containment: `run_state._contain_enemies` holds every enemy/boss inside the playfield once it has entered (flag `entered`); exempt: treasure (24) and 절단자 (26). Bounces off the edge.
+- Damage numbers: new tags frost/summon, tags added at storm/orbit/nova/freeze/shatter/explosion/barrier/judgment call sites; hit_numbers keeps a carry so per-frame DoT ticks (burn, storm, orbit) add up and show.
+- Sniper shot: long tapered streak with bright core, afterimages and glow.
+- 흡수 코어 (final boss pattern): modelled crystal (NeonGem) with turning arcs, inflowing streams, a beam with flowing beads to the boss and a hexagon shield on the boss (`_draw_absorb_core`).
+- Boss bar: wings/end blades now root at the steel frame end (were floating); name in VITRO Core.
+- Fonts: Pretendard dropped from use (files kept). New `scripts/ui/fonts.gd`: 에이투지체 Medium/Bold wrapped in FontVariation (-2/-2 spacing, the font is 24 px tall vs 20 for BM한나) for UI and field labels; VITRO Core for boss names/banner; card titles A2Z Bold; Orbitron numbers. Copied from Downloads into assets/fonts: A2Z-Medium/Bold, VITRO-Core/Pride (RiaSans, DungGeunMo, Jamsil etc. not installed). Default UI size 19.
+- 특성 cards: blue with violet (PERK_COLOR/PERK_SECOND), draw show stays in blue-violet hues; no longer the pink of 스페셜.
+- Amplifier (증폭): crimson recolour of buffed meteors earlier; now a field with dashed ring, motes and closing spokes, a wave + rays on cast, a beam from the amplifier to each empowered meteor with embers and rising chevrons (`enemy_buff` effect now carries the amplifier position in `to`).
+- Boss menace: `_draw_boss_menace` tints the background and presses coloured light in from the edges (grows per phase, breathes, faster while charging), hard flash + edge streaks at a phase change.
+- Bullet-count cards in stages: 쌍열 포신 (전설) -> 삼열 포신 (신화, requires the first) -> 사열 포신 (신성, requires the second); `requires` field in the catalog honoured by `CardRules.available`. Catalog now 157 upgrades; tests adapted.
+- 맥동 성핵 (kind 18) draws in a fixed pose (no 3D tumbling).
+- Display settings: main menu button "화면 설정": 1280x720 / 1600x900 / 1920x1080 / 2560x1440 (only those that fit the screen) + full screen; saved as settings.json "resolution"; applied at start. tests/display_settings_test.gd.
+- Found while testing: the transparent click button of a level-up card stretched to its text width and overlapped its neighbours (run.gd `clip_text = true` fixes it); this was the cause of the flaky "three level-up cards on screen" check.
+- Mid-boss difficulty: user says it feels like normal escalation (special enemies appear), so nothing changed.
+- Evidence: all headless tests exit 0 (new: user_batch_1016b 11, display_settings 10); captures validation/20261016n-*.png (rusher bar, absorbing core, menace). Human feel check pending.

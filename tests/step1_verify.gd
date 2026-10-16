@@ -41,7 +41,7 @@ func run_checks() -> void:
 	run.state.discovered[14] = true
 	run._show_codex()
 	var unlocked_text := all_text(run.modal_column)
-	for name: String in ["일반", "소형", "대형", "분열", "돌진", "연쇄 돌진", "단발", "연사", "산탄", "레이저", "증폭", "가속", "폭발", "중력 렌즈", "공허 지뢰", "프리즘", "맥동 성핵", "시공 도약", "혜성", "부화", "저격", "궤도", "보물", "충격파", "급속 돌진체"]:
+	for name: String in ["일반", "소형", "대형", "분열", "돌진", "연쇄 돌진", "단발", "연사", "산탄", "레이저", "증폭", "가속", "폭발", "중력 렌즈", "공허 지뢰", "프리즘", "맥동 성핵", "시공 도약", "혜성", "부화", "저격", "궤도", "보물", "충격파", "절단자"]:
 		check(unlocked_text.contains(name + "  HP"), "unlocked meteor details: " + name)
 	check(not unlocked_text.contains("???"), "fully discovered basic codex has no locked entry")
 

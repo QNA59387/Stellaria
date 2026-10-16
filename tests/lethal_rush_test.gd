@@ -1,5 +1,5 @@
 extends SceneTree
-## The 급속 돌진체 and the final boss's corner sweeps kill through a shield; only invincibility, an invincible dash or a 무적 charge stops them.
+## The 절단자 and the final boss's corner sweeps kill through a shield; only invincibility, an invincible dash or a 무적 charge stops them.
 const State = preload("res://scripts/core/run_state.gd")
 var checks := 0
 var failures := 0

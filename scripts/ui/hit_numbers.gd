@@ -7,6 +7,8 @@ extends RefCounted
 ##   shock    yellow, chain lightning
 ##   blast    red-orange, explosions
 ##   seeker   violet
+##   frost    ice blue (freeze, shatter)
+##   summon   mint (orbiting and drone hits)
 ##   execute  pink "처형!"
 ##   block    grey "막힘" (an ally shield or a boss shield took the shot)
 ## A killing blow adds a ring and flying shards. Pure model and drawing; the world owns one and feeds it from `state.damaged`.
@@ -23,12 +25,16 @@ const LOOK := {
 	"seeker": {"fill": Color(0.84, 0.66, 1.0), "edge": Color(0.20, 0.04, 0.38), "pop": 0.9, "life": 0.8, "scale": 0.92},
 	"execute": {"fill": Color(1.0, 0.45, 0.70), "edge": Color(0.36, 0.0, 0.16), "pop": 1.6, "life": 1.1, "scale": 1.3},
 	"drain": {"fill": Color(0.82, 0.5, 1.0), "edge": Color(0.2, 0.0, 0.35), "pop": 0.6, "life": 0.7, "scale": 0.85},
+	"frost": {"fill": Color(0.62, 0.92, 1.0), "edge": Color(0.02, 0.18, 0.40), "pop": 0.8, "life": 0.8, "scale": 0.9},
+	"summon": {"fill": Color(0.55, 1.0, 0.82), "edge": Color(0.0, 0.26, 0.20), "pop": 0.5, "life": 0.7, "scale": 0.78},
 	"block": {"fill": Color(0.72, 0.80, 0.90), "edge": Color(0.08, 0.12, 0.2), "pop": 0.5, "life": 0.55, "scale": 0.8},
 }
 
 var numbers: Array[Dictionary] = []
 var shards: Array[Dictionary] = []
 var _seed := 1
+## Tiny hits (damage over time arrives every frame) are collected per enemy and kind and shown once they add up to something readable.
+var _carry := {}
 
 func _noise() -> float:
 	_seed = (_seed * 1103515245 + 12345) & 0x7fffffff
@@ -43,7 +49,14 @@ static func format_amount(amount: float) -> String:
 ## Feeds one hit. `lethal` marks the killing blow. Returns the number's record (merged or new), or {} when nothing is shown.
 func add(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> Dictionary:
 	if not LOOK.has(tag): tag = ""
-	if amount < 0.5 and tag not in ["execute", "block"]: return {}
+	if tag not in ["execute", "block"]:
+		var key := "%d:%s" % [id, tag]
+		amount += float(_carry.get(key, 0.0))
+		if amount < 0.5 and not lethal:
+			_carry[key] = amount
+			return {}
+		_carry.erase(key)
+		if amount < 0.5: return {}
 	if tag not in ["crit", "execute"]:
 		for n: Dictionary in numbers:
 			if int(n.id) == id and n.tag == tag and float(n.age) < MERGE_WINDOW + (0.25 if tag == "burn" else 0.0):

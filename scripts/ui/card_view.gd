@@ -18,6 +18,9 @@ const CardLines = preload("res://scripts/core/card_lines.gd")
 ## second colour the card, its rim and the effects blend toward.
 const TIER_COLORS := [Color(0.62, 0.80, 1.0), Color(0.18, 1.0, 0.45), Color(0.15, 0.58, 1.0), Color(0.74, 0.28, 1.0), Color(1.0, 0.74, 0.08), Color(1.0, 0.16, 0.36), Color(0.20, 1.0, 0.94), Color(1.0, 0.30, 0.88)]
 const TIER_SECOND := [Color(0.80, 0.90, 1.0), Color(0.86, 1.0, 0.25), Color(0.20, 0.95, 1.0), Color(1.0, 0.38, 0.82), Color(1.0, 0.36, 0.12), Color(1.0, 0.72, 0.20), Color(0.70, 0.55, 1.0), Color(0.45, 0.85, 1.0)]
+## A 특성 (perk) card is its own thing: a glowing blue with violet in it, unlike the pink 스페셜 card.
+const PERK_COLOR := Color(0.24, 0.52, 1.0)
+const PERK_SECOND := Color(0.64, 0.38, 1.0)
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 ## Drum-roll before a high rarity turns over (seconds, by rarity 0..7): 전설 and above hold the card
 ## back, shaking faster and faster, before it snaps over.
@@ -35,7 +38,7 @@ const RADIUS := 14.0
 ## bottom right, the small ones at the other two.
 const CUT_BIG := 26.0
 const CUT_SMALL := 9.0
-const FONT_TITLE := preload("res://assets/fonts/Pretendard-Bold.ttf")
+const FONT_TITLE := preload("res://assets/fonts/A2Z-Bold.otf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 
 var run # the run scene (scripts/core/run.gd)
@@ -125,6 +128,9 @@ func _phase() -> Array:
 	var flip := -1.0 if revealed < 0.0 else clampf((t - revealed) / FLIP_TIME, 0.0, 1.0)
 	return [dealt, flip, -1.0 if revealed < 0.0 else t - revealed]
 
+func _is_perk() -> bool:
+	return index >= 0 and index < run.state.cards.size() and bool(run.state.cards[index].get("perk", false))
+
 func _tier() -> int:
 	return clampi(int(run.state.cards[index].tier), 0, TIER_COLORS.size() - 1)
 
@@ -150,8 +156,8 @@ func _draw_glow() -> void:
 	var flip: float = phase[1]
 	var since: float = phase[2]
 	var tier := _tier()
-	var colour: Color = TIER_COLORS[tier]
-	var second: Color = TIER_SECOND[tier]
+	var colour: Color = PERK_COLOR if _is_perk() else TIER_COLORS[tier]
+	var second: Color = PERK_SECOND if _is_perk() else TIER_SECOND[tier]
 	var power := 0.55 + 0.45 * float(tier) / 6.0
 	var centre := _center(dealt) + _shake(since, tier)
 	var fancy: bool = run.state.special_draw or run.state.perk_draw
@@ -162,12 +168,13 @@ func _draw_glow() -> void:
 			var angle := float(k) * TAU / 7.0 + spin * 0.45
 			glow_layer.draw_polygon(PackedVector2Array([centre, centre + Vector2.from_angle(angle - 0.08) * 360.0, centre + Vector2.from_angle(angle + 0.08) * 360.0]), PackedColorArray([Color(second, 0.26 * dealt), Color(colour, 0.0), Color(colour, 0.0)]))
 		var hue := fposmod(spin * 0.25 + float(index) * 0.21, 1.0)
+		if run.state.perk_draw: hue = 0.60 + 0.15 * (0.5 + 0.5 * sin(spin * 0.9 + float(index))) # perks stay in blue and violet
 		glow_layer.draw_arc(centre, 150.0, 0.0, TAU, 80, Color.from_hsv(hue, 0.55, 1.0, 0.6 * dealt), 4.0, true)
-		glow_layer.draw_arc(centre, 160.0 + 6.0 * sin(spin * 2.0), 0.0, TAU, 80, Color.from_hsv(fposmod(hue + 0.5, 1.0), 0.45, 1.0, 0.35 * dealt), 2.0, true)
+		glow_layer.draw_arc(centre, 160.0 + 6.0 * sin(spin * 2.0), 0.0, TAU, 80, Color.from_hsv(fposmod(hue + (0.08 if run.state.perk_draw else 0.5), 1.0), 0.45, 1.0, 0.35 * dealt), 2.0, true)
 		for k in 12:
 			var cycle := fposmod(spin * 0.4 + _rand(k, 11), 1.0)
 			var mote := centre + Vector2((_rand(k, 12) - 0.5) * CARD.x * 1.4, CARD.y * 0.6 - cycle * CARD.y * 1.3)
-			Visuals.glow(glow_layer, mote, 7.0, Color(Color.from_hsv(fposmod(hue + float(k) * 0.08, 1.0), 0.4, 1.0), sin(cycle * PI) * 0.8 * dealt))
+			Visuals.glow(glow_layer, mote, 7.0, Color(Color.from_hsv(fposmod(hue + float(k) * (0.012 if run.state.perk_draw else 0.08), 1.0), 0.4, 1.0), sin(cycle * PI) * 0.8 * dealt))
 	# The halo: soft and steady (no pulsing, no growing), a little warmer once the card is turned.
 	var squeeze := 1.0 if flip < 0.0 or flip >= 1.0 else maxf(0.25, absf(cos(flip * PI)))
 	var punch := 0.0 if since < FLIP_TIME * 0.5 else clampf(1.0 - (since - FLIP_TIME * 0.5) / 0.30, 0.0, 1.0)
@@ -321,8 +328,8 @@ func _corner_marks(rect: Rect2, colour: Color, length: float = 16.0) -> void:
 	draw_multiline(marks, colour, 2.0, true)
 
 func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float, charge: float = 0.0, beat: float = 0.0) -> void:
-	var colour: Color = TIER_COLORS[tier]
-	var second: Color = TIER_SECOND[tier]
+	var colour: Color = PERK_COLOR if _is_perk() else TIER_COLORS[tier]
+	var second: Color = PERK_SECOND if _is_perk() else TIER_SECOND[tier]
 	# Each rarity has its own back colour, richer the higher the rarity.
 	var strength := 0.45 + 0.07 * float(tier)
 	var edge := Color(0.55, 0.70, 1.0).lerp(colour, 0.78 if tier > 0 else 0.35).lerp(Color.WHITE, (0.55 * charge * (0.5 + 0.5 * beat)) + (0.12 if hovered else 0.0))
@@ -366,8 +373,8 @@ func _draw_back(rect: Rect2, tier: int, hovered: bool, dealt: float, charge: flo
 	draw_string(FONT_TITLE if hovered else FONT_NUM, Vector2(rect.position.x, rect.end.y - 22.0), hint, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 20, Color(edge.lerp(Color.WHITE, 0.4), 0.9 * dealt))
 
 func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void:
-	var colour: Color = TIER_COLORS[tier]
-	var second: Color = TIER_SECOND[tier]
+	var colour: Color = PERK_COLOR if bool(card.get("perk", false)) else TIER_COLORS[tier]
+	var second: Color = PERK_SECOND if bool(card.get("perk", false)) else TIER_SECOND[tier]
 	var outline := _cut_points(rect)
 	# The face: near black, tinted from the top with the rarity colour into the second colour at the foot.
 	var face_colours := PackedColorArray()
