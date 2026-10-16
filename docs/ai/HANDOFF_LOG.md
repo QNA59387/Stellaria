@@ -1011,3 +1011,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Ultimate emblems redrawn (`Icons.draw_ult`): angular hex plate, bold white picture per ability (repair shield, sun burst, thunderhead + bolts, fortress shield, snowflake, rift), no round buff badge. Preview tool `tests/ult_icons_capture.gd`.
 - Statuses: burn = rock turns red with lava cracks, soft flames/embers (triangles removed); slow = thin ice sheet with frost cracks and glints; stun = yellow arcs round the rock; exposed = red ring arcs.
 - Evidence: headless suite exit 0 (card_logic_fixes is the known flaky start-card test, passes on rerun); captures validation/20261016ui.png, 20261016s3-all.png. Human feel check pending.
+
+## 2026-10-16 Claude — single-colour ult emblems, segmented gauge, dash label gone, ship numbers
+- Ult emblems are now single white pictures inside the hexagon plate (details cut out). Gauge: 20 segments (5% each), no % text; ready = all gold + a SPACE tag on a dark plate.
+- Removed the "대쉬 N칸" note on the stamina bar. Ship select shows a numbers table (`Ships.stat_lines`): max HP, shield, damage, rate, bullets, pierce, move speed, dash cells, regen, shield recharge.
+- Evidence: all headless tests exit 0; captures validation/20261016ui2.png, 20261016sh-select-*.png. Human check pending.

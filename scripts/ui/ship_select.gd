@@ -22,6 +22,8 @@ var chart: Control
 var name_label: Label
 var role_label: Label
 var desc_label: Label
+var stats_label: Label
+var stats_value_label: Label
 var info_label: Label
 var cards_label: Label
 
@@ -154,6 +156,10 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	chart.position = Vector2(700, 100)
 	chart.size = Vector2(300, 270)
 	add_child(chart)
+	# Far right: the numbers behind the chart.
+	stats_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color("d5e2f3"))
+	stats_value_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color.WHITE)
+	stats_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_label = _label(Vector2(700, 376), Vector2(520, 110), 18, Color("d5e2f3"))
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cards_label = _label(Vector2(700, 484), Vector2(520, 110), 17, Color("b6c8dc"))
@@ -201,6 +207,14 @@ func _choose(id: String) -> void:
 	chart.set_data(Ships.AXES, scores, tips, colour)
 	(preview_view as Preview).ship_style = Ships.style_of(selected)
 	name_label.text = String(ship.name)
+	var numbers := Ships.stat_lines(state)
+	var names: Array[String] = ["기체 수치"]
+	var values: Array[String] = [""]
+	for row: Array in numbers:
+		names.append(String(row[0]))
+		values.append(String(row[1]))
+	stats_label.text = "\n".join(names)
+	stats_value_label.text = "\n".join(values)
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]

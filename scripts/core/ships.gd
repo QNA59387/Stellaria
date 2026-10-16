@@ -76,6 +76,23 @@ static func preview(id: String, catalog: Dictionary) -> RefCounted:
 	state.apply_ship(id)
 	return state
 
+## The plain numbers of a ship at the start of a run, as [name, text] rows (shown on the selection screen).
+static func stat_lines(s: RefCounted) -> Array:
+	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
+	return [
+		["최대 체력", "%d" % int(s.max_hp)],
+		["보호막", "%d" % int(s.stat("shield"))],
+		["공격력", "%.1f" % damage],
+		["연사", "초당 %.1f회" % rate],
+		["발사 탄수", "%d발" % (1 + int(s.stat("shots")))],
+		["관통", "%d회" % (1 + int(s.stat("pierce")))],
+		["이동 속도", "%d" % int(210.0 * minf(2.2, 1.0 + s.stat("speed")))],
+		["대쉬", "%d칸" % int(s.max_stamina() / 20.0)],
+		["체력 재생", "초당 %.1f" % s.hp_regen_rate()],
+		["보호막 재충전", "초당 %.2f" % s.shield_regen_rate()],
+	]
+
 ## The six raw numbers behind the chart, their scores and the text shown in each tooltip, in AXES order.
 static func metrics(s: RefCounted) -> Array[Dictionary]:
 	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
