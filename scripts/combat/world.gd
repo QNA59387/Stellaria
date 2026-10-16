@@ -694,12 +694,12 @@ func _draw() -> void:
 	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
 	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
-		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id))
+		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 		draw_set_transform(Vector2.ZERO)
 		if state.stat("perk_mirror") > 0:
 			var ghost: Vector2 = state.mirror_position()
 			draw_set_transform(ghost, 0.0, Vector2.ONE * DRAW_SCALE * 0.9)
-			Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false, state.Ships.style_of(state.ship_id))
+			Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 			draw_set_transform(Vector2.ZERO)
 			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, true)
 		if state.shield > 0:

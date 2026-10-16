@@ -17,6 +17,8 @@ var settings_path := "" if DisplayServer.get_name() == "headless" else "user://s
 var discovered: Dictionary = {}
 # The ship picked last (settings.json "ship"); an unknown or missing value means the default ship.
 var selected_ship := "orion"
+# How big the ship is drawn (settings.json "ship_scale", 0.5 - 2.0). The ship pictures themselves can be any resolution.
+var ship_scale := 1.0
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 
@@ -38,6 +40,7 @@ func _read_settings() -> Dictionary:
 	return json.data if json.data is Dictionary else {}
 
 func load_settings() -> void:
+	ship_scale = clampf(float(_read_settings().get("ship_scale", 1.0)), 0.5, 2.0)
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	discovered.clear()
 	discovered_unsaved = false

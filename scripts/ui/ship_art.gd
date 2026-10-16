@@ -57,9 +57,12 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 	var picture := _texture(id)
 	if picture != null and FLAMES.has(id):
 		# The pictures already carry their flames; the engines only glow brighter when the ship moves.
-		for entry: Array in FLAMES[id]: _glow(canvas, at + f * (float(entry[0]) - 6.0) + s * float(entry[1]), 9.0 * flare, Color(flame, 0.22 if moving else 0.0))
-		var corner_s := 32.0
-		var quad := PackedVector2Array([at + f * 37.5 - s * corner_s, at + f * 37.5 + s * corner_s, at - f * 26.5 + s * corner_s, at - f * 26.5 - s * corner_s])
+		for entry: Array in FLAMES[id]: _glow(canvas, at + f * (float(entry[0]) - 6.0) + s * float(entry[1]), 9.0 * flare, Color(flame, 0.0))
+		# The sprite is a square picture (any resolution: assets/ships/ship_*.png, see tools/ships_from_masters.py); `scale` in the
+		# style resizes the ship on screen (App.ship_scale).
+		var k: float = float(style.get("scale", 1.0))
+		var corner_s := 32.0 * k
+		var quad := PackedVector2Array([at + f * 37.5 * k - s * corner_s, at + f * 37.5 * k + s * corner_s, at - f * 26.5 * k + s * corner_s, at - f * 26.5 * k - s * corner_s])
 		var tint := Color(2.6, 2.6, 2.6, 1.0) if white else Color.WHITE
 		canvas.draw_polygon(quad, PackedColorArray([tint, tint, tint, tint]), PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), picture)
 		return
