@@ -64,41 +64,43 @@ def shield_pts(cx, top, bottom, w, side_frac=0.45):
     pts.append((cx-w, side))
     return pts
 
+def arrow_on_ring(p, r, a, size=60, length=100):
+    """Arrowhead on a circle at angle a, pointing clockwise."""
+    tip = P(r, a)
+    d = (-math.sin(math.radians(a)), math.cos(math.radians(a)))
+    n = (math.cos(math.radians(a)), math.sin(math.radians(a)))
+    p.S([(tip[0]+n[0]*size, tip[1]+n[1]*size), (tip[0]-n[0]*size, tip[1]-n[1]*size), (tip[0]+d[0]*length, tip[1]+d[1]*length)])
+
 def orion():
-    """재정비: a winged shield with a cross, a halo and rising sparks."""
+    """재정비: a shield with a cross (guard and heal), two arrows circling it (repair, again and again) and sparks of healing."""
     p = Pen()
-    for s in (-1, 1):
-        for k in range(6):
-            ang = -62+k*14
-            if s == -1: ang = 180-ang
-            base = (CX+s*110, 500+k*16)
-            L = 420-k*22
-            d = (math.cos(math.radians(ang)), math.sin(math.radians(ang)))
-            n = (-d[1], d[0])
-            feather = [(base[0]+n[0]*38, base[1]+n[1]*38), (base[0]+d[0]*L*0.55+n[0]*50, base[1]+d[1]*L*0.55+n[1]*50),
-                       (base[0]+d[0]*L, base[1]+d[1]*L), (base[0]+d[0]*L*0.55-n[0]*34, base[1]+d[1]*L*0.55-n[1]*34), (base[0]-n[0]*38, base[1]-n[1]*38)]
-            p.S(feather)
-            p.path([feather[0], feather[1], feather[2]], 10, 0)
-    p.S(shield_pts(CX, 330, 850, 190))
-    p.C(shield_pts(CX, 372, 800, 148))
-    p.S(shield_pts(CX, 392, 770, 128))
-    p.C([(CX-40, 470), (CX+40, 470), (CX+40, 560), (CX+130, 560), (CX+130, 640), (CX+40, 640), (CX+40, 730), (CX-40, 730), (CX-40, 640), (CX-130, 640), (CX-130, 560), (CX-40, 560)])
-    p.sc((CX, 210), 82); p.cc((CX, 210), 50)
-    for c, r in (((215, 690), 26), ((810, 690), 26), ((215, 280), 20), ((810, 280), 20)): spark(p, c, r)
+    for a0 in (200, 20):
+        p.arc(400, a0, a0+95, 38)
+        arrow_on_ring(p, 400, a0+95, 56, 92)
+    p.S(shield_pts(CX, 250, 840, 235))
+    p.C(shield_pts(CX, 295, 790, 190))
+    p.S(shield_pts(CX, 318, 760, 168))
+    p.C([(CX-48, 400), (CX+48, 400), (CX+48, 520), (CX+158, 520), (CX+158, 616), (CX+48, 616), (CX+48, 736), (CX-48, 736), (CX-48, 616), (CX-158, 616), (CX-158, 520), (CX-48, 520)])
+    for c, r in (((190, 300), 22), ((835, 740), 22), ((860, 250), 16), ((170, 770), 16)): spark(p, c, r)
     p.save("ult_orion")
 
 def flare():
-    """태양 폭발: a disc ringed by curling flame tongues."""
+    """태양 폭발: a sun whose long pointed rays and short flames burst outward, with a flame in its heart."""
     p = Pen()
-    for i in range(14):
-        p.S(tongue(i*360/14, 32, 215, 462, 52))
-    for i in range(14):
-        p.S(tongue(i*360/14+360/28, 22, 215, 360, 30))
-    p.sc((CX, CY), 250)
-    p.cc((CX, CY), 215)
-    p.sc((CX, CY), 205)
-    p.cc((CX, CY), 160)
-    p.sc((CX, CY), 150)
+    for i in range(16):
+        a = i*22.5-90
+        L = 465 if i % 2 == 0 else 375
+        p.S([P(235, a-9), P(L, a), P(235, a+9)])
+        if i % 2 == 0:
+            p.S([P(255, a-11), P(L, a), P(255, a+11)])
+    for i in range(16):
+        a = i*22.5-90+11.25
+        p.S([P(235, a-7), P(330, a), P(235, a+7)])
+    p.sc((CX, CY), 260)
+    p.cc((CX, CY), 222)
+    p.sc((CX, CY), 210)
+    p.cc((CX, CY), 165)
+    p.sc((CX, CY), 153)
     p.C([(CX, CY-135), (CX+60, CY-45), (CX+95, CY+35), (CX+55, CY+115), (CX, CY+135), (CX-55, CY+115), (CX-95, CY+35), (CX-60, CY-45)])
     p.S([(CX, CY-55), (CX+34, CY+20), (CX+20, CY+85), (CX, CY+95), (CX-20, CY+85), (CX-34, CY+20)])
     p.save("ult_flare")
@@ -129,25 +131,21 @@ def splitter():
     p.save("ult_splitter")
 
 def titan():
-    """철벽 요새: a riveted tower shield with a castle top and a gate, in front of a barrier arc."""
+    """철벽 요새: a huge shield with a honeycomb of barrier cells; three shots break against it and a shockwave ring spreads from it."""
     p = Pen()
-    for a0, a1 in ((140, 220), (-40, 40)):
-        p.arc(435, a0, a1, 44)
-    top, bottom, w = 300, 880, 215
-    p.S(shield_pts(CX, top+70, bottom, w))
-    x = CX-w
-    while x < CX+w-1:
-        p.S([(x, top), (min(x+60, CX+w), top), (min(x+60, CX+w), top+80), (x, top+80)])
-        x += 100
-    p.path([(CX-w, 560), (CX+w, 560)], CUT, 0)
-    p.path([(CX-w+30, 700), (CX+w-30, 700)], CUT, 0)
-    p.path([(CX, 700), (CX, 830)], CUT, 0)
-    arch = lambda rr, cy: [(CX+rr*math.cos(math.radians(a)), cy-rr*math.sin(math.radians(a))) for a in range(180, -1, -12)]
-    p.C([(CX-95, 560), (CX-95, 450)]+arch(95, 450)+[(CX+95, 450), (CX+95, 560)])
-    p.S([(CX-60, 560), (CX-60, 460)]+arch(60, 460)+[(CX+60, 460), (CX+60, 560)])
-    p.path([(CX, 400), (CX, 560)], CUT-3, 0)
-    for rx, ry in ((CX-165, 500), (CX+165, 500), (CX-165, 640), (CX+165, 640)): p.cc((rx, ry), 14)
-    for c, r in (((110, 330), 20), ((914, 330), 20), ((105, 700), 18), ((920, 700), 18)): spark(p, c, r)
+    p.arc(430, 218, 322, 30)
+    top, bottom, w = 235, 845, 262
+    p.S(shield_pts(CX, top, bottom, w, 0.5))
+    p.C(shield_pts(CX, top+42, bottom-48, w-42, 0.5))
+    p.S(shield_pts(CX, top+60, bottom-66, w-60, 0.5))
+    c = (CX, 500)
+    hexr = 96
+    cells = [(0, 0)]+[(math.cos(math.radians(60*i+30))*hexr*1.78, math.sin(math.radians(60*i+30))*hexr*1.78) for i in range(6)]
+    for dx, dy in cells:
+        pts = [(c[0]+dx+hexr*math.cos(math.radians(60*i)), c[1]+dy+hexr*math.sin(math.radians(60*i))) for i in range(6)]
+        p.C(pts)
+        p.S([(c[0]+dx+(hexr-CUT*1.2)*math.cos(math.radians(60*i)), c[1]+dy+(hexr-CUT*1.2)*math.sin(math.radians(60*i))) for i in range(6)])
+    p.C([(c[0]+(hexr-CUT*1.2-22)*math.cos(math.radians(60*i)), c[1]+(hexr-CUT*1.2-22)*math.sin(math.radians(60*i))) for i in range(6)])
     p.save("ult_titan")
 
 def swift():
@@ -173,27 +171,31 @@ def swift():
     p.path([(CX, CY), (CX+50, CY)], 18, 0)
     p.save("ult_swift")
 
+def heart(p, c, k, fill=255):
+    pts = []
+    for i in range(121):
+        t = math.radians(i*3)
+        x = 16*math.sin(t)**3
+        y = 13*math.cos(t)-5*math.cos(2*t)-2*math.cos(3*t)-math.cos(4*t)
+        pts.append((c[0]+x*k, c[1]-y*k))
+    (p.S if fill else p.C)(pts)
+
 def piercer():
-    """절대 균열: a shattered disc, cracks running out of a dark core, matter spiralling in round it."""
+    """절대 균열: a dimensional rift torn open in a ground field; hearts rise out of it toward the ship (health drained and regained)."""
     p = Pen()
-    p.sc((CX, CY), 345)
-    rnd = random.Random(7)
-    for i in range(9):
-        a = i*40+8
-        pts = [(CX, CY)]
-        r = 0
-        while r < 360:
-            r += rnd.uniform(60, 95)
-            pts.append(P(r, a+rnd.uniform(-9, 9)))
-        p.path(pts, 22-i % 3*4, 0)
-    p.cc((CX, CY), 85); p.sc((CX, CY), 52)
-    for i in range(4):
-        a0 = i*90+20
-        p.arc(420, a0, a0+58, 40)
-        tip = P(420, a0+58)
-        d = (-math.sin(math.radians(a0+58)), math.cos(math.radians(a0+58)))
-        n = (math.cos(math.radians(a0+58)), math.sin(math.radians(a0+58)))
-        p.S([(tip[0]+n[0]*58, tip[1]+n[1]*58), (tip[0]-n[0]*58, tip[1]-n[1]*58), (tip[0]+d[0]*100, tip[1]+d[1]*100)])
+    for rx, ry, w in ((345, 100, 24), (235, 66, 18)):
+        pts = [(CX+rx*math.cos(math.radians(a)), 800+ry*math.sin(math.radians(a))) for a in range(0, 361, 6)]
+        p.path(pts, w)
+    lens_l = [(CX+10, 130), (CX-70, 250), (CX-10, 340), (CX-95, 470), (CX-25, 560), (CX-105, 690), (CX-30, 800), (CX, 880)]
+    lens_r = [(CX+10, 130), (CX+85, 250), (CX+25, 350), (CX+110, 480), (CX+35, 570), (CX+95, 700), (CX+30, 810), (CX, 880)]
+    p.S(lens_l+lens_r[::-1][1:])
+    inner_l = [(CX+8, 205), (CX-38, 280), (CX+2, 350), (CX-58, 470), (CX-12, 560), (CX-62, 690), (CX-10, 790)]
+    inner_r = [(CX+8, 205), (CX+52, 285), (CX+14, 355), (CX+68, 480), (CX+22, 570), (CX+56, 700), (CX+10, 790)]
+    p.C(inner_l+inner_r[::-1][1:])
+    heart(p, (255, 440), 8)
+    heart(p, (780, 360), 9)
+    heart(p, (300, 265), 5)
+    heart(p, (750, 560), 6)
     p.save("ult_piercer")
 
 if __name__ == "__main__":
