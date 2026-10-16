@@ -1,7 +1,8 @@
 extends ProgressBar
-## The boss's health bar (user request 2026-10-16): not a plain bar but a framed plate in the manner of the big Souls-like fights.
-##  - a chamfered dark plate with glowing end ornaments, the boss name and an epithet over it, the phase beside it;
-##  - the health runs inside a groove with a bright upper edge and a slow shimmer; the part just lost stays WHITE (`ghost_value`) and
+## The boss's health bar (user requests 2026-10-16): not a plain bar but an ornate, imposing frame in the manner of the big boss-bar packs:
+##  a long steel groove, a centrepiece (crystal gem / horned eye / blades) that overlaps it, spikes or wings running out to both ends,
+##  glow that breathes, the boss name over the groove and the phase beside it;
+##  - the health runs inside the groove with a bright upper edge and a slow shimmer; the part just lost stays WHITE (`ghost_value`) and
 ##    collapses when the hits stop; a hit also flashes the end of the fill;
 ##  - a diamond and a tick at every phase threshold (lit once passed);
 ##  - when the bar appears it opens from the middle.
@@ -12,6 +13,8 @@ var epithet := ""
 var phase := 1
 var phases := 1
 var accent := Color("ff8f5f")
+## "crusher" (crystal shards and a gem), "eye" (horns, wings and an eye in a socket) or "rush" (blades); chosen by the run from the boss kind.
+var style := "crusher"
 var ghost_value := 0.0
 var marks: Array = [] # health fractions of the phase thresholds (descending)
 var _last_value := -1.0
@@ -37,28 +40,136 @@ func _process(dt: float) -> void:
 	if ghost_value < value: ghost_value = value
 	queue_redraw()
 
-func _plate(rect: Rect2, cut: float) -> PackedVector2Array:
-	return PackedVector2Array([Vector2(rect.position.x + cut, rect.position.y), Vector2(rect.end.x - cut, rect.position.y), Vector2(rect.end.x, rect.position.y + cut), Vector2(rect.end.x, rect.end.y - cut), Vector2(rect.end.x - cut, rect.end.y), Vector2(rect.position.x + cut, rect.end.y), Vector2(rect.position.x, rect.end.y - cut), Vector2(rect.position.x, rect.position.y + cut)])
+func _poly(points: PackedVector2Array, fill: Color, edge: Color, edge_width: float = 1.5) -> void:
+	if Geometry2D.triangulate_polygon(points).is_empty(): return
+	draw_colored_polygon(points, fill)
+	var loop := PackedVector2Array(points)
+	loop.append(points[0])
+	draw_polyline(loop, edge, edge_width, true)
+
+## A tapering blade from `base` along `dir` (unit), `length` long and `width` wide at the base, bent sideways by `curl`.
+func _blade(base: Vector2, dir: Vector2, length: float, width: float, curl: float, fill: Color, edge: Color) -> void:
+	var side := dir.orthogonal()
+	var mid := base + dir * length * 0.55 + side * curl * 0.5
+	var tip := base + dir * length + side * curl
+	_poly(PackedVector2Array([base + side * width * 0.5, mid + side * width * 0.28, tip, mid - side * width * 0.28, base - side * width * 0.5]), fill, edge, 1.2)
+
+func _glow_disc(at: Vector2, radius: float, colour: Color) -> void:
+	for k in 6: draw_circle(at, radius * (1.0 - float(k) * 0.14), Color(colour, colour.a * 0.22))
+
+## The ornaments: behind the groove (wings, shards, horns) with `front` false, the centrepiece over it with `front` true.
+func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> void:
+	var pulse := 0.5 + 0.5 * sin(time * 2.2)
+	var dark := accent.darkened(0.72)
+	var mid := accent.darkened(0.35)
+	var bright := accent.lightened(0.35)
+	var centre := Vector2(cx, cy)
+	match style:
+		"eye":
+			if not front:
+				# Bat-like wings at both ends (a fan of ribs with a membrane between them) and two horns curving up from the middle.
+				for side: float in [-1.0, 1.0]:
+					var root := Vector2(cx + side * (half - 6.0), cy)
+					var tips: Array[Vector2] = []
+					for k in 6:
+						var ang := (-62.0 + float(k) * 24.0) * PI / 180.0
+						var dir := Vector2(side * cos(ang), sin(ang))
+						tips.append(root + dir * (54.0 + 18.0 * sin(float(k) * 1.3)) + Vector2(side * 22.0, 0.0))
+					var membrane := PackedVector2Array([root])
+					for tip in tips: membrane.append(tip)
+					_poly(membrane, Color(mid, 0.78), Color(bright, 0.9), 1.4)
+					for tip in tips:
+						draw_line(root, tip, Color(dark, 0.95), 3.0, true)
+						draw_line(root, tip, Color(bright, 0.8), 1.0, true)
+						_blade(tip, (tip - root).normalized(), 12.0, 7.0, 0.0, Color(0.94, 0.90, 0.96), Color(0.2, 0.1, 0.2))
+				for side: float in [-1.0, 1.0]:
+					var inner := PackedVector2Array()
+					var outer := PackedVector2Array()
+					for k in 15:
+						var t := float(k) / 14.0
+						var c0 := Vector2(cx + side * 30.0, cy - 8.0)
+						var c1 := Vector2(cx + side * 70.0, cy - 54.0)
+						var c2 := Vector2(cx + side * 104.0, cy - 40.0)
+						var pt := c0.lerp(c1, t).lerp(c1.lerp(c2, t), t)
+						var tangent := (c1.lerp(c2, t) - c0.lerp(c1, t)).normalized()
+						inner.append(pt + tangent.orthogonal() * 7.0 * (1.0 - t))
+						outer.append(pt - tangent.orthogonal() * 7.0 * (1.0 - t))
+					outer.reverse()
+					inner.append_array(outer)
+					_poly(inner, Color(0.10, 0.06, 0.12), Color(bright, 0.85), 1.5)
+			else:
+				# The socket and the eye.
+				_glow_disc(centre, 46.0 + 5.0 * pulse, Color(accent, 0.55))
+				draw_circle(centre, 27.0, Color(0.05, 0.02, 0.07))
+				draw_arc(centre, 27.0, 0.0, TAU, 40, Color(bright, 0.95), 3.0, true)
+				draw_arc(centre, 21.0, 0.0, TAU, 36, Color(accent, 0.6), 1.5, true)
+				for k in 8:
+					var a := float(k) * TAU / 8.0 + PI / 8.0
+					_blade(centre + Vector2.from_angle(a) * 27.0, Vector2.from_angle(a), 9.0, 6.0, 0.0, Color(0.92, 0.88, 0.94), Color(0.2, 0.1, 0.2))
+				var lens := PackedVector2Array()
+				for k in 21:
+					var t := -1.0 + 2.0 * float(k) / 20.0
+					lens.append(Vector2(cx + 19.0 * t, cy - 11.0 * (1.0 - t * t)))
+				for k in range(20, -1, -1):
+					var t := -1.0 + 2.0 * float(k) / 20.0
+					lens.append(Vector2(cx + 19.0 * t, cy + 11.0 * (1.0 - t * t)))
+				for tri in 41:
+					if tri == 20: continue
+					draw_polygon(PackedVector2Array([centre, lens[tri], lens[tri + 1]]), PackedColorArray([Color(1.0, 0.96, 0.9), Color(0.7, 0.0, 0.1), Color(0.7, 0.0, 0.1)]))
+				draw_rect(Rect2(cx - 1.6, cy - 9.0, 3.2, 18.0), Color(0.03, 0.0, 0.05))
+				draw_circle(Vector2(cx - 5.0, cy - 3.0), 1.8, Color(1, 1, 1, 0.9))
+		"rush":
+			if not front:
+				for side: float in [-1.0, 1.0]:
+					var root := Vector2(cx + side * (half - 4.0), cy)
+					for k in 3:
+						_blade(root, Vector2(side, (float(k) - 1.0) * 0.32).normalized(), 46.0 - 8.0 * absf(float(k) - 1.0), 12.0, 0.0, Color(mid, 0.95), Color(bright, 0.95))
+			else:
+				_glow_disc(centre, 30.0 + 4.0 * pulse, Color(accent, 0.45))
+				_poly(PackedVector2Array([Vector2(cx - 20, cy), Vector2(cx - 8, cy - 14), Vector2(cx + 22, cy), Vector2(cx - 8, cy + 14)]), Color(0.08, 0.02, 0.08), Color(bright, 0.95), 2.0)
+				_poly(PackedVector2Array([Vector2(cx - 8, cy), Vector2(cx, cy - 7), Vector2(cx + 12, cy), Vector2(cx, cy + 7)]), Color(accent, 0.9), Color(1, 1, 1, 0.8), 1.0)
+		_:
+			if not front:
+				# Crystal shards standing out of the groove, tall in the middle and shorter toward the ends, with a cluster at each end.
+				for side: float in [-1.0, 1.0]:
+					for k in 7:
+						var x := cx + side * (46.0 + float(k) * (half - 70.0) / 7.0)
+						var h := 30.0 - float(k) * 2.6 + 4.0 * sin(float(k) * 2.3)
+						var lean := side * (3.0 + float(k) * 0.4)
+						_blade(Vector2(x, cy - 6.0), Vector2(lean * 0.12, -1.0).normalized(), h, 11.0, lean, Color(mid, 0.96), Color(bright, 0.95))
+						_blade(Vector2(x, cy + 6.0), Vector2(lean * 0.10, 1.0).normalized(), h * 0.55, 8.0, lean * 0.5, Color(dark, 0.96), Color(accent, 0.7))
+					var root := Vector2(cx + side * (half - 2.0), cy)
+					for k in 3:
+						_blade(root, Vector2(side * cos(float(k - 1) * 0.55), sin(float(k - 1) * 0.55)).normalized(), 44.0 - 10.0 * absf(float(k - 1)), 15.0, 0.0, Color(mid, 0.98), Color(bright, 0.95))
+			else:
+				_glow_disc(centre, 44.0 + 5.0 * pulse, Color(accent, 0.55))
+				var gem := PackedVector2Array()
+				var facets := PackedVector2Array()
+				for k in 6:
+					gem.append(centre + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * 26.0)
+					facets.append(centre + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * 16.0)
+				_poly(gem, Color(dark, 0.98), Color(bright, 0.95), 2.4)
+				_poly(facets, Color(accent, 0.9), Color(1, 1, 1, 0.8), 1.2)
+				for k in 6: draw_line(gem[k], facets[k], Color(bright, 0.8), 1.2, true)
+				draw_circle(centre, 5.0 + 1.5 * pulse, Color(1.0, 0.97, 0.95))
 
 func _draw() -> void:
 	if _font == null: _font = get_theme_default_font()
 	var open := 1.0 - pow(1.0 - clampf(_intro / 0.9, 0.0, 1.0), 3.0)
-	var w := size.x * open
-	var x0 := (size.x - w) * 0.5
-	var h := size.y
+	var half := size.x * 0.5 * open
+	var cx := size.x * 0.5
+	var cy := 46.0
 	var time := Time.get_ticks_msec() * 0.001
-	var frame := Rect2(x0, 22.0, w, h - 22.0)
-	if w < 24.0: return
-	var back := _plate(frame, minf(9.0, w * 0.3))
-	draw_colored_polygon(back, Color(0.02, 0.02, 0.05, 0.86))
-	var line := PackedVector2Array(back)
-	line.append(back[0])
-	draw_polyline(line, Color(accent, 0.95), 2.2, true)
-	draw_polyline(line, Color(accent.lightened(0.5), 0.35), 5.0, true)
+	if half < 40.0: return
+	var groove := Rect2(cx - half + 56.0, cy - 8.0, (half - 56.0) * 2.0, 16.0)
+	_ornaments(cx, cy, half, time, false)
+	# The steel frame and the groove.
+	var steel := Rect2(groove.position.x - 7.0, groove.position.y - 6.0, groove.size.x + 14.0, groove.size.y + 12.0)
+	draw_rect(steel, Color(0.06, 0.05, 0.09, 0.96))
+	draw_rect(steel, Color(accent.lightened(0.25), 0.95), false, 2.0)
+	draw_line(steel.position + Vector2(0, 2.5), steel.position + Vector2(steel.size.x, 2.5), Color(1, 1, 1, 0.18), 1.0)
+	draw_rect(groove, Color(0.03, 0.0, 0.02, 0.97))
 	if open < 0.98: return
-	# The groove and the health.
-	var groove := Rect2(frame.position.x + 14.0, frame.position.y + 9.0, frame.size.x - 28.0, frame.size.y - 18.0)
-	draw_rect(groove, Color(0.05, 0.0, 0.03, 0.95))
 	var fraction := clampf(value / maxf(1.0, max_value), 0.0, 1.0)
 	var ghost := clampf(ghost_value / maxf(1.0, max_value), 0.0, 1.0)
 	if ghost > fraction:
@@ -66,39 +177,34 @@ func _draw() -> void:
 	var fill := Rect2(groove.position, Vector2(groove.size.x * fraction, groove.size.y))
 	if fill.size.x > 0.5:
 		var hot := accent.lerp(Color(1.0, 0.15, 0.15), clampf((0.35 - fraction) / 0.35, 0.0, 1.0))
-		draw_rect(fill, hot.darkened(0.30))
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.5)), hot)
+		draw_rect(fill, hot.darkened(0.35))
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.55)), hot)
 		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(1, 1, 1, 0.55))
 		var shimmer := fposmod(time * 0.35, 1.4) - 0.2
 		var shine_x := fill.position.x + fill.size.x * shimmer
 		if shine_x > fill.position.x and shine_x < fill.end.x:
-			draw_rect(Rect2(shine_x - 14.0, fill.position.y, 28.0, fill.size.y), Color(1, 1, 1, 0.16))
+			draw_rect(Rect2(shine_x - 16.0, fill.position.y, 32.0, fill.size.y), Color(1, 1, 1, 0.16))
 		if _flash > 0.0:
 			draw_rect(Rect2(fill.end.x - 6.0 - 26.0 * _flash, fill.position.y - 1.0, 6.0 + 26.0 * _flash, fill.size.y + 2.0), Color(1, 1, 1, 0.75 * _flash))
+	# Segment ticks every tenth.
+	for k in range(1, 10):
+		var tick_x := groove.position.x + groove.size.x * float(k) / 10.0
+		draw_line(Vector2(tick_x, groove.position.y + 11.0), Vector2(tick_x, groove.end.y), Color(0, 0, 0, 0.45), 1.0)
 	# Phase marks.
 	for i in marks.size():
 		var mark_x := groove.position.x + groove.size.x * float(marks[i])
 		var passed := fraction <= float(marks[i]) + 0.0001
 		var col := Color(1, 1, 1, 0.95) if not passed else Color(accent.lightened(0.4), 0.9)
-		draw_line(Vector2(mark_x, groove.position.y - 3.0), Vector2(mark_x, groove.end.y + 3.0), col, 2.0)
-		var diamond := PackedVector2Array([Vector2(mark_x, groove.position.y - 9.0), Vector2(mark_x + 5.0, groove.position.y - 4.0), Vector2(mark_x, groove.position.y + 1.0), Vector2(mark_x - 5.0, groove.position.y - 4.0)])
+		draw_line(Vector2(mark_x, groove.position.y - 4.0), Vector2(mark_x, groove.end.y + 4.0), col, 2.0)
+		var diamond := PackedVector2Array([Vector2(mark_x, groove.position.y - 12.0), Vector2(mark_x + 5.0, groove.position.y - 7.0), Vector2(mark_x, groove.position.y - 2.0), Vector2(mark_x - 5.0, groove.position.y - 7.0)])
 		draw_colored_polygon(diamond, col)
-	draw_rect(groove, Color(accent, 0.55), false, 1.5)
-	# End ornaments: a glowing diamond on each side and a thin rule running outward.
-	for side in [-1.0, 1.0]:
-		var edge_x: float = frame.position.x if side < 0 else frame.end.x
-		var tip := Vector2(edge_x + side * 10.0, frame.position.y + frame.size.y * 0.5)
-		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, -9), tip + Vector2(side * 9.0, 0), tip + Vector2(0, 9), tip + Vector2(-side * 5.0, 0)]), Color(accent.lightened(0.3), 0.95))
-		draw_line(tip + Vector2(side * 12.0, 0), tip + Vector2(side * 70.0, 0), Color(accent, 0.55), 2.0)
-		draw_line(tip + Vector2(side * 12.0, 5), tip + Vector2(side * 44.0, 5), Color(accent, 0.30), 1.0)
-	# Name, epithet, phase and numbers.
+	_ornaments(cx, cy, half, time, true)
+	# Name, phase and numbers.
+	var name_y := groove.position.y - 14.0
 	if boss_name != "":
-		draw_string_outline(_font, Vector2(frame.position.x + 6.0, 17.0), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(0, 0, 0, 0.9))
-		draw_string(_font, Vector2(frame.position.x + 6.0, 17.0), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 0.96, 0.9))
-		var name_width := _font.get_string_size(boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		if epithet != "":
-			draw_string(_font, Vector2(frame.position.x + 16.0 + name_width, 16.0), epithet, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(accent.lightened(0.35), 0.85))
+		draw_string_outline(_font, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color(0, 0, 0, 0.9))
+		draw_string(_font, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(1, 0.96, 0.9))
 	if phases > 1:
 		var phase_text := "PHASE %s" % ["I", "II", "III", "IV"][clampi(phase - 1, 0, 3)]
-		draw_string(_font, Vector2(frame.end.x - 6.0 - 130.0, 17.0), phase_text, HORIZONTAL_ALIGNMENT_RIGHT, 130, 14, Color(accent.lightened(0.5), 0.95))
-	draw_string(_font, Vector2(groove.end.x - 150.0, groove.end.y - 3.0), "%d / %d" % [ceili(value), int(max_value)], HORIZONTAL_ALIGNMENT_RIGHT, 144, 11, Color(1, 1, 1, 0.75))
+		draw_string(_font, Vector2(groove.end.x - 40.0 - 130.0, name_y), phase_text, HORIZONTAL_ALIGNMENT_RIGHT, 130, 14, Color(accent.lightened(0.5), 0.95))
+	draw_string(_font, Vector2(groove.end.x - 150.0, groove.end.y + 20.0), "%d / %d" % [ceili(value), int(max_value)], HORIZONTAL_ALIGNMENT_RIGHT, 144, 11, Color(1, 1, 1, 0.75))

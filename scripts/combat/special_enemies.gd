@@ -717,7 +717,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
 	if Geometry2D.get_closest_point_to_segment(s.player,old,e.pos).distance_to(s.player) < float(e.radius)+8.5:
-		s.hurt(75.0*s.threat(0.12))
+		s.hurt(75.0*s.threat(0.12), true) # 급속 돌진체: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
 

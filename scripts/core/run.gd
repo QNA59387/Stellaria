@@ -759,6 +759,7 @@ func _update_hud() -> void:
 		var rush_bar: BossBar = boss_health
 		rush_bar.boss_name = "급속 돌진체"
 		rush_bar.epithet = ""
+		rush_bar.style = "rush"
 		rush_bar.phase = 1
 		rush_bar.phases = 1
 		rush_bar.accent = Color(1.0, 0.30, 0.78)
@@ -770,6 +771,7 @@ func _update_hud() -> void:
 		var bar: BossBar = boss_health
 		bar.boss_name = String(App.source_catalog.meteors[int(boss.kind)].name)
 		bar.epithet = "" # the epithet belongs to the arrival card; it no longer stays on the bar through the fight
+		bar.style = "eye" if int(boss.kind) == 14 else "crusher"
 		bar.phase = int(boss.phase)
 		bar.phases = int(State.BossFlow.PHASES[int(boss.kind)])
 		bar.accent = State.BossFlow.COLORS[int(boss.kind)]

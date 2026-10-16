@@ -1056,3 +1056,12 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Amplified (증폭) meteors: crimson crystal/palette/rim, wash, embers, crimson flash (world.gd BUFFED, neon_kinds draw). Bosses keep their own picture under status effects (icons only).
 - Fonts: copied NotoSansKR-VF / NotoSerifKR-VF from reference/arcade to assets/fonts (HiKR and BMHANNA were already there). Someone added Pretendard and switched UI fonts (run.gd, world.gd, card_view, main_menu, theme_render_test) during this session; I left those edits alone. NOTE: with Pretendard-Medium as the run UI font, tests/ui_input_gate_test.gd fails 2 checks ("badge report is on screen", "statistics tab ... on screen") - passes 125/125 with BMHANNAPro. Needs a layout/font-size decision by the font owner.
 - Evidence: all other tests exit 0 (ui_input_gate as above). Human feel check pending.
+
+## 2026-10-16 Claude — ornate boss bars, harder charges, corner sweeps, lethal rush
+- Boss bar (`scripts/ui/boss_bar.gd`) redrawn after the reference boss-bar packs the user sent: steel groove with ticks, centrepiece over it (crystal gem for 성간 파쇄자 with shards along the groove; horned socket + eye + bat wings for 종말의 관측자; blades for 급속 돌진체), name and phase over the groove. `style` is set in run.gd. Vector drawing, not pixel art (user: pixel not required).
+- Boss charges: mid boss 570/850 -> 880/1300, final boss 680 -> 1050; screen shake at the start and while charging.
+- Final boss pattern 5 (cycle is now 6): corner sweeps (`BossFlow.start_corner_sweeps/step_corner_sweeps`, `state.corner_sweeps`, drawn by world.gd `_draw_corner_sweeps`): bottom corners first, 2/3/4 corners by phase; 1.4 s warning band, a rush body crosses (kills on touch), then the wiped corner is a danger zone for 3.2 s.
+- 급속 돌진체 and sweeps are lethal: `hurt(amount, lethal := true)` skips the shield and sets damage to current HP; invincible time (also dash i-frames), 무적 charges and the 철벽 요새 ult still stop it. tests/lethal_rush_test.gd (8 checks). Adapted tests: boss_attack_patterns (speeds), special_integration (rush now kills), boss_integration and special_mixed_soak (fixtures run invincible).
+- Fonts the user listed in Downloads (RiaSans, DungGeunMo, VITRO, bithumb gothic, The Jamsil, KkakdugiDrafting, 에이투지체) are reference only for now; nothing installed or used.
+- Known open: tests/ui_input_gate_test.gd fails 2 checks with the Pretendard UI font (see earlier entry).
+- Evidence: captures validation/20261016j/k (bars), 20261016m (sweeps). Human feel check pending.

@@ -293,6 +293,54 @@ func _draw_vignette(col: Color, depth: float) -> void:
 	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(0, 720), Vector2(depth, 720), Vector2(depth, 0)]), PackedColorArray([col, col, clear, clear]))
 	draw_polygon(PackedVector2Array([Vector2(1280, 0), Vector2(1280, 720), Vector2(1280 - depth, 720), Vector2(1280 - depth, 0)]), PackedColorArray([col, col, clear, clear]))
 
+## The final boss's corner sweeps: a warning band across the corner, a rush body crossing it, then the wiped corner glowing as a danger zone.
+func _draw_corner_sweeps() -> void:
+	var time: float = state.elapsed
+	for sweep: Dictionary in state.corner_sweeps:
+		var points := PackedVector2Array(sweep.points)
+		var shade := Color(1.0, 0.12, 0.30)
+		var line_dir: Vector2 = Vector2(sweep.from).direction_to(sweep.to)
+		if sweep.stage == "warn":
+			var ready: float = clampf(float(sweep.age) / 1.4, 0.0, 1.0)
+			if float(sweep.age) < 0.0: continue
+			draw_colored_polygon(points, Color(shade, 0.10 + 0.14 * ready))
+			draw_line(sweep.from, sweep.to, Color(shade, 0.18 + 0.20 * ready), 68.0, true)
+			draw_line(sweep.from, sweep.to, Color(1.0, 0.85, 0.85, 0.45 + 0.4 * ready), 2.0, true)
+			var closed := PackedVector2Array(points)
+			closed.append(points[0])
+			draw_polyline(closed, Color(shade, 0.5 + 0.5 * sin(time * 14.0) * ready), 3.0, true)
+			var length: float = Vector2(sweep.from).distance_to(sweep.to)
+			for k in 9:
+				var along: float = fposmod(float(k) * 80.0 + time * (160.0 + 420.0 * ready), length)
+				var tip: Vector2 = Vector2(sweep.from) + line_dir * along
+				var side: Vector2 = line_dir.orthogonal()
+				draw_polyline(PackedVector2Array([tip - line_dir * 12.0 + side * 12.0, tip, tip - line_dir * 12.0 - side * 12.0]), Color(1.0, 0.85, 0.8, 0.55 + 0.35 * ready), 3.0, true)
+			var mark: Vector2 = Vector2(sweep.from).lerp(sweep.to, 0.5)
+			draw_arc(mark, 30.0 - 10.0 * ready, 0.0, TAU, 28, Color(1.0, 0.9, 0.9, 0.9), 3.0, true)
+			draw_string(UI_FONT, mark + Vector2(-8, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, 16, 26, Color.WHITE)
+		elif sweep.stage == "dash":
+			var head: Vector2 = Vector2(sweep.from).lerp(sweep.to, float(sweep.t))
+			var tail: Vector2 = Vector2(sweep.from).lerp(sweep.to, maxf(0.0, float(sweep.t) - 0.5))
+			draw_line(tail, head, Color(shade, 0.30), 70.0, true)
+			draw_line(tail, head, Color(1.0, 0.55, 0.65, 0.8), 22.0, true)
+			draw_line(tail, head, Color(1, 1, 1, 0.95), 6.0, true)
+			var side: Vector2 = line_dir.orthogonal()
+			draw_colored_polygon(PackedVector2Array([head + line_dir * 46.0, head + side * 30.0 - line_dir * 24.0, head - line_dir * 8.0, head - side * 30.0 - line_dir * 24.0]), Color(1.0, 0.30, 0.55))
+			glows.append([head, 120.0, Color(1.0, 0.3, 0.5, 0.6)])
+		else:
+			var life: float = clampf(float(sweep.void) / 3.2, 0.0, 1.0)
+			var pulse: float = 0.5 + 0.5 * sin(time * 9.0)
+			draw_colored_polygon(points, Color(0.55, 0.02, 0.10, 0.45 * minf(1.0, life * 3.0)))
+			draw_colored_polygon(points, Color(shade, 0.10 + 0.10 * pulse))
+			var closed := PackedVector2Array(points)
+			closed.append(points[0])
+			draw_polyline(closed, Color(shade, 0.9 * minf(1.0, life * 3.0)), 4.0, true)
+			for k in 8:
+				var from_edge: Vector2 = Vector2(points[1]).lerp(points[2], float(k + 1) / 9.0)
+				var to_edge: Vector2 = Vector2(points[0]).lerp(from_edge, 0.55)
+				draw_line(from_edge, to_edge, Color(1.0, 0.4, 0.45, 0.35 * life), 2.0, true)
+			glows.append([Vector2(points[0]).lerp(Vector2(points[1]).lerp(points[2], 0.5), 0.5), 150.0, Color(shade, 0.22 * life)])
+
 ## Burning, slowed, stunned and exposed enemies show it at a glance: an effect on the body and a small icon over the health bar.
 func _draw_status(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return
@@ -949,6 +997,7 @@ func _draw() -> void:
 				var tip: Vector2 = Vector2(hazard.from) + chevron_dir * distance
 				draw_polyline(PackedVector2Array([tip - chevron_dir * 10.0 + chevron_side * 8.0, tip, tip - chevron_dir * 10.0 - chevron_side * 8.0]), Color(1, 0.86, 0.72, 0.5 + 0.4 * ready), 2.5, true)
 			draw_arc(hazard.from, 14.0 + 22.0 * (1.0 - ready), 0.0, TAU, 28, Color(color, 0.9), 3.0, true)
+	_draw_corner_sweeps()
 	for warning: Dictionary in state.temporal_summons:
 		var progress: float = 1.0-float(warning.life)/float(warning.duration)
 		draw_circle(warning.pos,42,Color(0.7,0.3,1,0.08))

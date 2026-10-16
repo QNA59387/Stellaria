@@ -86,7 +86,7 @@ func verify() -> void:
 	rush.pos = Vector2(100,300); rush.velocity = Vector2(4200,0); rush.rush_stage = "dash"; rush.dash = 1
 	s.player = Vector2(640,300); s.hp = 1000; s.max_hp = 1000
 	Special.step_rush(s,rush,0.4)
-	check(s.hp == 925,"rush crossing player and exiting screen still hits")
+	check(s.hp <= 0.0 or s.dying,"rush crossing player and exiting screen still hits, and now kills through anything")
 	check(rush.rush_stage == "chase","rush transitions to chase after crossing")
 	s = fresh()
 	s.hp = 1; s.stats.regen = 100; s.player_burn_ticks = 1; s.player_burn_timer = 0

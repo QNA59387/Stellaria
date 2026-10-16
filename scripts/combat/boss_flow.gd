@@ -56,7 +56,7 @@ static func begin(s: RefCounted, kind: int) -> Dictionary:
 	# Do not award kills/discovery for enemies removed by a boss entrance.
 	s.enemies.clear(); s.hostile.clear(); s.temporal_summons.clear()
 	s.trails.clear(); s.mine_zones.clear(); s.waves.clear(); s.prism_waves.clear()
-	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
+	s.boss_hazards.clear(); s.pending_boss_volleys.clear(); s.corner_sweeps.clear()
 	s.BossSpecial.clear(s)
 	s.encounter_stage = "mid_boss" if kind == 13 else "final_boss"
 	if kind == 13:
@@ -110,6 +110,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	var ready: bool = inside and float(e.screen_time) >= 3.0
 	if float(e.dash) > 0:
 		var dash_step := minf(dt,float(e.dash))
+		s.shake.emit(5.0, 0.12) # the screen shakes for as long as a boss is charging
 		e.pos += e.velocity* dash_step
 		e.dash = maxf(0,float(e.dash)-dash_step)
 		if e.dash <= 0:
@@ -181,9 +182,10 @@ static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning
 		e.attack = 2.35 if int(e.phase) >= 2 else 2.7
 		s.event.emit("boss_laser")
 	elif pattern == 1:
-		e.velocity = e.pos.direction_to(e.aim)*(850.0 if int(e.phase) >= 2 else 570.0)
+		e.velocity = e.pos.direction_to(e.aim)*(1300.0 if int(e.phase) >= 2 else 880.0)
 		e.dash = 0.62; e.attack = 2.35 if int(e.phase) >= 2 else 3.0
 		s.event.emit("dash")
+		s.shake.emit(10.0, 0.4)
 	else:
 		var volleys := MID_RING_VOLLEYS_PHASE2 if int(e.phase) >= 2 else 4
 		var count := MID_RING_COUNT_PHASE2 if int(e.phase) >= 2 else 14
@@ -201,10 +203,15 @@ static func _step_final_attacks(s: RefCounted, e: Dictionary, ready: bool, warni
 	if e.warning <= 0: return
 	e.warning = maxf(0,float(e.warning)-warning_dt)
 	if e.warning > 0: return
-	var pattern := int(e.boss_pattern)%5
-	if pattern == 2:
-		e.velocity = e.pos.direction_to(e.aim)*680.0; e.dash = 0.58
+	var pattern := int(e.boss_pattern)%6
+	if pattern == 5:
+		# Rush bodies wipe the screen corners (bottom ones first, more of them in later phases).
+		start_corner_sweeps(s, mini(4, int(e.phase) + 1))
+		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,95)
+	elif pattern == 2:
+		e.velocity = e.pos.direction_to(e.aim)*1050.0; e.dash = 0.58
 		s.event.emit("dash")
+		s.shake.emit(10.0, 0.4)
 	elif pattern == 3:
 		var aimed: float = Vector2(e.pos).angle_to_point(s.player)
 		for volley in 4:
@@ -226,7 +233,58 @@ static func _step_final_attacks(s: RefCounted, e: Dictionary, ready: bool, warni
 	e.boss_pattern = int(e.boss_pattern)+1
 	e.attack = 1.1 if int(e.phase) == 3 else (1.45 if int(e.phase) == 2 else 2.1)
 
+## ---- Corner sweeps (final boss, user request 2026-10-16): a rush body wipes a screen corner and the corner stays deadly for a while.
+const SWEEP_WARNING := 1.4
+const SWEEP_SPEED := 4200.0
+const SWEEP_SIZE := 330.0
+const SWEEP_VOID := 3.2
+
+## [corner point, point on the vertical edge, point on the horizontal edge] of corner 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right.
+static func corner_points(corner: int) -> Array[Vector2]:
+	var x := 0.0 if corner % 2 == 0 else 1280.0
+	var y := 78.0 if corner < 2 else 720.0
+	var dx := SWEEP_SIZE if corner % 2 == 0 else -SWEEP_SIZE
+	var dy := SWEEP_SIZE * 0.8 if corner < 2 else -SWEEP_SIZE * 0.8
+	return [Vector2(x, y), Vector2(x, y + dy), Vector2(x + dx, y)]
+
+## Starts `count` sweeps, bottom corners first, 0.45 s apart.
+static func start_corner_sweeps(s: RefCounted, count: int) -> void:
+	var order := [2, 3, 0, 1]
+	for i in mini(count, 4):
+		var points := corner_points(order[i])
+		var a: Vector2 = points[1]
+		var b: Vector2 = points[2]
+		var direction := (b - a).normalized()
+		s.corner_sweeps.append({"corner": order[i], "stage": "warn", "age": -float(i) * 0.45, "from": a - direction * 160.0, "to": b + direction * 160.0, "t": 0.0, "void": 0.0, "tick": 0.0, "points": points})
+
+static func step_corner_sweeps(s: RefCounted, dt: float) -> void:
+	for sweep: Dictionary in s.corner_sweeps.duplicate():
+		if sweep.stage == "warn":
+			sweep.age = float(sweep.age) + dt
+			if sweep.age >= SWEEP_WARNING:
+				sweep.stage = "dash"; sweep.t = 0.0
+				s.event.emit("rush")
+				s.shake.emit(14.0, 0.5)
+		elif sweep.stage == "dash":
+			var length: float = Vector2(sweep.from).distance_to(sweep.to)
+			var previous: Vector2 = Vector2(sweep.from).lerp(sweep.to, float(sweep.t))
+			sweep.t = minf(1.0, float(sweep.t) + SWEEP_SPEED * dt / length)
+			var head: Vector2 = Vector2(sweep.from).lerp(sweep.to, float(sweep.t))
+			s.shake.emit(8.0, 0.1)
+			# The rush body kills on touch, like every 급속 돌진체: only invincibility saves you.
+			if Geometry2D.get_closest_point_to_segment(s.player, previous, head).distance_to(s.player) < 34.0: s.hurt(9999.0, true)
+			if sweep.t >= 1.0:
+				sweep.stage = "void"; sweep.void = SWEEP_VOID
+		else:
+			sweep.void = float(sweep.void) - dt
+			sweep.tick = float(sweep.tick) - dt
+			if sweep.tick <= 0.0 and Geometry2D.is_point_in_polygon(s.player, PackedVector2Array(sweep.points)):
+				sweep.tick = 0.5
+				s.hurt(14.0 * s.threat(0.12))
+			if sweep.void <= 0.0: s.corner_sweeps.erase(sweep)
+
 static func advance_attacks(s: RefCounted, dt: float) -> void:
+	step_corner_sweeps(s, dt)
 	for volley: Dictionary in s.pending_boss_volleys.duplicate():
 		volley.delay = float(volley.delay)-dt
 		if volley.delay > 0: continue
@@ -270,7 +328,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	else: return
 	s.boss_intro = 0.0
 	s.hostile.clear()
-	s.boss_hazards.clear(); s.pending_boss_volleys.clear()
+	s.boss_hazards.clear(); s.pending_boss_volleys.clear(); s.corner_sweeps.clear()
 	s.BossSpecial.clear(s)
 	# User request 2026-10-15: the treasure/special chest is gone. A fallen boss showers experience instead:
 	# the mid boss is worth 1.5 level-ups, the final boss 3.

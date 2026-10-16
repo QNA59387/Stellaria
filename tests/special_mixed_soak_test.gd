@@ -39,6 +39,7 @@ func verify() -> void:
 					seen[kind] = true
 					enemy.screen_time = 3.1
 			var target := Vector2(640,400)+Vector2.from_angle((s.elapsed-start)*0.45)*Vector2(360,210)
+			s.invincible = maxf(s.invincible,1.0) # rush bodies kill on touch now; the soak is about stability
 			s.tick(1.0/fps,s.player.direction_to(target),target)
 			bounded = bounded and s.enemies.size()-s.minion_count() <= 20 and s.bullets.size() <= 180 and s.hostile.size() <= 240 and s.trails.size() <= 220 and s.prism_waves.size() <= 216
 			for enemy: Dictionary in s.enemies:

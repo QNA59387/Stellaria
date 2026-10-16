@@ -82,6 +82,8 @@ func verify() -> void:
 					s.paused = true; s.advance_frame(1,Vector2.ONE,e.pos); s.paused = false
 					s.cards.append(s.pool[0]); s.advance_frame(1,Vector2.ONE,e.pos); s.cards.clear()
 					modal_frozen = modal_frozen and frozen == [s.elapsed,e.attack,e.special_timer,s.boss_arena_radius,s.hostile.size()]
+				# The final boss's corner sweeps and every rush body kill on touch (2026-10-16): this fixture is about the schedule, not survival.
+				s.invincible = maxf(s.invincible,1.0)
 				var mouse: Vector2 = s.boss_cores[0].pos if not s.boss_cores.is_empty() else e.pos
 				# Naturally earned level-up cards also pause play; let the test bot select.
 				if not s.cards.is_empty(): s.choose_card(0)

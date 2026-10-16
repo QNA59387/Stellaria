@@ -41,10 +41,10 @@ func verify() -> void:
 
 	pair = fresh(13); s = pair[0]; e = pair[1]; e.boss_pattern = 1
 	release(s,e,0.95)
-	check(e.dash == 0.62 and e.velocity.length() == 570 and e.boss_pattern == 2,"mid pattern1 locks phase1 dash")
+	check(e.dash == 0.62 and e.velocity.length() == 880 and e.boss_pattern == 2,"mid pattern1 locks phase1 dash")
 	var start: Vector2 = e.pos
 	Boss.step(s,e,0.62,0.62)
-	check(is_equal_approx(e.pos.distance_to(start),570*0.62) and e.dash == 0 and e.attack == 2.5,"mid dash duration movement and recovery")
+	check(is_equal_approx(e.pos.distance_to(start),880*0.62) and e.dash == 0 and e.attack == 2.5,"mid dash duration movement and recovery")
 
 	pair = fresh(13); s = pair[0]; e = pair[1]; e.boss_pattern = 2
 	release(s,e,0.95)
@@ -73,7 +73,7 @@ func verify() -> void:
 		check(e.boss_pattern == pattern+1 and e.attack == 2.1,"final pattern%d progression and phase1 cadence" % pattern)
 	pair = fresh(14); s = pair[0]; e = pair[1]; e.boss_pattern = 2
 	release(s,e,0.8)
-	check(e.dash == 0.58 and e.velocity.length() == 680 and e.boss_pattern == 3,"final pattern2 dash")
+	check(e.dash == 0.58 and e.velocity.length() == 1050 and e.boss_pattern == 3,"final pattern2 dash")
 	Boss.step(s,e,0.58,0.58)
 	check(e.dash == 0 and e.attack == 2.5,"final phase1 dash recovery")
 

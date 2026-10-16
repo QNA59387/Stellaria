@@ -142,6 +142,8 @@ var mine_zones: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
 var prism_waves: Array[Dictionary] = []
 var boss_hazards: Array[Dictionary] = []
+## The final boss's corner sweeps (boss_flow.gd): {corner, stage warn/dash/void, from, to, t, void, points}.
+var corner_sweeps: Array[Dictionary] = []
 var pending_boss_volleys: Array[Dictionary] = []
 var boss_cores: Array[Dictionary] = []
 var boss_marks: Array[Dictionary] = []
@@ -717,7 +719,8 @@ func queue_temporal_summon(at: Vector2) -> void:
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
-func hurt(amount: float) -> void:
+## `lethal` (the 급속 돌진체): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
+func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
 	if ult_fortress > 0.0:
 		ult_absorbed += amount # 철벽 요새: stored, not taken
@@ -730,7 +733,7 @@ func hurt(amount: float) -> void:
 		invincible = 0.25
 		feedback.emit("phase", player)
 		return
-	if shield > 0 and shield_lock <= 0:
+	if shield > 0 and shield_lock <= 0 and not lethal:
 		shield_absorbed += minf(shield, amount)
 		hits_taken += 1
 		shield = maxf(0, shield - amount)
@@ -743,6 +746,7 @@ func hurt(amount: float) -> void:
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
 	amount *= Synergy.hp_hit_factor(self)
+	if lethal: amount = maxf(amount, hp)
 	shake.emit(5.0, 0.25)
 	hp = maxf(0, hp - amount)
 	invincible = 1.0 + stat("hurt_invuln")
