@@ -15,6 +15,8 @@ var caption := ""       # Small text under the glyph, such as a count.
 var font: Font
 ## Without the box and sweep: just the glyph, used beside the health and shield bars.
 var plain := false
+## The last three seconds of a buff: the time is drawn red.
+var urgent := false
 
 func _init() -> void:
 	custom_minimum_size = Vector2(46, 46)
@@ -51,12 +53,12 @@ func _draw() -> void:
 	style.bg_color = BACK
 	style.set_corner_radius_all(9)
 	draw_style_box(style, box)
-	# The dark wedge of the time gone, under the glyph so the picture stays clear; the frame goes over it.
+	# What has run out is filled with the colour of the buff, faint and see-through; the glyph is drawn over it, the hand over the glyph and the
+	# time over the hand; in the last three seconds the time turns red.
 	var wedge := sweep_points(center, minf(size.x, size.y) * 0.5 - 2.0)
-	if wedge.size() >= 3:
-		draw_colored_polygon(wedge, SWEEP)
-		draw_line(center, wedge[wedge.size() - 1], Color(1, 1, 1, 0.8), 1.5, true)
+	if wedge.size() >= 3: draw_colored_polygon(wedge, Color(color, 0.30))
 	_draw_glyph(center + Vector2(0, -4 if caption != "" else 0), minf(size.x, size.y) * 0.22)
+	if wedge.size() >= 3: draw_line(center, wedge[wedge.size() - 1], Color(1, 1, 1, 0.95), 1.8, true)
 	var frame := StyleBoxFlat.new()
 	frame.bg_color = Color(0, 0, 0, 0)
 	frame.set_corner_radius_all(9)
@@ -64,9 +66,9 @@ func _draw() -> void:
 	frame.set_border_width_all(2)
 	draw_style_box(frame, box)
 	if caption != "" and font != null:
-		var tw := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 6.0
-		draw_rect(Rect2(Vector2((size.x - tw) / 2.0, size.y - 15), Vector2(tw, 13)), Color(0, 0, 0, 0.72))
-		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(0.95, 0.98, 1.0))
+		var tw := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
+		draw_rect(Rect2(Vector2((size.x - tw) / 2.0, size.y - 16), Vector2(tw, 14)), Color(0, 0, 0, 0.78))
+		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1.0, 0.25, 0.25) if urgent else Color(0.95, 0.98, 1.0))
 
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)

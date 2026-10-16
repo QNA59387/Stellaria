@@ -113,19 +113,17 @@ static func draw_status(canvas: CanvasItem, kind: String, c: Vector2, r: float, 
 			canvas.draw_line(c + Vector2(-u * 1.15, 0), c + Vector2(u * 1.15, 0), col, 1.6, true)
 			canvas.draw_line(c + Vector2(0, -u * 1.15), c + Vector2(0, u * 1.15), col, 1.6, true)
 
-## A polygon with a soft dark drop shadow, so the white pictures hold their shape on any ground.
-static func _solid(canvas: CanvasItem, points: PackedVector2Array, col: Color) -> void:
-	var shadow := PackedVector2Array()
-	for p in points: shadow.append(p + Vector2(1.0, 1.5))
-	if not Geometry2D.triangulate_polygon(points).is_empty():
-		canvas.draw_colored_polygon(shadow, Color(0, 0, 0, 0.45))
-		canvas.draw_colored_polygon(points, col)
+static var _ult_textures := {}
 
-static func _bolt(c: Vector2, u: float, s: float = 1.0) -> PackedVector2Array:
-	return PackedVector2Array([c + Vector2(u * 0.3, -u * 1.2) * s, c + Vector2(-u * 0.55, u * 0.12) * s, c + Vector2(-u * 0.02, u * 0.12) * s, c + Vector2(-u * 0.3, u * 1.2) * s, c + Vector2(u * 0.6, -u * 0.25) * s, c + Vector2(u * 0.06, -u * 0.25) * s])
+static func _ult_texture(id: String) -> Texture2D:
+	if _ult_textures.has(id): return _ult_textures[id]
+	var path := "res://assets/ults/ult_%s.png" % id
+	var texture: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_ult_textures[id] = texture
+	return texture
 
-## The ultimate emblem of a ship, in the manner of Overwatch: a dark hexagonal plate and one single-colour (white) picture of the ability that
-## stays well inside the plate; the details are cut out of it. Repair shield, sun burst, thunderhead, fortress shield, snowflake, rift.
+## The ultimate emblem of a ship, in the manner of Overwatch: a dark hexagonal plate and a single-colour (white) painted picture of the ability
+## (assets/ults, made by tools/ult_icons.py): repair shield, sun burst, thunderhead, fortress, snowflake and time ring, rift.
 static func draw_ult(canvas: CanvasItem, ship_id: String, c: Vector2, r: float, ready_glow: float = 0.0) -> void:
 	var col: Color = ULT_COLORS.get(ship_id, Color("5cf0ff"))
 	var plate := PackedVector2Array()
@@ -136,46 +134,7 @@ static func draw_ult(canvas: CanvasItem, ship_id: String, c: Vector2, r: float, 
 		canvas.draw_colored_polygon(halo, Color(col, 0.22 + 0.18 * ready_glow))
 	canvas.draw_colored_polygon(plate, Color(0.03, 0.05, 0.10, 0.96))
 	canvas.draw_polyline(plate + PackedVector2Array([plate[0]]), Color(col, 0.9), 1.8, true)
-	var u := r * 0.5
-	var white := Color(1, 1, 1, 0.98)
-	var cut := Color(0.03, 0.05, 0.10)
-	match ship_id:
-		"flare":
-			var star := PackedVector2Array()
-			for i in 24: star.append(c + Vector2.from_angle(float(i) * TAU / 24.0 - PI * 0.5) * u * (1.4 if i % 2 == 0 else 0.75))
-			_solid(canvas, star, white)
-			canvas.draw_circle(c, u * 0.55, cut)
-			canvas.draw_circle(c, u * 0.32, white)
-		"splitter":
-			for part: Array in [[Vector2(-0.75, -0.6), 0.5], [Vector2(-0.1, -0.9), 0.62], [Vector2(0.65, -0.6), 0.5]]:
-				canvas.draw_circle(c + part[0] * u, float(part[1]) * u, white)
-			canvas.draw_rect(Rect2(c + Vector2(-1.25, -0.65) * u, Vector2(2.5, 0.5) * u), white)
-			for x: float in [-0.7, 0.0, 0.7]:
-				canvas.draw_colored_polygon(_bolt(c + Vector2(x, 0.62) * u, u * 0.55), white)
-		"titan":
-			var shield := PackedVector2Array([c + Vector2(-1.05, -1.1) * u, c + Vector2(1.05, -1.1) * u, c + Vector2(1.05, 0.2) * u, c + Vector2(0.0, 1.35) * u, c + Vector2(-1.05, 0.2) * u])
-			_solid(canvas, shield, white)
-			var face := PackedVector2Array()
-			for p in shield: face.append(c + (p - c) * 0.7 + Vector2(0, -u * 0.05))
-			canvas.draw_colored_polygon(face, cut)
-			canvas.draw_rect(Rect2(c + Vector2(-0.15, -0.8) * u, Vector2(0.3, 1.6) * u), white)
-			canvas.draw_rect(Rect2(c + Vector2(-0.65, -0.25) * u, Vector2(1.3, 0.3) * u), white)
-		"swift":
-			for k in 6:
-				var d := Vector2.from_angle(float(k) * TAU / 6.0 - PI * 0.5)
-				canvas.draw_line(c, c + d * u * 1.4, white, 3.2, true)
-				var b := c + d * u * 0.85
-				canvas.draw_line(b, b + d.rotated(0.75) * u * 0.5, white, 2.4, true)
-				canvas.draw_line(b, b + d.rotated(-0.75) * u * 0.5, white, 2.4, true)
-			canvas.draw_circle(c, u * 0.4, cut)
-			canvas.draw_circle(c, u * 0.22, white)
-		"piercer":
-			var left := PackedVector2Array([c + Vector2(0.0, -1.4) * u, c + Vector2(-0.45, -0.7) * u, c + Vector2(0.1, -0.2) * u, c + Vector2(-0.5, 0.45) * u, c + Vector2(0.0, 1.4) * u, c + Vector2(-1.2, 0.8) * u, c + Vector2(-1.35, -0.6) * u])
-			var right := PackedVector2Array([c + Vector2(0.0, -1.4) * u, c + Vector2(1.35, -0.6) * u, c + Vector2(1.2, 0.8) * u, c + Vector2(0.0, 1.4) * u, c + Vector2(0.5, 0.45) * u, c + Vector2(-0.1, -0.2) * u, c + Vector2(0.45, -0.7) * u])
-			_solid(canvas, left, white)
-			_solid(canvas, right, white)
-		_:
-			var shield := PackedVector2Array([c + Vector2(-0.95, -1.1) * u, c + Vector2(0.95, -1.1) * u, c + Vector2(0.95, 0.15) * u, c + Vector2(0.0, 1.35) * u, c + Vector2(-0.95, 0.15) * u])
-			_solid(canvas, shield, white)
-			canvas.draw_rect(Rect2(c + Vector2(-0.17, -0.7) * u, Vector2(0.34, 1.3) * u), cut)
-			canvas.draw_rect(Rect2(c + Vector2(-0.6, -0.22) * u, Vector2(1.2, 0.34) * u), cut)
+	var picture := _ult_texture(ship_id)
+	if picture != null:
+		var side := r * 1.62
+		canvas.draw_texture_rect(picture, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false, Color(1, 1, 1, 0.98))

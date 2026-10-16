@@ -22,6 +22,7 @@ const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
+const HUD_KOREAN := preload("res://assets/fonts/HiKR-ExtraBold.ttf")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -386,7 +387,7 @@ func _build_ui() -> void:
 	tally.add_child(combo_bar)
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
-	ult_gauge.position = Vector2(300, 606)
+	ult_gauge.position = Vector2(300, 590)
 	root.add_child(ult_gauge)
 	# Right side: the attribute window (open at the start of a run, E toggles it).
 	attribute_panel = AttributePanel.new()
@@ -395,14 +396,14 @@ func _build_ui() -> void:
 	attribute_panel.chosen.connect(_choose_attribute)
 	root.add_child(attribute_panel)
 	# Bottom left: timed skills with their cooldown.
-	skill_plate = _plate(root, Vector2(14, 544), Vector2(330, 58), 12.0)
+	skill_plate = _plate(root, Vector2(14, 524), Vector2(330, 58), 12.0)
 	skill_plate.hide()
 	skill_row = HBoxContainer.new()
 	skill_row.name = "SkillIcons"
 	skill_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	skill_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	skill_row.offset_left = 26
-	skill_row.offset_bottom = -122
+	skill_row.offset_bottom = -142
 	skill_row.add_theme_constant_override("separation", 8)
 	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(skill_row)
@@ -640,6 +641,7 @@ func _sync_icons(row: HBoxContainer, icons: Dictionary, wanted: Dictionary) -> v
 			row.add_child(icon)
 			icons[key] = icon
 		icons[key].tooltip_text = String(entry.tooltip)
+		icons[key].urgent = bool(entry.get("urgent", false))
 		icons[key].update(float(entry.part), String(entry.caption))
 
 ## Active buffs as icons (user direction 2026-10-13): a clock sweep for the time left and the
@@ -653,7 +655,7 @@ func buff_icon_entries() -> Dictionary:
 		var left := float(state.active_buffs[kind])
 		# A refreshed buff can exceed its base time; the sweep is measured against the longest seen.
 		buff_peaks[kind] = maxf(maxf(float(buff_peaks.get(kind, 0.0)), left), float(State.Effects.BUFFS.get(kind, 0.0)))
-		wanted[kind] = {"glyph": kind, "color": Visuals.BUFF_COLORS.get(kind, Color.WHITE), "part": left / maxf(0.001, float(buff_peaks[kind])), "caption": "%.1f" % left,
+		wanted[kind] = {"glyph": kind, "color": Visuals.BUFF_COLORS.get(kind, Color.WHITE), "part": left / maxf(0.001, float(buff_peaks[kind])), "caption": "%.1f" % left, "urgent": left <= 3.0,
 			"tooltip": "%s: %s  ·  남은 시간 %.1f초" % [State.Effects.BUFF_NAMES[kind], Info.BUFF_DETAILS[kind], left]}
 	for kind: String in buff_peaks.keys():
 		if not state.active_buffs.has(kind): buff_peaks.erase(kind)
@@ -712,6 +714,10 @@ func _update_hud() -> void:
 	health_note.text = "+%s/s" % Badges.number_text(snappedf(state.hp_regen_rate(), 0.01))
 	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
+	# The recharge notice is Korean, which the number font lacks: it gets the display font and sits on the middle of the bar.
+	shield_text.add_theme_font_override("font", HUD_KOREAN if state.shield_lock > 0 else number_font)
+	shield_text.offset_top = -1.0 if state.shield_lock > 0 else 2.0
+	shield_text.offset_bottom = -1.0 if state.shield_lock > 0 else 2.0
 	experience_text.text = "Lv %d    %d / %d" % [state.level, int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else "Lv %d" % state.level
 	level_text.text = "Lv %d" % state.level
 	clock_text.text = "%02d:%02d" % [int(state.elapsed / 60), int(state.elapsed) % 60]
@@ -726,6 +732,8 @@ func _update_hud() -> void:
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
 	ult_gauge.ready_to_fire = state.ult_ready()
+	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate
+	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%  ·  %s" % [ship_ult.name, ship_ult.desc, int(state.ult_charge / State.Ultimates.MAX * 100.0), "스페이스바로 발동" if state.ult_ready() else "처치와 시간으로 충전"]
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
 	key_row.visible = tutorial == null

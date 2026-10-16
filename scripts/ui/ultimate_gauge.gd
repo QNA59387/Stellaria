@@ -13,9 +13,9 @@ var title := "ULT"
 var ship_id := "orion"
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(72, 72)
-	size = Vector2(72, 72)
+	mouse_filter = Control.MOUSE_FILTER_PASS # hovering shows what the ultimate does
+	custom_minimum_size = Vector2(72, 92)
+	size = Vector2(72, 92)
 
 func _process(_dt: float) -> void:
 	queue_redraw()
@@ -46,8 +46,8 @@ func segment(c: Vector2, radius: float, a0: float, a1: float, open_end: bool = f
 	return points
 
 func _draw() -> void:
-	var c := size * 0.5
-	var r := minf(size.x, size.y) * 0.5 - 4.0
+	var c := Vector2(size.x * 0.5, 36.0)
+	var r := 32.0
 	var time := Time.get_ticks_msec() * 0.001
 	var pulse := 0.5 + 0.5 * sin(time * 6.0)
 	var colour := Color("ffd15c") if ready_to_fire else Color("5cc8ff")
@@ -63,8 +63,8 @@ func _draw() -> void:
 		if fill >= 1.0: draw_colored_polygon(shape, Color(colour.lightened(0.15 * pulse if ready_to_fire else 0.0), 1.0))
 		elif fill > 0.0: draw_colored_polygon(segment(c, r, a0, a0 + step * fill, true), colour)
 	Icons.draw_ult(self, ship_id, c, r - 8.0, pulse if ready_to_fire else 0.0)
-	var tag := Rect2(Vector2(c.x - 27.0, size.y - 17.0), Vector2(54, 17))
+	var tag := Rect2(Vector2(c.x - 27.0, 72.0), Vector2(54, 19))
 	draw_rect(tag, Color(0.02, 0.03, 0.07, 0.95))
 	draw_rect(tag, colour, false, 1.5)
 	var text := "SPACE" if ready_to_fire else "%d%%" % int(value * 100.0)
-	draw_string(TAG_FONT, Vector2(tag.position.x, tag.position.y + 13.5), text, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 12 if ready_to_fire else 14, Color(1, 1, 1))
+	draw_string(TAG_FONT, Vector2(tag.position.x, tag.position.y + 15.0), text, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 12 if ready_to_fire else 14, Color(1, 1, 1))

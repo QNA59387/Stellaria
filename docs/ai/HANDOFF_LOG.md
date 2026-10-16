@@ -1026,3 +1026,10 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude — percent tag was hidden by the skill plate
 - Cause: the timed-skill plate (14,632,330x58) is added after the gauge and covered x 300-344 of it, hiding the % tag whenever a timed skill existed. Skill plate/row moved up (y 544, row bottom -122); tag made bigger (54x17, 14 px). theme_render test bound adjusted (y > 540). Not reproduced with an actual skill icon in a capture (skills did not appear in the status capture); logic check only.
+
+## 2026-10-16 Claude — painted ult emblems, timer icon, gauge tag below, tooltips
+- Ult emblems are now PNGs (assets/ults, `python tools/ult_icons.py`): orion shield+cross+regen arrows, flare sun burst, splitter thundercloud+3 bolts, titan barrier dome with deflected shots (redone), swift snowflake in a time ring, piercer broken heart in a dashed field ring with plus signs (redone). Drawn inside the hex plate by `Icons.draw_ult`.
+- Buff/skill timer icon: elapsed wedge filled with the buff colour (30%), glyph, white hand over the glyph, time on top; red in the last 3 s (buffs only, `urgent`).
+- Ult gauge: tag (percent / SPACE, Orbitron) below the ring so it no longer hides the charge; hover tooltip (name, description, charge). Skill plate moved up (y 524) to clear the gauge. Shield "재충전" text uses HiKR and is centred on the bar.
+- Not done: copying Noto Sans KR from reference/arcade (10 MB; the original game used HiKR + BMHANNA, both already in assets/fonts). Font recommendations still to be given to the user.
+- Evidence: all headless tests exit 0 (theme_render bound adjusted to y > 500); captures validation/20261016h-all.png, 20261016h3.png.
