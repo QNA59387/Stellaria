@@ -1020,3 +1020,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-16 Claude — gauge gaps even, percent tag in Orbitron
 - Ult gauge segments are polygons with parallel-sided, equal-width gaps (GAP 2.4 px). The tag under the emblem shows the charge in percent in Orbitron Bold (already in assets/fonts) and becomes SPACE when ready.
 - Evidence: validation/20261016ui4.png; operational_ui/theme_render/ultimates/ship tests pass.
+
+## 2026-10-16 Claude — gauge gap 1.6 px, exact partial segment
+- Gauge gap narrowed (2.4 -> 1.6 px). The last, part-charged segment is now lit by length (43% = 8 whole segments + 3/5 of the ninth) instead of by brightness. Capture validation/20261016ui5.png (43%).

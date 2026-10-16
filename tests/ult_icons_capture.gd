@@ -9,7 +9,7 @@ func capture() -> void:
 	for i in ids.size():
 		for row in 2:
 			var g: Control = Gauge.new()
-			g.ship_id = ids[i]; g.value = 1.0 if row == 0 else 0.4; g.ready_to_fire = row == 0
+			g.ship_id = ids[i]; g.value = 1.0 if row == 0 else 0.43; g.ready_to_fire = row == 0
 			g.scale = Vector2(3, 3)
 			g.position = Vector2(60 + i * 200, 100 + row * 260)
 			back.add_child(g)

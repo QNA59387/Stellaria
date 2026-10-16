@@ -5,7 +5,7 @@ extends Control
 const Icons = preload("res://scripts/ui/icons.gd")
 const TAG_FONT = preload("res://assets/fonts/Orbitron-Bold.ttf")
 const SEGMENTS := 20
-const GAP := 2.4
+const GAP := 1.6
 const THICK := 6.0
 var value := 0.0 # 0..1
 var ready_to_fire := false
@@ -21,17 +21,18 @@ func _process(_dt: float) -> void:
 	queue_redraw()
 
 ## One ring segment between two angles as a polygon whose side edges are parallel to the dividing line, so every gap is GAP wide.
-func segment(c: Vector2, radius: float, a0: float, a1: float) -> PackedVector2Array:
+func segment(c: Vector2, radius: float, a0: float, a1: float, open_end: bool = false) -> PackedVector2Array:
 	var outer := radius + THICK * 0.5
 	var inner := radius - THICK * 0.5
 	var half := GAP * 0.5
+	var end_half := 0.0 if open_end else half # a part-filled segment ends on a plain radial cut
 	var points := PackedVector2Array()
 	var d0 := Vector2.from_angle(a0)
 	var d1 := Vector2.from_angle(a1)
 	var corners: Array[Vector2] = [
 		d0 * sqrt(outer * outer - half * half) + d0.rotated(PI * 0.5) * half,
-		d1 * sqrt(outer * outer - half * half) - d1.rotated(PI * 0.5) * half,
-		d1 * sqrt(inner * inner - half * half) - d1.rotated(PI * 0.5) * half,
+		d1 * sqrt(outer * outer - end_half * end_half) - d1.rotated(PI * 0.5) * end_half,
+		d1 * sqrt(inner * inner - end_half * end_half) - d1.rotated(PI * 0.5) * end_half,
 		d0 * sqrt(inner * inner - half * half) + d0.rotated(PI * 0.5) * half,
 	]
 	var start := corners[0].angle()
@@ -58,7 +59,9 @@ func _draw() -> void:
 		draw_colored_polygon(shape, Color(1, 1, 1, 0.16))
 		var fill := clampf(value * SEGMENTS - float(i), 0.0, 1.0)
 		if ready_to_fire: fill = 1.0
-		if fill > 0.0: draw_colored_polygon(shape, Color(colour.lightened(0.15 * pulse if ready_to_fire else 0.0), 0.35 + 0.65 * fill))
+		# The lit part is as long as the charge: a segment that is 3/5 full is lit for 3/5 of its length (43% = 8 whole segments + 3/5 of the next).
+		if fill >= 1.0: draw_colored_polygon(shape, Color(colour.lightened(0.15 * pulse if ready_to_fire else 0.0), 1.0))
+		elif fill > 0.0: draw_colored_polygon(segment(c, r, a0, a0 + step * fill, true), colour)
 	Icons.draw_ult(self, ship_id, c, r - 8.0, pulse if ready_to_fire else 0.0)
 	var tag := Rect2(Vector2(c.x - 24.0, size.y - 15.0), Vector2(48, 15))
 	draw_rect(tag, Color(0.02, 0.03, 0.07, 0.95))
