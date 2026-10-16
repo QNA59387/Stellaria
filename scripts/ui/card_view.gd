@@ -402,18 +402,19 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	draw_multiline_string_outline(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, 5, Color(0, 0, 0, 0.6))
 	draw_multiline_string(FONT_TITLE, rect.position + Vector2(14, 98), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28.0, 27, 2, Color(1, 1, 1))
 	# A sharp divider: a slim bar with a diamond in the middle, in the rarity gradient.
-	var divider_y := rect.position.y + 142.0
-	var gap := 10.0 if not AttrIcons.has_icon(group) else 24.0
+	var attributed := AttrIcons.has_icon(group)
+	var divider_y := rect.position.y + (150.0 if attributed else 142.0)
+	var gap := 10.0 if not AttrIcons.has_icon(group) else 18.0
 	draw_line(Vector2(rect.position.x + 22.0, divider_y), Vector2(rect.get_center().x - gap, divider_y), Color(colour, 0.9), 2.0, true)
 	draw_line(Vector2(rect.get_center().x + gap, divider_y), Vector2(rect.end.x - 22.0, divider_y), Color(second, 0.9), 2.0, true)
 	if AttrIcons.has_icon(group):
-		AttrIcons.draw_icon(self, group, Vector2(rect.get_center().x, divider_y), 16.0, float(run.card_age))
+		AttrIcons.draw_icon(self, group, Vector2(rect.get_center().x, divider_y), 12.0, float(run.card_age))
 	else:
 		var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
 		draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
 	var description := String(card.description).replace("+", "+ ")
-	var description_size := 21 if description.length() < 44 else (18 if description.length() < 78 else 16)
-	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 170), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, description_size, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+	var description_size := (21 if description.length() < 44 else (18 if description.length() < 78 else 16)) - (3 if attributed and description.length() >= 30 else 0)
+	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 188 if attributed else 170), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, description_size, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 	# The foot: the owned count as a little bar of cells (filled for each copy held), then the figures.
 	var owned := int(run.state.owned.get(card.id, 0))
 	var cap := int(card.cap)

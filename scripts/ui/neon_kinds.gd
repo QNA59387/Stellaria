@@ -568,13 +568,7 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 		var d := Vector2.from_angle(float(k) * PI * 0.5 + PI * 0.25)
 		ticks.append(center + d * body * 1.12); ticks.append(center + d * body * 1.50)
 	canvas.draw_multiline(ticks, reticle, 1.4, true)
-	var reach := 1600.0 if warning > 0.0 else body * 3.0
-	var dashes := PackedVector2Array()
-	var d := body * 0.5
-	while d < reach:
-		dashes.append(muzzle + facing * d); dashes.append(muzzle + facing * minf(d + 9.0, reach))
-		d += 18.0
-	canvas.draw_multiline(dashes, Color(colour, 0.65 if warning > 0.0 else 0.30), 1.5, true)
+	# (The dotted line in front of the muzzle was removed at the user's request, 2026-10-16.)
 ## 중력 렌즈: a black hole in the manner of a film still: a pitch-black shadow, a thin photon ring,
 ## a slanted accretion disc made of hundreds of fine glowing streaks (white-hot inside, orange, then
 ## dim brown outside; brighter on the side swinging toward us, with slow swirls), and the far side

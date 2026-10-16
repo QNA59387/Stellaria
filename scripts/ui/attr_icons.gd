@@ -96,14 +96,15 @@ static func draw_motif(canvas: CanvasItem, group: String, rect: Rect2, time: flo
 					var d := Vector2.from_angle(float(arm) * PI / 3.0 + time * 0.2 + float(k))
 					canvas.draw_line(p - d * 4.0, p + d * 4.0, Color(col, a * 2.4 * sin(cycle * PI)), 1.2, true)
 		"전기":
-			for k in 3:
-				var flicker := fposmod(time * 1.3 + float(k) * 0.37, 1.0)
-				if flicker > 0.35: continue
-				var start := Vector2(rect.position.x + rect.size.x * (0.2 + 0.3 * float(k)), rect.position.y + 24.0)
-				var points := PackedVector2Array([start])
-				for step in 6:
-					points.append(points[points.size() - 1] + Vector2(sin(float(step) * 2.7 + float(k) * 5.0 + floorf(time * 1.3)) * 14.0, (rect.size.y - 50.0) / 6.0))
-				canvas.draw_polyline(points, Color(col, a * 3.0 * (1.0 - flicker / 0.35)), 1.6, true)
+			# Not a bolt (too loud): a few tiny sparks that flick on and off, each a short crooked stroke.
+			for k in 10:
+				var flick := fposmod(time * 1.1 + float(k) * 0.173, 1.0)
+				if flick > 0.28: continue
+				var base := Vector2(rect.position.x + rect.size.x * fposmod(float(k) * 0.37 + 0.11, 1.0), rect.position.y + 30.0 + (rect.size.y - 60.0) * fposmod(float(k) * 0.61 + floorf(time * 1.1 + float(k) * 0.173) * 0.23, 1.0))
+				var fade := 1.0 - flick / 0.28
+				var mid := base + Vector2(3.0 * sin(float(k) * 3.1), 3.5)
+				canvas.draw_polyline(PackedVector2Array([base, mid, mid + Vector2(-2.5 * cos(float(k)), 4.0)]), Color(col, a * 3.2 * fade), 1.2, true)
+				canvas.draw_circle(base, 1.2, Color(col, a * 3.0 * fade))
 		"방벽":
 			var size := 22.0
 			for row in 9:

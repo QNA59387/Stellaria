@@ -985,3 +985,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - XP: grades by value (`Visuals.xp_tier`, `xp_gem`: 5 looks from a plain stone to a rayed gold gem); the bar climbs smoothly and wraps at a level-up (`_step_xp`; headless shows real values).
 - Ships: `ship_art.gd` six distinct hulls, drawn 1.3x in play; ultimate SYSTEM: `ultimates.gd` (charge 0.7/s + 1.4 per kill + 25 per boss, Space to fire, neutral placeholder effect), `ultimate_gauge.gd` left of the vitals plate, ship select shows "궁극기 - 효과는 아직 정해지지 않았습니다"; the real effects are to be decided with the user.
 - Tests: ship_test 116/0; suite green apart from known random-draw flakiness (card_logic_fixes / ui_input_gate / operational_ui occasionally when the drawn card equals a start card).
+
+## 2026-10-16 Claude Sonnet 5.5 - fixes from the user's screenshots
+- Removed the dotted line in front of the sniper muzzle; ship hulls are now painted PNGs (assets/ships/ship_*.png, made by tools/make_ships.py, drawn as a textured quad with code flames; the polygon drawing stays as fallback); cards: badge smaller and the text moved down so they no longer overlap, the electric motif is now tiny flicking sparks instead of a bolt, special/perk draws get a wider gap; the perk tier label reads "특성".

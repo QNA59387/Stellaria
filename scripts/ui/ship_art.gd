@@ -27,6 +27,20 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 	_fill(canvas, PackedVector2Array([gem[0], gem[1], gem[2]]), Color.WHITE if white else tint)
 	canvas.draw_circle(at + f * length * 0.12 + s * width * 0.1, 1.0, Color(1, 1, 1, 0.9))
 
+## Engine flames per ship: [forward offset, side offset, size].
+const FLAMES := {
+	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
+	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
+}
+static var _textures := {}
+
+static func _texture(id: String) -> Texture2D:
+	if _textures.has(id): return _textures[id]
+	var path := "res://assets/ships/ship_%s.png" % id
+	var texture: Texture2D = load(path) if ResourceLoader.exists(path) else null
+	_textures[id] = texture
+	return texture
+
 static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time: float, white: bool, moving: bool, style: Dictionary) -> void:
 	var f := Vector2.from_angle(angle)
 	var s := f.orthogonal()
@@ -39,6 +53,15 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 	var deep := hull.darkened(0.72).lerp(neon, 0.15)
 	if white: mid = Color.WHITE; shade = Color.WHITE; deep = Color.WHITE
 	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.40))
+	# The hull is a painted picture (assets/ships/, user request 2026-10-16); the code drawing below is only the fallback.
+	var picture := _texture(id)
+	if picture != null and FLAMES.has(id):
+		for entry: Array in FLAMES[id]: _flame(canvas, at + f * float(entry[0]) + s * float(entry[1]), f, s, flare * float(entry[2]), time, flame, float(entry[1]))
+		var corner_s := 32.0
+		var quad := PackedVector2Array([at + f * 37.5 - s * corner_s, at + f * 37.5 + s * corner_s, at - f * 26.5 + s * corner_s, at - f * 26.5 - s * corner_s])
+		var tint := Color(2.6, 2.6, 2.6, 1.0) if white else Color.WHITE
+		canvas.draw_polygon(quad, PackedColorArray([tint, tint, tint, tint]), PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), picture)
+		return
 	match id:
 		"flare": _flare(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"splitter": _splitter(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)

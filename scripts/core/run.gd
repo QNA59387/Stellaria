@@ -850,7 +850,7 @@ func _show_cards() -> void:
 	if basic:
 		card_row = HBoxContainer.new()
 		card_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		card_row.add_theme_constant_override("separation", 22)
+		card_row.add_theme_constant_override("separation", 64 if (state.special_draw or state.perk_draw) else 22)
 		modal_column.add_child(card_row)
 	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
 	for i: int in shown:
