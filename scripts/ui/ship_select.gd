@@ -34,8 +34,8 @@ class Preview extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var time := Time.get_ticks_msec() * 0.001
-		var centre := size * 0.5 + Vector2(0, -8.0 + 5.0 * sin(time * 1.6))
-		Visuals.glow(self, centre + Vector2(0, 30), 90.0, Color(ship_style.get("neon", Color("46e4ff")), 0.12))
+		var centre := size * 0.5 + Vector2(0, 34.0 + 5.0 * sin(time * 1.6))
+		
 		draw_set_transform(centre, 0.0, Vector2.ONE * 3.3)
 		Visuals.ship(self, Vector2.ZERO, -PI * 0.5, time, false, true, ship_style)
 		draw_set_transform(Vector2.ZERO)

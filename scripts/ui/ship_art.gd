@@ -52,7 +52,7 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 	var shade := hull.darkened(0.5).lerp(neon, 0.2)
 	var deep := hull.darkened(0.72).lerp(neon, 0.15)
 	if white: mid = Color.WHITE; shade = Color.WHITE; deep = Color.WHITE
-	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.14))
+	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.14 if _texture(id) == null else 0.0))
 	# The hull is a painted picture (assets/ships/, user request 2026-10-16); the code drawing below is only the fallback.
 	var picture := _texture(id)
 	if picture != null and FLAMES.has(id):

@@ -38,12 +38,12 @@ for i, n in enumerate(names):
     print(n, rgba.size)
 # compose each into a 256x256 sprite: the ship spans ~54 units (216 px) tall, centred around forward +8 (pixel y 118)
 for n, im in zip(names, out_imgs):
-    scale = min(222.0 / im.height, 246.0 / im.width)
-    big = im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale))), Image.LANCZOS)
-    canvas = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
-    canvas.alpha_composite(big, ((256 - big.width) // 2, 118 - big.height // 2))
+    scale = min(444.0 / im.height, 492.0 / im.width)
+    big = im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale))), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2.0, percent=110, threshold=2))
+    canvas = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
+    canvas.alpha_composite(big, ((512 - big.width) // 2, 236 - big.height // 2))
     canvas.save(f'assets/ships/ship_{n}.png')
-sheet_out = Image.new('RGBA', (768, 512), (6, 10, 22, 255))
+sheet_out = Image.new('RGBA', (1536, 1024), (6, 10, 22, 255))
 for i, n in enumerate(names):
-    sheet_out.alpha_composite(Image.open(f'assets/ships/ship_{n}.png'), ((i % 3) * 256, (i // 3) * 256))
+    sheet_out.alpha_composite(Image.open(f'assets/ships/ship_{n}.png'), ((i % 3) * 512, (i // 3) * 512))
 sheet_out.convert('RGB').save('validation/20261016-ship-sprites-chatgpt.png')
