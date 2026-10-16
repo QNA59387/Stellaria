@@ -1016,3 +1016,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Ult emblems are now single white pictures inside the hexagon plate (details cut out). Gauge: 20 segments (5% each), no % text; ready = all gold + a SPACE tag on a dark plate.
 - Removed the "대쉬 N칸" note on the stamina bar. Ship select shows a numbers table (`Ships.stat_lines`): max HP, shield, damage, rate, bullets, pierce, move speed, dash cells, regen, shield recharge.
 - Evidence: all headless tests exit 0; captures validation/20261016ui2.png, 20261016sh-select-*.png. Human check pending.
+
+## 2026-10-16 Claude — gauge gaps even, percent tag in Orbitron
+- Ult gauge segments are polygons with parallel-sided, equal-width gaps (GAP 2.4 px). The tag under the emblem shows the charge in percent in Orbitron Bold (already in assets/fonts) and becomes SPACE when ready.
+- Evidence: validation/20261016ui4.png; operational_ui/theme_render/ultimates/ship tests pass.
