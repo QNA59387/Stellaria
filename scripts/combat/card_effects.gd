@@ -1,8 +1,8 @@
 extends RefCounted
 ## Source: reference/arcade/engine.py shot, tick, apply and collect_buff.
 const PERIODS := {"nova":8.0, "sun":3.0, "judgment":5.0, "meteor":7.0, "singularity":9.0}
-const BUFFS := {"luck":18.0,"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.0,"triple":12.0,"pierce":14.0,"overcharge":10.0,"absorb":0.0}
-const BUFF_NAMES := {"luck":"행운","explosion":"폭발","repair":"수리","phase":"위상","rapid":"급속","triple":"삼중","pierce":"관통","overcharge":"과충전","absorb":"흡수"}
+const BUFFS := {"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.0,"triple":12.0,"pierce":14.0,"overcharge":10.0,"absorb":0.0}
+const BUFF_NAMES := {"explosion":"폭발","repair":"수리","phase":"무적","rapid":"가속","triple":"다중 사격","pierce":"관통","overcharge":"강화 사격","absorb":"흡수"}
 const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF,2.0,1.45,1.6,2.8,1.3,1.25,2.25,1.35,4.8,0.9,2.15,7.2]
 
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
@@ -281,7 +281,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 	while s.hostile.size() > 240: s.hostile.pop_front()
 
 static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool = false) -> void:
-	if int(enemy.kind) != 24 and s.rng.randf() < minf(0.08,0.01+s.stat("buff_drop")+(0.03 if s.active_buffs.has("luck") else 0)):
+	if int(enemy.kind) != 24 and s.rng.randf() < minf(0.08,0.01+s.stat("buff_drop")):
 		if s.buff_pickups.size() < 8:
 			var keys := BUFFS.keys()
 			s.buff_pickups.append({"pos":enemy.pos,"kind":keys[s.rng.randi_range(0,keys.size()-1)],"age":0.0})
@@ -302,7 +302,7 @@ static func collect(s: RefCounted, kind: String) -> void:
 	match kind:
 		"explosion":
 			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5))
-		"repair": s.heal(maxf(20,s.max_hp*0.25))
+		"repair": s.heal(maxf(20,s.max_hp*0.5))
 		"phase": s.phase_charges = mini(3,s.phase_charges+1)
 		"absorb":
 			for gem: Dictionary in s.gems: gem.attract = maxf(gem.attract,1.2)

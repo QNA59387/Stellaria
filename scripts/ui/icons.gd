@@ -3,9 +3,9 @@ extends RefCounted
 ## ultimates in the manner of Overwatch (a round badge with an emblem). Every icon is a small vector drawing in a dark disc with a ring in
 ## its colour so it reads on any background.
 
-const BUFF_NAMES := {"luck": "행운", "explosion": "폭발", "repair": "수리", "phase": "위상", "rapid": "급속", "triple": "삼중", "pierce": "관통", "overcharge": "과충전", "absorb": "흡수"}
+const BUFF_NAMES := {"explosion": "폭발", "repair": "수리", "phase": "무적", "rapid": "가속", "triple": "다중 사격", "pierce": "관통", "overcharge": "강화 사격", "absorb": "흡수"}
 const BUFF_COLORS := {
-	"luck": Color("97ff8b"), "explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"), "rapid": Color("48e6e7"),
+	"explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"), "rapid": Color("48e6e7"),
 	"triple": Color("ffbd47"), "pierce": Color("68b5ff"), "overcharge": Color("ff5ca5"), "absorb": Color("be82ff"),
 }
 const STATUS_COLORS := {"burn": Color("ff8a3c"), "slow": Color("8fe3ff"), "stun": Color("ffe45c"), "exposed": Color("ff6b6b")}
@@ -25,10 +25,6 @@ static func _badge(canvas: CanvasItem, c: Vector2, r: float, col: Color, back_al
 static func buff_glyph(canvas: CanvasItem, kind: String, c: Vector2, u: float, col: Color) -> void:
 	var bright := col.lightened(0.35)
 	match kind:
-		"luck":
-			for k in 4:
-				canvas.draw_circle(c + Vector2.from_angle(float(k) * PI * 0.5 + PI * 0.25) * u * 0.5, u * 0.48, col)
-			canvas.draw_line(c + Vector2(0, u * 0.3), c + Vector2(u * 0.25, u * 1.1), bright, 2.0, true)
 		"explosion":
 			var star := PackedVector2Array()
 			for i in 16: star.append(c + Vector2.from_angle(float(i) * TAU / 16.0) * u * (1.15 if i % 2 == 0 else 0.55))
@@ -76,16 +72,17 @@ static func draw_buff(canvas: CanvasItem, kind: String, c: Vector2, r: float) ->
 ## A buff lying on the field: the badge, a ring turning round it, a light column and its name underneath.
 static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector2, time: float) -> void:
 	var col: Color = BUFF_COLORS.get(kind, Color.WHITE)
-	var c := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 3.0)
-	var pulse := 0.5 + 0.5 * sin(time * 5.0 + at.y * 0.02)
-	canvas.draw_polygon(PackedVector2Array([c + Vector2(-12, 0), c + Vector2(12, 0), c + Vector2(4, -80), c + Vector2(-4, -80)]), PackedColorArray([Color(col, 0.35), Color(col, 0.35), Color(col, 0.0), Color(col, 0.0)]))
-	for k in 3: canvas.draw_circle(c, 40.0 + 6.0 * pulse - float(k) * 9.0, Color(col, 0.07))
-	draw_buff(canvas, kind, c, 22.0)
-	canvas.draw_arc(c, 29.0 + 2.0 * pulse, time * 2.0, time * 2.0 + PI * 1.2, 16, Color(1, 1, 1, 0.8), 2.0, true)
-	canvas.draw_arc(c, 29.0 + 2.0 * pulse, time * 2.0 + PI, time * 2.0 + PI * 2.2, 16, Color(1, 1, 1, 0.8), 2.0, true)
+	var c := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 2.5)
+	var pulse := 0.5 + 0.5 * sin(time * 4.0 + at.y * 0.02)
+	# Soft light behind it: wide faint layers, then a short column.
+	for k in 7: canvas.draw_circle(c, 46.0 + 4.0 * pulse - float(k) * 6.0, Color(col, 0.028))
+	canvas.draw_polygon(PackedVector2Array([c + Vector2(-9, 0), c + Vector2(9, 0), c + Vector2(3, -52), c + Vector2(-3, -52)]), PackedColorArray([Color(col, 0.22), Color(col, 0.22), Color(col, 0.0), Color(col, 0.0)]))
+	draw_buff(canvas, kind, c, 14.0)
+	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0, time * 2.0 + PI * 0.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
+	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0 + PI, time * 2.0 + PI * 1.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
 	var label := String(BUFF_NAMES.get(kind, kind))
-	canvas.draw_string_outline(font, c + Vector2(-40, 46), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, 5, Color(0, 0, 0, 0.9))
-	canvas.draw_string(font, c + Vector2(-40, 46), label, HORIZONTAL_ALIGNMENT_CENTER, 80, 15, col.lightened(0.5))
+	canvas.draw_string_outline(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, 4, Color(0, 0, 0, 0.9))
+	canvas.draw_string(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, col.lightened(0.5))
 
 ## Status over an enemy: burning, slowed, stunned, exposed. `r` is the badge radius.
 static func draw_status(canvas: CanvasItem, kind: String, c: Vector2, r: float, time: float) -> void:

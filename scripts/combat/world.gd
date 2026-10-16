@@ -114,7 +114,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 func _process(dt: float) -> void:
@@ -164,6 +164,7 @@ func _draw_ultimate_fx() -> void:
 		var pulse: float = 0.5 + 0.5 * sin(time * 8.0)
 		draw_arc(state.player, 40.0 + 3.0 * pulse, 0.0, TAU, 40, Color(0.5, 1.0, 0.8, 0.7), 4.0, true)
 		draw_arc(state.player, 48.0, time * 2.0, time * 2.0 + 2.0, 20, Color(1, 1, 1, 0.8), 2.5, true)
+		glows.append([state.player, 90.0, Color(0.4, 1.0, 0.8, 0.30)])
 	if state.ult_fortress > 0.0:
 		var hexagon := PackedVector2Array()
 		for i in 7: hexagon.append(state.player + Vector2.from_angle(float(i) * TAU / 6.0 + time * 0.8) * 62.0)
@@ -174,6 +175,7 @@ func _draw_ultimate_fx() -> void:
 	if state.ult_freeze > 0.0:
 		var fade: float = clampf(state.ult_freeze / 0.6, 0.0, 1.0)
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.55, 0.85, 1.0, 0.09 * fade))
+		_draw_vignette(Color(0.7, 0.95, 1.0, 0.30 * fade), 170.0)
 		for i in 26:
 			var phase: float = fposmod(time * 0.15 + float(i) * 0.173, 1.0)
 			var at := Vector2(fposmod(float(i) * 197.0 + 80.0 * sin(time * 0.4 + float(i)), 1280.0), 78.0 + phase * 642.0)
@@ -182,11 +184,13 @@ func _draw_ultimate_fx() -> void:
 				draw_line(at - d * 5.0, at + d * 5.0, Color(0.85, 0.97, 1.0, 0.7), 1.5, true)
 	if state.ult_fire > 0.0:
 		var heat: float = clampf(state.ult_fire / 2.0, 0.0, 1.0) * 0.5 + 0.5
+		_draw_vignette(Color(1.0, 0.35, 0.05, 0.22 * heat), 150.0)
 		for i in 18:
 			var ember := Vector2(fposmod(float(i) * 211.0 + 30.0 * sin(time + float(i)), 1280.0), 720.0 - fposmod(time * (60.0 + float(i % 5) * 20.0) + float(i) * 83.0, 640.0))
 			draw_circle(ember, 2.5, Color(1.0, 0.55, 0.2, 0.6 * heat))
 	if state.ult_storm > 0.0:
 		draw_rect(Rect2(0, 0, 1280, 720), Color(0.7, 0.8, 1.0, 0.03 + 0.03 * sin(time * 40.0)))
+		_draw_vignette(Color(1.0, 0.9, 0.3, 0.14 + 0.08 * sin(time * 23.0)), 120.0)
 	if not state.ult_zone.is_empty():
 		var zone: Dictionary = state.ult_zone
 		var reach: float = float(zone.radius)
@@ -200,6 +204,91 @@ func _draw_ultimate_fx() -> void:
 			var angle: float = float(i) * 2.399 + time * 0.4
 			draw_circle(zone.pos + Vector2.from_angle(angle) * reach * (1.0 - cycle), 2.6 * (1.0 - cycle) + 0.8, Color(0.95, 0.7, 1.0, 0.8 * sin(cycle * PI)))
 		glows.append([zone.pos, reach * 0.9, Color(0.6, 0.2, 0.9, 0.25 * life_part)])
+
+## The cast of an ultimate, one look for each ship: `flash.life` runs 1.2 s down to 0.
+func _draw_ult_cast(flash: Dictionary) -> void:
+	var cast: float = clampf(1.0 - float(flash.life) / 1.2, 0.0, 1.0)
+	var fade: float = 1.0 - cast
+	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
+	var at: Vector2 = flash.pos
+	var reach: float = float(flash.radius)
+	var id: String = state.ship_id
+	var col: Color = Icons.ULT_COLORS.get(id, Color(1.0, 0.95, 0.7))
+	var burst: bool = reach > 400.0 and id == "titan" # the shockwave ending the fortress is the biggest ring
+	# Every cast: a flash over the screen that dies fast, a bright core and rings in the colour of the ship.
+	draw_rect(Rect2(0, 0, 1280, 720), Color(col.lightened(0.6), 0.30 * pow(fade, 3.0)))
+	draw_circle(at, reach * (0.12 + 0.5 * quick), Color(1, 1, 1, 0.45 * fade * fade))
+	draw_arc(at, reach * (0.1 + 0.9 * quick), 0.0, TAU, 96, Color(col.lightened(0.5), 0.95 * fade), 12.0 * fade + 2.0, true)
+	draw_arc(at, reach * (0.06 + 0.7 * quick), 0.0, TAU, 96, Color(col, 0.8 * fade), 5.0 * fade + 1.0, true)
+	glows.append([at, reach * (0.7 + 0.5 * quick), Color(col, 0.42 * fade)])
+	match id:
+		"orion":
+			for k in 3:
+				var ring: float = clampf(cast * 1.4 - float(k) * 0.18, 0.0, 1.0)
+				var hex := PackedVector2Array()
+				for i in 7: hex.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + float(k) * 0.26) * reach * (0.2 + 0.8 * ring))
+				draw_polyline(hex, Color(col.lightened(0.4), 0.85 * (1.0 - ring)), 4.0, true)
+			for i in 14:
+				var rise: float = fposmod(cast * 1.3 + float(i) * 0.071, 1.0)
+				var p: Vector2 = at + Vector2(sin(float(i) * 2.3) * 120.0, 40.0 - rise * 190.0)
+				draw_line(p - Vector2(5, 0), p + Vector2(5, 0), Color(0.6, 1.0, 0.75, fade), 2.0, true)
+				draw_line(p - Vector2(0, 5), p + Vector2(0, 5), Color(0.6, 1.0, 0.75, fade), 2.0, true)
+		"flare":
+			draw_circle(at, reach * (0.08 + 0.92 * quick), Color(1.0, 0.55, 0.15, 0.20 * fade))
+			draw_circle(at, reach * (0.05 + 0.5 * quick), Color(1.0, 0.85, 0.5, 0.35 * fade))
+			for i in 28:
+				var d := Vector2.from_angle(float(i) * TAU / 28.0)
+				var from: Vector2 = at + d * reach * (0.1 + 0.5 * quick)
+				draw_line(from, from + d * reach * (0.15 + 0.45 * fade) * (1.0 if i % 2 == 0 else 0.55), Color(1.0, 0.8, 0.4, 0.85 * fade), 4.0 * fade + 1.0, true)
+			draw_arc(at, reach * (0.1 + 0.8 * clampf(cast * 1.25, 0.0, 1.0)), 0.0, TAU, 96, Color(1.0, 0.45, 0.1, 0.8 * fade), 18.0 * fade + 2.0, true)
+		"splitter":
+			for i in 9:
+				if cast > 0.55 + float(i % 3) * 0.1: continue
+				var x: float = fposmod(at.x + (float(i) - 4.0) * 150.0 + sin(float(i) * 7.1) * 60.0, 1280.0)
+				var end := Vector2(x, 160.0 + fposmod(float(i) * 97.0, 440.0))
+				var prev := Vector2(x + sin(float(i)) * 40.0, 70.0)
+				var seg := 9
+				for j in seg:
+					var t: float = float(j + 1) / float(seg)
+					var next: Vector2 = end if j == seg - 1 else prev.lerp(end, 1.0 / float(seg - j))
+					if j < seg - 1: next.x += sin(float(i * 13 + j) * 4.7) * 26.0 * (1.0 - t)
+					draw_line(prev, next, Color(1.0, 0.96, 0.6, fade), 5.0 * fade + 1.5, true)
+					draw_line(prev, next, Color(1, 1, 1, fade), 1.8, true)
+					prev = next
+				glows.append([end, 90.0, Color(1.0, 0.9, 0.4, 0.5 * fade)])
+		"titan":
+			for k in 2:
+				var ring: float = clampf(cast * 1.3 - float(k) * 0.2, 0.0, 1.0)
+				var hex := PackedVector2Array()
+				for i in 7: hex.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + 0.5) * reach * (0.15 + 0.85 * ring))
+				draw_colored_polygon(hex.slice(0, 6), Color(col, 0.08 * (1.0 - ring)))
+				draw_polyline(hex, Color(0.85, 0.95, 1.0, 0.95 * (1.0 - ring)), 8.0 * (1.0 - ring) + 2.0, true)
+			for i in 6:
+				var d := Vector2.from_angle(float(i) * TAU / 6.0 + 0.5)
+				draw_line(at + d * reach * 0.1, at + d * reach * (0.15 + 0.85 * quick), Color(0.85, 0.95, 1.0, 0.8 * fade), 3.0, true)
+			if burst: draw_rect(Rect2(0, 0, 1280, 720), Color(1, 1, 1, 0.2 * fade * fade))
+		"swift":
+			draw_rect(Rect2(0, 0, 1280, 720), Color(0.5, 0.85, 1.0, 0.16 * fade))
+			for i in 24:
+				var d := Vector2.from_angle(float(i) * TAU / 24.0 + 0.1)
+				var tip: Vector2 = at + d * reach * (0.2 + 0.9 * quick) * (1.0 if i % 2 == 0 else 0.7)
+				var base: Vector2 = at + d * reach * (0.05 + 0.5 * quick)
+				draw_colored_polygon(PackedVector2Array([base + d.orthogonal() * 7.0 * fade, tip, base - d.orthogonal() * 7.0 * fade]), Color(0.88, 0.98, 1.0, 0.85 * fade))
+		"piercer":
+			draw_circle(at, reach * 0.55 * quick, Color(0.12, 0.02, 0.2, 0.55 * fade))
+			for i in 30:
+				var swirl: float = float(i) * 2.399 + cast * 5.0
+				var rr: float = reach * (1.0 - cast) * fposmod(float(i) * 0.137 + 0.2, 1.0)
+				draw_circle(at + Vector2.from_angle(swirl) * rr, 3.0 * fade + 1.0, Color(0.95, 0.7, 1.0, 0.85 * fade))
+			draw_arc(at, reach * (1.0 - 0.8 * cast), 0.0, TAU, 96, Color(0.9, 0.5, 1.0, 0.9 * fade), 6.0, true)
+
+## Soft colour pressing in from the screen edges.
+func _draw_vignette(col: Color, depth: float) -> void:
+	var clear := Color(col, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(1280, 0), Vector2(1280, depth), Vector2(0, depth)]), PackedColorArray([col, col, clear, clear]))
+	draw_polygon(PackedVector2Array([Vector2(0, 720), Vector2(1280, 720), Vector2(1280, 720 - depth), Vector2(0, 720 - depth)]), PackedColorArray([col, col, clear, clear]))
+	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(0, 720), Vector2(depth, 720), Vector2(depth, 0)]), PackedColorArray([col, col, clear, clear]))
+	draw_polygon(PackedVector2Array([Vector2(1280, 0), Vector2(1280, 720), Vector2(1280 - depth, 720), Vector2(1280 - depth, 0)]), PackedColorArray([col, col, clear, clear]))
 
 ## Burning, slowed, stunned and exposed enemies show it at a glance: an effect on the body and a small icon over the health bar.
 func _draw_status(enemy: Dictionary) -> void:
@@ -890,13 +979,7 @@ func _draw() -> void:
 		elif flash.kind == "satellite_break":
 			_draw_plate_break(flash)
 		elif flash.kind == "ultimate":
-			# The cast: a white flash and big rings leaving the ship.
-			var cast: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)
-			var fade_out: float = 1.0 - cast
-			draw_circle(flash.pos, float(flash.radius) * (0.2 + 0.8 * cast), Color(1, 1, 1, 0.20 * fade_out * fade_out))
-			draw_arc(flash.pos, float(flash.radius) * (0.15 + 0.85 * cast), 0.0, TAU, 80, Color(1.0, 0.95, 0.7, 0.95 * fade_out), 10.0 * fade_out + 2.0, true)
-			draw_arc(flash.pos, float(flash.radius) * (0.1 + 0.7 * cast), 0.0, TAU, 80, Color(0.5, 0.9, 1.0, 0.8 * fade_out), 5.0 * fade_out + 1.0, true)
-			glows.append([flash.pos, float(flash.radius) * 0.9, Color(1.0, 0.9, 0.6, 0.35 * fade_out)])
+			_draw_ult_cast(flash)
 		elif flash.kind == "shard_block":
 			# A shot stopped dead by the shard: a bright ring, sparks flying back along the shot and a short flash.
 			var block: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)

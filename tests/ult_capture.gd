@@ -12,7 +12,7 @@ func shot(name: String) -> void:
 func capture() -> void:
 	var prefix := String(OS.get_cmdline_user_args()[0]) if OS.get_cmdline_user_args().size() > 0 else "ult"
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
-	for id: String in ["piercer", "swift", "titan"]:
+	for id: String in ["orion", "flare", "splitter", "titan", "swift", "piercer"]:
 		root.get_node("App").selected_ship = id
 		var run: Node = load("res://scenes/run.tscn").instantiate()
 		root.add_child(run)
@@ -24,7 +24,7 @@ func capture() -> void:
 		await create_timer(0.3).timeout
 		s.add_ult(100.0)
 		s.try_ultimate()
-		await create_timer(0.6).timeout
+		await create_timer(0.35).timeout
 		await shot("%s-%s" % [prefix, id])
 		run.queue_free()
 		await process_frame

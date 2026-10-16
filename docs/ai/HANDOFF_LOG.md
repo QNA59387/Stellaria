@@ -1000,3 +1000,9 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - New `scripts/ui/icons.gd`: buff pickup/HUD icons (9), enemy status marks (burn/slow/stun/exposed), per-ship ultimate emblems in the gauge. Dash cooldown note, buff seconds in the HUD.
 - Target outline now red with no dark stroke (no gap), glow added. Sniper warning lane/chevrons/ring, sniper shot afterimage. Shield break throws mild edge chips.
 - Evidence: headless suite all exit 0; windowed capture `validation/20261016st-all.png` eye-checked. Not VERIFIED by a human (feel/readability).
+
+## 2026-10-16 Claude — buff overhaul and ultimate casts
+- Buffs: luck removed (8 left); names 폭발/수리/무적(was 위상)/가속(was 급속)/다중 사격(was 삼중)/관통/강화 사격(was 과충전)/흡수; repair heals 50%, 강화 사격 +100% damage. Internal keys unchanged.
+- Pickups smaller with a soft back light; HUD timer icon: dark sweep now reaches the box corners, drawn under the glyph, frame over it, caption on a dark pill (no colour overlap).
+- Ultimate casts: ship-specific 1.2 s looks (`_draw_ult_cast` in world.gd) plus screen-edge vignettes for fire/frost/storm and a guard glow.
+- Evidence: all headless tests exit 0 after adapting card_effects/operational_ui/theme_render tests; windowed captures validation/20261016u-*.png, 20261016s2-all.png eye-checked (flare, splitter, pickups). Human feel check pending.

@@ -792,7 +792,7 @@ func start_death() -> void:
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
-	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (1.5 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
+	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:

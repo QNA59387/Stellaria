@@ -20,10 +20,10 @@ const ODDS := 8
 const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {
-	"luck": "18초 동안 버프 드롭률 +3%p", "explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해",
-	"repair": "획득 즉시 최대 체력의 25% 수리", "phase": "다음 피해 완전 차단 · 콤보 유지 · 최대 3회",
+	"explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해",
+	"repair": "획득 즉시 최대 체력의 50% 수리", "phase": "다음 피해 완전 차단 · 콤보 유지 · 최대 3회",
 	"rapid": "12초 동안 이동 속도 +40%", "triple": "12초 동안 발사 탄환 +2",
-	"pierce": "14초 동안 관통 +3", "overcharge": "10초 동안 공격력 +50%",
+	"pierce": "14초 동안 관통 +3", "overcharge": "10초 동안 공격력 +100%",
 	"absorb": "화면의 모든 경험치 구슬을 즉시 끌어당김"}
 const COMBO_THRESHOLDS := [5, 15, 30, 50, 80, 120, 175, 250, 350, 500, 700, 950, 1250, 1650, 2200, 3000]
 
@@ -40,12 +40,12 @@ static func cooldown(s: RefCounted, effect: String) -> Array[float]:
 	return [maxf(0, period - fmod(s.special_timer, period)), period]
 
 static func buff_drop_chance(s: RefCounted) -> float:
-	return minf(0.08, 0.01 + s.stat("buff_drop") + (0.03 if s.active_buffs.has("luck") else 0.0))
+	return minf(0.08, 0.01 + s.stat("buff_drop") )
 
 ## Buffs and timed skills that are running now (source HUD buff_status and cooldowns).
 static func status_lines(s: RefCounted) -> Array[String]:
 	var lines: Array[String] = []
-	if s.phase_charges > 0: lines.append("위상 방어  ×%d" % s.phase_charges)
+	if s.phase_charges > 0: lines.append("무적  ×%d" % s.phase_charges)
 	for kind: String in s.active_buffs:
 		lines.append("%s  %.1f초" % [Effects.BUFF_NAMES[kind], float(s.active_buffs[kind])])
 	var seen := {}

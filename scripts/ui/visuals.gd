@@ -9,7 +9,7 @@ const ShipArt = preload("res://scripts/ui/ship_art.gd")
 const THEME := "res://assets/theme/"
 const LIGHT_DIRECTION := Vector2(-0.62, -0.78)   # Light comes from the upper left.
 const WARM := Color(1.0, 0.80, 0.64)
-const BUFF_COLORS := {"luck": Color("97ff8b"), "explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"),
+const BUFF_COLORS := {"explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"),
 	"rapid": Color("48e6e7"), "triple": Color("ffbd47"), "pierce": Color("b9c8ff"), "overcharge": Color("ff5f86"), "absorb": Color("7df5ff")}
 static var _textures := {}
 static var _fonts := {}

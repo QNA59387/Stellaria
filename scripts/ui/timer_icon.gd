@@ -27,15 +27,18 @@ func update(part: float, text: String = "") -> void:
 	caption = text
 	queue_redraw()
 
-## Points of the elapsed wedge, clockwise from the top; empty when nothing has elapsed.
+## Points of the elapsed wedge, clockwise from the top, reaching right to the edge of the box (so the corners are swept too);
+## empty when nothing has elapsed.
 func sweep_points(center: Vector2, radius: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	var elapsed := 1.0 - remaining
 	if elapsed <= 0.001: return points
 	points.append(center)
-	var steps := maxi(2, int(ceil(elapsed * 40.0)))
+	var steps := maxi(2, int(ceil(elapsed * 64.0)))
 	for i in steps + 1:
-		points.append(center + Vector2.from_angle(-PI / 2 + TAU * elapsed * float(i) / steps) * radius)
+		var d := Vector2.from_angle(-PI / 2 + TAU * elapsed * float(i) / steps)
+		var reach := radius / maxf(absf(d.x), absf(d.y))
+		points.append(center + d * reach)
 	return points
 
 func _draw() -> void:
@@ -47,17 +50,23 @@ func _draw() -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = BACK
 	style.set_corner_radius_all(9)
-	style.border_color = color
-	style.set_border_width_all(2)
 	draw_style_box(style, box)
-	_draw_glyph(center + Vector2(0, -3 if caption != "" else 0), minf(size.x, size.y) * 0.26)
-	var wedge := sweep_points(center, minf(size.x, size.y) * 0.5 - 3.0)
+	# The dark wedge of the time gone, under the glyph so the picture stays clear; the frame goes over it.
+	var wedge := sweep_points(center, minf(size.x, size.y) * 0.5 - 2.0)
 	if wedge.size() >= 3:
 		draw_colored_polygon(wedge, SWEEP)
-		# The hand of the clock.
-		draw_line(center, wedge[wedge.size() - 1], Color(color.lightened(0.5), 0.95), 1.5, true)
+		draw_line(center, wedge[wedge.size() - 1], Color(1, 1, 1, 0.8), 1.5, true)
+	_draw_glyph(center + Vector2(0, -4 if caption != "" else 0), minf(size.x, size.y) * 0.22)
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0, 0, 0, 0)
+	frame.set_corner_radius_all(9)
+	frame.border_color = color
+	frame.set_border_width_all(2)
+	draw_style_box(frame, box)
 	if caption != "" and font != null:
-		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(0.92, 0.96, 1.0))
+		var tw := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 6.0
+		draw_rect(Rect2(Vector2((size.x - tw) / 2.0, size.y - 15), Vector2(tw, 13)), Color(0, 0, 0, 0.72))
+		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 11, Color(0.95, 0.98, 1.0))
 
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)

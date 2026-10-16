@@ -243,9 +243,9 @@ func verify() -> void:
 	check(run.buff_icons.size() == 3 and run.buff_row.get_child_count() == 3,"three active buffs show three icons")
 	check(not run.effects_status.text.contains("과충전") and not run.effects_status.text.contains("위상") and run.effects_status.text.contains("재추첨 1회"),"buff names are no longer written out; other notices stay")
 	var over: Control = run.buff_icons["overcharge"]
-	check(over.glyph == "overcharge" and over.color == Visuals.BUFF_COLORS.overcharge and is_equal_approx(over.remaining,1.0) and over.tooltip_text.begins_with("과충전: 10초 동안 공격력 +50%") and over.tooltip_text.contains("남은 시간 10.0초"),"the icon knows its buff; hovering names it with its effect and the time left")
+	check(over.glyph == "overcharge" and over.color == Visuals.BUFF_COLORS.overcharge and is_equal_approx(over.remaining,1.0) and over.tooltip_text.begins_with("강화 사격: 10초 동안 공격력 +100%") and over.tooltip_text.contains("남은 시간 10.0초"),"the icon knows its buff; hovering names it with its effect and the time left")
 	check(is_equal_approx(run.buff_icons["rapid"].remaining,0.5),"half of the base time left shows half a clock")
-	check(run.buff_icons["phase"].caption == "×2" and run.buff_icons["phase"].remaining == 1.0 and run.buff_icons["phase"].tooltip_text.begins_with("위상: "),"phase guards show their count without a clock")
+	check(run.buff_icons["phase"].caption == "×2" and run.buff_icons["phase"].remaining == 1.0 and run.buff_icons["phase"].tooltip_text.begins_with("무적: "),"phase guards show their count without a clock")
 	check(over.mouse_filter == Control.MOUSE_FILTER_PASS and over.get_global_rect().size.x >= 40 and screen.encloses(over.get_global_rect()),"icons can be hovered and are on screen")
 	s.active_buffs["overcharge"] = 13.5
 	run._update_hud()

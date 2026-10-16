@@ -200,7 +200,7 @@ func verify() -> void:
 	s.hurt(1000)
 	check(s.phase_charges == 2 and s.hp == 100 and s.shield == 25,"phase consumes before shield or HP")
 	Effects.collect(s,"overcharge")
-	check(s.attack_damage() == 15,"overcharge damage multiplier")
+	check(s.attack_damage() == 20,"overcharge damage multiplier")
 	Effects.collect(s,"overcharge")
 	check(s.active_buffs.overcharge == 13.5,"repeated buff extends by thirty-five percent")
 	Effects.advance_status(s,20)
@@ -230,13 +230,11 @@ func verify() -> void:
 	check(e.hp == 950,"explosion pickup damages the entire field")
 	s.hp = 30
 	Effects.collect(s,"repair")
-	check(s.hp == 55,"repair pickup heals twenty-five percent")
+	check(s.hp == 80,"repair pickup heals fifty percent")
 	Effects.collect(s,"rapid")
 	s.tick(1,Vector2.RIGHT,Vector2.ZERO,false)
 	check(s.velocity.x > 285,"rapid pickup multiplies movement speed by 1.4")
 	s = fresh()
-	Effects.collect(s,"luck")
-	check(s.active_buffs.luck == 18,"luck pickup has eighteen-second duration")
 	take(s,"nova")
 	s.special_timer = 7.99
 	s.hostile.append({"pos":s.player+Vector2(250,0),"velocity":Vector2.ZERO,"damage":1})

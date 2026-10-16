@@ -15,8 +15,8 @@ func capture() -> void:
 	var s: RefCounted = run.state
 	s.spawning = false
 	s.hp = 1e6; s.max_hp = 1e6
-	var kinds := ["luck", "explosion", "repair", "phase", "rapid", "triple", "pierce", "overcharge", "absorb"]
-	for i in kinds.size(): s.buff_pickups.append({"pos": Vector2(120 + i * 110, 560), "kind": kinds[i], "age": 0.0})
+	var kinds := ["explosion", "repair", "phase", "rapid", "triple", "pierce", "overcharge", "absorb"]
+	for i in kinds.size(): s.buff_pickups.append({"pos": Vector2(160 + i * 120, 560), "kind": kinds[i], "age": 0.0})
 	s.active_buffs["rapid"] = 8.0; s.active_buffs["pierce"] = 5.5; s.active_buffs["triple"] = 11.0
 	var a: Dictionary = s.spawn_enemy(Vector2(500, 250), 2); a.hp = 60.0; a.burn = 1.0; a.burn_time = 4.0; a.velocity = Vector2.ZERO
 	var b: Dictionary = s.spawn_enemy(Vector2(700, 250), 2); b.hp = 70.0; b.velocity = Vector2.ZERO

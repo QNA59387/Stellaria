@@ -47,7 +47,7 @@ func capture() -> void:
 	var prism: Dictionary = s.spawn_enemy(Vector2(1000, 330), 17)
 	prism.speed = 0.0; prism.velocity = Vector2.ZERO
 	load("res://scripts/combat/special_enemies.gd").emit_prism(s, prism)
-	var buff_kinds := ["luck", "explosion", "repair", "phase", "rapid", "triple", "pierce", "overcharge", "absorb"]
+	var buff_kinds := ["explosion", "repair", "phase", "rapid", "triple", "pierce", "overcharge", "absorb"]
 	for i in buff_kinds.size():
 		s.buff_pickups.append({"pos": Vector2(90 + 125 * i, 650), "kind": buff_kinds[i], "age": 0.0})
 	# Shoot the first orbit plate away and let the effect show.
