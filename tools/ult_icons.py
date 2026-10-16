@@ -81,28 +81,25 @@ def orion():
     p.C(shield_pts(CX, 295, 790, 190))
     p.S(shield_pts(CX, 318, 760, 168))
     p.C([(CX-48, 400), (CX+48, 400), (CX+48, 520), (CX+158, 520), (CX+158, 616), (CX+48, 616), (CX+48, 736), (CX-48, 736), (CX-48, 616), (CX-158, 616), (CX-158, 520), (CX-48, 520)])
-    for c, r in (((190, 300), 22), ((835, 740), 22), ((860, 250), 16), ((170, 770), 16)): spark(p, c, r)
     p.save("ult_orion")
 
+def flame_pts(k, c=(CX, CY)):
+    f = [(0, -250), (60, -170), (125, -90), (165, 0), (160, 95), (105, 170), (0, 215), (-105, 170), (-160, 95), (-150, 10), (-105, -60), (-95, -10), (-60, -90), (-25, -170)]
+    return [(c[0]+x*k, c[1]+y*k) for x, y in f]
+
 def flare():
-    """태양 폭발: a sun whose long pointed rays and short flames burst outward, with a flame in its heart."""
+    """태양 폭발: one jagged blast with a bold flame cut into it (and a smaller flame inside) - nothing else."""
     p = Pen()
-    for i in range(16):
-        a = i*22.5-90
-        L = 465 if i % 2 == 0 else 375
-        p.S([P(235, a-9), P(L, a), P(235, a+9)])
-        if i % 2 == 0:
-            p.S([P(255, a-11), P(L, a), P(255, a+11)])
-    for i in range(16):
-        a = i*22.5-90+11.25
-        p.S([P(235, a-7), P(330, a), P(235, a+7)])
-    p.sc((CX, CY), 260)
-    p.cc((CX, CY), 222)
-    p.sc((CX, CY), 210)
-    p.cc((CX, CY), 165)
-    p.sc((CX, CY), 153)
-    p.C([(CX, CY-135), (CX+60, CY-45), (CX+95, CY+35), (CX+55, CY+115), (CX, CY+135), (CX-55, CY+115), (CX-95, CY+35), (CX-60, CY-45)])
-    p.S([(CX, CY-55), (CX+34, CY+20), (CX+20, CY+85), (CX, CY+95), (CX-20, CY+85), (CX-34, CY+20)])
+    rnd = random.Random(3)
+    pts = []
+    for i in range(24):
+        a = i*15-90
+        r = (465 if i % 2 == 0 else 300)+(rnd.uniform(-18, 10) if i % 2 == 0 else 0)
+        pts.append(P(r, a))
+    p.S(pts)
+    p.C(flame_pts(1.28))
+    p.S(flame_pts(0.88, (CX, CY+16)))
+    p.C(flame_pts(0.42, (CX, CY+55)))
     p.save("ult_flare")
 
 def bolt(c, s):
@@ -127,7 +124,6 @@ def splitter():
         p.d.polygon(b, outline=0, width=24)
         p.S(b)
     p.path([(512+0.1*205, 665-0.9*205), (512-0.3*205, 665), (512-0.05*205, 665+0.05*205), (512-0.2*205, 665+0.85*205)], CUT, 0)
-    for c, r in (((150, 600), 22), ((880, 600), 22), ((200, 830), 18), ((830, 830), 18)): spark(p, c, r)
     p.save("ult_splitter")
 
 def titan():
@@ -194,8 +190,6 @@ def piercer():
     p.C(inner_l+inner_r[::-1][1:])
     heart(p, (255, 440), 8)
     heart(p, (780, 360), 9)
-    heart(p, (300, 265), 5)
-    heart(p, (750, 560), 6)
     p.save("ult_piercer")
 
 if __name__ == "__main__":

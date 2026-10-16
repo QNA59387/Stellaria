@@ -1040,3 +1040,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude — ult emblems made literal (no castle)
 - User: no fortress structures, more intuitive, keep the detail. orion = shield+cross with two circling repair arrows; flare = sun with long rays and a flame heart; splitter = storm cloud+3 bolts (kept); titan = big honeycomb-cell shield with a barrier arc (castle removed); swift = snowflake with clock heart (kept); piercer = jagged dimensional rift in a ground-field ellipse with hearts rising. Evidence: validation/20261016p.png, tests exit 0.
+
+## 2026-10-16 Claude — flare emblem simplified, accents trimmed
+- User: explosion icon was too much and lacked character. flare = one jagged blast with a bold flame cut out and a smaller flame inside; sparks removed from orion/splitter, piercer down to two hearts. Evidence: validation/20261016q.png. Only PNG assets changed.
