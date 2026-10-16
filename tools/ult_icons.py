@@ -80,7 +80,7 @@ def orion():
     p.S(shield_pts(CX, 250, 840, 235))
     p.C(shield_pts(CX, 295, 790, 190))
     p.S(shield_pts(CX, 318, 760, 168))
-    p.C([(CX-48, 400), (CX+48, 400), (CX+48, 520), (CX+158, 520), (CX+158, 616), (CX+48, 616), (CX+48, 736), (CX-48, 736), (CX-48, 616), (CX-158, 616), (CX-158, 520), (CX-48, 520)])
+    p.C([(CX-34, 455), (CX+34, 455), (CX+34, 525), (CX+104, 525), (CX+104, 593), (CX+34, 593), (CX+34, 663), (CX-34, 663), (CX-34, 593), (CX-104, 593), (CX-104, 525), (CX-34, 525)])
     p.save("ult_orion")
 
 def flame_pts(k, c=(CX, CY)):
@@ -111,19 +111,12 @@ def splitter():
     p = Pen()
     puffs = [((250, 330), 110), ((380, 250), 150), ((560, 225), 165), ((730, 290), 135), ((820, 360), 85)]
     for c, r in puffs: p.sc(c, r)
-    p.S([(170, 330), (880, 330), (880, 420), (170, 420)])
-    teeth = [(170, 420)]
-    for i in range(8):
-        x = 170+i*89
-        teeth += [(x+30, 470), (x+60, 420)]
-    p.S(teeth+[(880, 420)])
+    p.S([(170, 330), (880, 330), (880, 400), (170, 400)])
     for c, r in puffs[:4]:
         p.arc(r*0.72, 200, 300, CUT, 0, c)
     for c, sz in (((290, 690), 125), ((734, 690), 125), ((512, 665), 205)):
         b = bolt(c, sz)
-        p.d.polygon(b, outline=0, width=24)
         p.S(b)
-    p.path([(512+0.1*205, 665-0.9*205), (512-0.3*205, 665), (512-0.05*205, 665+0.05*205), (512-0.2*205, 665+0.85*205)], CUT, 0)
     p.save("ult_splitter")
 
 def titan():
@@ -176,20 +169,29 @@ def heart(p, c, k, fill=255):
         pts.append((c[0]+x*k, c[1]-y*k))
     (p.S if fill else p.C)(pts)
 
+def stream(a0, swirl, r0, r1, width):
+    """A tapering curved stream flowing from radius r0 (wide) in to r1 (a point), curling by `swirl` degrees on the way."""
+    left, right = [], []
+    for i in range(21):
+        t = i/20
+        r = r0+(r1-r0)*t
+        a = a0+swirl*(1-t)
+        w = width*(1-t)**0.6
+        left.append(P(r, a+math.degrees(w/r)))
+        right.append(P(r, a-math.degrees(w/r)))
+    return left+right[::-1]
+
 def piercer():
-    """절대 균열: a dimensional rift torn open in a ground field; hearts rise out of it toward the ship (health drained and regained)."""
+    """절대 균열: life is torn out of everything around and streams into the heart at the centre."""
     p = Pen()
-    for rx, ry, w in ((345, 100, 24), (235, 66, 18)):
-        pts = [(CX+rx*math.cos(math.radians(a)), 800+ry*math.sin(math.radians(a))) for a in range(0, 361, 6)]
-        p.path(pts, w)
-    lens_l = [(CX+10, 130), (CX-70, 250), (CX-10, 340), (CX-95, 470), (CX-25, 560), (CX-105, 690), (CX-30, 800), (CX, 880)]
-    lens_r = [(CX+10, 130), (CX+85, 250), (CX+25, 350), (CX+110, 480), (CX+35, 570), (CX+95, 700), (CX+30, 810), (CX, 880)]
-    p.S(lens_l+lens_r[::-1][1:])
-    inner_l = [(CX+8, 205), (CX-38, 280), (CX+2, 350), (CX-58, 470), (CX-12, 560), (CX-62, 690), (CX-10, 790)]
-    inner_r = [(CX+8, 205), (CX+52, 285), (CX+14, 355), (CX+68, 480), (CX+22, 570), (CX+56, 700), (CX+10, 790)]
-    p.C(inner_l+inner_r[::-1][1:])
-    heart(p, (255, 440), 8)
-    heart(p, (780, 360), 9)
+    for i in range(6):
+        a0 = i*60-90
+        p.S(stream(a0, 62, 420, 235, 82))
+        c = P(425, a0+62)
+        p.sc(c, 52)
+        p.cc(c, 26)
+    heart(p, (CX, CY-8), 12)
+    p.path([(CX-95, CY-95), (CX-60, CY-140)], CUT, 0)
     p.save("ult_piercer")
 
 if __name__ == "__main__":

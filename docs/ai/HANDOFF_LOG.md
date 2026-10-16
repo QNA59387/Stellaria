@@ -1043,3 +1043,6 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude — flare emblem simplified, accents trimmed
 - User: explosion icon was too much and lacked character. flare = one jagged blast with a bold flame cut out and a smaller flame inside; sparks removed from orion/splitter, piercer down to two hearts. Evidence: validation/20261016q.png. Only PNG assets changed.
+
+## 2026-10-16 Claude — splitter/orion/piercer emblem fixes
+- splitter: smooth cloud base, no black outline or vein over the bolts (bolts no longer overlap anything). orion: cross reduced (half-width 70 -> ~104 span). piercer: six tapering life streams curling in from small cores into a central heart (life drain). Evidence: validation/20261016r.png, 20261016s.png. Only PNG assets and tools/ult_icons.py changed.
