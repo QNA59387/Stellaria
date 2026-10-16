@@ -22,7 +22,7 @@ const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
-const HUD_KOREAN := preload("res://assets/fonts/HiKR-ExtraBold.ttf")
+const HUD_KOREAN := preload("res://assets/fonts/Pretendard-Bold.ttf")
 var state := State.new()
 var hud: Label
 var health: ProgressBar
@@ -300,7 +300,7 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ui_theme := Theme.new()
-	ui_theme.default_font = load("res://assets/fonts/BMHANNAPro.ttf")
+	ui_theme.default_font = load("res://assets/fonts/Pretendard-Medium.ttf")
 	ui_theme.default_font_size = 20
 	root.theme = ui_theme
 	layer.add_child(root)
@@ -758,7 +758,7 @@ func _update_hud() -> void:
 		boss_health.self_modulate = Color(1.0, 0.30, 0.78)
 		var rush_bar: BossBar = boss_health
 		rush_bar.boss_name = "급속 돌진체"
-		rush_bar.epithet = String(BOSS_EPITHETS[26])
+		rush_bar.epithet = ""
 		rush_bar.phase = 1
 		rush_bar.phases = 1
 		rush_bar.accent = Color(1.0, 0.30, 0.78)
@@ -769,7 +769,7 @@ func _update_hud() -> void:
 		boss_health.value = maxf(0,boss.hp)
 		var bar: BossBar = boss_health
 		bar.boss_name = String(App.source_catalog.meteors[int(boss.kind)].name)
-		bar.epithet = String(BOSS_EPITHETS.get(int(boss.kind), ""))
+		bar.epithet = "" # the epithet belongs to the arrival card; it no longer stays on the bar through the fight
 		bar.phase = int(boss.phase)
 		bar.phases = int(State.BossFlow.PHASES[int(boss.kind)])
 		bar.accent = State.BossFlow.COLORS[int(boss.kind)]

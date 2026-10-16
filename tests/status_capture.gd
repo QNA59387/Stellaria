@@ -23,6 +23,8 @@ func capture() -> void:
 	var b: Dictionary = s.spawn_enemy(Vector2(700, 250), 2); b.hp = 70.0; b.velocity = Vector2.ZERO
 	s.fields.append({"pos": Vector2(700, 250), "radius": 90.0, "power": 0.4, "life": 9.0, "shot": true})
 	var c: Dictionary = s.spawn_enemy(Vector2(900, 250), 2); c.stun_time = 4.0; c.velocity = Vector2.ZERO
+	var d: Dictionary = s.spawn_enemy(Vector2(300, 250), 2); d.hp = 80.0; d.buff_stacks = 1; d.velocity = Vector2.ZERO
+	var e7: Dictionary = s.spawn_enemy(Vector2(300, 400), 7); e7.hp = 80.0; e7.buff_stacks = 1; e7.velocity = Vector2.ZERO
 	var sniper: Dictionary = s.spawn_enemy(Vector2(1000, 400), 22); sniper.warning = 0.5; sniper.aim = s.player; sniper.velocity = Vector2.ZERO; sniper.speed = 0
 	s.hostile.append({"pos": Vector2(300, 400), "velocity": Vector2(-300, 0), "damage": 5.0, "radius": 3.0, "source": 22, "age": 0.0})
 	s.ult_charge = 43.0

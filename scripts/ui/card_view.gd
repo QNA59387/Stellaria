@@ -35,7 +35,7 @@ const RADIUS := 14.0
 ## bottom right, the small ones at the other two.
 const CUT_BIG := 26.0
 const CUT_SMALL := 9.0
-const FONT_TITLE := preload("res://assets/fonts/HiKR-ExtraBold.ttf")
+const FONT_TITLE := preload("res://assets/fonts/Pretendard-Bold.ttf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 
 var run # the run scene (scripts/core/run.gd)

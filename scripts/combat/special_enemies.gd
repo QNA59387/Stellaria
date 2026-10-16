@@ -589,12 +589,12 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 			return true
 	return false
 
-## The crystal shards that circle the 성간 파쇄자 (3, 5 in its second phase). They stop every shot and never break
+## The crystal shards that circle the 성간 파쇄자 (always 3 since 2026-10-16). They stop every shot and never break
 ## (user request 2026-10-16). The drawing in neon_kinds `_crusher` uses the same numbers: orbit = radius x 1.18 x 0.92 x 1.85.
 static func boss_shards(e: Dictionary, elapsed: float) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	if int(e.kind) != 13 or e.hp <= 0: return result
-	var count := 3 if int(e.get("phase", 1)) < 2 else 5
+	var count := 3
 	var orbit := float(e.radius) * 2.008
 	for i in count: result.append(e.pos + Vector2.from_angle(elapsed * 0.75 + float(i) * TAU / float(count)) * orbit)
 	return result

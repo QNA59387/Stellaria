@@ -23,7 +23,7 @@ func verify() -> void:
 	for card: Dictionary in catalog.upgrades: card_ids[card.id] = true
 	check(Ships.ids().size() == 6 and Ships.ids()[0] == "orion", "six ships, the default first")
 	for ship: Dictionary in Ships.SHIPS:
-		for id: String in ship.cards: check(card_ids.has(id), "%s start card %s exists in the catalog" % [ship.id, id])
+		check(ship.cards.is_empty(), "%s has no start cards" % ship.id)
 		var s := fresh(ship.id)
 		var rows := Ships.metrics(s)
 		var scores := []
@@ -34,8 +34,7 @@ func verify() -> void:
 			check(float(row.score) >= 0.0 and float(row.score) <= 10.0 and String(row.text) != "", "%s: a score and a tooltip text for every axis" % ship.id)
 		print("SHIP %s %s total %.1f" % [ship.id, scores, total])
 		check(s.ship_id == ship.id and s.ship_applied, "%s is recorded on the state" % ship.id)
-		for card_id: String in ship.cards: check(int(s.owned.get(card_id, 0)) == 1, "%s owns its start card %s" % [ship.id, card_id])
-		check(s.draw_count == 0 and s.high_cards == 0, "%s: start cards are no draws and no high-rarity cards" % ship.id)
+		check(s.owned.is_empty() and s.draw_count == 0 and s.high_cards == 0, "%s: starts with no cards at all" % ship.id)
 		check(is_equal_approx(s.hp, s.max_hp) and s.shield <= s.stat("shield") + 0.001 and is_equal_approx(s.stamina, s.max_stamina()), "%s starts at full health, shield and stamina" % ship.id)
 	# --- One attribute per ship, never neutral, none shared.
 	var attrs := {}
@@ -43,7 +42,7 @@ func verify() -> void:
 		check(String(ship.attr) != "무속성" and String(ship.attr) in ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력"], "%s has a real attribute" % ship.id)
 		attrs[ship.attr] = true
 		var source := fresh(ship.id)
-		check(Synergy.active(source.stats, String(ship.attr)), "%s's attribute is switched on by its start cards" % ship.id)
+		check(Synergy.active(source.stats, String(ship.attr)), "%s's attribute is switched on by its base stats" % ship.id)
 	check(attrs.size() == 6, "six ships, six different attributes")
 	# --- Applied exactly once.
 	var s := fresh("flare")
@@ -67,12 +66,6 @@ func verify() -> void:
 	check(is_equal_approx(s.max_stamina(), 80.0) and s.stat("speed") > 0.4, "스위프트: four dash cells and fast")
 	s = fresh("piercer")
 	check(s.stat("pierce") == 1.0 and s.attack_damage() > fresh("orion").attack_damage() * 1.4, "피어서: pierce and a strong single shot")
-	# --- Start cards keep their cap (they can still be drawn up to it).
-	s = fresh("orion")
-	var cap := 0
-	for card: Dictionary in s.pool:
-		if card.id == "power_0": cap = int(card.cap)
-	check(int(s.owned["power_0"]) == 1 and s.available_cards().any(func(c: Dictionary) -> bool: return c.id == "power_0") and cap == 5, "a start card can still be drawn until its cap")
 	# --- Settings.
 	var app: Node = root.get_node("App")
 	check(app.selected_ship == "orion", "the default choice is the default ship")

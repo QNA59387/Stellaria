@@ -1046,3 +1046,13 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 
 ## 2026-10-16 Claude — splitter/orion/piercer emblem fixes
 - splitter: smooth cloud base, no black outline or vein over the bolts (bolts no longer overlap anything). orion: cross reduced (half-width 70 -> ~104 span). piercer: six tapering life streams curling in from small cores into a central heart (life drain). Evidence: validation/20261016r.png, 20261016s.png. Only PNG assets and tools/ult_icons.py changed.
+
+## 2026-10-16 Claude — boss 1 redo, outline fixes, no start cards, amplified meteors
+- 성간 파쇄자: boss shots drawn like every other shot (no trail/halo); always 3 crystal shards (rules `boss_shards` and picture), no flame trails; the core is now a modelled faceted crystal lit from within; phase 2 is an animated evolution (`evo`/`surge` from `phase_flash` 1.5 s: bigger, crimson, spikes, flare arcs, shock rings, white flash). Captures: validation/20261016e-*.png.
+- 종말의 관측자: eye redrawn as a light (smooth gradient body, soft red bloom, tapering streaks, flicker). validation/20261016h-1.png.
+- Target outline: crystal-silhouette capture is used only for single-crystal meteors; special kinds and bosses get a blob hugging their size (the old code grabbed the biggest orbiting shard/part). Outline colour per ship (`Ships.OUTLINE`).
+- Boss bar no longer keeps the epithet (e.g. "거대한 파쇄의 별") through the fight; the "banner repeating" could not be reproduced in a 10 s window test, so the persistent epithet text was the only candidate. Asked the user.
+- Start cards removed: their stats are folded into each ship's `mods` (ships.gd), `cards` is []; ship select shows no start cards. ship_test adapted (97 checks).
+- Amplified (증폭) meteors: crimson crystal/palette/rim, wash, embers, crimson flash (world.gd BUFFED, neon_kinds draw). Bosses keep their own picture under status effects (icons only).
+- Fonts: copied NotoSansKR-VF / NotoSerifKR-VF from reference/arcade to assets/fonts (HiKR and BMHANNA were already there). Someone added Pretendard and switched UI fonts (run.gd, world.gd, card_view, main_menu, theme_render_test) during this session; I left those edits alone. NOTE: with Pretendard-Medium as the run UI font, tests/ui_input_gate_test.gd fails 2 checks ("badge report is on screen", "statistics tab ... on screen") - passes 125/125 with BMHANNAPro. Needs a layout/font-size decision by the font owner.
+- Evidence: all other tests exit 0 (ui_input_gate as above). Human feel check pending.

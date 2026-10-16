@@ -109,7 +109,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	title.add_theme_color_override("font_color", ACCENT)
 	add_child(title)
 	var hint := Label.new()
-	hint.text = "육각형은 시작 카드까지 적용된 출격 시 성능입니다 · 축에 마우스를 올리면 실제 수치가 보입니다"
+	hint.text = "육각형과 오른쪽 수치는 출격 시 성능입니다 · 축에 마우스를 올리면 실제 수치가 보입니다"
 	hint.position = Vector2(40, 66)
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color("95abc3"))
@@ -218,11 +218,7 @@ func _choose(id: String) -> void:
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
-	var lines: Array[String] = ["시작 카드"]
-	for card_id: String in ship.cards:
-		for card: Dictionary in catalog.upgrades:
-			if card.id == card_id: lines.append("  · %s  —  %s" % [card.name, card.description])
-	cards_label.text = "\n".join(lines)
+	cards_label.text = ""
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return

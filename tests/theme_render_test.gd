@@ -33,9 +33,16 @@ func verify() -> void:
 		var sprite := Visuals.texture(name)
 		check(sprite != null and sprite.get_width() >= 256 and Visuals.texture(name) == sprite,"theme sprite %s loads and is cached" % name)
 	check(Visuals.texture("no_such_sprite") == null,"a missing sprite is reported as null, not as an error")
-	var fallback: Font = load("res://assets/fonts/BMHANNAPro.ttf")
+	var fallback: Font = load("res://assets/fonts/Pretendard-Medium.ttf")
 	check(Visuals.number_font(fallback) != null,"the number font loads or falls back")
-	check(FileAccess.file_exists("res://assets/theme/CREDITS.md") and FileAccess.file_exists("res://assets/fonts/OFL-Orbitron.txt"),"asset credits and the font licence are in the project")
+	check(
+		FileAccess.file_exists("res://assets/theme/CREDITS.md")
+		and FileAccess.file_exists("res://assets/fonts/OFL-Orbitron.txt")
+		and FileAccess.file_exists("res://assets/fonts/OFL-Pretendard.txt"),
+		"asset credits and font licences are in the project"
+	)
+	for weight: String in ["Medium", "SemiBold", "Bold"]:
+		check(load("res://assets/fonts/Pretendard-%s.ttf" % weight) != null,"Pretendard %s loads" % weight)
 	var spread: Array = []
 	for i in 200: spread.append(Visuals.noise(i,5))
 	check(spread.min() >= 0.0 and spread.max() < 1.0 and spread.max()-spread.min() > 0.8 and Visuals.noise(7,3) == Visuals.noise(7,3),"the per-meteor noise is stable and spread over 0..1")

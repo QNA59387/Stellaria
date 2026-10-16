@@ -10,7 +10,7 @@ var _shake_left := 0.0
 var _shake_total := 0.1
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
-const UI_FONT = preload("res://assets/fonts/BMHANNAPro.ttf")
+const UI_FONT = preload("res://assets/fonts/Pretendard-SemiBold.ttf")
 const HitNumbers = preload("res://scripts/ui/hit_numbers.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
@@ -20,6 +20,9 @@ const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
+## An amplified meteor (증폭 aura) turns hot crimson all over: its crystal, rim, sparks and the flash when it is empowered (user request 2026-10-16).
+const BUFFED := Color(1.0, 0.28, 0.14)
+const BUFFED_PALETTE := [Color(0.24, 0.03, 0.05), Color(1.0, 0.62, 0.42)]
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
 const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 급속 돌진체.
@@ -296,7 +299,9 @@ func _draw_status(enemy: Dictionary) -> void:
 	var found: Array[String] = []
 	var radius: float = float(enemy.radius) * DRAW_SCALE
 	var time: float = state.elapsed
-	if float(enemy.get("burn_time", 0.0)) > 0.0:
+	var big_boss: bool = int(enemy.kind) in [13, 14] # a boss keeps its own picture: only the small icons below, no wash over the body
+	if big_boss and float(enemy.get("burn_time", 0.0)) > 0.0: found.append("burn")
+	if not big_boss and float(enemy.get("burn_time", 0.0)) > 0.0:
 		# Fire: the rock itself goes red and glows from inside, lava cracks run across it, soft flames and embers rise off it.
 		found.append("burn")
 		var sd: float = float(int(enemy.id))
@@ -318,7 +323,7 @@ func _draw_status(enemy: Dictionary) -> void:
 			draw_circle(at, 6.0 * (1.0 - cycle) + 1.5, Color(1.0, 0.45 + 0.4 * cycle, 0.1, 0.55 * (1.0 - cycle)))
 			draw_circle(at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.95, 0.65, 0.8 * (1.0 - cycle)))
 		glows.append([enemy.pos, radius * 2.3, Color(1.0, 0.25, 0.05, 0.34)])
-	if state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("frozen", 0.0)) > 0.0:
+	if (not big_boss and state.Synergy.in_frost(state, enemy.pos)) or float(enemy.get("frozen", 0.0)) > 0.0:
 		# Ice: a thin pale sheet over the whole rock, frost cracks inside it, a bright rim and a few glints.
 		found.append("slow")
 		var sd2: float = float(int(enemy.id))
@@ -372,13 +377,14 @@ func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: Pa
 	var closed := PackedVector2Array(shape)
 	closed.append(shape[0])
 	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
-	draw_colored_polygon(shape, Color(1.0, 0.12, 0.12, 0.10 + 0.05 * pulse))
-	draw_polyline(closed, Color(1.0, 0.12, 0.14, 1.0), 6.0, true)
-	draw_polyline(closed, Color(1.0, 0.62, 0.55, 0.9), 2.0, true)
+	var line_colour: Color = state.Ships.outline_colour(state.ship_id)
+	draw_colored_polygon(shape, Color(line_colour, 0.10 + 0.05 * pulse))
+	draw_polyline(closed, Color(line_colour, 1.0), 6.0, true)
+	draw_polyline(closed, Color(line_colour.lerp(Color.WHITE, 0.6), 0.9), 2.0, true)
 	var loop_glow := PackedVector2Array(shape)
 	loop_glow.append(shape[0])
-	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(1.0, 0.15, 0.1, 0.30)])
-	for k in shape.size(): glows.append([shape[k], float(enemy.radius) * 0.5, Color(1.0, 0.2, 0.15, 0.20)])
+	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(line_colour, 0.30)])
+	for k in shape.size(): glows.append([shape[k], float(enemy.radius) * 0.5, Color(line_colour, 0.20)])
 
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
@@ -674,6 +680,8 @@ func _draw() -> void:
 	for enemy: Dictionary in state.enemies:
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
+		var buffed: bool = int(enemy.get("buff_stacks", 0)) > 0 and kind != 10
+		if buffed: enemy_color = BUFFED
 		if kind == 24:
 			# Treasure meteor: a golden trail that thins out behind it.
 			var trail: Array = enemy.get("trail", [])
@@ -735,13 +743,17 @@ func _draw() -> void:
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
-				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part)
+				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
 		if targeted:
 			NeonGem.capture = false
-			_draw_target_outline(enemy, NeonGem.best_rim, points)
+			# The captured crystal is the outline only for a meteor that is one crystal. The special kinds (단발, bosses, ...) are built of
+			# many pieces and satellites, so the biggest piece is not their shape: they get a blob hugging their size instead.
+			var is_neon: bool = kind in NeonKinds.KINDS and not enemy.get("hatchling", false)
+			var shaped: bool = enemy.get("hatchling", false) or kind == 17 or kind in Special.OUTLINES
+			_draw_target_outline(enemy, NeonGem.best_rim if not is_neon and not shaped else PackedVector2Array(), points if not is_neon else PackedVector2Array())
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
@@ -861,10 +873,15 @@ func _draw() -> void:
 		if float(enemy.get("stun_time",0)) > 0:
 			draw_arc(enemy.pos,enemy.radius+7,state.elapsed*8,state.elapsed*8+4.4,18,Color("ffe45c"),3,true)
 			draw_arc(enemy.pos,enemy.radius+12,-state.elapsed*6,-state.elapsed*6+3.2,18,Color("fff6b0"),2,true)
-		if int(enemy.get("buff_stacks",0)) > 0:
-			var buff_pulse: float = 3+3*sin(state.elapsed*5+float(enemy.id))
-			draw_arc(enemy.pos,enemy.radius+8+buff_pulse,0,TAU,36,Color("ad52ff"),3,true)
-			draw_arc(enemy.pos,enemy.radius+16-buff_pulse*0.35,0,TAU,40,Color(0.36,0.13,0.57,0.75),2,true)
+		if buffed:
+			# Empowered: a crimson wash over the whole body, embers rising off it and a hot glow behind (no ring).
+			var reach: float = float(enemy.radius) * DRAW_SCALE
+			draw_circle(enemy.pos, reach * 0.98, Color(BUFFED, (0.30 if kind in NeonKinds.KINDS else 0.16) + 0.06 * sin(state.elapsed * 5.0 + float(enemy.id))))
+			for k in 6:
+				var cycle: float = fposmod(state.elapsed * 0.9 + float(k) * 0.167 + float(enemy.id) * 0.07, 1.0)
+				var spark_at: Vector2 = Vector2(enemy.pos) + Vector2(sin(float(k) * 2.4 + float(enemy.id)) * reach * 0.8, reach * 0.3 - cycle * reach * 1.5)
+				draw_circle(spark_at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.55 + 0.4 * cycle, 0.3, 0.85 * (1.0 - cycle)))
+			glows.append([enemy.pos, reach * 2.0, Color(BUFFED, 0.30)])
 		var ally_shields: Array = enemy.get("ally_shields",[])
 		for shield_index in ally_shields.size():
 			var shield_pos: Vector2 = Vector2(enemy.pos)+Vector2.from_angle(state.elapsed*2.1+shield_index*TAU/maxi(1,ally_shields.size()))*(float(enemy.radius)+20)
@@ -899,13 +916,6 @@ func _draw() -> void:
 				draw_circle(bullet.pos - travel * back, 5.0 * (1.0 - float(ghost) / 10.0) + 1.0, Color(1.0, 0.35, 0.6, 0.45 * (1.0 - float(ghost) / 9.0)))
 			draw_line(bullet.pos - travel * 150.0, bullet.pos, Color(1.0, 0.45, 0.65, 0.35), 4.0, true)
 			draw_line(bullet.pos - travel * 80.0, bullet.pos, Color(1.0, 0.85, 0.92, 0.5), 2.0, true)
-		if boss_source in state.BossFlow.KINDS:
-			# A boss's shot is a bolt of its own colour: a fat halo and a streaking tail.
-			var boss_colour: Color = state.BossFlow.COLORS[boss_source]
-			var heading: Vector2 = bullet.velocity.normalized() if bullet.velocity.length_squared() > 1.0 else Vector2.RIGHT
-			draw_line(bullet.pos - heading * 40.0, bullet.pos, Color(boss_colour, 0.35), 10.0, true)
-			draw_line(bullet.pos - heading * 24.0, bullet.pos, Color(1.0, 0.9, 0.85, 0.65), 3.0, true)
-			glows.append([bullet.pos, 26.0 + 4.0 * sin(state.elapsed * 12.0 + float(bullet.pos.x) * 0.05), Color(boss_colour, 0.50)])
 		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
 		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)))
 	for hazard: Dictionary in state.boss_hazards:
@@ -998,7 +1008,7 @@ func _draw() -> void:
 		elif flash.kind in ["temporal_depart","temporal_arrive","temporal_summon","temporal_warning"]: color = Color(0.70,0.38,1,alpha)
 		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
 		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
-		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(0.70,0.32,1,alpha)
+		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(BUFFED.r,BUFFED.g,BUFFED.b,alpha)
 		if flash.kind == "enemy_explosion":
 			# A blast you cannot miss: a white-hot flash, a fireball filling the blast radius, a thick shock
 			# ring leaving it and sparks thrown out.

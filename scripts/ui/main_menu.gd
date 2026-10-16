@@ -16,7 +16,7 @@ var panel := PanelView.new()
 
 func _ready() -> void:
 	var ui_theme := Theme.new()
-	ui_theme.default_font = load("res://assets/fonts/BMHANNAPro.ttf")
+	ui_theme.default_font = load("res://assets/fonts/Pretendard-Medium.ttf")
 	ui_theme.default_font_size = 24
 	theme = ui_theme
 	var background := ColorRect.new()
