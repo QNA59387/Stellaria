@@ -98,9 +98,12 @@ func _draw() -> void:
 		draw_arc(medal_centre, 14.5, -2.6, -0.6, 12, Color(1, 1, 1, 0.55), 2.0, true)
 	else:
 		draw_arc(medal_centre, 15.0, 0.0, TAU, 24, Color(tier_colour, 0.8), 1.5, true)
-	var letter := tier_name if tier > 0 else "-"
-	var letter_width := ui.get_string_size(letter, HORIZONTAL_ALIGNMENT_CENTER, -1, 17).x
-	draw_string(ui, medal_centre + Vector2(-letter_width * 0.5, 6.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.1, 0.07, 0.02) if tier > 0 else Color(0.62, 0.68, 0.75))
+	if tier > 0:
+		var star := PackedVector2Array()
+		for k in 10:
+			star.append(medal_centre + Vector2.from_angle(-PI * 0.5 + float(k) * PI / 5.0) * (9.0 if k % 2 == 0 else 4.0))
+		draw_colored_polygon(star, tier_colour.darkened(0.45))
+		draw_polyline(star + PackedVector2Array([star[0]]), tier_colour.lightened(0.5), 1.0, true)
 	var right := size.x - 72.0
 	if order >= 0 and tier >= 3:
 		var tag := "#%d" % order

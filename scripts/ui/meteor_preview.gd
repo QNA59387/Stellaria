@@ -1,14 +1,17 @@
-extends SubViewportContainer
-## The picture of a meteor in the codex (user request 2026-10-18): the game's own world drawing, bound to a state that holds this one meteor,
-## in a small framed viewport. The meteor turns slowly; shooters follow a point circling it. Nothing in it can hurt or be hit.
+extends Control
+## The picture of a meteor in the codex (user request 2026-10-18): the game's own world drawing, bound to a state that holds this one meteor.
+## It is drawn into a viewport three times the size it is shown at (so it stays sharp when the window is bigger than 1280 x 720) and every
+## meteor is zoomed to the same body size as the ordinary meteor. The meteor turns slowly; shooters follow a point circling it.
 
-## Loaded when first needed: the world script names the App autoload, which a script that is compiled before the autoloads exist cannot resolve.
+## Loaded when first needed: the world script names the App autoload, which a script compiled before the autoloads exist cannot resolve.
 const WORLD_PATH := "res://scripts/combat/world.gd"
 const State = preload("res://scripts/core/run_state.gd")
-const Special = preload("res://scripts/combat/special_enemies.gd")
 const VIEW := Vector2(210, 210)
-## Radius on screen that a meteor body is fitted to, and the range the zoom may take.
+const OVERSAMPLE := 3
+## Radius on the picture that a meteor body is fitted to (the ordinary meteor is the measure).
 const FIT := 62.0
+## Kinds whose drawn body is smaller than their radius say get a little more zoom, so every picture is as big as the ordinary meteor.
+const BOOST := {18: 1.35, 12: 1.15, 16: 1.0, 24: 1.1}
 
 var state: RefCounted
 var world: Node2D
@@ -20,16 +23,26 @@ var _clock := 0.0
 
 func _init() -> void:
 	name = "MeteorPreview"
-	stretch = true
 	custom_minimum_size = VIEW
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewport.size = Vector2i(VIEW) * OVERSAMPLE
+	viewport.size_2d_override = Vector2i(VIEW)
+	viewport.size_2d_override_stretch = true
 	viewport.transparent_bg = false
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(viewport)
 	var back := ColorRect.new()
 	back.color = Color(0.02, 0.03, 0.09)
-	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.size = VIEW
 	viewport.add_child(back)
+	var shown := TextureRect.new()
+	shown.texture = viewport.get_texture()
+	shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_SCALE
+	shown.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shown)
 
 func show_kind(kind_id: int, catalog: Dictionary) -> void:
 	kind = kind_id
@@ -54,7 +67,7 @@ func show_kind(kind_id: int, catalog: Dictionary) -> void:
 	world.bind(state)
 	if world.backdrop_layer != null: world.backdrop_layer.visible = false
 	# The world resets its own position every frame (screen shake), so the placing and the zoom are done by a node above it.
-	var fit := clampf(FIT / (float(enemy.radius) * 1.18), 0.5, 3.0)
+	var fit := clampf(FIT * float(BOOST.get(kind, 1.0)) / (float(enemy.radius) * 1.18), 0.5, 6.0)
 	stage = Node2D.new()
 	stage.scale = Vector2(fit, fit)
 	stage.position = VIEW * 0.5

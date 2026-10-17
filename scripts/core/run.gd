@@ -177,7 +177,7 @@ func _build_audio() -> void:
 		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast", "shield_break": "shield-break"}.get(kind, kind)
 		player.stream = load("res://assets/audio/%s.wav" % file)
 		player.volume_db = -22 if kind == "ambient" else (-13 if kind == "shoot" else -8)
-		player.bus = "SFX"
+		player.bus = String({"ambient": "Ambient", "shoot": "Shot", "enemy_shoot": "Enemy", "sniper": "Enemy", "laser": "Enemy", "shield_cast": "Shield", "shield_break": "Shield"}.get(kind, "Hit"))
 		add_child(player)
 		audio[kind] = player
 	state.event.connect(func(kind: String) -> void:

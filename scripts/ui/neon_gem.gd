@@ -34,6 +34,8 @@ static var best_rim := PackedVector2Array()
 static var best_area := 0.0
 ## Every crystal rim drawn while `capture` is on (screen space), for the silhouette of a many-crystal body (the hull of them).
 static var captured: Array = []
+## The hulls of the cannon barrels drawn while capturing (a barrel is part of the body that carries it).
+static var captured_barrels: Array = []
 
 static func _random(seed_value: int, index: int) -> float:
 	var value := sin(float(seed_value) * 12.9898 + float(index) * 78.233) * 43758.5453
@@ -356,6 +358,7 @@ static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, ax
 		fill.clear(); fill_colours.clear()
 		canvas.draw_multiline(lines, colour.darkened(0.1).lerp(Color.WHITE, 0.35), 1.0, true)
 		lines.clear()
+		if capture and hull.size() > 2: captured_barrels.append(PackedVector2Array(hull))
 		if hull.size() > 2:
 			# No additive glow loop: it is drawn over everything and made the cannon look see-through.
 			# Outline like the bodies' neon rim (a coloured tube with a hot core), drawn directly.

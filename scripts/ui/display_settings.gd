@@ -4,7 +4,6 @@ extends RefCounted
 ## App is reached at run time: a script compiled before the autoloads exist cannot name it.
 
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
-const BarPreview = preload("res://scripts/ui/bar_preview.gd")
 
 static func app() -> Node:
 	return (Engine.get_main_loop() as SceneTree).root.get_node("App")
@@ -24,21 +23,6 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		if is_full: game.apply_display())
 	full.name = "FullScreen"
-
-## The five enemy health bar looks, side by side to choose from.
-static func bar_gallery(column: Control) -> void:
-	var game := app()
-	var previews: Array[Button] = []
-	for style in 5:
-		var preview: Button = BarPreview.new()
-		preview.style = style
-		preview.chosen = style == game.enemy_bar_style
-		preview.name = "BarStyle_%d" % style
-		preview.pressed.connect(func() -> void:
-			game.set_enemy_bar_style(style)
-			for other: Button in previews: other.chosen = other.style == style)
-		column.add_child(preview)
-		previews.append(preview)
 
 static func _button(parent: Control, text: String, width: float, action: Callable) -> Button:
 	var button: Button = PlateButton.new()

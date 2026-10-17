@@ -2,7 +2,7 @@ extends Node
 ## Persistent shell only. Combat and score storage arrive in later milestones.
 
 const DESIGN_SIZE := Vector2(1280, 720)
-const PLAY_RECT := Rect2(18, 95, 1244, 601)
+const PLAY_RECT := Rect2(18, 22, 1244, 674)
 var source_catalog: Dictionary = {}
 # Local score records (scripts/meta/score_store.gd). Tests point this at a temporary folder.
 var score_store_path := "user://scores.json"
@@ -25,10 +25,12 @@ var discovered_unsaved := false
 # The saved value is an index into this list, so a new size is only ever added at the end (the menus list them by size).
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(960, 540)]
 var resolution_index := 0
-# Loudness of the music and of the sound effects, 0 - 1 (settings.json "music_volume" / "sfx_volume"); applied on the buses "Music" and "SFX".
-var music_volume := 1.0
-var sfx_volume := 1.0
-# Which of the five enemy health bar looks is used (settings.json "enemy_bar", 0-4; see scripts/ui/enemy_bars.gd).
+# Loudness of the seven kinds of sound, 0 - 1, and whether each is switched off (settings.json "volumes" / "muted"); every kind has a bus of its own.
+const SOUND_KEYS := ["master", "music", "shot", "hit", "enemy", "shield", "ambient"]
+const SOUND_BUSES := {"master": "Master", "music": "Music", "shot": "Shot", "hit": "Hit", "enemy": "Enemy", "shield": "Shield", "ambient": "Ambient"}
+var volumes := {}
+var muted := {}
+# The enemy health bar look (scripts/ui/enemy_bars.gd): look 1, the "롤" bar, for good (user decision 2026-10-18).
 var enemy_bar_style := 0
 
 func _ready() -> void:
@@ -60,9 +62,11 @@ func load_settings() -> void:
 	ship_scale = clampf(float(_read_settings().get("ship_scale", 1.0)), 0.5, 2.0)
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
-	enemy_bar_style = clampi(int(_read_settings().get("enemy_bar", 0)), 0, 4)
-	music_volume = clampf(float(_read_settings().get("music_volume", 1.0)), 0.0, 1.0)
-	sfx_volume = clampf(float(_read_settings().get("sfx_volume", 1.0)), 0.0, 1.0)
+	var saved_volumes: Variant = _read_settings().get("volumes", {})
+	var saved_mutes: Variant = _read_settings().get("muted", {})
+	for key: String in SOUND_KEYS:
+		volumes[key] = clampf(float(saved_volumes.get(key, 1.0)), 0.0, 1.0) if saved_volumes is Dictionary else 1.0
+		muted[key] = bool(saved_mutes.get(key, false)) if saved_mutes is Dictionary else false
 	discovered.clear()
 	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
@@ -81,29 +85,41 @@ func available_resolutions() -> Array[int]:
 	result.sort_custom(func(a: int, b: int) -> bool: return RESOLUTIONS[a].x < RESOLUTIONS[b].x)
 	return result
 
-## The two buses the run's players are routed through.
+## The buses the run's players are routed through (the master bus is the engine's own).
 func _ensure_buses() -> void:
-	for bus_name: String in ["Music", "SFX"]:
+	for key: String in SOUND_KEYS:
+		volumes[key] = 1.0
+		muted[key] = false
+		var bus_name: String = SOUND_BUSES[key]
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus_name)
 
+func volume(key: String) -> float:
+	return float(volumes.get(key, 1.0))
+
+func is_muted(key: String) -> bool:
+	return bool(muted.get(key, false))
+
 func apply_volumes() -> void:
-	for pair: Array in [["Music", music_volume], ["SFX", sfx_volume]]:
-		var index := AudioServer.get_bus_index(String(pair[0]))
+	for key: String in SOUND_KEYS:
+		var index := AudioServer.get_bus_index(String(SOUND_BUSES[key]))
 		if index == -1: continue
-		AudioServer.set_bus_mute(index, float(pair[1]) <= 0.001)
-		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(pair[1]), 0.001)))
+		var level := volume(key)
+		AudioServer.set_bus_mute(index, is_muted(key) or level <= 0.001)
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(level, 0.001)))
 
-func set_music_volume(value: float) -> void:
-	music_volume = clampf(value, 0.0, 1.0)
+func set_volume(key: String, value: float) -> void:
+	if key not in SOUND_KEYS: return
+	volumes[key] = snappedf(clampf(value, 0.0, 1.0), 0.01)
 	apply_volumes()
-	remember_setting("music_volume", snappedf(music_volume, 0.01))
+	remember_setting("volumes", volumes)
 
-func set_sfx_volume(value: float) -> void:
-	sfx_volume = clampf(value, 0.0, 1.0)
+func set_muted(key: String, off: bool) -> void:
+	if key not in SOUND_KEYS: return
+	muted[key] = off
 	apply_volumes()
-	remember_setting("sfx_volume", snappedf(sfx_volume, 0.01))
+	remember_setting("muted", muted)
 
 ## Puts the window at the chosen size, centred on its screen (a full-screen window keeps its mode).
 func apply_display() -> void:
@@ -113,10 +129,6 @@ func apply_display() -> void:
 	DisplayServer.window_set_size(size)
 	var screen := DisplayServer.screen_get_size()
 	DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - size) / 2)
-
-func set_enemy_bar_style(index: int) -> void:
-	enemy_bar_style = clampi(index, 0, 4)
-	remember_setting("enemy_bar", enemy_bar_style)
 
 func set_resolution(index: int) -> void:
 	resolution_index = clampi(index, 0, RESOLUTIONS.size() - 1)

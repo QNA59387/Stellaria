@@ -30,6 +30,9 @@ const PULSE_BULLET_COUNT := 24
 const WAVE_RADIUS := 200.0
 const WAVE_DAMAGE := 28.0
 const WAVE_SPEED := 160.0
+## A shock wave lasts 1.4 s from the meteor to its full reach; a second one follows 1 s after the first, so two overlap for 0.4 s (user request 2026-10-18).
+const WAVE_DURATION := 1.4
+const WAVE_GAP := 1.0
 const LASER_DAMAGE := 32.0
 const LASER_WARNING := 0.85
 const LASER_DURATION := 0.9
@@ -360,6 +363,8 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	# It turns like a solid (user request 2026-10-18).
+	e.rotation = float(e.get("rotation",0.0))+dt*0.45
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
 		e.warning = 0.9
 		e.attack = 3.4
@@ -395,15 +400,26 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0 and s.waves.size() < 24:
-			s.waves.append({"pos":e.pos,"radius":float(e.radius),"limit":WAVE_RADIUS,"hit":false})
-			s.effect.emit("shockwave",e.pos,Vector2.ZERO,WAVE_RADIUS)
-			s.event.emit("wave")
+			emit_wave(s,e)
+			e.wave_delay = WAVE_GAP
+	elif float(e.get("wave_delay",0.0)) > 0:
+		e.wave_delay = float(e.wave_delay)-raw_dt*maxf(0.3,1.0-s.stat("slow"))
+		if e.wave_delay <= 0 and s.waves.size() < 24:
+			e.wave_delay = 0.0
+			emit_wave(s,e)
+
+## One shock wave from the meteor's present place; it grows to its full reach in WAVE_DURATION seconds.
+static func emit_wave(s: RefCounted, e: Dictionary) -> void:
+	var start := float(e.radius)
+	s.waves.append({"pos":e.pos,"radius":start,"limit":WAVE_RADIUS,"hit":false,"speed":(WAVE_RADIUS-start)/WAVE_DURATION})
+	s.effect.emit("shockwave",e.pos,Vector2.ZERO,WAVE_RADIUS)
+	s.event.emit("wave")
 
 static func step_waves(s: RefCounted, dt: float) -> void:
 	var wave_dt := dt*maxf(0.3,1.0-s.stat("slow"))
 	for wave: Dictionary in s.waves.duplicate():
 		var old_radius: float = float(wave.radius)
-		wave.radius = minf(float(wave.limit),old_radius+WAVE_SPEED*wave_dt)
+		wave.radius = minf(float(wave.limit),old_radius+float(wave.get("speed",WAVE_SPEED))*wave_dt)
 		var distance: float = wave.pos.distance_to(s.player)
 		if not bool(wave.hit) and old_radius-8.5-6.0 <= distance and distance <= float(wave.radius)+8.5+6.0:
 			s.hurt(WAVE_DAMAGE*s.threat(0.12))
@@ -684,13 +700,23 @@ static func prepare_rush(s: RefCounted, e: Dictionary) -> void:
 	elif direction.y < 0: distances.append((720+float(e.radius)+20-s.player.y)/-direction.y)
 	var distance: float = distances.min()
 	e.rush_entry = s.player-direction*distance
+	e.rush_trail = []
 	e.pos = e.rush_entry-direction*1280*0.65
 	e.rush_stage = "approach"; e.warning = 0.0; e.dash = 0.0
 	e.aim = s.player
 	e.velocity = direction*RUSH_SPEED
 
+## Where the cutter has been in the last moments, for the ribbon it leaves (neon_kinds `_rush_trail`).
+static func push_rush_trail(s: RefCounted, e: Dictionary) -> void:
+	var trail: Array = e.get("rush_trail", [])
+	if trail.is_empty() or Vector2(trail[trail.size()-1][0]).distance_squared_to(e.pos) > 4.0:
+		trail.append([Vector2(e.pos),float(s.elapsed)])
+	while trail.size() > 60 or (trail.size() > 1 and float(s.elapsed)-float(trail[0][1]) > 0.7): trail.pop_front()
+	e.rush_trail = trail
+
 static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if not e.has("rush_entry"): prepare_rush(s,e)
+	push_rush_trail(s,e)
 	if e.rush_stage == "approach":
 		var distance: float = e.pos.distance_to(e.rush_entry)
 		if distance <= RUSH_SPEED*dt:

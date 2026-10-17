@@ -17,5 +17,5 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.09))
-	draw_set_transform(size * 0.5 + Vector2(0, 8), 0.0, Vector2(2.5, 2.5))
-	Icons.draw_pickup(self, Fonts.ui_bold(), kind, Vector2.ZERO, Time.get_ticks_msec() * 0.001)
+	draw_set_transform(size * 0.5 + Vector2(0, 26), 0.0, Vector2(2.5, 2.5))
+	Icons.draw_pickup(self, Fonts.ui_bold(), kind, Vector2.ZERO, Time.get_ticks_msec() * 0.001, false)

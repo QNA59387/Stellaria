@@ -37,11 +37,18 @@ const TEXT := {
 	26: "화면 밖에서 들어와 1.35초 *경고선*을 띄운 뒤 ~초고속~으로 가로지릅니다. 닿으면 ~방어막을 뚫고~ 큰 피해를 줍니다.\n무적과 대쉬 무적만 막아냅니다. 최종 보스를 쓰러뜨린 뒤 등장하고, 동시에 3마리까지 나옵니다.",
 }
 
-## Meteor ids in the order of the list.
+## The order meteors first show up in a run (enemy_combat.roll_kind, the treasure timer at 35 s, the mid boss at 120 s, the final boss after it,
+## the 절단자 after the final boss).
+const APPEARANCE := [0, 1, 2, 4, 5, 6, 7, 8, 24, 20, 21, 10, 12, 16, 22, 15, 23, 9, 17, 13, 25, 18, 19, 14, 26]
+
+## Meteor ids in the order of the list: the order they appear in the game.
 static func order(meteors: Array) -> Array[int]:
 	var ids: Array[int] = []
+	for id: int in APPEARANCE:
+		if id < meteors.size() and id not in HIDDEN: ids.append(id)
 	for meteor: Dictionary in meteors:
-		if int(meteor.id) not in HIDDEN: ids.append(int(meteor.id))
+		var id := int(meteor.id)
+		if id not in HIDDEN and id not in ids: ids.append(id)
 	return ids
 
 static func colour_of(meteor: Dictionary) -> Color:

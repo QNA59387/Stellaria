@@ -122,12 +122,6 @@ func open_display() -> void:
 	var back := _button(column, "돌아가기  /  ESC", close_display)
 	back.custom_minimum_size = Vector2(380, 48)
 	back.name = "Back"
-	var gallery := VBoxContainer.new()
-	gallery.add_theme_constant_override("separation", 8)
-	row.add_child(gallery)
-	_title(gallery, "적 체력바 모양", 30)
-	_label(gallery, "작은 눈금은 체력 10마다, 큰 눈금은 100마다", 16, Color("95abc3"))
-	DisplaySettings.bar_gallery(gallery)
 	back.grab_focus()
 
 func close_display() -> void:

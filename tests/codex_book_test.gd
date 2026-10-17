@@ -83,7 +83,7 @@ func verify() -> void:
 	# --- Buffs.
 	var buffs := view_of(s, {})
 	buffs[0].fill(buffs[1], Info.BUFFS)
-	check(buffs[0].book.entries.size() == 8 and buffs[0].book.page_text().contains("폭발") and buffs[0].book.find_child("BuffPreview", true, false) != null, "eight buffs with the orb on the page")
+	check(buffs[0].book.entries.size() == 8 and buffs[0].book.page_text().contains("폭발") and buffs[0].book.find_child("BuffPreview", true, false) != null, "eight buffs with the orb (and no name under it) on the page")
 	buffs[0].book.select(5)
 	check(buffs[0].book.page_text().contains("관통") and buffs[0].book.page_text().contains("14초"), "the page of a buff has its effect")
 	# --- Cards: the catalogue lists every card, the owned tab only the owned ones; the page has rarity and description.

@@ -23,14 +23,14 @@ func capture() -> void:
 		if taken < 14 and int(card.tier) < 6 and taken % 2 == 0 or taken < 3:
 			s.owned[card.id] = 1 + taken % 3
 		taken += 1
-	run.panel.discovered = {0: true, 1: true, 2: true, 4: true, 17: true, 20: true, 21: true, 23: true, 13: true, 26: true, 15: true, 24: true}
+	for d: Dictionary in run.state.meteors: run.panel.discovered[int(d.id)] = true
 	s.paused = true
-	for tab in 9:
+	for tab in [5, 8]:
 		run._show_panel(tab)
 		await shot("%s-tab%d" % [prefix, tab])
 	run._show_panel(4)
 	var book: Control = run.panel.book
-	for id in [0, 20, 17, 23, 13, 26, 15, 9]:
+	for id in [0, 1, 13, 14, 26, 18, 12, 16, 20, 23, 15]:
 		for i in book.entries.size():
 			if int(book.entries[i].id) == id: book.select(i)
 		await shot("%s-meteor%d" % [prefix, id])

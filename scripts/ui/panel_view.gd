@@ -258,78 +258,101 @@ func _stat_row(line: String, stripe: bool) -> Control:
 	inner.add_child(value)
 	return row
 
-## The settings tab: window size and full screen on the left, the enemy health bar looks on the right (changes apply at once and are saved).
+## The settings tab: the window size and full screen (changes apply at once and are saved).
 func _settings() -> Control:
 	var body := HBoxContainer.new()
 	body.name = "SettingsBody"
 	body.custom_minimum_size = SCROLL_SIZE
-	body.add_theme_constant_override("separation", 26)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 10)
-	body.add_child(left)
-	left.add_child(_head("창 크기  ·  바로 적용되고 저장됩니다", 18, 330.0))
-	DisplaySettings.resolution_buttons(left, func() -> void: tab_selected.emit(Info.SETTINGS), 330.0)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 8)
-	body.add_child(right)
-	right.add_child(_head("적 체력바 모양  ·  작은 눈금 10, 큰 눈금 100", 18, 430.0))
-	DisplaySettings.bar_gallery(right)
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10)
+	body.add_child(column)
+	column.add_child(_head("창 크기  ·  바로 적용되고 저장됩니다  (16:9 유지)", 19, 520.0))
+	DisplaySettings.resolution_buttons(column, func() -> void: tab_selected.emit(Info.SETTINGS), 520.0)
 	return body
 
-## The sound tab: the music and the effects each get a bar with - and + buttons; the change applies at once, is saved and, for the
-## effects, answered with a short sound.
+## The sound tab: seven kinds of sound, each with a bar and - / + buttons, a switch to mute it, its loudness in percent. Changes apply at once and
+## are saved; a short sample on that kind's bus answers a change.
 func _sound() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = "SoundBody"
+	scroll.custom_minimum_size = SCROLL_SIZE
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var body := VBoxContainer.new()
-	body.name = "SoundBody"
-	body.custom_minimum_size = SCROLL_SIZE
-	body.add_theme_constant_override("separation", 18)
-	body.add_child(_head("소리 크기  ·  바로 적용되고 저장됩니다", 19, 0.0))
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	scroll.add_child(body)
+	body.add_child(_head("소리 크기  ·  바로 적용되고 저장됩니다", 18, 0.0))
 	var game := DisplaySettings.app()
-	var rows := [["음악", "출격 중 흐르는 전투 음악", game.music_volume, "music"], ["효과음", "사격 · 피격 · 폭발 같은 소리", game.sfx_volume, "sfx"]]
+	var rows := [
+		["master", "전체 소리", "모든 소리의 기준"],
+		["music", "음악", "출격 중 흐르는 전투 음악"],
+		["shot", "사격음", "내 기체가 쏘는 소리"],
+		["hit", "타격 · 처치", "맞히는 소리, 격파, 경험치"],
+		["enemy", "적 공격음", "적의 사격, 저격, 레이저"],
+		["shield", "방어막", "방어막이 생기고 깨지는 소리"],
+		["ambient", "환경음", "배경에 깔리는 낮은 소리"]]
 	for entry: Array in rows:
+		var key: String = entry[0]
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
+		row.add_theme_constant_override("separation", 8)
 		body.add_child(row)
 		var names := VBoxContainer.new()
-		names.custom_minimum_size = Vector2(230, 0)
-		names.add_theme_constant_override("separation", 0)
+		names.custom_minimum_size = Vector2(210, 0)
+		names.add_theme_constant_override("separation", 3)
+		names.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(names)
-		var title := _text(String(entry[0]), false)
+		var title := _text(String(entry[1]), false)
 		title.add_theme_font_override("font", Fonts.ui_bold())
-		title.add_theme_font_size_override("font_size", 24)
+		title.add_theme_font_size_override("font_size", 19)
 		names.add_child(title)
-		var note := _text(String(entry[1]), false)
-		note.add_theme_font_size_override("font_size", 14)
+		var note := _text(String(entry[2]), false)
+		note.add_theme_font_size_override("font_size", 12)
 		note.add_theme_color_override("font_color", MUTED)
 		names.add_child(note)
+		var mute: Button = PlateButton.new()
+		mute.name = "Mute_%s" % key
+		mute.custom_minimum_size = Vector2(86, 44)
+		mute.centred = true
+		mute.toggle_mode = true
+		mute.button_pressed = not game.is_muted(key)
+		mute.text = "켜짐" if mute.button_pressed else "꺼짐"
+		row.add_child(mute)
+		var minus := _step_button("−", func() -> void: pass)
+		minus.name = "Less_%s" % key
+		row.add_child(minus)
 		var bar := VolumeBar.new()
-		bar.set_value(float(entry[2]))
-		bar.name = "Volume_%s" % entry[3]
-		var number := _text("%d%%" % roundi(float(entry[2]) * 100.0), false)
+		bar.set_value(game.volume(key))
+		bar.name = "Volume_%s" % key
+		bar.custom_minimum_size = Vector2(0, 44)
+		row.add_child(bar)
+		var plus := _step_button("+", func() -> void: pass)
+		plus.name = "More_%s" % key
+		row.add_child(plus)
+		var number := _text("%d%%" % roundi(game.volume(key) * 100.0), false)
 		number.size_flags_horizontal = Control.SIZE_FILL
-		number.custom_minimum_size = Vector2(86, 0)
+		number.custom_minimum_size = Vector2(76, 0)
 		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		number.add_theme_font_override("font", FONT_NUM)
-		number.add_theme_font_size_override("font_size", 20)
+		number.add_theme_font_size_override("font_size", 18)
 		number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+		row.add_child(number)
 		var apply := func(value: float) -> void:
 			value = clampf(snappedf(value, 0.05), 0.0, 1.0)
 			bar.set_value(value)
 			number.text = "%d%%" % roundi(value * 100.0)
-			if String(entry[3]) == "music": game.set_music_volume(value)
-			else:
-				game.set_sfx_volume(value)
-				_feedback_sound()
-		var minus := _step_button("−", func() -> void: apply.call(bar.value - 0.1))
-		minus.name = "Less_%s" % entry[3]
-		row.add_child(minus)
-		row.add_child(bar)
-		var plus := _step_button("+", func() -> void: apply.call(bar.value + 0.1))
-		plus.name = "More_%s" % entry[3]
-		row.add_child(plus)
-		row.add_child(number)
+			game.set_volume(key, value)
+			_feedback_sound(String(game.SOUND_BUSES[key]))
+		for connection in minus.pressed.get_connections(): minus.pressed.disconnect(connection.callable)
+		for connection in plus.pressed.get_connections(): plus.pressed.disconnect(connection.callable)
+		minus.pressed.connect(func() -> void: apply.call(bar.value - 0.1))
+		plus.pressed.connect(func() -> void: apply.call(bar.value + 0.1))
 		bar.changed.connect(func(value: float) -> void: apply.call(value))
-	return body
+		mute.toggled.connect(func(on: bool) -> void:
+			mute.text = "켜짐" if on else "꺼짐"
+			game.set_muted(key, not on)
+			if on: _feedback_sound(String(game.SOUND_BUSES[key])))
+	return scroll
 
 ## A section heading: a plain label with a bar at its left (no rich text, so its height is known at once).
 func _head(text: String, size: int, width: float) -> Label:
@@ -343,17 +366,17 @@ func _head(text: String, size: int, width: float) -> Label:
 func _step_button(text: String, action: Callable) -> Button:
 	var button: Button = PlateButton.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(60, 46)
+	button.custom_minimum_size = Vector2(54, 44)
 	button.centred = true
 	button.pressed.connect(action)
 	return button
 
-## A short sound on the SFX bus so a change of the effects' loudness can be heard.
-func _feedback_sound() -> void:
+## A short sound on the given bus so a change of its loudness can be heard.
+func _feedback_sound(bus: String) -> void:
 	if DisplayServer.get_name() == "headless": return
 	var player := AudioStreamPlayer.new()
 	player.stream = load("res://assets/audio/hit.wav")
-	player.bus = "SFX"
+	player.bus = bus
 	player.volume_db = -8.0
 	player.finished.connect(player.queue_free)
 	(Engine.get_main_loop() as SceneTree).root.add_child(player)

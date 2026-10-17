@@ -25,7 +25,7 @@ const Ultimates = preload("res://scripts/core/ultimates.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
-const BOUNDS := Rect2(18, 95, 1244, 601)
+const BOUNDS := Rect2(18, 22, 1244, 674)
 const SPECIAL_CHEST_CHANCE := 0.01
 # User request 2026-10-15: one special card per draw (it was three picks per chest).
 const SPECIAL_PICKS := 1

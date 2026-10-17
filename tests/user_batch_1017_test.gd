@@ -40,22 +40,13 @@ func verify() -> void:
 	check(EnemyBars.unit_for(5000.0, 60.0) == 1000.0 and EnemyBars.unit_for(300000.0, 120.0) == 10000.0, "bigger units for bigger health")
 	check(EnemyBars.NAMES.size() == 5, "five looks")
 	var app: Node = root.get_node("App")
-	app.settings_path = "user://bar_test_settings.json"
-	app.set_enemy_bar_style(3)
-	app.enemy_bar_style = 0
-	app.load_settings()
-	check(app.enemy_bar_style == 3, "the look is remembered")
-	DirAccess.remove_absolute("user://bar_test_settings.json")
-	app.settings_path = ""
+	check(app.enemy_bar_style == 0, "the enemy bar is look 1 for good")
 	var menu: Control = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(menu)
 	await process_frame
 	menu.open_display()
 	await process_frame
-	var found := 0
-	for style in 5:
-		if menu.display_panel.find_child("BarStyle_%d" % style, true, false) != null: found += 1
-	check(found == 5, "the display settings show all five bars to choose from")
+	check(menu.display_panel.find_child("BarStyle_0", true, false) == null, "the display settings offer no choice of bar look")
 	# --- The perk window sits under the attribute window and folds like it.
 	var scene: Node = load("res://scenes/run.tscn").instantiate()
 	root.add_child(scene)

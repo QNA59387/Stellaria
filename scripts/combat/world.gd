@@ -479,6 +479,12 @@ func _drawn_polys(centre: Vector2, reach: float) -> Array:
 			for point: Vector2 in poly: middle += point
 			middle /= float(poly.size())
 			if middle.distance_to(centre) <= reach: result.append(poly)
+	# The cannon barrels of the shooters belong to the body, wherever they point.
+	for hull: PackedVector2Array in NeonGem.captured_barrels:
+		var middle := Vector2.ZERO
+		for point: Vector2 in hull: middle += point
+		middle /= float(hull.size())
+		if middle.distance_to(centre) <= reach * 3.2: result.append(PackedVector2Array(hull))
 	return result
 
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
@@ -949,6 +955,7 @@ func _draw() -> void:
 			NeonGem.best_area = 0.0
 			NeonGem.best_rim = PackedVector2Array()
 			NeonGem.captured = []
+			NeonGem.captured_barrels = []
 			NeonCut.capturing = true
 			NeonCut.captured = []
 		var points := PackedVector2Array()

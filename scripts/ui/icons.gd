@@ -70,7 +70,7 @@ static func draw_buff(canvas: CanvasItem, kind: String, c: Vector2, r: float) ->
 	buff_glyph(canvas, kind, c, r * 0.58, col)
 
 ## A buff lying on the field: the badge, a ring turning round it, a light column and its name underneath.
-static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector2, time: float) -> void:
+static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector2, time: float, with_label: bool = true) -> void:
 	var col: Color = BUFF_COLORS.get(kind, Color.WHITE)
 	var c := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 2.5)
 	var pulse := 0.5 + 0.5 * sin(time * 4.0 + at.y * 0.02)
@@ -80,6 +80,7 @@ static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector
 	draw_buff(canvas, kind, c, 14.0)
 	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0, time * 2.0 + PI * 0.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
 	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0 + PI, time * 2.0 + PI * 1.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
+	if not with_label: return
 	var label := String(BUFF_NAMES.get(kind, kind))
 	canvas.draw_string_outline(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, 4, Color(0, 0, 0, 0.9))
 	canvas.draw_string(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, col.lightened(0.5))

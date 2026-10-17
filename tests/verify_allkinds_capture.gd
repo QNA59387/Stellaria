@@ -8,6 +8,7 @@ func hold(seconds: float) -> void:
 		if _run.modal_kind == "pause": _run._resume()
 		_run.state.invincible = 5.0
 		_run.state.fire_timer = 1e9
+		_run.state.player = Vector2(260, 600)
 		await create_timer(0.03).timeout
 		left -= 0.03
 func capture() -> void:
