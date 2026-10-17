@@ -911,9 +911,9 @@ func _draw() -> void:
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
 			# the flash lie exactly on the meteor's own rim. Kinds drawn as flat polygons give their polygon.
 			var is_neon: bool = (kind in NeonKinds.KINDS and not enemy.get("hatchling", false)) or kind in ORDINARY_CLASS
-			var shaped: bool = enemy.get("hatchling", false) or kind == 17 or kind in Special.OUTLINES
 			var polys: Array = []
-			if is_neon and not shaped: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
+			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
+			if is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
 			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
 			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
 			if flashing:

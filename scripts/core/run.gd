@@ -18,6 +18,7 @@ const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
+const PerkPanel = preload("res://scripts/ui/perk_panel.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
@@ -65,6 +66,7 @@ var buff_plate: Control
 var health_note: Label
 var shield_note: Label
 var attribute_panel: Control
+var perk_panel: Control
 var skill_plate: Control
 var edge_alert: Control
 var paused_before_panel := false
@@ -283,6 +285,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("attribute") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
 		attribute_panel.toggle()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("perk_panel") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
+		perk_panel.toggle()
+		get_viewport().set_input_as_handled()
 	elif PanelView.is_panel(modal_kind):
 		return
 	elif not state.cards.is_empty():
@@ -407,6 +412,9 @@ func _build_ui() -> void:
 	attribute_panel.set_expanded(false)
 	attribute_panel.chosen.connect(_choose_attribute)
 	root.add_child(attribute_panel)
+	perk_panel = PerkPanel.new()
+	perk_panel.visible = tutorial == null
+	root.add_child(perk_panel)
 	# Bottom left: timed skills with their cooldown.
 	skill_plate = _plate(root, Vector2(14, 524), Vector2(330, 58), 12.0)
 	skill_plate.hide()
@@ -756,6 +764,8 @@ func _update_hud() -> void:
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
 	buff_plate.visible = not buff_icons.is_empty()
 	attribute_panel.update_odds(state.attribute)
+	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
+	perk_panel.update_perks(state.perks, state.level)
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
 	ult_gauge.ready_to_fire = state.ult_ready()

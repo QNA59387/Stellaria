@@ -138,6 +138,11 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		var p := spin * shaped
 		flat[i] = center + Vector2(p.x, p.y) * radius
 		solid[i] = p * radius
+	if capture:
+		# The silhouette of a convex crystal is the hull of its projected corners; this holds for stretched and pointed bodies too, whose edge walk below can fail.
+		var outline := Geometry2D.convex_hull(flat)
+		if outline.size() >= 2 and outline[0] == outline[outline.size() - 1]: outline.remove_at(outline.size() - 1)
+		if outline.size() >= 3: captured.append(outline)
 	var lit := PackedFloat32Array()
 	lit.resize(_faces.size())
 	var front := PackedByteArray()
@@ -216,7 +221,6 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		var area := 0.0
 		for i in rim.size() - 1: area += rim[i].x * rim[i + 1].y - rim[i + 1].x * rim[i].y
 		area = absf(area) * 0.5
-		captured.append(rim.duplicate())
 		if area > best_area:
 			best_area = area
 			best_rim = rim.duplicate()

@@ -1,0 +1,124 @@
+extends Control
+## The perk (특전) window, under the attribute window: a header that folds and unfolds it (click, or press F) and, unfolded, three rows (levels 10 / 20 / 30)
+## with the two perks on offer at each level as icon buttons. The chosen perk shines in blue-violet, the one not taken is dim, a level not reached
+## yet is locked. Hover shows the name and what it does. It never pauses the game (user request 2026-10-17).
+
+const HudPlate = preload("res://scripts/ui/hud_plate.gd")
+const Synergy = preload("res://scripts/combat/synergy.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
+
+const WIDTH := 266.0
+const HEADER := 30.0
+const ROW := 52.0
+const ACCENT := Color(0.40, 0.58, 1.0)
+const SECOND := Color(0.68, 0.45, 1.0)
+
+var header: Button
+var body: Control
+var expanded := false
+var slots := {}
+var _signature := ""
+var _textures := {}
+
+func _init() -> void:
+	name = "PerkPanel"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	position = Vector2(1280.0 - WIDTH - 14.0, 126.0)
+	size = Vector2(WIDTH, HEADER)
+	header = Button.new()
+	header.name = "PerkHeader"
+	header.focus_mode = Control.FOCUS_NONE
+	header.size = Vector2(WIDTH, HEADER)
+	header.add_theme_font_size_override("font_size", 15)
+	header.add_theme_color_override("font_color", ACCENT.lightened(0.25))
+	header.pressed.connect(toggle)
+	add_child(header)
+	body = Control.new()
+	body.name = "PerkBody"
+	body.position = Vector2(0, HEADER + 4.0)
+	body.size = Vector2(WIDTH, ROW * 3.0 + 10.0)
+	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body.visible = false
+	add_child(body)
+	var plate := HudPlate.new()
+	plate.cut = 12.0
+	plate.size = body.size
+	body.add_child(plate)
+	var levels: Array = Synergy.PERK_PAIRS.keys()
+	levels.sort()
+	for row in levels.size():
+		var level: int = levels[row]
+		var tag := Label.new()
+		tag.text = "Lv.%d" % level
+		tag.position = Vector2(8, 5.0 + ROW * row + 14.0)
+		tag.add_theme_font_size_override("font_size", 13)
+		tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		body.add_child(tag)
+		var pair: Array = Synergy.PERK_PAIRS[level]
+		for column in pair.size():
+			var perk: Dictionary = pair[column]
+			var slot := Button.new()
+			slot.name = "Perk_" + String(perk.id)
+			slot.position = Vector2(54.0 + 104.0 * column, 5.0 + ROW * row)
+			slot.size = Vector2(100, ROW - 6.0)
+			slot.focus_mode = Control.FOCUS_NONE
+			slot.clip_text = true
+			slot.add_theme_font_size_override("font_size", 12)
+			slot.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			slot.expand_icon = true
+			slot.add_theme_constant_override("icon_max_width", 30)
+			slot.text = " " + String(perk.name)
+			slot.tooltip_text = String(perk.name) + "\n" + String(perk.description)
+			var path := "res://assets/perks/%s.png" % String(perk.id)
+			if ResourceLoader.exists(path): slot.icon = load(path)
+			body.add_child(slot)
+			slots[String(perk.id)] = {"button": slot, "level": level}
+
+func toggle() -> void:
+	set_expanded(not expanded)
+
+func set_expanded(value: bool) -> void:
+	expanded = value
+	body.visible = value
+	size.y = HEADER + (4.0 + body.size.y if value else 0.0)
+
+## Refreshes the header and every slot from the run: `owned` is the perk dictionary, `level` the ship's level.
+func update_perks(owned: Dictionary, level: int) -> void:
+	var signature := "%d:%s" % [level, ",".join(PackedStringArray(owned.keys().map(func(k: Variant) -> String: return String(k))))]
+	if signature == _signature: return
+	_signature = signature
+	var taken := 0
+	for id: String in slots:
+		if owned.has(id): taken += 1
+	header.text = "특전  -  %d / %d   [F]" % [taken, Synergy.PERK_PAIRS.size()]
+	for id: String in slots:
+		var entry: Dictionary = slots[id]
+		var button: Button = entry.button
+		var chosen := owned.has(id)
+		var level_perks: Array = Synergy.PERK_PAIRS[int(entry.level)]
+		var sibling_taken := false
+		for perk: Dictionary in level_perks:
+			if owned.has(perk.id) and perk.id != id: sibling_taken = true
+		var reached := level >= int(entry.level)
+		var colour := ACCENT.lerp(SECOND, 0.5)
+		var style := StyleBoxFlat.new()
+		style.set_corner_radius_all(4)
+		if chosen:
+			style.bg_color = Color(colour, 0.28)
+			style.border_color = colour.lightened(0.3)
+			style.set_border_width_all(2)
+			style.shadow_color = Color(colour, 0.55)
+			style.shadow_size = 6
+			button.modulate = Color(1, 1, 1, 1)
+		else:
+			style.bg_color = Color(0.04, 0.07, 0.15, 0.85)
+			style.border_color = Color(colour, 0.35 if reached and not sibling_taken else 0.18)
+			style.set_border_width_all(1)
+			button.modulate = Color(1, 1, 1, 0.9 if (reached and not sibling_taken) else 0.38)
+		for state_name: String in ["normal", "hover", "pressed", "focus", "disabled"]: button.add_theme_stylebox_override(state_name, style)
+		button.add_theme_color_override("font_color", Color(0.9, 0.94, 1.0))
+		button.add_theme_color_override("font_hover_color", Color.WHITE)
+		button.add_theme_color_override("icon_normal_color", colour.lightened(0.55) if chosen else Color(0.82, 0.88, 1.0))
+		button.add_theme_color_override("icon_hover_color", Color.WHITE)
+		button.add_theme_color_override("icon_pressed_color", Color.WHITE)

@@ -56,5 +56,23 @@ func verify() -> void:
 	for style in 5:
 		if menu.display_panel.find_child("BarStyle_%d" % style, true, false) != null: found += 1
 	check(found == 5, "the display settings show all five bars to choose from")
+	# --- The perk window sits under the attribute window and folds like it.
+	var scene: Node = load("res://scenes/run.tscn").instantiate()
+	root.add_child(scene)
+	await process_frame
+	var st: RefCounted = scene.state
+	st.level = 25
+	st.perks["perk_dash"] = true
+	scene.attribute_panel.set_expanded(false)
+	scene._update_hud()
+	check(scene.perk_panel != null and not scene.perk_panel.expanded and is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 6.0), "the perk window is folded, right under the attribute window")
+	scene.attribute_panel.set_expanded(true)
+	scene._update_hud()
+	check(is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 6.0), "and moves down when the attribute window unfolds")
+	scene.perk_panel.toggle()
+	check(scene.perk_panel.expanded and scene.perk_panel.body.visible and scene.perk_panel.slots.size() == 6, "unfolding shows six perks")
+	check(scene.perk_panel.header.text.contains("1 / 3") and String(scene.perk_panel.slots["perk_laser"].button.tooltip_text).contains("레이저"), "the header counts the chosen perks and a slot names its perk on hover")
+	for id: String in scene.perk_panel.slots: check(scene.perk_panel.slots[id].button.icon != null, "icon for " + id)
+	scene.queue_free()
 	print("USER_BATCH_1017 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
