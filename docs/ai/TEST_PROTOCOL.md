@@ -94,3 +94,11 @@ P3-03 additions: `combat_gate_test.gd` checks protected temporal contacts and pa
 ## 8. Human playtest procedure
 
 Run the game normally (F5 in the editor or `Run.ps1`). For each HV item in `TASKS.md` record: date, tester, build/time of last code change, steps, what was observed, pass/fail, and screenshots if useful. Only the human marks HV items as passed; agents copy the result into `HANDOFF_LOG.md` and `PROJECT_STATE.md`.
+
+## 9. Looking at the game without disturbing the human (Windows)
+
+To see a screen (not only test numbers) run a capture script with **no window at all**; nothing can pop up or take focus from a game the human is playing, and the viewport still renders:
+
+`Godot_v4.6.3-stable_win64.exe --path . --no-window --resolution 1280x720 --audio-driver Dummy --disable-vsync -s tests/verify_<x>_capture.gd -- <prefix>`
+
+The script saves PNGs to `validation/` (`root.get_viewport().get_texture().get_image()` after `await RenderingServer.frame_post_draw`). Verified 2026-10-18. Older fallback: `--position 9000,9000` (a real window off the screen; it can still steal focus). Suites stay `--headless`.

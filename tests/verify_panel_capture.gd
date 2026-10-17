@@ -25,7 +25,7 @@ func capture() -> void:
 		taken += 1
 	run.panel.discovered = {0: true, 1: true, 2: true, 4: true, 17: true, 20: true, 21: true, 23: true, 13: true, 26: true, 15: true, 24: true}
 	s.paused = true
-	for tab in 7:
+	for tab in 8:
 		run._show_panel(tab)
 		await shot("%s-tab%d" % [prefix, tab])
 	run._show_panel(4)

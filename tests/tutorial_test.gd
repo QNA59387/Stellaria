@@ -206,17 +206,15 @@ func verify() -> void:
 	check(current_scene != run and current_scene.name == "MainMenu" and not FileAccess.file_exists(app.score_store_path),"even a finished tutorial state shows no report")
 	current_scene.queue_free(); current_scene = null; await frames()
 
-	# --- Menu entry.
+	# --- The menu has no tutorial entry (user request 2026-10-18); the start entry clears the tutorial flag.
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); current_scene = menu; await frames()
 	var labels: Array = menu.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
-	check(labels.has("튜토리얼  /  T") and labels.find("게임 시작  /  ENTER") < labels.find("튜토리얼  /  T") and menu.open_button.has_focus(),"the menu offers the tutorial below the start entry")
+	check(not labels.any(func(t: String) -> bool: return t.contains("튜토리얼")) and menu.open_button.has_focus(),"the menu offers no tutorial")
 	press(KEY_T); await frames()
-	check(current_scene != menu and current_scene.name == "Run" and current_scene.tutorial != null and app.tutorial_mode,"T starts the tutorial")
-	current_scene.queue_free(); current_scene = null; await frames()
-	menu = load("res://scenes/main.tscn").instantiate()
-	root.add_child(menu); current_scene = menu; await frames()
+	check(current_scene == menu and not app.tutorial_mode,"T does nothing on the menu")
 	menu.start_game(); await frames()
+	app.tutorial_mode = true
 	menu.ship_select.launch_button.pressed.emit(); await frames()
 	check(current_scene.name == "Run" and current_scene.tutorial == null and not app.tutorial_mode,"the start entry clears the tutorial flag")
 	current_scene.queue_free(); current_scene = null; await frames()

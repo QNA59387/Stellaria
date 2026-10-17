@@ -47,7 +47,7 @@ func verify() -> void:
 
 	# --- Content of the tabs (plain lists).
 	var s := State.new(); s.setup(catalog,6001)
-	check(Info.TABS.size() == 7 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"seven tabs: the combo, badge and perk tabs are gone")
+	check(Info.TABS.size() == 8 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.SETTINGS] == "화면 설정" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"eight tabs: the combo, badge and perk tabs are gone, the display settings are in")
 	var stats := Info.stat_lines(s)
 	check(stats[0] == "공격력  7.0" and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5.0%" and stats[4] == "이동 속도  210","base ship statistics use the source formulas")
 	check(stats.has("버프 드롭  1.0%") and stats.has("특수 효과  없음") and stats[-1] == "없음","base ship has the base buff drop chance and nothing running")
@@ -96,16 +96,18 @@ func verify() -> void:
 	var run := new_run(); await process_frame
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause" and run.overlay.visible and run.panel.tab == Info.PAUSE,"ESC opens the pause panel")
-	check(run.panel.tab_buttons.size() == 7 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has seven tabs, a give-up button and focus on continue")
+	check(run.panel.tab_buttons.size() == 8 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has eight tabs, a give-up button and focus on continue")
 	var kinds: Array = []
 	for i in 6:
 		press(KEY_RIGHT); kinds.append(run.modal_kind)
 	check(kinds == ["panel","card_catalog","card_catalog","codex","panel","probability"] and run.panel.tab == Info.ODDS,"RIGHT walks through every tab")
 	check(run.modal_column.get_child_count() == 4 and run.modal_column.get_node_or_null("PanelScroll") != null,"each tab replaces the previous content")
 	press(KEY_RIGHT)
+	check(run.panel.tab == Info.SETTINGS and run.modal_column.find_child("Resolution_0",true,false) != null and run.modal_column.find_child("BarStyle_4",true,false) != null and run.modal_column.get_child_count() == 4,"the last tab holds the display settings")
+	press(KEY_RIGHT)
 	check(run.panel.tab == Info.PAUSE and run.modal_kind == "pause","RIGHT wraps to the first tab")
 	press(KEY_LEFT)
-	check(run.panel.tab == Info.ODDS,"LEFT wraps to the last tab")
+	check(run.panel.tab == Info.SETTINGS,"LEFT wraps to the last tab")
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
 	run.panel.tab_buttons[Info.BUFFS].pressed.emit()
@@ -237,34 +239,20 @@ func verify() -> void:
 	app.settings_path = work.path_join("missing-folder").path_join("settings.json")
 	check(not app.remember_discovered({6:true}) and app.discovered.has(6),"a failed write is reported and the discovery stays in memory")
 
-	# --- Main menu: codex over a fresh ship, back stack.
+	# --- Main menu: no codex and no tutorial entry, the keys of those do nothing.
 	app.settings_path = work.path_join("settings.json"); app.load_settings()
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); await process_frame
-	check(menu.open_button.has_focus() and all_text(menu).contains("도감  /  H · ESC") and all_text(menu).contains("랭킹  /  R"),"menu offers play, ranking and codex")
-	press(KEY_H)
-	check(menu.codex != null and menu.panel.tab == Info.METEORS and not menu.panel.in_run and menu.panel.give_up_button == null,"H opens the codex on the menu")
-	var menu_book: Control = menu.panel.book
-	check(menu_book.entries.any(func(e: Dictionary) -> bool: return e.name == "연쇄 돌진") and menu_book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 3,"the menu codex shows the stored discoveries")
-	check(all_text(menu.codex_column).contains("닫기 / ESC") and not all_text(menu.codex_column).contains("출격 포기"),"no give-up on the menu")
-	press(KEY_R); press(KEY_Q)
-	check(menu.ranking == null and menu.codex != null,"ranking and give-up keys are ignored under the codex")
-	press(KEY_RIGHT)
-	check(menu.panel.tab == Info.BUFFS,"tabs switch on the menu")
-	press(KEY_LEFT); press(KEY_LEFT); press(KEY_LEFT)
-	check(menu.panel.tab == Info.OWNED and all_text(menu.codex_column).contains("아직 획득한 카드가 없습니다."),"the fresh ship owns no cards")
-	press(KEY_ESCAPE); await process_frame
-	check(menu.codex == null and menu.get_node_or_null("Codex") == null and menu.open_button.has_focus(),"ESC returns to the menu with focus on play")
-	press(KEY_ESCAPE)
-	check(menu.codex != null and menu.panel.tab == Info.METEORS,"ESC on the menu opens the panel, as in the source")
-	menu.panel.close_button.pressed.emit(); await process_frame
-	check(menu.codex == null,"the close button returns as well")
+	var menu_text := all_text(menu)
+	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and not menu_text.contains("튜토리얼"),"the menu offers play, ranking and settings, no codex and no tutorial")
+	press(KEY_H); press(KEY_T); press(KEY_ESCAPE); await process_frame
+	check(menu.get_node_or_null("Codex") == null and menu.entries.visible and menu.ranking == null,"H, T and ESC do nothing on the menu")
 	press(KEY_R)
 	check(menu.ranking != null,"R opens the ranking")
 	press(KEY_H)
-	check(menu.codex == null,"the codex does not open over the ranking")
+	check(menu.get_node_or_null("Codex") == null,"nothing opens over the ranking")
 	press(KEY_ESCAPE); await process_frame
-	check(menu.ranking == null and menu.codex == null,"ESC closes only the ranking")
+	check(menu.ranking == null,"ESC closes the ranking")
 	menu.queue_free(); await process_frame
 
 	# --- Layout: every control of the panel fits the logical 1280x720 screen.

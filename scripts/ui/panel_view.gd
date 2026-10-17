@@ -12,6 +12,7 @@ const Book = preload("res://scripts/ui/codex_book.gd")
 const OddsBar = preload("res://scripts/ui/odds_bar.gd")
 const Rich = preload("res://scripts/ui/rich.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
+const DisplaySettings = preload("res://scripts/ui/display_settings.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
@@ -93,6 +94,8 @@ func fill(column: VBoxContainer, index: int) -> void:
 		book = Book.new()
 		book.setup(self, tab, String(SCROLL_NAMES[tab]))
 		column.add_child(book)
+	elif tab == Info.SETTINGS:
+		column.add_child(_settings())
 	else:
 		var scroll := ScrollContainer.new()
 		scroll.name = "PanelScroll"
@@ -250,6 +253,29 @@ func _stat_row(line: String, stripe: bool) -> Control:
 	value.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
 	inner.add_child(value)
 	return row
+
+## The settings tab: window size and full screen on the left, the enemy health bar looks on the right (changes apply at once and are saved).
+func _settings() -> Control:
+	var body := HBoxContainer.new()
+	body.name = "SettingsBody"
+	body.custom_minimum_size = SCROLL_SIZE
+	body.add_theme_constant_override("separation", 26)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 10)
+	body.add_child(left)
+	var size_head := Rich.label("창 크기  ·  바로 적용되고 저장됩니다", 18)
+	size_head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+	size_head.custom_minimum_size = Vector2(330, 0)
+	left.add_child(size_head)
+	DisplaySettings.resolution_buttons(left, func() -> void: tab_selected.emit(Info.SETTINGS), 330.0)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	body.add_child(right)
+	var bar_head := Rich.label("적 체력바 모양  ·  작은 눈금 10, 큰 눈금 100", 18)
+	bar_head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+	right.add_child(bar_head)
+	DisplaySettings.bar_gallery(right)
+	return body
 
 ## The odds tab: the share of every rarity (left) and of every attribute (right) as a coloured bar with its percentage.
 func _odds(parent: Control) -> void:
