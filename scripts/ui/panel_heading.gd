@@ -16,9 +16,11 @@ func _init() -> void:
 func _draw() -> void:
 	var y := size.y - 4.0
 	var middle := size.x * 0.5
-	draw_line(Vector2(middle - 300.0, y), Vector2(middle - 24.0, y), Color(ACCENT, 0.0), 2.0)
+	var reach := minf(300.0, middle - 12.0)
+	var step := reach / 20.0
 	for k in 20:
-		var from := middle - 300.0 + 13.8 * float(k)
-		draw_line(Vector2(from, y), Vector2(from + 13.8, y), Color(ACCENT, 0.85 * float(k) / 20.0), 2.0)
-		draw_line(Vector2(size.x - from, y), Vector2(size.x - from - 13.8, y), Color(ACCENT, 0.85 * float(k) / 20.0), 2.0)
+		var from := middle - reach + step * float(k)
+		var alpha := 0.85 * float(k) / 20.0
+		draw_line(Vector2(from, y), Vector2(from + step, y), Color(ACCENT, alpha), 2.0)
+		draw_line(Vector2(size.x - from, y), Vector2(size.x - from - step, y), Color(ACCENT, alpha), 2.0)
 	draw_colored_polygon(PackedVector2Array([Vector2(middle, y - 7.0), Vector2(middle + 7.0, y), Vector2(middle, y + 7.0), Vector2(middle - 7.0, y)]), Color(ACCENT.lightened(0.4), 0.95))

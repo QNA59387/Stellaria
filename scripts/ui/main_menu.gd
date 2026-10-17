@@ -8,6 +8,9 @@ const PanelView = preload("res://scripts/ui/panel_view.gd")
 const ShipSelect = preload("res://scripts/ui/ship_select.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const BarPreview = preload("res://scripts/ui/bar_preview.gd")
+const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const Heading = preload("res://scripts/ui/panel_heading.gd")
+const PlateButton = preload("res://scripts/ui/menu_button.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
@@ -18,37 +21,45 @@ var codex_column: VBoxContainer
 var panel := PanelView.new()
 
 func _ready() -> void:
-	var ui_theme := Theme.new()
-	ui_theme.default_font = Fonts.ui()
-	ui_theme.default_font_size = 24
-	theme = ui_theme
+	theme = Fonts.make_theme(24)
 	var background := ColorRect.new()
-	background.color = Color("050d19")
+	background.color = Color("040a14")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
+	add_child(Backdrop.new())
 	entries = CenterContainer.new()
 	entries.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(entries)
 	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(900, 0)
-	column.add_theme_constant_override("separation", 8)
+	column.custom_minimum_size = Vector2(520, 0)
+	column.add_theme_constant_override("separation", 9)
 	entries.add_child(column)
 	var logo := TextureRect.new()
 	logo.texture = load("res://assets/ui/stellaria-menu-logo.png")
-	logo.custom_minimum_size = Vector2(900, 190)
+	logo.custom_minimum_size = Vector2(520, 150)
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	column.add_child(logo)
-	_label(column, "GODOT  /  1회차 기반 구축", 24, Color("40dfe8"))
-	_label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 18, Color("95abc3"))
+	var tagline := _label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 19, Color("8fb4d6"))
+	tagline.add_theme_font_override("font", Fonts.ui_bold())
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.color = Color(0.28, 0.85, 1.0, 0.45)
+	column.add_child(rule)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	column.add_child(gap)
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
+	open_button.set("primary", true)
+	open_button.custom_minimum_size = Vector2(520, 64)
 	_button(column, "튜토리얼  /  T", start_tutorial)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "도감  /  H · ESC", open_codex)
 	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
-	_label(column, "1회차 최소 플레이 루프    ·    F11 전체 화면", 16, Color("8092aa"))
+	var hint := _label(column, "F11  전체 화면", 15, Color("6f86a0"))
+	hint.add_theme_font_override("font", Fonts.ui())
 	open_button.grab_focus()
 	if "--capture-phase1" in OS.get_cmdline_user_args():
 		_capture()
@@ -62,10 +73,18 @@ func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 	parent.add_child(label)
 	return label
 
+## A headline in the display font with a rule under it (the display settings use it).
+func _title(parent: Node, text: String, size: int = 38) -> Label:
+	var label := Heading.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	parent.add_child(label)
+	return label
+
 func _button(parent: Node, text: String, callback: Callable) -> Button:
-	var button := Button.new()
+	var button: Button = PlateButton.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(360, 46)
+	button.custom_minimum_size = Vector2(520, 50)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.pressed.connect(callback)
 	parent.add_child(button)
@@ -165,7 +184,7 @@ func open_display() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	row.add_child(column)
-	_label(column, "화면 설정", 34, Color("40dfe8"))
+	_title(column, "화면 설정", 36)
 	_label(column, "창 크기는 바로 적용되고 저장됩니다 (16:9 유지)", 17, Color("95abc3"))
 	for index: int in App.available_resolutions():
 		var size: Vector2i = App.RESOLUTIONS[index]
@@ -185,7 +204,7 @@ func open_display() -> void:
 	var gallery := VBoxContainer.new()
 	gallery.add_theme_constant_override("separation", 8)
 	row.add_child(gallery)
-	_label(gallery, "적 체력바 모양", 26, Color("40dfe8"))
+	_title(gallery, "적 체력바 모양", 30)
 	_label(gallery, "작은 눈금은 체력 10마다, 큰 눈금은 100마다", 16, Color("95abc3"))
 	var previews: Array[Button] = []
 	for style in 5:

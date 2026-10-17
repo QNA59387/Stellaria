@@ -1,0 +1,111 @@
+extends Button
+## One line of the leaderboard (user request 2026-10-18), drawn by hand: the place in large numerals (gold, silver and bronze for the first three),
+## the entry number small and the name in bold, the record on the right in gold, the grade as a round medal. `text` keeps the whole line as words.
+
+const Fonts = preload("res://scripts/ui/fonts.gd")
+const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
+const ACCENT := Color(0.28, 0.85, 1.0)
+const PODIUM := [Color(1.0, 0.78, 0.25), Color(0.82, 0.88, 0.96), Color(0.86, 0.52, 0.3)]
+const GOLD_TEXT := Color(1.0, 0.9, 0.55)
+
+var place := 1
+var entry_id := ""
+var player := ""
+var value_text := ""
+var extra_text := ""
+var tier := 0
+var tier_name := ""
+var tier_colour := Color(0.32, 0.36, 0.41)
+var order := -1
+var _time := 0.0
+
+func _init() -> void:
+	custom_minimum_size = Vector2(0, 54)
+	alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for key in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]: add_theme_stylebox_override(key, StyleBoxEmpty.new())
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+		add_theme_color_override(key, Color(0, 0, 0, 0))
+	mouse_entered.connect(queue_redraw)
+	mouse_exited.connect(queue_redraw)
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
+
+func _process(dt: float) -> void:
+	if is_hovered() or has_focus():
+		_time += dt
+		queue_redraw()
+
+func _shape(grow: float = 0.0) -> PackedVector2Array:
+	var cut := 9.0
+	var w := size.x + grow * 2.0
+	var h := size.y + grow * 2.0
+	var o := Vector2(-grow, -grow)
+	return PackedVector2Array([o, o + Vector2(w - cut, 0), o + Vector2(w, cut), o + Vector2(w, h), o + Vector2(cut, h), o + Vector2(0, h - cut), o])
+
+## Draws a record: the number part in the digits font and any words after it in the UI font.
+func _value(right: float, baseline: float, text: String, size_px: int, colour: Color) -> float:
+	var cut_at := -1
+	for i in text.length():
+		if text.unicode_at(i) > 127:
+			cut_at = i
+			break
+	var number := text if cut_at < 0 else text.substr(0, cut_at).strip_edges()
+	var words := "" if cut_at < 0 else text.substr(cut_at)
+	var ui := Fonts.ui_bold()
+	var words_width := ui.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x if words != "" else 0.0
+	var number_font: Font = FONT_NUM if number != "" and cut_at != 0 else ui
+	var number_size := size_px - 3 if number_font == FONT_NUM else size_px
+	var number_width := number_font.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_size).x if number != "" else 0.0
+	var gap := 4.0 if number != "" and words != "" else 0.0
+	var left := right - words_width - gap - number_width
+	if number != "": draw_string(number_font, Vector2(left, baseline), number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_size, colour)
+	if words != "": draw_string(ui, Vector2(left + number_width + gap, baseline), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
+	return left
+
+func _draw() -> void:
+	var lit := is_hovered() or has_focus()
+	var podium := place <= 3
+	var accent: Color = PODIUM[place - 1] if podium else ACCENT
+	var pulse := 0.5 + 0.5 * sin(_time * 4.0)
+	var fill := Color(accent.darkened(0.7), 0.9) if podium else Color(0.04, 0.09, 0.15, 0.85)
+	if lit: fill = Color(accent.darkened(0.55), 0.95)
+	draw_colored_polygon(_shape(), fill)
+	if lit:
+		for k in 2: draw_polyline(_shape(2.0 + 2.0 * float(k)), Color(accent, (0.2 - 0.07 * float(k)) * (0.6 + 0.4 * pulse)), 2.0, true)
+	draw_polyline(_shape(), Color(accent, 0.95 if lit else (0.6 if podium else 0.3)), 1.6 if lit else 1.0, true)
+	draw_rect(Rect2(0, 0, 6 if podium else 4, size.y - 9.0), accent)
+	var ui := Fonts.ui_bold()
+	var name_size := 23 if podium else 21
+	var baseline := (size.y - ui.get_height(name_size)) * 0.5 + ui.get_ascent(name_size)
+	# The place.
+	var place_size := 28 if podium else 22
+	var place_text := str(place)
+	var place_width := FONT_NUM.get_string_size(place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size).x
+	var place_base := (size.y - FONT_NUM.get_height(place_size)) * 0.5 + FONT_NUM.get_ascent(place_size)
+	draw_string(FONT_NUM, Vector2(48.0 - place_width * 0.5, place_base), place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size, accent.lightened(0.25) if podium else Color(0.72, 0.84, 0.95))
+	# The entry number and the name.
+	var x := 92.0
+	if entry_id != "":
+		var id_base := (size.y - FONT_NUM.get_height(14)) * 0.5 + FONT_NUM.get_ascent(14)
+		draw_string(FONT_NUM, Vector2(x, id_base), entry_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 0.62, 0.76))
+		x += FONT_NUM.get_string_size(entry_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0
+	draw_string(ui, Vector2(x, baseline), player, HORIZONTAL_ALIGNMENT_LEFT, maxf(60.0, size.x * 0.4 - x), name_size, Color.WHITE if lit or podium else Color(0.86, 0.92, 0.98))
+	# The grade medal at the right edge, the order of a gold one before it.
+	var medal_centre := Vector2(size.x - 34.0, size.y * 0.5)
+	if tier > 0:
+		draw_circle(medal_centre, 17.0, Color(tier_colour.darkened(0.55), 1.0))
+		draw_circle(medal_centre, 14.5, tier_colour)
+		draw_arc(medal_centre, 14.5, -2.6, -0.6, 12, Color(1, 1, 1, 0.55), 2.0, true)
+	else:
+		draw_arc(medal_centre, 15.0, 0.0, TAU, 24, Color(tier_colour, 0.8), 1.5, true)
+	var letter := tier_name if tier > 0 else "-"
+	var letter_width := ui.get_string_size(letter, HORIZONTAL_ALIGNMENT_CENTER, -1, 17).x
+	draw_string(ui, medal_centre + Vector2(-letter_width * 0.5, 6.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(0.1, 0.07, 0.02) if tier > 0 else Color(0.62, 0.68, 0.75))
+	var right := size.x - 72.0
+	if order >= 0 and tier >= 3:
+		var tag := "#%d" % order
+		var tag_width := FONT_NUM.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(FONT_NUM, Vector2(right - tag_width, (size.y - FONT_NUM.get_height(14)) * 0.5 + FONT_NUM.get_ascent(14)), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.78, 0.3))
+		right -= tag_width + 16.0
+	var left := _value(right, baseline, value_text, 22, GOLD_TEXT)
+	if extra_text != "": _value(left - 26.0, baseline + 1.0, extra_text, 17, Color(0.56, 0.68, 0.8))

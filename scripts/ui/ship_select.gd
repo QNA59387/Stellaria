@@ -9,6 +9,10 @@ signal closed
 const Ships = preload("res://scripts/core/ships.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
+const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const PlateButton = preload("res://scripts/ui/menu_button.gd")
+const FONT_TITLE := preload("res://assets/fonts/VITRO-Core.otf")
 
 const ACCENT := Color("40dfe8")
 
@@ -91,49 +95,51 @@ class Hex extends Control:
 			draw_circle(_point(i, clampf(float(scores[i]) / 10.0, 0.0, 1.0)), 3.6, colour.lightened(0.4))
 			var label_at := _point(i, 1.0 + 0.16)
 			var text := "%s %.1f" % [labels[i], scores[i]]
-			draw_string(get_theme_default_font(), label_at + Vector2(-44, 5), text, HORIZONTAL_ALIGNMENT_CENTER, 88, 15, Color(0.9, 0.95, 1.0))
+			draw_string(Fonts.ui_bold(), label_at + Vector2(-44, 5), text, HORIZONTAL_ALIGNMENT_CENTER, 88, 15, Color(0.9, 0.95, 1.0))
 
 func setup(source_catalog: Dictionary, current: String) -> void:
 	catalog = source_catalog
 	selected = Ships.safe_id(current)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = Fonts.make_theme(20)
 	var shade := ColorRect.new()
-	shade.color = Color("050d19")
+	shade.color = Color("040a14")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(shade)
+	add_child(Backdrop.new())
 	var title := Label.new()
 	title.text = "기체 선택"
-	title.position = Vector2(40, 22)
-	title.add_theme_font_size_override("font_size", 34)
-	title.add_theme_color_override("font_color", ACCENT)
+	title.position = Vector2(70, 24)
+	title.add_theme_font_override("font", FONT_TITLE)
+	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(0.93, 0.98, 1.0))
+	title.add_theme_color_override("font_outline_color", Color(0.02, 0.2, 0.32, 0.9))
+	title.add_theme_constant_override("outline_size", 8)
 	add_child(title)
+	var rule := ColorRect.new()
+	rule.position = Vector2(70, 76)
+	rule.size = Vector2(1140, 2)
+	rule.color = Color(ACCENT, 0.4)
+	add_child(rule)
 	var hint := Label.new()
 	hint.text = "육각형과 오른쪽 수치는 출격 시 성능입니다 · 축에 마우스를 올리면 실제 수치가 보입니다"
-	hint.position = Vector2(40, 66)
+	hint.position = Vector2(70, 82)
 	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", Color("95abc3"))
+	hint.add_theme_color_override("font_color", Color("8fb4d6"))
 	add_child(hint)
 	# Left: the list.
 	var list := VBoxContainer.new()
-	list.position = Vector2(40, 108)
+	list.position = Vector2(40, 118)
 	list.add_theme_constant_override("separation", 8)
 	add_child(list)
 	for ship: Dictionary in Ships.SHIPS:
-		var button := Button.new()
+		var button: Button = PlateButton.new()
 		button.name = "Ship_" + String(ship.id)
-		button.text = "%s  -  %s" % [ship.name, ship.role]
+		button.text = "%s  /  %s" % [ship.name, ship.role]
 		button.custom_minimum_size = Vector2(300, 62)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.toggle_mode = true
-		button.add_theme_font_size_override("font_size", 21)
-		var chosen_style := StyleBoxFlat.new()
-		chosen_style.bg_color = Color(ship.style.get("neon", ACCENT), 0.22)
-		chosen_style.border_color = ship.style.get("neon", ACCENT)
-		chosen_style.set_border_width_all(2)
-		chosen_style.set_corner_radius_all(3)
-		button.add_theme_stylebox_override("pressed", chosen_style)
-		button.add_theme_stylebox_override("hover_pressed", chosen_style)
+		button.colour = ship.style.get("neon", ACCENT)
 		button.pressed.connect(_choose.bind(String(ship.id)))
 		list.add_child(button)
 		list_buttons[ship.id] = button
@@ -148,6 +154,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	preview_view.size = Vector2(300, 250)
 	add_child(preview_view)
 	name_label = _label(Vector2(384, 372), Vector2(276, 40), 32, Color.WHITE)
+	name_label.add_theme_font_override("font", FONT_TITLE)
 	role_label = _label(Vector2(384, 414), Vector2(276, 28), 20, ACCENT)
 	desc_label = _label(Vector2(384, 450), Vector2(276, 130), 18, Color("c3d3e6"))
 	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -158,7 +165,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	add_child(chart)
 	# Far right: the numbers behind the chart.
 	stats_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color("d5e2f3"))
-	stats_value_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color.WHITE)
+	stats_value_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color(1.0, 0.9, 0.55))
 	stats_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_label = _label(Vector2(700, 376), Vector2(520, 110), 18, Color("d5e2f3"))
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -167,7 +174,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	# Below: Back and Launch.
 	back_button = _bottom_button("뒤로 가기  /  ESC", Vector2(372, 628), func() -> void: closed.emit())
 	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void: launched.emit(selected))
-	launch_button.add_theme_font_size_override("font_size", 28)
+	launch_button.set("primary", true)
 	_choose(selected)
 	launch_button.grab_focus()
 
@@ -182,9 +189,10 @@ func _label(at: Vector2, label_size: Vector2, font_size: int, colour: Color) -> 
 	return label
 
 func _bottom_button(text: String, at: Vector2, action: Callable) -> Button:
-	var button := Button.new()
+	var button: Button = PlateButton.new()
 	button.text = text
 	button.position = at
+	button.centred = true
 	button.custom_minimum_size = Vector2(300, 56)
 	button.size = Vector2(300, 56)
 	button.pressed.connect(action)
