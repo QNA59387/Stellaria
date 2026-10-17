@@ -18,7 +18,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	draw_string(font, Vector2(14, 33), "%d  %s%s" % [style + 1, EnemyBars.NAMES[style], "  ✔" if chosen else ""], HORIZONTAL_ALIGNMENT_LEFT, 150, 20, Color(1, 1, 1))
 	# 480 health: small divisions at 10, larger ones at 100.
-	EnemyBars.draw(self, style, Vector2(190, 22), 220.0, 10.0, 0.62, 0.7, 480.0, false, Time.get_ticks_msec() * 0.001)
+	EnemyBars.draw(self, style, Vector2(190, 20), 220.0, 13.0, 0.62, 0.7, 480.0, false, Time.get_ticks_msec() * 0.001)
 
 func _process(_dt: float) -> void:
 	if is_visible_in_tree(): queue_redraw()

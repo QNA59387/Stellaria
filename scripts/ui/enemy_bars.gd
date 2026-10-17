@@ -1,6 +1,6 @@
 extends RefCounted
 ## The health bar over an enemy, in five looks (user request 2026-10-17): a League-of-Legends style bar, cut into small divisions per 10 health
-## and larger ones per 100 (and a heavy one per 1000), inside a different frame for each look. When there is too much health for 3 px per small
+## and larger ones per 100 (and a heavy one per 1000), inside a different frame for each look. When there is too much health for 1.8 px per small
 ## division the unit grows by tens (100 / 1000 / 10000 ...), so the pattern stays readable on a boss-sized bar.
 ##   0 롤        dark frame, thin black dividers, tall ones at every 100
 ##   1 금속      bevelled gold-grey frame with rivets
@@ -10,7 +10,7 @@ extends RefCounted
 ## Pure drawing: the world gives the canvas, the rectangle and the numbers.
 
 const NAMES := ["롤", "금속", "네온", "크리스탈", "가시"]
-const MIN_GAP := 3.0
+const MIN_GAP := 1.8
 
 ## The smallest division in health units for a bar `width` px wide holding `max_hp`.
 static func unit_for(max_hp: float, width: float) -> float:

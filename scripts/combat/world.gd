@@ -67,6 +67,7 @@ var hit_glow: Dictionary = {}
 ## Comets that have just died: id -> {pos, since}; their last head fades out (see _draw).
 var comet_ghosts: Dictionary = {}
 var _last_comet_heads: Dictionary = {}
+var _last_comet_motion: Dictionary = {}
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
 const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
 
@@ -507,9 +508,9 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	var hit: bool = hp < max_hp or ghost > hp
 	var targeted: bool = int(enemy.id) == state.target_id
 	if kind in state.BossFlow.KINDS or (not hit and not targeted) or enemy.hp <= 0: return
-	var width: float = clampf(float(enemy.radius) * 1.7, 34.0, 120.0)
-	var height := 8.0
-	var left: Vector2 = enemy.pos + Vector2(-width * 0.5, -float(enemy.radius) * DRAW_SCALE - 20.0)
+	var width: float = clampf(float(enemy.radius) * 3.9, 80.0, 190.0)
+	var height := 11.0
+	var left: Vector2 = enemy.pos + Vector2(-width * 0.5, -float(enemy.radius) * DRAW_SCALE - 24.0)
 	var fraction: float = hp / max_hp
 	var ghost_fraction: float = ghost / max_hp
 	# The look is the player's choice (settings, five styles); the divisions are per 10 / 100 / 1000 health.
@@ -760,23 +761,30 @@ func _draw() -> void:
 		draw_circle(point.pos, 12.0 * (0.4 + 0.6 * fade), Color(0.45, 0.95, 1.0, 0.45 * fade))
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
 	var comet_heads := {}
+	var comet_motion := {}
 	for comet: Dictionary in state.enemies:
-		if int(comet.kind) in COMET_KINDS and comet.hp > 0: comet_heads[int(comet.id)] = Vector2(comet.pos)
+		if int(comet.kind) in COMET_KINDS and comet.hp > 0:
+			comet_heads[int(comet.id)] = Vector2(comet.pos)
+			comet_motion[int(comet.id)] = Vector2(comet.velocity)
 	# A comet that has just died leaves a ghost head at its last place that thins to nothing in 0.5 s, so its trail narrows smoothly.
 	var comet_fades := {}
 	for id: int in _last_comet_heads.keys():
-		if not comet_heads.has(id) and not comet_ghosts.has(id): comet_ghosts[id] = {"pos": _last_comet_heads[id], "since": state.elapsed}
+		if not comet_heads.has(id) and not comet_ghosts.has(id): comet_ghosts[id] = {"pos": _last_comet_heads[id], "velocity": _last_comet_motion.get(id, Vector2.ZERO), "since": state.elapsed}
 	for id: int in comet_ghosts.keys():
 		var gone: float = state.elapsed - float(comet_ghosts[id].since)
-		if gone >= 0.5 or comet_heads.has(id):
+		if gone >= 0.4 or comet_heads.has(id):
 			comet_ghosts.erase(id)
 			continue
-		var smooth: float = 1.0 - gone / 0.5
-		comet_heads[id] = comet_ghosts[id].pos
+		var smooth: float = 1.0 - gone / 0.4
+		# The ghost keeps flying on, thinning, so the ribbon narrows over a stretch of its length instead of ending flat.
+		comet_heads[id] = Vector2(comet_ghosts[id].pos) + Vector2(comet_ghosts[id].velocity) * gone * 0.3
 		comet_fades[id] = smooth * smooth * (3.0 - 2.0 * smooth)
 	_last_comet_heads = {}
+	_last_comet_motion = {}
 	for id: int in comet_heads.keys():
-		if not comet_fades.has(id): _last_comet_heads[id] = comet_heads[id]
+		if not comet_fades.has(id):
+			_last_comet_heads[id] = comet_heads[id]
+			_last_comet_motion[id] = comet_motion.get(id, Vector2.ZERO)
 	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
 	for zone: Dictionary in state.mine_zones:
 		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)

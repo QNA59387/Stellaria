@@ -669,7 +669,7 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 	if not current.is_empty(): runs.append(current)
 	for run: Array in runs:
 		var newest: Dictionary = run[-1]
-		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < 90.0:
+		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < (90.0 if float(fades.get(newest.owner, 1.0)) >= 1.0 else 260.0):
 			var fade: float = float(fades.get(newest.owner, 1.0))
 			run.append({"pos": Vector2(heads[newest.owner]), "reach": maxf(0.3, (float(newest.radius) + 8.5) * fade), "core": float(newest.radius) * fade, "alpha": fade, "owner": newest.owner, "radius": newest.radius})
 	# Across the width: offset from the middle (in reach), brightness and colour.
@@ -790,6 +790,7 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 			var v := n * radius * bulge + (t1 * cos(a) + t2 * sin(a)) * reach
 			tile.append(center + Vector2(v.x, v.y))
 		if Geometry2D.triangulate_polygon(tile).is_empty(): continue
+		if NeonCut.capturing: NeonCut.captured.append(tile.duplicate()) # the stones of a heap are part of the shape of the body
 		var lit := maxf(n.dot(light), 0.0)
 		var tone := dark.lerp(bright, pow(lit, 1.2)).lerp(Color.WHITE, pow(lit, 8.0) * 0.25)
 		tone = tone.darkened(0.2 * clampf(-n.z, 0.0, 1.0))
