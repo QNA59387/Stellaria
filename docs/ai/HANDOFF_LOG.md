@@ -1096,3 +1096,10 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - HUD: a running ultimate and the player's burn show as timer icons with a hover tooltip. New 특전 tab in the pause panel lists every perk pair from the start. Card reveal times cut (CARD_REVEAL 0.9 s, special 0.6 s, drum rolls ~40% shorter).
 - Tests adapted: boss_foundation (30000), card_lines (2%/63/86), card_logic_fixes (0.9 s), combat_parity (growth rules), operational_ui and ui_input_gate (ten tabs), perk (drum roll), phase1 (xp 108/129), phase2 and phase2_followup (card count and new golden probabilities). New: tests/user_batch_1016c_test.gd (15 checks).
 - Memory: the user now wants headless only again (no windowed Godot).
+
+## 2026-10-17 Claude — outline on the rim, longer flash, no XP from summons, comet ghost head, five enemy health bars (headless only)
+- Outline and white hit flash now lie exactly on the meteor's own rim: world.gd `_drawn_polys` collects every crystal rim drawn (NeonGem.captured / NeonCut.captured, orbiting parts excluded by reach) and `_draw_target_outline` draws only the outer edges of that union (edges inside another crystal are skipped); flat-polygon kinds use their polygon. Flash lasts FLASH_TIME 0.24 s (was 0.10).
+- Summoned meteors drop no experience: `_drop_gem` returns for hatchlings, time summons (`summoned`) and `boss_summoned`.
+- Comet death: the earlier taper hack is gone. The world keeps a ghost head at the comet's last position that shrinks to nothing in 0.5 s (`comet_ghosts`, `fades` argument of `NeonKinds.draw_trails`), so the trail narrows smoothly without any sudden change.
+- Enemy health bars: `scripts/ui/enemy_bars.gd` has five looks (롤, 금속, 네온, 크리스탈, 가시), divisions per 10 health, larger per 100, heavy per 1000 (unit grows by tens when too dense for 3 px). Chosen in 화면 설정 (gallery of the five samples, `bar_preview.gd`), saved as settings.json "enemy_bar". Default 0.
+- Nothing here was seen in a window (the user asked for no Godot windows). Tests: user_batch_1017 (9 checks); theme_render adapted to the longer flash.

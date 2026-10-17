@@ -7,6 +7,7 @@ const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
 const ShipSelect = preload("res://scripts/ui/ship_select.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const BarPreview = preload("res://scripts/ui/bar_preview.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
@@ -158,11 +159,14 @@ func open_display() -> void:
 	display_panel.name = "DisplaySettings"
 	display_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(display_panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	display_panel.add_child(row)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 14)
-	display_panel.add_child(column)
+	column.add_theme_constant_override("separation", 10)
+	row.add_child(column)
 	_label(column, "화면 설정", 34, Color("40dfe8"))
-	_label(column, "창 크기를 고르면 바로 적용되고 저장됩니다 · 화면 비율(16:9)은 유지됩니다", 18, Color("95abc3"))
+	_label(column, "창 크기는 바로 적용되고 저장됩니다 (16:9 유지)", 17, Color("95abc3"))
 	for index: int in App.available_resolutions():
 		var size: Vector2i = App.RESOLUTIONS[index]
 		var choice := _button(column, "%d × %d%s" % [size.x, size.y, "   ◀ 현재" if index == App.resolution_index and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN else ""], func() -> void:
@@ -177,6 +181,23 @@ func open_display() -> void:
 	full.name = "FullScreen"
 	var back := _button(column, "돌아가기  /  ESC", close_display)
 	back.name = "Back"
+	# The five enemy health bar looks, side by side to choose from.
+	var gallery := VBoxContainer.new()
+	gallery.add_theme_constant_override("separation", 8)
+	row.add_child(gallery)
+	_label(gallery, "적 체력바 모양", 26, Color("40dfe8"))
+	_label(gallery, "작은 눈금은 체력 10마다, 큰 눈금은 100마다", 16, Color("95abc3"))
+	var previews: Array[Button] = []
+	for style in 5:
+		var preview: Button = BarPreview.new()
+		preview.style = style
+		preview.chosen = style == App.enemy_bar_style
+		preview.name = "BarStyle_%d" % style
+		preview.pressed.connect(func() -> void:
+			App.set_enemy_bar_style(style)
+			for other: Button in previews: other.chosen = other.style == style)
+		gallery.add_child(preview)
+		previews.append(preview)
 	back.grab_focus()
 
 func close_display() -> void:

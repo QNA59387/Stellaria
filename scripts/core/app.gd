@@ -24,6 +24,8 @@ var discovered_unsaved := false
 # Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 var resolution_index := 0
+# Which of the five enemy health bar looks is used (settings.json "enemy_bar", 0-4; see scripts/ui/enemy_bars.gd).
+var enemy_bar_style := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -47,6 +49,7 @@ func load_settings() -> void:
 	ship_scale = clampf(float(_read_settings().get("ship_scale", 1.0)), 0.5, 2.0)
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
+	enemy_bar_style = clampi(int(_read_settings().get("enemy_bar", 0)), 0, 4)
 	discovered.clear()
 	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
@@ -72,6 +75,10 @@ func apply_display() -> void:
 	DisplayServer.window_set_size(size)
 	var screen := DisplayServer.screen_get_size()
 	DisplayServer.window_set_position(DisplayServer.screen_get_position() + (screen - size) / 2)
+
+func set_enemy_bar_style(index: int) -> void:
+	enemy_bar_style = clampi(index, 0, 4)
+	remember_setting("enemy_bar", enemy_bar_style)
 
 func set_resolution(index: int) -> void:
 	resolution_index = clampi(index, 0, RESOLUTIONS.size() - 1)

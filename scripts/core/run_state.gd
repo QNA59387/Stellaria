@@ -565,7 +565,9 @@ func drop_boss_experience(at: Vector2, levels: float) -> void:
 	for i in pieces:
 		gems.append({"pos": at, "value": each, "velocity": Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(90, 220), "attract": 0.35})
 
+## Summoned meteors give no experience (hatchlings, time summons, the boss's pattern summons; user request 2026-10-17).
 func _drop_gem(enemy: Dictionary) -> void:
+	if is_minion(enemy) or bool(enemy.get("boss_summoned", false)): return
 	var gem_base := 180 if int(enemy.kind) in BossFlow.KINDS else (12 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6)
 	gems.append({"pos":enemy.pos,"value":int(gem_base*pow(1+elapsed/180,1.25)),
 		"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(70,150)+enemy.velocity*0.12,"attract":0.0})

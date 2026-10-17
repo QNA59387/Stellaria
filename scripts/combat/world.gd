@@ -18,6 +18,7 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const MeteorShapes = preload("res://scripts/ui/meteor_shapes.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 const NeonCut = preload("res://scripts/ui/neon_cut.gd")
+const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
 const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
@@ -36,6 +37,8 @@ const BULLET_STYLE := 2
 const BULLET_SCALE := 0.8
 ## Length of the flash where a shot lands, in seconds.
 const IMPACT_TIME := 0.10
+## How long a hit meteor stays white (it fades over the last part).
+const FLASH_TIME := 0.24
 ## User decision 2026-10-14: meteors, ship, crystals and shots are drawn somewhat larger.
 ## Hitboxes are unchanged; the carved outline averages about 0.85 of the shape, so at this
 ## scale the drawn rock stays close to the collision circle.
@@ -61,6 +64,9 @@ var star_light := true
 # Recent hits: the flash itself and, per meteor id, the time its rim stays brighter.
 var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
+## Comets that have just died: id -> {pos, since}; their last head fades out (see _draw).
+var comet_ghosts: Dictionary = {}
+var _last_comet_heads: Dictionary = {}
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
 const COLORS := [Color("b4c3d5"), Color("5ae597"), Color("479fff"), Color("b373ff"), Color("ff8f37"), Color("ff5f46"), Color("a1fff9"), Color("b4c3d5"), Color("5ae597"), Color("ff64c0"), Color("b373ff"), Color("ffbd47"), Color("ff5d82")]
 
@@ -437,49 +443,60 @@ func _draw_status(enemy: Dictionary) -> void:
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
 	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
 
-## The hull of the crystals drawn within `reach` of `centre` (closed: the first point is repeated), or empty when too little was drawn.
-func _drawn_hull(centre: Vector2, reach: float) -> PackedVector2Array:
-	var cloud := PackedVector2Array()
+## Every crystal rim drawn within `reach` of `centre` while capturing, each as an open polygon (no repeated last point), for the shape of a body.
+func _drawn_polys(centre: Vector2, reach: float) -> Array:
+	var result: Array = []
 	for source: Array in [NeonGem.captured, NeonCut.captured]:
 		for rim: PackedVector2Array in source:
-			for point: Vector2 in rim:
-				if point.distance_to(centre) <= reach: cloud.append(point)
-	if cloud.size() < 5: return PackedVector2Array()
-	var hull := Geometry2D.convex_hull(cloud)
-	if hull.size() >= 2 and hull[0] == hull[hull.size() - 1]: hull.remove_at(hull.size() - 1)
-	if hull.size() < 5: return PackedVector2Array()
-	hull.append(hull[0])
-	return hull
+			var poly := PackedVector2Array(rim)
+			if poly.size() >= 2 and poly[0] == poly[poly.size() - 1]: poly.remove_at(poly.size() - 1)
+			if poly.size() < 3: continue
+			var middle := Vector2.ZERO
+			for point: Vector2 in poly: middle += point
+			middle /= float(poly.size())
+			if middle.distance_to(centre) <= reach: result.append(poly)
+	return result
 
-func _closed(points: PackedVector2Array) -> PackedVector2Array:
-	if points.size() < 3: return PackedVector2Array()
-	var loop := PackedVector2Array(points)
-	loop.append(points[0])
-	return loop
-
-## The enemy under the aim: its own silhouette, filled with a gold tint and outlined thick in a colour that stands apart from every meteor
-## (user request 2026-10-16: an outline following the shape, not a ring).
-func _draw_target_outline(enemy: Dictionary, rim: PackedVector2Array, points: PackedVector2Array) -> void:
-	var shape := PackedVector2Array()
-	if rim.size() >= 5: shape = rim.slice(0, rim.size() - 1)
-	elif points.size() >= 3: shape = points
-	else:
-		# No silhouette to follow (a special kind drawn by its own routine): an irregular outline hugging its size.
+## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
+## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
+func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
+	if polys.is_empty():
+		# Nothing was drawn to follow (a kind with its own routine): an irregular outline hugging its size.
+		var blob := PackedVector2Array()
 		for i in 14:
 			var angle: float = float(i) * TAU / 14.0
-			shape.append(enemy.pos + Vector2.from_angle(angle) * float(enemy.radius) * DRAW_SCALE * (1.0 + 0.07 * sin(float(int(enemy.id)) + float(i) * 2.3)))
-	if Geometry2D.triangulate_polygon(shape).is_empty(): return
-	var closed := PackedVector2Array(shape)
-	closed.append(shape[0])
+			blob.append(enemy.pos + Vector2.from_angle(angle) * float(enemy.radius) * DRAW_SCALE * (1.0 + 0.07 * sin(float(int(enemy.id)) + float(i) * 2.3)))
+		polys = [blob]
 	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
 	var line_colour: Color = state.Ships.outline_colour(state.ship_id)
-	draw_colored_polygon(shape, Color(line_colour, 0.10 + 0.05 * pulse))
-	draw_polyline(closed, Color(line_colour, 1.0), 6.0, true)
-	draw_polyline(closed, Color(line_colour.lerp(Color.WHITE, 0.6), 0.9), 2.0, true)
-	var loop_glow := PackedVector2Array(shape)
-	loop_glow.append(shape[0])
+	var boxes: Array[Rect2] = []
+	for poly: PackedVector2Array in polys:
+		var low := Vector2(INF, INF)
+		var high := Vector2(-INF, -INF)
+		for point: Vector2 in poly:
+			low = low.min(point)
+			high = high.max(point)
+		boxes.append(Rect2(low, high - low))
+		if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(line_colour, 0.10 + 0.05 * pulse))
+	var edges := PackedVector2Array()
+	for i in polys.size():
+		var poly: PackedVector2Array = polys[i]
+		for k in poly.size():
+			var a: Vector2 = poly[k]
+			var b: Vector2 = poly[(k + 1) % poly.size()]
+			var middle := (a + b) * 0.5
+			var inside := false
+			for j in polys.size():
+				if j != i and boxes[j].has_point(middle) and Geometry2D.is_point_in_polygon(middle, polys[j]):
+					inside = true
+					break
+			if not inside:
+				edges.append(a)
+				edges.append(b)
+	draw_multiline(edges, Color(line_colour, 1.0), 5.0, true)
+	draw_multiline(edges, Color(line_colour.lerp(Color.WHITE, 0.6), 0.9), 1.8, true)
 	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(line_colour, 0.30)])
-	for k in shape.size(): glows.append([shape[k], float(enemy.radius) * 0.5, Color(line_colour, 0.20)])
+	for k in range(0, edges.size(), 6): glows.append([edges[k], float(enemy.radius) * 0.5, Color(line_colour, 0.20)])
 
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
@@ -495,21 +512,8 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	var left: Vector2 = enemy.pos + Vector2(-width * 0.5, -float(enemy.radius) * DRAW_SCALE - 20.0)
 	var fraction: float = hp / max_hp
 	var ghost_fraction: float = ghost / max_hp
-	var colour := Color(0.35, 0.95, 0.45).lerp(Color(1.0, 0.78, 0.25), clampf((0.75 - fraction) / 0.35, 0.0, 1.0)).lerp(Color(1.0, 0.25, 0.28), clampf((0.35 - fraction) / 0.25, 0.0, 1.0))
-	var cut := 3.0
-	var frame := PackedVector2Array([left + Vector2(cut, -2), left + Vector2(width + 2, -2), left + Vector2(width + 2, height + 2 - cut), left + Vector2(width + 2 - cut, height + 2), left + Vector2(-2, height + 2), left + Vector2(-2, cut - 2)])
-	draw_colored_polygon(frame, Color(0.02, 0.03, 0.07, 0.92))
-	var inner := Rect2(left, Vector2(width, height))
-	if ghost_fraction > fraction:
-		draw_rect(Rect2(left + Vector2(width * fraction, 0), Vector2(width * (ghost_fraction - fraction), height)), Color(1, 1, 1, 0.95))
-	if fraction > 0.0:
-		draw_rect(Rect2(left, Vector2(width * fraction, height)), colour.darkened(0.3))
-		draw_rect(Rect2(left, Vector2(width * fraction, height * 0.55)), colour)
-		draw_rect(Rect2(left, Vector2(width * fraction, 1.5)), Color(1, 1, 1, 0.55))
-	for quarter in range(1, 4): draw_line(left + Vector2(width * float(quarter) * 0.25, 0), left + Vector2(width * float(quarter) * 0.25, height), Color(0, 0, 0, 0.55), 1.0)
-	var closed := PackedVector2Array(frame)
-	closed.append(frame[0])
-	draw_polyline(closed, Color(1.0, 0.92, 0.5, 0.95) if targeted else Color(0.7, 0.8, 0.95, 0.75), 2.0 if targeted else 1.2, true)
+	# The look is the player's choice (settings, five styles); the divisions are per 10 / 100 / 1000 health.
+	EnemyBars.draw(self, App.enemy_bar_style, left, width, height, fraction, ghost_fraction, max_hp, targeted, state.elapsed)
 	var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute"))
 	if execute_at > 0.0:
 		var notch: Vector2 = left + Vector2(width * execute_at, 0)
@@ -575,7 +579,7 @@ func _add_impact(at: Vector2) -> void:
 		if enemy.pos != at: continue
 		var toward: Vector2 = Vector2(enemy.pos).direction_to(state.player)
 		if impacts.size() < 24: impacts.append({"pos": Vector2(enemy.pos) + toward * float(enemy.radius) * 0.85, "away": toward, "life": IMPACT_TIME, "seed": int(enemy.id) + impacts.size()})
-		hit_glow[int(enemy.id)] = IMPACT_TIME
+		hit_glow[int(enemy.id)] = FLASH_TIME
 		return
 
 ## A child drawn behind this node with its own shader.
@@ -758,7 +762,22 @@ func _draw() -> void:
 	var comet_heads := {}
 	for comet: Dictionary in state.enemies:
 		if int(comet.kind) in COMET_KINDS and comet.hp > 0: comet_heads[int(comet.id)] = Vector2(comet.pos)
-	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads)
+	# A comet that has just died leaves a ghost head at its last place that thins to nothing in 0.5 s, so its trail narrows smoothly.
+	var comet_fades := {}
+	for id: int in _last_comet_heads.keys():
+		if not comet_heads.has(id) and not comet_ghosts.has(id): comet_ghosts[id] = {"pos": _last_comet_heads[id], "since": state.elapsed}
+	for id: int in comet_ghosts.keys():
+		var gone: float = state.elapsed - float(comet_ghosts[id].since)
+		if gone >= 0.5 or comet_heads.has(id):
+			comet_ghosts.erase(id)
+			continue
+		var smooth: float = 1.0 - gone / 0.5
+		comet_heads[id] = comet_ghosts[id].pos
+		comet_fades[id] = smooth * smooth * (3.0 - 2.0 * smooth)
+	_last_comet_heads = {}
+	for id: int in comet_heads.keys():
+		if not comet_fades.has(id): _last_comet_heads[id] = comet_heads[id]
+	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
 	for zone: Dictionary in state.mine_zones:
 		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)
 		draw_circle(zone.pos,Special.MINE_RADIUS,Color(0.27,0.07,0.41,0.42))
@@ -881,21 +900,20 @@ func _draw() -> void:
 		if targeted or flashing:
 			NeonGem.capture = false
 			NeonCut.capturing = false
-			# The captured crystal is the shape for a meteor that is one crystal. A special kind or a boss is built of many pieces and
-			# satellites: its shape is the hull of the crystals that sit on its body (the orbiting ones are left out), as it is drawn.
-			var is_neon: bool = kind in NeonKinds.KINDS and not enemy.get("hatchling", false)
+			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
+			# the flash lie exactly on the meteor's own rim. Kinds drawn as flat polygons give their polygon.
+			var is_neon: bool = (kind in NeonKinds.KINDS and not enemy.get("hatchling", false)) or kind in ORDINARY_CLASS
 			var shaped: bool = enemy.get("hatchling", false) or kind == 17 or kind in Special.OUTLINES
-			var shape := PackedVector2Array()
-			if is_neon: shape = _drawn_hull(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
-			elif shaped: shape = _closed(points)
-			elif NeonGem.best_rim.size() >= 5: shape = NeonGem.best_rim
-			else: shape = _closed(points)
-			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
-			if flashing and shape.size() >= 5:
+			var polys: Array = []
+			if is_neon and not shaped: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
+			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
+			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
+			if flashing:
 				# Hit flash: the whole body goes white for a moment so every hit reads.
-				draw_colored_polygon(shape.slice(0, shape.size() - 1), Color(1, 1, 1, 0.70 * sqrt(flash_part)))
+				for poly: PackedVector2Array in polys:
+					if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, 0.80 * sqrt(flash_part)))
 				glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1, 1, 1, 0.35 * flash_part)])
-			if targeted: _draw_target_outline(enemy, shape, PackedVector2Array())
+			if targeted: _draw_target_outline(enemy, polys)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:

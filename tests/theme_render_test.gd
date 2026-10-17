@@ -219,7 +219,7 @@ func verify() -> void:
 	check(world.impacts[0].away.is_equal_approx(facing_ship) and is_equal_approx(float(world.impacts[0].life),world.IMPACT_TIME) and world.IMPACT_TIME >= 0.05 and world.IMPACT_TIME <= 0.12,"the flash faces the ship and lasts a tenth of a second")
 	for i in 40: s.feedback.emit("hit_enemy",struck.pos)
 	check(world.impacts.size() <= 24,"many hits at once are capped")
-	world._process(0.2)
+	world._process(0.3) # the white hit flash lasts 0.24 s (user request 2026-10-17)
 	check(world.impacts.is_empty() and world.hit_glow.is_empty(),"flashes and the brighter rim end by themselves")
 	s.enemies.clear(); s.elapsed = 180.0; s.mid_boss_spawned = false
 	var boss: Dictionary = State.BossFlow.begin(s,13); boss.pos = Vector2(640,300); boss.warning = 0.4; boss.phase = 2

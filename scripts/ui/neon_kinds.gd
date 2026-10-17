@@ -637,7 +637,9 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: f
 ## outline. The gradient is additive light drawn behind the comet; fine streaks run along it
 ## and sparks twinkle in it. `heads` ({owner id: comet position}) lets the newest end run on to
 ## the comet itself. `elapsed` drives the twinkle.
-static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, elapsed: float, heads: Dictionary = {}) -> void:
+## `fades` (owner -> 0..1) shrinks a head that is on its way out: when a comet dies the world keeps its last position as a head that thins to nothing,
+## so the trail narrows smoothly into a point instead of changing or being cut off all at once (user request 2026-10-17).
+static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, elapsed: float, heads: Dictionary = {}, fades: Dictionary = {}) -> void:
 	var runs: Array = []
 	var current: Array = []
 	var last_owner := -999
@@ -668,19 +670,8 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 	for run: Array in runs:
 		var newest: Dictionary = run[-1]
 		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < 90.0:
-			run.append({"pos": Vector2(heads[newest.owner]), "reach": float(newest.radius) + 8.5, "core": float(newest.radius), "alpha": 1.0, "owner": newest.owner, "radius": newest.radius})
-	# A trail whose comet is gone ends in a point that thins and fades, instead of being cut off at full width (user request 2026-10-16).
-	for run: Array in runs:
-		var end_point: Dictionary = run[-1]
-		var has_head: bool = heads.has(end_point.owner) and Vector2(heads[end_point.owner]).distance_to(end_point.pos) < 1.0
-		if has_head: continue
-		var taper: int = mini(run.size(), 9)
-		for j in taper:
-			var factor: float = float(j) / float(taper)
-			var piece: Dictionary = run[run.size() - 1 - j]
-			piece.reach = maxf(0.4, float(piece.reach) * factor)
-			piece.core = float(piece.core) * factor
-			piece.alpha = float(piece.alpha) * factor
+			var fade: float = float(fades.get(newest.owner, 1.0))
+			run.append({"pos": Vector2(heads[newest.owner]), "reach": maxf(0.3, (float(newest.radius) + 8.5) * fade), "core": float(newest.radius) * fade, "alpha": fade, "owner": newest.owner, "radius": newest.radius})
 	# Across the width: offset from the middle (in reach), brightness and colour.
 	var offsets := [-1.0, -0.66, -0.34, -0.12, 0.0, 0.12, 0.34, 0.66, 1.0]
 	var strengths := [0.05, 0.28, 0.62, 0.95, 1.0, 0.95, 0.62, 0.28, 0.05]

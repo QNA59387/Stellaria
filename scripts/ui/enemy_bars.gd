@@ -1,0 +1,130 @@
+extends RefCounted
+## The health bar over an enemy, in five looks (user request 2026-10-17): a League-of-Legends style bar, cut into small divisions per 10 health
+## and larger ones per 100 (and a heavy one per 1000), inside a different frame for each look. When there is too much health for 3 px per small
+## division the unit grows by tens (100 / 1000 / 10000 ...), so the pattern stays readable on a boss-sized bar.
+##   0 롤        dark frame, thin black dividers, tall ones at every 100
+##   1 금속      bevelled gold-grey frame with rivets
+##   2 네온      glowing outline, bright fill
+##   3 크리스탈  slanted glass plate
+##   4 가시      dark red frame with spikes standing at every 100
+## Pure drawing: the world gives the canvas, the rectangle and the numbers.
+
+const NAMES := ["롤", "금속", "네온", "크리스탈", "가시"]
+const MIN_GAP := 3.0
+
+## The smallest division in health units for a bar `width` px wide holding `max_hp`.
+static func unit_for(max_hp: float, width: float) -> float:
+	var unit := 10.0
+	while max_hp / unit > width / MIN_GAP: unit *= 10.0
+	return unit
+
+static func fill_colour(style: int, fraction: float) -> Color:
+	match style:
+		2: return Color(0.25, 0.95, 1.0).lerp(Color(1.0, 0.35, 0.85), clampf((0.6 - fraction) / 0.6, 0.0, 1.0))
+		3: return Color(0.55, 0.85, 1.0).lerp(Color(0.55, 0.55, 1.0), clampf((0.6 - fraction) / 0.6, 0.0, 1.0))
+		4: return Color(0.95, 0.25, 0.25).lerp(Color(1.0, 0.7, 0.2), clampf((fraction - 0.5) / 0.5, 0.0, 1.0)).darkened(0.1)
+		_: return Color(0.35, 0.95, 0.45).lerp(Color(1.0, 0.78, 0.25), clampf((0.75 - fraction) / 0.35, 0.0, 1.0)).lerp(Color(1.0, 0.25, 0.28), clampf((0.35 - fraction) / 0.25, 0.0, 1.0))
+
+## Draws the bar with its top-left corner at `left`. `fraction` and `ghost` run 0..1 (the ghost is the part just lost, drawn white).
+static func draw(c: CanvasItem, style: int, left: Vector2, width: float, height: float, fraction: float, ghost: float, max_hp: float, targeted: bool, time: float) -> void:
+	style = clampi(style, 0, NAMES.size() - 1)
+	var colour := fill_colour(style, fraction)
+	var slant := 5.0 if style == 3 else 0.0
+	var body := Rect2(left, Vector2(width, height))
+	_frame_back(c, style, body, slant, targeted)
+	# The health: a darker body, a lighter upper half and a bright top line; the lost part in white.
+	var edge := _clip(body, slant)
+	if ghost > fraction: _fill(c, body, fraction, ghost, Color(1, 1, 1, 0.95), slant)
+	if fraction > 0.0:
+		_fill(c, body, 0.0, fraction, colour.darkened(0.32), slant)
+		_fill(c, Rect2(body.position, Vector2(width, height * 0.55)), 0.0, fraction, colour, slant)
+		c.draw_line(left + Vector2(slant, 1.0), left + Vector2(maxf(slant, width * fraction), 1.0), Color(1, 1, 1, 0.6), 1.2)
+		if style == 2:
+			c.draw_rect(Rect2(left - Vector2(0, 1), Vector2(width * fraction, height + 2)), Color(colour, 0.18))
+		if style == 3:
+			c.draw_line(left + Vector2(width * fraction * 0.2 + slant, height), left + Vector2(width * fraction * 0.2 + slant + height * 0.6, 0), Color(1, 1, 1, 0.35), 2.0)
+	_dividers(c, style, body, max_hp, slant)
+	_frame_front(c, style, body, slant, targeted, edge, time)
+
+## The part of a rectangle between two fractions as a polygon that follows the slanted ends of the crystal look.
+static func _fill(c: CanvasItem, body: Rect2, from: float, to: float, colour: Color, slant: float) -> void:
+	var x0 := body.position.x + body.size.x * from
+	var x1 := body.position.x + body.size.x * to
+	var top := body.position.y
+	var bottom := body.end.y
+	if x1 - x0 < 0.5: return
+	if slant <= 0.0:
+		c.draw_rect(Rect2(x0, top, x1 - x0, bottom - top), colour)
+		return
+	c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant * (1.0 - (x0 - body.position.x) / maxf(1.0, body.size.x)), top), Vector2(x1 + slant, top), Vector2(x1, bottom), Vector2(x0, bottom)]), colour)
+
+static func _clip(body: Rect2, slant: float) -> PackedVector2Array:
+	return PackedVector2Array([body.position + Vector2(slant, 0), Vector2(body.end.x + slant, body.position.y), body.end, Vector2(body.position.x, body.end.y)])
+
+static func _frame_back(c: CanvasItem, style: int, body: Rect2, slant: float, targeted: bool) -> void:
+	match style:
+		1:
+			c.draw_rect(body.grow(3.0), Color(0.34, 0.30, 0.20, 0.98))
+			c.draw_rect(body.grow(1.0), Color(0.03, 0.03, 0.05, 0.98))
+		2:
+			c.draw_rect(body, Color(0.01, 0.03, 0.07, 0.88))
+		3:
+			c.draw_colored_polygon(_clip(body.grow(1.5), slant), Color(0.04, 0.07, 0.14, 0.9))
+		4:
+			c.draw_rect(body.grow(2.5), Color(0.10, 0.02, 0.04, 0.98))
+			c.draw_rect(body, Color(0.02, 0.0, 0.02, 0.98))
+		_:
+			c.draw_rect(body.grow(2.0), Color(0.0, 0.0, 0.0, 0.92))
+			c.draw_rect(body, Color(0.07, 0.08, 0.11, 0.95))
+
+static func _frame_front(c: CanvasItem, style: int, body: Rect2, slant: float, targeted: bool, edge: PackedVector2Array, time: float) -> void:
+	var lit := Color(1.0, 0.92, 0.5, 0.95) if targeted else Color(0.78, 0.84, 0.92, 0.8)
+	match style:
+		1:
+			c.draw_line(body.position + Vector2(-3, -3), Vector2(body.end.x + 3, body.position.y - 3), Color(1.0, 0.92, 0.6, 0.9), 1.4)
+			c.draw_line(Vector2(body.position.x - 3, body.end.y + 3), body.end + Vector2(3, 3), Color(0.12, 0.10, 0.06, 0.95), 1.4)
+			c.draw_rect(body.grow(3.0), lit if targeted else Color(0.62, 0.55, 0.36, 0.9), false, 1.0)
+			for x: float in [body.position.x - 4.0, body.end.x + 4.0]:
+				c.draw_circle(Vector2(x, body.position.y + body.size.y * 0.5), 2.2, Color(0.95, 0.85, 0.5))
+				c.draw_circle(Vector2(x, body.position.y + body.size.y * 0.5), 0.9, Color(0.3, 0.22, 0.08))
+		2:
+			var pulse := 0.6 + 0.4 * sin(time * 4.0)
+			var colour := Color(0.3, 1.0, 1.0, 0.9) if not targeted else Color(1.0, 0.95, 0.5, 0.95)
+			c.draw_rect(body.grow(1.5), Color(colour, 0.25 * pulse), false, 4.0)
+			c.draw_rect(body.grow(0.5), colour, false, 1.2)
+		3:
+			var loop := PackedVector2Array(edge)
+			loop.append(edge[0])
+			c.draw_polyline(loop, Color(0.7, 0.9, 1.0, 0.95) if not targeted else Color(1.0, 0.95, 0.6, 0.95), 1.6, true)
+			c.draw_line(Vector2(body.position.x + slant + 2.0, body.position.y + 1.5), Vector2(body.end.x + slant - 2.0, body.position.y + 1.5), Color(1, 1, 1, 0.5), 1.0)
+		4:
+			c.draw_rect(body.grow(2.5), Color(0.75, 0.15, 0.2, 0.95) if not targeted else Color(1.0, 0.85, 0.4, 0.95), false, 1.2)
+			# A short spike at either end.
+			for side: float in [-1.0, 1.0]:
+				var x: float = body.position.x if side < 0 else body.end.x
+				var y := body.position.y + body.size.y * 0.5
+				c.draw_colored_polygon(PackedVector2Array([Vector2(x + side * 3.0, y - 4.5), Vector2(x + side * 11.0, y), Vector2(x + side * 3.0, y + 4.5)]), Color(0.72, 0.12, 0.16))
+		_:
+			c.draw_rect(body.grow(2.0), lit, false, 1.4 if targeted else 1.0)
+
+## Small divisions per unit, larger per ten units, heavy per hundred units (so 10 / 100 / 1000 health at the start).
+static func _dividers(c: CanvasItem, style: int, body: Rect2, max_hp: float, slant: float) -> void:
+	if max_hp <= 0.0: return
+	var unit := unit_for(max_hp, body.size.x)
+	var count := int(max_hp / unit)
+	var dark := Color(0, 0, 0, 0.55)
+	if style == 2: dark = Color(0.02, 0.1, 0.2, 0.75)
+	for k in range(1, count + 1):
+		var fraction := float(k) * unit / max_hp
+		if fraction >= 0.999: continue
+		var x := body.position.x + body.size.x * fraction
+		var shift := slant * (1.0 - clampf(fraction, 0.0, 1.0))
+		if k % 100 == 0:
+			c.draw_line(Vector2(x + shift, body.position.y - 2.5), Vector2(x, body.end.y + 2.5), Color(1, 1, 1, 0.95), 2.4)
+			c.draw_line(Vector2(x + shift, body.position.y - 2.5), Vector2(x, body.end.y + 2.5), Color(0, 0, 0, 0.5), 0.8)
+		elif k % 10 == 0:
+			c.draw_line(Vector2(x + shift, body.position.y - 1.0), Vector2(x, body.end.y + 1.0), Color(0, 0, 0, 0.9), 1.6)
+			if style == 4:
+				c.draw_colored_polygon(PackedVector2Array([Vector2(x + shift - 2.5, body.position.y - 1.0), Vector2(x + shift, body.position.y - 6.0), Vector2(x + shift + 2.5, body.position.y - 1.0)]), Color(0.8, 0.15, 0.2))
+		else:
+			c.draw_line(Vector2(x + shift, body.end.y - body.size.y * 0.45), Vector2(x, body.end.y), dark, 1.0)
