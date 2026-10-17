@@ -1,12 +1,22 @@
 extends RefCounted
 ## Builds the tabbed pause panel (source panels.draw) into a column of the host screen.
 ## The run screen and the main menu both host it; content comes from info_panel.gd.
+## Look (user request 2026-10-18): a lattice backdrop, a display-font title with a rule, tab chips that glow when selected, run tiles and a key
+## legend on the first tab, striped rows on the others (cards coloured by rarity) and glowing action buttons.
 
 const Info = preload("res://scripts/ui/info_panel.gd")
+const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const Heading = preload("res://scripts/ui/panel_heading.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
+const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
 const SCROLL_NAMES := {Info.METEORS: "MeteorCodexScroll", Info.OWNED: "CardCatalogScroll", Info.CARDS: "CardCatalogScroll"}
-const SCROLL_SIZE := Vector2(840, 330)
+const SCROLL_SIZE := Vector2(840, 340)
+const ACCENT := Color(0.28, 0.85, 1.0)
+const TEXT := Color(0.86, 0.92, 0.98)
+const MUTED := Color(0.55, 0.65, 0.76)
+const RARITY := [Color(0.62, 0.66, 0.72), Color(0.4, 0.88, 0.5), Color(0.36, 0.64, 1.0), Color(0.72, 0.5, 1.0), Color(1.0, 0.78, 0.3), Color(1.0, 0.4, 0.45), Color(0.6, 1.0, 0.95)]
 
 signal tab_selected(tab: int)
 signal resume_requested
@@ -36,18 +46,30 @@ static func is_panel(modal_kind: String) -> bool:
 func next_tab(step: int) -> int:
 	return posmod(tab + step, Info.TABS.size())
 
+## Shows or hides the lattice behind the column (the host screen is the column's grandparent: screen > centre > column).
+static func set_backdrop(column: Control, shown: bool) -> void:
+	var host := column.get_parent().get_parent() if column.get_parent() != null else null
+	if host == null: return
+	var found := host.get_node_or_null("PanelBackdrop")
+	if found == null and shown:
+		found = Backdrop.new()
+		host.add_child(found)
+		host.move_child(found, 0)
+	if found != null: found.visible = shown
+
 func fill(column: VBoxContainer, index: int) -> void:
 	tab = clampi(index, 0, Info.TABS.size() - 1)
 	tab_buttons.clear()
 	give_up_button = null
-	var heading := Label.new()
+	set_backdrop(column, true)
+	var heading := Heading.new()
 	heading.text = Info.title(tab, in_run)
-	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 32)
 	column.add_child(heading)
 	var tabs := HFlowContainer.new()
 	tabs.name = "PanelTabs"
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("h_separation", 6)
+	tabs.add_theme_constant_override("v_separation", 6)
 	column.add_child(tabs)
 	for i in Info.TABS.size():
 		var button := Button.new()
@@ -55,53 +77,282 @@ func fill(column: VBoxContainer, index: int) -> void:
 		button.toggle_mode = true
 		button.button_pressed = i == tab
 		button.add_theme_font_size_override("font_size", 16)
-		button.custom_minimum_size = Vector2(88, 36)
+		button.custom_minimum_size = Vector2(0, 38)
+		_style_tab(button)
 		button.pressed.connect(func() -> void: tab_selected.emit(i))
 		tabs.add_child(button)
 		tab_buttons.append(button)
 	if tab == Info.PAUSE:
-		var hint := Label.new()
-		hint.text = "좌우 방향키 또는 TAB: 탭 전환  ·  ESC: 닫기" + ("  ·  Q: 출격 포기" if in_run else "")
-		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		hint.add_theme_font_size_override("font_size", 18)
-		column.add_child(hint)
+		column.add_child(_pause_summary())
 	else:
 		var scroll := ScrollContainer.new()
 		scroll.name = String(SCROLL_NAMES.get(tab, "PanelScroll"))
 		scroll.custom_minimum_size = SCROLL_SIZE
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.09, 0.82), Color(ACCENT, 0.4), 1, 6, 10))
+		_style_scrollbar(scroll)
 		column.add_child(scroll)
 		var lines := Info.tab_lines(tab, state, catalog, discovered)
-		if tab in [Info.OWNED, Info.CARDS]:
-			# One entry per card so that long descriptions wrap inside the list.
+		if tab == Info.METEORS:
+			var listing := _text("\n".join(lines), false)
+			listing.add_theme_constant_override("line_spacing", 5)
+			listing.add_theme_stylebox_override("normal", _bar(Color(0, 0, 0, 0), Color(ACCENT, 0.5), 14, 0))
+			scroll.add_child(listing)
+		else:
+			# One entry per line so that long descriptions wrap inside the list and rows can carry their own look.
 			var entries := VBoxContainer.new()
 			entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			entries.add_theme_constant_override("separation", 4)
 			scroll.add_child(entries)
-			for line: String in lines: entries.add_child(_text(line, true))
-		else:
-			scroll.add_child(_text("\n".join(lines), tab != Info.METEORS))
+			if tab in [Info.OWNED, Info.CARDS]:
+				for line: String in lines: entries.add_child(_card_row(line))
+			else:
+				_rows(entries, lines)
 	var actions := HBoxContainer.new()
 	actions.name = "PanelActions"
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 16)
 	column.add_child(actions)
-	close_button = _action(actions, "계속하기 / ESC" if in_run else "닫기 / ESC", func() -> void: resume_requested.emit())
+	close_button = _action(actions, "계속하기 / ESC" if in_run else "닫기 / ESC", ACCENT, func() -> void: resume_requested.emit())
 	if in_run and tab == Info.PAUSE:
-		give_up_button = _action(actions, "출격 포기 / Q", func() -> void: give_up_requested.emit())
+		give_up_button = _action(actions, "출격 포기 / Q", Color(1.0, 0.4, 0.45), func() -> void: give_up_requested.emit())
 	close_button.grab_focus()
+
+# --- First tab: the run so far and the keys.
+func _pause_summary() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "PauseSummary"
+	box.add_theme_constant_override("separation", 14)
+	box.custom_minimum_size = Vector2(0, SCROLL_SIZE.y)
+	if in_run:
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.add_child(grid)
+		var minutes := int(state.elapsed) / 60
+		var tiles := [
+			["생존 시간", "%02d:%02d" % [minutes, int(state.elapsed) % 60], ACCENT],
+			["레벨", "Lv.%d" % state.level, Color(1.0, 0.78, 0.3)],
+			["점수", _commas(int(state.score)), Color(0.6, 1.0, 0.7)],
+			["격파", _commas(int(state.kills)), Color(1.0, 0.5, 0.5)],
+			["콤보", "%d" % state.combo, Color(0.8, 0.6, 1.0)],
+			["기체 체력", "%d / %d" % [int(ceilf(state.hp)), int(state.max_hp)], Color(0.45, 0.95, 0.95)]]
+		for tile: Array in tiles: grid.add_child(_tile(String(tile[0]), String(tile[1]), tile[2]))
+	var legend := Label.new()
+	legend.text = "— 조작 —"
+	legend.add_theme_font_size_override("font_size", 15)
+	legend.add_theme_color_override("font_color", MUTED)
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(legend)
+	var keys := HFlowContainer.new()
+	keys.alignment = FlowContainer.ALIGNMENT_CENTER
+	keys.add_theme_constant_override("h_separation", 10)
+	keys.add_theme_constant_override("v_separation", 10)
+	box.add_child(keys)
+	var chips: Array = [["← →", "탭 전환"], ["TAB", "다음 탭"], ["ESC", "닫기"]]
+	if in_run: chips.append_array([["Q", "출격 포기"], ["P", "카드 확률"], ["H", "도감"], ["F", "특전"]])
+	for chip: Array in chips: keys.add_child(_key_chip(String(chip[0]), String(chip[1])))
+	return box
+
+func _tile(caption: String, value: String, colour: Color) -> Control:
+	var tile := PanelContainer.new()
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.custom_minimum_size = Vector2(0, 92)
+	var style := _box(Color(0.03, 0.07, 0.12, 0.88), Color(colour, 0.55), 1, 8, 12)
+	style.border_width_left = 4
+	tile.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_theme_constant_override("separation", 2)
+	tile.add_child(column)
+	var name_label := Label.new()
+	name_label.text = caption
+	name_label.add_theme_font_size_override("font_size", 15)
+	name_label.add_theme_color_override("font_color", MUTED)
+	column.add_child(name_label)
+	var number := Label.new()
+	number.text = value
+	number.add_theme_font_override("font", FONT_NUM)
+	number.add_theme_font_size_override("font_size", 28)
+	number.add_theme_color_override("font_color", colour.lightened(0.25))
+	number.add_theme_color_override("font_outline_color", Color(colour, 0.3))
+	number.add_theme_constant_override("outline_size", 4)
+	column.add_child(number)
+	return tile
+
+func _key_chip(key: String, meaning: String) -> Control:
+	var chip := HBoxContainer.new()
+	chip.add_theme_constant_override("separation", 8)
+	var cap := Label.new()
+	cap.text = key
+	cap.custom_minimum_size = Vector2(52, 34)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cap.add_theme_font_override("font", FONT_NUM)
+	cap.add_theme_font_size_override("font_size", 15)
+	cap.add_theme_color_override("font_color", Color(0.9, 0.98, 1.0))
+	var style := _box(Color(0.08, 0.16, 0.26, 0.95), Color(ACCENT, 0.85), 1, 5, 6)
+	style.border_width_bottom = 3
+	cap.add_theme_stylebox_override("normal", style)
+	chip.add_child(cap)
+	var words := Label.new()
+	words.text = meaning
+	words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	words.add_theme_font_size_override("font_size", 17)
+	words.add_theme_color_override("font_color", TEXT)
+	chip.add_child(words)
+	return chip
+
+# --- The other tabs.
+func _rows(parent: Control, lines: Array[String]) -> void:
+	var stripe := false
+	var first := true
+	for line: String in lines:
+		if line.strip_edges() == "":
+			var gap := Control.new()
+			gap.custom_minimum_size = Vector2(0, 6)
+			parent.add_child(gap)
+			continue
+		if tab == Info.STATS and not line.begins_with("—") and line.contains("  ") and not line.begins_with(" "):
+			parent.add_child(_stat_row(line, stripe))
+			stripe = not stripe
+			continue
+		var label := _text(line, true)
+		var heading := first and tab != Info.STATS or line.begins_with("—") or (line.begins_with("Lv.") and tab == Info.PERKS)
+		first = false
+		if heading:
+			label.add_theme_color_override("font_color", ACCENT.lightened(0.3))
+			label.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+		elif line.begins_with("    "):
+			label.text = line.strip_edges()
+			label.add_theme_color_override("font_color", TEXT if line.contains("●") else MUTED.lightened(0.25))
+			label.add_theme_stylebox_override("normal", _bar(Color(0.04, 0.08, 0.13, 0.55), Color(ACCENT, 0.25), 28))
+		else:
+			label.add_theme_stylebox_override("normal", _bar(Color(0.05, 0.1, 0.17, 0.7 if stripe else 0.4), Color(ACCENT, 0.5)))
+			stripe = not stripe
+		parent.add_child(label)
+
+func _stat_row(line: String, stripe: bool) -> Control:
+	var at := line.find("  ")
+	var row := PanelContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := _bar(Color(0.05, 0.1, 0.17, 0.7 if stripe else 0.4), Color(ACCENT, 0.5))
+	row.add_theme_stylebox_override("panel", style)
+	var inner := HBoxContainer.new()
+	row.add_child(inner)
+	inner.add_child(_text(line.substr(0, at), false))
+	var value := _text(line.substr(at).strip_edges(), false)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.add_theme_font_override("font", FONT_NUM)
+	value.add_theme_font_size_override("font_size", 17)
+	value.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	inner.add_child(value)
+	return row
+
+## A card entry "[레어] 이름  [n/cap]  설명": a bar and the name in the colour of the rarity, dimmed while none is owned.
+func _card_row(line: String) -> Label:
+	var label := _text(line, true)
+	var colour := MUTED
+	var close := line.find("]")
+	if line.begins_with("[") and close > 0 and catalog.has("rarities"):
+		var tier: int = (catalog.rarities as Array).find(line.substr(1, close - 1))
+		if tier >= 0: colour = RARITY[mini(tier, RARITY.size() - 1)]
+	var dim := line.contains("  [0/")
+	label.add_theme_color_override("font_color", TEXT.darkened(0.35) if dim else TEXT)
+	label.add_theme_stylebox_override("normal", _bar(Color(0.04, 0.08, 0.13, 0.6), colour.darkened(0.4) if dim else colour, 14, 6))
+	return label
 
 func _text(value: String, wrapped: bool) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.add_theme_font_size_override("font_size", 18)
+	label.add_theme_color_override("font_color", TEXT)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if wrapped: label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
-func _action(parent: Node, text: String, action: Callable) -> Button:
+func _action(parent: Node, text: String, colour: Color, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size = Vector2(240, 42)
+	style_action(button, colour)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
+
+## The glowing action button look (also used by the give-up confirmation of the run screen).
+static func style_action(button: Button, colour: Color) -> void:
+	button.custom_minimum_size = Vector2(250, 48)
+	button.add_theme_font_size_override("font_size", 19)
+	button.add_theme_color_override("font_color", colour.lightened(0.55))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	var normal := _box(Color(colour, 0.14), Color(colour, 0.85), 2, 8, 10)
+	var lit := _box(Color(colour, 0.34), colour.lightened(0.3), 2, 8, 10)
+	lit.shadow_color = Color(colour, 0.45)
+	lit.shadow_size = 10
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", lit)
+	button.add_theme_stylebox_override("focus", lit)
+	button.add_theme_stylebox_override("pressed", lit)
+	button.add_theme_stylebox_override("disabled", normal)
+
+func _style_tab(button: Button) -> void:
+	button.add_theme_color_override("font_color", MUTED.lightened(0.2))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
+	var normal := _box(Color(0.04, 0.09, 0.15, 0.9), Color(ACCENT, 0.28), 1, 5, 9)
+	var hover := _box(Color(0.07, 0.16, 0.26, 0.95), Color(ACCENT, 0.7), 1, 5, 9)
+	var chosen := _box(Color(0.1, 0.34, 0.5, 0.98), ACCENT.lightened(0.2), 2, 5, 9)
+	chosen.shadow_color = Color(ACCENT, 0.5)
+	chosen.shadow_size = 8
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", chosen)
+	button.add_theme_stylebox_override("hover_pressed", chosen)
+	button.add_theme_stylebox_override("focus", hover)
+
+func _style_scrollbar(scroll: ScrollContainer) -> void:
+	var bar := scroll.get_v_scroll_bar()
+	bar.custom_minimum_size = Vector2(10, 0)
+	bar.add_theme_stylebox_override("scroll", _box(Color(0.02, 0.05, 0.09, 0.9), Color(0, 0, 0, 0), 0, 5, 0))
+	var grab := _box(Color(ACCENT, 0.55), Color(0, 0, 0, 0), 0, 5, 0)
+	var grab_lit := _box(Color(ACCENT, 0.85), Color(0, 0, 0, 0), 0, 5, 0)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab_lit)
+	bar.add_theme_stylebox_override("grabber_pressed", grab_lit)
+
+static func _box(fill: Color, border: Color, border_width: int, radius: int, margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(margin)
+	return style
+
+## A row background with a coloured bar on its left edge; `indent` pushes the text away from the bar.
+static func _bar(fill: Color, bar: Color, left: int = 14, radius: int = 4) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = bar
+	style.border_width_left = 4
+	style.corner_radius_top_right = radius
+	style.corner_radius_bottom_right = radius
+	style.content_margin_left = left
+	style.content_margin_right = 12
+	style.content_margin_top = 5
+	style.content_margin_bottom = 5
+	return style
+
+static func _commas(value: int) -> String:
+	var text := str(absi(value))
+	var out := ""
+	for i in text.length():
+		if i > 0 and (text.length() - i) % 3 == 0: out += ","
+		out += text[i]
+	return ("-" if value < 0 else "") + out

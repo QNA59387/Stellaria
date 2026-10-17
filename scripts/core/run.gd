@@ -861,6 +861,7 @@ func _clear_modal(kind: String) -> void:
 	for child: Node in modal_column.get_children():
 		modal_column.remove_child(child)
 		child.queue_free()
+	PanelView.set_backdrop(modal_column, PanelView.is_panel(kind) or kind == "give_up")
 	overlay.show()
 
 func _label(text: String, size: int = 24) -> void:
@@ -1113,11 +1114,19 @@ func _ask_give_up() -> void:
 	if state.over or state.dying or not state.paused or not PanelView.is_panel(modal_kind): return
 	give_up_confirm = true
 	_clear_modal("give_up")
-	_label("출격을 포기할까요?", 34)
+	var question := PanelView.Heading.new()
+	question.text = "출격을 포기할까요?"
+	question.add_theme_color_override("font_color", Color(1.0, 0.88, 0.88))
+	question.add_theme_color_override("font_outline_color", Color(0.3, 0.02, 0.06, 0.9))
+	modal_column.add_child(question)
 	_label("지금까지의 기록으로 결과 화면으로 이동합니다.", 20)
-	_button(modal_column, "포기하고 결과 보기 / Q · ENTER", _confirm_give_up).grab_focus()
+	var confirm := _button(modal_column, "포기하고 결과 보기 / Q · ENTER", _confirm_give_up)
+	PanelView.style_action(confirm, Color(1.0, 0.4, 0.45))
+	confirm.grab_focus()
 	# ENTER always confirms here (source), so focus must not be able to rest on cancel.
-	_button(modal_column, "취소 / ESC", _show_panel.bind(Info.PAUSE)).focus_mode = Control.FOCUS_NONE
+	var cancel := _button(modal_column, "취소 / ESC", _show_panel.bind(Info.PAUSE))
+	PanelView.style_action(cancel, PanelView.ACCENT)
+	cancel.focus_mode = Control.FOCUS_NONE
 
 func _confirm_give_up() -> void:
 	if not give_up_confirm: return
