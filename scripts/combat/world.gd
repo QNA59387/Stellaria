@@ -444,6 +444,27 @@ func _draw_status(enemy: Dictionary) -> void:
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
 	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
 
+## The shape of a body that is not built of crystals the capture can read: the dash kinds (a pointed crystal along its heading) and the prism (its
+## hexagonal frame). Empty for every other kind.
+func _drawn_shape(enemy: Dictionary, kind: int) -> PackedVector2Array:
+	var centre := Vector2(enemy.pos)
+	var radius: float = float(enemy.radius) * DRAW_SCALE
+	if kind == 17:
+		var spin: float = -Special.prism_angle(float(enemy.get("prism_age", enemy.get("age", 0.0))))
+		var hexagon := PackedVector2Array()
+		for i in 6: hexagon.append(centre + Vector2.from_angle(spin + float(i) * TAU / 6.0) * radius * 1.5)
+		return hexagon
+	if kind in Special.DASH_KINDS and not enemy.get("hatchling", false):
+		var chain: bool = kind == 5
+		var heading: float = enemy.pos.angle_to_point(enemy.aim) if float(enemy.get("warning", 0.0)) > 0.0 or float(enemy.get("laser", 0.0)) > 0.0 else Vector2(enemy.velocity).angle()
+		var forward := Vector2.from_angle(heading)
+		var side := forward.orthogonal()
+		var body_radius: float = radius * 0.88
+		var half: float = body_radius * (1.75 if chain else 1.7) * 0.95
+		var wide: float = body_radius * (0.72 if chain else 0.80)
+		return PackedVector2Array([centre + forward * half, centre + forward * half * 0.35 + side * wide, centre - forward * half * 0.55 + side * wide * 0.85, centre - forward * half, centre - forward * half * 0.55 - side * wide * 0.85, centre + forward * half * 0.35 - side * wide])
+	return PackedVector2Array()
+
 ## Every crystal rim drawn within `reach` of `centre` while capturing, each as an open polygon (no repeated last point), for the shape of a body.
 func _drawn_polys(centre: Vector2, reach: float) -> Array:
 	var result: Array = []
@@ -911,9 +932,11 @@ func _draw() -> void:
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
 			# the flash lie exactly on the meteor's own rim. Kinds drawn as flat polygons give their polygon.
 			var is_neon: bool = (kind in NeonKinds.KINDS and not enemy.get("hatchling", false)) or kind in ORDINARY_CLASS
+			var explicit: PackedVector2Array = _drawn_shape(enemy, kind)
 			var polys: Array = []
 			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
-			if is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
+			if not explicit.is_empty(): polys = [explicit]
+			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
 			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
 			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
 			if flashing:

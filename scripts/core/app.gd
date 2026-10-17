@@ -30,6 +30,11 @@ var enemy_bar_style := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
+	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
+	var tip_layer := CanvasLayer.new()
+	tip_layer.layer = 128
+	add_child(tip_layer)
+	tip_layer.add_child(load("res://scripts/ui/hover_tip.gd").new())
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/source_catalog.json"))
 	if parsed is Dictionary:
 		source_catalog = parsed

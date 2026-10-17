@@ -73,6 +73,16 @@ func verify() -> void:
 	check(scene.perk_panel.expanded and scene.perk_panel.body.visible and scene.perk_panel.slots.size() == 6, "unfolding shows six perks")
 	check(scene.perk_panel.header.text.contains("1 / 3") and String(scene.perk_panel.slots["perk_laser"].button.tooltip_text).contains("레이저"), "the header counts the chosen perks and a slot names its perk on hover")
 	for id: String in scene.perk_panel.slots: check(scene.perk_panel.slots[id].button.icon != null, "icon for " + id)
+	# --- Hover text: the game's own tip shows a field buff's name, effect and time left; the engine tooltip is off.
+	var app_node: Node = root.get_node("App")
+	var tip: Control = app_node.get_child(app_node.get_child_count() - 1).get_child(0)
+	st.buff_pickups.append({"pos": Vector2(300, 400), "kind": "overcharge", "age": 4.0})
+	var drop_text: String = tip.text_at(Vector2(310, 410))
+	check(drop_text.contains("강화 사격") and drop_text.contains("공격력 +100%") and drop_text.contains("8초"), "a buff on the field shows name, effect and time left on hover (%s)" % drop_text.replace("
+", "|"))
+	check(tip.text_at(Vector2(900, 650)) == "", "and nothing far from it")
+	check(float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec")) >= 1000.0, "the engine tooltip is switched off (the game draws its own)")
+	check(load("res://scripts/ui/aim_point.gd").USE_CROSSHAIR == false, "the pointer is the ordinary system one (the crosshair is off)")
 	scene.queue_free()
 	print("USER_BATCH_1017 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

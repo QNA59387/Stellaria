@@ -17,7 +17,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+## User request 2026-10-17: the pointer is the ordinary system one (as in the original), always above every window; the crosshair is off.
+const USE_CROSSHAIR := false
+
 func _active() -> bool:
+	if not USE_CROSSHAIR: return false
 	return run != null and run.state != null and run.modal_kind == "" and run.state.cards.is_empty() and not run.state.over and not run.state.paused
 
 func _process(dt: float) -> void:
