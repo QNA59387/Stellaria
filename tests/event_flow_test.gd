@@ -14,6 +14,12 @@ func check(ok: bool, message: String) -> void:
 	checks += 1
 	if not ok: failures += 1; push_error(message)
 
+func all_text(node: Node) -> String:
+	var parts: Array[String] = []
+	if node is Label or node is Button: parts.append(node.text)
+	for child: Node in node.get_children(): parts.append(all_text(child))
+	return "\n".join(parts)
+
 func key(code: Key, shift: bool = false) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.keycode = code; event.physical_keycode = code; event.pressed = true; event.shift_pressed = shift
@@ -72,12 +78,13 @@ func verify() -> void:
 	run.state.kills_by_kind = {0:30,13:1}; run.state.mid_boss_time = 41.5; run.state.chests_opened = 3
 	finish_run(run,34210,305.25,21,260)
 	check(run.modal_kind == "result" and run.overlay.visible and run.result.page == "stats" and run.result.tab == 0 and not run.result.saved,"a finished run opens the report on the badge tab")
-	var badge_list: Label = run.modal_column.find_child("BadgeList",true,false)
-	check(badge_list != null and badge_list.text.split("\n").size() == 5 and badge_list.text.contains("[동] 최고 점수   34,210   →   70,000 이상") and badge_list.text.contains("[동] 보스 격파   중간 보스 격파   →   최종 보스 격파"),"five badge lines with this run's values and the next condition")
+	var badge_list: Node = run.modal_column.find_child("BadgeList",true,false)
+	var badge_text := "\n".join(run.result_badge_lines())
+	check(badge_list != null and badge_list.get_child_count() == 5 and run.result_badge_lines().size() == 5 and badge_text.contains("[동] 최고 점수   34,210   →   70,000 이상") and badge_text.contains("[동] 보스 격파   중간 보스 격파   →   최종 보스 격파") and all_text(badge_list).contains("최고 점수") and all_text(badge_list).contains("34,210"),"five badge lines with this run's values and the next condition")
 	check(run.result.run_badges.size() == 5 and int(run.result.run_badges.score) == 1 and int(run.result.run_badges.survival) == 1 and int(run.result.run_badges.kills) == 1 and int(run.result.run_badges.boss) == 1 and int(run.result.run_badges.combo) == Badges.tier_for(Badges.EVENT_BADGES[3],run.state.max_combo),"badge grades follow the event thresholds (user decision 2026-10-13)")
 	run._unhandled_input(action("switch_report"))
 	var groups: Node = run.modal_column.find_child("StatGroups",true,false)
-	check(run.result.tab == 1 and groups != null and groups.get_child_count() == 4 and groups.get_child(0).text.contains("최종 점수  34,210"),"TAB switches to four statistic groups")
+	check(run.result.tab == 1 and groups != null and groups.get_child_count() == 4 and all_text(groups.get_child(0)).contains("최종 점수") and all_text(groups.get_child(0)).contains("34,210"),"TAB switches to four statistic groups")
 	run._unhandled_input(action("ui_left"))
 	check(run.result.tab == 0,"arrow keys switch back")
 	check(not FileAccess.file_exists(app.score_store_path),"nothing is written before the participant confirms")

@@ -7,7 +7,7 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
 # The ESC panel's tabs (user request 2026-10-18: the combo, badge and perk tabs are gone; the line builders of those pages below stay for the tests).
-const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "뽑기 확률", "화면 설정"]
+const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "뽑기 확률", "화면 설정", "소리 설정"]
 const PAUSE := 0
 const STATS := 1
 const OWNED := 2
@@ -16,6 +16,7 @@ const METEORS := 4
 const BUFFS := 5
 const ODDS := 6
 const SETTINGS := 7
+const SOUND := 8
 const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {

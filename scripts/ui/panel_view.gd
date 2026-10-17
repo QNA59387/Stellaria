@@ -13,6 +13,8 @@ const OddsBar = preload("res://scripts/ui/odds_bar.gd")
 const Rich = preload("res://scripts/ui/rich.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const DisplaySettings = preload("res://scripts/ui/display_settings.gd")
+const VolumeBar = preload("res://scripts/ui/volume_bar.gd")
+const PlateButton = preload("res://scripts/ui/menu_button.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
@@ -96,6 +98,8 @@ func fill(column: VBoxContainer, index: int) -> void:
 		column.add_child(book)
 	elif tab == Info.SETTINGS:
 		column.add_child(_settings())
+	elif tab == Info.SOUND:
+		column.add_child(_sound())
 	else:
 		var scroll := ScrollContainer.new()
 		scroll.name = "PanelScroll"
@@ -263,19 +267,97 @@ func _settings() -> Control:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 10)
 	body.add_child(left)
-	var size_head := Rich.label("창 크기  ·  바로 적용되고 저장됩니다", 18)
-	size_head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
-	size_head.custom_minimum_size = Vector2(330, 0)
-	left.add_child(size_head)
+	left.add_child(_head("창 크기  ·  바로 적용되고 저장됩니다", 18, 330.0))
 	DisplaySettings.resolution_buttons(left, func() -> void: tab_selected.emit(Info.SETTINGS), 330.0)
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 8)
 	body.add_child(right)
-	var bar_head := Rich.label("적 체력바 모양  ·  작은 눈금 10, 큰 눈금 100", 18)
-	bar_head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
-	right.add_child(bar_head)
+	right.add_child(_head("적 체력바 모양  ·  작은 눈금 10, 큰 눈금 100", 18, 430.0))
 	DisplaySettings.bar_gallery(right)
 	return body
+
+## The sound tab: the music and the effects each get a bar with - and + buttons; the change applies at once, is saved and, for the
+## effects, answered with a short sound.
+func _sound() -> Control:
+	var body := VBoxContainer.new()
+	body.name = "SoundBody"
+	body.custom_minimum_size = SCROLL_SIZE
+	body.add_theme_constant_override("separation", 18)
+	body.add_child(_head("소리 크기  ·  바로 적용되고 저장됩니다", 19, 0.0))
+	var game := DisplaySettings.app()
+	var rows := [["음악", "출격 중 흐르는 전투 음악", game.music_volume, "music"], ["효과음", "사격 · 피격 · 폭발 같은 소리", game.sfx_volume, "sfx"]]
+	for entry: Array in rows:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		body.add_child(row)
+		var names := VBoxContainer.new()
+		names.custom_minimum_size = Vector2(230, 0)
+		names.add_theme_constant_override("separation", 0)
+		row.add_child(names)
+		var title := _text(String(entry[0]), false)
+		title.add_theme_font_override("font", Fonts.ui_bold())
+		title.add_theme_font_size_override("font_size", 24)
+		names.add_child(title)
+		var note := _text(String(entry[1]), false)
+		note.add_theme_font_size_override("font_size", 14)
+		note.add_theme_color_override("font_color", MUTED)
+		names.add_child(note)
+		var bar := VolumeBar.new()
+		bar.set_value(float(entry[2]))
+		bar.name = "Volume_%s" % entry[3]
+		var number := _text("%d%%" % roundi(float(entry[2]) * 100.0), false)
+		number.size_flags_horizontal = Control.SIZE_FILL
+		number.custom_minimum_size = Vector2(86, 0)
+		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		number.add_theme_font_override("font", FONT_NUM)
+		number.add_theme_font_size_override("font_size", 20)
+		number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+		var apply := func(value: float) -> void:
+			value = clampf(snappedf(value, 0.05), 0.0, 1.0)
+			bar.set_value(value)
+			number.text = "%d%%" % roundi(value * 100.0)
+			if String(entry[3]) == "music": game.set_music_volume(value)
+			else:
+				game.set_sfx_volume(value)
+				_feedback_sound()
+		var minus := _step_button("−", func() -> void: apply.call(bar.value - 0.1))
+		minus.name = "Less_%s" % entry[3]
+		row.add_child(minus)
+		row.add_child(bar)
+		var plus := _step_button("+", func() -> void: apply.call(bar.value + 0.1))
+		plus.name = "More_%s" % entry[3]
+		row.add_child(plus)
+		row.add_child(number)
+		bar.changed.connect(func(value: float) -> void: apply.call(value))
+	return body
+
+## A section heading: a plain label with a bar at its left (no rich text, so its height is known at once).
+func _head(text: String, size: int, width: float) -> Label:
+	var label := _text(text, false)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+	label.custom_minimum_size = Vector2(width, 0)
+	label.clip_text = true
+	return label
+
+func _step_button(text: String, action: Callable) -> Button:
+	var button: Button = PlateButton.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(60, 46)
+	button.centred = true
+	button.pressed.connect(action)
+	return button
+
+## A short sound on the SFX bus so a change of the effects' loudness can be heard.
+func _feedback_sound() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var player := AudioStreamPlayer.new()
+	player.stream = load("res://assets/audio/hit.wav")
+	player.bus = "SFX"
+	player.volume_db = -8.0
+	player.finished.connect(player.queue_free)
+	(Engine.get_main_loop() as SceneTree).root.add_child(player)
+	player.play()
 
 ## The odds tab: the share of every rarity (left) and of every attribute (right) as a coloured bar with its percentage.
 func _odds(parent: Control) -> void:

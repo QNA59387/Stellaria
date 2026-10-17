@@ -22,14 +22,19 @@ var ship_scale := 1.0
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 # Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
-const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+# The saved value is an index into this list, so a new size is only ever added at the end (the menus list them by size).
+const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(960, 540)]
 var resolution_index := 0
+# Loudness of the music and of the sound effects, 0 - 1 (settings.json "music_volume" / "sfx_volume"); applied on the buses "Music" and "SFX".
+var music_volume := 1.0
+var sfx_volume := 1.0
 # Which of the five enemy health bar looks is used (settings.json "enemy_bar", 0-4; see scripts/ui/enemy_bars.gd).
 var enemy_bar_style := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
+	_ensure_buses()
 	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
 	var tip_layer := CanvasLayer.new()
 	tip_layer.layer = 128
@@ -41,6 +46,7 @@ func _ready() -> void:
 	else:
 		push_error("Source catalog failed to load")
 	load_settings()
+	apply_volumes()
 	apply_display.call_deferred()
 
 func _read_settings() -> Dictionary:
@@ -55,6 +61,8 @@ func load_settings() -> void:
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	enemy_bar_style = clampi(int(_read_settings().get("enemy_bar", 0)), 0, 4)
+	music_volume = clampf(float(_read_settings().get("music_volume", 1.0)), 0.0, 1.0)
+	sfx_volume = clampf(float(_read_settings().get("sfx_volume", 1.0)), 0.0, 1.0)
 	discovered.clear()
 	discovered_unsaved = false
 	var found: Variant = _read_settings().get("discovered", [])
@@ -64,13 +72,38 @@ func load_settings() -> void:
 		if (value is int or value is float) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < source_catalog.get("meteors", []).size():
 			discovered[int(value)] = true
 
-## The sizes that fit on this screen (the first is always offered).
+## The sizes that fit on this screen, smallest first (1280 x 720 is always offered).
 func available_resolutions() -> Array[int]:
 	var result: Array[int] = []
 	var screen := DisplayServer.screen_get_size() if DisplayServer.get_name() != "headless" else Vector2i(99999, 99999)
 	for i in RESOLUTIONS.size():
 		if i == 0 or (RESOLUTIONS[i].x <= screen.x and RESOLUTIONS[i].y <= screen.y): result.append(i)
+	result.sort_custom(func(a: int, b: int) -> bool: return RESOLUTIONS[a].x < RESOLUTIONS[b].x)
 	return result
+
+## The two buses the run's players are routed through.
+func _ensure_buses() -> void:
+	for bus_name: String in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) == -1:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus_name)
+
+func apply_volumes() -> void:
+	for pair: Array in [["Music", music_volume], ["SFX", sfx_volume]]:
+		var index := AudioServer.get_bus_index(String(pair[0]))
+		if index == -1: continue
+		AudioServer.set_bus_mute(index, float(pair[1]) <= 0.001)
+		AudioServer.set_bus_volume_db(index, linear_to_db(maxf(float(pair[1]), 0.001)))
+
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	apply_volumes()
+	remember_setting("music_volume", snappedf(music_volume, 0.01))
+
+func set_sfx_volume(value: float) -> void:
+	sfx_volume = clampf(value, 0.0, 1.0)
+	apply_volumes()
+	remember_setting("sfx_volume", snappedf(sfx_volume, 0.01))
 
 ## Puts the window at the chosen size, centred on its screen (a full-screen window keeps its mode).
 func apply_display() -> void:

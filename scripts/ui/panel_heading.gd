@@ -3,6 +3,16 @@ extends Label
 
 const ACCENT := Color(0.28, 0.85, 1.0)
 
+## A small line above the title (the English name of the screen); set it before the node is added.
+var tag := "":
+	set(value):
+		tag = value
+		custom_minimum_size = Vector2(0, 86 if tag != "" else 64)
+		var pad := StyleBoxEmpty.new()
+		pad.content_margin_top = 20 if tag != "" else 0
+		add_theme_stylebox_override("normal", pad)
+		queue_redraw()
+
 func _init() -> void:
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -14,6 +24,10 @@ func _init() -> void:
 	add_theme_constant_override("outline_size", 8)
 
 func _draw() -> void:
+	if tag != "":
+		var font: Font = load("res://assets/fonts/Orbitron-Bold.ttf")
+		var width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_string(font, Vector2((size.x - width) * 0.5, 17.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(ACCENT, 0.8))
 	var y := size.y - 4.0
 	var middle := size.x * 0.5
 	var reach := minf(300.0, middle - 12.0)

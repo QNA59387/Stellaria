@@ -812,6 +812,7 @@ func start_death() -> void:
 	combo = 0 # Cleared even when a combo guard was just spent.
 	destination = Vector2.INF
 	feedback.emit("death", player)
+	shake.emit(11.0, 1.0)
 	event.emit("kill")
 
 func attack_damage() -> float:

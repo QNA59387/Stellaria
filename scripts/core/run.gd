@@ -25,7 +25,10 @@ const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
+const ReportStyle = preload("res://scripts/ui/report_style.gd")
+const DeathOverlay = preload("res://scripts/ui/death_overlay.gd")
 var state := State.new()
+var overlay_style: StyleBoxFlat
 var hud: Label
 var health: ProgressBar
 var shield_bar: ProgressBar
@@ -87,8 +90,7 @@ var music := MusicDirector.new()
 var music_player: AudioStreamPlayer
 var boss_markers: Array[ColorRect] = []
 var death_fade: ColorRect
-var death_title: Label
-var death_caption: Label
+var death_fx: Control
 const TIER_NAMES := ["일반", "희귀", "레어", "에픽", "전설", "신화", "신성", "스페셜"]
 # Source main.py card_reveal_age/cards_ready for a special draw: card i starts
 # at 0.35 + 0.22 * i and is ready 1.0 s later; picks are refused until then.
@@ -175,6 +177,7 @@ func _build_audio() -> void:
 		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast", "shield_break": "shield-break"}.get(kind, kind)
 		player.stream = load("res://assets/audio/%s.wav" % file)
 		player.volume_db = -22 if kind == "ambient" else (-13 if kind == "shoot" else -8)
+		player.bus = "SFX"
 		add_child(player)
 		audio[kind] = player
 	state.event.connect(func(kind: String) -> void:
@@ -186,6 +189,7 @@ func _build_audio() -> void:
 	music_player = AudioStreamPlayer.new()
 	music_player.name = "Music"
 	music_player.volume_db = linear_to_db(MusicDirector.VOLUME)
+	music_player.bus = "Music"
 	music_player.finished.connect(music_player.play)
 	add_child(music_player)
 	if not music.key.is_empty(): _play_music()
@@ -488,29 +492,14 @@ func _build_ui() -> void:
 	death_fade.hide()
 	root.add_child(death_fade)
 	if tutorial != null: _build_tutorial_ui(root)
-	death_title = Label.new()
-	death_title.text = "SIGNAL LOST"
-	death_title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	death_title.offset_bottom = -64
-	death_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	death_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	death_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	death_fade.add_child(death_title)
-	death_caption = Label.new()
-	death_caption.text = "전투기 격추"
-	death_caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	death_caption.offset_top = 32
-	death_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	death_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	death_caption.add_theme_font_size_override("font_size",16)
-	death_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	death_fade.add_child(death_caption)
+	death_fx = DeathOverlay.new()
+	death_fade.add_child(death_fx)
 	overlay = PanelContainer.new()
 	overlay.name = "ModalUI"
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.015, 0.035, 0.065, 0.96)
-	overlay.add_theme_stylebox_override("panel", style)
+	overlay_style = StyleBoxFlat.new()
+	overlay_style.bg_color = Color(0.015, 0.035, 0.065, 1.0)
+	overlay.add_theme_stylebox_override("panel", overlay_style)
 	root.add_child(overlay)
 	var center := CenterContainer.new()
 	overlay.add_child(center)
@@ -780,11 +769,9 @@ func _update_hud() -> void:
 	death_fade.visible = state.dying
 	if state.dying:
 		var progress: float = clampf(1.0-state.death_timer/State.DEATH_DURATION,0,1)
-		var pulse := 0.5+0.5*sin(Time.get_ticks_msec()/1000.0*9)
-		death_fade.color.a = minf(210,progress*240)/255.0
-		death_title.add_theme_font_size_override("font_size",int(44+progress*18))
-		death_title.modulate = Color(1,48/255.0,58/255.0,minf(1,progress*1.35)*pulse)
-		death_caption.modulate = Color(180/255.0,190/255.0,210/255.0,180/255.0*progress)
+		death_fade.color.a = minf(210,pow(progress,1.4)*240)/255.0
+		death_fx.set("progress", progress)
+		death_fx.set("age", State.DEATH_DURATION-state.death_timer)
 	boss_label.text = State.BossFlow.status_text(state)
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
@@ -858,6 +845,9 @@ func _update_hud() -> void:
 
 func _clear_modal(kind: String) -> void:
 	modal_kind = kind
+	# The card screens leave the field faintly visible; every other screen is opaque, so the HUD does not shine through it.
+	overlay_style.bg_color.a = 0.9 if kind == "cards" else 1.0
+	modal_column.add_theme_constant_override("separation", 20)
 	for child: Node in modal_column.get_children():
 		modal_column.remove_child(child)
 		child.queue_free()
@@ -890,8 +880,9 @@ func _show_cards() -> void:
 		card_age = 0.0
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
-	var title := "특성 선택" if state.perk_draw else "SPECIAL CARD" if state.special_draw else "TREASURE CHEST" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "LEVEL UP")
-	_label(title + "  /  레벨 %d" % state.level, 36)
+	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
+	var tag := "PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP")
+	ReportStyle.heading(modal_column, title, "%s  ·  LV.%d" % [tag, state.level])
 	card_hint = Label.new()
 	card_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card_hint.add_theme_font_size_override("font_size", 20)
@@ -939,63 +930,6 @@ func _show_cards() -> void:
 		modal_column.add_child(chest_reveal_label)
 		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
 		chest_confirm_button.disabled = true
-
-## The level 10/20/30 perk choice: two fixed options, side by side, shown face up.
-func _show_perks() -> void:
-	card_key = ""
-	_label("특성 선택  /  레벨 %d" % state.level, 36)
-	var hint := Label.new()
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 20)
-	hint.text = "두 가지 중 하나를 고르세요 · 1 / 2  ·  카드로는 얻을 수 없는 효과입니다"
-	modal_column.add_child(hint)
-	card_buttons.clear()
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 26)
-	modal_column.add_child(row)
-	for i in state.cards.size():
-		var perk: Dictionary = state.cards[i]
-		var button := _button(row, "%d   %s\n\n%s" % [i + 1, perk.name, perk.description], _select_card.bind(i))
-		button.custom_minimum_size = Vector2(390, 200)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 21)
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.04, 0.09, 0.18, 0.96)
-		plate.border_color = Color(1.0, 0.30, 0.88)
-		plate.set_border_width_all(3)
-		plate.set_corner_radius_all(6)
-		button.add_theme_stylebox_override("normal", plate)
-		var lit := plate.duplicate()
-		lit.bg_color = Color(0.10, 0.17, 0.30, 0.98)
-		lit.border_color = Color(1.0, 0.62, 0.95)
-		button.add_theme_stylebox_override("hover", lit)
-		button.add_theme_stylebox_override("focus", lit)
-		button.add_theme_stylebox_override("pressed", lit)
-		card_buttons.append(button)
-		if i == 0: button.grab_focus()
-
-func _show_special_cards() -> void:
-	# Tier-7 chest: three immediate picks, no confirm button (source apply_special).
-	var key := ""
-	for card: Dictionary in state.cards: key += String(card.id) + ","
-	if key != special_card_key:
-		special_card_key = key
-		special_card_age = 0.0
-	_label("SPECIAL CARD  /  레벨 %d" % state.level, 36)
-	special_hint = Label.new()
-	special_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	special_hint.add_theme_font_size_override("font_size", 20)
-	modal_column.add_child(special_hint)
-	special_buttons.clear()
-	for i in state.cards.size():
-		var card: Dictionary = state.cards[i]
-		var stage := int(state.owned.get(card.id, 0))
-		var button := _button(modal_column, "%d   [%s] %s   %d단계 / 최대 %d단계\n%s\n%s" % [i + 1, TIER_NAMES[7], card.name, stage, int(card.cap), card.description, State.CardRules.special_stage_text(card, stage)], _select_card.bind(i))
-		button.custom_minimum_size.y = 108
-		button.disabled = true
-		special_buttons.append(button)
-	_label("선택 즉시 적용 · 한 상자에서 3번 강화", 17)
 
 func _special_ready() -> bool:
 	return special_card_age >= SPECIAL_REVEAL_START + SPECIAL_REVEAL_STEP * maxi(0, state.cards.size() - 1) + SPECIAL_REVEAL_TIME
@@ -1052,11 +986,17 @@ func _cards_ready() -> bool:
 		return manual_reveals.size() == state.cards.size()
 	return card_age >= CARD_REVEAL_START + CARD_REVEAL_STEP * maxi(0, state.cards.size() - 1) + CARD_REVEAL_TIME
 
+## The number keys of the cards on offer: "1 / 2" or "1 / 2 / 3".
+func _card_keys() -> String:
+	var keys: Array[String] = []
+	for i in state.cards.size(): keys.append(str(i + 1))
+	return " / ".join(keys)
+
 func _card_help_text(pickable: bool) -> String:
 	var text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
 	if not _real_chest() and not pickable:
-		if _is_basic_draw() and manual_reveals.all(func(started: float) -> bool: return started < 0): text = "카드에 마우스를 올리거나 클릭해 뒤집으세요 · 1 / 2 / 3"
-		else: text = "3장을 모두 공개하세요 · 클릭 또는 1 / 2 / 3" if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
+		if _is_basic_draw() and manual_reveals.all(func(started: float) -> bool: return started < 0): text = "카드에 마우스를 올리거나 클릭해 뒤집으세요 · %s" % _card_keys()
+		else: text = "%d장을 모두 공개하세요 · 클릭 또는 %s" % [state.cards.size(), _card_keys()] if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
 	if state.card_rerolls > 0: text += " · 우클릭 재추첨 %d회" % state.card_rerolls
 	return text
 
@@ -1113,11 +1053,9 @@ func _ask_give_up() -> void:
 	if state.over or state.dying or not state.paused or not PanelView.is_panel(modal_kind): return
 	give_up_confirm = true
 	_clear_modal("give_up")
-	var question := PanelView.Heading.new()
-	question.text = "출격을 포기할까요?"
+	var question := ReportStyle.heading(modal_column, "출격을 포기할까요?", "ABORT")
 	question.add_theme_color_override("font_color", Color(1.0, 0.88, 0.88))
 	question.add_theme_color_override("font_outline_color", Color(0.3, 0.02, 0.06, 0.9))
-	modal_column.add_child(question)
 	_label("지금까지의 기록으로 결과 화면으로 이동합니다.", 20)
 	var confirm := _button(modal_column, "포기하고 결과 보기 / Q · ENTER", _confirm_give_up)
 	PanelView.style_action(confirm, Color(1.0, 0.4, 0.45))
@@ -1268,52 +1206,73 @@ func result_badge_lines() -> Array[String]:
 
 func _render_result() -> void:
 	_clear_modal("result")
+	modal_column.add_theme_constant_override("separation", 10)
 	result_input = null
 	if result.page == "identity":
 		_render_identity()
 		return
-	_label("MISSION REPORT", 34)
-	_label("%s점  ·  %.1f초  ·  LEVEL %d  ·  처치 %s  ·  피해 %s" % [Badges.with_commas(state.score), state.elapsed, state.level, Badges.with_commas(state.kills), Badges.with_commas(int(state.total_damage))], 17)
+	ReportStyle.heading(modal_column, "임무 결과", "MISSION REPORT")
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 8)
+	modal_column.add_child(tiles)
+	ReportStyle.tile(tiles, "점수", Badges.with_commas(state.score), Color(0.6, 1.0, 0.7))
+	ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0))
+	ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3))
+	ReportStyle.tile(tiles, "처치", Badges.with_commas(state.kills), Color(1.0, 0.5, 0.5))
+	ReportStyle.tile(tiles, "피해", Badges.with_commas(int(state.total_damage)), Color(0.8, 0.6, 1.0))
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 10)
 	modal_column.add_child(tabs)
-	_button(tabs, "배지%s" % ("  ◀" if result.tab == 0 else ""), _result_set_tab.bind(0))
-	_button(tabs, "상세 통계%s" % ("  ◀" if result.tab == 1 else ""), _result_set_tab.bind(1))
+	ReportStyle.chip(tabs, "배지", result.tab == 0, _result_set_tab.bind(0))
+	ReportStyle.chip(tabs, "상세 통계", result.tab == 1, _result_set_tab.bind(1))
 	var scroll := ScrollContainer.new()
 	scroll.name = "ResultScroll"
-	scroll.custom_minimum_size = Vector2(840, 300)
+	scroll.custom_minimum_size = Vector2(840, 290)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	ReportStyle.frame(scroll)
 	modal_column.add_child(scroll)
 	if result.tab == 0:
-		var listing := Label.new()
+		var listing := VBoxContainer.new()
 		listing.name = "BadgeList"
-		listing.text = "\n".join(result_badge_lines())
-		listing.add_theme_font_size_override("font_size", 17)
+		listing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		listing.add_theme_constant_override("separation", 5)
 		scroll.add_child(listing)
+		var metrics: Dictionary = Badges.event_run_metrics(state)
+		var colours: Array = App.source_catalog.get("badge_tier_colors_rgb", [])
+		for badge: Dictionary in Badges.EVENT_BADGES:
+			var tier := int(result.run_badges.get(badge.id, 0))
+			var order: Variant = result.badge_orders.get(badge.id)
+			var rgb: Array = colours[tier] if tier < colours.size() else [90, 100, 110]
+			ReportStyle.badge_row(listing, tier, String(Badges.EVENT_TIER_NAMES[tier]), Color8(int(rgb[0]), int(rgb[1]), int(rgb[2])), String(badge.name),
+				Badges.event_value(badge, metrics), String(Badges.event_next(badge, tier)), int(order) if tier >= Badges.GOLD and order != null else -1)
 	else:
 		var groups := HBoxContainer.new()
 		groups.name = "StatGroups"
-		groups.add_theme_constant_override("separation", 18)
+		groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		groups.add_theme_constant_override("separation", 12)
 		scroll.add_child(groups)
 		for group: Array in Report.result_stat_groups(state, App.source_catalog, result.run_badges, true):
-			var block := Label.new()
-			var text := "■ %s" % String(group[0])
-			for pair: Array in group[1]: text += "\n%s  %s" % [pair[0], pair[1]]
-			block.text = text
-			block.add_theme_font_size_override("font_size", 15)
-			groups.add_child(block)
+			ReportStyle.stat_group(groups, String(group[0]), group[1])
 	result_message = Label.new()
 	result_message.text = result.message
 	result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_message.add_theme_font_size_override("font_size", 17)
+	result_message.add_theme_color_override("font_color", Color(1.0, 0.7, 0.55))
+	result_message.custom_minimum_size = Vector2(0, 22)
 	modal_column.add_child(result_message)
-	_label("TAB / ← → 로 배지와 상세 통계 전환", 14)
-	_button(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action).grab_focus()
+	var hint := ReportStyle.label(modal_column, "TAB  /  ← →  로 배지와 상세 통계 전환", 14, ReportStyle.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ReportStyle.plate(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action, 420.0, true).grab_focus()
 	# Source: an unsaved report can only be left through the record entry. The two extra
 	# buttons exist for tests and local trials only (App.allow_skip_record).
 	if result.saved or App.allow_skip_record:
-		_button(modal_column, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene())
-	if not result.saved and App.allow_skip_record: _button(modal_column, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"))
+		var extra := HBoxContainer.new()
+		extra.alignment = BoxContainer.ALIGNMENT_CENTER
+		extra.add_theme_constant_override("separation", 12)
+		modal_column.add_child(extra)
+		ReportStyle.plate(extra, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene(), 300.0)
+		if not result.saved and App.allow_skip_record: ReportStyle.plate(extra, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"), 300.0)
 
 func _result_set_tab(index: int) -> void:
 	result.tab = index
@@ -1321,16 +1280,16 @@ func _result_set_tab(index: int) -> void:
 
 func _render_identity() -> void:
 	var id_stage: bool = result.input_stage == "id"
-	_label("기록 입력", 34)
-	_label("학번 숫자 5자리를 입력하고 ENTER" if id_stage else "이름을 입력하고 ENTER (최대 12자) · 학번 %s" % result.student_id, 18)
+	ReportStyle.heading(modal_column, "기록 입력", "RECORD")
+	ReportStyle.steps(modal_column, ["학번", "이름"], 0 if id_stage else 1)
+	var hint := ReportStyle.label(modal_column, "학번 숫자 5자리를 입력하고 ENTER" if id_stage else "이름을 입력하고 ENTER (최대 12자) · 학번 %s" % result.student_id, 20)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_input = LineEdit.new()
 	result_input.name = "ResultInput"
 	result_input.text = result.student_id if id_stage else result.player_name
 	result_input.max_length = ResultFlow.ID_LENGTH if id_stage else ResultFlow.NAME_LIMIT
 	result_input.placeholder_text = "00000" if id_stage else "이름"
-	result_input.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_input.custom_minimum_size = Vector2(360, 48)
-	result_input.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ReportStyle.entry_field(result_input, id_stage)
 	result_input.text_changed.connect(_result_text_changed)
 	result_input.text_submitted.connect(func(_text: String) -> void: _result_action())
 	# A focused field would spend ESC on leaving its edit mode; typing would then do nothing
@@ -1341,8 +1300,10 @@ func _render_identity() -> void:
 	result_message = Label.new()
 	result_message.text = result.message
 	result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_message.add_theme_font_size_override("font_size", 17)
+	result_message.add_theme_font_size_override("font_size", 18)
+	result_message.add_theme_color_override("font_color", Color(1.0, 0.7, 0.55))
+	result_message.custom_minimum_size = Vector2(0, 26)
 	modal_column.add_child(result_message)
-	_button(modal_column, "다음 / ENTER" if id_stage else "저장 / ENTER", _result_action)
+	ReportStyle.plate(modal_column, "다음 / ENTER" if id_stage else "저장 / ENTER", _result_action, 360.0, true)
 	result_input.grab_focus()
 	result_input.caret_column = result_input.text.length()

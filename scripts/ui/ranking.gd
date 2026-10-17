@@ -14,6 +14,7 @@ const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
 const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
 const RankRow = preload("res://scripts/ui/rank_row.gd")
+const Medal = preload("res://scripts/ui/medal.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ADMIN_PIN := "1128" # Same value as the source (main.py submit_admin_pin).
 const ACCENT := Color(0.28, 0.85, 1.0)
@@ -234,8 +235,9 @@ func _rank_row(index: int, row: Dictionary) -> Button:
 	button.order = int(parts.order)
 	return button
 
-func _title(text: String, size: int = 40) -> Label:
+func _title(text: String, size: int = 40, tag: String = "") -> Label:
 	var label := Heading.new()
+	label.tag = tag
 	label.text = text
 	label.add_theme_font_size_override("font_size", size)
 	column.add_child(label)
@@ -250,7 +252,7 @@ func render() -> void:
 	if detail_row != null:
 		_render_detail()
 		return
-	_title("LEADERBOARD")
+	_title("랭킹", 40, "LEADERBOARD")
 	if store.warning != "":
 		var warning := _label(store.warning, 17)
 		warning.add_theme_color_override("font_color", Color(1.0, 0.7, 0.45))
@@ -361,27 +363,6 @@ func detail_lines() -> Array[String]:
 			lines.append("■ " + String(group[0]))
 			for pair: Array in group[1]: lines.append("    %s   %s" % [pair[0], pair[1]])
 	return lines
-
-## A round medal of a grade (or an empty ring for none).
-class Medal extends Control:
-	var tier := 0
-	var tier_name := ""
-	var colour := Color(0.4, 0.45, 0.5)
-	func _init() -> void:
-		custom_minimum_size = Vector2(44, 44)
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		var c := size * 0.5
-		if tier > 0:
-			draw_circle(c, 20.0, colour.darkened(0.55))
-			draw_circle(c, 17.0, colour)
-			draw_arc(c, 17.0, -2.6, -0.6, 12, Color(1, 1, 1, 0.55), 2.0, true)
-		else:
-			draw_arc(c, 17.0, 0.0, TAU, 28, Color(colour, 0.8), 1.6, true)
-		var font := Fonts.ui_bold()
-		var letter := tier_name if tier > 0 else "-"
-		var width := font.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
-		draw_string(font, c + Vector2(-width * 0.5, 7.0), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color(0.1, 0.07, 0.02) if tier > 0 else Color(0.62, 0.68, 0.75))
 
 func _tile(parent: Node, caption: String, value: String, colour: Color) -> void:
 	var tile := PanelContainer.new()

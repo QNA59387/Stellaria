@@ -66,7 +66,7 @@ func verify() -> void:
 	s = fresh()
 	var lines := Info.perk_lines(s)
 	var text := "\n".join(lines)
-	check(Info.TABS.size() == 8 and text.contains("섬광 대쉬") and text.contains("레이저") and text.contains("최후의 반격"), "the perk lines list the perks before any is chosen (the tab itself is gone)")
+	check(Info.TABS.size() == 9 and text.contains("섬광 대쉬") and text.contains("레이저") and text.contains("최후의 반격"), "the perk lines list the perks before any is chosen (the tab itself is gone)")
 	# --- Tank ships are clearly the sturdiest.
 	var orion := fresh("orion")
 	var titan := fresh("titan")

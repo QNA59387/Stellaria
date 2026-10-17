@@ -550,6 +550,81 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
 		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 70, 11, Color("ff8aa0"))
 
+## The ship's death (user request 2026-10-18, showier): a white core flash, shock rings, a chain of small blasts, hull shards that spin away,
+## sparks and embers that drift up. Everything is a function of the time since the hit, so it plays the same at any frame rate.
+func _draw_ship_death() -> void:
+	var t: float = state.DEATH_DURATION - state.death_timer
+	var at: Vector2 = state.death_pos
+	var neon: Color = state.Ships.style_of(state.ship_id).get("neon", Color(0.3, 0.9, 1.0))
+	# The core.
+	if t < 0.5:
+		var f: float = t / 0.5
+		draw_circle(at, 26.0 + 150.0 * f, Color(1, 0.97, 0.92, 0.95 * (1.0 - f) * (1.0 - f)))
+		draw_circle(at, 14.0 + 60.0 * f, Color(1, 0.85, 0.5, 0.9 * (1.0 - f)))
+		glows.append([at, 340.0 * (0.4 + f), Color(1, 0.8, 0.55, 0.55 * (1.0 - f))])
+	# Shock rings, staggered, the first white and the others in the ship's colour and fire.
+	for ring in 4:
+		var local: float = t - 0.11 * float(ring)
+		if local < 0.0 or local > 1.4: continue
+		var p: float = local / 1.4
+		var out: float = 1.0 - pow(1.0 - p, 3.0)
+		var colour: Color = Color(1, 0.96, 0.9) if ring == 0 else (neon.lightened(0.3) if ring % 2 == 1 else Color(1.0, 0.6, 0.25))
+		draw_arc(at, 18.0 + (300.0 + 70.0 * float(ring)) * out, 0.0, TAU, 80, Color(colour, (1.0 - p) * 0.9), 9.0 * (1.0 - p) + 1.5, true)
+		draw_arc(at, 12.0 + (280.0 + 70.0 * float(ring)) * out, 0.0, TAU, 80, Color(colour, (1.0 - p) * 0.25), 26.0 * (1.0 - p) + 3.0, true)
+		glows.append([at + Vector2.from_angle(float(ring)) * (300.0 * out), 30.0, Color(colour, 0.3 * (1.0 - p))])
+	# A chain of small blasts over the wreck.
+	for k in 14:
+		var local: float = t - 0.07 * float(k)
+		if local < 0.0 or local > 0.8: continue
+		var p: float = local / 0.8
+		var where: Vector2 = at + Vector2.from_angle(float(k) * 2.399) * (8.0 + 62.0 * fposmod(float(k) * 0.618, 1.0))
+		var r: float = 26.0 + 14.0 * float(k % 3)
+		draw_circle(where, r * (0.4 + p), Color(1.0, 0.5, 0.2, 0.6 * (1.0 - p)))
+		draw_circle(where, r * 0.5 * (0.4 + p), Color(1.0, 0.95, 0.75, 0.9 * (1.0 - p)))
+		draw_arc(where, r * (0.3 + 1.1 * p), 0.0, TAU, 28, Color(1.0, 0.75, 0.45, 1.0 - p), 3.0 * (1.0 - p) + 1.0, true)
+		glows.append([where, r * 2.4, Color(1.0, 0.45, 0.2, 0.4 * (1.0 - p))])
+	# Hull shards: triangles that fly out, tumble and fade, half hull-grey and half the ship's colour.
+	var shard_fade: float = clampf(1.0 - (t - 0.9) / 1.5, 0.0, 1.0)
+	if shard_fade > 0.0:
+		for k in 18:
+			var angle: float = float(k) * TAU / 18.0 + Visuals.noise(k, 5) * 0.7
+			var speed: float = 150.0 + 330.0 * Visuals.noise(k, 6)
+			var travel: float = speed * (1.0 - exp(-2.6 * t)) / 2.6
+			var centre: Vector2 = at + Vector2.from_angle(angle) * travel + Vector2(0, 40.0 * t * t * (0.4 + Visuals.noise(k, 8)))
+			var spin: float = (Visuals.noise(k, 7) - 0.5) * 14.0 * t
+			var scale_px: float = 8.0 + 12.0 * Visuals.noise(k, 9)
+			var shape := PackedVector2Array()
+			for corner in 3: shape.append(centre + Vector2.from_angle(spin + float(corner) * TAU / 3.0 + Visuals.noise(k, 10 + corner)) * scale_px * (0.6 + 0.8 * Visuals.noise(k, 13 + corner)))
+			var tint: Color = Color(0.82, 0.88, 0.95) if k % 2 == 0 else neon.lightened(0.15)
+			var hot: float = clampf(1.0 - t / 0.5, 0.0, 1.0)
+			if Geometry2D.triangulate_polygon(shape).size() >= 3: draw_colored_polygon(shape, Color(tint.lerp(Color(1.0, 0.85, 0.5), hot), shard_fade))
+			var loop := PackedVector2Array(shape)
+			loop.append(shape[0])
+			draw_polyline(loop, Color(1, 1, 1, 0.8 * shard_fade), 1.4, true)
+			glows.append([centre, scale_px * 1.8, Color(tint, 0.22 * shard_fade)])
+	# Sparks: short lines thrown out fast, slowing, then gone.
+	for k in 56:
+		var life: float = 0.5 + 0.9 * Visuals.noise(k, 21)
+		if t > life: continue
+		var p: float = t / life
+		var angle: float = Visuals.noise(k, 22) * TAU
+		var reach: float = (90.0 + 380.0 * Visuals.noise(k, 23)) * (1.0 - pow(1.0 - p, 2.0))
+		var head: Vector2 = at + Vector2.from_angle(angle) * reach
+		var tail: Vector2 = at + Vector2.from_angle(angle) * maxf(0.0, reach - (10.0 + 34.0 * (1.0 - p)))
+		draw_line(tail, head, Color(1.0, 0.8 - 0.4 * p, 0.35, 1.0 - p), 2.5 * (1.0 - p) + 0.8, true)
+	# Embers drifting up from the wreck.
+	if t > 0.35:
+		for k in 36:
+			var born: float = 0.35 + 0.5 * Visuals.noise(k, 31)
+			var local: float = t - born
+			if local < 0.0 or local > 1.6: continue
+			var p: float = local / 1.6
+			var drift: Vector2 = at + Vector2((Visuals.noise(k, 32) - 0.5) * 140.0 + sin(local * 4.0 + float(k)) * 8.0, 20.0 - local * (40.0 + 60.0 * Visuals.noise(k, 33)))
+			draw_circle(drift, 2.4 * (1.0 - p) + 0.6, Color(1.0, 0.65 - 0.3 * p, 0.25, 0.9 * (1.0 - p)))
+	# A dark red haze left behind.
+	var haze: float = clampf(t / 1.2, 0.0, 1.0)
+	draw_circle(at, 70.0 + 120.0 * haze, Color(0.55, 0.08, 0.12, 0.16 * (1.0 - clampf((t - 1.2) / 1.4, 0.0, 1.0))))
+
 ## The staged death of a boss: blasts popping across the body one after another, then one huge white flash with rings and debris.
 func _draw_boss_death(fx: Dictionary) -> void:
 	var t: float = fx.age
@@ -1196,8 +1271,9 @@ func _draw() -> void:
 	var pos: Vector2 = state.player
 	if state.destination != Vector2.INF and not state.over:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
-	# Source main.py: the ship stays visible for the first 0.35 s of the death sequence.
-	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.35):
+	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
+	if state.dying: _draw_ship_death()
+	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 		draw_set_transform(Vector2.ZERO)
