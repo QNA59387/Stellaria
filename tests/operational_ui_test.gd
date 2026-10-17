@@ -25,6 +25,7 @@ func press(code: Key) -> void:
 func all_text(node: Node) -> String:
 	var parts: Array[String] = []
 	if node is Label or node is Button: parts.append(node.text)
+	elif node is RichTextLabel: parts.append(node.get_parsed_text().replace(char(0x2060), ""))
 	for child: Node in node.get_children(): parts.append(all_text(child))
 	return "\n".join(parts)
 
@@ -46,7 +47,7 @@ func verify() -> void:
 
 	# --- Content of the tabs (plain lists).
 	var s := State.new(); s.setup(catalog,6001)
-	check(Info.TABS.size() == 10 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.PERKS] == "특전","ten tabs: the source order without settings and sector info, then 특전")
+	check(Info.TABS.size() == 7 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"seven tabs: the combo, badge and perk tabs are gone")
 	var stats := Info.stat_lines(s)
 	check(stats[0] == "공격력  7.0" and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5.0%" and stats[4] == "이동 속도  210","base ship statistics use the source formulas")
 	check(stats.has("버프 드롭  1.0%") and stats.has("특수 효과  없음") and stats[-1] == "없음","base ship has the base buff drop chance and nothing running")
@@ -89,35 +90,33 @@ func verify() -> void:
 	var odds := Info.odds_lines(s,catalog.rarities)
 	var total := 0.0
 	for i in 7: total += float(odds[3+i].get_slice("  ",1).trim_suffix("%"))
-	check(odds.size() == 14 and odds[10] == "" and odds[11].begins_with("속성별 확률") and odds[3].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
+	check(odds.size() == 13 and odds[10] == "" and odds[11].begins_with("속성별 확률") and odds[3].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
 
 	# --- Pause panel on the run screen, driven by real keys.
 	var run := new_run(); await process_frame
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause" and run.overlay.visible and run.panel.tab == Info.PAUSE,"ESC opens the pause panel")
-	check(run.panel.tab_buttons.size() == 10 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has ten tabs, a give-up button and focus on continue")
+	check(run.panel.tab_buttons.size() == 7 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has seven tabs, a give-up button and focus on continue")
 	var kinds: Array = []
-	for i in 8:
+	for i in 6:
 		press(KEY_RIGHT); kinds.append(run.modal_kind)
-	check(kinds == ["panel","card_catalog","card_catalog","codex","panel","panel","panel","probability"] and run.panel.tab == Info.ODDS,"RIGHT walks through every tab")
+	check(kinds == ["panel","card_catalog","card_catalog","codex","panel","probability"] and run.panel.tab == Info.ODDS,"RIGHT walks through every tab")
 	check(run.modal_column.get_child_count() == 4 and run.modal_column.get_node_or_null("PanelScroll") != null,"each tab replaces the previous content")
-	press(KEY_RIGHT)
-	check(run.panel.tab == Info.PERKS,"one more RIGHT reaches the 특전 tab")
 	press(KEY_RIGHT)
 	check(run.panel.tab == Info.PAUSE and run.modal_kind == "pause","RIGHT wraps to the first tab")
 	press(KEY_LEFT)
-	check(run.panel.tab == Info.PERKS,"LEFT wraps to the last tab")
+	check(run.panel.tab == Info.ODDS,"LEFT wraps to the last tab")
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
-	run.panel.tab_buttons[Info.BADGES].pressed.emit()
-	check(run.panel.tab == Info.BADGES and all_text(run.modal_column).contains("현재 출격에서 달성한 배지 0 / 5") and run.panel.give_up_button == null,"clicking a tab shows it")
+	run.panel.tab_buttons[Info.BUFFS].pressed.emit()
+	check(run.panel.tab == Info.BUFFS and all_text(run.modal_column).contains("강화 사격") and run.panel.give_up_button == null,"clicking a tab shows it")
 	check(run.state.paused and run.state.elapsed == 0.0,"the run stays paused while browsing")
 	press(KEY_ESCAPE)
 	check(not run.state.paused and run.modal_kind == "" and not run.overlay.visible,"ESC closes the panel from any tab")
 	press(KEY_P)
 	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("3장 중 각 등급의 평균 비율"),"P opens the odds tab")
 	press(KEY_H)
-	check(run.modal_kind == "codex" and run.modal_column.get_node("MeteorCodexScroll").get_child(0).text.count("???") == catalog.meteors.size(),"H switches to the meteor codex")
+	check(run.modal_kind == "codex" and run.panel.book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 2,"H switches to the meteor codex (the two removed meteors are not listed)")
 	press(KEY_ENTER)
 	check(not run.state.paused and run.modal_kind == "","ENTER on the focused continue button closes the panel")
 
@@ -245,8 +244,8 @@ func verify() -> void:
 	check(menu.open_button.has_focus() and all_text(menu).contains("도감  /  H · ESC") and all_text(menu).contains("랭킹  /  R"),"menu offers play, ranking and codex")
 	press(KEY_H)
 	check(menu.codex != null and menu.panel.tab == Info.METEORS and not menu.panel.in_run and menu.panel.give_up_button == null,"H opens the codex on the menu")
-	var listing: Label = menu.codex_column.get_node("MeteorCodexScroll").get_child(0)
-	check(listing.text.contains("연쇄 돌진  HP") and listing.text.count("???") == catalog.meteors.size()-1,"the menu codex shows the stored discoveries")
+	var menu_book: Control = menu.panel.book
+	check(menu_book.entries.any(func(e: Dictionary) -> bool: return e.name == "연쇄 돌진") and menu_book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 3,"the menu codex shows the stored discoveries")
 	check(all_text(menu.codex_column).contains("닫기 / ESC") and not all_text(menu.codex_column).contains("출격 포기"),"no give-up on the menu")
 	press(KEY_R); press(KEY_Q)
 	check(menu.ranking == null and menu.codex != null,"ranking and give-up keys are ignored under the codex")

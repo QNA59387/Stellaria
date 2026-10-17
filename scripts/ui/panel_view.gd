@@ -8,15 +8,18 @@ const Info = preload("res://scripts/ui/info_panel.gd")
 const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
 const Heading = preload("res://scripts/ui/panel_heading.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const Book = preload("res://scripts/ui/codex_book.gd")
+const OddsBar = preload("res://scripts/ui/odds_bar.gd")
+const Rich = preload("res://scripts/ui/rich.gd")
+const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
-const SCROLL_NAMES := {Info.METEORS: "MeteorCodexScroll", Info.OWNED: "CardCatalogScroll", Info.CARDS: "CardCatalogScroll"}
-const SCROLL_SIZE := Vector2(840, 340)
+const SCROLL_NAMES := {Info.METEORS: "MeteorCodexScroll", Info.OWNED: "CardCatalogScroll", Info.CARDS: "CardCatalogScroll", Info.BUFFS: "BuffCodexScroll"}
+const SCROLL_SIZE := Vector2(840, 400)
 const ACCENT := Color(0.28, 0.85, 1.0)
 const TEXT := Color(0.86, 0.92, 0.98)
 const MUTED := Color(0.55, 0.65, 0.76)
-const RARITY := [Color(0.62, 0.66, 0.72), Color(0.4, 0.88, 0.5), Color(0.36, 0.64, 1.0), Color(0.72, 0.5, 1.0), Color(1.0, 0.78, 0.3), Color(1.0, 0.4, 0.45), Color(0.6, 1.0, 0.95)]
 
 signal tab_selected(tab: int)
 signal resume_requested
@@ -30,6 +33,7 @@ var tab := Info.PAUSE
 var tab_buttons: Array[Button] = []
 var close_button: Button
 var give_up_button: Button
+var book: Control
 
 func setup(run_state: RefCounted, source_catalog: Dictionary, found: Dictionary, from_run: bool) -> void:
 	state = run_state
@@ -61,6 +65,7 @@ func fill(column: VBoxContainer, index: int) -> void:
 	tab = clampi(index, 0, Info.TABS.size() - 1)
 	tab_buttons.clear()
 	give_up_button = null
+	book = null
 	set_backdrop(column, true)
 	var heading := Heading.new()
 	heading.text = Info.title(tab, in_run)
@@ -84,30 +89,25 @@ func fill(column: VBoxContainer, index: int) -> void:
 		tab_buttons.append(button)
 	if tab == Info.PAUSE:
 		column.add_child(_pause_summary())
+	elif tab in [Info.METEORS, Info.OWNED, Info.CARDS, Info.BUFFS]:
+		book = Book.new()
+		book.setup(self, tab, String(SCROLL_NAMES[tab]))
+		column.add_child(book)
 	else:
 		var scroll := ScrollContainer.new()
-		scroll.name = String(SCROLL_NAMES.get(tab, "PanelScroll"))
+		scroll.name = "PanelScroll"
 		scroll.custom_minimum_size = SCROLL_SIZE
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.09, 0.82), Color(ACCENT, 0.4), 1, 6, 10))
 		_style_scrollbar(scroll)
 		column.add_child(scroll)
-		var lines := Info.tab_lines(tab, state, catalog, discovered)
-		if tab == Info.METEORS:
-			var listing := _text("\n".join(lines), false)
-			listing.add_theme_constant_override("line_spacing", 5)
-			listing.add_theme_stylebox_override("normal", _bar(Color(0, 0, 0, 0), Color(ACCENT, 0.5), 14, 0))
-			scroll.add_child(listing)
-		else:
-			# One entry per line so that long descriptions wrap inside the list and rows can carry their own look.
-			var entries := VBoxContainer.new()
-			entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			entries.add_theme_constant_override("separation", 4)
-			scroll.add_child(entries)
-			if tab in [Info.OWNED, Info.CARDS]:
-				for line: String in lines: entries.add_child(_card_row(line))
-			else:
-				_rows(entries, lines)
+		# One entry per line so that long text wraps inside the list and rows can carry their own look.
+		var entries := VBoxContainer.new()
+		entries.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entries.add_theme_constant_override("separation", 4)
+		scroll.add_child(entries)
+		if tab == Info.ODDS: _odds(entries)
+		else: _rows(entries, Info.tab_lines(tab, state, catalog, discovered))
 	var actions := HBoxContainer.new()
 	actions.name = "PanelActions"
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -220,7 +220,7 @@ func _rows(parent: Control, lines: Array[String]) -> void:
 			stripe = not stripe
 			continue
 		var label := _text(line, true)
-		var heading := first and tab != Info.STATS or line.begins_with("—") or (line.begins_with("Lv.") and tab == Info.PERKS)
+		var heading := first and tab != Info.STATS or line.begins_with("—")
 		first = false
 		if heading:
 			label.add_theme_color_override("font_color", ACCENT.lightened(0.3))
@@ -251,18 +251,62 @@ func _stat_row(line: String, stripe: bool) -> Control:
 	inner.add_child(value)
 	return row
 
-## A card entry "[레어] 이름  [n/cap]  설명": a bar and the name in the colour of the rarity, dimmed while none is owned.
-func _card_row(line: String) -> Label:
-	var label := _text(line, true)
-	var colour := MUTED
-	var close := line.find("]")
-	if line.begins_with("[") and close > 0 and catalog.has("rarities"):
-		var tier: int = (catalog.rarities as Array).find(line.substr(1, close - 1))
-		if tier >= 0: colour = RARITY[mini(tier, RARITY.size() - 1)]
-	var dim := line.contains("  [0/")
-	label.add_theme_color_override("font_color", TEXT.darkened(0.35) if dim else TEXT)
-	label.add_theme_stylebox_override("normal", _bar(Color(0.04, 0.08, 0.13, 0.6), colour.darkened(0.4) if dim else colour, 14, 6))
-	return label
+## The odds tab: the share of every rarity (left) and of every attribute (right) as a coloured bar with its percentage.
+func _odds(parent: Control) -> void:
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 22)
+	sides.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(sides)
+	var left := VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 6)
+	sides.add_child(left)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 6)
+	sides.add_child(right)
+	var head := Rich.label("카드 등급  ·  Lv.%d  ·  행운 ×%.2f" % [state.level, state.luck_multiplier()], 19)
+	head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+	left.add_child(head)
+	left.add_child(Rich.label("3장 중 각 등급의 평균 비율입니다. 신성은 Lv.8부터 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
+	var probabilities: Array[float] = state.tier_probabilities()
+	var top := 0.0
+	for share in probabilities: top = maxf(top, share)
+	for i in probabilities.size():
+		_odds_row(left, String(catalog.rarities[i]), Book.RARITY[mini(i, Book.RARITY.size() - 1)], probabilities[i] * 100.0, probabilities[i] / maxf(0.0001, top), false)
+	var title := Rich.label("속성  ·  현재 선택 *%s*" % state.attribute, 19)
+	title.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
+	right.add_child(title)
+	right.add_child(Rich.label("E 키로 바꿀 수 있고, 고른 속성이 가장 자주 나옵니다.", 15))
+	var odds: Dictionary = state.attribute_odds()
+	var best := 0.0
+	for group: String in state.CardLines.GROUPS: best = maxf(best, float(odds[group]))
+	for group: String in state.CardLines.GROUPS:
+		var colour: Color = AttrIcons.colour_of(group) if AttrIcons.has_icon(group) else Color(0.7, 0.76, 0.86)
+		_odds_row(right, group, colour, float(odds[group]), float(odds[group]) / maxf(0.0001, best), group == state.attribute)
+
+func _odds_row(parent: Control, caption: String, colour: Color, percent: float, share: float, chosen: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	var name_label := _text(caption + (" ◀" if chosen else ""), false)
+	name_label.size_flags_horizontal = Control.SIZE_FILL
+	name_label.custom_minimum_size = Vector2(74, 0)
+	name_label.add_theme_font_override("font", Fonts.ui_bold())
+	name_label.add_theme_color_override("font_color", colour.lightened(0.35))
+	row.add_child(name_label)
+	var bar := OddsBar.new()
+	bar.share = share
+	bar.colour = colour
+	row.add_child(bar)
+	var number := _text("%.2f%%" % percent, false)
+	number.size_flags_horizontal = Control.SIZE_FILL
+	number.custom_minimum_size = Vector2(84, 0)
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	number.add_theme_font_override("font", FONT_NUM)
+	number.add_theme_font_size_override("font_size", 17)
+	number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	row.add_child(number)
 
 func _text(value: String, wrapped: bool) -> Label:
 	var label := Label.new()

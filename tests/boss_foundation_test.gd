@@ -158,7 +158,7 @@ func verify() -> void:
 	defeat(run.state,e); run._update_hud()
 	check(not run.boss_health.visible and run.boss_label.text.contains("최종 보스까지"),"HUD switches to final countdown on defeat")
 	run.state.discovered[13] = true; run._show_codex()
-	check(run.modal_column.get_node_or_null("MeteorCodexScroll") != null,"expanded meteor codex is scrollable")
+	check(run.modal_column.find_child("MeteorCodexScroll",true,false) != null,"expanded meteor codex is scrollable")
 	run.queue_free(); await process_frame
 	print("BOSS_FOUNDATION checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

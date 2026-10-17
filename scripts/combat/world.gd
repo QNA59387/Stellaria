@@ -61,6 +61,8 @@ var rock_mesh := MeteorShapes.empty_mesh()
 var backdrop_layer: CanvasLayer
 ## Comparison switch for the debug scene: false shows the plain meteor design.
 var star_light := true
+## The codex shows a single meteor in a small viewport with this world: no names, no screen-wide tints.
+var preview := false
 # Recent hits: the flash itself and, per meteor id, the time its rim stays brighter.
 var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
@@ -772,7 +774,7 @@ func _draw() -> void:
 	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
-	_draw_boss_special()
+	if not preview: _draw_boss_special()
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
 		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
@@ -946,7 +948,7 @@ func _draw() -> void:
 				glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1, 1, 1, 0.35 * flash_part)])
 			if targeted: _draw_target_outline(enemy, polys)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
-		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false): _draw_name(enemy, kind)
+		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not preview: _draw_name(enemy, kind)
 		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
 			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
 			var boss_dash := (kind == 13 and int(enemy.boss_pattern)%3 == 1) or (kind == 14 and int(enemy.boss_pattern)%5 == 2)
@@ -1184,8 +1186,9 @@ func _draw() -> void:
 	for i in drones:
 		var at := Effects.drone_position(state,i,drones)
 		draw_colored_polygon(PackedVector2Array([at+Vector2(0,-8),at+Vector2(6,6),at+Vector2(-6,6)]),Color("94d0e8"))
-	_draw_ultimate_fx()
-	_draw_boss_menace()
+	if not preview:
+		_draw_ultimate_fx()
+		_draw_boss_menace()
 	if state.parry_time > 0.0:
 		var spread: float = 1.0 - state.parry_time / 0.35
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, true)

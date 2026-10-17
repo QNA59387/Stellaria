@@ -1,0 +1,77 @@
+extends SubViewportContainer
+## The picture of a meteor in the codex (user request 2026-10-18): the game's own world drawing, bound to a state that holds this one meteor,
+## in a small framed viewport. The meteor turns slowly; shooters follow a point circling it. Nothing in it can hurt or be hit.
+
+## Loaded when first needed: the world script names the App autoload, which a script that is compiled before the autoloads exist cannot resolve.
+const WORLD_PATH := "res://scripts/combat/world.gd"
+const State = preload("res://scripts/core/run_state.gd")
+const Special = preload("res://scripts/combat/special_enemies.gd")
+const VIEW := Vector2(210, 210)
+## Radius on screen that a meteor body is fitted to, and the range the zoom may take.
+const FIT := 62.0
+
+var state: RefCounted
+var world: Node2D
+var stage: Node2D
+var enemy: Dictionary = {}
+var viewport := SubViewport.new()
+var kind := -1
+var _clock := 0.0
+
+func _init() -> void:
+	name = "MeteorPreview"
+	stretch = true
+	custom_minimum_size = VIEW
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewport.transparent_bg = false
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport)
+	var back := ColorRect.new()
+	back.color = Color(0.02, 0.03, 0.09)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewport.add_child(back)
+
+func show_kind(kind_id: int, catalog: Dictionary) -> void:
+	kind = kind_id
+	if stage != null:
+		stage.queue_free()
+		stage = null
+		world = null
+	state = State.new()
+	state.setup(catalog)
+	state.spawning = false
+	state.target_id = -1
+	var meteor: Dictionary = state.meteors[kind]
+	enemy = state.spawn_enemy(Vector2.ZERO, kind)
+	enemy.pos = Vector2.ZERO
+	enemy.velocity = Vector2.ZERO
+	enemy.radius = float(meteor.radius)
+	enemy.hp = enemy.max_hp
+	enemy.rotation = 0.0
+	state.player = Vector2(0, 200)
+	world = load(WORLD_PATH).new()
+	world.preview = true
+	world.bind(state)
+	if world.backdrop_layer != null: world.backdrop_layer.visible = false
+	# The world resets its own position every frame (screen shake), so the placing and the zoom are done by a node above it.
+	var fit := clampf(FIT / (float(enemy.radius) * 1.18), 0.5, 3.0)
+	stage = Node2D.new()
+	stage.scale = Vector2(fit, fit)
+	stage.position = VIEW * 0.5
+	stage.add_child(world)
+	viewport.add_child(stage)
+
+func _process(dt: float) -> void:
+	if world == null or enemy.is_empty(): return
+	_clock += dt
+	state.elapsed += dt
+	enemy.age = float(enemy.age) + dt
+	enemy.rotation = float(enemy.rotation) + dt * 0.35
+	enemy.pos = Vector2.ZERO
+	enemy.velocity = Vector2.ZERO
+	# Shooters, lenses and the like look at a point that goes slowly round the meteor.
+	state.player = Vector2.from_angle(_clock * 0.5) * 220.0
+	if kind == 17:
+		# The prism's angle is 42 a + 2.5 a^2 degrees of its age; hand it the age that turns it at 20 degrees a second.
+		var degrees := _clock * 20.0
+		enemy.prism_age = (-42.0 + sqrt(42.0 * 42.0 + 10.0 * degrees)) / 5.0

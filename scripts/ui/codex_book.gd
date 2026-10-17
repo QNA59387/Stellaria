@@ -1,0 +1,359 @@
+extends HBoxContainer
+## The list-and-page layout of the codex tabs (user request 2026-10-18): names only on the left, the page of the chosen entry on the right.
+##   meteors  the name ("???" until the meteor is killed once); the page has a slowly turning picture, the real numbers and the skills
+##   cards    a bar in the rarity colour and the name; the page has the rarity, the attribute, the stages and the effect
+##   buffs    the name in the buff's colour; the page has the orb, the effect and how it drops
+## Selecting follows the mouse and the keyboard focus, so UP / DOWN walk through the list.
+
+const Info = preload("res://scripts/ui/info_panel.gd")
+const Rich = preload("res://scripts/ui/rich.gd")
+const CodexData = preload("res://scripts/ui/codex_data.gd")
+const MeteorPreview = preload("res://scripts/ui/meteor_preview.gd")
+const BuffPreview = preload("res://scripts/ui/buff_preview.gd")
+const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
+const Icons = preload("res://scripts/ui/icons.gd")
+const Effects = preload("res://scripts/combat/card_effects.gd")
+const FONT_TITLE := preload("res://assets/fonts/VITRO-Core.otf")
+const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
+const ACCENT := Color(0.28, 0.85, 1.0)
+const MUTED := Color(0.55, 0.65, 0.76)
+const RARITY := [Color(0.62, 0.66, 0.72), Color(0.4, 0.88, 0.5), Color(0.36, 0.64, 1.0), Color(0.72, 0.5, 1.0), Color(1.0, 0.78, 0.3), Color(1.0, 0.4, 0.45), Color(0.6, 1.0, 0.95), Color(1.0, 0.3, 0.62)]
+const LIST_WIDTH := 290.0
+const BODY_HEIGHT := 400.0
+
+var view: RefCounted
+var tab := Info.METEORS
+var entries: Array[Dictionary] = []
+var buttons: Array[Button] = []
+var selected := 0
+var list_scroll: ScrollContainer
+var page: PanelContainer
+var page_scroll: ScrollContainer
+var page_box: VBoxContainer
+var preview: Control
+
+func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
+	view = panel_view
+	tab = tab_index
+	name = "CodexBook"
+	custom_minimum_size = Vector2(0, BODY_HEIGHT)
+	add_theme_constant_override("separation", 14)
+	_collect()
+	list_scroll = ScrollContainer.new()
+	list_scroll.name = list_name
+	list_scroll.custom_minimum_size = Vector2(LIST_WIDTH, BODY_HEIGHT)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	list_scroll.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.09, 0.82), Color(ACCENT, 0.4), 1, 6, 6))
+	_style_scrollbar(list_scroll)
+	add_child(list_scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 4)
+	list_scroll.add_child(list)
+	for i in entries.size():
+		var button := _entry_button(i)
+		list.add_child(button)
+		buttons.append(button)
+	page = PanelContainer.new()
+	page.name = "CodexPage"
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_stylebox_override("panel", _box(Color(0.03, 0.06, 0.11, 0.9), Color(ACCENT, 0.4), 1, 6, 14))
+	add_child(page)
+	page_scroll = ScrollContainer.new()
+	page_scroll.name = "CodexPageScroll"
+	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_style_scrollbar(page_scroll)
+	page.add_child(page_scroll)
+	page_box = VBoxContainer.new()
+	page_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_box.add_theme_constant_override("separation", 12)
+	page_scroll.add_child(page_box)
+	select(0)
+
+# --- What the list holds.
+func _collect() -> void:
+	var s: RefCounted = view.state
+	match tab:
+		Info.METEORS:
+			var meteors: Array = view.catalog.meteors
+			for id in CodexData.order(meteors):
+				var meteor: Dictionary = meteors[id]
+				var known: bool = view.discovered.has(id)
+				entries.append({"name": String(meteor.name) if known else "???", "colour": CodexData.colour_of(meteor) if known else Color(0.5, 0.56, 0.66), "id": id, "known": known, "tier": -1})
+		Info.OWNED, Info.CARDS:
+			for card: Dictionary in Info.sorted_cards(s):
+				var count := int(s.owned.get(card.id, 0))
+				if tab == Info.OWNED and count == 0: continue
+				var tier := int(card.tier)
+				entries.append({"name": String(card.name), "colour": RARITY[mini(tier, RARITY.size() - 1)], "card": card, "count": count, "tier": tier, "dim": count == 0})
+		Info.BUFFS:
+			for kind: String in Effects.BUFF_NAMES:
+				entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
+
+func _entry_button(i: int) -> Button:
+	var entry: Dictionary = entries[i]
+	var colour: Color = entry.colour
+	var tier: int = entry.tier
+	var dim: bool = bool(entry.get("dim", false)) or (tab == Info.METEORS and not bool(entry.known))
+	var button := Button.new()
+	button.toggle_mode = true
+	button.text = String(entry.name)
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.clip_text = true
+	button.custom_minimum_size = Vector2(0, 38)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", 18)
+	var text_colour := colour.lightened(0.45) if tier >= 1 or tab != Info.CARDS else Color(0.86, 0.92, 0.98)
+	if dim: text_colour = text_colour.darkened(0.45)
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(key, text_colour if key == "font_color" else text_colour.lightened(0.35))
+	var bar := colour.darkened(0.5) if dim else colour
+	# A common card is just a bar; every rarity above it adds a wider bar, a glow and its name on the right.
+	var thick := 4 + maxi(0, tier)
+	button.add_theme_stylebox_override("normal", _row(Color(0.04, 0.08, 0.13, 0.7), bar, thick))
+	button.add_theme_stylebox_override("hover", _row(Color(0.07, 0.14, 0.22, 0.95), bar.lightened(0.2), thick))
+	var chosen := _row(Color(colour, 0.2), bar.lightened(0.3), thick + 2)
+	if tier >= 2:
+		chosen.shadow_color = Color(colour, 0.4)
+		chosen.shadow_size = 6
+	button.add_theme_stylebox_override("pressed", chosen)
+	button.add_theme_stylebox_override("hover_pressed", chosen)
+	button.add_theme_stylebox_override("focus", chosen)
+	if tab == Info.CARDS or tab == Info.OWNED:
+		var side := Label.new()
+		side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		side.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		side.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		side.offset_right = -10
+		side.add_theme_font_size_override("font_size", 13)
+		var count := int(entry.count)
+		var rarity: String = String(view.catalog.rarities[tier]) if tier >= 1 else ""
+		side.text = ("%s  ×%d" % [rarity, count]).strip_edges() if count > 0 else rarity
+		side.add_theme_color_override("font_color", colour.lightened(0.2) if not dim else colour.darkened(0.3))
+		button.add_child(side)
+		button.add_theme_constant_override("h_separation", 0)
+	button.pressed.connect(select.bind(i))
+	button.focus_entered.connect(select.bind(i))
+	return button
+
+func select(index: int) -> void:
+	if entries.is_empty():
+		_empty_page()
+		return
+	selected = clampi(index, 0, entries.size() - 1)
+	for k in buttons.size(): buttons[k].set_pressed_no_signal(k == selected)
+	for child: Node in page_box.get_children():
+		page_box.remove_child(child)
+		child.queue_free()
+	preview = null
+	page_scroll.scroll_vertical = 0
+	var entry: Dictionary = entries[selected]
+	match tab:
+		Info.METEORS: _meteor_page(entry)
+		Info.BUFFS: _buff_page(entry)
+		_: _card_page(entry)
+
+func _empty_page() -> void:
+	var note := Label.new()
+	note.text = "아직 획득한 카드가 없습니다."
+	note.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	note.add_theme_font_size_override("font_size", 20)
+	note.add_theme_color_override("font_color", MUTED)
+	page_box.add_child(note)
+
+## The text of the page as plain words (for tests and for reading it aloud).
+func page_text() -> String:
+	var parts: Array[String] = []
+	_collect_text(page_box, parts)
+	return "\n".join(parts).replace(char(0x2060), "")
+
+## Selects the meteor with this id (no effect on the other tabs).
+func select_id(id: int) -> void:
+	for i in entries.size():
+		if int(entries[i].get("id", -1)) == id:
+			select(i)
+			return
+
+func _collect_text(node: Node, parts: Array[String]) -> void:
+	if node is RichTextLabel: parts.append((node as RichTextLabel).get_parsed_text())
+	elif node is Label: parts.append((node as Label).text)
+	for child: Node in node.get_children(): _collect_text(child, parts)
+
+# --- The pages.
+func _title(text: String, colour: Color, size: int = 32) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_override("font", FONT_TITLE)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", colour.lightened(0.3))
+	label.add_theme_color_override("font_outline_color", Color(colour.darkened(0.6), 0.9))
+	label.add_theme_constant_override("outline_size", 6)
+	return label
+
+func _stat_row(grid: GridContainer, caption: String, value: String, colour: Color = Color(1.0, 0.9, 0.55)) -> void:
+	var name_label := Label.new()
+	name_label.text = caption
+	name_label.add_theme_font_size_override("font_size", 16)
+	name_label.add_theme_color_override("font_color", MUTED)
+	grid.add_child(name_label)
+	var number := Label.new()
+	number.text = value
+	number.add_theme_font_override("font", FONT_NUM)
+	number.add_theme_font_size_override("font_size", 18)
+	number.add_theme_color_override("font_color", colour)
+	grid.add_child(number)
+
+func _rule(colour: Color) -> Control:
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 2)
+	rule.color = Color(colour, 0.5)
+	return rule
+
+func _meteor_page(entry: Dictionary) -> void:
+	var colour: Color = entry.colour
+	if not bool(entry.known):
+		page_box.add_child(_title("???", colour, 40))
+		page_box.add_child(Rich.label("아직 만나지 못한 운석입니다.\n직접 처치하면 기록이 열립니다.", 20))
+		return
+	var kind: int = entry.id
+	var meteor: Dictionary = view.catalog.meteors[kind]
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	page_box.add_child(top)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", _box(Color(0.02, 0.03, 0.09), Color(colour, 0.7), 2, 6, 2))
+	top.add_child(frame)
+	var picture := MeteorPreview.new()
+	frame.add_child(picture)
+	picture.show_kind(kind, view.catalog)
+	preview = picture
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 8)
+	top.add_child(side)
+	side.add_child(_title(String(meteor.name), colour, 30))
+	side.add_child(_rule(colour))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 6)
+	side.add_child(grid)
+	_stat_row(grid, "체력", CodexData.format_number(CodexData.health_of(meteor)), Color(1.0, 0.55, 0.55))
+	_stat_row(grid, "속도", CodexData.format_number(CodexData.speed_of(meteor)), Color(0.5, 0.95, 1.0))
+	_stat_row(grid, "접촉 피해", CodexData.format_number(CodexData.contact_of(kind)), Color(1.0, 0.7, 0.4))
+	_stat_row(grid, "점수", CodexData.format_number(float(meteor.score)), Color(0.6, 1.0, 0.7))
+	page_box.add_child(_rule(colour))
+	page_box.add_child(Rich.label(CodexData.text_of(kind), 19))
+
+func _buff_page(entry: Dictionary) -> void:
+	var colour: Color = entry.colour
+	var kind: String = entry.kind
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 16)
+	page_box.add_child(top)
+	var frame := PanelContainer.new()
+	frame.add_theme_stylebox_override("panel", _box(Color(0.02, 0.03, 0.09), Color(colour, 0.7), 2, 6, 2))
+	top.add_child(frame)
+	var orb := BuffPreview.new()
+	orb.kind = kind
+	frame.add_child(orb)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", 10)
+	top.add_child(side)
+	side.add_child(_title(String(entry.name), colour, 34))
+	side.add_child(_rule(colour))
+	side.add_child(Rich.label(String(Info.BUFF_DETAILS[kind]), 21))
+	page_box.add_child(_rule(colour))
+	page_box.add_child(Rich.label("운석을 처치하면 기본 *1%* 확률로 떨어지고, 카드로 확률이 늘어납니다. 떨어진 구슬 위에 마우스를 올리면 효과를 볼 수 있습니다.", 17))
+
+func _card_page(entry: Dictionary) -> void:
+	var card: Dictionary = entry.card
+	var colour: Color = entry.colour
+	var tier: int = entry.tier
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation", 8)
+	page_box.add_child(tags)
+	tags.add_child(_chip(String(view.catalog.rarities[tier]), colour))
+	var group: String = view.state.CardLines.group_of(card)
+	if AttrIcons.has_icon(group): tags.add_child(_chip(group, AttrIcons.colour_of(group)))
+	page_box.add_child(_title(String(card.name), colour, 34))
+	page_box.add_child(_rule(colour))
+	var cap := int(card.cap)
+	var count := int(entry.count)
+	var stages := HBoxContainer.new()
+	stages.add_theme_constant_override("separation", 5)
+	page_box.add_child(stages)
+	var caption := Label.new()
+	caption.text = "보유"
+	caption.add_theme_font_size_override("font_size", 16)
+	caption.add_theme_color_override("font_color", MUTED)
+	stages.add_child(caption)
+	for k in cap:
+		var pip := ColorRect.new()
+		pip.custom_minimum_size = Vector2(26, 10)
+		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pip.color = colour if k < count else Color(colour, 0.18)
+		stages.add_child(pip)
+	var number := Label.new()
+	number.text = "%d / %d" % [count, cap]
+	number.add_theme_font_override("font", FONT_NUM)
+	number.add_theme_font_size_override("font_size", 16)
+	number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	stages.add_child(number)
+	page_box.add_child(Rich.label(String(card.description), 24))
+	if card.has("requires"):
+		var before := ""
+		for other: Dictionary in view.state.pool:
+			if other.id == card.requires: before = String(other.name)
+		if before != "": page_box.add_child(Rich.label("먼저 *%s*을(를) 얻어야 나옵니다." % before, 17))
+
+func _chip(text: String, colour: Color) -> Label:
+	var chip := Label.new()
+	chip.text = text
+	chip.add_theme_font_size_override("font_size", 15)
+	chip.add_theme_color_override("font_color", colour.lightened(0.5))
+	var style := _box(Color(colour, 0.2), Color(colour, 0.85), 1, 4, 6)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	chip.add_theme_stylebox_override("normal", style)
+	return chip
+
+# --- Looks.
+static func _box(fill: Color, border: Color, border_width: int, radius: int, margin: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(radius)
+	style.set_content_margin_all(margin)
+	return style
+
+## A list row: a coloured bar on the left edge, square on that side.
+static func _row(fill: Color, bar: Color, thickness: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = bar
+	style.border_width_left = thickness
+	style.corner_radius_top_right = 4
+	style.corner_radius_bottom_right = 4
+	style.content_margin_left = 10 + thickness
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
+
+static func _style_scrollbar(scroll: ScrollContainer) -> void:
+	var bar := scroll.get_v_scroll_bar()
+	bar.custom_minimum_size = Vector2(10, 0)
+	bar.add_theme_stylebox_override("scroll", _box(Color(0.02, 0.05, 0.09, 0.9), Color(0, 0, 0, 0), 0, 5, 0))
+	var grab := _box(Color(ACCENT, 0.55), Color(0, 0, 0, 0), 0, 5, 0)
+	var grab_lit := _box(Color(ACCENT, 0.85), Color(0, 0, 0, 0), 0, 5, 0)
+	bar.add_theme_stylebox_override("grabber", grab)
+	bar.add_theme_stylebox_override("grabber_highlight", grab_lit)
+	bar.add_theme_stylebox_override("grabber_pressed", grab_lit)

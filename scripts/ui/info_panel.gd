@@ -6,18 +6,15 @@ const Badges = preload("res://scripts/meta/badges.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
-# Source panels.py TABS without "설정" (sliders, P6-08) and "섹터 정보" (not ported yet).
-const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "콤보", "배지 도감", "뽑기 확률", "특전"]
+# The ESC panel's tabs (user request 2026-10-18: the combo, badge and perk tabs are gone; the line builders of those pages below stay for the tests).
+const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "뽑기 확률"]
 const PAUSE := 0
 const STATS := 1
 const OWNED := 2
 const CARDS := 3
 const METEORS := 4
 const BUFFS := 5
-const COMBO := 6
-const BADGES := 7
-const ODDS := 8
-const PERKS := 9
+const ODDS := 6
 const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {
@@ -90,7 +87,7 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 	else: lines.append_array(running)
 	return lines
 
-static func _sorted_cards(s: RefCounted) -> Array:
+static func sorted_cards(s: RefCounted) -> Array:
 	var cards: Array = s.pool.duplicate()
 	cards.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a.tier) != int(b.tier): return int(a.tier) < int(b.tier)
@@ -101,7 +98,7 @@ static func _sorted_cards(s: RefCounted) -> Array:
 ## Source tabs 2 and 3: owned cards, or the whole catalogue with the owned count.
 static func card_lines(s: RefCounted, rarities: Array, owned_only: bool) -> Array[String]:
 	var lines: Array[String] = []
-	for card: Dictionary in _sorted_cards(s):
+	for card: Dictionary in sorted_cards(s):
 		var count := int(s.owned.get(card.id, 0))
 		if owned_only and count == 0: continue
 		lines.append("[%s] %s  [%d/%d]  %s" % [rarities[int(card.tier)], card.name, count, int(card.cap), card.description])
@@ -166,7 +163,6 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 	var parts: Array[String] = []
 	for group: String in s.CardLines.GROUPS: parts.append("%s %.0f%%" % [group, float(odds[group])])
 	lines.append("    " + "   ".join(parts))
-	lines.append("    화염·빙결·전기·소환·흡수는 소스 카드를 얻어야 그 속성의 강화가 나옵니다.")
 	return lines
 
 ## The 특전 (perk) tab: every perk pair from the start, so the choice at levels 10 / 20 / 30 can be planned (user request 2026-10-16).
@@ -193,8 +189,5 @@ static func tab_lines(tab: int, s: RefCounted, catalog: Dictionary, discovered: 
 		CARDS: return card_lines(s, catalog.rarities, false)
 		METEORS: return meteor_lines(catalog.meteors, discovered)
 		BUFFS: return buff_lines()
-		COMBO: return combo_lines(s)
-		BADGES: return badge_lines(s)
 		ODDS: return odds_lines(s, catalog.rarities)
-		PERKS: return perk_lines(s)
 	return []

@@ -939,7 +939,6 @@ func _show_cards() -> void:
 		modal_column.add_child(chest_reveal_label)
 		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
 		chest_confirm_button.disabled = true
-	_label("카드 수치·중첩 제한은 원본 카탈로그 기준", 17)
 
 ## The level 10/20/30 perk choice: two fixed options, side by side, shown face up.
 func _show_perks() -> void:

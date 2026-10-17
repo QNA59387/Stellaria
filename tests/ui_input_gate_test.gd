@@ -61,6 +61,8 @@ func find_button(node: Node, prefix: String) -> Button:
 func buttons_of(node: Node) -> Array[Button]:
 	var found: Array[Button] = []
 	if node is Button: found.append(node)
+	# What a scroll list holds is clipped to it, not meant to be inside the screen all at once.
+	if node is ScrollContainer: return found
 	for child: Node in node.get_children(): found.append_array(buttons_of(child))
 	return found
 
@@ -159,8 +161,8 @@ func verify() -> void:
 	check(menu.codex != null and started_scene() == "","ENTER on the codex entry opens it and the same press does not close it")
 	drop_scene()
 	# Mouse on the menu and its sub-screens.
-	click(menu.panel.tab_buttons[Info.BADGES]); await frames()
-	check(menu.panel.tab == Info.BADGES,"a codex tab answers a mouse click")
+	click(menu.panel.tab_buttons[Info.BUFFS]); await frames()
+	check(menu.panel.tab == Info.BUFFS,"a codex tab answers a mouse click")
 	click(menu.panel.close_button); await frames()
 	check(menu.codex == null and menu.entries.visible,"the codex close button answers a mouse click")
 	click(find_button(menu,"도감")); await frames()
@@ -256,7 +258,7 @@ func verify() -> void:
 	for tab in Info.TABS.size():
 		click(run.panel.tab_buttons[(tab + 1) % Info.TABS.size()]); await frames()
 		clicked.append(run.panel.tab)
-	check(clicked == [1,2,3,4,5,6,7,8,9,0] and run.state.paused,"every tab answers a mouse click")
+	check(clicked == [1,2,3,4,5,6,0] and run.state.paused,"every tab answers a mouse click")
 	press(KEY_1); press(KEY_R)
 	press(KEY_ESCAPE); press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause","two ESC presses are two actions (close, open)")
@@ -437,8 +439,13 @@ func verify() -> void:
 		all_fit = all_fit and fits(run.modal_column)
 	check(all_fit,"every tab fits with every meteor discovered and every card owned")
 	run._show_panel(Info.METEORS); await frames()
-	var codex_text: Label = run.modal_column.get_node("MeteorCodexScroll").get_child(0)
-	check(not codex_text.text.contains("???") and codex_text.size.x <= run.modal_column.get_node("MeteorCodexScroll").size.x,"the full meteor codex is not cut off at the side")
+	var codex_book: Control = run.panel.book
+	check(codex_book.entries.all(func(e: Dictionary) -> bool: return e.name != "???") and fits(codex_book) and codex_book.page.size.x > 300.0,"the full meteor codex shows every name and fits")
+	var boss_fits := true
+	for id in [13, 14, 26, 23]:
+		codex_book.select_id(id); await frames()
+		boss_fits = boss_fits and fits(codex_book.page)
+	check(boss_fits,"the page of the longest meteor texts stays inside the screen")
 	run._resume(); run.state.owned.clear()
 	var longest: Array = run.state.pool.duplicate()
 	longest.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.description).length() + String(a.name).length() > String(b.description).length() + String(b.name).length())
