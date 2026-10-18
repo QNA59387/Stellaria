@@ -82,5 +82,20 @@ func verify() -> void:
 	check(order.slice(0, 8) == [0, 1, 2, 4, 5, 6, 7, 8] and order[order.size() - 1] == 26 and order.find(13) < order.find(14) and order.find(14) < order.find(26), "meteors are listed in the order they appear")
 	check(not order.has(3) and not order.has(11) and order.size() == 25, "all 25 meteors of the game are listed once")
 	check(String(catalog.meteors[15].name) == "블랙홀", "the gravity lens is called the black hole")
+	# --- The text of a buff lying on the field is not shown while the field is covered by the pause panel.
+	var scene: Node = load("res://scenes/run.tscn").instantiate()
+	root.add_child(scene)
+	await process_frame
+	scene.state.spawning = false
+	scene.state.buff_pickups.append({"kind": "absorb", "pos": Vector2(0, 0), "age": 1.0})
+	var tip: Control = null
+	for layer in root.get_node("App").get_children():
+		for child in layer.get_children():
+			if child.has_method("text_at"): tip = child
+	check(tip != null and String(tip.text_at(Vector2(0, 0))).contains("흡수"), "a buff on the field shows its text while playing")
+	scene.state.paused = true
+	check(tip != null and String(tip.text_at(Vector2(0, 0))) == "", "and not while the game is paused behind a panel")
+	scene.queue_free()
+	await process_frame
 	print("USER_BATCH_1018 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

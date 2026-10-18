@@ -3,3 +3,6 @@ exports/
 *.tmp
 __pycache__/
 build/
+
+# Captures of the working sessions are throw-away; the evidence that matters is quoted in docs/ai/HANDOFF_LOG.md
+validation/2026101[78]*.png

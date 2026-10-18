@@ -456,6 +456,13 @@ func _drawn_shape(enemy: Dictionary, kind: int) -> PackedVector2Array:
 		var hexagon := PackedVector2Array()
 		for i in 6: hexagon.append(centre + Vector2.from_angle(spin + float(i) * TAU / 6.0) * radius * 1.5)
 		return hexagon
+	if kind == 26:
+		# The cutter's arrowhead with its V cut, as neon_kinds `_rush` draws it (size = body x 1.02).
+		var heading_26: float = enemy.pos.angle_to_point(enemy.aim) if float(enemy.get("warning", 0.0)) > 0.0 or Vector2(enemy.get("velocity", Vector2.ZERO)).length() <= 40.0 else Vector2(enemy.velocity).angle()
+		var unit := radius * 1.02
+		var shape_26 := PackedVector2Array()
+		for corner: Vector2 in [Vector2(1.0, 0.0), Vector2(-0.88, 1.0), Vector2(-0.30, 0.0), Vector2(-0.88, -1.0)]: shape_26.append(centre + corner.rotated(heading_26) * unit)
+		return shape_26
 	if kind in Special.DASH_KINDS and not enemy.get("hatchling", false):
 		var chain: bool = kind == 5
 		var heading: float = enemy.pos.angle_to_point(enemy.aim) if float(enemy.get("warning", 0.0)) > 0.0 or float(enemy.get("laser", 0.0)) > 0.0 else Vector2(enemy.velocity).angle()
