@@ -70,7 +70,7 @@ func run_checks() -> void:
 	a.tick(1.0/60, Vector2.ZERO, Vector2(600,200))
 	check(a.shots_fired == 1 and a.bullets.size() == 1, "automatic shooting without mouse click")
 	a = fresh()
-	a.gems.append({"pos": a.player, "value": 108, "velocity": Vector2.ZERO, "attract": 0.0})
+	a.gems.append({"pos": a.player, "value": 155, "velocity": Vector2.ZERO, "attract": 0.0})
 	a.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
 	check(a.level == 2 and a.cards.size() == 3 and a.next_xp == 129, "orb collection opens level-up choices")
 	var before: float = a.elapsed

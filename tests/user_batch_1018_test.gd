@@ -18,6 +18,11 @@ func fresh(seed: int = 1018) -> RefCounted:
 	s.shield_lock = 10
 	return s
 
+func catalog_card(catalog: Dictionary, id: String) -> Dictionary:
+	for card: Dictionary in catalog.upgrades:
+		if card.id == id: return card
+	return {}
+
 func verify() -> void:
 	# --- The ship can fly right up to the top edge (the old limit was y = 95).
 	var s := fresh()
@@ -31,6 +36,40 @@ func verify() -> void:
 	for i in 120: s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(640, 360), false)
 	var trail: Array = cutter.get("rush_trail", [])
 	check(trail.size() >= 2 and trail.size() <= 60 and Vector2(trail[0][0]) != Vector2(trail[trail.size() - 1][0]), "the cutter keeps the places it has been (%d)" % trail.size())
+	# --- The observer's plates: 10,000 each, they stop only shots that pass through one.
+	s = fresh()
+	s.player = Vector2(640, 600)
+	var eye: Dictionary = s.BossFlow.begin(s, 14)
+	eye.pos = Vector2(640, 250); eye.velocity = Vector2.ZERO
+	check(eye.plates.size() == 8 and is_equal_approx(float(eye.plates[0]), 10000.0), "the observer starts with eight plates of 10,000")
+	var radii: Vector2 = Special.eye_plate_radii(eye)
+	var arc: Array = Special.eye_plate_arc(float(s.elapsed), 0)
+	var through: Vector2 = Vector2(eye.pos) + Vector2.from_angle(float(arc[0])) * ((radii.x + radii.y) * 0.5)
+	var hit: Array = Special.eye_plate_contact(s, eye, through + Vector2.from_angle(float(arc[0])) * 40.0, through - Vector2.from_angle(float(arc[0])) * 40.0, 4.0)
+	check(int(hit[1]) == 0 and float(hit[0]) < 1.0, "a shot crossing plate 0 is caught by it")
+	var past: Vector2 = Vector2(eye.pos) + Vector2.from_angle(float(arc[0])) * (radii.y + 30.0)
+	check(float(Special.eye_plate_contact(s, eye, past, past + Vector2(0, 10), 2.0)[0]) == INF, "a shot outside the ring is not caught")
+	Special.hit_eye_plate(s, eye, 0, 4000.0, through)
+	check(is_equal_approx(float(eye.plates[0]), 6000.0) and float(eye.hp) == float(eye.max_hp), "a plate takes the damage, the body none")
+	Special.hit_eye_plate(s, eye, 0, 99999.0, through)
+	check(float(eye.plates[0]) == 0.0 and int(Special.eye_plate_contact(s, eye, through + Vector2.from_angle(float(arc[0])) * 40.0, through - Vector2.from_angle(float(arc[0])) * 40.0, 4.0)[1]) != 0, "a broken plate lets shots through")
+	# --- A comet that dies leaves its trail tapering on.
+	s = fresh()
+	var comet: Dictionary = s.spawn_enemy(Vector2(300, 300), 20)
+	comet.velocity = Vector2(120, 0)
+	for i in 30: Special.emit_comet_trail(s, comet); comet.pos += Vector2(8, 0)
+	var before: int = s.trails.size()
+	Special.comet_death(s, comet)
+	var last: Dictionary = s.trails[s.trails.size() - 1]
+	check(s.trails.size() > before + 3 and float(last.radius) < float(comet.radius) * 0.3 and Vector2(last.pos).x > Vector2(comet.pos).x, "a dead comet's trail carries on ahead and thins out")
+	# --- Experience: orbs give less, the experience cards too.
+	s = fresh()
+	s.gems.append({"pos": s.player, "value": 100, "velocity": Vector2.ZERO, "attract": 0.0})
+	s.tick(1.0 / 60.0, Vector2.ZERO, Vector2.ZERO, false)
+	check(absf(s.xp_gained - 70.0) < 0.01 and State.XP_SCALE == 0.7, "an orb of 100 gives 70")
+	check(is_equal_approx(float(catalog_card(root.get_node("App").source_catalog, "study_4").value), 0.27), "the top experience card is +27 percent")
+	# --- Cutter: dashes again two seconds after a dash.
+	check(Special.RUSH_COOLDOWN == 2.0, "the cutter's pause between dashes is 2 s")
 	# --- The pulse core turns.
 	s = fresh()
 	var core: Dictionary = s.spawn_enemy(Vector2(640, 200), 18)

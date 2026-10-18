@@ -55,7 +55,8 @@ func text_at(at: Vector2) -> String:
 				break
 	if scene != null and scene.get("state") != null:
 		var state: RefCounted = scene.state
-		if state != null and not state.over:
+		var covered: bool = state != null and (state.paused or not state.cards.is_empty() or (scene.get("overlay") != null and (scene.overlay as Control).visible))
+		if state != null and not state.over and not covered:
 			for pickup: Dictionary in state.buff_pickups:
 				if Vector2(pickup.pos).distance_to(at) <= REACH:
 					var kind := String(pickup.kind)

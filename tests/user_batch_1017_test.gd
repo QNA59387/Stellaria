@@ -36,8 +36,8 @@ func verify() -> void:
 	kill(s, guard)
 	check(s.gems.size() == after_plain, "a boss-summoned meteor drops none")
 	# --- Divisions: small per 10, large per 100, the unit grows when it would be too dense.
-	check(EnemyBars.unit_for(120.0, 60.0) == 10.0 and EnemyBars.unit_for(240.0, 80.0) == 10.0, "10 health per small division on a small bar")
-	check(EnemyBars.unit_for(5000.0, 60.0) == 1000.0 and EnemyBars.unit_for(300000.0, 120.0) == 10000.0, "bigger units for bigger health")
+	check(EnemyBars.unit_for(120.0, 60.0) == 5.0 and EnemyBars.unit_for(240.0, 80.0) == 5.0, "5 health per small division on a small bar")
+	check(EnemyBars.unit_for(5000.0, 60.0) == 500.0 and EnemyBars.unit_for(300000.0, 120.0) == 5000.0, "bigger units for bigger health")
 	check(EnemyBars.NAMES.size() == 5, "five looks")
 	var app: Node = root.get_node("App")
 	check(app.enemy_bar_style == 0, "the enemy bar is look 1 for good")

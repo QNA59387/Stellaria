@@ -42,4 +42,5 @@ static func make_theme(size: int = 22) -> Theme:
 	var theme := Theme.new()
 	theme.default_font = ui()
 	theme.default_font_size = size
+	theme.set_font("font", "Button", button())
 	return theme

@@ -37,6 +37,7 @@ var health: Control
 var shield_bar: Control
 var experience: Control
 var parry_chip: Control
+var pause_button: Button
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
 var _xp_level_seen := 1
 var boss_status: VBoxContainer
@@ -326,6 +327,7 @@ func _build_ui() -> void:
 	var ui_theme := Theme.new()
 	ui_theme.default_font = Fonts.ui()
 	ui_theme.default_font_size = 19
+	ui_theme.set_font("font", "Button", Fonts.button())
 	root.theme = ui_theme
 	layer.add_child(root)
 	edge_alert = EdgeAlert.new()
@@ -414,6 +416,23 @@ func _build_ui() -> void:
 	parry_chip.position = Vector2(912, 634)
 	parry_chip.hide()
 	root.add_child(parry_chip)
+	# One small pause cap in the bottom right corner for the mouse (the key row is gone, user request 2026-10-18).
+	pause_button = Button.new()
+	pause_button.name = "PauseButton"
+	pause_button.flat = true
+	pause_button.tooltip_text = "일시정지"
+	pause_button.focus_mode = Control.FOCUS_NONE # mouse only: with keyboard focus it could be reached from a modal that covers it
+	pause_button.custom_minimum_size = Vector2(40, 40)
+	pause_button.position = Vector2(1226, 640)
+	pause_button.size = Vector2(40, 40)
+	pause_button.pressed.connect(_show_pause)
+	root.add_child(pause_button)
+	var pause_icon := TimerIcon.new()
+	pause_icon.glyph = "pause"
+	pause_icon.color = Color("7fd6ff")
+	pause_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pause_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pause_button.add_child(pause_icon)
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -738,6 +757,7 @@ func _update_hud() -> void:
 	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
 	perk_panel.update_perks(state.perks, state.level)
 	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
+	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
