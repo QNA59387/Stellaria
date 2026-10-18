@@ -1,5 +1,5 @@
 extends SceneTree
-## 2026-10-18: the field reaches the top of the screen, the shock wave comes twice and lasts 1.4 s, the cutter keeps a trail, the pulse core turns,
+## 2026-10-18: the field reaches the top of the screen, the cutter keeps a trail and dashes again after 2 s, the pulse core turns,
 ## the codex lists meteors in the order they appear, the gravity lens is the black hole, medals carry no text.
 const State = preload("res://scripts/core/run_state.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
@@ -25,24 +25,6 @@ func verify() -> void:
 	s.player = Vector2(640, 300)
 	for i in 180: s.tick(1.0 / 60.0, Vector2.UP, Vector2(640, 20), false)
 	check(is_equal_approx(s.player.y, State.BOUNDS.position.y), "the ship reaches the top limit (%.1f)" % s.player.y)
-	# --- Shock wave: two waves, one second apart, each 1.4 s from the meteor to its full reach.
-	s = fresh()
-	var e: Dictionary = s.spawn_enemy(Vector2(300, 300), 25)
-	e.pos = s.player + Vector2(400, 0); e.velocity = Vector2.ZERO; e.screen_time = 3.0; e.attack = 0.0
-	Special.step(s, e, 0.1, 0.1)
-	Special.step(s, e, 0.9, 0.9)
-	check(s.waves.size() == 1 and is_equal_approx(float(s.waves[0].speed), (Special.WAVE_RADIUS - float(e.radius)) / 1.4), "the first wave appears with a speed that fills 1.4 s")
-	Special.step(s, e, 0.5, 0.5); Special.step_waves(s, 0.5)
-	check(s.waves.size() == 1, "half a second later there is still one wave")
-	Special.step(s, e, 0.5, 0.5); Special.step_waves(s, 0.5)
-	check(s.waves.size() == 2, "one second after the first a second wave follows")
-	var first_radius := float(s.waves[0].radius)
-	for i in 18: Special.step_waves(s, 1.0 / 60.0)
-	check(s.waves.size() == 2 and float(s.waves[0].radius) > first_radius, "the two waves are alive together for a while")
-	for i in 20: Special.step_waves(s, 1.0 / 60.0)
-	check(s.waves.size() == 1, "the first wave is gone after 1.4 s, the second goes on (%d)" % s.waves.size())
-	for i in 90: Special.step_waves(s, 1.0 / 60.0)
-	check(s.waves.is_empty(), "and then the second ends too")
 	# --- The cutter leaves a trail.
 	s = fresh()
 	var cutter: Dictionary = s.spawn_enemy(Vector2.INF, 26)

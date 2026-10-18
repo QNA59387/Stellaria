@@ -10,7 +10,7 @@ const Badges = preload("res://scripts/meta/badges.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Report = preload("res://scripts/meta/report.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const Nebula = preload("res://scripts/ui/nebula_backdrop.gd")
 const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
 const RankRow = preload("res://scripts/ui/rank_row.gd")
@@ -44,7 +44,7 @@ func setup(score_path: String, source_catalog: Dictionary) -> void:
 	background.color = Color("040a14")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
-	add_child(Backdrop.new())
+	add_child(Nebula.new())
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right"]: margin.add_theme_constant_override("margin_" + side, 170)
@@ -319,9 +319,6 @@ func render() -> void:
 	_button("메인 메뉴 / ESC", close, footer, 270.0)
 	if admin_state == "": _button("관리자 / Shift+E", request_admin, footer, 270.0)
 	elif admin_state == "active": _button("관리자 종료", cancel_admin, footer, 270.0)
-	var hint := _label("기록을 누르면 배지와 상세 통계를 볼 수 있습니다  ·  1~5 정렬", 15, column)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_color", Color(0.45, 0.56, 0.7))
 
 func _render_field(title: String, value: String, limit: int, secret: bool, submit: Callable) -> void:
 	_label(title, 18)

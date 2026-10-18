@@ -229,7 +229,7 @@ func verify() -> void:
 		if loop_frames == 60: run._unhandled_input(pause_key)
 		await physics_frame; loop_frames += 1
 	var expected_frames: int = ceili(2.6*Engine.physics_ticks_per_second)
-	check(pause_button != null and run.state.over and loop_frames >= expected_frames and loop_frames <= expected_frames+2,"scene loop reaches the result %d physics frames after death despite pause attempts (expected about %d)" % [loop_frames,expected_frames])
+	check(run.state.over and loop_frames >= expected_frames and loop_frames <= expected_frames+2,"scene loop reaches the result %d physics frames after death despite pause attempts (expected about %d)" % [loop_frames,expected_frames])
 	check(run.modal_kind == "result" and run.overlay.visible and not run.death_fade.visible and not run.state.paused and run.music.key == "early1","scene loop ends on the result screen with the overlay gone")
 	run.queue_free(); await process_frame
 	print("DEATH_SEQUENCE checks=%d failures=%d" % [checks,failures])

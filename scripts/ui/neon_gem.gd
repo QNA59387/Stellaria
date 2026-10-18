@@ -182,7 +182,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		for index in face: outline.append(flat[index])
 		var corners3: Array[Vector3] = []
 		for index in face: corners3.append(solid[index])
-		last_faces.append([outline, tone, corners3, normal])
+		last_faces.append([outline, tone, corners3, normal, f])
 		for k in range(1, face.size() - 1):
 			fill.append(flat[face[0]]); fill.append(flat[face[k]]); fill.append(flat[face[k + 1]])
 			for n in 3: fill_colours.append(tone)

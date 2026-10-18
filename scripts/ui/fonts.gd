@@ -13,13 +13,29 @@ static func _variation(path: String, top: int, bottom: int) -> Font:
 	_cache[path] = variation
 	return variation
 
-## Body and HUD text.
+## Body and HUD text: IBM Plex Sans KR (user request 2026-10-18: a family with a technical look instead of the plain gothic).
 static func ui() -> Font:
-	return _variation("res://assets/fonts/A2Z-Medium.otf", -2, -2)
+	return _variation("res://assets/fonts/IBMPlexSansKR-Medium.otf", 0, 0)
 
 ## Labels on the field and strong HUD text.
 static func ui_bold() -> Font:
-	return _variation("res://assets/fonts/A2Z-Bold.otf", -2, -2)
+	return _variation("res://assets/fonts/IBMPlexSansKR-Bold.otf", 0, 0)
+
+## Titles: Black Han Sans.
+static func title() -> Font:
+	return _variation("res://assets/fonts/BlackHanSans-Regular.ttf", 0, 0)
+
+## Buttons and card names: Gmarket Sans Bold.
+static func button() -> Font:
+	return _variation("res://assets/fonts/GmarketSansBold.otf", 0, 0)
+
+## Small English tags and key caps: Audiowide.
+static func tag() -> Font:
+	return _variation("res://assets/fonts/Audiowide-Regular.ttf", 0, 0)
+
+## Numbers: Orbitron.
+static func number() -> Font:
+	return _variation("res://assets/fonts/Orbitron-Bold.ttf", 0, 0)
 
 ## The theme of the menu screens: the body font as the default, so no control falls back to the engine's own font.
 static func make_theme(size: int = 22) -> Theme:

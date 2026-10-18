@@ -13,7 +13,7 @@ const BuffPreview = preload("res://scripts/ui/buff_preview.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
-const FONT_TITLE := preload("res://assets/fonts/VITRO-Core.otf")
+const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
 const MUTED := Color(0.55, 0.65, 0.76)
@@ -269,8 +269,6 @@ func _buff_page(entry: Dictionary) -> void:
 	side.add_child(_title(String(entry.name), colour, 34))
 	side.add_child(_rule(colour))
 	side.add_child(Rich.label(String(Info.BUFF_DETAILS[kind]), 21))
-	page_box.add_child(_rule(colour))
-	page_box.add_child(Rich.label("운석을 처치하면 기본 *1%* 확률로 떨어지고, 카드로 확률이 늘어납니다. 떨어진 구슬 위에 마우스를 올리면 효과를 볼 수 있습니다.", 17))
 
 func _card_page(entry: Dictionary) -> void:
 	var card: Dictionary = entry.card

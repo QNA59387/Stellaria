@@ -27,12 +27,16 @@ const Fonts = preload("res://scripts/ui/fonts.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const ReportStyle = preload("res://scripts/ui/report_style.gd")
 const DeathOverlay = preload("res://scripts/ui/death_overlay.gd")
+const SegBar = preload("res://scripts/ui/seg_bar.gd")
+const XpBar = preload("res://scripts/ui/xp_bar.gd")
+const ParryChip = preload("res://scripts/ui/parry_chip.gd")
 var state := State.new()
 var overlay_style: StyleBoxFlat
 var hud: Label
-var health: ProgressBar
-var shield_bar: ProgressBar
-var experience: ProgressBar
+var health: Control
+var shield_bar: Control
+var experience: Control
+var parry_chip: Control
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
 var _xp_level_seen := 1
 var boss_status: VBoxContainer
@@ -55,7 +59,6 @@ var combo_text: Label
 var combo_bar: ProgressBar
 var buff_row: HBoxContainer
 var skill_row: HBoxContainer
-var key_row: HBoxContainer
 var buff_icons: Dictionary = {}
 var skill_icons: Dictionary = {}
 var buff_peaks: Dictionary = {}
@@ -342,9 +345,9 @@ func _build_ui() -> void:
 	vitals.add_theme_constant_override("separation", 6)
 	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(vitals)
-	health = _bar(vitals, "heart", Color("ff4d6d"), Vector2(458, 22))
+	health = _vital(vitals, "plus", Color("ff4d6d"), Vector2(458, 22))
 	health_text = health.get_child(0)
-	shield_bar = _bar(vitals, "phase", Color("35c9f5"), Vector2(458, 18))
+	shield_bar = _vital(vitals, "shield", Color("35c9f5"), Vector2(458, 18))
 	shield_text = shield_bar.get_child(0)
 	health_note = _bar_note(health)
 	shield_note = _bar_note(shield_bar)
@@ -375,12 +378,12 @@ func _build_ui() -> void:
 	level_text = _hud_text(middle, 19, Color("7fe9ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	clock_text = _hud_text(middle, 24, Color("f2f7ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	level_text.hide() # the level is written on the experience bar now
-	experience = _bar(root, "", Color("9dff7a"), Vector2(1280, 22))
-	var experience_row: Control = experience.get_parent()
-	experience_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	experience_row.offset_top = -22
-	experience_row.offset_bottom = 0
-	experience.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	experience = XpBar.new()
+	experience.name = "ExperienceBar"
+	experience.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	experience.offset_top = -35
+	experience.offset_bottom = 0
+	root.add_child(experience)
 	experience_text = experience.get_child(0)
 	# Top right: score, kills and the combo with its timer.
 	_plate(root, Vector2(1000, 8), Vector2(266, 74), 14.0)
@@ -406,6 +409,11 @@ func _build_ui() -> void:
 	combo_bar.add_theme_stylebox_override("background", _bar_style(Color(0.05, 0.09, 0.18, 0.8), Color(0, 0, 0, 0), 3))
 	combo_bar.add_theme_stylebox_override("fill", _bar_style(Color("7fe9ff"), Color(0, 0, 0, 0), 3))
 	tally.add_child(combo_bar)
+	# The parry timer sits right of the vitals plate; it appears once the perk is taken.
+	parry_chip = ParryChip.new()
+	parry_chip.position = Vector2(912, 634)
+	parry_chip.hide()
+	root.add_child(parry_chip)
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -431,19 +439,6 @@ func _build_ui() -> void:
 	skill_row.add_theme_constant_override("separation", 8)
 	skill_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(skill_row)
-	# Bottom right: key hints. The pause cap is a real button.
-	key_row = HBoxContainer.new()
-	key_row.name = "KeyHints"
-	key_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	key_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	key_row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	key_row.offset_right = -18
-	key_row.offset_bottom = -32
-	key_row.add_theme_constant_override("separation", 10)
-	key_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(key_row)
-	for hint: Array in [["move", "WASD", "이동"], ["mouse", "클릭", "클릭한 곳으로 이동"], ["odds", "P", "카드 확률"], ["book", "H", "도감"], ["pause", "ESC", "일시정지"], ["dash", "Q", "대쉬 (스태미나 1칸)"]]:
-		_key_hint(String(hint[0]), String(hint[1]), String(hint[2]))
 	effects_status = Label.new()
 	effects_status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	effects_status.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -519,7 +514,7 @@ func _plate(parent: Node, at: Vector2, plate_size: Vector2, cut: float) -> Contr
 	return plate
 
 ## A small right-aligned note inside a bar (the regeneration per second).
-func _bar_note(bar: ProgressBar) -> Label:
+func _bar_note(bar: Control) -> Label:
 	var note := Label.new()
 	note.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	note.offset_right = -10.0
@@ -543,6 +538,29 @@ func _bar_style(fill: Color, border: Color, radius: int) -> StyleBoxFlat:
 		style.border_color = border
 		style.set_border_width_all(2)
 	return style
+
+## A health or shield bar: slanted segments of 20 points with a heavier divider every 100 (scripts/ui/seg_bar.gd), its numbers inside (child 0).
+func _vital(parent: Node, glyph: String, color: Color, bar_size: Vector2) -> Control:
+	var bar: Control = SegBar.new()
+	bar.custom_minimum_size = bar_size
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.set("colour", color)
+	bar.set("glyph", glyph)
+	parent.add_child(bar)
+	var value := Label.new()
+	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	value.offset_left = 24.0
+	value.offset_top = 2.0
+	value.offset_bottom = 2.0
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.add_theme_font_override("font", number_font)
+	value.add_theme_font_size_override("font_size", int(bar_size.y) - 7)
+	value.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	value.add_theme_constant_override("outline_size", 4)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(value)
+	return bar
 
 ## A bar with an optional glyph in front and its value written inside (child 0 of the bar).
 func _bar(parent: Node, glyph: String, color: Color, bar_size: Vector2 = Vector2(180, 20)) -> ProgressBar:
@@ -596,42 +614,6 @@ func _hud_text(parent: Node, font_size: int, color: Color, alignment: Horizontal
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(label)
 	return label
-
-## One hint: an icon for what the key does, the key underneath, the meaning on hover
-## (user direction 2026-10-13). The pause icon is a button so the mouse can pause as well.
-func _key_hint(glyph: String, key: String, meaning: String) -> void:
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key_row.add_child(column)
-	var icon := TimerIcon.new()
-	icon.glyph = glyph
-	icon.color = Color("7fd6ff")
-	icon.custom_minimum_size = Vector2(44, 44)
-	icon.tooltip_text = "%s: %s" % [key, meaning]
-	if glyph == "pause":
-		var button := Button.new()
-		button.name = "PauseButton"
-		button.flat = true
-		button.tooltip_text = icon.tooltip_text
-		# Mouse only: with keyboard focus it could be reached from a modal that covers it.
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(44, 44)
-		button.pressed.connect(_show_pause)
-		column.add_child(button)
-		icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		button.add_child(icon)
-	else: column.add_child(icon)
-	var caption := Label.new()
-	caption.text = key
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_font_override("font", number_font)
-	caption.add_theme_font_size_override("font_size", 13)
-	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	caption.add_theme_constant_override("outline_size", 3)
-	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(caption)
 
 ## Icons in `row` follow `wanted`: {key: {glyph, color, part, caption, tooltip}}.
 func _sync_icons(row: HBoxContainer, icons: Dictionary, wanted: Dictionary) -> void:
@@ -742,7 +724,7 @@ func _update_hud() -> void:
 	shield_text.add_theme_font_override("font", Fonts.ui_bold() if state.shield_lock > 0 else number_font)
 	shield_text.offset_top = -1.0 if state.shield_lock > 0 else 2.0
 	shield_text.offset_bottom = -1.0 if state.shield_lock > 0 else 2.0
-	experience_text.text = "Lv %d    %d / %d" % [state.level, int(state.xp), int(state.next_xp)] if state.next_xp < 100000000 else "Lv %d" % state.level
+	experience_text.text = "LV %d" % state.level
 	level_text.text = "Lv %d" % state.level
 	clock_text.text = "%02d:%02d" % [int(state.elapsed / 60), int(state.elapsed) % 60]
 	score_text.text = "SCORE  %s" % Badges.with_commas(state.score)
@@ -755,6 +737,8 @@ func _update_hud() -> void:
 	attribute_panel.update_odds(state.attribute)
 	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
 	perk_panel.update_perks(state.perks, state.level)
+	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
+	parry_chip.set("remaining", state.parry_cd)
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
 	ult_gauge.ready_to_fire = state.ult_ready()
@@ -762,7 +746,6 @@ func _update_hud() -> void:
 	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%  ·  %s" % [ship_ult.name, ship_ult.desc, int(state.ult_charge / State.Ultimates.MAX * 100.0), "스페이스바로 발동" if state.ult_ready() else "처치와 시간으로 충전"]
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
-	key_row.visible = tutorial == null
 	var boss: Dictionary = State.BossFlow.current(state)
 	var rusher: Dictionary = State.BossFlow.current_rusher(state) if boss.is_empty() else {}
 	boss_status.visible = not state.over
@@ -818,12 +801,6 @@ func _update_hud() -> void:
 			boss_markers[i].position = Vector2(boss_health.size.x*float(thresholds[i])-1.5,0)
 	# Buffs are shown as icons (buff_row); this line keeps the remaining notices.
 	var active: Array[String] = []
-	if not state.perks.is_empty():
-		var names: Array[String] = []
-		for level_pair: Array in State.Synergy.PERK_PAIRS.values():
-			for perk: Dictionary in level_pair:
-				if state.perks.has(perk.id): names.append(String(perk.name) + (" (우클릭)" if perk.id == "perk_parry" else ""))
-		active.append("특성 · " + " · ".join(names))
 	if state.card_rerolls > 0: active.append("재추첨 %d회" % state.card_rerolls)
 	if state.wish_tokens > 0: active.append("소원 %d회" % state.wish_tokens)
 	if state.combo_guards > 0: active.append("콤보 보호 %d회" % state.combo_guards)
@@ -992,13 +969,8 @@ func _card_keys() -> String:
 	for i in state.cards.size(): keys.append(str(i + 1))
 	return " / ".join(keys)
 
-func _card_help_text(pickable: bool) -> String:
-	var text := "카드 한 장을 선택하세요 · 선택 중에는 전투가 멈춥니다"
-	if not _real_chest() and not pickable:
-		if _is_basic_draw() and manual_reveals.all(func(started: float) -> bool: return started < 0): text = "카드에 마우스를 올리거나 클릭해 뒤집으세요 · %s" % _card_keys()
-		else: text = "%d장을 모두 공개하세요 · 클릭 또는 %s" % [state.cards.size(), _card_keys()] if state.luck_roulette and manual_reveals.has(-1.0) else "카드 공개 중…"
-	if state.card_rerolls > 0: text += " · 우클릭 재추첨 %d회" % state.card_rerolls
-	return text
+func _card_help_text(_pickable: bool) -> String:
+	return "우클릭 재추첨 %d회" % state.card_rerolls if state.card_rerolls > 0 else ""
 
 func _select_card(index: int) -> void:
 	if _real_chest():
@@ -1261,8 +1233,6 @@ func _render_result() -> void:
 	result_message.add_theme_color_override("font_color", Color(1.0, 0.7, 0.55))
 	result_message.custom_minimum_size = Vector2(0, 22)
 	modal_column.add_child(result_message)
-	var hint := ReportStyle.label(modal_column, "TAB  /  ← →  로 배지와 상세 통계 전환", 14, ReportStyle.MUTED)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ReportStyle.plate(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action, 420.0, true).grab_focus()
 	# Source: an unsaved report can only be left through the record entry. The two extra
 	# buttons exist for tests and local trials only (App.allow_skip_record).

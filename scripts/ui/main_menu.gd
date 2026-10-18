@@ -5,7 +5,7 @@ const Ranking = preload("res://scripts/ui/ranking.gd")
 const ShipSelect = preload("res://scripts/ui/ship_select.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const DisplaySettings = preload("res://scripts/ui/display_settings.gd")
-const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const Nebula = preload("res://scripts/ui/nebula_backdrop.gd")
 const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
 var open_button: Button
@@ -21,7 +21,7 @@ func _ready() -> void:
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
-	add_child(Backdrop.new())
+	add_child(Nebula.new())
 	entries = CenterContainer.new()
 	entries.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(entries)
@@ -35,8 +35,6 @@ func _ready() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	column.add_child(logo)
-	var tagline := _label(column, "이동 · 자동 사격 · 경험치 · 카드 성장", 19, Color("8fb4d6"))
-	tagline.add_theme_font_override("font", Fonts.ui_bold())
 	var rule := ColorRect.new()
 	rule.custom_minimum_size = Vector2(0, 2)
 	rule.color = Color(0.28, 0.85, 1.0, 0.45)
@@ -50,8 +48,6 @@ func _ready() -> void:
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
-	var hint := _label(column, "F11  전체 화면", 15, Color("6f86a0"))
-	hint.add_theme_font_override("font", Fonts.ui())
 	open_button.grab_focus()
 	if "--capture-phase1" in OS.get_cmdline_user_args():
 		_capture()
@@ -115,7 +111,6 @@ func open_display() -> void:
 	column.add_theme_constant_override("separation", 10)
 	row.add_child(column)
 	_title(column, "화면 설정", 36)
-	_label(column, "창 크기는 바로 적용되고 저장됩니다 (16:9 유지)", 17, Color("95abc3"))
 	DisplaySettings.resolution_buttons(column, func() -> void:
 		close_display()
 		open_display())

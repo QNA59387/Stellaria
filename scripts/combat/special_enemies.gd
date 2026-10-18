@@ -30,9 +30,6 @@ const PULSE_BULLET_COUNT := 24
 const WAVE_RADIUS := 200.0
 const WAVE_DAMAGE := 28.0
 const WAVE_SPEED := 160.0
-## A shock wave lasts 1.4 s from the meteor to its full reach; a second one follows 1 s after the first, so two overlap for 0.4 s (user request 2026-10-18).
-const WAVE_DURATION := 1.4
-const WAVE_GAP := 1.0
 const LASER_DAMAGE := 32.0
 const LASER_WARNING := 0.85
 const LASER_DURATION := 0.9
@@ -60,7 +57,10 @@ const HATCH_INTERVAL := 2.0
 const PRISM_LIFETIME := 6.5
 const RUSH_SPEED := 4200.0
 const RUSH_WARNING := 1.35
-const RUSH_COOLDOWN := 5.0
+const RUSH_COOLDOWN := 2.0
+## The 종말의 관측자 wears eight plates round its eye; each holds this much and only stops shots that pass through it (user request 2026-10-18).
+const EYE_PLATE_HEALTH := 10000.0
+const EYE_PLATE_COUNT := 8
 const OUTLINES := {
 	4:[Vector2(1,0),Vector2(-0.8,0.7),Vector2(-0.4,0),Vector2(-0.8,-0.7)],
 	5:[Vector2(1,0),Vector2(0.3,0.8),Vector2(-0.2,0.4),Vector2(-0.9,0.65),Vector2(-0.6,0),Vector2(-0.9,-0.65),Vector2(-0.2,-0.4),Vector2(0.3,-0.8)],
@@ -400,26 +400,15 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0 and s.waves.size() < 24:
-			emit_wave(s,e)
-			e.wave_delay = WAVE_GAP
-	elif float(e.get("wave_delay",0.0)) > 0:
-		e.wave_delay = float(e.wave_delay)-raw_dt*maxf(0.3,1.0-s.stat("slow"))
-		if e.wave_delay <= 0 and s.waves.size() < 24:
-			e.wave_delay = 0.0
-			emit_wave(s,e)
-
-## One shock wave from the meteor's present place; it grows to its full reach in WAVE_DURATION seconds.
-static func emit_wave(s: RefCounted, e: Dictionary) -> void:
-	var start := float(e.radius)
-	s.waves.append({"pos":e.pos,"radius":start,"limit":WAVE_RADIUS,"hit":false,"speed":(WAVE_RADIUS-start)/WAVE_DURATION})
-	s.effect.emit("shockwave",e.pos,Vector2.ZERO,WAVE_RADIUS)
-	s.event.emit("wave")
+			s.waves.append({"pos":e.pos,"radius":float(e.radius),"limit":WAVE_RADIUS,"hit":false})
+			s.effect.emit("shockwave",e.pos,Vector2.ZERO,WAVE_RADIUS)
+			s.event.emit("wave")
 
 static func step_waves(s: RefCounted, dt: float) -> void:
 	var wave_dt := dt*maxf(0.3,1.0-s.stat("slow"))
 	for wave: Dictionary in s.waves.duplicate():
 		var old_radius: float = float(wave.radius)
-		wave.radius = minf(float(wave.limit),old_radius+float(wave.get("speed",WAVE_SPEED))*wave_dt)
+		wave.radius = minf(float(wave.limit),old_radius+WAVE_SPEED*wave_dt)
 		var distance: float = wave.pos.distance_to(s.player)
 		if not bool(wave.hit) and old_radius-8.5-6.0 <= distance and distance <= float(wave.radius)+8.5+6.0:
 			s.hurt(WAVE_DAMAGE*s.threat(0.12))
@@ -794,3 +783,58 @@ static func emit_comet_trail(s: RefCounted, e: Dictionary) -> void:
 		e.trail_pos = e.trail_pos.move_toward(e.pos,spacing)
 		s.trails.append({"pos":e.trail_pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id)})
 		travel = e.trail_pos.distance_to(e.pos)
+
+## Where plate `index` of the observer lies now: [centre angle, half angle]. The same numbers as the drawing in neon_kinds `_observer`.
+static func eye_plate_arc(elapsed: float, index: int) -> Array:
+	var a0 := float(index) * TAU / 8.0 - PI * 0.5 + 0.06 - elapsed * 0.18
+	var a1 := a0 + TAU / 8.0 - 0.12
+	return [(a0 + a1) * 0.5, (a1 - a0) * 0.5]
+
+## The radii the plates occupy, from the boss's centre.
+static func eye_plate_radii(e: Dictionary) -> Vector2:
+	var body := float(e.radius) * 1.18 * 0.70
+	return Vector2(body * 1.26, body * 1.64)
+
+## First point (as a fraction of the segment a -> b) where a shot passes through a living plate of the observer, or INF; with the plate's index.
+static func eye_plate_contact(s: RefCounted, e: Dictionary, a: Vector2, b: Vector2, margin: float) -> Array:
+	var plates: Array = e.get("plates", [])
+	if int(e.kind) != 14 or e.hp <= 0 or plates.is_empty(): return [INF, -1]
+	var radii := eye_plate_radii(e)
+	var steps := maxi(4, int(a.distance_to(b) / 3.0))
+	for step in steps + 1:
+		var t := float(step) / float(steps)
+		var point := a.lerp(b, t)
+		var offset: Vector2 = point - e.pos
+		var distance := offset.length()
+		if distance < radii.x - margin or distance > radii.y + margin: continue
+		var angle := offset.angle()
+		for index in plates.size():
+			if float(plates[index]) <= 0.0: continue
+			var arc := eye_plate_arc(float(s.elapsed), index)
+			if absf(angle_difference(float(arc[0]), angle)) <= float(arc[1]): return [t, index]
+	return [INF, -1]
+
+static func hit_eye_plate(s: RefCounted, e: Dictionary, index: int, amount: float, at: Vector2) -> void:
+	var plates: Array = e.plates
+	plates[index] = maxf(0.0, float(plates[index]) - amount)
+	s.total_damage += amount
+	s.feedback.emit("hit_enemy", at)
+	if float(plates[index]) <= 0.0:
+		s.effect.emit("satellite_break", at, Vector2.ZERO, float(e.radius) * 0.4)
+		s.shake.emit(3.0, 0.2)
+
+## A comet that dies leaves its trail tapering on ahead: points that carry on along its heading with a shrinking radius, so the ribbon narrows to
+## nothing over a stretch instead of ending flat (user request 2026-10-17/18).
+static func comet_death(s: RefCounted, e: Dictionary) -> void:
+	if int(e.kind) != 20 or not bool(e.get("trail_started", false)): return
+	var direction: Vector2 = Vector2(e.get("velocity", Vector2.ZERO))
+	if direction.length() < 1.0: return
+	direction = direction.normalized()
+	var spacing := maxf(16.0, float(e.radius) * 1.35)
+	var at: Vector2 = e.get("trail_pos", e.pos)
+	var count := 7
+	for i in count:
+		if s.trails.size() >= TRAIL_CAP: break
+		at = at.move_toward(e.pos, spacing) if at.distance_to(e.pos) > 1.0 and i == 0 else at + direction * spacing
+		var shrink := 1.0 - float(i + 1) / float(count + 1)
+		s.trails.append({"pos":at,"radius":float(e.radius) * shrink,"life":COMET_TRAIL_LIFE * (0.55 + 0.45 * shrink),"owner":int(e.id)})

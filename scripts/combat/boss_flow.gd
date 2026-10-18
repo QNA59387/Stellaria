@@ -3,6 +3,7 @@ extends RefCounted
 const KINDS := [13,14]
 ## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
 const MID_BOSS_TIME := 120.0
+const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 3000.0
 const FINAL_BOSS_HEALTH := 30000.0
 ## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
@@ -50,6 +51,10 @@ static func initialize(e: Dictionary) -> void:
 	e.mid_barrage_timer = INF
 	e.special_timer = 6.0; e.special_lock = 0.0; e.core_cycle = 0
 	e.overdrive_timer = 0.0; e.summon_timer = 5.0
+	if int(e.kind) == 14:
+		var plates: Array = []
+		for i in SpecialEnemies.EYE_PLATE_COUNT: plates.append(SpecialEnemies.EYE_PLATE_HEALTH)
+		e.plates = plates
 
 static func begin(s: RefCounted, kind: int) -> Dictionary:
 	if kind not in KINDS or fighting(s): return {}

@@ -39,8 +39,8 @@ enabled=PackedStringArray("res://addons/funplay_mcp/plugin.cfg")
 
 [gui]
 
-; The game draws its own hover text (scripts/ui/hover_tip.gd, shown at once); the engine tooltip is switched off by an endless delay.
 timers/tooltip_delay_sec=3600.0
+theme/default_font_subpixel_positioning=0
 
 [layer_names]
 

@@ -17,7 +17,7 @@ func _init() -> void:
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	custom_minimum_size = Vector2(0, 64)
-	add_theme_font_override("font", load("res://assets/fonts/VITRO-Core.otf"))
+	add_theme_font_override("font", load("res://assets/fonts/BlackHanSans-Regular.ttf"))
 	add_theme_font_size_override("font_size", 40)
 	add_theme_color_override("font_color", Color(0.93, 0.98, 1.0))
 	add_theme_color_override("font_outline_color", Color(0.02, 0.2, 0.32, 0.9))
@@ -25,7 +25,7 @@ func _init() -> void:
 
 func _draw() -> void:
 	if tag != "":
-		var font: Font = load("res://assets/fonts/Orbitron-Bold.ttf")
+		var font: Font = load("res://assets/fonts/Audiowide-Regular.ttf")
 		var width := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(font, Vector2((size.x - width) * 0.5, 17.0), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(ACCENT, 0.8))
 	var y := size.y - 4.0

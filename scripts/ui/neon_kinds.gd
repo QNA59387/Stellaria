@@ -47,7 +47,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center
 	if int(enemy.get("buff_stacks", 0)) > 0 and kind != 10: colour = Color(1.0, 0.28, 0.14) # amplified: crimson (world.gd BUFFED)
 	match kind:
 		23: _shield(canvas, glow, enemy, center, body, turn, elapsed, colour, options)
-		15: _lens(canvas, glow, center, body, elapsed, colour, options)
+		15: _lens(canvas, glow, enemy, center, body, elapsed, colour, options)
 		6: _single(canvas, glow, enemy, center, body, elapsed, aim, colour, options)
 		7: _rapid(canvas, glow, enemy, center, body, elapsed, aim, colour, options)
 		12: _blast(canvas, glow, enemy, center, body, turn, elapsed, colour, options)
@@ -141,12 +141,12 @@ static func _wave(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		var age := fposmod(elapsed, 1.0) + float(k)
 		if age >= 1.4: continue
 		var phase := age / 1.4
-		var ring_radius := body * (1.0 + 0.4 * phase)
-		var fade := (1.0 - phase) * (1.0 - phase)
+		var ring_radius := body * (1.0 + 1.1 * (1.0 - pow(1.0 - phase, 2.0)))
+		var fade := clampf((1.0 - phase) * 1.7, 0.0, 1.0)
 		for arc in 3:
 			var start := float(arc) * TAU / 3.0 + phase * 1.4 + float(k)
 			var segment := NeonCut.circle(center, ring_radius, 12, start, start + TAU / 3.0 * 0.72)
-			canvas.draw_polyline(segment, Color(colour.lerp(Color.WHITE, 0.35), 0.95 * fade), 1.5 + 2.5 * (1.0 - phase), true)
+			canvas.draw_polyline(segment, Color(colour.lerp(Color.WHITE, 0.35), 0.95 * fade), 2.0 + 3.5 * (1.0 - phase), true)
 			(glow.loops as Array).append([segment, Color(colour * fade, 1.0), 0.6])
 	NeonGem.draw(canvas, glow, center, body * 0.80, turn, "medium", int(options.seed), float(options.hit), colour)
 	var throb := 0.5 + 0.5 * sin(elapsed * rate * TAU)
@@ -320,7 +320,6 @@ static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var facing := center.direction_to(aim) if aim.distance_squared_to(center) > 1.0 else Vector2.RIGHT
 	var warning := float(enemy.get("warning", 0.0))
 	var firing := float(enemy.get("laser", 0.0))
-	_orbiters(canvas, glow, center, facing, body, elapsed, colour, 3, 1.28, 1.22, int(options.seed))
 	var charge := 1.0 if firing > 0.0 else (0.55 + 0.45 * sin(elapsed * 14.0) if warning > 0.0 else 0.35)
 	var radius := body * 0.88
 	var violet: Color = NeonGem.COLOUR["large"]
@@ -595,7 +594,7 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 ## dim brown outside; brighter on the side swinging toward us, with slow swirls), and the far side
 ## of the disc bent over and under the shadow as bright arcs. The pull is light: faint arms, beads
 ## and contracting rings. A dotted ring marks the pull range.
-static func _lens(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, options: Dictionary) -> void:
+static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	NeonCut.dotted(canvas, NeonCut.circle(center, Special.LENS_RADIUS, 96), Color(colour, 0.16), 1.5)
 	var hole := body * 0.74
 	# User request 2026-10-15: the lens was too flashy. Kept: the pull range, one contracting ring and
@@ -603,8 +602,12 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: f
 	# and most of the bent-light arcs and disc streaks.
 	var phase := fposmod(elapsed * 0.45, 1.0)
 	canvas.draw_arc(center, lerpf(Special.LENS_RADIUS * 0.90, hole * 1.5, phase), 0.0, TAU, 72, Color(colour.lerp(Color.WHITE, 0.3), 0.22 * phase), 1.3, true)
-	var tilt := -0.30 + 0.06 * sin(elapsed * 0.5)
-	var flatten := 0.26
+	# It is a solid in space (user request 2026-10-18): the disc banks into its flight, opens and closes as it precesses, and its near half is drawn
+	# bigger than its far half.
+	var velocity := Vector2(enemy.get("velocity", Vector2.ZERO))
+	var moving := clampf(velocity.length() / 70.0, 0.0, 1.0)
+	var tilt := lerp_angle(-0.30, velocity.angle() * 0.55 - 0.30 * 0.45, moving * 0.8) + 0.10 * sin(elapsed * 0.5)
+	var flatten := 0.26 + 0.12 * sin(elapsed * 0.65) + 0.10 * moving
 	var hot := Color(1.0, 0.96, 0.86)
 	var amber := Color(1.0, 0.62, 0.26)
 	var ember := Color(0.55, 0.20, 0.10)
@@ -646,8 +649,8 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: f
 				var speed := 2.6 / pow(radius_k, 1.5)
 				var swirl := 0.22 + 0.78 * pow(0.5 + 0.5 * cos(2.0 * (middle - elapsed * speed) + float(k) * 0.35), 2.0)
 				var alpha := pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain)
-				var p0 := Vector2(cos(a0), sin(a0) * flatten).rotated(tilt) * body * radius_k
-				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k
+				var p0 := Vector2(cos(a0), sin(a0) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a0))
+				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a1))
 				canvas.draw_line(center + p0, center + p1, Color(warm, alpha), 1.3 + 1.5 * (1.0 - mix), true)
 
 ## The comet's damage trail as one smooth streak of light. Each point is a circle of damage (radius
@@ -791,13 +794,16 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 		var ring := sqrt(maxf(0.0, 1.0 - y * y))
 		var phi := float(i) * 2.39996
 		var n := spin * Vector3(cos(phi) * ring, y, sin(phi) * ring)
-		if n.z > hole_dot or n.z < -0.25: continue
+		if n.z > hole_dot + 0.02 or n.z < -0.46: continue
 		cells.append([n, i])
 	cells.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
 	var light := NeonCut.LIGHT.normalized()
 	for cell: Array in cells:
 		var n: Vector3 = cell[0]
 		var i := int(cell[1])
+		# Near the hollow in front and near the far side a stone grows smaller, so it comes and goes smoothly as the heap turns.
+		var presence := smoothstep(hole_dot + 0.02, hole_dot - 0.20, n.z) * smoothstep(-0.46, -0.16, n.z)
+		if presence <= 0.02: continue
 		var bulge := 0.90 + 0.18 * _noise(i + seed_value, 1)
 		var t1 := n.cross(Vector3(0, 1, 0))
 		if t1.length() < 0.1: t1 = n.cross(Vector3(1, 0, 0))
@@ -806,7 +812,7 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 		var tile := PackedVector2Array()
 		for j in 9:
 			var a := float(j) * TAU / 9.0 + float(i)
-			var reach := radius * spread * (0.72 + 0.55 * _noise(i + seed_value, j))
+			var reach := radius * spread * (0.72 + 0.55 * _noise(i + seed_value, j)) * presence
 			var v := n * radius * bulge + (t1 * cos(a) + t2 * sin(a)) * reach
 			tile.append(center + Vector2(v.x, v.y))
 		if Geometry2D.triangulate_polygon(tile).is_empty(): continue
@@ -977,75 +983,65 @@ static func _blast(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 	var pulse := 0.5 + 0.5 * sin(elapsed * (5.0 + 14.0 * heat))
 	var c := center + Vector2(sin(elapsed * 70.0), cos(elapsed * 61.0)) * body * 0.04 * heat
 	var seed_value := int(options.seed)
-	for k in 9:
-		var direction := Vector2.from_angle(float(k) * TAU / 9.0 + turn * 0.3)
-		var length := body * (1.30 + 0.35 * sin(elapsed * 3.0 + float(k) * 1.7) + 0.7 * heat)
-		canvas.draw_line(c + direction * body * 0.98, c + direction * length, Color(1.0, 0.60, 0.28, 0.30 + 0.45 * heat), 1.5, true)
-	# (The chunks that used to circle the rock were removed at the user's request, 2026-10-15.)
-	NeonGem.draw(canvas, glow, c, body * 0.92, turn, "large", seed_value, float(options.hit), colour, [Color(0.07, 0.03, 0.12), Color(0.52, 0.30, 0.50)], {"halo": false})
-	# Fissures: jagged lines running over the surface of the rock from three hot spots, forking,
-	# thick where they start and thin at their ends, turning with the rock.
-	var hot := Color(1.0, 0.50 + 0.35 * heat, 0.15 + 0.50 * heat).lerp(Color.WHITE, heat * pulse * 0.5)
-	var spin := NeonGem.spin_basis(seed_value, turn)
-	var ball := body * 0.92
-	var sources: Array = []
-	for i in 8:
-		var y := 1.0 - 2.0 * (float(i) + 0.5) / 8.0
-		var ring := sqrt(1.0 - y * y)
-		sources.append(Vector3(cos(float(i) * 2.39996) * ring, y, sin(float(i) * 2.39996) * ring))
-	for source_index in sources.size():
-		var origin: Vector3 = (sources[source_index] as Vector3).normalized()
-		var paths: Array = []
-		for branch in 2:
-			var heading := float(branch) * PI + float(source_index) * 1.3
-			var trunk := _surface_path(origin, heading, 5, 0.20, seed_value + source_index * 11 + branch)
-			paths.append(trunk)
-			paths.append(_surface_path(trunk[1], heading + (0.8 if branch % 2 == 0 else -0.8), 3, 0.16, seed_value + source_index * 17 + branch * 3))
-		for path: Array in paths:
-			var run := PackedVector2Array()
-			var first_width := 2.4
-			var visible_run := 0
-			for step in path.size():
-				var v: Vector3 = spin * (path[step] as Vector3)
-				# The fissures lie on the crystal (a little inside the ball it was cut from) and thin out toward its edge instead of being cut off there.
-				if v.z < 0.30:
-					run.clear()
-					continue
-				var limb := clampf((v.z - 0.30) / 0.40, 0.0, 1.0)
-				run.append(c + Vector2(v.x, v.y) * ball * 0.80)
-				visible_run += 1
-				if run.size() >= 2:
-					var width := lerpf(first_width, 0.9, float(step) / float(path.size())) * (0.35 + 0.65 * limb)
-					# A groove: dark cut, the wall facing the star (lower left of the cut) lit, the
-					# far wall in shadow, and only a narrow molten floor glowing at the bottom.
-					var from_point := run[run.size() - 2]
-					var to_point := run[run.size() - 1]
-					var side := (to_point - from_point).orthogonal().normalized()
-					if side.dot(NeonCut.LIGHT_2D) > 0.0: side = -side
-					canvas.draw_line(from_point, to_point, Color(0.02, 0.0, 0.03, 0.97 * limb), width + 1.6, true)
-					canvas.draw_line(from_point + side * (width * 0.5 + 0.5), to_point + side * (width * 0.5 + 0.5), Color(1.0, 0.80, 0.68, 0.85 * limb), 1.0, true)
-					canvas.draw_line(from_point - side * (width * 0.5 + 0.5), to_point - side * (width * 0.5 + 0.5), Color(0.0, 0.0, 0.0, 0.85 * limb), 1.0, true)
-					canvas.draw_line(from_point, to_point, Color(hot, (0.35 + 0.65 * heat) * limb), maxf(0.5, width * 0.40), true)
-			if run.size() >= 2: (glow.loops as Array).append([run, hot, 0.22 + 0.4 * heat])
-		var o: Vector3 = spin * origin
-		if o.z > 0.30:
-			(glow.spots as Array).append([c + Vector2(o.x, o.y) * ball * 0.80, body * 0.45 * clampf((o.z - 0.30) / 0.40, 0.0, 1.0), Color(1.0, 0.55, 0.2, 0.35 + 0.3 * heat)])
-	(glow.spots as Array).append([c, body * (1.0 + 0.5 * heat), Color(1.0, 0.45, 0.2, 0.28 + 0.30 * heat)])
-	# Round it: sparks circling in the hot air with a tail, and embers that leave it and fade, faster and brighter as it charges.
-	for k in 16:
-		var angle := float(k) * TAU / 16.0 + elapsed * (0.7 + 0.35 * float(k % 3)) * (1.0 + 1.5 * heat)
-		var orbit := body * (1.28 + 0.30 * sin(elapsed * 2.0 + float(k) * 1.9) + 0.35 * heat)
-		var at := c + Vector2.from_angle(angle) * orbit
-		var tail := c + Vector2.from_angle(angle - 0.22 - 0.1 * heat) * orbit
-		var spark := Color(1.0, 0.62 + 0.3 * _noise(seed_value + k, 4), 0.25 + 0.4 * heat, 0.85)
-		canvas.draw_line(tail, at, Color(spark, 0.35), 2.0, true)
-		canvas.draw_circle(at, 1.6 + 1.6 * _noise(seed_value + k, 5), spark)
-		(glow.spots as Array).append([at, body * 0.16, Color(1.0, 0.5, 0.2, 0.32)])
+	# The spikes standing out of the rock: tapered, flickering, orange at the root and white-hot at the tip (user request 2026-10-15/18).
 	for k in 14:
-		var life := fposmod(elapsed * (0.55 + 0.5 * heat) + float(k) * 0.37, 1.0)
-		var direction := Vector2.from_angle(float(k) * 2.399 + 0.6 * sin(float(k)))
-		var ember_at := c + direction * body * (0.95 + 0.9 * life) + Vector2(0, -body * 0.35 * life)
-		canvas.draw_circle(ember_at, (2.4 - 1.6 * life) * (1.0 + heat), Color(1.0, 0.7 - 0.35 * life, 0.25, 0.9 * (1.0 - life)))
+		var direction := Vector2.from_angle(float(k) * TAU / 14.0 + turn * 0.3 + 0.1 * sin(float(k) * 3.1))
+		var flick := 0.5 + 0.5 * sin(elapsed * (3.0 + 0.4 * float(k % 4)) + float(k) * 1.7)
+		var length := body * (1.18 + 0.30 * flick + 0.28 * float(k % 3) / 2.0 + 0.7 * heat)
+		var root_width := body * (0.075 + 0.02 * float(k % 2))
+		var base := c + direction * body * 0.92
+		var tip := c + direction * length
+		var side := direction.orthogonal() * root_width
+		canvas.draw_colored_polygon(PackedVector2Array([base + side, tip, base - side]), Color(1.0, 0.50 + 0.2 * flick, 0.18, 0.42 + 0.45 * heat))
+		canvas.draw_polygon(PackedVector2Array([base + side * 0.45, tip, base - side * 0.45]), PackedColorArray([Color(1.0, 0.72, 0.4, 0.7), Color(1.0, 0.98, 0.85, 0.95), Color(1.0, 0.72, 0.4, 0.7)]))
+		(glow.spots as Array).append([tip, body * 0.18, Color(1.0, 0.55, 0.2, 0.25 + 0.3 * heat)])
+	NeonGem.draw(canvas, glow, c, body * 0.92, turn, "large", seed_value, float(options.hit), colour, [Color(0.07, 0.03, 0.12), Color(0.52, 0.30, 0.50)], {"halo": false})
+	# Fissures: part of the model. Each face of the crystal carries its own cracks, in the plane of the face, so they turn with it and are hidden
+	# exactly when their face turns away (no cut-offs, no effect laid over the ball).
+	var hot := Color(1.0, 0.50 + 0.35 * heat, 0.15 + 0.50 * heat).lerp(Color.WHITE, heat * pulse * 0.5)
+	_face_cracks(canvas, glow, c, seed_value, hot, heat, body)
+	(glow.spots as Array).append([c, body * (1.0 + 0.5 * heat), Color(1.0, 0.45, 0.2, 0.28 + 0.30 * heat)])
+
+## Cracks in the planes of the faces that NeonGem.draw just drew (`last_faces`): a trunk from near the middle of the face toward an edge, forking
+## once; a groove with a lit wall, a dark wall and a molten floor. A crack never leaves its face, and it thins as the face turns edge-on.
+static func _face_cracks(canvas: CanvasItem, glow: Dictionary, center: Vector2, seed_value: int, hot: Color, heat: float, body: float) -> void:
+	for entry: Array in NeonGem.last_faces:
+		var corners: Array = entry[2]
+		var normal: Vector3 = entry[3]
+		var face_id: int = int(entry[4])
+		var facing := clampf(normal.z, 0.0, 1.0)
+		if facing < 0.02: continue
+		var middle := Vector3.ZERO
+		for corner: Vector3 in corners: middle += corner
+		middle /= float(corners.size())
+		var first: Vector3 = (corners[0] as Vector3) - middle
+		var face_radius := first.length()
+		var t1 := first.normalized()
+		var t2 := normal.cross(t1).normalized()
+		var branches := 2 + int(_noise(face_id + seed_value, 40) * 2.0)
+		for branch in branches:
+			var heading := _noise(face_id * 7 + branch + seed_value, 41) * TAU
+			var origin := (t1 * cos(heading + 2.0) + t2 * sin(heading + 2.0)) * face_radius * 0.18 * _noise(face_id + branch, 42)
+			var run := PackedVector2Array()
+			var point := middle + origin + normal * 0.6
+			for step in 5:
+				var turn_angle := heading + (_noise(face_id * 11 + branch * 5 + step + seed_value, 43) - 0.5) * 1.1
+				point += (t1 * cos(turn_angle) + t2 * sin(turn_angle)) * face_radius * 0.17
+				if (point - middle).length() > face_radius * 0.78: break
+				run.append(center + Vector2(point.x, point.y))
+			if run.size() < 2: continue
+			for i in run.size() - 1:
+				var width := lerpf(2.8, 1.0, float(i) / float(run.size())) * (0.4 + 0.6 * facing) * clampf(body / 30.0, 0.7, 1.4)
+				var a: Vector2 = run[i]
+				var b: Vector2 = run[i + 1]
+				var side := (b - a).orthogonal().normalized()
+				if side.dot(NeonCut.LIGHT_2D) > 0.0: side = -side
+				canvas.draw_line(a, b, Color(0.02, 0.0, 0.03, 0.97 * facing), width + 1.6, true)
+				canvas.draw_line(a + side * (width * 0.5 + 0.5), b + side * (width * 0.5 + 0.5), Color(1.0, 0.80, 0.68, 0.85 * facing), 1.0, true)
+				canvas.draw_line(a - side * (width * 0.5 + 0.5), b - side * (width * 0.5 + 0.5), Color(0.0, 0.0, 0.0, 0.85 * facing), 1.0, true)
+				canvas.draw_line(a, b, Color(hot, (0.35 + 0.65 * heat) * facing), maxf(0.5, width * 0.40), true)
+			(glow.loops as Array).append([run, hot, (0.22 + 0.4 * heat) * facing])
+		(glow.spots as Array).append([center + Vector2(middle.x, middle.y), body * 0.30 * facing, Color(1.0, 0.55, 0.2, (0.20 + 0.25 * heat) * facing)])
 
 ## 성간 파쇄자 (boss): a lumpy heap of big lilac stones with a hollow worn into its middle; the light
 ## sits down inside that hollow (under the stones, never over them) and leaks out through the
@@ -1064,24 +1060,17 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 	var seed_value := int(options.seed)
 	var spin := Basis(Vector3(0.3, 1.0, 0.2).normalized(), 0.35 * sin(elapsed * 0.35) + float(seed_value % 7) * 0.1)
 	var throb := 0.5 + 0.5 * sin(elapsed * 3.0)
-	# The hollow and the core inside it: a dark well, then a modelled crystal (faceted, lit from within) that turns slowly, under every stone.
+	# The hollow and the core inside it: the light, then a sharp faceted jewel that reflects it, both under every stone (user request 2026-10-18).
 	var amethyst := Color(0.66, 0.40, 1.0).lerp(Color(1.0, 0.30, 0.55), evo)
 	_radiance(canvas, glow, center, radius, amethyst, elapsed, evo, surge)
-	var core_size := radius * (0.54 + 0.08 * evo + 0.12 * surge + 0.02 * throb)
-	(glow.spots as Array).append([center, core_size * 1.6, Color(0.95, 0.85, 1.0, 0.12 + 0.08 * throb + 0.3 * surge)])
-	(glow.spots as Array).append([center, core_size * 3.0, Color(amethyst, 0.12 + 0.2 * surge)])
+	var core_size := radius * (0.60 + 0.08 * evo + 0.12 * surge + 0.02 * throb)
+	# A long, pointed crystal standing upright and rolling about its axis; its faces catch the light one after another (no particles).
+	NeonGem.draw(canvas, glow, center, core_size, elapsed * 0.45, "large", seed_value + 99, 0.0, amethyst, [Color(0.14, 0.02, 0.40).lerp(Color(0.40, 0.01, 0.18), evo), Color(1.0, 0.94, 1.0).lerp(Color(1.0, 0.92, 0.82), evo)], {"halo": false, "angle": -PI * 0.5, "point": true, "stretch": Vector3(1.65, 0.80, 0.80), "taper": 0.55, "roll": elapsed * 0.55, "twinkle": elapsed * 0.45})
 	# The stones, over it, with a hollow left open at the front.
 	var dark := Color(0.19, 0.06, 0.44).lerp(Color(0.34, 0.04, 0.16), evo)
 	var lit := Color(0.86, 0.66, 1.0).lerp(Color(1.0, 0.62, 0.55), evo)
 	var rim := Color(0.80, 0.52, 1.0).lerp(Color(1.0, 0.34, 0.26), evo)
 	_cluster(canvas, glow, center, radius, spin, 24, 0.38, dark, lit, rim, seed_value, 0.80, false)
-	# The jewel in the middle of the setting: a big violet crystal, cut and lit from within, with glints crossing it.
-	NeonGem.draw(canvas, glow, center, core_size, elapsed * 0.45, "large", seed_value + 99, 0.0, amethyst, [Color(0.20, 0.04, 0.50).lerp(Color(0.46, 0.02, 0.22), evo), Color(0.98, 0.90, 1.0).lerp(Color(1.0, 0.90, 0.80), evo)], {"halo": false})
-	for k in 4:
-		var glint_at := center + Vector2.from_angle(elapsed * 0.9 + float(k) * 1.7) * core_size * 0.5
-		var glint := core_size * 0.34 * clampf(0.5 + 0.5 * sin(elapsed * 3.0 + float(k) * 1.7), 0.0, 1.0)
-		if glint > 1.0:
-			canvas.draw_colored_polygon(PackedVector2Array([glint_at + Vector2(0, -glint), glint_at + Vector2(glint * 0.16, -glint * 0.16), glint_at + Vector2(glint, 0), glint_at + Vector2(glint * 0.16, glint * 0.16), glint_at + Vector2(0, glint), glint_at + Vector2(-glint * 0.16, glint * 0.16), glint_at + Vector2(-glint, 0), glint_at + Vector2(-glint * 0.16, -glint * 0.16)]), Color(1.0, 0.98, 1.0, 0.92))
 	if phase >= 2:
 		# Flare arcs sweeping round the whole, and eight red spikes standing out of it, both growing with the change.
 		for k in 4:
@@ -1119,23 +1108,24 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 ## The light the crusher's core gives off, in place of a flat disc: a soft fan of colour that fades toward the stones, slow shafts of light
 ## turning behind them and a pool of glows of falling strength (user request 2026-10-18).
 static func _radiance(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, amethyst: Color, elapsed: float, evo: float, surge: float) -> void:
+	# The halo behind the whole body: several overlapping glows of falling strength, denser than before.
+	for k in 5:
+		_back_glow(glow, center, radius * (1.25 + 0.65 * float(k) + 0.5 * surge), Color(amethyst, 0.62 - 0.08 * float(k) + 0.2 * surge))
 	var well := PackedVector2Array()
 	var steps := 48
 	for i in steps + 1: well.append(center + Vector2.from_angle(float(i) * TAU / float(steps)) * radius * 1.0)
 	var deep := Color(0.10, 0.02, 0.20).lerp(Color(0.20, 0.02, 0.06), evo)
 	for i in steps:
-		canvas.draw_polygon(PackedVector2Array([center, well[i], well[i + 1]]), PackedColorArray([Color(amethyst.darkened(0.45), 0.95), Color(deep, 0.95), Color(deep, 0.95)]))
+		canvas.draw_polygon(PackedVector2Array([center, well[i], well[i + 1]]), PackedColorArray([Color(amethyst.darkened(0.30), 0.95), Color(deep, 0.95), Color(deep, 0.95)]))
 	for k in 9:
 		var angle := elapsed * 0.22 + float(k) * TAU / 9.0
 		var reach := radius * (1.7 + 0.25 * sin(elapsed * 1.3 + float(k) * 2.0) + 0.3 * surge)
-		var strength := 0.22 * (0.55 + 0.45 * sin(elapsed * 1.6 + float(k) * 1.4)) + 0.2 * surge
+		var strength := 0.30 * (0.55 + 0.45 * sin(elapsed * 1.6 + float(k) * 1.4)) + 0.2 * surge
 		var side := Vector2.from_angle(angle).orthogonal() * radius * 0.10
 		canvas.draw_polygon(PackedVector2Array([center + side, center - side, center + Vector2.from_angle(angle) * reach + side * 3.0, center + Vector2.from_angle(angle) * reach - side * 3.0]), PackedColorArray([Color(amethyst, strength), Color(amethyst, strength), Color(amethyst, 0.0), Color(amethyst, 0.0)]))
-	for k in 6:
-		(glow.spots as Array).append([center, radius * (0.55 + 0.5 * float(k) + 0.5 * surge), Color(amethyst, 0.15 - 0.02 * float(k) + 0.08 * surge)])
 
-## The 절단자's trail (user request 2026-10-18): a ribbon through the places it has been in the last 0.65 s, wide and hot near the head and thinning to
-## nothing, with a pale core, soft light along it and sparks flung off to both sides. It fades by time, so it never ends in a cut.
+## The 절단자's trail (user request 2026-10-18): a smooth ribbon through the places it has been in the last 0.65 s, with a pale core, soft light along it and sparks
+## flung off to both sides. It fades by time, so it never ends in a cut.
 static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, size: float, elapsed: float, seed_value: int) -> void:
 	var trail: Array = enemy.get("rush_trail", [])
 	var count := trail.size()
@@ -1201,8 +1191,11 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 		for k in 8:
 			var gap := Vector2.from_angle(float(k) * PI * 0.25 - PI * 0.125 + elapsed * 0.10)
 			_glow_diamond(canvas, glow, center + gap * radius * (1.78 + 0.05 * sin(elapsed * 2.6 + float(k))), radius * 0.08, radius * 0.19, gap.angle(), colour, 0.7 + 0.4 * sin(elapsed * 3.4 + float(k) * 0.9))
-	# Eight chunky stone plates.
+	# Eight chunky stone plates, each with its own health (10,000); a broken one is gone.
+	var plate_health: Array = enemy.get("plates", [])
 	for i in 8:
+		if i < plate_health.size() and float(plate_health[i]) <= 0.0: continue
+		var plate_strength: float = clampf(float(plate_health[i]) / Special.EYE_PLATE_HEALTH, 0.0, 1.0) if i < plate_health.size() else 1.0
 		var a0 := float(i) * TAU / 8.0 - PI * 0.5 + 0.06 - elapsed * 0.18
 		var a1 := a0 + TAU / 8.0 - 0.12
 		var plate := PackedVector2Array()
@@ -1223,8 +1216,14 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 		outline.append(plate[0])
 		# Light chases round the plates.
 		var chase := 0.5 + 0.5 * sin(elapsed * 3.0 - float(i) * 0.8)
-		canvas.draw_polyline(outline, Color(1.0, 0.5, 0.88, 0.35 + 0.4 * chase), 3.4, true)
-		canvas.draw_polyline(outline, Color(1.0, 0.82, 0.96, 0.6 + 0.4 * chase), 1.2, true)
+		canvas.draw_polyline(outline, Color(1.0, 0.5, 0.88, (0.35 + 0.4 * chase) * (0.45 + 0.55 * plate_strength)), 3.4, true)
+		canvas.draw_polyline(outline, Color(1.0, 0.82, 0.96, (0.6 + 0.4 * chase) * (0.45 + 0.55 * plate_strength)), 1.2, true)
+		if plate_strength < 0.66:
+			# Cracks across a worn plate.
+			for crack in int(ceil((1.0 - plate_strength) * 4.0)):
+				var from_at: Vector2 = plate[1 + crack]
+				var to_at: Vector2 = plate[plate.size() - 2 - crack]
+				canvas.draw_line(from_at, from_at.lerp(to_at, 0.6), Color(0.03, 0.0, 0.06, 0.9), 1.6, true)
 		canvas.draw_line(plate[2], plate[plate.size() - 3], Color(1.0, 0.7, 0.9, 0.35), 1.0, true)
 	# The heap with its round socket.
 	var wobble := Basis(Vector3(0, 0, 1), elapsed * 0.22) * Basis(Vector3(1, 0, 0), 0.06 * sin(elapsed * 0.7))
@@ -1259,7 +1258,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 		var reach := eye_r * (0.50 + 0.16 * _noise(seed_value + k, 8))
 		canvas.draw_line(iris_at + fibre * eye_r * 0.17, iris_at + fibre * reach, Color(1.0, 0.92, 0.97, 0.18 + 0.22 * _noise(seed_value + k, 9)), 1.0, true)
 	# The slit.
-	var slit_w := eye_r * 0.11 * (1.0 + 0.30 * sin(elapsed * 1.3))
+	var slit_w := eye_r * 0.11
 	var slit_h := eye_r * 0.50
 	var slit := PackedVector2Array()
 	for i in 32: slit.append(iris_at + Vector2(cos(float(i) * TAU / 32.0) * slit_w, sin(float(i) * TAU / 32.0) * slit_h))

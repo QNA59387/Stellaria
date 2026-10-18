@@ -497,8 +497,8 @@
       "name": "우주 분석",
       "tier": 0,
       "effect": "xp",
-      "value": 0.1,
-      "description": "경험치 획득 +10%",
+      "value": 0.06,
+      "description": "경험치 획득 +6%",
       "cap": 5
     },
     {
@@ -605,8 +605,8 @@
       "name": "우주 분석",
       "tier": 1,
       "effect": "xp",
-      "value": 0.15,
-      "description": "경험치 획득 +15%",
+      "value": 0.09,
+      "description": "경험치 획득 +9%",
       "cap": 5
     },
     {
@@ -713,8 +713,8 @@
       "name": "우주 분석",
       "tier": 2,
       "effect": "xp",
-      "value": 0.22,
-      "description": "경험치 획득 +22%",
+      "value": 0.13,
+      "description": "경험치 획득 +13%",
       "cap": 5
     },
     {
@@ -821,8 +821,8 @@
       "name": "우주 분석",
       "tier": 3,
       "effect": "xp",
-      "value": 0.32,
-      "description": "경험치 획득 +32%",
+      "value": 0.19,
+      "description": "경험치 획득 +19%",
       "cap": 5
     },
     {
@@ -929,8 +929,8 @@
       "name": "우주 분석",
       "tier": 4,
       "effect": "xp",
-      "value": 0.45,
-      "description": "경험치 획득 +45%",
+      "value": 0.27,
+      "description": "경험치 획득 +27%",
       "cap": 5
     },
     {
@@ -1669,8 +1669,8 @@
       "name": "풍요의 별",
       "tier": 7,
       "effect": "xp",
-      "value": 0.35,
-      "description": "경험치 획득 +35%",
+      "value": 0.21,
+      "description": "경험치 획득 +21%",
       "cap": 3
     },
     {

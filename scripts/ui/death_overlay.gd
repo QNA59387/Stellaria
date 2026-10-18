@@ -5,8 +5,8 @@ extends Control
 
 const TITLE := "전투기 격추"
 const TAG := "S I G N A L   L O S T"
-const FONT_TITLE := preload("res://assets/fonts/VITRO-Core.otf")
-const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
+const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
+const FONT_NUM := preload("res://assets/fonts/Audiowide-Regular.ttf")
 
 var age := 0.0
 var progress := 0.0

@@ -10,11 +10,11 @@ extends RefCounted
 ## Pure drawing: the world gives the canvas, the rectangle and the numbers.
 
 const NAMES := ["롤", "금속", "네온", "크리스탈", "가시"]
-const MIN_GAP := 1.8
+const MIN_GAP := 1.5
 
 ## The smallest division in health units for a bar `width` px wide holding `max_hp`.
 static func unit_for(max_hp: float, width: float) -> float:
-	var unit := 10.0
+	var unit := 5.0
 	while max_hp / unit > width / MIN_GAP: unit *= 10.0
 	return unit
 

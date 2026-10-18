@@ -1,0 +1,70 @@
+extends Control
+## The health and shield bars of the HUD (user request 2026-10-18): slanted segments like the Overwatch bars, one per 20 points, with a heavier
+## divider at every 100 like the League of Legends bars. When the bar holds so much that a segment would be thinner than a few pixels the unit
+## grows by fives (20 -> 100 -> 500 ...) and so does the heavy divider. `value` and `max_value` work like a ProgressBar's; the first child
+## label (made by the HUD) carries the numbers.
+
+const Fonts = preload("res://scripts/ui/fonts.gd")
+
+var value := 0.0:
+	set(new_value):
+		value = new_value
+		queue_redraw()
+var max_value := 100.0:
+	set(new_value):
+		max_value = maxf(1.0, new_value)
+		queue_redraw()
+var colour := Color("ff4d6d")
+## "plus" (health) or "shield"; drawn thin, left of the segments.
+var glyph := ""
+var unit := 20.0
+var big := 100.0
+var slant := 7.0
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _draw() -> void:
+	var h := size.y
+	var left := 0.0
+	if glyph != "":
+		_glyph(Vector2(10.0, h * 0.5))
+		left = 24.0
+	var track := size.x - left - slant
+	var step_unit := unit
+	var step_big := big
+	while max_value / step_unit > track / 4.5:
+		step_unit *= 5.0
+		step_big *= 5.0
+	var count := int(ceil(max_value / step_unit - 0.0001))
+	var step := track / float(count)
+	var gap := 2.0
+	var dark := Color(0.02, 0.04, 0.09, 0.78)
+	var edge := Color(colour.lightened(0.5), 0.45)
+	for i in count:
+		var x0 := left + step * float(i)
+		var x1 := x0 + step - gap
+		var shape := PackedVector2Array([Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1, h), Vector2(x0, h)])
+		draw_colored_polygon(shape, dark)
+		var fraction := clampf((value - float(i) * step_unit) / step_unit, 0.0, 1.0)
+		if fraction > 0.0:
+			var reach := (x1 - x0) * fraction
+			var filled := PackedVector2Array([Vector2(x0 + slant, 0), Vector2(x0 + slant + reach, 0), Vector2(x0 + reach, h), Vector2(x0, h)])
+			draw_colored_polygon(filled, colour.darkened(0.25))
+			var upper := PackedVector2Array([Vector2(x0 + slant, 0), Vector2(x0 + slant + reach, 0), Vector2(x0 + reach + slant * 0.5, h * 0.5), Vector2(x0 + slant * 0.5, h * 0.5)])
+			draw_colored_polygon(upper, colour)
+			draw_line(Vector2(x0 + slant, 0.5), Vector2(x0 + slant + reach, 0.5), Color(1, 1, 1, 0.55), 1.0)
+		draw_polyline(shape + PackedVector2Array([shape[0]]), edge if fraction > 0.0 else Color(edge, 0.22), 1.0, true)
+		# The heavy divider before every `step_big` points.
+		if i > 0 and is_zero_approx(fposmod(float(i) * step_unit, step_big)):
+			var xb := x0 - gap * 0.5
+			draw_line(Vector2(xb + slant, -3.0), Vector2(xb, h + 3.0), Color(1, 1, 1, 0.9), 2.2, true)
+
+func _glyph(at: Vector2) -> void:
+	var line := Color(colour.lightened(0.35), 0.95)
+	if glyph == "plus":
+		draw_line(at + Vector2(-6, 0), at + Vector2(6, 0), line, 2.4, true)
+		draw_line(at + Vector2(0, -6), at + Vector2(0, 6), line, 2.4, true)
+	else:
+		var shield := PackedVector2Array([at + Vector2(-6, -6), at + Vector2(6, -6), at + Vector2(6, 1), at + Vector2(0, 7), at + Vector2(-6, 1), at + Vector2(-6, -6)])
+		draw_polyline(shield, line, 2.0, true)

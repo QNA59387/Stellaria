@@ -20,7 +20,7 @@ var marks: Array = [] # health fractions of the phase thresholds (descending)
 var _last_value := -1.0
 var _flash := 0.0
 var _intro := 0.0
-const NAME_FONT = preload("res://assets/fonts/VITRO-Core.otf")
+const NAME_FONT = preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 var _font: Font
 
 func _init() -> void:

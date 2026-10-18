@@ -131,6 +131,7 @@ func _pause_summary() -> Control:
 	box.name = "PauseSummary"
 	box.add_theme_constant_override("separation", 14)
 	box.custom_minimum_size = Vector2(0, SCROLL_SIZE.y)
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	if in_run:
 		var grid := GridContainer.new()
 		grid.columns = 3
@@ -147,20 +148,6 @@ func _pause_summary() -> Control:
 			["콤보", "%d" % state.combo, Color(0.8, 0.6, 1.0)],
 			["기체 체력", "%d / %d" % [int(ceilf(state.hp)), int(state.max_hp)], Color(0.45, 0.95, 0.95)]]
 		for tile: Array in tiles: grid.add_child(_tile(String(tile[0]), String(tile[1]), tile[2]))
-	var legend := Label.new()
-	legend.text = "— 조작 —"
-	legend.add_theme_font_size_override("font_size", 15)
-	legend.add_theme_color_override("font_color", MUTED)
-	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(legend)
-	var keys := HFlowContainer.new()
-	keys.alignment = FlowContainer.ALIGNMENT_CENTER
-	keys.add_theme_constant_override("h_separation", 10)
-	keys.add_theme_constant_override("v_separation", 10)
-	box.add_child(keys)
-	var chips: Array = [["← →", "탭 전환"], ["TAB", "다음 탭"], ["ESC", "닫기"]]
-	if in_run: chips.append_array([["Q", "출격 포기"], ["P", "카드 확률"], ["H", "도감"], ["F", "특전"]])
-	for chip: Array in chips: keys.add_child(_key_chip(String(chip[0]), String(chip[1])))
 	return box
 
 func _tile(caption: String, value: String, colour: Color) -> Control:
@@ -267,7 +254,6 @@ func _settings() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
 	body.add_child(column)
-	column.add_child(_head("창 크기  ·  바로 적용되고 저장됩니다  (16:9 유지)", 19, 520.0))
 	DisplaySettings.resolution_buttons(column, func() -> void: tab_selected.emit(Info.SETTINGS), 520.0)
 	return body
 
@@ -282,7 +268,6 @@ func _sound() -> Control:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 6)
 	scroll.add_child(body)
-	body.add_child(_head("소리 크기  ·  바로 적용되고 저장됩니다", 18, 0.0))
 	var game := DisplaySettings.app()
 	var rows := [
 		["master", "전체 소리", "모든 소리의 기준"],
@@ -306,10 +291,6 @@ func _sound() -> Control:
 		title.add_theme_font_override("font", Fonts.ui_bold())
 		title.add_theme_font_size_override("font_size", 19)
 		names.add_child(title)
-		var note := _text(String(entry[2]), false)
-		note.add_theme_font_size_override("font_size", 12)
-		note.add_theme_color_override("font_color", MUTED)
-		names.add_child(note)
 		var mute: Button = PlateButton.new()
 		mute.name = "Mute_%s" % key
 		mute.custom_minimum_size = Vector2(86, 44)
@@ -399,7 +380,7 @@ func _odds(parent: Control) -> void:
 	var head := Rich.label("카드 등급  ·  Lv.%d  ·  행운 ×%.2f" % [state.level, state.luck_multiplier()], 19)
 	head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
 	left.add_child(head)
-	left.add_child(Rich.label("3장 중 각 등급의 평균 비율입니다. 신성은 Lv.8부터 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
+	left.add_child(Rich.label("신성은 Lv.8부터 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
 	var probabilities: Array[float] = state.tier_probabilities()
 	var top := 0.0
 	for share in probabilities: top = maxf(top, share)
@@ -408,7 +389,6 @@ func _odds(parent: Control) -> void:
 	var title := Rich.label("속성  ·  현재 선택 *%s*" % state.attribute, 19)
 	title.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
 	right.add_child(title)
-	right.add_child(Rich.label("E 키로 바꿀 수 있고, 고른 속성이 가장 자주 나옵니다.", 15))
 	var odds: Dictionary = state.attribute_odds()
 	var best := 0.0
 	for group: String in state.CardLines.GROUPS: best = maxf(best, float(odds[group]))

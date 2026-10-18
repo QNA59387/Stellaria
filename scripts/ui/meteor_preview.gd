@@ -11,7 +11,7 @@ const OVERSAMPLE := 3
 ## Radius on the picture that a meteor body is fitted to (the ordinary meteor is the measure).
 const FIT := 62.0
 ## Kinds whose drawn body is smaller than their radius say get a little more zoom, so every picture is as big as the ordinary meteor.
-const BOOST := {18: 1.35, 12: 1.15, 16: 1.0, 24: 1.1}
+const ZOOM := {0: 1.0, 1: 0.95, 2: 1.03, 4: 0.8, 5: 0.78, 6: 1.07, 7: 1.07, 8: 0.89, 9: 1.01, 10: 0.9, 12: 1.06, 13: 0.52, 14: 0.75, 15: 1.08, 16: 0.92, 17: 0.59, 18: 1.43, 19: 0.69, 20: 0.76, 21: 0.69, 22: 0.92, 23: 0.8, 24: 0.83, 25: 0.93, 26: 1.1}
 
 var state: RefCounted
 var world: Node2D
@@ -19,6 +19,8 @@ var stage: Node2D
 var enemy: Dictionary = {}
 var viewport := SubViewport.new()
 var kind := -1
+## The zoom table is off while it is being measured (tests/measure_preview.gd).
+var use_boost := true
 var _clock := 0.0
 
 func _init() -> void:
@@ -67,7 +69,7 @@ func show_kind(kind_id: int, catalog: Dictionary) -> void:
 	world.bind(state)
 	if world.backdrop_layer != null: world.backdrop_layer.visible = false
 	# The world resets its own position every frame (screen shake), so the placing and the zoom are done by a node above it.
-	var fit := clampf(FIT * float(BOOST.get(kind, 1.0)) / (float(enemy.radius) * 1.18), 0.5, 6.0)
+	var fit := clampf(FIT * (float(ZOOM.get(kind, 1.0)) if use_boost else 1.0) / (float(enemy.radius) * 1.18), 0.5, 6.0)
 	stage = Node2D.new()
 	stage.scale = Vector2(fit, fit)
 	stage.position = VIEW * 0.5

@@ -870,25 +870,8 @@ func _draw() -> void:
 		if int(comet.kind) in COMET_KINDS and comet.hp > 0:
 			comet_heads[int(comet.id)] = Vector2(comet.pos)
 			comet_motion[int(comet.id)] = Vector2(comet.velocity)
-	# A comet that has just died leaves a ghost head at its last place that thins to nothing in 0.5 s, so its trail narrows smoothly.
+	# (A comet that dies leaves its trail tapering on in the trail itself, see SpecialEnemies.comet_death.)
 	var comet_fades := {}
-	for id: int in _last_comet_heads.keys():
-		if not comet_heads.has(id) and not comet_ghosts.has(id): comet_ghosts[id] = {"pos": _last_comet_heads[id], "velocity": _last_comet_motion.get(id, Vector2.ZERO), "since": state.elapsed}
-	for id: int in comet_ghosts.keys():
-		var gone: float = state.elapsed - float(comet_ghosts[id].since)
-		if gone >= 0.4 or comet_heads.has(id):
-			comet_ghosts.erase(id)
-			continue
-		var smooth: float = 1.0 - gone / 0.4
-		# The ghost keeps flying on, thinning, so the ribbon narrows over a stretch of its length instead of ending flat.
-		comet_heads[id] = Vector2(comet_ghosts[id].pos) + Vector2(comet_ghosts[id].velocity) * gone * 0.3
-		comet_fades[id] = smooth * smooth * (3.0 - 2.0 * smooth)
-	_last_comet_heads = {}
-	_last_comet_motion = {}
-	for id: int in comet_heads.keys():
-		if not comet_fades.has(id):
-			_last_comet_heads[id] = comet_heads[id]
-			_last_comet_motion[id] = comet_motion.get(id, Vector2.ZERO)
 	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
 	for zone: Dictionary in state.mine_zones:
 		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)
@@ -1280,7 +1263,7 @@ func _draw() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
 	if state.dying: _draw_ship_death()
-	if not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
+	if not preview and not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 		draw_set_transform(Vector2.ZERO)

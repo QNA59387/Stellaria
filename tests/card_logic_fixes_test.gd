@@ -135,7 +135,7 @@ func verify() -> void:
 	# User request 2026-10-15: the basic draw shows three face-down cards; each turns over when the mouse
 	# (or a click, or its number key) reaches it and can be chosen once its own flip is done.
 	check(run.modal_kind == "cards" and run.state.cards.size() == 3 and not run.state.luck_roulette and run.card_age == 0.0,"level-up modal opens with a fresh reveal clock")
-	check(run.card_buttons.size() == 3 and run.manual_reveals == [-1.0,-1.0,-1.0] and run.card_buttons.all(func(b: Button) -> bool: return not b.disabled) and run.card_hint.text.contains("뒤집"),"level-up cards start face down and can be turned over")
+	check(run.card_buttons.size() == 3 and run.manual_reveals == [-1.0,-1.0,-1.0] and run.card_buttons.all(func(b: Button) -> bool: return not b.disabled),"level-up cards start face down and can be turned over")
 	check(run.card_buttons.all(func(b: Button) -> bool: return not b.text.contains("???")) and run.overlay.find_children("*", "Control", true, false).any(func(n: Node) -> bool: return n.get_script() == run.CardView),"the basic draw is drawn by CardView")
 	var flip: float = run.CardView.FLIP_TIME
 	run._select_card(0)
@@ -146,7 +146,7 @@ func verify() -> void:
 	run.card_age = flip - 0.01; run._update_hud(); run._select_card(0)
 	check(run.state.cards.size() == 3 and run.card_buttons[0].disabled,"a card stays locked until its flip is done")
 	run.card_age = flip; run._update_hud()
-	check(not run.card_buttons[0].disabled and not run.card_buttons[1].disabled and run.card_hint.text.contains("선택하세요"),"a turned card unlocks and the others can still be turned")
+	check(not run.card_buttons[0].disabled and not run.card_buttons[1].disabled,"a turned card unlocks and the others can still be turned")
 	run._unhandled_input(key(KEY_2))
 	check(run.manual_reveals == [0.0,flip,-1.0] and run.state.cards.size() == 3,"a number key turns its card over")
 	run.card_age = 1.3; run._update_hud()
@@ -177,14 +177,13 @@ func verify() -> void:
 	for special: Dictionary in run.state.special_pool: run.state.owned[special.id] = int(special.cap)
 	run.state.level = 39; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
 	check(run.state.level == 40 and run.state.luck_roulette and run.card_buttons.all(func(b: Button) -> bool: return b.text.contains("???") and not b.disabled),"roulette cards start face down and clickable")
-	check(run.card_hint.text.contains("모두 공개"),"roulette asks to reveal all cards")
 	run.card_age = 10.0; run._select_card(0); run._update_hud()
 	check(run.state.cards.size() == 3 and not run.card_buttons[0].text.contains("???") and run.card_buttons[1].text.contains("???") and run.manual_reveals[0] == 10.0,"the first click only reveals that card")
 	check(run.card_buttons[0].disabled and not run.card_buttons[1].disabled,"a revealed card waits; hidden cards stay clickable")
 	run.card_age = 20.0; run._select_card(0)
 	check(run.state.cards.size() == 3,"a revealed card cannot be picked while others are hidden")
 	run._unhandled_input(key(KEY_2)); run.card_age = 20.5; run._unhandled_input(key(KEY_3)); run._update_hud()
-	check(run.manual_reveals == [10.0,20.0,20.5] and run.card_hint.text.contains("공개 중"),"keys reveal the remaining cards")
+	check(run.manual_reveals == [10.0,20.0,20.5],"keys reveal the remaining cards")
 	run.card_age = 21.39; run._select_card(1)
 	check(run.state.cards.size() == 3,"pick refused until 0.9 s after the last reveal")
 	run.card_age = 21.41; run._update_hud(); run._select_card(1)

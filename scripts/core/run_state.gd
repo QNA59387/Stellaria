@@ -25,6 +25,8 @@ const Ultimates = preload("res://scripts/core/ultimates.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
+## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
+const XP_SCALE := 0.7
 const BOUNDS := Rect2(18, 22, 1244, 674)
 const SPECIAL_CHEST_CHANCE := 0.01
 # User request 2026-10-15: one special card per draw (it was three picks per chest).
@@ -465,6 +467,19 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				if contact < first:
 					first = contact
 					victim = enemy
+			# The observer's plates stop a shot that passes through one (and take its damage).
+			var plate_hit: Array = [INF, -1]
+			var plate_owner: Dictionary = {}
+			for candidate: Dictionary in enemies:
+				if int(candidate.kind) != 14 or candidate.hp <= 0: continue
+				var found := SpecialEnemies.eye_plate_contact(self,candidate,previous,bullet.pos,float(bullet.get("radius",4)))
+				if float(found[0]) < float(plate_hit[0]):
+					plate_hit = found
+					plate_owner = candidate
+			if float(plate_hit[0]) < first and not plate_owner.is_empty():
+				SpecialEnemies.hit_eye_plate(self,plate_owner,int(plate_hit[1]),float(bullet.damage),previous.lerp(bullet.pos,float(plate_hit[0])))
+				bullets.erase(bullet)
+				break
 			var satellite := SpecialEnemies.first_satellite_contact(self,bullet,previous)
 			if not satellite.is_empty() and float(satellite.contact) < first:
 				SpecialEnemies.hit_satellite(self,bullet,satellite)
@@ -495,6 +510,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
 			Synergy.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
+			SpecialEnemies.comet_death(self, enemy)
 			if over: return
 			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
 			if enemy.kind == 24:
@@ -524,7 +540,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: gem.velocity *= exp(-dt * 3.8)
 		gem.pos = (gem.pos + gem.velocity * dt).clamp(Vector2(12, 90), Vector2(1268, 708))
 		if segment_hits(previous, gem.pos, player, 20):
-			var gain: float = gem.value * (1 + stat("xp"))
+			var gain: float = gem.value * (1 + stat("xp")) * XP_SCALE
 			xp += gain
 			xp_gained += gain
 			orbs_collected += 1

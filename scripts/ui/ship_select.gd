@@ -10,9 +10,9 @@ const Ships = preload("res://scripts/core/ships.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const Backdrop = preload("res://scripts/ui/panel_backdrop.gd")
+const Nebula = preload("res://scripts/ui/nebula_backdrop.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
-const FONT_TITLE := preload("res://assets/fonts/VITRO-Core.otf")
+const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 
 const ACCENT := Color("40dfe8")
 
@@ -107,7 +107,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(shade)
-	add_child(Backdrop.new())
+	add_child(Nebula.new())
 	var title := Label.new()
 	title.text = "기체 선택"
 	title.position = Vector2(70, 24)
@@ -122,12 +122,6 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	rule.size = Vector2(1140, 2)
 	rule.color = Color(ACCENT, 0.4)
 	add_child(rule)
-	var hint := Label.new()
-	hint.text = "육각형과 오른쪽 수치는 출격 시 성능입니다 · 축에 마우스를 올리면 실제 수치가 보입니다"
-	hint.position = Vector2(70, 82)
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", Color("8fb4d6"))
-	add_child(hint)
 	# Left: the list.
 	var list := VBoxContainer.new()
 	list.position = Vector2(40, 118)

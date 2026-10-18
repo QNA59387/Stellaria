@@ -118,7 +118,7 @@ func verify() -> void:
 	press(KEY_ESCAPE)
 	check(not run.state.paused and run.modal_kind == "" and not run.overlay.visible,"ESC closes the panel from any tab")
 	press(KEY_P)
-	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("3장 중 각 등급의 평균 비율"),"P opens the odds tab")
+	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("카드 등급"),"P opens the odds tab")
 	press(KEY_H)
 	check(run.modal_kind == "codex" and run.panel.book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 2,"H switches to the meteor codex (the two removed meteors are not listed)")
 	press(KEY_ENTER)

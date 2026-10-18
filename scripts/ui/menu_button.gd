@@ -4,7 +4,7 @@ extends Button
 ## breathing glow. `text` stays what it says (tests and screen readers read it); the engine's own drawing of it is switched off.
 
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
+const FONT_NUM := preload("res://assets/fonts/Audiowide-Regular.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
 
 var colour := ACCENT
@@ -53,7 +53,7 @@ func _draw() -> void:
 	var split := text.find(" / ")
 	var name_text := text.substr(0, split).strip_edges() if split >= 0 else text
 	var key_text := text.substr(split + 3).strip_edges() if split >= 0 else ""
-	var font := Fonts.ui_bold()
+	var font := Fonts.button()
 	var name_size := 27 if primary else 22
 	var text_colour := Color.WHITE if lit else Color(0.82, 0.9, 0.97)
 	if disabled: text_colour = Color(0.45, 0.52, 0.6)
