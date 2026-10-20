@@ -7,7 +7,7 @@ const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF
 
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
 	if enemy.hp <= 0 or amount <= 0: return
-	if int(enemy.kind) in [13,14] and s.BossSpecial.shielded(s,enemy):
+	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy)):
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)

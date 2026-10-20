@@ -196,6 +196,30 @@ func _draw_boss_menace() -> void:
 			draw_line(Vector2(edge_x, 0), Vector2(edge_x + 20.0, length), Color(colour, 0.5 * strength), 3.0, true)
 			draw_line(Vector2(edge_x, 720), Vector2(edge_x - 20.0, 720.0 - length), Color(colour, 0.5 * strength), 3.0, true)
 
+## Light of the boss body animation: a swell of glow and cracks of light across the shell.
+func _draw_boss_pose_light(e: Dictionary, at: Vector2, drawn: float) -> void:
+	var pose: Dictionary = state.BossFx.pose(e)
+	var colour: Color = state.BossFlow.COLORS[int(e.kind)]
+	if float(pose.glow) > 0.01: glows.append([at, drawn * 2.4, Color(colour.lerp(Color.WHITE, 0.4), 0.45 * float(pose.glow))])
+	var crack: float = float(pose.crack)
+	if crack <= 0.01: return
+	for k in 7:
+		var direction := Vector2.from_angle(float(k) * TAU / 7.0 + float(int(e.id) % 5))
+		var points := PackedVector2Array([at + direction * drawn * 0.15])
+		for step in 3:
+			var reach := drawn * (0.15 + 0.3 * float(step + 1)) * crack
+			points.append(at + direction.rotated(0.35 * sin(float(k * 3 + step))) * reach)
+		draw_polyline(points, Color(1.0, 0.95, 0.85, 0.9 * crack), 2.0, true)
+		draw_polyline(points, Color(colour, 0.5 * crack), 5.0, true)
+
+## Shared boss presentation on top of the world (BossFx): the charge darkening at the screen edges
+## and the white flash of a phase change or a killing blow.
+func _draw_boss_presentation() -> void:
+	var edge: float = state.BossFx.edge_alpha(state)
+	if edge > 0.005: _draw_vignette(Color(0.0, 0.0, 0.02, edge), 190.0)
+	var flash: float = state.BossFx.flash_strength(state)
+	if flash > 0.0: draw_rect(Rect2(0, 0, 1280, 720), Color(1.0, 0.97, 0.92, 0.65 * flash * flash))
+
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
 	var time: float = state.elapsed
@@ -977,7 +1001,15 @@ func _draw() -> void:
 		if kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
-			NeonKinds.draw(self, neon_lines, enemy, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39, state.elapsed, looks_at, hit_part)
+			var at: Vector2 = Vector2(enemy.pos) + shake
+			var drawn: float = float(enemy.radius) * DRAW_SCALE
+			var spin: float = float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
+			if kind in state.BossFlow.KINDS:
+				# Boss body animation slot (BossFx.pose): each pattern moves the body its own way.
+				var pose: Dictionary = state.BossFx.pose(enemy)
+				at += pose.offset; drawn *= float(pose.scale); spin += float(pose.spin)
+			NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
+			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
 		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
 			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
 			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
@@ -1261,6 +1293,7 @@ func _draw() -> void:
 	if not preview:
 		_draw_ultimate_fx()
 		_draw_boss_menace()
+		_draw_boss_presentation()
 	if state.parry_time > 0.0:
 		var spread: float = 1.0 - state.parry_time / 0.35
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, true)

@@ -201,6 +201,8 @@ func _build_audio() -> void:
 func _update_music() -> void:
 	# Polled every frame like source on_update; request() is true only on a real change.
 	if music.request(MusicDirector.key_for_state(state)): _play_music()
+	# A boss's heavy telegraph lowers the music (BossFx charge, design section 5).
+	if is_instance_valid(music_player): music_player.volume_db = linear_to_db(MusicDirector.VOLUME) + State.BossFx.music_duck_db(state)
 
 func _play_music() -> void:
 	if not is_instance_valid(music_player): return # Headless tests: selection only, no audio.

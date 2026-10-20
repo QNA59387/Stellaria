@@ -15,6 +15,7 @@ const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
+const BossFx = preload("res://scripts/combat/boss_fx.gd")
 const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
 const CardRules = preload("res://scripts/core/card_rules.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
@@ -175,6 +176,14 @@ var final_due := -1.0
 var rush_next := INF
 var rush_spawned := 0
 var boss_intro := 0.0
+# Boss presentation (BossFx, W2): time effect (scale for `boss_time_left` real seconds), white
+# flash, and the charge darkening (seconds left and the 0..1 level that follows it).
+var boss_time_scale := 1.0
+var boss_time_left := 0.0
+var boss_flash := 0.0
+var boss_flash_total := 0.0
+var boss_charge_left := 0.0
+var boss_charge_level := 0.0
 var pending_special_rewards: Array[Dictionary] = []
 # Run statistics for the result screen, badges and the saved record (source engine.py
 # counters read by badges.run_metrics and main.save). Boss times are null until the kill.
@@ -245,6 +254,7 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 		# Source update(): at most 0.25 s of a frame counts toward the chest reveal.
 		Progression.tick_chest_reveal(self,minf(maxf(0,dt),0.25))
 		return
+	BossFx.advance(self,maxf(0,dt))
 	if boss_intro > 0:
 		boss_intro = maxf(0,boss_intro-dt)
 		return
@@ -260,7 +270,8 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 		if dying and death_timer <= 0: finish()
 		return
 	# Bound catch-up and avoid a long frame skipping narrow beam/collision windows.
-	var remaining := minf(maxf(0,dt),0.25)
+	# Boss slow motion and the short freeze of a phase change scale the simulated time.
+	var remaining := minf(maxf(0,BossFx.scale_frame(self,dt)),0.25)
 	while remaining > 0.00000001 and not over and not paused and cards.is_empty() and boss_intro <= 0:
 		var step := minf(remaining,1.0/60)
 		tick(step,movement,mouse,firing)

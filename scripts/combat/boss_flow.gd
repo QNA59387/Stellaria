@@ -111,7 +111,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 			if next == 3: s.boss_arena_radius = 700.0
 		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
 		s.event.emit("boss_phase")
-		s.shake.emit(10.0, 0.8)
+		s.BossFx.phase_up(s,e,next)
 	var inside: bool = Rect2(0,78,1280,642).has_point(e.pos)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var ready: bool = inside and float(e.screen_time) >= 3.0
@@ -345,6 +345,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.last_boss_kind = int(e.kind)
 	s.effect.emit("boss_death", e.pos, Vector2.ZERO, float(e.radius))
 	s.shake.emit(14.0, 1.3)
+	s.BossFx.death(s)
 	s.event.emit("boss_defeated")
 	# User request 2026-10-16: the special cards come from the bosses now.
 	s.queue_special_draw(3.3) # after the death sequence and the felled card

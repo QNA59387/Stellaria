@@ -1,20 +1,17 @@
 {
-    "task_id": "BOSS-W1",
+    "task_id": "BOSS-W2",
     "owner": null,
     "agent": "claude-opus-5-5; effort not exposed",
     "status": "idle",
     "started_at": "2026-10-20",
-    "notes": "BOSS-W1 done 2026-10-20 (boss_patterns.gd + boss_patterns_test.gd 32/0); waiting for the user's check before W2. Ownership released.",
+    "notes": "BOSS-W2 done 2026-10-20 (boss_fx.gd, boss_fx_test 23/0, captures 20261020-boss-w2-*). Waiting for the user before W3. Ownership released.",
     "files_in_scope": [
-        "scripts/combat/boss_patterns.gd",
-        "tests/boss_patterns_test.gd",
+        "scripts/combat/boss_fx.gd",
+        "scripts/combat/boss_flow.gd",
+        "scripts/combat/world.gd",
+        "scripts/core/run.gd",
+        "scripts/core/run_state.gd",
+        "tests/",
         "docs/ai/"
-    ],
-    "acceptance_criteria": [
-        "Same seed gives the same pattern order",
-        "No same pattern twice in a row; no heavy after heavy; light after heavy 70%",
-        "Link pairs weighted x2.5; first pattern of each phase fixed",
-        "Phase-up scaling per BOSS_DESIGN section 2 with its caps",
-        "Run RNG only"
     ]
 }

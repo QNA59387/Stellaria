@@ -1122,7 +1122,8 @@ static func _radiance(canvas: CanvasItem, glow: Dictionary, center: Vector2, rad
 		var reach := radius * (1.7 + 0.25 * sin(elapsed * 1.3 + float(k) * 2.0) + 0.3 * surge)
 		var strength := 0.30 * (0.55 + 0.45 * sin(elapsed * 1.6 + float(k) * 1.4)) + 0.2 * surge
 		var side := Vector2.from_angle(angle).orthogonal() * radius * 0.10
-		canvas.draw_polygon(PackedVector2Array([center + side, center - side, center + Vector2.from_angle(angle) * reach + side * 3.0, center + Vector2.from_angle(angle) * reach - side * 3.0]), PackedColorArray([Color(amethyst, strength), Color(amethyst, strength), Color(amethyst, 0.0), Color(amethyst, 0.0)]))
+		# Corners in order round the shaft (the former order crossed itself and failed to triangulate).
+		canvas.draw_polygon(PackedVector2Array([center + side, center - side, center + Vector2.from_angle(angle) * reach - side * 3.0, center + Vector2.from_angle(angle) * reach + side * 3.0]), PackedColorArray([Color(amethyst, strength), Color(amethyst, strength), Color(amethyst, 0.0), Color(amethyst, 0.0)]))
 
 ## The 절단자's trail (user request 2026-10-18): a smooth ribbon through the places it has been in the last 0.65 s, with a pale core, soft light along it and sparks
 ## flung off to both sides. It fades by time, so it never ends in a cut.
