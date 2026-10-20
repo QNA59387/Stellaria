@@ -25,15 +25,24 @@ func run(boss: int, seed_value: int, plan: Array) -> Array:
 
 func verify() -> void:
 	# --- Table ---
-	check(Patterns.PATTERNS.size() == 20 and Patterns.PATTERNS.keys().all(func(id: int) -> bool: return id >= 1 and id <= 20), "twenty patterns numbered 1-20")
+	check(Patterns.PATTERNS.size() == 22 and Patterns.PATTERNS.keys().all(func(id: int) -> bool: return id >= 1 and id <= 22), "twenty-two patterns numbered 1-22")
 	var used: Dictionary = {}
 	for boss: int in Patterns.PHASE_PATTERNS:
 		for phase: int in Patterns.PHASE_PATTERNS[boss]:
 			for id: int in Patterns.PHASE_PATTERNS[boss][phase]: used[id] = true
 			check(Patterns.patterns_for(boss, phase).has(Patterns.FIRST[boss][phase]), "first pattern of %d/%d belongs to the phase" % [boss, phase])
-	check(used.size() == 20, "every pattern is used by some boss phase")
-	check(Patterns.patterns_for(13, 1) == [1, 2, 3, 4, 5, 9] and Patterns.patterns_for(13, 2).size() == 9, "mid boss phases as designed")
-	check(Patterns.patterns_for(14, 1).size() == 6 and Patterns.patterns_for(14, 4).has(17) and Patterns.patterns_for(14, 4).has(20), "final boss phases as designed")
+	check(used.size() == 22, "every pattern is used by some boss phase")
+	check(Patterns.patterns_for(13, 1) == [1, 2, 3, 5, 9] and Patterns.patterns_for(13, 2).size() == 8, "mid boss phases as designed")
+	check(Patterns.patterns_for(14, 1).size() == 5 and [17, 20, 21, 22].all(func(id: int) -> bool: return Patterns.patterns_for(14, 4).has(id)), "final boss phases as designed")
+	# User request 2026-10-20: the two bosses share only the weak point.
+	var mid_set := {}
+	for phase: int in Patterns.PHASE_PATTERNS[13]:
+		for id: int in Patterns.PHASE_PATTERNS[13][phase]: mid_set[id] = true
+	var shared: Array = []
+	for phase: int in Patterns.PHASE_PATTERNS[14]:
+		for id: int in Patterns.PHASE_PATTERNS[14][phase]:
+			if mid_set.has(id) and not shared.has(id): shared.append(id)
+	check(shared == [9], "mid and final boss share only the weak point (got %s)" % [shared])
 	check(Patterns.FIRST[13][1] == 1 and Patterns.FIRST[14][1] == 4, "design's first patterns: aimed laser (mid), spiral (final)")
 	for boss: int in Patterns.PHASE_PATTERNS:
 		var phases: Array = Patterns.PHASE_PATTERNS[boss].keys()
@@ -78,21 +87,21 @@ func verify() -> void:
 	for i in trials:
 		if Patterns.choose(rng, 13, 1, 3, 1) == 9: weak_otherwise += 1
 	check(weak_otherwise == 0, "the weak point only comes after a heavy pattern")
-	# Link pair: after 돌진 (2) the final boss favours 나선 (4) and 예측 부채꼴 (10) x2.5 over 3 and 5.
+	# Link pair: after 돌진 (2) the mid boss favours 정지·전환 링 (3) and 표시 폭발 (5) x2.5 over 조준 레이저 (1).
 	var tally := {}
 	for i in trials * 2:
-		var id := Patterns.choose(rng, 14, 1, 2, 0)
+		var id := Patterns.choose(rng, 13, 1, 2, 0)
 		tally[id] = int(tally.get(id, 0)) + 1
-	var linked := float(int(tally.get(4, 0)) + int(tally.get(10, 0)))
-	var plain := float(int(tally.get(3, 0)) + int(tally.get(5, 0)))
+	var linked := float(int(tally.get(3, 0)) + int(tally.get(5, 0))) * 0.5
+	var plain := float(int(tally.get(1, 0)))
 	check(plain > 0.0 and absf(linked / plain - 2.5) < 0.35, "link pair weighted x2.5 (got %.2f)" % (linked / maxf(plain, 1.0)))
 	# After the weak point the links of the heavy pattern before it still apply.
 	tally = {}
 	for i in trials * 2:
-		var id := Patterns.choose(rng, 14, 1, 9, 2)
+		var id := Patterns.choose(rng, 13, 1, 9, 2)
 		tally[id] = int(tally.get(id, 0)) + 1
-	linked = float(int(tally.get(4, 0)) + int(tally.get(10, 0)))
-	plain = float(int(tally.get(3, 0)) + int(tally.get(5, 0)))
+	linked = float(int(tally.get(3, 0)) + int(tally.get(5, 0))) * 0.5
+	plain = float(int(tally.get(1, 0)))
 	check(plain > 0.0 and absf(linked / plain - 2.5) < 0.35 and not tally.has(9), "after the weak point: links of the heavy before it, no second weak point")
 
 	# --- Phase-up scaling (design section 2) ---

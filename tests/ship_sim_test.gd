@@ -41,6 +41,8 @@ func verify() -> void:
 	strong.setup(root.get_node("App").source_catalog, 7)
 	strong.apply_ship("flare")
 	strong.hp = 1e9; strong.max_hp = 1e9
+	# Strong in fact, not by the luck of the draws (the draws shift whenever card lines are added).
+	strong.stats.damage = strong.stat("damage") + 2.0; strong.stats.rate = strong.stat("rate") + 1.0
 	var seen := {"perk": 0, "special": 0}
 	for i in 330 * 30:
 		if strong.over: break

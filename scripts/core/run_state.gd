@@ -125,6 +125,13 @@ var death_pos := Vector2.ZERO
 var paused := false
 var spawn_timer := 0.0
 var fire_timer := 0.0
+## 연속 사격: follow-up volleys still to fire, the time to the next one and its target.
+var burst_left := 0
+var burst_timer := 0.0
+var burst_target := 0
+## 집중 사격: the enemy hit last and how many hits in a row.
+var focus_id := 0
+var focus_stacks := 0
 var uid := 0
 var total_damage := 0.0
 var orbs_collected := 0
@@ -332,8 +339,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if player_burn_timer <= 0:
 				player_burn_timer += 1.0
 				player_burn_ticks -= 1
-				hurt(1)
-				feedback.emit("burn",player)
+				if Synergy.status_warded(self): player_burn_ticks = 0 # 상태 이상 차단
+				else:
+					hurt(1)
+					feedback.emit("burn",player)
 	if over: return
 	if not dying:
 		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * shield_regen_rate())
@@ -384,17 +393,20 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self))
-		var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
-		for i in count:
-			var amount := attack_damage()
-			var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
-			if crit: amount *= 2
-			var spread := (i - (count - 1) / 2.0) * 0.12
-			_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id), crit)
-			if stat("perk_mirror") > 0:
-				var ghost := mirror_position()
-				_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id), crit)
-		event.emit("shoot")
+		_volley(target, 1.0)
+		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
+		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
+	if burst_left > 0 and not dying:
+		burst_timer -= dt
+		if burst_timer <= 0.0:
+			burst_left -= 1; burst_timer = 0.08
+			var follow: Dictionary = {}
+			for enemy: Dictionary in enemies + boss_cores:
+				if int(enemy.id) == burst_target and enemy.hp > 0: follow = enemy
+			if follow.is_empty(): follow = target
+			if not follow.is_empty():
+				aim = player.direction_to(follow.pos)
+				_volley(follow, 0.7)
 	spawn_timer -= dt
 	if spawning and spawn_timer <= 0:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
@@ -858,6 +870,20 @@ func start_death() -> void:
 	feedback.emit("death", player)
 	shake.emit(11.0, 1.0)
 	event.emit("kill")
+
+## One volley of the main gun at `target`, every shot at `factor` of its damage.
+func _volley(target: Dictionary, factor: float) -> void:
+	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
+	for i in count:
+		var amount := attack_damage() * factor
+		var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
+		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
+		var spread := (i - (count - 1) / 2.0) * 0.12
+		_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id), crit)
+		if stat("perk_mirror") > 0:
+			var ghost := mirror_position()
+			_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id), crit)
+	event.emit("shoot")
 
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary

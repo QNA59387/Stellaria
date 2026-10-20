@@ -175,6 +175,11 @@ static func _pose_of(name: String, t: float, e: Dictionary) -> Dictionary:
 			return {"spin": 2.5 * sin(t * PI), "glow": 0.5 + 0.5 * u}
 		"p20": # a flash and it splits: the body quivers
 			return {"offset": jitter * r * 0.08 * (1.0 - t), "glow": 1.0 - t, "scale": 1.0 + 0.1 * (1.0 - u)}
+		"p21": # rises and raises the sky: lifts while the stars are called, slams down with each wave
+			if not acting: return {"offset": Vector2(0, -r * 0.25 * u), "scale": 1.0 + 0.12 * u, "glow": u}
+			return {"offset": Vector2(0, r * 0.1 * pow(1.0 - fposmod(v * 3.0, 1.0), 3.0)), "glow": 0.8, "crack": 0.4}
+		"p22": # sways side to side, each wall flung with a twist
+			return {"spin": 0.8 * sin(t * TAU * 2.0), "offset": Vector2(sin(t * TAU * 2.0), 0.0) * r * 0.12, "glow": 0.4 + 0.3 * u}
 	return {}
 
 ## Phase change: the body swells, shudders and its shell cracks with light, then settles.

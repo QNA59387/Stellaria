@@ -26,9 +26,14 @@ var transform := 0.0
 var crystals := -1
 var heal_flash := 0.0
 var _last_value := -1.0
+## A phase change sweeps light across the bar for PHASE_BURST seconds (user request 2026-10-20).
+var _last_phase := 1
+var _burst := 0.0
+const PHASE_BURST := 1.4
 var _flash := 0.0
 var _intro := 0.0
 const NAME_FONT = preload("res://assets/fonts/BlackHanSans-Regular.ttf")
+const NUMBER_FONT = preload("res://assets/fonts/Orbitron-Bold.ttf")
 var _font: Font
 
 func _init() -> void:
@@ -46,6 +51,9 @@ func _process(dt: float) -> void:
 	if _last_value >= 0.0 and value < _last_value - 0.01: _flash = 1.0
 	_last_value = value
 	_flash = maxf(0.0, _flash - dt * 3.2)
+	if phase > _last_phase: _burst = PHASE_BURST
+	_last_phase = phase
+	_burst = maxf(0.0, _burst - dt)
 	if ghost_value < value: ghost_value = value
 	queue_redraw()
 
@@ -171,9 +179,10 @@ func _draw() -> void:
 	var time := Time.get_ticks_msec() * 0.001
 	if half < 40.0: return
 	var groove := Rect2(cx - half + 56.0, cy - 8.0, (half - 56.0) * 2.0, 16.0)
+	var steel := Rect2(groove.position.x - 7.0, groove.position.y - 6.0, groove.size.x + 14.0, groove.size.y + 12.0)
+	_aura(steel, cx, cy, time)
 	_ornaments(cx, cy, half, time, false)
 	# The steel frame and the groove.
-	var steel := Rect2(groove.position.x - 7.0, groove.position.y - 6.0, groove.size.x + 14.0, groove.size.y + 12.0)
 	draw_rect(steel, Color(0.06, 0.05, 0.09, 0.96))
 	draw_rect(steel, Color(accent.lightened(0.25), 0.95), false, 2.0)
 	draw_line(steel.position + Vector2(0, 2.5), steel.position + Vector2(steel.size.x, 2.5), Color(1, 1, 1, 0.18), 1.0)
@@ -197,6 +206,7 @@ func _draw() -> void:
 			draw_rect(Rect2(shine_x - 16.0, fill.position.y, 32.0, fill.size.y), Color(1, 1, 1, 0.16))
 		if _flash > 0.0:
 			draw_rect(Rect2(fill.end.x - 6.0 - 26.0 * _flash, fill.position.y - 1.0, 6.0 + 26.0 * _flash, fill.size.y + 2.0), Color(1, 1, 1, 0.75 * _flash))
+		_energy(fill, hot, time)
 	if heal_flash > 0.0 and fill.size.x > 0.5: draw_rect(fill, Color(0.35, 1.0, 0.55, 0.65 * heal_flash))
 	# Segment ticks every tenth (every twentieth from the final boss's second phase).
 	var segments := 20 if style == "eye" and phase >= 2 else 10
@@ -213,6 +223,7 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, col)
 	_ornaments(cx, cy, half, time, true)
 	_stage(groove, steel, cx, cy, half, time)
+	_phase_sweep(groove, steel, cx, cy)
 	# Name, phase and numbers.
 	var name_y := groove.position.y - 14.0
 	if boss_name != "":
@@ -223,7 +234,20 @@ func _draw() -> void:
 	if phases > 1:
 		var phase_text := "PHASE %s" % ["I", "II", "III", "IV"][clampi(phase - 1, 0, 3)]
 		draw_string(_font, Vector2(groove.end.x - 40.0 - 130.0, name_y), phase_text, HORIZONTAL_ALIGNMENT_RIGHT, 130, 14, Color(accent.lightened(0.5), 0.95))
-	draw_string(_font, Vector2(groove.end.x - 150.0, groove.end.y + 20.0), "%d / %d" % [ceili(value), int(max_value)], HORIZONTAL_ALIGNMENT_RIGHT, 144, 11, Color(1, 1, 1, 0.75))
+	# Numbers in Orbitron with a comma every three digits (user request 2026-10-20).
+	var numbers := "%s / %s" % [grouped(ceili(value)), grouped(int(max_value))]
+	var at := Vector2(groove.end.x - 190.0, groove.end.y + 21.0)
+	draw_string_outline(NUMBER_FONT, at, numbers, HORIZONTAL_ALIGNMENT_RIGHT, 184, 13, 4, Color(0, 0, 0, 0.85))
+	draw_string(NUMBER_FONT, at, numbers, HORIZONTAL_ALIGNMENT_RIGHT, 184, 13, Color(1, 0.95, 0.92, 0.95))
+
+## 15000 -> "15,000".
+static func grouped(number: int) -> String:
+	var digits := str(absi(number))
+	var out := ""
+	for i in digits.length():
+		if i > 0 and (digits.length() - i) % 3 == 0: out += ","
+		out += digits[i]
+	return ("-" if number < 0 else "") + out
 
 ## What changes with the phase (design section 7), drawn over the frame.
 func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time: float) -> void:
@@ -282,4 +306,78 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 			var lit := k < crystals
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(6, 0), at + Vector2(0, 8), at + Vector2(-6, 0)]), Color(0.35, 1.0, 0.6, 0.95) if lit else Color(0.12, 0.2, 0.15, 0.9))
 			if lit: _glow_disc(at, 12.0, Color(0.35, 1.0, 0.6, 0.35))
+
+## How grand the bar is: 1 for the first phase, up to 4 (the final boss's last phase).
+func _tier() -> int:
+	return clampi(phase + (1 if style == "crusher" and phase >= 2 else 0), 1, 4)
+
+## Colour of the bar's light by tier: the boss accent, hot red, violet-gold, white-hot crimson.
+func _tier_colour() -> Color:
+	match _tier():
+		2: return accent.lerp(Color(1.0, 0.25, 0.2), 0.6)
+		3: return Color(0.78, 0.45, 1.0).lerp(Color(1.0, 0.8, 0.35), 0.35)
+		4: return Color(1.0, 0.3, 0.35)
+	return accent
+
+## Behind the frame: a halo that grows and breathes faster with every phase, and from the second
+## phase on, beams of light fanning out behind the centrepiece.
+func _aura(steel: Rect2, cx: float, cy: float, time: float) -> void:
+	var tier := _tier()
+	var light := _tier_colour()
+	var beat := 0.5 + 0.5 * sin(time * (2.0 + 1.5 * float(tier)))
+	for k in 3 + tier:
+		var grow := 3.0 + float(k) * (2.5 + float(tier))
+		draw_rect(steel.grow(grow), Color(light, (0.10 + 0.05 * float(tier)) * (1.0 - float(k) / float(3 + tier)) * (0.6 + 0.4 * beat)), false, 2.5)
+	if tier >= 2:
+		for k in 6 + 4 * tier:
+			var angle := float(k) * TAU / float(6 + 4 * tier) + time * (0.15 + 0.08 * float(tier))
+			var reach := 40.0 + 14.0 * float(tier) + 10.0 * sin(time * 3.0 + float(k) * 1.7)
+			var d := Vector2.from_angle(angle)
+			var tip := Vector2(cx, cy) + Vector2(d.x * reach * 1.6, d.y * reach * 0.8)
+			draw_colored_polygon(PackedVector2Array([Vector2(cx, cy) + d.orthogonal() * 4.0, tip, Vector2(cx, cy) - d.orthogonal() * 4.0]), Color(light, 0.16 + 0.05 * float(tier)))
+
+## Over the fill: from the second phase on, energy flows along it (slanted bands moving right to
+## left), sparks rise from its top edge, and in the last phase it beats like a heart.
+func _energy(fill: Rect2, hot: Color, time: float) -> void:
+	var tier := _tier()
+	if tier < 2: return
+	var speed := 60.0 + 40.0 * float(tier)
+	var gap := 22.0
+	var shift := fposmod(-time * speed, gap)
+	var x := fill.position.x + shift - gap
+	while x < fill.end.x:
+		var x0 := maxf(fill.position.x, x)
+		var x1 := minf(fill.end.x, x + 7.0)
+		if x1 > x0: draw_rect(Rect2(x0, fill.position.y + 2.0, x1 - x0, fill.size.y - 4.0), Color(1, 1, 1, 0.06 + 0.03 * float(tier)))
+		x += gap
+	for k in 4 * tier:
+		var scatter := float(k) * 7.31
+		var life := fposmod(time * (0.8 + 0.1 * float(k % 3)) + scatter * 0.13, 1.0)
+		var at_x := fill.position.x + fposmod(scatter * 97.0 + time * 20.0, maxf(1.0, fill.size.x))
+		var at := Vector2(at_x, fill.position.y - life * (10.0 + 4.0 * float(tier)))
+		draw_circle(at, 1.6 * (1.0 - life) + 0.6, Color(hot.lightened(0.5), 0.9 * (1.0 - life)))
+	if tier >= 4:
+		var heart := pow(maxf(0.0, sin(time * 5.5)), 6.0)
+		draw_rect(fill.grow(2.0 + 3.0 * heart), Color(1.0, 0.85, 0.85, 0.35 * heart), false, 2.0)
+	if tier >= 3:
+		# Runes of light running round the frame.
+		var steel := fill.grow(8.0)
+		steel.size.x = maxf(steel.size.x, 1.0)
+		for k in 10:
+			var along := fposmod(time * 0.18 + float(k) / 10.0, 1.0)
+			var top := Vector2(steel.position.x + steel.size.x * along, steel.position.y - 1.0)
+			draw_line(top, top + Vector2(10.0, 0.0), Color(_tier_colour().lightened(0.4), 0.9), 2.0)
+
+## The moment of a phase change on the bar: a white sweep runs from the centre out to both ends,
+## the frame flashes and rings burst from the centrepiece.
+func _phase_sweep(groove: Rect2, steel: Rect2, cx: float, cy: float) -> void:
+	if _burst <= 0.0: return
+	var t := 1.0 - _burst / PHASE_BURST
+	var reach := groove.size.x * 0.5 * minf(1.0, t * 1.8)
+	draw_rect(Rect2(cx - reach, groove.position.y - 2.0, reach * 2.0, groove.size.y + 4.0), Color(1, 1, 1, 0.55 * (1.0 - t)))
+	draw_rect(steel.grow(2.0 + 10.0 * t), Color(_tier_colour().lightened(0.3), 0.9 * (1.0 - t)), false, 3.0)
+	for k in 3:
+		var ring := clampf(t * 1.6 - float(k) * 0.2, 0.0, 1.0)
+		if ring > 0.0 and ring < 1.0:
+			draw_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, true)
 

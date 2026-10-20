@@ -217,6 +217,7 @@ func _draw_boss_pose_light(e: Dictionary, at: Vector2, drawn: float) -> void:
 ## and the white flash of a phase change or a killing blow.
 func _draw_boss_presentation() -> void:
 	BossPatternView.safe_overlay(self, state)
+	BossPatternView.arena_void(self, state)
 	var edge: float = state.BossFx.edge_alpha(state)
 	if edge > 0.005: _draw_vignette(Color(0.0, 0.0, 0.02, edge), 190.0)
 	var flash: float = state.BossFx.flash_strength(state)
@@ -532,34 +533,56 @@ func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
 		polys = [blob]
 	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
 	var line_colour: Color = state.Ships.outline_colour(state.ship_id)
-	var boxes: Array[Rect2] = []
-	for poly: PackedVector2Array in polys:
-		var low := Vector2(INF, INF)
-		var high := Vector2(-INF, -INF)
-		for point: Vector2 in poly:
-			low = low.min(point)
-			high = high.max(point)
-		boxes.append(Rect2(low, high - low))
-		if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(line_colour, 0.10 + 0.05 * pulse))
+	# Only the outer silhouette (user request 2026-10-20, with a sketch): the pieces are merged into
+	# one shape and its holes dropped, so no line runs inside the body where pieces meet or leave gaps.
+	var outer := _silhouette(polys, clampf(float(enemy.radius) * 0.18, 3.0, 16.0))
 	var edges := PackedVector2Array()
-	for i in polys.size():
-		var poly: PackedVector2Array = polys[i]
+	for poly: PackedVector2Array in outer:
+		if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(line_colour, 0.10 + 0.05 * pulse))
 		for k in poly.size():
-			var a: Vector2 = poly[k]
-			var b: Vector2 = poly[(k + 1) % poly.size()]
-			var middle := (a + b) * 0.5
-			var inside := false
-			for j in polys.size():
-				if j != i and boxes[j].has_point(middle) and Geometry2D.is_point_in_polygon(middle, polys[j]):
-					inside = true
-					break
-			if not inside:
-				edges.append(a)
-				edges.append(b)
+			edges.append(poly[k])
+			edges.append(poly[(k + 1) % poly.size()])
 	draw_multiline(edges, Color(line_colour, 1.0), 5.0, true)
 	draw_multiline(edges, Color(line_colour.lerp(Color.WHITE, 0.6), 0.9), 1.8, true)
 	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(line_colour, 0.30)])
 	for k in range(0, edges.size(), 6): glows.append([edges[k], float(enemy.radius) * 0.5, Color(line_colour, 0.20)])
+
+## The union of `polys` without holes: the outer outline(s) of a body made of pieces. Every piece is
+## grown by `close` first so gaps between pieces close up, and the result shrunk back after.
+static func _silhouette(polys: Array, close: float = 3.0) -> Array:
+	var outs: Array = []
+	for source: PackedVector2Array in polys:
+		# Grown a little first so pieces that only touch (or leave hairline gaps) join into one.
+		var grown := Geometry2D.offset_polygon(source, close, Geometry2D.JOIN_ROUND)
+		var current: PackedVector2Array = grown[0] if not grown.is_empty() else source
+		var merged_any := true
+		while merged_any:
+			merged_any = false
+			for i in outs.size():
+				var joined := Geometry2D.merge_polygons(current, outs[i])
+				# A hole is a result lying inside another result (orientation is not relied on).
+				var solid: Array = []
+				for a: PackedVector2Array in joined:
+					var hole := false
+					for b: PackedVector2Array in joined:
+						if a != b and Geometry2D.is_point_in_polygon(a[0], b): hole = true
+					if not hole: solid.append(a)
+				if solid.size() == 1:
+					current = solid[0]
+					outs.remove_at(i)
+					merged_any = true
+					break
+		outs.append(current)
+	# Whatever ended up inside another outline (a gap closed in by the pieces round it) is not outer.
+	var outer: Array = []
+	for a: PackedVector2Array in outs:
+		var inside := false
+		for b: PackedVector2Array in outs:
+			if a != b and Geometry2D.is_point_in_polygon(a[0], b): inside = true
+		if not inside:
+			var shrunk := Geometry2D.offset_polygon(a, -maxf(0.0, close - 3.0), Geometry2D.JOIN_ROUND)
+			outer.append(shrunk[0] if not shrunk.is_empty() else a)
+	return outer
 
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
@@ -820,15 +843,9 @@ func _draw_boss_detail(e: Dictionary, color: Color) -> void:
 		draw_arc(e.pos,r+20+(2-float(e.phase_flash))*25,0,TAU,64,Color(color,minf(1,float(e.phase_flash))),3,true)
 
 func _draw_boss_special() -> void:
-	if state.boss_arena_radius < 700:
-		draw_arc(Vector2(640,360),state.boss_arena_radius,0,TAU,120,Color("dd5bff"),4,true)
+	BossPatternView.arena_wall(self, state, glows)
+	# Hazards include the marks of #5 (drawn by BossPatternView since the 2026-10-20 quality pass).
 	BossPatternView.hazards(self, state, glows)
-	for mark: Dictionary in state.boss_marks:
-		if float(mark.age) < float(mark.get("appear", 0.0)): continue # not placed yet
-		var color: Color = mark.get("colour", Color("ff8f5f"))
-		draw_circle(mark.pos,mark.radius,Color(color,0.12 if not mark.hit else 0.35))
-		draw_arc(mark.pos,mark.radius,0,TAU,48,color,2,true)
-		draw_arc(mark.pos,mark.radius*clampf(mark.age/mark.delay,0,1),0,TAU,48,color,2,true)
 	for marker: Dictionary in state.boss_summons:
 		if marker.delay > 0.7: continue
 		draw_arc(marker.pos,36,0,TAU,32,Color("ffb466"),3,true)

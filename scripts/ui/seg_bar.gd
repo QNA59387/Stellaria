@@ -1,6 +1,6 @@
 extends Control
-## The health and shield bars of the HUD (user request 2026-10-18): slanted segments like the Overwatch bars, one per 20 points, with a heavier
-## divider at every 100 like the League of Legends bars. When the bar holds so much that a segment would be thinner than a few pixels the unit
+## The health and shield bars of the HUD (user request 2026-10-18): slanted segments like the Overwatch bars, one per 20 points, with a wide black
+## gap at every 100 like the League of Legends bars. When the bar holds so much that a segment would be thinner than a few pixels the unit
 ## grows by fives (20 -> 100 -> 500 ...) and so does the heavy divider. `value` and `max_value` work like a ProgressBar's; the first child
 ## label (made by the HUD) carries the numbers.
 
@@ -37,12 +37,21 @@ func _draw() -> void:
 		step_unit *= 5.0
 		step_big *= 5.0
 	var count := int(ceil(max_value / step_unit - 0.0001))
-	var step := track / float(count)
 	var gap := 2.0
+	# Every `step_big` points a wide black gap instead of a thin one (League of Legends style, user request 2026-10-20).
+	var big_gap := 5.0
+	var bigs := 0
+	for i in range(1, count): if is_zero_approx(fposmod(float(i) * step_unit, step_big)): bigs += 1
+	var step := (track - big_gap * float(bigs)) / float(count)
 	var dark := Color(0.02, 0.04, 0.09, 0.78)
 	var edge := Color(colour.lightened(0.5), 0.45)
+	var shift := 0.0
 	for i in count:
-		var x0 := left + step * float(i)
+		if i > 0 and is_zero_approx(fposmod(float(i) * step_unit, step_big)):
+			var xb := left + step * float(i) + shift - gap
+			draw_colored_polygon(PackedVector2Array([Vector2(xb + slant, -1.0), Vector2(xb + gap + big_gap + slant, -1.0), Vector2(xb + gap + big_gap, h + 1.0), Vector2(xb, h + 1.0)]), Color(0, 0, 0, 0.95))
+			shift += big_gap
+		var x0 := left + step * float(i) + shift
 		var x1 := x0 + step - gap
 		var shape := PackedVector2Array([Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1, h), Vector2(x0, h)])
 		draw_colored_polygon(shape, dark)
@@ -55,10 +64,6 @@ func _draw() -> void:
 			draw_colored_polygon(upper, colour)
 			draw_line(Vector2(x0 + slant, 0.5), Vector2(x0 + slant + reach, 0.5), Color(1, 1, 1, 0.55), 1.0)
 		draw_polyline(shape + PackedVector2Array([shape[0]]), edge if fraction > 0.0 else Color(edge, 0.22), 1.0, true)
-		# The heavy divider before every `step_big` points.
-		if i > 0 and is_zero_approx(fposmod(float(i) * step_unit, step_big)):
-			var xb := x0 - gap * 0.5
-			draw_line(Vector2(xb + slant, -3.0), Vector2(xb, h + 3.0), Color(1, 1, 1, 0.9), 2.2, true)
 
 func _glyph(at: Vector2) -> void:
 	var line := Color(colour.lightened(0.35), 0.95)

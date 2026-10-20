@@ -1,21 +1,13 @@
 {
-    "task_id": "BOSS-W3-W8",
+    "task_id": "BOSS-POLISH-1020",
     "owner": null,
     "agent": "claude-opus-5-5; effort not exposed",
     "status": "idle",
     "started_at": "2026-10-20",
-    "notes": "BOSS-W3..W8 done 2026-10-20 (boss_moves, boss_finale, boss_pattern_view, boss bar, 47 GIFs). W9 is the user's own balance play. Ownership released.",
+    "notes": "BOSS-POLISH-1020 done 2026-10-20 (see HANDOFF_LOG). Next: W9, the user plays both bosses. Ownership released.",
     "files_in_scope": [
-        "scripts/combat/boss_fx.gd",
-        "scripts/combat/boss_flow.gd",
-        "scripts/combat/world.gd",
-        "scripts/core/run.gd",
-        "scripts/core/run_state.gd",
+        "scripts/",
         "tests/",
-        "docs/ai/",
-        "scripts/combat/boss_moves.gd",
-        "scripts/combat/boss_finale.gd",
-        "scripts/ui/boss_pattern_view.gd",
-        "scripts/ui/boss_bar.gd"
+        "docs/ai/"
     ]
 }

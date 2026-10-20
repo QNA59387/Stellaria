@@ -13,7 +13,7 @@ const TAGS := {
 	"frost_shot": ["빙결"], "shock_shot": ["전기"],
 	"frost_slow": ["빙결"], "frost_area": ["빙결"], "frost_time": ["빙결"], "frost_rate": ["빙결"], "frost_count": ["빙결"], "frost_bullet": ["빙결"], "frost_chill": ["빙결"],
 	"shock_count": ["전기"], "shock_range": ["전기"], "shock_dmg": ["전기"], "shock_stun": ["전기"], "shock_hp": ["전기"],
-	"shield_scale": ["방벽"], "barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"],
+	"shield_scale": ["방벽"], "barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"], "barrier_ward": ["방벽"],
 	"crisis_atk": ["체력"], "crisis_rate": ["체력"],
 	"hp_pct": ["체력"], "full_guard": ["체력"], "full_atk": ["체력"], "crisis_guard": ["체력"], "hurt_invuln": ["체력"], "giant": ["체력"],
 	"seeker": ["소환"], "summon_dmg": ["소환"], "summon_rate": ["소환"], "seeker_max": ["소환"], "seeker_life": ["소환"], "seeker_speed": ["소환"], "seeker_dmg": ["소환"], "summon_cmd": ["소환"],
@@ -179,7 +179,16 @@ static func target_bonus(s: RefCounted, enemy: Dictionary, amount: float) -> flo
 	if s.stat("target_hp") > 0:
 		var cap: float = s.attack_damage() * (3.0 if int(enemy.kind) in [13, 14] else 25.0)
 		total += minf(float(enemy.hp) * 0.01 * s.stat("target_hp"), cap)
+	if s.stat("focus_fire") > 0:
+		# 집중 사격: each hit on the same enemy in a row adds a stack (up to 5); another enemy starts over.
+		if int(enemy.id) == int(s.focus_id): s.focus_stacks = mini(5, int(s.focus_stacks) + 1)
+		else: s.focus_id = int(enemy.id); s.focus_stacks = 0
+		total *= 1.0 + 0.01 * s.stat("focus_fire") * float(s.focus_stacks)
 	return total
+
+## 상태 이상 차단: while the shield holds, burns and burning ground do no damage.
+static func status_warded(s: RefCounted) -> bool:
+	return s.stat("barrier_ward") > 0 and s.shield > 0 and s.shield_lock <= 0
 
 ## Damage taken on health: 풀피 방어 at full health, 위기 방어 below 30%.
 static func hp_hit_factor(s: RefCounted) -> float:

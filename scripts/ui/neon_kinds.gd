@@ -786,8 +786,10 @@ static func _lightning(a: Vector2, b: Vector2, amp: float, steps: int, seed_valu
 ## A lumpy ball of stones: `count` rounded stones set over a sphere (at slightly different heights,
 ## so the outline is bumpy), turned by `spin`, drawn far to near and each outlined in `seam`
 ## light. Stones within `hole_dot` of the viewer's axis are left out (leaving a gap, for the
-## observer's eye); pass 2.0 for no gap.
-static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, spin: Basis, count: int, spread: float, dark: Color, bright: Color, seam: Color, seed_value: int, hole_dot: float, edge_glow: bool = true) -> void:
+## observer's eye); pass 2.0 for no gap. With `outline` (alpha > 0) the stones get no lines of
+## their own: the whole heap is drawn twice, first every stone fattened in `outline`, then the
+## stones over it, so only the outer silhouette shows a rim (user request 2026-10-20).
+static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, spin: Basis, count: int, spread: float, dark: Color, bright: Color, seam: Color, seed_value: int, hole_dot: float, edge_glow: bool = true, outline: Color = Color(0, 0, 0, 0)) -> void:
 	var cells: Array = []
 	for i in count:
 		var y := 1.0 - 2.0 * (float(i) + 0.5) / float(count)
@@ -798,6 +800,8 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 		cells.append([n, i])
 	cells.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as Vector3).z < (b[0] as Vector3).z)
 	var light := NeonCut.LIGHT.normalized()
+	var silhouette := outline.a > 0.0
+	var tiles: Array = []
 	for cell: Array in cells:
 		var n: Vector3 = cell[0]
 		var i := int(cell[1])
@@ -820,12 +824,29 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 		var lit := maxf(n.dot(light), 0.0)
 		var tone := dark.lerp(bright, pow(lit, 1.2)).lerp(Color.WHITE, pow(lit, 8.0) * 0.25)
 		tone = tone.darkened(0.2 * clampf(-n.z, 0.0, 1.0))
-		canvas.draw_colored_polygon(tile, tone)
 		var edge := PackedVector2Array(tile)
 		edge.append(tile[0])
+		if silhouette:
+			tiles.append([tile, edge, tone, lit])
+			continue
+		canvas.draw_colored_polygon(tile, tone)
 		canvas.draw_polyline(edge, Color(seam, 0.55), 4.0, true)
 		canvas.draw_polyline(edge, Color(seam.lerp(Color.WHITE, 0.5), 0.95), 1.4, true)
 		if edge_glow: (glow.loops as Array).append([edge, seam, 0.5])
+	if not silhouette: return
+	# Rim pass: a wide soft band and a bright line round every stone; the fill pass then covers all of
+	# it except what sticks out past the heap's outer edge.
+	for entry: Array in tiles: canvas.draw_polyline(entry[1], Color(outline, outline.a * 0.45), 11.0, true)
+	for entry: Array in tiles: canvas.draw_polyline(entry[1], Color(outline.lerp(Color.WHITE, 0.35), outline.a), 5.0, true)
+	for entry: Array in tiles:
+		canvas.draw_colored_polygon(entry[0], entry[2])
+		# Facet light inside a stone instead of an outline: a soft brighter core toward the key light.
+		var middle := Vector2.ZERO
+		for point: Vector2 in entry[0]: middle += point
+		middle /= float((entry[0] as PackedVector2Array).size())
+		var inner := PackedVector2Array()
+		for point: Vector2 in entry[0]: inner.append(middle + (point - middle) * 0.55)
+		canvas.draw_colored_polygon(inner, Color((entry[2] as Color).lightened(0.18), 0.55 * float(entry[3]) + 0.15))
 
 ## Soft additive light BEHIND the world's own drawing (it shows only where nothing opaque covers
 ## it, so it can sit "inside" something): a fan fading from `colour` at `at` to nothing at `radius`.
@@ -1070,7 +1091,7 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 	var dark := Color(0.19, 0.06, 0.44).lerp(Color(0.34, 0.04, 0.16), evo)
 	var lit := Color(0.86, 0.66, 1.0).lerp(Color(1.0, 0.62, 0.55), evo)
 	var rim := Color(0.80, 0.52, 1.0).lerp(Color(1.0, 0.34, 0.26), evo)
-	_cluster(canvas, glow, center, radius, spin, 24, 0.38, dark, lit, rim, seed_value, 0.80, false)
+	_cluster(canvas, glow, center, radius, spin, 24, 0.38, dark, lit, rim, seed_value, 0.80, false, Color(rim.lerp(Color(1.0, 0.45, 0.85), 0.4), 0.95))
 	if phase >= 2:
 		# Flare arcs sweeping round the whole, and eight red spikes standing out of it, both growing with the change.
 		for k in 4:
@@ -1104,6 +1125,7 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 			var ring := clampf(t * 1.5 - float(k) * 0.25, 0.0, 1.0)
 			if ring > 0.0 and ring < 1.0: canvas.draw_arc(center, radius * (1.0 + 3.2 * ring), 0.0, TAU, 72, Color(1.0, 0.55 - 0.2 * float(k), 0.4, 0.85 * (1.0 - ring)), 6.0 * (1.0 - ring) + 1.0, true)
 		if t < 0.25: canvas.draw_circle(center, radius * 1.3, Color(1.0, 0.95, 0.9, 0.5 * (1.0 - t / 0.25)))
+		_phase_burst(canvas, glow, center, radius, flash, 1.5, pink)
 
 ## The light the crusher's core gives off, in place of a flat disc: a soft fan of colour that fades toward the stones, slow shafts of light
 ## turning behind them and a pool of glows of falling strength (user request 2026-10-18).
@@ -1175,6 +1197,11 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	var violet := Color(0.74, 0.36, 1.0)
 	var seed_value := int(options.seed)
 	var breathe := 0.5 + 0.5 * sin(elapsed * 2.0)
+	# 각성 (second bar, phases 3-4): a crown of long crystal blades behind everything, gold and violet,
+	# and the body warms toward crimson (user request 2026-10-20: the model grows with each phase).
+	var awake := 1.0 if phase >= 3 else 0.0
+	if phase >= 2: _observer_halo(canvas, glow, center, radius, elapsed, phase)
+	if phase >= 3: _observer_crown(canvas, glow, center, radius, elapsed, phase)
 	for layer in phase + 1:
 		var ring_radius := radius * (2.75 + 0.14 * float(layer))
 		for arc in 8:
@@ -1229,7 +1256,8 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	# The heap with its round socket.
 	var wobble := Basis(Vector3(0, 0, 1), elapsed * 0.22) * Basis(Vector3(1, 0, 0), 0.06 * sin(elapsed * 0.7))
 	canvas.draw_circle(center, radius * 1.02, Color(0.04, 0.0, 0.08))
-	_cluster(canvas, glow, center, radius * 1.05, wobble, 22, 0.40, Color(0.09, 0.05, 0.20), Color(0.52, 0.34, 0.80), colour, seed_value, 0.70, false)
+	_cluster(canvas, glow, center, radius * 1.05, wobble, 22, 0.40, Color(0.09, 0.05, 0.20).lerp(Color(0.18, 0.03, 0.10), awake), Color(0.52, 0.34, 0.80).lerp(Color(0.85, 0.45, 0.55), awake), colour, seed_value, 0.70, false, Color(colour.lerp(Color(1.0, 0.78, 0.35), awake * 0.6), 0.95))
+	if phase >= 4: _observer_cracks(canvas, glow, center, radius, elapsed, seed_value)
 	var socket := radius * 0.80
 	canvas.draw_circle(center, socket, Color(0.03, 0.0, 0.07))
 	var socket_ring := NeonCut.circle(center, socket, 48)
@@ -1301,7 +1329,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	(glow.spots as Array).append([eye_at, radius * 1.0, Color(1.0, 0.30, 0.70, 0.30 * flicker)])
 	(glow.spots as Array).append([iris_at, radius * 0.42, Color(1.0, 0.86, 0.92, 0.32 * flicker)])
 	var flash := float(enemy.get("phase_flash", 0.0))
-	if flash > 0.0: canvas.draw_arc(center, radius * 1.7 + 20.0 + (2.0 - flash) * 25.0, 0.0, TAU, 64, Color(colour, minf(1.0, flash)), 3.0, true)
+	if flash > 0.0: _phase_burst(canvas, glow, center, radius, flash, 1.7, colour.lerp(Color(1.0, 0.8, 0.4), awake * 0.5))
 
 ## 맥동 성핵: a dark crystal ball whose muzzles are sunk into its faces (round ports in pink light).
 ## The pink spikes standing out of the ports are the loaded rounds and mean it is ready. When the
@@ -1575,4 +1603,77 @@ static func _rush(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		var branch := _lightning(middle, middle + (center + Vector2(b.x, b.y) - middle).rotated(0.9) * 0.45, size * 0.03, 3, seed_value + flicker + 5)
 		canvas.draw_polyline(branch, Color(1.0, 0.4, 0.7, 0.75), 1.4, true)
 	(glow.spots as Array).append([center, size * 1.3, Color(1.0, 0.2, 0.65, 0.22 + 0.15 * heat)])
+
+## A phase change round a boss (user request 2026-10-20: stronger every time): three shock rings
+## racing out, long rays of light, a ring of shards flung outward and a white core flash.
+## `flash` counts down from `span` seconds.
+static func _phase_burst(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, flash: float, span: float, colour: Color) -> void:
+	var t := clampf(1.0 - flash / span, 0.0, 1.0)
+	var fade := 1.0 - t
+	for k in 3:
+		var ring := clampf(t * 1.4 - float(k) * 0.18, 0.0, 1.0)
+		if ring <= 0.0 or ring >= 1.0: continue
+		var r := radius * (1.2 + 6.0 * ring)
+		canvas.draw_arc(center, r, 0.0, TAU, 96, Color(colour, 0.5 * (1.0 - ring)), 14.0 * (1.0 - ring) + 2.0, true)
+		canvas.draw_arc(center, r, 0.0, TAU, 96, Color(1.0, 0.97, 0.92, 0.9 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, true)
+	for k in 18:
+		var angle := float(k) * TAU / 18.0 + 0.3 * sin(float(k) * 2.7)
+		var d := Vector2.from_angle(angle)
+		var length := radius * (2.0 + 5.0 * t) * (0.7 + 0.3 * sin(float(k) * 1.9))
+		var side := d.orthogonal() * radius * 0.07 * fade
+		canvas.draw_colored_polygon(PackedVector2Array([center + side, center + d * length, center - side]), Color(colour.lerp(Color.WHITE, 0.5), 0.55 * fade))
+	for k in 14:
+		var d := Vector2.from_angle(float(k) * TAU / 14.0 + 0.2)
+		var at := center + d * radius * (1.1 + 4.0 * t)
+		var shard := PackedVector2Array([at + d * 10.0 * fade, at + d.orthogonal() * 3.0, at - d * 6.0, at - d.orthogonal() * 3.0])
+		canvas.draw_colored_polygon(shard, Color(colour.lightened(0.3), fade))
+	if t < 0.3: canvas.draw_circle(center, radius * (1.0 + 1.5 * t), Color(1.0, 0.97, 0.92, 0.7 * (1.0 - t / 0.3)))
+	(glow.spots as Array).append([center, radius * (3.0 + 3.0 * t), Color(colour, 0.6 * fade)])
+
+## Final boss from phase 2: a turning halo of thin red-violet light behind the rings.
+static func _observer_halo(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, elapsed: float, phase: int) -> void:
+	var red := Color(1.0, 0.2, 0.35)
+	for k in 2 + phase:
+		var r := radius * (3.15 + 0.22 * float(k))
+		var start := elapsed * (0.3 + 0.1 * float(k)) * (1.0 if k % 2 == 0 else -1.0)
+		for arc in 3:
+			var a0 := start + float(arc) * TAU / 3.0
+			canvas.draw_arc(center, r, a0, a0 + 1.4, 24, Color(red, 0.35 + 0.1 * float(phase - 2)), 2.0, true)
+	_back_glow(glow, center, radius * 4.2, Color(red, 0.18 + 0.06 * float(phase - 2)))
+
+## 각성 crown: long blades of violet and gold behind the body, breathing outward, sparks at the tips.
+static func _observer_crown(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, elapsed: float, phase: int) -> void:
+	var blades := 12 if phase < 4 else 16
+	for k in blades:
+		var angle := float(k) * TAU / float(blades) - elapsed * 0.08
+		var d := Vector2.from_angle(angle)
+		var long_one := k % 2 == 0
+		var reach := radius * ((3.3 if long_one else 2.7) + 0.15 * sin(elapsed * 2.0 + float(k)))
+		var base := center + d * radius * 1.5
+		var half := d.orthogonal() * radius * (0.16 if long_one else 0.11)
+		var tip := center + d * reach
+		var gold := Color(1.0, 0.80, 0.38)
+		var violet := Color(0.58, 0.30, 1.0)
+		var tone := gold if long_one else violet
+		canvas.draw_colored_polygon(PackedVector2Array([base + half, tip, base - half]), Color(tone.darkened(0.45), 0.95))
+		canvas.draw_colored_polygon(PackedVector2Array([base + half * 0.4, tip, base]), Color(tone, 0.9))
+		canvas.draw_polyline(PackedVector2Array([base + half, tip, base - half]), Color(tone.lightened(0.5), 0.95), 1.4, true)
+		(glow.spots as Array).append([tip, radius * 0.35, Color(tone, 0.45)])
+
+## Phase 4: the heap splits along burning cracks that flicker, and lightning jumps across it.
+static func _observer_cracks(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, elapsed: float, seed_value: int) -> void:
+	var flicker := 0.7 + 0.3 * sin(elapsed * 17.0) * sin(elapsed * 5.3)
+	for k in 6:
+		var d := Vector2.from_angle(float(k) * TAU / 6.0 + 0.4)
+		var line := _lightning(center + d * radius * 0.82, center + d * radius * 1.12, radius * 0.06, 5, seed_value + k)
+		canvas.draw_polyline(line, Color(1.0, 0.3, 0.3, 0.8 * flicker), 4.0, true)
+		canvas.draw_polyline(line, Color(1.0, 0.9, 0.8, flicker), 1.5, true)
+	var jump := int(elapsed * 9.0)
+	for k in 2:
+		var a := Vector2.from_angle(_noise(seed_value + jump, k) * TAU) * radius * 1.05
+		var b := Vector2.from_angle(_noise(seed_value + jump, k + 7) * TAU) * radius * 2.4
+		var bolt := _lightning(center + a, center + b, radius * 0.18, 8, jump + k)
+		canvas.draw_polyline(bolt, Color(1.0, 0.25, 0.4, 0.75), 3.0, true)
+		canvas.draw_polyline(bolt, Color(1, 1, 1, 0.9), 1.0, true)
+		(glow.loops as Array).append([bolt, Color(1.0, 0.3, 0.4), 0.8])
 

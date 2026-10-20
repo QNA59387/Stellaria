@@ -53,6 +53,7 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 		17: _plan_sectors(s, e, telegraph)
 		18: s.BossFlow.start_corner_sweeps(s, mini(4, n))
 		20: _plan_clones(s, e, telegraph)
+		21: _plan_meteors(s, e, telegraph)
 	s.event.emit("boss_skill")
 
 ## Seconds a pattern keeps going after its telegraph.
@@ -79,6 +80,8 @@ static func action_time(e: Dictionary, id: int) -> float:
 		18: return 2.2
 		19: return 1.4
 		20: return 3.2
+		21: return _meteor_gap(n) * float(METEOR_WAVES - 1) + 0.6
+		22: return _curtain_gap(n) * float(_curtain_walls(n)) + 1.2
 	return 0.5
 
 ## Runs while the telegraph counts down.
@@ -114,6 +117,8 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		18: pass
 		19: _shield_shots(s, e, n)
 		20: e.emit_t = 0.0
+		21: pass
+		22: e.emit_t = 0.0; e.emitted = 0
 	if Patterns.shake(id, n) > 0.0: s.shake.emit(Patterns.shake(id, n), 0.35 * Patterns.shake_time(n))
 
 ## Runs while the pattern plays out.
@@ -127,6 +132,7 @@ static func during(s: RefCounted, e: Dictionary, dt: float) -> void:
 		11: _shape_step(s, e, n, dt)
 		16: _well_step(s, e, n, dt)
 		20: _clone_step(s, e, n, dt)
+		22: _curtain_step(s, e, n, dt)
 
 static func finish(s: RefCounted, e: Dictionary) -> void:
 	var rest := float(REST[int(e.kind)]) * pow(Patterns.TELEGRAPH_STEP, float(phase_of(e) - 1))
@@ -336,6 +342,8 @@ static func in_zone(zone: Dictionary, point: Vector2) -> bool:
 		"sector":
 			var inside: float = wrapf(offset.angle() - float(zone.angle), -PI, PI)
 			return absf(inside) <= float(zone.spread) * 0.5
+		"meteor":
+			return offset.length() <= float(zone.radius) + 8.5
 	return false
 
 static func _advance_zones(s: RefCounted, dt: float) -> void:
@@ -345,6 +353,7 @@ static func _advance_zones(s: RefCounted, dt: float) -> void:
 		if float(zone.age) >= float(zone.delay) and not zone.hit:
 			zone.hit = true
 			if in_zone(zone, s.player): s.hurt(float(zone.damage))
+			if str(zone.shape) == "meteor": s.effect.emit("blast", zone.pos, Vector2.ZERO, float(zone.radius) * 1.3)
 			s.shake.emit(6.0, 0.2)
 			s.event.emit("blast")
 		if float(zone.age) >= float(zone.delay) + ZONE_FLASH: s.boss_zones.erase(zone)
@@ -518,7 +527,8 @@ static func _advance_fields(s: RefCounted, dt: float) -> void:
 		if str(field.kind) == "follow": field.pos = Vector2(field.pos).move_toward(s.player, float(field.speed) * dt)
 		field.tick = maxf(0.0, float(field.tick) - dt)
 		if float(field.tick) <= 0.0 and Vector2(field.pos).distance_to(s.player) < float(field.radius) + 8.5:
-			s.hurt(float(field.damage))
+			# Burning ground is a status effect: 상태 이상 차단 (방벽) ignores it while the shield holds.
+			if not s.Synergy.status_warded(s): s.hurt(float(field.damage))
 			field.tick = 0.5
 
 ## --- #16 중력 우물: the eye pulls the player in while its plates turn and throw shots (stronger
@@ -569,7 +579,9 @@ static func _plan_clones(s: RefCounted, e: Dictionary, telegraph: float) -> void
 	var real: int = s.rng.randi_range(0, count - 1)
 	var spots: Array = []
 	# Round the middle of the field, clear of the boss bar at the top.
-	for k in count: spots.append(Vector2(640, 400) + Vector2.from_angle(float(k) * TAU / float(count) - PI * 0.5) * 210.0)
+	for k in count:
+		var d := Vector2.from_angle(float(k) * TAU / float(count) - PI * 0.5)
+		spots.append(Vector2(640, 375) + Vector2(d.x * 300.0, d.y * 140.0)) # wide and flat: clear of the bar and the HUD
 	for k in count:
 		if k == real:
 			e.pos = spots[k]
@@ -591,3 +603,52 @@ static func _clone_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void
 	e.emit_t = 0.7
 	var count := 14 + 2 * (n - 3)
 	for k in count: shot(s, e, e.pos, float(e.move_t) + float(k) * TAU / float(count), 1.0, {"radius": 6.0})
+
+## --- #21 유성 낙하 (final boss only): stars fall in three waves; each lands on a marked circle, one
+## of every wave on the player. More and bigger stars, quicker waves later. Kept inside the arena. ---
+const METEOR_WAVES := 3
+
+static func _meteor_gap(n: int) -> float:
+	return 0.75 * pow(0.88, float(n - 1))
+
+static func _plan_meteors(s: RefCounted, e: Dictionary, telegraph: float) -> void:
+	var n := phase_of(e)
+	var count := Patterns.count(21, n)
+	var radius := Patterns.radius(21, n)
+	var room: float = maxf(120.0, float(s.boss_arena_radius) - radius - 30.0)
+	for wave in METEOR_WAVES:
+		for k in count:
+			var at: Vector2 = s.player if k == 0 else Vector2(s.rng.randf_range(90.0, 1190.0), s.rng.randf_range(130.0, 650.0))
+			at = s.BossSpecial.CENTER + (at - s.BossSpecial.CENTER).limit_length(room)
+			at = at.clamp(Vector2(70, 110), Vector2(1210, 660))
+			var land := telegraph + _meteor_gap(n) * float(wave) + 0.06 * float(k)
+			s.boss_zones.append({"owner": int(e.id), "shape": "meteor", "pos": at, "radius": radius, "delay": land, "shown": maxf(0.0, land - 1.1), "age": 0.0, "hit": false, "damage": damage(s, e, 1.0), "tilt": s.rng.randf_range(-0.5, 0.5)})
+
+## --- #22 탄막 커튼 (final boss only): walls of shots sweep across the field from the edges, one
+## after another from different sides, each with one gap to slip through (narrower, more walls later). ---
+static func _curtain_gap(n: int) -> float:
+	return 0.9 * pow(0.88, float(n - 1))
+
+static func _curtain_walls(n: int) -> int:
+	return 3 if n < 4 else 4
+
+static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void:
+	e.emit_t = float(e.emit_t) - dt
+	if float(e.emit_t) > 0.0 or int(e.emitted) >= _curtain_walls(n): return
+	e.emit_t = _curtain_gap(n)
+	var index := int(e.emitted)
+	e.emitted = index + 1
+	var side: int = [0, 1, 2, 0][index % 4] # 0 from the top, 1 from the left, 2 from the right
+	var count := Patterns.count(22, n)
+	var hole := 150.0 * pow(0.9, float(n - 1))
+	var across := 1280.0 if side == 0 else 642.0
+	var player_at: float = s.player.x if side == 0 else s.player.y - 78.0
+	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
+	for k in count:
+		var along := across * (float(k) + 0.5) / float(count)
+		if absf(along - hole_at) < hole * 0.5: continue
+		var origin := Vector2(along, 80.0) if side == 0 else (Vector2(0.0, 78.0 + along) if side == 1 else Vector2(1280.0, 78.0 + along))
+		var angle := PI * 0.5 if side == 0 else (0.0 if side == 1 else PI)
+		shot(s, e, origin, angle, 0.9 + 0.08 * float(n - 1), {"radius": 7.0, "curtain": true})
+	s.event.emit("enemy_shoot")
+

@@ -68,6 +68,11 @@ const LINES := [
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "체력이 많은 적일수록 더 큰 피해 (최대 체력 300 이상이면 ×3)"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력과 보호막 합 100마다 공격력"},
 	{"id": "shield_scale", "attr": "방벽", "name": "보호막 환산", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 보호막이 기본(25)을 넘는 25마다 공격력"},
+	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.
+	{"id": "barrier_ward", "attr": "방벽", "name": "상태 이상 차단", "kind": "steps", "unit": "", "limit": 1.0, "values": [1], "text": "보호막이 있는 동안 화상·장판 같은 상태 이상 피해 무효"},
+	{"id": "double_tap", "attr": "무속성", "name": "연속 사격", "kind": "steps", "unit": "발", "limit": 2.0, "values": [1], "text": "한 번 쏠 때 0.08초 뒤 같은 사격을 한 번 더 (이어진 탄 피해 70%)"},
+	{"id": "crit_dmg", "attr": "무속성", "name": "치명 피해", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 40, 55, 75], "text": "치명타 피해 (기본 200%)"},
+	{"id": "focus_fire", "attr": "무속성", "name": "집중 사격", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 1.5, 2, 3, 4, 5, 7], "text": "같은 적을 이어서 맞힐 때마다 피해 (최대 5중첩)"},
 	{"id": "fire_vuln", "attr": "화염", "name": "화염 취약", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "불타는 적이 받는 피해"},
 ]
 

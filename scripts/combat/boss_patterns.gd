@@ -36,10 +36,13 @@ const PATTERNS := {
 	18: ["모서리 쓸기", Weight.HEAVY, 1.4, 330.0, 2, 12.0],
 	19: ["방패 사격", Weight.MEDIUM, 1.0, 12.0, 2, 4.0],
 	20: ["분신", Weight.HEAVY, 1.4, 0.0, 3, 6.0],
+	# Final boss only (user request 2026-10-20: the two bosses should share almost nothing).
+	21: ["유성 낙하", Weight.HEAVY, 1.3, 64.0, 5, 9.0],
+	22: ["탄막 커튼", Weight.MEDIUM, 1.0, 0.0, 22, 3.0],
 }
 
 ## Link pairs (design section 1): after the key, these follow-ups are weighted LINK_WEIGHT.
-const LINKS := {2: [4, 10], 7: [10, 18], 16: [6, 3], 5: [15], 13: [14], 12: [1]}
+const LINKS := {2: [3, 5], 7: [1, 5], 6: [3], 5: [1], 13: [14], 12: [10], 16: [15, 21], 18: [11], 20: [22], 21: [4]}
 const LINK_WEIGHT := 2.5
 ## After the weak point, a medium pattern is favoured (a breather, design section 1).
 const AFTER_LIGHT_MEDIUM_WEIGHT := 2.5
@@ -48,24 +51,26 @@ const LIGHT_AFTER_HEAVY := 0.7
 const MID_BOSS := 13
 const FINAL_BOSS := 14
 
-## Patterns per boss and phase (design sections 4 and 5).
+## Patterns per boss and phase (design sections 4 and 5). The two bosses share only the weak point
+## (#9); the mid boss keeps the charge, lasers, rings, marks, AoE, safe circle and summons, the final
+## boss everything else (user request 2026-10-20).
 const PHASE_PATTERNS := {
 	MID_BOSS: {
-		1: [1, 2, 3, 4, 5, 9],
-		2: [1, 2, 3, 4, 5, 9, 6, 7, 8],
+		1: [1, 2, 3, 5, 9],
+		2: [1, 2, 3, 5, 9, 6, 7, 8],
 	},
 	FINAL_BOSS: {
-		1: [4, 10, 3, 5, 2, 9],
-		2: [4, 10, 3, 5, 2, 9, 7, 13, 19, 1],
-		3: [11, 12, 16, 15, 6, 18, 4, 10, 2],
-		4: [11, 12, 16, 15, 6, 18, 4, 10, 2, 17, 20, 14, 8],
+		1: [4, 10, 19, 12, 9],
+		2: [4, 10, 19, 12, 9, 13, 14, 15],
+		3: [11, 16, 18, 21, 22, 4, 10],
+		4: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15],
 	},
 }
 ## First pattern of each phase: a readable one. Design gives mid 1 = #1 and final 1 = #4; the others
 ## are this build's choice (a medium pattern new in that phase), open for the user to change.
 const FIRST := {
 	MID_BOSS: {1: 1, 2: 8},
-	FINAL_BOSS: {1: 4, 2: 1, 3: 11, 4: 14},
+	FINAL_BOSS: {1: 4, 2: 14, 3: 11, 4: 22},
 }
 
 ## Phase-up limits (design section 2).

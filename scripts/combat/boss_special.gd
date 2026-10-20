@@ -1,6 +1,9 @@
 extends RefCounted
 ## Advanced rules from reference/arcade/encounters.py, reflected into y-down coordinates.
 const CENTER := Vector2(640,360)
+## Arena radius the final boss closes in to on its second bar, by phase, and how fast (px/s).
+const ARENA_SQUEEZE := {3: 520.0, 4: 420.0}
+const ARENA_CLOSE_SPEED := 5.0
 
 static func owner(s: RefCounted, id: int) -> Dictionary:
 	for e: Dictionary in s.enemies:
@@ -133,8 +136,14 @@ static func advance(s: RefCounted, dt: float) -> void:
 			var h := beam(s,e,e.pos,child.pos,0.4,ranged(s,e)*0.8,14)
 			h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
 		s.boss_summons.erase(marker)
-	# The shrinking arena is replaced by pattern #17 (zone collapse, BOSS_DESIGN.md v2).
-	s.boss_arena_radius = 730.0
+	# The final boss's second bar: the arena closes in slowly (user request 2026-10-20), to
+	# ARENA_SQUEEZE[phase]; it opens again at once when that boss is gone or in its last stand.
+	var squeeze := 730.0
+	for e: Dictionary in s.enemies:
+		if int(e.kind) == 14 and int(e.get("bar",1)) >= 2 and e.hp > 0 and not s.BossFinale.active(e):
+			squeeze = float(ARENA_SQUEEZE.get(int(e.phase),730.0))
+	if squeeze < s.boss_arena_radius: s.boss_arena_radius = maxf(squeeze,s.boss_arena_radius-ARENA_CLOSE_SPEED*dt)
+	else: s.boss_arena_radius = minf(squeeze,s.boss_arena_radius+400.0*dt)
 	for warp: Dictionary in s.boss_teleports.duplicate():
 		var e := owner(s,int(warp.owner))
 		if e.is_empty(): s.boss_teleports.erase(warp); continue
@@ -186,7 +195,7 @@ static func constrain_player(s: RefCounted) -> void:
 		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius-8.5)
 
 static func constrain_boss(s: RefCounted, e: Dictionary) -> void:
-	if int(e.kind) != 14 or int(e.phase) != 3 or s.boss_arena_radius >= 700: return
+	if int(e.kind) != 14 or s.boss_arena_radius >= 700: return
 	var limit: float = s.boss_arena_radius-e.radius-18
 	if e.pos.distance_to(CENTER) > limit:
 		e.pos = CENTER+(e.pos-CENTER).limit_length(limit); e.velocity *= 0.25

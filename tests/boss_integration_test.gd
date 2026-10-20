@@ -29,12 +29,21 @@ func verify() -> void:
 	s = fresh(); var old_time: float = s.elapsed
 	s.advance_frame(3,Vector2.ZERO,s.player,false)
 	check(is_equal_approx(s.elapsed,old_time+0.25),"catch-up is bounded to quarter second")
-	# Boss redesign v2: the arena no longer shrinks (zone collapse #17 replaces it).
+	# User request 2026-10-20: on its second bar the final boss closes the arena in slowly.
 	s = fresh(); e = s.spawn_enemy(Vector2(800,250),14)
-	e.phase = 4; e.bar = 2; e.screen_time = 3; e.speed = 0; e.attack = 100
+	e.phase = 2; e.bar = 1; e.screen_time = 3; e.speed = 0; e.attack = 100
+	s.advance_frame(0.2,Vector2.ZERO,s.player,false)
+	check(s.boss_arena_radius == 730,"the arena stays open on the first bar")
+	e.phase = 4; e.bar = 2
 	s.player = Vector2(1260,690)
 	s.advance_frame(0.2,Vector2.ONE,s.player,false)
-	check(s.boss_arena_radius == 730 and s.player.distance_to(Vector2(640,360)) > 600,"the arena stays open in the final phase")
+	check(s.boss_arena_radius < 730 and s.boss_arena_radius > 725,"the arena starts closing slowly on the second bar (%.1f)" % s.boss_arena_radius)
+	s.boss_arena_radius = 430
+	s.advance_frame(0.2,Vector2.ONE,s.player,false)
+	check(s.boss_arena_radius >= 420 and s.player.distance_to(Vector2(640,360)) <= s.boss_arena_radius,"the player is kept inside the closing arena")
+	e.hp = 0; s.Effects.damage(s,e,1,false)
+	s.enemies.erase(e); s.advance_frame(0.2,Vector2.ZERO,s.player,false)
+	check(s.boss_arena_radius > 430,"the arena opens again without the boss")
 	# Scene adapter must use the frame gate, not bypass it by calling tick.
 	var run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); await process_frame; run.set_physics_process(false)

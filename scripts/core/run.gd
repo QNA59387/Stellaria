@@ -483,6 +483,7 @@ func _build_ui() -> void:
 	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_label.add_theme_font_size_override("font_size",18)
 	boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_label.visible = false # the bar already shows name, phase and health (user request 2026-10-20)
 	boss_status.add_child(boss_label)
 	boss_health = BossBar.new()
 	boss_health.name = "BossHealth"
