@@ -48,13 +48,6 @@ func verify() -> void:
 	Special.advance(s,0.011)
 	check(s.boss_cores.is_empty() and e.overdrive_timer == 10 and e.special_lock == 0,"expiry triggers ten-second overdrive")
 	check(e.special_timer == 0.55 and e.attack == 0.45,"expiry accelerates next attacks")
-	pair = fresh(13,2); s = pair[0]; e = pair[1]
-	e.overdrive_timer = 10; e.mid_barrage_timer = 0
-	Boss.step(s,e,0,0)
-	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT_OVERDRIVE and e.mid_barrage_timer == Boss.MID_BARRAGE_PERIOD_OVERDRIVE,"overdrive eight-shot barrage cadence (source: fourteen shots every 0.38 s)")
-	e.overdrive_timer = 0.1; e.mid_barrage_timer = 0; s.hostile.clear()
-	Boss.step(s,e,0,0.11)
-	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT and e.mid_barrage_timer == Boss.MID_BARRAGE_PERIOD,"overdrive ends at normal cadence")
 	pair = fresh(); s = pair[0]; e = pair[1]; c = Special.core(s,e); c.pos = Vector2(900,400)
 	s.stats.homing = 1; s.tick(0,Vector2.ZERO,c.pos,true)
 	check(s.bullets.size() == 1 and s.bullets[0].target_id == c.id,"autofire selects core")
@@ -103,18 +96,19 @@ func verify() -> void:
 	Special.special(s,e,0,true); var warp_at: Vector2 = s.boss_teleports[0].pos; hp = s.hp
 	Special.advance(s,0.94); check(e.pos != warp_at and s.hp == hp,"warp warning")
 	Special.advance(s,0.011); check(e.pos == warp_at and s.hp < hp and s.boss_teleports.is_empty(),"warp lands once and damages")
+	# Boss redesign v2: a phase change no longer installs turning beams or a shrinking arena (the
+	# clock laser #13 and zone collapse #17 replace them); the helpers themselves still work.
 	pair = fresh(14); s = pair[0]; e = pair[1]
-	e.hp = e.max_hp*0.66; Boss.step(s,e,0,0)
-	check(e.phase == 2 and s.boss_hazards.size() == 1 and s.boss_hazards[0].rotating,"phase2 installs one rotating beam")
-	e.hp = e.max_hp*0.33; Boss.step(s,e,0,0)
-	check(e.phase == 3 and s.boss_hazards.size() == 2 and s.boss_arena_radius == 700,"phase3 replaces set with two beams and arena")
-	Special.advance(s,1); check(s.boss_arena_radius == 673,"arena contracts27 per second")
-	c = Special.core(s,e); Special.advance(s,1); check(s.boss_arena_radius == 673,"core pauses arena contraction")
-	Special.hit_core(s,c,c.hp); Special.advance(s,100); check(s.boss_arena_radius == 285,"arena minimum")
+	e.hp = e.max_hp*0.49; Boss.step(s,e,0,0)
+	check(e.phase == 2 and s.boss_hazards.is_empty() and s.boss_arena_radius == 730,"phase 2 brings no standing beams and no arena")
+	Special.advance(s,1); check(s.boss_arena_radius == 730,"the arena no longer shrinks")
+	e.phase = 3; s.boss_arena_radius = 285
 	s.player = Vector2(1200,680); hp = s.hp; Special.constrain_player(s)
 	check(is_equal_approx(s.player.distance_to(Special.CENTER),276.5) and s.hp == hp,"arena constrains player without damage")
 	e.pos = Vector2(1200,680); Special.constrain_boss(s,e)
 	check(is_equal_approx(e.pos.distance_to(Special.CENTER),285-e.radius-18),"arena constrains boss body")
+	s.boss_arena_radius = 730
+	Special.rotating(s,e,2)
 	Boss.advance_attacks(s,4)
 	check(s.boss_hazards.size() == 2,"rotating beams persist beyond ordinary beam lifetime")
 	for variant in 3:
@@ -184,18 +178,17 @@ func verify() -> void:
 			pair = fresh(kind,2 if kind == 13 else 3); s = pair[0]; e = pair[1]
 			e.special_timer = 0; e.summon_timer = 0; e.mid_barrage_timer = 0; e.attack = 0
 			e.speed = 80; e.hp = 100000000; e.max_hp = e.hp; s.hp = 100000000; s.max_hp = s.hp
-			if kind == 14: Special.rotating(s,e,2); s.boss_arena_radius = 700
-			var peaks := [0,0,0,0]; var cores_seen := false; var overdrive_seen := false
+			var peaks := [0,0,0,0]; var patterns_seen := {}
 			for frame in 90*fps:
 				s.tick(1.0/fps,Vector2(cos(frame*0.013),sin(frame*0.013)),s.player,false)
-				cores_seen = cores_seen or not s.boss_cores.is_empty()
-				overdrive_seen = overdrive_seen or e.overdrive_timer > 0
+				if int(e.get("move",0)) != 0: patterns_seen[int(e.move)] = true
 				peaks[0] = maxi(peaks[0],s.hostile.size()); peaks[1] = maxi(peaks[1],s.enemies.size())
 				peaks[2] = maxi(peaks[2],s.boss_hazards.size()); peaks[3] = maxi(peaks[3],s.boss_summons.size())
-			check(cores_seen and overdrive_seen,"core lifecycle reached during boss%d soak%d" % [kind,fps])
-			check(peaks[0] <= 240 and peaks[1] <= 20 and peaks[2] <= 40 and peaks[3] <= 3,"bounded combined arrays boss%d soak%d" % [kind,fps])
+			# Boss redesign v2: the pattern library runs instead of the core/overdrive cycle.
+			check(patterns_seen.size() >= 5,"many patterns run during boss%d soak%d (%d)" % [kind,fps,patterns_seen.size()])
+			check(peaks[0] <= 240 and peaks[1] <= 24 and peaks[2] <= 40 and peaks[3] <= 3,"bounded combined arrays boss%d soak%d" % [kind,fps])
 			check(not s.over and s.enemies.all(func(enemy: Dictionary) -> bool: return int(enemy.kind) in [13,14] or enemy.get("boss_summoned",false)),"only pattern enemies during combined duel")
 			e.hp = 0; Boss.defeated(s,e)
-			check(s.boss_hazards.is_empty() and s.boss_cores.is_empty() and s.boss_marks.is_empty() and s.boss_summons.is_empty() and s.boss_arena_radius == 730,"defeat clears advanced state")
+			check(s.boss_hazards.is_empty() and s.boss_cores.is_empty() and s.boss_marks.is_empty() and s.boss_summons.is_empty() and s.boss_zones.is_empty() and s.boss_fields.is_empty() and s.boss_safe.is_empty() and s.boss_arena_radius == 730,"defeat clears advanced state")
 	print("BOSS_SPECIAL checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)

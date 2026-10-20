@@ -31,6 +31,7 @@ const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 절단자.
 const COMET_KINDS := [20, 26]
 const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
+const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
 ## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
 const BULLET_STYLE := 2
 ## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
@@ -215,6 +216,7 @@ func _draw_boss_pose_light(e: Dictionary, at: Vector2, drawn: float) -> void:
 ## Shared boss presentation on top of the world (BossFx): the charge darkening at the screen edges
 ## and the white flash of a phase change or a killing blow.
 func _draw_boss_presentation() -> void:
+	BossPatternView.safe_overlay(self, state)
 	var edge: float = state.BossFx.edge_alpha(state)
 	if edge > 0.005: _draw_vignette(Color(0.0, 0.0, 0.02, edge), 190.0)
 	var flash: float = state.BossFx.flash_strength(state)
@@ -820,8 +822,10 @@ func _draw_boss_detail(e: Dictionary, color: Color) -> void:
 func _draw_boss_special() -> void:
 	if state.boss_arena_radius < 700:
 		draw_arc(Vector2(640,360),state.boss_arena_radius,0,TAU,120,Color("dd5bff"),4,true)
+	BossPatternView.hazards(self, state, glows)
 	for mark: Dictionary in state.boss_marks:
-		var color := Color("ff8f5f")
+		if float(mark.age) < float(mark.get("appear", 0.0)): continue # not placed yet
+		var color: Color = mark.get("colour", Color("ff8f5f"))
 		draw_circle(mark.pos,mark.radius,Color(color,0.12 if not mark.hit else 0.35))
 		draw_arc(mark.pos,mark.radius,0,TAU,48,color,2,true)
 		draw_arc(mark.pos,mark.radius*clampf(mark.age/mark.delay,0,1),0,TAU,48,color,2,true)
@@ -998,7 +1002,9 @@ func _draw() -> void:
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
 		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
-		if kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
+		if enemy.get("heal_crystal",false):
+			BossPatternView.crystal(self, state, enemy, glows, hit_part)
+		elif kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
 			var at: Vector2 = Vector2(enemy.pos) + shake
@@ -1053,22 +1059,8 @@ func _draw() -> void:
 			if targeted: _draw_target_outline(enemy, polys)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not preview: _draw_name(enemy, kind)
-		if kind in state.BossFlow.KINDS and float(enemy.get("warning",0)) > 0:
-			var boss_direction: Vector2 = enemy.pos.direction_to(enemy.aim)
-			var boss_dash := (kind == 13 and int(enemy.boss_pattern)%3 == 1) or (kind == 14 and int(enemy.boss_pattern)%5 == 2)
-			draw_line(enemy.pos,enemy.pos+boss_direction*1600,Color(enemy_color,0.28 if boss_dash else 0.16),enemy.radius*(1.15 if boss_dash else 0.35),true)
-			draw_line(enemy.pos,enemy.pos+boss_direction*1600,Color(1,0.88,0.73,0.7),2,true)
-			draw_arc(enemy.pos,enemy.radius+9,0,TAU,36,Color.WHITE,3,true)
-			# The charge: rings and sparks pulled into the boss, a glow that swells.
-			for ring in 3:
-				var cycle: float = fposmod(state.elapsed * 1.8 + float(ring) / 3.0, 1.0)
-				draw_arc(enemy.pos, enemy.radius * (2.6 - 1.7 * cycle), 0.0, TAU, 40, Color(enemy_color.lightened(0.3), 0.7 * cycle), 3.0, true)
-			for spark in 14:
-				var angle: float = float(spark) * TAU / 14.0 + state.elapsed * 0.7
-				var cycle: float = fposmod(state.elapsed * 1.5 + float(spark) * 0.31, 1.0)
-				var from_at: Vector2 = enemy.pos + Vector2.from_angle(angle) * enemy.radius * (3.0 - 2.0 * cycle)
-				draw_line(from_at, from_at + Vector2.from_angle(angle) * 14.0, Color(1, 0.9, 0.8, 0.85 * cycle), 3.0, true)
-			glows.append([enemy.pos, enemy.radius * (2.0 + sin(state.elapsed * 10.0) * 0.2), Color(enemy_color, 0.28)])
+		# Each boss pattern's own telegraph (BossPatternView).
+		if kind in state.BossFlow.KINDS: BossPatternView.telegraph(self, state, enemy, glows)
 		if kind == 12 and float(enemy.get("warning",0)) > 0:
 			# A readable danger zone: a red fill that deepens with the charge, a thick pulsing edge, hazard
 			# ticks round it, a ring that closes in from the edge and a count.
@@ -1234,10 +1226,20 @@ func _draw() -> void:
 			glows.append([tip, 30.0, Color(1.0, 0.4, 0.7, 0.65)])
 			glows.append([tip - travel * 40.0, 22.0, Color(1.0, 0.4, 0.7, 0.35)])
 		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
-		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)))
+		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)),bullet.get("colour",NeonBullet.PINK))
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
-		var color: Color = state.BossFlow.COLORS[int(hazard.source)]
+		var color: Color = hazard.get("colour", state.BossFlow.COLORS[int(hazard.source)])
+		if hazard.get("clock", false):
+			# The clock laser: two stretches of beam with the gap between them.
+			var along: Vector2 = Vector2(hazard.from).direction_to(hazard.to)
+			for piece: Array in [[0.0, float(hazard.gap_from)], [float(hazard.gap_to), 1800.0]]:
+				var a: Vector2 = Vector2(hazard.from) + along * float(piece[0])
+				var b: Vector2 = Vector2(hazard.from) + along * float(piece[1])
+				draw_line(a, b, Color(color, 0.25), float(hazard.width) * 2.4, true)
+				draw_line(a, b, Color(color, 0.95), float(hazard.width), true)
+				draw_line(a, b, Color(1, 1, 1, 0.9), float(hazard.width) * 0.3, true)
+			continue
 		if active and float(hazard.get("pause", 0.0)) > 0.0:
 			# Switched off while the boss charges: only a faint dashed line shows where it will come back.
 			draw_dashed_line(hazard.from, hazard.to, Color(color, 0.25), 2.0, 14.0, true)

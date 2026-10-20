@@ -46,12 +46,15 @@ func verify() -> void:
 	for kind: int in Boss.KINDS:
 		var thresholds: Array = Boss.PHASE_THRESHOLDS[kind]
 		var lines: Array[String] = Boss.codex_lines(kind)
-		check(thresholds.size() == int(Boss.PHASES[kind])-1 and Boss.CODEX_PHASES[kind].size() == int(Boss.PHASES[kind]),"kind %d: one threshold per phase change and one text block per phase" % kind)
-		check(lines[0].begins_with("1단계 (100~%d%%)" % roundi(float(thresholds[0])*100)),"kind %d: first phase span ends at the first threshold" % kind)
-		for i in thresholds.size():
-			var label := "%d단계 (%d%% 이하)" % [i+2,roundi(float(thresholds[i])*100)]
-			check(lines.any(func(line: String) -> bool: return line.begins_with(label)),"kind %d: phase %d text names its threshold" % [kind,i+2])
-		check(lines[-2].begins_with("흡수 코어") and lines[-1].contains("8초"),"kind %d: core rule lines close the entry" % kind)
+		# Boss redesign v2: one threshold per bar (halfway), one text block per phase; the final boss
+		# has two bars, so its lines name the bar.
+		var bar_prefix := "막대 1 · " if kind == 14 else ""
+		check(thresholds.size() == 1 and Boss.CODEX_PHASES[kind].size() == int(Boss.PHASES[kind]),"kind %d: one threshold per bar and one text block per phase" % kind)
+		check(lines[0].begins_with("1단계 (%s100~%d%%)" % [bar_prefix,roundi(float(thresholds[0])*100)]),"kind %d: first phase span ends at the threshold" % kind)
+		var label := "2단계 (%s%d%% 이하)" % [bar_prefix,roundi(float(thresholds[0])*100)]
+		check(lines.any(func(line: String) -> bool: return line.begins_with(label)),"kind %d: phase 2 text names its threshold" % kind)
+		if kind == 14: check(lines.any(func(line: String) -> bool: return line.begins_with("3단계 (막대 2 · 100~50%)")) and lines.any(func(line: String) -> bool: return line.begins_with("4단계 (막대 2 · 50% 이하)")),"final boss: phases 3 and 4 on bar 2")
+		check(not lines.any(func(line: String) -> bool: return line.begins_with("흡수 코어")),"kind %d: the retired absorb core is not described" % kind)
 		check(Boss.codex_text(kind,"NAME").split("\n")[0] == "NAME" and Boss.codex_text(kind,"NAME").split("\n").size() == lines.size()+1,"kind %d: full text is the name plus the lines" % kind)
 	check(not Boss.codex_text(14,"x").contains("70%") and not Boss.codex_text(14,"x").contains("35%"),"outdated 70%/35% thresholds are not shown")
 	# --- The phase really changes at the documented ratios.
@@ -61,7 +64,7 @@ func verify() -> void:
 		var e: Dictionary = Boss.begin(s,kind)
 		e.pos = Vector2(300,320); e.speed = 0; e.velocity = Vector2.ZERO; s.boss_intro = 0
 		for i in thresholds.size():
-			e.attack = 100; e.special_timer = INF; e.summon_timer = INF; e.mid_barrage_timer = INF
+			e.attack = 100
 			e.hp = float(e.max_hp)*(float(thresholds[i])+0.001)
 			s.tick(0,Vector2.ZERO,s.player,false)
 			check(int(e.phase) == i+1,"kind %d stays in phase %d just above %.2f" % [kind,i+1,float(thresholds[i])])
@@ -139,16 +142,16 @@ func verify() -> void:
 	run.state.discovered[13] = true; run._show_codex()
 	run.panel.book.select_id(13)
 	var listing: String = run.panel.book.page_text()
-	check(listing.contains("1단계 (100~50%)") and listing.contains("2단계 (50% 이하)") and listing.contains("흡수 코어"),"codex shows the discovered boss description")
+	check(listing.contains("1단계 (100~50%)") and listing.contains("2단계 (50% 이하)"),"codex shows the discovered boss description")
 	check(not listing.contains("회전 레이저"),"the other boss description is not on this page")
 	run.panel.book.select_id(14)
 	check(run.panel.book.page_text().contains("???") and not run.panel.book.page_text().contains("회전 레이저"),"an undiscovered boss stays hidden")
 	run._resume()
 	run.state.elapsed = run.state.final_due; e = Boss.begin(run.state,14); run._update_music(); run._update_hud()
 	visible_markers = run.boss_markers.filter(func(marker: ColorRect) -> bool: return marker.visible)
-	check(run.music.key == "boss2" and visible_markers.size() == 2,"final boss: boss2 and two markers")
-	check(is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.67) and is_equal_approx(visible_markers[1].position.x+1.5,run.boss_health.size.x*0.34),"final boss markers sit at 67% and 34%")
-	check(marker_contrast(run,visible_markers[0]) > 0.25 and marker_contrast(run,visible_markers[1]) > 0.25,"final boss markers are not drawn in the bar fill colour")
+	check(run.music.key == "boss2" and visible_markers.size() == 1,"final boss: boss2 and one marker per bar")
+	check(is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.5),"final boss marker sits at 50% of the bar")
+	check(marker_contrast(run,visible_markers[0]) > 0.25,"final boss marker is not drawn in the bar fill colour")
 	run.state.finish(); run._update_music(); run._update_music()
 	check(run.music.key == "early1" and run.music.switches == 5,"death returns to early1 once")
 	check(audio_players(run) == 0,"still no audio player after the whole sequence")

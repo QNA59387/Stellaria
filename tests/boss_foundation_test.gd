@@ -17,6 +17,8 @@ func tick(s: RefCounted, dt: float = 0) -> void:
 	if s.special_draw: s.apply_special(0) # a fallen boss pays a special draw; take it and go on
 	s.tick(dt,Vector2.ZERO,s.player,false)
 func defeat(s: RefCounted, e: Dictionary) -> void:
+	# Boss redesign v2: the final boss dies only on its second bar after its last stand.
+	if int(e.kind) == 14: e.bar = 2; e.finale_done = true
 	Effects.damage(s,e,e.hp+1)
 	tick(s)
 func verify() -> void:
@@ -75,16 +77,19 @@ func verify() -> void:
 	s.elapsed = 320; tick(s)
 	e = Boss.current(s)
 	check(not e.is_empty() and e.kind == 14 and s.enemies.size() == 1,"final entrance uses defeat-relative deadline")
-	check(e.radius == 65 and is_equal_approx(e.max_hp,30000.0),"final boss: fixed size and exactly 30000 health")
+	check(e.radius == 65 and is_equal_approx(e.max_hp,15000.0) and int(e.bar) == 1,"final boss: fixed size and a first bar of exactly 15000")
 	speed = e.speed
-	e.hp = e.max_hp*0.6701; tick(s)
-	check(e.phase == 1,"final phase one above67percent")
-	e.hp = e.max_hp*0.67; tick(s)
-	check(e.phase == 2 and is_equal_approx(e.speed,speed*1.28),"final phase two at67percent")
-	e.hp = e.max_hp*0.3401; tick(s)
-	check(e.phase == 2,"final phase two above34percent")
-	e.hp = e.max_hp*0.34; tick(s)
-	check(e.phase == 3 and is_equal_approx(e.speed,speed*1.28*1.18),"final phase three at34percent")
+	e.hp = e.max_hp*0.5001; tick(s)
+	check(e.phase == 1,"final phase one above 50 percent of bar 1")
+	e.hp = e.max_hp*0.5; tick(s)
+	check(e.phase == 2 and is_equal_approx(e.speed,speed*1.28),"final phase two at 50 percent of bar 1")
+	e.hp = 0.0; tick(s)
+	check(e.phase == 3 and int(e.bar) == 2 and is_equal_approx(e.hp,e.max_hp) and s.final_boss_defeated_at < 0,"bar 1 empty: transformation, bar 2 full, phase three")
+	for i in 200:
+		if not s.cards.is_empty(): s.choose_card(0) # level-up cards from the mid boss's experience would hold the clock
+		tick(s,1.0/60.0)
+	e.hp = e.max_hp*0.5; tick(s)
+	check(e.phase == 4 and is_equal_approx(e.speed,speed*1.28*1.18),"final phase four at 50 percent of bar 2")
 	s.elapsed = 400; s.spawning = false; defeat(s,e)
 	check(s.final_boss_defeated_at == 400 and s.rush_next == 430 and s.encounter_stage == "survival","final defeat enables rush30seconds later")
 	check(s.pending_special_rewards.size() == 2 and s.discovered.has(14),"each boss has a separate special reward and discovery")
@@ -121,9 +126,9 @@ func verify() -> void:
 	s = fresh(320); e = Boss.begin(s,14)
 	e.hp = e.max_hp*0.1
 	tick(s)
-	check(e.phase == 2,"large hit advances final boss only one source phase per tick")
+	check(e.phase == 2,"large hit advances final boss only one phase per tick")
 	tick(s)
-	check(e.phase == 3,"next tick completes skipped health threshold")
+	check(e.phase == 2 and int(e.bar) == 1,"phase three comes only with the second bar")
 	var restarted = fresh()
 	check(not restarted.mid_boss_spawned and not restarted.final_boss_spawned and restarted.final_due < 0 and is_inf(restarted.rush_next),"new run resets the entire boss timeline")
 	check(restarted.pending_special_rewards.is_empty(),"new run cannot inherit deferred boss rewards")
@@ -139,7 +144,8 @@ func verify() -> void:
 			tick(s,1.0/fps)
 			e = Boss.current(s)
 			if not e.is_empty():
-				spawn_lock_ok = spawn_lock_ok and s.enemies.size() == 1 and not s.has_spawn_slot()
+				# The final boss's healing crystals are part of its fight, not spawns.
+				spawn_lock_ok = spawn_lock_ok and s.enemies.filter(func(x: Dictionary) -> bool: return not x.get("heal_crystal",false)).size() == 1 and not s.has_spawn_slot()
 				if e.age >= 5: Effects.damage(s,e,e.hp+1)
 			for enemy: Dictionary in s.enemies:
 				if enemy.kind == 26: rush_seen = true

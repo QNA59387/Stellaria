@@ -1,34 +1,33 @@
 extends RefCounted
-## Boss lifecycle and basic rotations; advanced rules are delegated to BossSpecial.
+## Boss lifecycle. Attacks come from the pattern library (BossPatterns picks, BossMoves runs them;
+## docs/ai/BOSS_DESIGN.md v2); presentation from BossFx.
 const KINDS := [13,14]
 ## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
 const MID_BOSS_TIME := 120.0
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 3000.0
-const FINAL_BOSS_HEALTH := 30000.0
+## The final boss has two bars of 15000 (user decision 2026-10-20): the first runs phases 1-2,
+## then it transforms and the second, full again, runs phases 3-4.
+const FINAL_BOSS_HEALTH := 15000.0
+const FINAL_BOSS_BARS := 2
+const TRANSFORM_TIME := 3.0
+const BossPatterns = preload("res://scripts/combat/boss_patterns.gd")
+const BossMoves = preload("res://scripts/combat/boss_moves.gd")
+const BossFinale = preload("res://scripts/combat/boss_finale.gd")
 ## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
 const MAX_RUSHERS := 3
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
-const PHASES := {13:2,14:3}
-# User request 2026-10-15: the mid boss's second phase fired too many bullets. The source fired a
-# ring of 10 (14 in overdrive) every 0.75 s (0.38 s) and rings of 17 in five volleys.
-const MID_BARRAGE_COUNT := 6
-const MID_BARRAGE_COUNT_OVERDRIVE := 8
-const MID_BARRAGE_PERIOD := 1.2
-const MID_BARRAGE_PERIOD_OVERDRIVE := 0.7
-const MID_RING_VOLLEYS_PHASE2 := 3
-const MID_RING_COUNT_PHASE2 := 12
-# HP ratios at which the next phase starts (source engine.py Game.tick). The phase
-# logic, the HUD markers and the codex text all read this one table.
-const PHASE_THRESHOLDS := {13:[0.5],14:[0.67,0.34]}
+const PHASES := {13:2,14:4}
+# HP ratios (of the current bar) at which the next phase starts. The phase logic, the HUD markers
+# and the codex text all read this one table. The final boss's phase 3 starts with its second bar.
+const PHASE_THRESHOLDS := {13:[0.5],14:[0.5]}
 # Per phase: attack summary, then optional extra lines (source panels.py ENEMIES).
 const CODEX_PHASES := {
-	13:[["레이저 3연사 · 돌진 · 탄막 · 플레이어 위치에 운석 소환","소환 운석과 본체가 가는 레이저로 연결됩니다."],
-		["탄막 지속 발사 · 넓은 레이저 · 운석을 3초 간격으로 3개 소환"]],
-	14:[["탄막 · 돌진 · 격자 레이저 · 유도탄"],["회전 레이저 1개 추가"],["회전 레이저 2개 · 공간 압축"]],
+	13:[["조준 레이저 · 돌진 · 정지·전환 링 · 나선 · 표시 폭발 · 약점 노출"],
+		["앞 패턴 강화 · 원형 폭발 · 안전한 원 · 소환체 연결"]],
+	14:[["나선 · 예측 조준 부채꼴 · 정지·전환 링 · 표시 폭발 · 돌진 · 약점 노출"],["앞 패턴 강화 · 안전한 원 · 시계 레이저 · 방패 사격 · 조준 레이저"],
+		["변신 · 도형 탄막 · 추적 분열구 · 중력 우물 · 따라오는 장판 · 연속 폭발 · 모서리 쓸기"],["앞 패턴 강화 · 구역 소멸 · 분신 · 레이저 격자 · 소환체 연결 · 반사 돌진"]],
 }
-const CODEX_CORE := ["흡수 코어: 살아 있는 동안 본체 무적 · 파괴 시 보스 최대 체력 10% 피해",
-	"8초 내 파괴 실패 시 보스가 10초 동안 공격을 더 자주 사용합니다."]
 const RANGED_DAMAGE := {13:32.0,14:9.0}
 const BULLET_BASE_SPEED := 330.0
 
@@ -48,9 +47,11 @@ static func initialize(e: Dictionary) -> void:
 	e.warning = 0.0; e.laser = 0.0; e.dash = 0.0
 	e.aim = e.pos; e.screen_time = 0.0
 	e.boss_pattern = 0
-	e.mid_barrage_timer = INF
-	e.special_timer = 6.0; e.special_lock = 0.0; e.core_cycle = 0
-	e.overdrive_timer = 0.0; e.summon_timer = 5.0
+	e.special_lock = 0.0
+	e.move = 0; e.bar = 1; e.weak = 0.0
+	# Clocks of the source's special attacks (BossSpecial.special / core / summon). The pattern library
+	# no longer calls them in play, but the helpers and the source-parity snapshots still read them.
+	e.special_timer = 6.0; e.core_cycle = 0; e.overdrive_timer = 0.0; e.summon_timer = 5.0; e.mid_barrage_timer = INF
 	if int(e.kind) == 14:
 		var plates: Array = []
 		for i in SpecialEnemies.EYE_PLATE_COUNT: plates.append(SpecialEnemies.EYE_PLATE_HEALTH)
@@ -96,19 +97,21 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	e.phase_flash = maxf(0,float(e.phase_flash)-raw_dt)
 	e.special_lock = maxf(0,float(e.special_lock)-raw_dt)
 	e.attack = float(e.attack)-dt
+	e.weak = maxf(0.0,float(e.get("weak",0.0))-raw_dt)
+	e.transform = maxf(0.0,float(e.get("transform",0.0))-raw_dt)
+	if int(e.kind) == 14:
+		BossFinale.sample_damage(s,e)
+		if BossFinale.step(s,e,raw_dt): return
+	if s.BossFx.transforming(e): return
 	var next: int = int(e.phase)
-	if int(e.kind) == 13 and e.phase == 1 and e.hp <= e.max_hp*PHASE_THRESHOLDS[13][0]:
-		next = 2; e.speed *= 1.18; e.attack = 0.45; e.phase_flash = 1.5
-		e.mid_barrage_timer = 0.3; e.summon_timer = 2.0
-	elif int(e.kind) == 14 and e.phase == 1 and e.hp <= e.max_hp*PHASE_THRESHOLDS[14][0]:
-		next = 2; e.speed *= 1.28; e.attack = 0.65; e.phase_flash = 1.7
-	elif int(e.kind) == 14 and e.phase == 2 and e.hp <= e.max_hp*PHASE_THRESHOLDS[14][1]:
-		next = 3; e.speed *= 1.18; e.attack = 0.30; e.phase_flash = 2.0
+	# Halfway down each bar the next phase starts (mid boss 1 -> 2; final boss 1 -> 2 and 3 -> 4).
+	if int(e.phase) in [1,3] and int(e.phase) < PHASES[int(e.kind)] and e.hp <= e.max_hp*PHASE_THRESHOLDS[int(e.kind)][0]:
+		next = int(e.phase)+1; e.attack = 0.6
+		e.speed *= 1.28 if int(e.kind) == 14 and next == 2 else 1.18
+		e.phase_flash = 1.5 if int(e.kind) == 13 else 1.7
 	if next != int(e.phase):
 		e.phase = next; s.hostile.clear()
-		if int(e.kind) == 14:
-			s.BossSpecial.rotating(s,e,next-1)
-			if next == 3: s.boss_arena_radius = 700.0
+		_cancel_move(s,e)
 		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
 		s.event.emit("boss_phase")
 		s.BossFx.phase_up(s,e,next)
@@ -126,20 +129,52 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	else:
 		var desired: Vector2 = Vector2.ZERO if e.warning > 0 or e.laser > 0 or e.special_lock > 0 else Vector2(e.pos).direction_to(s.player)*float(e.speed)
 		s.SpecialEnemies.drift(e,desired,dt,0.85)
-	s.BossSpecial.constrain_boss(s,e)
 	e.rotation += raw_dt*0.3
-	e.overdrive_timer = maxf(0,float(e.overdrive_timer)-raw_dt)
-	s.BossSpecial.special(s,e,raw_dt*(2.4 if e.overdrive_timer > 0 else 1.0),ready)
-	# Source applies overdrive after special() may reset the attack clock.
-	if e.overdrive_timer > 0: e.attack -= raw_dt*1.4
-	if int(e.kind) == 13 and ready:
-		e.summon_timer -= raw_dt
-		if e.summon_timer <= 0:
-			s.BossSpecial.summon(s,e)
-			e.summon_timer = 11.0 if int(e.phase) >= 2 else 9.0
 	var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
-	if int(e.kind) == 13: _step_mid_attacks(s,e,ready,warning_dt,raw_dt)
-	else: _step_final_attacks(s,e,ready,warning_dt)
+	_step_patterns(s,e,ready,warning_dt,raw_dt)
+
+## The pattern loop (design section 1): when the boss is ready and rested, BossPatterns picks the
+## next pattern; BossMoves telegraphs it, fires it and lets it play out, then the boss rests.
+static func _step_patterns(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float, raw_dt: float) -> void:
+	if float(e.dash) > 0: return
+	if int(e.get("move",0)) != 0:
+		if float(e.warning) > 0:
+			e.warning = maxf(0,float(e.warning)-warning_dt)
+			BossMoves.windup(s,e,warning_dt)
+			if float(e.warning) <= 0: BossMoves.fire(s,e)
+			return
+		e.move_left = float(e.move_left)-raw_dt
+		BossMoves.during(s,e,raw_dt)
+		if float(e.move_left) <= 0: BossMoves.finish(s,e)
+		return
+	if e.attack <= 0 and ready:
+		BossMoves.begin(s,e,BossPatterns.next(s.rng,e,int(e.phase)))
+
+## Stops the running pattern (phase change, transformation).
+static func _cancel_move(s: RefCounted, e: Dictionary) -> void:
+	e.move = 0; e.warning = 0.0; e.dash = 0.0; e.special_lock = 0.0
+	s.BossFx.end_charge(s)
+
+## Called when a boss's health reaches 0, before it is removed. True keeps it alive: the final
+## boss's first bar ends in its transformation (the second bar starts full, phase 3), and its second
+## bar the first time in the last stand with the healing crystals (BossFinale).
+static func intercept_death(s: RefCounted, e: Dictionary) -> bool:
+	if int(e.kind) != 14: return false
+	if int(e.get("bar",1)) >= FINAL_BOSS_BARS:
+		# Second bar empty: the last stand with the healing crystals, once (W7).
+		if bool(e.get("finale_done",false)): return false
+		BossFinale.begin(s,e)
+		return true
+	e.bar = int(e.get("bar",1))+1
+	e.hp = e.max_hp; e.ghost = e.max_hp
+	e.phase = 3; e.attack = TRANSFORM_TIME+0.8
+	_cancel_move(s,e)
+	s.BossFx.start_transform(s,e,TRANSFORM_TIME)
+	s.BossFx.play(e,"transform",TRANSFORM_TIME)
+	s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*3)
+	s.event.emit("boss_phase")
+	s.event.emit("boss_roar")
+	return true
 
 static func _shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> Dictionary:
 	if s.hostile.size() >= 240: return {}
@@ -160,85 +195,6 @@ static func _ring_angles(base: float, count: int) -> Array:
 	# base is an Arcade age-derived angle; reflect the entire angle into y-down.
 	for index in count: angles.append(-base-index*TAU/count)
 	return angles
-
-static func _triple_laser(s: RefCounted, e: Dictionary) -> void:
-	var angle: float = e.pos.angle_to_point(e.aim)
-	var width := 38.0 if int(e.phase) >= 2 else 26.0
-	for index in 3:
-		var direction := Vector2.from_angle(angle-[-0.16,0.0,0.16][index])
-		s.boss_hazards.append({"owner":int(e.id),"from":e.pos,"to":e.pos+direction*1600,
-			"delay":0.08+index*0.48,"age":0.0,"hit":false,"width":width,
-			"source":13,"damage":RANGED_DAMAGE[13]*s.threat(0.12)})
-
-static func _step_mid_attacks(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float, raw_dt: float) -> void:
-	if int(e.phase) >= 2 and ready:
-		e.mid_barrage_timer = float(e.mid_barrage_timer)-raw_dt
-		if e.mid_barrage_timer <= 0:
-			for angle: float in _ring_angles(float(e.age)*0.8,MID_BARRAGE_COUNT_OVERDRIVE if e.overdrive_timer > 0 else MID_BARRAGE_COUNT): _shot(s,e,angle)
-			e.mid_barrage_timer = MID_BARRAGE_PERIOD_OVERDRIVE if e.overdrive_timer > 0 else MID_BARRAGE_PERIOD
-	if e.dash > 0: return
-	var pattern := int(e.boss_pattern)%3
-	var warning_time := 0.60 if int(e.phase) >= 2 and pattern == 1 else 0.95
-	if e.attack <= warning_time and e.warning <= 0 and ready:
-		e.aim = s.player; e.warning = warning_time
-	if e.warning <= 0: return
-	e.warning = maxf(0,float(e.warning)-warning_dt)
-	if e.warning > 0: return
-	if pattern == 0:
-		_triple_laser(s,e)
-		e.attack = 2.35 if int(e.phase) >= 2 else 2.7
-		s.event.emit("boss_laser")
-	elif pattern == 1:
-		e.velocity = e.pos.direction_to(e.aim)*(1300.0 if int(e.phase) >= 2 else 880.0)
-		e.dash = 0.62; e.attack = 2.35 if int(e.phase) >= 2 else 3.0
-		s.event.emit("dash")
-		s.shake.emit(10.0, 0.4)
-	else:
-		var volleys := MID_RING_VOLLEYS_PHASE2 if int(e.phase) >= 2 else 4
-		var count := MID_RING_COUNT_PHASE2 if int(e.phase) >= 2 else 14
-		for volley in volleys:
-			_queue_volley(s,e,volley*(0.78 if int(e.phase) >= 2 else 1.0),
-				_ring_angles(float(e.age)+volley*0.11,count))
-		e.attack = 2.4
-		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,60)
-	e.boss_pattern = int(e.boss_pattern)+1
-
-static func _step_final_attacks(s: RefCounted, e: Dictionary, ready: bool, warning_dt: float) -> void:
-	if e.dash > 0: return
-	if e.attack <= 0.8 and e.warning <= 0 and ready:
-		e.aim = s.player; e.warning = 0.8
-	if e.warning <= 0: return
-	e.warning = maxf(0,float(e.warning)-warning_dt)
-	if e.warning > 0: return
-	var pattern := int(e.boss_pattern)%6
-	if pattern == 5:
-		# Rush bodies wipe the screen corners (bottom ones first, more of them in later phases).
-		start_corner_sweeps(s, mini(4, int(e.phase) + 1))
-		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,95)
-	elif pattern == 2:
-		e.velocity = e.pos.direction_to(e.aim)*1050.0; e.dash = 0.58
-		s.event.emit("dash")
-		s.shake.emit(10.0, 0.4)
-	elif pattern == 3:
-		var aimed: float = Vector2(e.pos).angle_to_point(s.player)
-		for volley in 4:
-			var angles: Array = []
-			for index in range(-4,5): angles.append(aimed-index*0.12)
-			_queue_volley(s,e,volley*0.82,angles)
-		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,85)
-	elif pattern == 4:
-		for ring_index in 3:
-			var base := float(e.age)*(-1.0 if ring_index%2 else 1.0)+ring_index*PI/20
-			_queue_volley(s,e,ring_index*1.1,_ring_angles(base,20))
-		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,110)
-	else:
-		var count := 20 if int(e.phase) == 3 else (18 if int(e.phase) == 2 else 16)
-		var base := float(e.age)*(1.8 if pattern else -1.35)
-		for volley in 4:
-			_queue_volley(s,e,volley,_ring_angles(base+volley*0.09,count))
-		s.effect.emit("boss_barrage",e.pos,Vector2.ZERO,70)
-	e.boss_pattern = int(e.boss_pattern)+1
-	e.attack = 1.1 if int(e.phase) == 3 else (1.45 if int(e.phase) == 2 else 2.1)
 
 ## ---- Corner sweeps (final boss, user request 2026-10-16): a rush body wipes a screen corner and the corner stays deadly for a while.
 const SWEEP_WARNING := 1.4
@@ -292,6 +248,8 @@ static func step_corner_sweeps(s: RefCounted, dt: float) -> void:
 
 static func advance_attacks(s: RefCounted, dt: float) -> void:
 	step_corner_sweeps(s, dt)
+	BossMoves.advance(s, dt)
+	BossMoves.trace_marks(s)
 	for volley: Dictionary in s.pending_boss_volleys.duplicate():
 		volley.delay = float(volley.delay)-dt
 		if volley.delay > 0: continue
@@ -311,6 +269,7 @@ static func advance_attacks(s: RefCounted, dt: float) -> void:
 			if int(e.id) == int(hazard.owner) and e.hp > 0: owner_alive = true; break
 		if not owner_alive:
 			s.boss_hazards.erase(hazard); continue
+		BossMoves.follow_laser(s,hazard,s.BossSpecial.owner(s,int(hazard.owner)))
 		var previous := float(hazard.age)
 		hazard.age = previous+dt
 		if previous < float(hazard.delay) and hazard.age >= hazard.delay: s.event.emit("boss_laser")
@@ -353,13 +312,14 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 static func codex_lines(kind: int) -> Array[String]:
 	# Boss pattern description without the name line; percentages come from PHASE_THRESHOLDS.
 	var lines: Array[String] = []
-	var thresholds: Array = PHASE_THRESHOLDS[kind]
+	var half := roundi(float(PHASE_THRESHOLDS[kind][0])*100)
 	var phases: Array = CODEX_PHASES[kind]
 	for i in phases.size():
-		var span := "100~%d%%" % roundi(float(thresholds[0])*100) if i == 0 else "%d%% 이하" % roundi(float(thresholds[i-1])*100)
+		# Two phases per bar: the first from full to the threshold, the second below it.
+		var span := "100~%d%%" % half if i % 2 == 0 else "%d%% 이하" % half
+		if kind == 14: span = "막대 %d · %s" % [i / 2 + 1, span]
 		lines.append("%d단계 (%s): %s" % [i+1,span,phases[i][0]])
 		for extra in range(1,phases[i].size()): lines.append(String(phases[i][extra]))
-	for line: String in CODEX_CORE: lines.append(line)
 	return lines
 
 static func codex_text(kind: int, boss_name: String) -> String:
@@ -390,8 +350,7 @@ static func status_text(s: RefCounted) -> String:
 	var boss := current(s)
 	if not boss.is_empty():
 		var text := "%s · %d/%d 페이즈 · %d / %d" % [s.meteors[int(boss.kind)].name,int(boss.phase),PHASES[int(boss.kind)],ceili(maxf(0,boss.hp)),ceili(boss.max_hp)]
-		if s.BossSpecial.shielded(s,boss): text += " · 코어를 파괴하세요"
-		elif boss.overdrive_timer > 0: text += " · 과부하 %d초" % ceili(boss.overdrive_timer)
+		if int(boss.kind) == 14: text += " · 막대 %d/%d" % [int(boss.get("bar",1)),FINAL_BOSS_BARS]
 		return text
 	var rusher := current_rusher(s)
 	if not rusher.is_empty():

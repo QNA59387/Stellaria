@@ -30,6 +30,8 @@ func boss(s: RefCounted, kind: int, at: Vector2) -> Dictionary:
 	return e
 
 func kill(s: RefCounted, e: Dictionary) -> void:
+	# Boss redesign v2: the final boss dies only on its second bar after its last stand.
+	if int(e.kind) == 14: e.bar = 2; e.finale_done = true
 	Effects.damage(s,e,e.hp+1)
 	tick(s)
 

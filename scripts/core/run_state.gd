@@ -16,6 +16,8 @@ const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
 const BossFx = preload("res://scripts/combat/boss_fx.gd")
+const BossMoves = preload("res://scripts/combat/boss_moves.gd")
+const BossFinale = preload("res://scripts/combat/boss_finale.gd")
 const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
 const CardRules = preload("res://scripts/core/card_rules.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
@@ -152,6 +154,13 @@ var boss_cores: Array[Dictionary] = []
 var boss_marks: Array[Dictionary] = []
 var boss_summons: Array[Dictionary] = []
 var boss_teleports: Array[Dictionary] = []
+# Pattern hazards (BossMoves): scheduled shots, shaped one-hit zones, lingering fields, safe
+# circles and clones.
+var boss_shots: Array[Dictionary] = []
+var boss_zones: Array[Dictionary] = []
+var boss_fields: Array[Dictionary] = []
+var boss_safe: Array[Dictionary] = []
+var boss_clones: Array[Dictionary] = []
 var boss_arena_radius := 730.0
 var active_buffs: Dictionary = {}
 var buff_pickups: Array[Dictionary] = []
@@ -510,6 +519,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if enemy.hp > 0 and is_minion(enemy):
 			# User decision (2026-10-13): a minion whose time runs out is an ordinary kill.
 			enemy.hp = float(enemy.hp)-float(enemy.max_hp)*dt/MINION_LIFETIME
+		if enemy.hp <= 0 and int(enemy.kind) in BossFlow.KINDS and BossFlow.intercept_death(self,enemy): continue
+		if enemy.hp <= 0 and enemy.get("heal_crystal",false):
+			# A healing crystal of the final boss's last stand: broken, not a kill.
+			enemies.erase(enemy)
+			BossFinale.broken(self,enemy)
+			continue
 		if enemy.hp <= 0:
 			enemies.erase(enemy)
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
@@ -604,6 +619,8 @@ func _scale_enemy_health(enemy: Dictionary) -> void:
 	# User decision (2026-10-13): a boss keeps the health it entered with. The source rescales
 	# every living enemy, bosses included, so the bar total kept growing during the fight.
 	if int(enemy.kind) in BossFlow.KINDS: return
+	# The final boss's healing crystals keep the health they were made with (BossFinale).
+	if enemy.get("heal_crystal", false): return
 	# User request 2026-10-16: after the final boss falls the living enemies stop growing; only those that spawn later are built at the later time.
 	if surge_time >= 0.0: return
 	var desired := threat(0.18)

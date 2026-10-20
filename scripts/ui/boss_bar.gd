@@ -17,6 +17,14 @@ var accent := Color("ff8f5f")
 var style := "crusher"
 var ghost_value := 0.0
 var marks: Array = [] # health fractions of the phase thresholds (descending)
+## Boss redesign v2 (BOSS_DESIGN.md section 7): the bar changes with every phase. `bar_index` / `bars`
+## for the final boss's two bars, `transform` 0..1 while it transforms (the bar breaks and a new one
+## rises), `crystals` living healing crystals during its last stand (-1: none), `heal_flash` 0..1.
+var bar_index := 1
+var bars := 1
+var transform := 0.0
+var crystals := -1
+var heal_flash := 0.0
 var _last_value := -1.0
 var _flash := 0.0
 var _intro := 0.0
@@ -172,6 +180,8 @@ func _draw() -> void:
 	draw_rect(groove, Color(0.03, 0.0, 0.02, 0.97))
 	if open < 0.98: return
 	var fraction := clampf(value / maxf(1.0, max_value), 0.0, 1.0)
+	# On arrival the health fills the groove from empty to full (design section 7).
+	fraction = minf(fraction, clampf((_intro - 0.9) / 0.5, 0.0, 1.0))
 	var ghost := clampf(ghost_value / maxf(1.0, max_value), 0.0, 1.0)
 	if ghost > fraction:
 		draw_rect(Rect2(groove.position.x + groove.size.x * fraction, groove.position.y, groove.size.x * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.92))
@@ -187,9 +197,11 @@ func _draw() -> void:
 			draw_rect(Rect2(shine_x - 16.0, fill.position.y, 32.0, fill.size.y), Color(1, 1, 1, 0.16))
 		if _flash > 0.0:
 			draw_rect(Rect2(fill.end.x - 6.0 - 26.0 * _flash, fill.position.y - 1.0, 6.0 + 26.0 * _flash, fill.size.y + 2.0), Color(1, 1, 1, 0.75 * _flash))
-	# Segment ticks every tenth.
-	for k in range(1, 10):
-		var tick_x := groove.position.x + groove.size.x * float(k) / 10.0
+	if heal_flash > 0.0 and fill.size.x > 0.5: draw_rect(fill, Color(0.35, 1.0, 0.55, 0.65 * heal_flash))
+	# Segment ticks every tenth (every twentieth from the final boss's second phase).
+	var segments := 20 if style == "eye" and phase >= 2 else 10
+	for k in range(1, segments):
+		var tick_x := groove.position.x + groove.size.x * float(k) / float(segments)
 		draw_line(Vector2(tick_x, groove.position.y + 11.0), Vector2(tick_x, groove.end.y), Color(0, 0, 0, 0.45), 1.0)
 	# Phase marks.
 	for i in marks.size():
@@ -200,12 +212,74 @@ func _draw() -> void:
 		var diamond := PackedVector2Array([Vector2(mark_x, groove.position.y - 12.0), Vector2(mark_x + 5.0, groove.position.y - 7.0), Vector2(mark_x, groove.position.y - 2.0), Vector2(mark_x - 5.0, groove.position.y - 7.0)])
 		draw_colored_polygon(diamond, col)
 	_ornaments(cx, cy, half, time, true)
+	_stage(groove, steel, cx, cy, half, time)
 	# Name, phase and numbers.
 	var name_y := groove.position.y - 14.0
 	if boss_name != "":
-		draw_string_outline(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.9))
-		draw_string(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), boss_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.96, 0.9))
+		# The final boss's title changes on its second bar (design section 7).
+		var title := boss_name + (" · 각성" if style == "eye" and bar_index >= 2 else "")
+		draw_string_outline(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.9))
+		draw_string(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.96, 0.9))
 	if phases > 1:
 		var phase_text := "PHASE %s" % ["I", "II", "III", "IV"][clampi(phase - 1, 0, 3)]
 		draw_string(_font, Vector2(groove.end.x - 40.0 - 130.0, name_y), phase_text, HORIZONTAL_ALIGNMENT_RIGHT, 130, 14, Color(accent.lightened(0.5), 0.95))
 	draw_string(_font, Vector2(groove.end.x - 150.0, groove.end.y + 20.0), "%d / %d" % [ceili(value), int(max_value)], HORIZONTAL_ALIGNMENT_RIGHT, 144, 11, Color(1, 1, 1, 0.75))
+
+## What changes with the phase (design section 7), drawn over the frame.
+func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time: float) -> void:
+	var pulse := 0.5 + 0.5 * sin(time * 5.0)
+	if style == "crusher" and phase >= 2:
+		# Mid boss phase 2: a cracked groove, flames along the top and a pulsing border.
+		draw_rect(steel.grow(2.0 + 2.0 * pulse), Color(1.0, 0.45, 0.15, 0.35 + 0.35 * pulse), false, 2.0)
+		for k in 6:
+			var x := groove.position.x + groove.size.x * (0.1 + 0.16 * float(k))
+			var crack := PackedVector2Array([Vector2(x, groove.position.y), Vector2(x + 6.0, groove.position.y + 6.0), Vector2(x - 2.0, groove.position.y + 10.0), Vector2(x + 5.0, groove.end.y)])
+			draw_polyline(crack, Color(1.0, 0.8, 0.5, 0.8), 1.2)
+		for k in 14:
+			var x := steel.position.x + steel.size.x * (float(k) + 0.5) / 14.0
+			var flick := 0.6 + 0.4 * sin(time * 13.0 + float(k) * 2.3)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - 12.0 * flick), Vector2(x + 5.0, steel.position.y)]), Color(1.0, 0.55 + 0.3 * flick, 0.15, 0.85))
+	if style == "eye":
+		if phase >= 2:
+			# Final phase 2: the eye socket lights red; wider wings.
+			_glow_disc(Vector2(cx, cy), 30.0 + 4.0 * pulse, Color(1.0, 0.1, 0.15, 0.45))
+			for side in [-1.0, 1.0]:
+				for k in 3:
+					var base := Vector2(cx + side * (half - 30.0 - 22.0 * float(k)), cy)
+					_blade(base, Vector2(side, -0.35 - 0.2 * float(k)).normalized(), 34.0 - 6.0 * float(k), 6.0, 0.3 * side, Color(accent.darkened(0.3), 0.9), accent.lightened(0.3))
+		if bar_index >= 2:
+			# Final phase 3: a violet and gold crown of spikes round the frame.
+			for k in 17:
+				var x := steel.position.x + steel.size.x * float(k) / 16.0
+				var tall := 14.0 if k % 2 == 0 else 8.0
+				draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - tall), Vector2(x + 5.0, steel.position.y)]), Color(0.62, 0.35, 1.0, 0.95) if k % 2 == 0 else Color(1.0, 0.8, 0.35, 0.95))
+			draw_rect(steel, Color(1.0, 0.8, 0.35, 0.8), false, 1.5)
+		if phase >= 4:
+			# Final phase 4: the frame splits and red lightning runs along it.
+			for k in 3:
+				var start := steel.position.x + steel.size.x * fposmod(time * 0.6 + float(k) / 3.0, 1.0)
+				var bolt := PackedVector2Array()
+				for j in 8: bolt.append(Vector2(start + float(j) * 9.0, steel.position.y + (steel.size.y if j % 2 == 0 else 0.0) * (0.3 + 0.4 * sin(time * 30.0 + float(j)))))
+				draw_polyline(bolt, Color(1.0, 0.2, 0.25, 0.9), 2.0)
+			draw_line(Vector2(cx - 40.0, steel.position.y), Vector2(cx - 30.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
+			draw_line(Vector2(cx + 60.0, steel.position.y), Vector2(cx + 52.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
+		if bars > 1:
+			# Which bar this is: two pips under the left end.
+			for k in bars:
+				var at := Vector2(groove.position.x + 10.0 + 14.0 * float(k), groove.end.y + 14.0)
+				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)]), Color(accent.lightened(0.3), 1.0) if k < bar_index else Color(0.2, 0.15, 0.25, 0.9))
+	if transform > 0.0:
+		# The transformation: the old bar breaks into pieces; the new one rises from below.
+		for k in 16:
+			var x := groove.position.x + groove.size.x * (float(k) + 0.5) / 16.0
+			var fall := transform * transform * (60.0 + 20.0 * float(k % 4))
+			draw_rect(Rect2(Vector2(x - 12.0, groove.position.y + fall), Vector2(20.0, 8.0)).grow(-1.0), Color(accent, 1.0 - transform))
+		draw_rect(Rect2(groove.position + Vector2(0, 40.0 * (1.0 - transform)), groove.size), Color(accent.lightened(0.3), 0.6 * transform), false, 2.0)
+	if crystals >= 0:
+		# The last stand: five crystal sockets under the bar, lit while their crystal lives.
+		for k in 5:
+			var at := Vector2(cx - 60.0 + 30.0 * float(k), groove.end.y + 18.0)
+			var lit := k < crystals
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(6, 0), at + Vector2(0, 8), at + Vector2(-6, 0)]), Color(0.35, 1.0, 0.6, 0.95) if lit else Color(0.12, 0.2, 0.15, 0.9))
+			if lit: _glow_disc(at, 12.0, Color(0.35, 1.0, 0.6, 0.35))
+

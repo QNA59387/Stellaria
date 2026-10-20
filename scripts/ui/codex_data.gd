@@ -64,7 +64,7 @@ static func colour_of(meteor: Dictionary) -> Color:
 static func health_of(meteor: Dictionary) -> float:
 	match int(meteor.id):
 		13: return BossFlow.MID_BOSS_HEALTH
-		14: return BossFlow.FINAL_BOSS_HEALTH
+		14: return BossFlow.FINAL_BOSS_HEALTH * BossFlow.FINAL_BOSS_BARS # two bars of 15000
 		26: return 100000.0
 	return float(meteor.hp) * 0.271 * (1.25 if int(meteor.id) == 15 else 1.0)
 

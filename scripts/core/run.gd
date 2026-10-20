@@ -811,6 +811,11 @@ func _update_hud() -> void:
 		bar.accent = State.BossFlow.COLORS[int(boss.kind)]
 		bar.marks = State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)].duplicate()
 		bar.ghost_value = float(boss.get("ghost", boss.hp))
+		bar.bar_index = int(boss.get("bar", 1))
+		bar.bars = State.BossFlow.FINAL_BOSS_BARS if int(boss.kind) == 14 else 1
+		bar.transform = 1.0 - float(boss.get("transform", 0.0)) / State.BossFlow.TRANSFORM_TIME if float(boss.get("transform", 0.0)) > 0.0 else 0.0
+		bar.crystals = State.BossFinale.crystals(state, boss).size() if State.BossFinale.active(boss) and bool(boss.get("crystals_out", false)) else -1
+		bar.heal_flash = clampf(float(boss.get("heal_flash", 0.0)) / 0.4, 0.0, 1.0)
 		# self_modulate tints the bar only. `modulate` would also tint the child phase
 		# markers with the fill colour and hide them on the filled part of the bar.
 		boss_health.self_modulate = State.BossFlow.COLORS[int(boss.kind)]

@@ -66,8 +66,9 @@ static func edge_alpha(s: RefCounted) -> float:
 static func music_duck_db(s: RefCounted) -> float:
 	return CHARGE_DUCK_DB * s.boss_charge_level
 
-## Advances the presentation clocks by a real frame `dt`, and the bosses' animations and
-## transformations. Called once per frame from RunState.advance_frame.
+## Advances the presentation clocks and the bosses' body animations by a real frame `dt` (so they
+## keep moving during a freeze). Called once per frame from RunState.advance_frame. The
+## transformation's invulnerability is game time and counts down in BossFlow.step.
 static func advance(s: RefCounted, dt: float) -> void:
 	s.boss_flash = maxf(0.0, s.boss_flash - dt)
 	s.boss_charge_left = maxf(0.0, s.boss_charge_left - dt)
@@ -79,7 +80,6 @@ static func advance(s: RefCounted, dt: float) -> void:
 		if not anim.is_empty():
 			anim.t = float(anim.t) + dt
 			if float(anim.t) >= float(anim.length): e.anim = {}
-		e.transform = maxf(0.0, float(e.get("transform", 0.0)) - dt)
 
 ## --- Body animation slots ---
 
@@ -106,10 +106,75 @@ static func pose(e: Dictionary) -> Dictionary:
 	if float(e.get("transform", 0.0)) > 0.0: result.merge(_transform_pose(e), true)
 	return result
 
-## Pose curve of animation `name` at progress `t` (0..1). Pattern animations join here in W3+.
+## Pose curve of animation `name` at progress `t` (0..1). One curve per pattern (design section 3,
+## "공격 애니메이션"); none is shared. `u` runs 0..1 over the telegraph, `v` 0..1 over the action.
 static func _pose_of(name: String, t: float, e: Dictionary) -> Dictionary:
+	if name == "phase_up": return _phase_up_pose(t, e)
+	if name == "last_stand": # held at the brink: trembling, cracked, glowing; brighter with each heal
+		return {"offset": Vector2(sin(t * 140.0), cos(t * 120.0)) * float(e.get("radius", 40.0)) * 0.03, "crack": 0.7, "glow": 0.5 + float(e.get("heal_flash", 0.0))}
+	if name == "transform": return {}
+	if not name.begins_with("p"): return {}
+	var anim: Dictionary = e.get("anim", {})
+	var length := maxf(0.01, float(anim.get("length", 1.0)))
+	var split := clampf(float(e.get("warning_total", 0.5)) / length, 0.05, 0.95)
+	var u := clampf(t / split, 0.0, 1.0)
+	var v := clampf((t - split) / (1.0 - split), 0.0, 1.0)
+	var acting := t >= split
+	var r := float(e.get("radius", 40.0))
+	var aim: Vector2 = Vector2(e.get("aim", e.get("pos", Vector2.ZERO)))
+	var at: Vector2 = Vector2(e.get("pos", Vector2.ZERO))
+	var toward := at.direction_to(aim) if aim.distance_squared_to(at) > 1.0 else Vector2.DOWN
+	var jitter := Vector2(sin(t * 97.0), cos(t * 83.0))
 	match name:
-		"phase_up": return _phase_up_pose(t, e)
+		"p1": # muzzles open and light converges; each shot kicks the body back
+			if not acting: return {"glow": u, "scale": 1.0 + 0.05 * u}
+			var kick := pow(1.0 - fposmod(v * 3.0, 1.0), 3.0)
+			return {"offset": -toward * r * 0.22 * kick, "glow": 0.6 * kick}
+		"p2": # pulled back and crouched, the rear ignites; stretched while charging
+			if not acting: return {"offset": -toward * r * 0.35 * u, "scale": 1.0 - 0.18 * u, "glow": u}
+			return {"scale": 1.12 - 0.12 * v, "glow": 1.0 - v}
+		"p3": # swells, lets the ring go, flinches when the ring stops
+			if not acting: return {"scale": 1.0 + 0.25 * u, "glow": 0.5 * u}
+			var flinch := maxf(0.0, 1.0 - absf(v - 0.45) * 8.0)
+			return {"scale": 0.92 + 0.08 * v, "offset": jitter * r * 0.05 * flinch, "crack": flinch}
+		"p4": # spins up, faster and faster, arms of light
+			return {"spin": 7.0 * t * t, "scale": 1.0 + 0.06 * sin(t * PI), "glow": 0.4 + 0.4 * t}
+		"p5": # lifts to throw the sphere of light up, then settles hard
+			if not acting: return {"offset": Vector2(0, -r * 0.3 * u), "glow": u}
+			return {"offset": Vector2(0, r * 0.12 * (1.0 - v)), "scale": 1.0 - 0.06 * (1.0 - v)}
+		"p6": # draws in, then bursts out with each shape
+			if not acting: return {"scale": 1.0 - 0.2 * u, "glow": u}
+			return {"scale": 0.95 + 0.3 * pow(1.0 - fposmod(v * 3.0, 1.0), 2.0), "glow": 0.6}
+		"p7": # gathers all light into itself, trembling
+			return {"scale": 1.0 - 0.1 * u, "glow": 0.5 + 0.5 * u, "offset": jitter * r * 0.03 * u}
+		"p8": # reaches out: leans and beats with each tether
+			return {"offset": toward * r * 0.1 * sin(t * PI), "glow": 0.5 + 0.5 * sin(t * 18.0), "spin": 0.6 * t}
+		"p9": # the shell parts and light pours out; it closes at the end
+			return {"crack": 1.0 - smoothstep(0.85, 1.0, t), "scale": 1.0 + 0.08 * sin(minf(1.0, t * 3.0) * PI * 0.5), "glow": 0.8 * (1.0 - t * 0.5)}
+		"p10": # the eye leans toward where the player is going, opens wide, recoils on the shot
+			if not acting: return {"offset": toward * r * 0.15 * u, "scale": 1.0 + 0.1 * u}
+			return {"offset": -toward * r * 0.15 * (1.0 - v), "glow": 1.0 - v}
+		"p11": # turns while shapes form round it, beating once per shape
+			return {"spin": 2.2 * t, "glow": 0.5 + 0.5 * pow(1.0 - fposmod(v * 3.0, 1.0), 2.0) * float(acting)}
+		"p12": # squeezes the orb out of its front
+			if not acting: return {"scale": 1.0 - 0.14 * u, "offset": -toward * r * 0.12 * u, "glow": u}
+			return {"offset": toward * r * 0.18 * (1.0 - v)}
+		"p13": # one hand of light: the body turns with the sweep
+			return {"spin": 1.5 * v, "glow": 0.6}
+		"p14": # shudders as the edge ports open
+			return {"offset": jitter * r * 0.04, "glow": 0.3 + 0.4 * u}
+		"p15": # bows down as the light runs to the floor
+			return {"offset": Vector2(0, r * 0.15 * sin(u * PI * 0.5)), "glow": 0.5}
+		"p16": # draws in on itself, turning backward, swallowing light
+			return {"scale": 1.0 - 0.22 * sin(minf(1.0, t * 1.5) * PI * 0.5), "spin": -6.0 * t, "glow": 0.8}
+		"p17": # trembles while the floor cracks
+			return {"offset": jitter * r * 0.06, "crack": 0.6 * u}
+		"p18": # sinks away (the shadow passes the corners), then comes back
+			return {"scale": 1.0 - 0.4 * sin(t * PI), "glow": 0.3}
+		"p19": # sends its plates out with a quick turn
+			return {"spin": 2.5 * sin(t * PI), "glow": 0.5 + 0.5 * u}
+		"p20": # a flash and it splits: the body quivers
+			return {"offset": jitter * r * 0.08 * (1.0 - t), "glow": 1.0 - t, "scale": 1.0 + 0.1 * (1.0 - u)}
 	return {}
 
 ## Phase change: the body swells, shudders and its shell cracks with light, then settles.

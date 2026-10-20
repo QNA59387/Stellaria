@@ -1,6 +1,11 @@
 extends SceneTree
+## Boss attack mechanics shared by the pattern library (boss redesign v2, BOSS_DESIGN.md): lasers
+## hit once and expire, programmed shots (stop-turn, formation, split orb), shaped zones, safe
+## circles, lingering fields and summoned rocks' bursts. The old fixed rotations this suite used to
+## check were replaced by the library (W3).
 const State = preload("res://scripts/core/run_state.gd")
 const Boss = preload("res://scripts/combat/boss_flow.gd")
+const Moves = preload("res://scripts/combat/boss_moves.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: call_deferred("verify")
@@ -9,108 +14,104 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1; push_error(message)
 func fresh(kind: int, phase: int = 1) -> Array:
 	var s := State.new()
-	s.setup(root.get_node("App").source_catalog,11102026+kind*10+phase)
+	s.setup(root.get_node("App").source_catalog, 11102026 + kind * 10 + phase)
 	s.elapsed = 180 if kind == 13 else 320
-	s.spawning = false; s.player = Vector2(900,320)
+	s.spawning = false; s.player = Vector2(900, 320)
 	s.hp = 1000; s.max_hp = 1000; s.shield = 0; s.invincible = 0
-	var e: Dictionary = Boss.begin(s,kind)
-	e.pos = Vector2(300,320); e.speed = 0; e.velocity = Vector2.ZERO
-	s.invincible = 0
-	e.screen_time = 3; e.phase = phase; e.attack = 0; e.warning = 0; e.dash = 0
-	# Isolate basic rotations; advanced combined combat has its own soak suite.
-	e.special_timer = INF; e.summon_timer = INF
-	if kind == 13 and phase == 2: e.mid_barrage_timer = INF
-	return [s,e]
-func release(s: RefCounted, e: Dictionary, warning: float) -> void:
-	Boss.step(s,e,0,0)
-	Boss.step(s,e,0,warning+0.001)
+	var e: Dictionary = Boss.begin(s, kind)
+	e.pos = Vector2(300, 320); e.speed = 0; e.velocity = Vector2.ZERO
+	s.invincible = 0; s.boss_intro = 0
+	e.screen_time = 3; e.phase = phase; e.attack = 100; e.warning = 0; e.dash = 0
+	return [s, e]
+
 func verify() -> void:
+	# --- A laser corridor hurts once on activation and expires ---
 	var pair := fresh(13)
 	var s: RefCounted = pair[0]; var e: Dictionary = pair[1]
-	release(s,e,0.95)
-	check(s.boss_hazards.size() == 3 and e.boss_pattern == 1,"mid pattern0 creates three staged lasers")
-	check(is_equal_approx(s.boss_hazards[0].delay,0.08) and is_equal_approx(s.boss_hazards[1].delay,0.56) and is_equal_approx(s.boss_hazards[2].delay,1.04),"triple laser source delays")
-	check(s.boss_hazards.all(func(h: Dictionary) -> bool: return h.width == 26 and h.damage == 32*State.difficulty(180,0.12)),"phase1 laser width and damage")
+	s.BossSpecial.beam(s, e, e.pos, Vector2(1600, 320), 0.5, 32.0, 26)
 	var hp: float = s.hp
-	Boss.advance_attacks(s,0.56)
-	check(s.hp == hp-32*State.difficulty(180,0.12),"center laser damages on activation")
-	Boss.advance_attacks(s,0.2)
-	check(s.hp == hp-32*State.difficulty(180,0.12),"laser corridor damages at most once")
-	Boss.advance_attacks(s,1)
-	check(s.boss_hazards.is_empty(),"triple laser hazards expire")
+	Boss.advance_attacks(s, 0.4)
+	check(s.hp == hp, "no damage before the laser fires")
+	Boss.advance_attacks(s, 0.15)
+	check(s.hp == hp - 32.0, "the laser hurts on activation")
+	Boss.advance_attacks(s, 0.2)
+	check(s.hp == hp - 32.0, "a laser corridor hurts at most once")
+	Boss.advance_attacks(s, 1.0)
+	check(s.boss_hazards.is_empty(), "the laser expires")
 
-	pair = fresh(13); s = pair[0]; e = pair[1]; e.boss_pattern = 1
-	release(s,e,0.95)
-	check(e.dash == 0.62 and e.velocity.length() == 880 and e.boss_pattern == 2,"mid pattern1 locks phase1 dash")
-	var start: Vector2 = e.pos
-	Boss.step(s,e,0.62,0.62)
-	check(is_equal_approx(e.pos.distance_to(start),880*0.62) and e.dash == 0 and e.attack == 2.5,"mid dash duration movement and recovery")
+	# --- Stop-turn shot: stops, waits, goes on turned ---
+	pair = fresh(13)
+	s = pair[0]; e = pair[1]
+	s.player = Vector2(640, 700)
+	var shot := Moves.shot(s, e, Vector2(640, 300), 0.0, 1.0, {"program": "stop_turn", "stops": [0.5], "pause": 0.4, "turn": deg_to_rad(30.0)})
+	var speed: float = shot.velocity.length()
+	for i in 36: s.Effects.hostile_step(s, 1.0 / 60.0)
+	check(shot.velocity == Vector2.ZERO, "stop-turn shot stands still after its stop time")
+	for i in 24: s.Effects.hostile_step(s, 1.0 / 60.0)
+	check(is_equal_approx(shot.velocity.length(), speed) and absf(wrapf(shot.velocity.angle() - deg_to_rad(30.0), -PI, PI)) < 0.01, "then goes on, turned 30 degrees")
 
-	pair = fresh(13); s = pair[0]; e = pair[1]; e.boss_pattern = 2
-	release(s,e,0.95)
-	check(s.pending_boss_volleys.size() == 4 and s.pending_boss_volleys[0].angles.size() == 14,"mid pattern2 queues four fourteen-shot rings")
-	Boss.advance_attacks(s,0)
-	check(s.hostile.size() == 14 and s.hostile.all(func(b: Dictionary) -> bool: return b.source == 13),"due mid volley emits boss bullets")
-	Boss.advance_attacks(s,1)
-	check(s.hostile.size() == 28,"second staged mid ring emits after one second")
+	# --- Formation shots keep their place in a turning shape ---
+	pair = fresh(14)
+	s = pair[0]; e = pair[1]
+	var anchor := Vector2(400, 300)
+	var a := Moves.shot(s, e, anchor + Vector2(30, 0), 0.0, 1.0, {"program": "formation", "anchor": anchor, "anchor_velocity": Vector2(60, 0), "offset": Vector2(30, 0), "spin": 1.0})
+	var b := Moves.shot(s, e, anchor + Vector2(-30, 0), 0.0, 1.0, {"program": "formation", "anchor": anchor, "anchor_velocity": Vector2(60, 0), "offset": Vector2(-30, 0), "spin": 1.0})
+	for i in 30: s.Effects.hostile_step(s, 1.0 / 60.0)
+	check(is_equal_approx(Vector2(a.pos).distance_to(b.pos), 60.0) and Vector2(a.pos).lerp(b.pos, 0.5).distance_to(anchor + Vector2(30, 0)) < 1.0, "the shape keeps its size and drifts with its centre")
 
-	pair = fresh(13,2); s = pair[0]; e = pair[1]
-	e.attack = 10; e.mid_barrage_timer = 0
-	Boss.step(s,e,0,0)
-	# User request 2026-10-15: fewer bullets in the second phase (source: ten shots every 0.75 s).
-	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT and Boss.MID_BARRAGE_COUNT == 6 and is_equal_approx(e.mid_barrage_timer,Boss.MID_BARRAGE_PERIOD) and Boss.MID_BARRAGE_PERIOD == 1.2,"mid phase2 continuous six-shot barrage cadence")
-	s.hostile.clear(); Boss.step(s,e,0,1.19)
-	check(s.hostile.is_empty(),"phase2 barrage cannot repeat early")
-	Boss.step(s,e,0,0.011)
-	check(s.hostile.size() == Boss.MID_BARRAGE_COUNT,"phase2 barrage repeats after 1.2 seconds")
+	# --- Split orb: tracks, then bursts into pieces ---
+	pair = fresh(14)
+	s = pair[0]; e = pair[1]
+	s.hostile.clear()
+	Moves.shot(s, e, Vector2(640, 200), 0.0, 0.5, {"program": "split", "track_time": 0.5, "turn_rate": 2.0, "pieces": 8, "radius": 15.0, "orb": true})
+	for i in 40: s.Effects.hostile_step(s, 1.0 / 60.0)
+	check(s.hostile.size() == 8, "the orb bursts into its pieces (%d)" % s.hostile.size())
 
-	var expected_queues := {0:[4,16],1:[4,16],3:[4,9],4:[3,20]}
-	for pattern: int in [0,1,3,4]:
-		pair = fresh(14); s = pair[0]; e = pair[1]; e.boss_pattern = pattern
-		release(s,e,0.8)
-		check(s.pending_boss_volleys.size() == expected_queues[pattern][0],"final pattern%d queue count" % pattern)
-		check(s.pending_boss_volleys[0].angles.size() == expected_queues[pattern][1],"final pattern%d projectile count" % pattern)
-		check(e.boss_pattern == pattern+1 and e.attack == 2.1,"final pattern%d progression and phase1 cadence" % pattern)
-	pair = fresh(14); s = pair[0]; e = pair[1]; e.boss_pattern = 2
-	release(s,e,0.8)
-	check(e.dash == 0.58 and e.velocity.length() == 1050 and e.boss_pattern == 3,"final pattern2 dash")
-	Boss.step(s,e,0.58,0.58)
-	check(e.dash == 0 and e.attack == 2.5,"final phase1 dash recovery")
+	# --- Zone shapes ---
+	check(Moves.in_zone({"shape": "ring", "pos": Vector2.ZERO, "inner": 50.0, "outer": 100.0}, Vector2(75, 0)) and not Moves.in_zone({"shape": "ring", "pos": Vector2.ZERO, "inner": 50.0, "outer": 100.0}, Vector2(20, 0)), "ring zone: the band hurts, the middle is safe")
+	check(Moves.in_zone({"shape": "cross", "pos": Vector2.ZERO, "angle": 0.0, "width": 40.0}, Vector2(300, 10)) and not Moves.in_zone({"shape": "cross", "pos": Vector2.ZERO, "angle": 0.0, "width": 40.0}, Vector2(100, 100)), "cross zone: arms hurt, corners are safe")
+	check(Moves.in_zone({"shape": "fan", "pos": Vector2.ZERO, "angle": 0.0, "spread": 1.0, "reach": 500.0}, Vector2(200, 30)) and not Moves.in_zone({"shape": "fan", "pos": Vector2.ZERO, "angle": 0.0, "spread": 1.0, "reach": 500.0}, Vector2(-200, 0)), "fan zone: only its wedge")
 
-	for phase: int in [1,2,3]:
-		pair = fresh(14,phase); s = pair[0]; e = pair[1]
-		release(s,e,0.8)
-		check(s.pending_boss_volleys[0].angles.size() == [16,18,20][phase-1],"final radial count follows phase%d" % phase)
-		check(e.attack == [2.1,1.45,1.1][phase-1],"final attack cadence follows phase%d" % phase)
+	# --- Safe circle: outside takes damage when the count ends ---
+	pair = fresh(13, 2)
+	s = pair[0]; e = pair[1]
+	s.boss_safe.append({"owner": int(e.id), "pos": Vector2(640, 400), "radius": 120.0, "velocity": Vector2.ZERO, "delay": 1.0, "start": 0.0, "age": 0.0, "hit": false, "damage": 40.0})
+	s.player = Vector2(640, 420)
+	hp = s.hp
+	for i in 70: Moves.advance(s, 1.0 / 60.0)
+	check(s.hp == hp, "inside the safe circle: no damage")
+	s.boss_safe.append({"owner": int(e.id), "pos": Vector2(640, 400), "radius": 120.0, "velocity": Vector2.ZERO, "delay": 1.0, "start": 0.0, "age": 0.0, "hit": false, "damage": 40.0})
+	s.player = Vector2(100, 700)
+	for i in 70: Moves.advance(s, 1.0 / 60.0)
+	check(s.hp == hp - 40.0, "outside: the hit lands")
 
-	pair = fresh(13); s = pair[0]; e = pair[1]; e.boss_pattern = 2
-	release(s,e,0.95)
-	e.hp = 0
-	Boss.advance_attacks(s,4)
-	check(s.hostile.is_empty() and s.pending_boss_volleys.is_empty(),"dead owner cancels every pending volley")
-	s.boss_hazards.append({"owner":e.id,"from":e.pos,"to":s.player,"delay":0.0,"age":0.0,"hit":false,"width":30.0,"source":13,"damage":99.0})
-	Boss.advance_attacks(s,0)
-	check(s.boss_hazards.is_empty(),"dead owner cancels beam hazards")
+	# --- Lingering field: hurts every 0.5 s while inside ---
+	pair = fresh(13)
+	s = pair[0]; e = pair[1]
+	s.player = Vector2(500, 500)
+	s.boss_fields.append({"owner": int(e.id), "kind": "ember", "pos": Vector2(500, 500), "radius": 30.0, "life": 3.0, "total": 3.0, "tick": 0.0, "damage": 5.0})
+	hp = s.hp
+	for i in 70:
+		s.invincible = 0.0 # the hit frames are counted down by tick(), not called here
+		Moves.advance(s, 1.0 / 60.0)
+	check(is_equal_approx(s.hp, hp - 15.0), "embers burn every 0.5 s (3 ticks in 1.17 s)")
 
-	pair = fresh(14); s = pair[0]; e = pair[1]
-	Boss.step(s,e,0,0)
-	var frozen_warning: float = e.warning
-	s.paused = true; s.tick(2,Vector2.ZERO,s.player,false)
-	check(e.warning == frozen_warning and s.pending_boss_volleys.is_empty(),"pause freezes boss warnings and queues")
-	for kind: int in [13,14]:
-		for fps: int in [15,60,120]:
-			pair = fresh(kind,2); s = pair[0]; e = pair[1]
-			s.hp = 1000000000; s.max_hp = s.hp; s.invincible = 0
-			e.hp = 1000000000; e.max_hp = e.hp; e.speed = 150
-			var peak_hostile := 0
-			var peak_pending := 0
-			for frame in 45*fps:
-				s.tick(1.0/fps,Vector2.ZERO,s.player,false)
-				peak_hostile = maxi(peak_hostile,s.hostile.size())
-				peak_pending = maxi(peak_pending,s.pending_boss_volleys.size())
-			check(int(e.boss_pattern) >= 5,"boss%d cycles patterns in fixed-step soak at%d FPS" % [kind,fps])
-			check(peak_hostile > 0 and peak_hostile <= 240,"boss%d projectile cap at%d FPS" % [kind,fps])
-			check(peak_pending <= 12 and s.boss_hazards.size() <= 3,"boss%d bounded deferred attacks at%d FPS" % [kind,fps])
-			check(not s.over and s.enemies.size() == 1,"boss%d stable forty-five-second duel at%d FPS" % [kind,fps])
-	print("BOSS_ATTACK_PATTERNS checks=%d failures=%d" % [checks,failures])
-	quit(1 if failures else 0)
+	# --- Summoned rock bursts if not destroyed in time ---
+	pair = fresh(13, 2)
+	s = pair[0]; e = pair[1]
+	Moves.begin(s, e, 8); Moves.fire(s, e)
+	var rocks: Array = s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer"))
+	check(rocks.size() == 4 and s.boss_hazards.filter(func(h: Dictionary) -> bool: return h.get("tether", false)).size() == 4, "phase 2: four tethered rocks")
+	s.hostile.clear()
+	for i in 6 * 60 + 2: Moves.advance(s, 1.0 / 60.0)
+	check(s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).is_empty() and s.hostile.size() >= 4 * 10, "after 6 s each rock bursts into shots and is gone (not a kill)")
+	check(s.kills == 0, "a burst is not a kill")
+
+	# --- Corner sweeps still kill on touch ---
+	pair = fresh(14)
+	s = pair[0]; e = pair[1]
+	Boss.start_corner_sweeps(s, 2)
+	check(s.corner_sweeps.size() == 2 and s.corner_sweeps[0].corner == 2, "sweeps start bottom-left first")
+
+	print("BOSS_ATTACK_PATTERNS: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
+	quit(0 if failures == 0 else 1)

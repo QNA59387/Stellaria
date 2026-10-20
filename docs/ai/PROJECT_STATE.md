@@ -17,6 +17,8 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 
 2026-10-20 boss redesign W1 (Claude Opus 5.5): `scripts/combat/boss_patterns.gd` holds the 20-pattern table, the weighted selection engine and phase-up scaling of BOSS_DESIGN.md v2; `tests/boss_patterns_test.gd` 32/0. Not wired into the bosses yet (W3+). Waiting for the user before W2.
 
+2026-10-20 boss redesign W3-W8 (Claude Opus 5.5): all 20 patterns (`boss_moves.gd`), final boss 15,000 x 2 bars with a 3 s transformation, last stand with 5 healing crystals (`boss_finale.gd`), per-phase boss bar, pattern drawing (`boss_pattern_view.gd`), 47 pattern GIFs in validation/boss_gifs (git-ignored). Full regression 63 suites / 4,999 checks, only the 2 pre-existing unrelated failures; boss differentials now differ by design. Feel, sound and balance unverified: W9 = the user plays.
+
 2026-10-20 boss redesign W2 (Claude Opus 5.5): shared boss presentation in `scripts/combat/boss_fx.gd` (slow motion/freeze, flash, charge darkening with music duck, transformation frame, body animation slots), wired into run_state/boss_flow/world/run; `tests/boss_fx_test.gd` 23/0. Full regression: 61 suites, 2 pre-existing unrelated failures (event_meta_gate FakeRun ship_id; theme_render missing Pretendard fonts); differential failures identical before and after W2.
 
 2026-10-15 batch 3 (Claude Sonnet 5.5, user request; details in HANDOFF_LOG): the basic level-up draw is now three face-down cards with a steady rarity halo that flip under the mouse with a rarity reveal (`scripts/ui/card_view.gd`); a card is chosen once its own flip is done (the timed 2.75 s lock is gone for this draw; chest, special chest and roulette unchanged). All 42 suites pass, compile 130/0. Look and feel pending the user.
@@ -47,7 +49,7 @@ Latest visual-only follow-up (supersedes the visual/test freshness claims in the
 
 | Area | Status | Evidence (date/time KST) |
 |---|---|---|
-| Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-11 23:40. Tool profile `full`, port 8765, editor not playing. |
+| Funplay MCP connection | WORKING (Claude desktop and Claude Code) | `get_project_info` via official MCP from Claude Code, 2026-10-20. The editor served port 8766 this session (8765 was taken); the Claude desktop config URL now points to 8766. Switch back if the editor returns to 8765. |
 | Main scene | `res://scenes/main.tscn` (root `MainMenu`, `scripts/ui/main_menu.gd`) | `project.godot` `run/main_scene`; confirmed by `get_project_info`. |
 | Autoloads | `App` (`scripts/core/app.gd`), `FunplayMcpRuntimeBridge` (addon) | Funplay `list_autoloads`, 2026-10-11. |
 | Compile status | **PASS — 118 GDScript files, 0 errors** | Official Funplay `get_script_errors`, Claude Code, 2026-10-14 after the fifth theme pass. |

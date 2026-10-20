@@ -7,9 +7,10 @@ const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF
 
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
 	if enemy.hp <= 0 or amount <= 0: return
-	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy)):
+	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy) or s.BossFinale.active(enemy)):
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return
+	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.12*s.stat("frost_brittle")
 	var shields: Array = enemy.get("ally_shields",[])
@@ -237,6 +238,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():
+		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
 		if float(bullet.get("homing_timer",0)) > 0:
 			bullet.homing_timer = maxf(0,float(bullet.homing_timer)-dt)
 			var current: float = bullet.velocity.angle()

@@ -29,12 +29,12 @@ func verify() -> void:
 	s = fresh(); var old_time: float = s.elapsed
 	s.advance_frame(3,Vector2.ZERO,s.player,false)
 	check(is_equal_approx(s.elapsed,old_time+0.25),"catch-up is bounded to quarter second")
+	# Boss redesign v2: the arena no longer shrinks (zone collapse #17 replaces it).
 	s = fresh(); e = s.spawn_enemy(Vector2(800,250),14)
-	e.phase = 3; e.screen_time = 3; e.speed = 0; e.attack = 100; e.special_timer = INF
-	s.boss_arena_radius = 285; s.player = Vector2(1260,690)
+	e.phase = 4; e.bar = 2; e.screen_time = 3; e.speed = 0; e.attack = 100
+	s.player = Vector2(1260,690)
 	s.advance_frame(0.2,Vector2.ONE,s.player,false)
-	check(s.player.distance_to(Vector2(640,360)) <= 276.51,"low FPS player movement remains within compressed arena")
-	check(e.pos.distance_to(Vector2(640,360)) <= 285-e.radius-18+0.01,"low FPS boss remains within compressed arena")
+	check(s.boss_arena_radius == 730 and s.player.distance_to(Vector2(640,360)) > 600,"the arena stays open in the final phase")
 	# Scene adapter must use the frame gate, not bypass it by calling tick.
 	var run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); await process_frame; run.set_physics_process(false)
@@ -50,7 +50,8 @@ func verify() -> void:
 		s = fresh(); var control := fresh()
 		for target: RefCounted in [s,control]:
 			e = target.spawn_enemy(Vector2(450,280),14)
-			e.phase = 3; e.hp = e.max_hp*0.3; e.speed = 30
+			# Already in the last phase: a phase change would freeze only the frame-driven state.
+			e.phase = 4; e.bar = 2; e.hp = e.max_hp*0.3; e.speed = 30
 			e.attack = 0.7; e.special_timer = 0; e.core_cycle = 0; e.screen_time = 3
 			target.invincible = 100; target.boss_arena_radius = 400
 			target.BossSpecial.rotating(target,e,2)
@@ -72,11 +73,13 @@ func verify() -> void:
 			e = s.BossFlow.begin(s,kind); e.pos = Vector2(480,260); e.screen_time = 3
 			# High enemy health keeps the full 65s schedule reachable; this is not a balance test.
 			e.hp = 10000000; e.max_hp = e.hp
-			var peaks := [0,0,0]; var seen_core := false; var modal_frozen := true
+			var peaks := [0,0,0]; var patterns_seen := {}; var modal_frozen := true
 			var phase_seen := 1
 			for frame in 65*30:
 				if frame == 20*30: e.hp = e.max_hp*0.49
-				if frame == 40*30 and kind == 14: e.hp = e.max_hp*0.30
+				# The final boss: empty its first bar (transformation to bar 2, phase 3), then halve bar 2.
+				if frame == 35*30 and kind == 14: e.hp = 0.0
+				if frame == 50*30 and kind == 14: e.hp = e.max_hp*0.49
 				if frame in [25*30,45*30]:
 					var frozen := [s.elapsed,e.attack,e.special_timer,s.boss_arena_radius,s.hostile.size()]
 					s.paused = true; s.advance_frame(1,Vector2.ONE,e.pos); s.paused = false
@@ -88,11 +91,11 @@ func verify() -> void:
 				# Naturally earned level-up cards also pause play; let the test bot select.
 				if not s.cards.is_empty(): s.choose_card(0)
 				s.advance_frame(1.0/30,Vector2(cos(frame*0.017),sin(frame*0.017)),mouse)
-				seen_core = seen_core or not s.boss_cores.is_empty()
+				if int(e.get("move",0)) != 0: patterns_seen[int(e.move)] = true
 				phase_seen = maxi(phase_seen,int(e.phase))
 				peaks[0] = maxi(peaks[0],s.bullets.size()); peaks[1] = maxi(peaks[1],s.hostile.size()); peaks[2] = maxi(peaks[2],s.enemies.size())
 			check(not s.over and s.total_damage > 0,"build%d damages boss%d and survives fixture" % [build_index,kind])
-			check(seen_core and phase_seen == (2 if kind == 13 else 3),"build%d reaches core and final boss%d phase" % [build_index,kind])
+			check(patterns_seen.size() >= 5 and phase_seen == (2 if kind == 13 else 4),"build%d runs many patterns and reaches boss%d's last phase (%d patterns)" % [build_index,kind,patterns_seen.size()])
 			check(modal_frozen,"build%d freezes compound encounter in modals" % build_index)
 			check(peaks[0] <= 180 and peaks[1] <= 240 and peaks[2] <= 20,"card/boss combination remains bounded")
 			check(s.enemies.all(func(v: Dictionary) -> bool: return int(v.kind) in [13,14] or v.get("boss_summoned",false)),"no random enemy leaks into boss encounter")
@@ -100,9 +103,10 @@ func verify() -> void:
 			for selection in 32:
 				if s.cards.is_empty(): break
 				s.choose_card(0)
+			if kind == 14: e.bar = 2; e.finale_done = true # past its last stand
 			s.Effects.damage(s,e,e.hp+1,false); s.advance_frame(1.0/30,Vector2.ZERO,s.player,false)
 			check(s.pending_special_rewards.size() == 1 and s.discovered.has(kind),"compound encounter settles exactly one boss reward")
-			check(s.boss_hazards.is_empty() and s.boss_cores.is_empty() and s.boss_marks.is_empty() and s.boss_summons.is_empty() and s.boss_teleports.is_empty(),"compound death clears every owner hazard")
+			check(s.boss_hazards.is_empty() and s.boss_cores.is_empty() and s.boss_marks.is_empty() and s.boss_summons.is_empty() and s.boss_teleports.is_empty() and s.boss_zones.is_empty() and s.boss_fields.is_empty() and s.boss_safe.is_empty() and s.boss_clones.is_empty() and s.boss_shots.is_empty(),"compound death clears every owner hazard")
 			check(s.has_spawn_slot() and s.boss_arena_radius == 730,"defeat releases spawn lock and arena")
 			s.spawning = true; s.spawn_timer = 0; s.treasure_next = INF
 			for selection in 32:
@@ -116,7 +120,8 @@ func verify() -> void:
 		for revive in [false,true]:
 			s = fresh(); e = s.BossFlow.begin(s,kind); s.boss_intro = 0
 			e.pos = Vector2(400,300); e.speed = 0; e.hp = 1; e.special_timer = INF; e.attack = 100
-			e.phase = 2 if kind == 13 else 3; e.mid_barrage_timer = INF
+			e.phase = 2 if kind == 13 else 4
+			if kind == 14: e.bar = 2; e.finale_done = true
 			s.hp = 1; s.shield = 0; s.stats.shield = 0; s.invincible = 0
 			if revive: s.stats.revive = 1
 			s.fire_bullet(e.pos,Vector2.RIGHT,10)

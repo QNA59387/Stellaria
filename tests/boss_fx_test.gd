@@ -73,7 +73,7 @@ func verify() -> void:
 	CardEffects.damage(s, boss, 500.0)
 	check(BossFx.transforming(boss) and is_equal_approx(boss.hp, hp_before) and s.hostile.is_empty(), "transforming: no damage, every hostile shot cleared")
 	check(float(BossFx.pose(boss).glow) >= 0.0 and float(BossFx.pose(boss).crack) >= 0.0, "transform pose present")
-	for i in 31: BossFx.advance(s, 0.1)
+	for i in 31: s.BossFlow.step(s, boss, 0.1, 0.1) # the transformation counts in game time
 	CardEffects.damage(s, boss, 500.0)
 	check(not BossFx.transforming(boss) and boss.hp < hp_before, "after the transformation the boss takes damage again")
 

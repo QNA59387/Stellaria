@@ -15,6 +15,7 @@ static func shielded(s: RefCounted, e: Dictionary) -> bool:
 static func clear(s: RefCounted) -> void:
 	s.boss_cores.clear(); s.boss_marks.clear()
 	s.boss_summons.clear(); s.boss_teleports.clear()
+	s.boss_shots.clear(); s.boss_zones.clear(); s.boss_fields.clear(); s.boss_safe.clear(); s.boss_clones.clear()
 	s.boss_arena_radius = 730.0
 
 static func ranged(s: RefCounted, e: Dictionary) -> float:
@@ -132,10 +133,8 @@ static func advance(s: RefCounted, dt: float) -> void:
 			var h := beam(s,e,e.pos,child.pos,0.4,ranged(s,e)*0.8,14)
 			h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
 		s.boss_summons.erase(marker)
-	var final: Dictionary = s.BossFlow.current(s)
-	if not final.is_empty() and int(final.kind) == 14 and int(final.phase) == 3:
-		if s.boss_cores.is_empty(): s.boss_arena_radius = maxf(285,s.boss_arena_radius-27*dt)
-	else: s.boss_arena_radius = 730.0
+	# The shrinking arena is replaced by pattern #17 (zone collapse, BOSS_DESIGN.md v2).
+	s.boss_arena_radius = 730.0
 	for warp: Dictionary in s.boss_teleports.duplicate():
 		var e := owner(s,int(warp.owner))
 		if e.is_empty(): s.boss_teleports.erase(warp); continue
@@ -168,13 +167,17 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 	else:
 		var angle: float = h.start+h.speed*maxf(0,h.age-h.delay)
 		h.to = e.pos+Vector2.from_angle(angle)*1800
+		if h.get("clock",false) and float(h.age) >= float(h.until):
+			s.boss_hazards.erase(h); return true
 		# While the boss winds up or charges, its turning beams switch off (and for a moment after), so a charge across the screen
 		# can always be dodged (user request 2026-10-16).
 		if float(e.get("dash",0.0)) > 0.0 or float(e.get("warning",0.0)) > 0.0: h.pause = 0.9
 		h.pause = maxf(0.0,float(h.get("pause",0.0))-dt)
 	if h.age >= h.delay and h.hit_cooldown <= 0 and float(h.get("pause",0.0)) <= 0.0:
 		var closest := Geometry2D.get_closest_point_to_segment(s.player,h.from,h.to)
-		if closest.distance_to(s.player) < 8.5+float(h.width)/2:
+		# The clock laser has a gap (a stretch of its length) the player can slip through.
+		var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
+		if not in_gap and closest.distance_to(s.player) < 8.5+float(h.width)/2:
 			s.hurt(h.damage); h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
 	return true
 

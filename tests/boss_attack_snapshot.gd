@@ -37,6 +37,7 @@ func snapshot() -> void:
 	for phase in [1,2,3]:
 		var pair := fresh(14,phase); var s: RefCounted = pair[0]; var e: Dictionary = pair[1]
 		release(s,e,0.8)
-		result["final_phase_%d" % phase] = [s.pending_boss_volleys[0].angles.size(),e.attack]
+		# Boss redesign v2 replaced the per-phase volley with the pattern library; 0 when none is queued.
+		result["final_phase_%d" % phase] = [s.pending_boss_volleys[0].angles.size() if not s.pending_boss_volleys.is_empty() else 0,e.attack]
 	print("BOSS_ATTACK_SNAPSHOT:"+JSON.stringify(result))
 	quit()

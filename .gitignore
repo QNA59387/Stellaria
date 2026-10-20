@@ -6,3 +6,6 @@ build/
 
 # Captures of the working sessions are throw-away; the evidence that matters is quoted in docs/ai/HANDOFF_LOG.md
 validation/2026101[78]*.png
+
+# Boss pattern GIFs and their frames (BOSS_DESIGN.md section 8: not kept in git)
+validation/boss_gifs/
