@@ -1179,3 +1179,8 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 ## 2026-10-20 Claude — boss redesign planned (no code)
 - User picked elements from a pattern survey (souls-likes, bullet hells, raid games) and asked for a free plan. Written to `docs/ai/BOSS_DESIGN.md`: weighted pattern transitions (x2.5 chain bonus, no repeats, heavy -> light), pattern library P01-P10 (mid) and F01-F24 (final), mid boss two phases (same patterns stronger + new ones), final boss two health bars (14,000 + 16,000) with four phases and a transformation, healing crystals after the second bar (5 crystals, 5 % of max health per 2 s each, 10 s, health from recent DPS x 1.6 so the best case heals about 50 %), boss-bar skin per phase, work order W1-W8.
 - Nothing implemented; five open questions are listed at the end of the document. Card weights per card power (previous discussion) are unanswered.
+
+## 2026-10-20 Claude (Sonnet 5.5) — boss plan v2 and Opus build prompt (still no code)
+- User confirmed: health 15,000 + 15,000, crystal heal per crystal, defaults for the rest, then asked for: an attack animation per pattern, earlier patterns stronger in later phases, fewer overlapping patterns, a GIF per pattern, and the whole thing handed to Opus as md/prompt. Not building (user corrected an early wording slip).
+- `docs/ai/BOSS_DESIGN.md` v2: 34 patterns merged to 20, shared phase-up rules (shorter telegraph, wider range, more bullets, colour ramp, stronger shake), per-pattern animation notes, GIF procedure (frame capture with --no-window, Python assembles), work order W1-W9.
+- `docs/ai/BOSS_BUILD_PROMPT.md`: the paste-in prompt for Opus plus the current-code facts.
