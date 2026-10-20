@@ -1,29 +1,20 @@
-﻿{
-    "task_id": "DECK-01",
+{
+    "task_id": "BOSS-W1",
     "owner": null,
-    "agent": "Claude Sonnet 5.5 finished the deck-building / ships batch on 2026-10-16; ownership released. See HANDOFF_LOG and docs/ai/DECKBUILD_DESIGN.md, SHIPS.md.",
+    "agent": "claude-opus-5-5; effort not exposed",
     "status": "idle",
-    "started_at": "2026-10-15",
-    "notes": "User request 2026-10-15/16: attribute card lines, perks, boss special draws, six ships. Verified by headless suites and windowed captures (validation/20261016-*). Human feel/balance still pending.",
+    "started_at": "2026-10-20",
+    "notes": "BOSS-W1 done 2026-10-20 (boss_patterns.gd + boss_patterns_test.gd 32/0); waiting for the user's check before W2. Ownership released.",
     "files_in_scope": [
-        "scripts/combat/enemy_combat.gd",
-        "scripts/combat/special_enemies.gd",
-        "scripts/combat/world.gd",
-        "scripts/core/run_state.gd",
-        "scripts/ui/neon_kinds.gd",
-        "scripts/ui/neon_gem.gd",
-        "scripts/ui/neon_cut.gd",
-        "data/source_catalog.json",
-        "tests/",
-        "docs/ai/",
-        "validation/ (new logs and captures only)"
+        "scripts/combat/boss_patterns.gd",
+        "tests/boss_patterns_test.gd",
+        "docs/ai/"
     ],
     "acceptance_criteria": [
-        "Bullets of kinds 6/7/8 start at the drawn muzzle and share one visible look",
-        "Comet smaller, trail smaller and longer lived, several comets all leave trails",
-        "Split meteor never spawns and is gone from the game",
-        "Orbit shield plate breaks on the first block and does not return, with an effect",
-        "Existing suites pass or differences are recorded",
-        "The user judges the look and feel"
+        "Same seed gives the same pattern order",
+        "No same pattern twice in a row; no heavy after heavy; light after heavy 70%",
+        "Link pairs weighted x2.5; first pattern of each phase fixed",
+        "Phase-up scaling per BOSS_DESIGN section 2 with its caps",
+        "Run RNG only"
     ]
 }

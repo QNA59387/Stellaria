@@ -15,6 +15,8 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 
 ## 1. Snapshot
 
+2026-10-20 boss redesign W1 (Claude Opus 5.5): `scripts/combat/boss_patterns.gd` holds the 20-pattern table, the weighted selection engine and phase-up scaling of BOSS_DESIGN.md v2; `tests/boss_patterns_test.gd` 32/0. Not wired into the bosses yet (W3+). Waiting for the user before W2.
+
 2026-10-15 batch 3 (Claude Sonnet 5.5, user request; details in HANDOFF_LOG): the basic level-up draw is now three face-down cards with a steady rarity halo that flip under the mouse with a rarity reveal (`scripts/ui/card_view.gd`); a card is chosen once its own flip is done (the timed 2.75 s lock is gone for this draw; chest, special chest and roulette unchanged). All 42 suites pass, compile 130/0. Look and feel pending the user.
 
 2026-10-15 batch 2 (Claude Sonnet 5.5, user requests; details in HANDOFF_LOG): five hostile-bullet look samples (`validation/20261015-bullets.png`, `neon_bullet.gd`, `world.gd` BULLET_STYLE 0 until the user picks); at most two comets alive; buff pickups are now effect orbs with a symbol instead of potions; mid boss phase 2 fires fewer bullets (ring 6 per 1.2 s, overdrive 8 per 0.7 s, rings 3x12); prism wave drawn as blue cut-crystal bars with a travelling glint. All 43 suites pass on the final tree (new user_batch1_test 27/0); compile 128/0. Python differentials still NOT run, the boss differentials may now record differences. No git, nothing committed.
