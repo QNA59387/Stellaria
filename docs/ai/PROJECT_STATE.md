@@ -192,6 +192,8 @@ Detailed per-feature status: `docs/ai/SOURCE_PARITY_MATRIX.md`.
 
 `MIGRATION_STATUS.md`, `FEATURE_MATRIX.md`, `README.md`, and `docs/*.md` (Korean) are the historical record up to 2026-10-11 and remain valid evidence sources. They are **not** canonical for current state after this date. Do not delete them.
 
+> 2026-10-20 (Claude, user choices from a pattern survey): boss redesign is PLANNED, not built — `docs/ai/BOSS_DESIGN.md` (pattern library, weighted transitions, mid boss two phases, final boss two bars + transformation + healing crystals, boss-bar skins, work order W1-W8, five open questions). Card weights per card power are still waiting for the user's answers.
+
 ## 6. Current task
 
 See `docs/ai/CURRENT_TASK.json`. Codex meteor refinement is implemented and agent-checked, uncommitted, with ownership released. Waiting for user visual judgment of `validation/20261014-codex-rock-final-*.png`; the previous v3 images are the before-state. Details: `P6-06_METEOR_REFINEMENT.md`. 22 of 31 queue tasks are done.

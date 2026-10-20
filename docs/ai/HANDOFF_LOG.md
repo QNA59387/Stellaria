@@ -1175,3 +1175,7 @@ History before 2026-10-11 is in `MIGRATION_STATUS.md` and `docs/*.md` (Korean).
 - Outlines: contact sheet of 24 kinds (validation/20261018-outline-sheet.png) fits their bodies; 절단자 got its own `_drawn_shape` (arrowhead with the V cut, checked in validation/20261018-ro-crop.png).
 - Clean-up: unused fonts removed (Noto Sans/Serif KR 21 MB, HiKR, Pretendard Bold/SemiBold, Orbitron Medium); old captures before 2026-10-17 removed from the tree (kept in git history), new ones of 10-17/18 are git-ignored.
 - Not done: export (no templates installed), boss pattern redesign (to be discussed: current patterns are listed in the final report of this session).
+
+## 2026-10-20 Claude — boss redesign planned (no code)
+- User picked elements from a pattern survey (souls-likes, bullet hells, raid games) and asked for a free plan. Written to `docs/ai/BOSS_DESIGN.md`: weighted pattern transitions (x2.5 chain bonus, no repeats, heavy -> light), pattern library P01-P10 (mid) and F01-F24 (final), mid boss two phases (same patterns stronger + new ones), final boss two health bars (14,000 + 16,000) with four phases and a transformation, healing crystals after the second bar (5 crystals, 5 % of max health per 2 s each, 10 s, health from recent DPS x 1.6 so the best case heals about 50 %), boss-bar skin per phase, work order W1-W8.
+- Nothing implemented; five open questions are listed at the end of the document. Card weights per card power (previous discussion) are unanswered.
