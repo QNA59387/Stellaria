@@ -871,18 +871,35 @@ func start_death() -> void:
 	shake.emit(11.0, 1.0)
 	event.emit("kill")
 
+## Side offset of the outer muzzles (the 스플리터's twin barrels sit 9 px either side of its line).
+const MUZZLE_SIDE := 9.0
+## Below this distance, or when the target is not ahead of a muzzle, shots fly straight along the aim.
+const CONVERGE_MIN := 48.0
+
 ## One volley of the main gun at `target`, every shot at `factor` of its damage.
+## Aim (user request 2026-10-20): the shots leave from side-by-side muzzles and the middle ones are
+## aimed at the target's position at the moment of firing, so they meet on it instead of passing on
+## both sides; an odd count keeps one shot on the centre line. Shots beyond the middle pair keep the
+## usual 0.12 rad fan outward from there, so multishot spreads as before (no extra hits are given).
 func _volley(target: Dictionary, factor: float) -> void:
 	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
+	var side := aim.orthogonal()
+	var centre := player + aim * 20
+	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
+	var near := centre.distance_to(target_at) < CONVERGE_MIN
 	for i in count:
 		var amount := attack_damage() * factor
 		var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
 		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
-		var spread := (i - (count - 1) / 2.0) * 0.12
-		_fire_main(player + aim * 20, aim.rotated(spread), amount, int(target.id), crit)
+		var place := float(i) - float(count - 1) / 2.0
+		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
+		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12
+		var heading := aim
+		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
+		_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
 		if stat("perk_mirror") > 0:
 			var ghost := mirror_position()
-			_fire_main(ghost, ghost.direction_to(target.pos).rotated(spread), amount * 0.7, int(target.id), crit)
+			_fire_main(ghost, ghost.direction_to(target_at).rotated(fan), amount * 0.7, int(target.id), crit)
 	event.emit("shoot")
 
 func attack_damage() -> float:

@@ -1,10 +1,10 @@
 {
-    "task_id": "BOSS-POLISH-1020",
-    "owner": null,
+    "task_id": "VISUAL-FIXES-1020",
+    "owner": "claude",
     "agent": "claude-opus-5-5; effort not exposed",
-    "status": "idle",
-    "started_at": "2026-10-20",
-    "notes": "BOSS-POLISH-1020 done 2026-10-20 (see HANDOFF_LOG). Next: W9, the user plays both bosses. Ownership released.",
+    "status": "in_progress",
+    "started_at": "2026-10-21",
+    "notes": "docs/ai/CLAUDE_VISUAL_FIXES_20261020.md: 8 sections in 4 batches (shot accuracy/health fill/input gate; contours/labels/bars; models/trails/lightning/codex; stacking/codex additions/XP+aim/level-up).",
     "files_in_scope": [
         "scripts/",
         "tests/",

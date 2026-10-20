@@ -1,0 +1,120 @@
+extends SceneTree
+## docs/ai/CLAUDE_VISUAL_FIXES_20261020.md: behaviour checks behind the visual fixes.
+## Batch 1: shots meet the target, a full health bar fills every segment, the card input gate.
+const State = preload("res://scripts/core/run_state.gd")
+const SegBar = preload("res://scripts/ui/seg_bar.gd")
+var checks := 0
+var failures := 0
+func _initialize() -> void: call_deferred("verify")
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok: failures += 1; push_error(message)
+func fresh() -> RefCounted:
+	var s := State.new()
+	s.setup(root.get_node("App").source_catalog, 2010)
+	s.spawning = false
+	return s
+
+## Closest distance from `point` to the path of a shot (from its position along its velocity).
+func miss(bullet: Dictionary, point: Vector2) -> float:
+	var at: Vector2 = bullet.pos
+	var dir: Vector2 = Vector2(bullet.velocity).normalized()
+	var along := maxf(0.0, (point - at).dot(dir))
+	return (at + dir * along).distance_to(point)
+
+## The player's volley at a small target `distance` away along `heading`, with `shots` extra shots.
+func volley(shots: int, heading: float, distance: float) -> Array:
+	var s := fresh()
+	s.stats.shots = float(shots)
+	s.player = Vector2(640, 400)
+	var target := {"id": 5, "pos": s.player + Vector2.from_angle(heading) * distance, "hp": 10.0, "radius": 10.0}
+	s.aim = s.player.direction_to(target.pos)
+	s.bullets.clear()
+	s._volley(target, 1.0)
+	return [s, target]
+
+func verify() -> void:
+	# --- 1. Shots meet a small target ---
+	for heading: float in [0.0, 0.7, PI * 0.5, 2.4, PI, -1.2]:
+		for distance: float in [90.0, 260.0, 520.0]:
+			var pair := volley(1, heading, distance)
+			var s: RefCounted = pair[0]
+			var target: Dictionary = pair[1]
+			check(s.bullets.size() == 2, "twin barrels fire two shots")
+			var hits: int = s.bullets.filter(func(b: Dictionary) -> bool: return miss(b, target.pos) < 10.0).size()
+			check(hits == 2, "both twin shots pass through a small target (heading %.1f, distance %.0f): %d" % [heading, distance, hits])
+			check(Vector2(s.bullets[0].pos).distance_to(s.bullets[1].pos) > 15.0, "the twin shots leave from two muzzles")
+	var odd := volley(2, 0.3, 300.0)
+	var odd_hits: int = odd[0].bullets.filter(func(b: Dictionary) -> bool: return miss(b, odd[1].pos) < 10.0).size()
+	check(odd[0].bullets.size() == 3 and odd_hits == 1, "three shots: the middle one on the target, the others fan out (%d)" % odd_hits)
+	var four := volley(3, 0.3, 300.0)
+	var four_hits: int = four[0].bullets.filter(func(b: Dictionary) -> bool: return miss(b, four[1].pos) < 10.0).size()
+	check(four[0].bullets.size() == 4 and four_hits == 2, "four shots: the middle pair meets on the target, the outer pair fans out (%d)" % four_hits)
+	var close := volley(1, 0.0, 30.0)
+	var parallel: bool = absf(Vector2(close[0].bullets[0].velocity).angle_to(close[0].bullets[1].velocity)) < 0.001
+	check(parallel, "a target almost on the ship: the shots fly straight along the aim")
+	var damage_one: float = float(volley(1, 0.0, 300.0)[0].bullets[0].damage)
+	check(is_equal_approx(damage_one, float(fresh().attack_damage()) * (1.0 + 0.35 * fresh().stat("plasma"))) or volley(1, 0.0, 300.0)[0].bullets[0].crit, "converging adds no damage")
+
+	# --- 1b. A full health bar fills every segment ---
+	for case: Array in [[70.0, 70.0, 20.0], [4.0, 4.0, 1.0], [100.0, 100.0, 20.0], [133.0, 133.0, 20.0], [150.0, 133.0, 20.0], [250.0, 260.0, 20.0]]:
+		var value: float = case[0]
+		var max_value: float = case[1]
+		var unit: float = case[2]
+		var count := int(ceil(max_value / unit - 0.0001))
+		var all_full := true
+		for i in count: all_full = all_full and is_equal_approx(SegBar.segment_fill(value, max_value, unit, i), 1.0)
+		if value >= max_value: check(all_full, "%s/%s with units of %s fills every segment" % [value, max_value, unit])
+		else: check(not all_full and SegBar.segment_fill(value, max_value, unit, count - 1) < 1.0, "%s/%s leaves the last segment part-filled" % [value, max_value])
+	check(is_equal_approx(SegBar.segment_fill(70.0, 70.0, 20.0, 3), 1.0) and is_equal_approx(SegBar.segment_fill(60.0, 70.0, 20.0, 3), 0.0), "the 10-point last segment of 70 counts as full only at 70")
+
+	# --- 1c. Card input gate ---
+	var run = load("res://scenes/run.tscn").instantiate()
+	root.add_child(run); await process_frame
+	run.set_physics_process(false); run.state.spawning = false; run.state.treasure_next = INF
+	run.state.level = 3; run.state.xp = run.state.next_xp; run.state._check_level(); run._update_hud()
+	check(run.modal_kind == "cards" and not run.card_gate_open(), "the draw opens with the choice gate shut")
+	run.reveal_all_cards()
+	run._select_card(1)
+	check(run.state.cards.size() == 3, "a click at the moment the draw opens does not choose (card flipped already)")
+	var owned_total: Callable = func() -> int:
+		var total := 0
+		for id: String in run.state.owned: total += int(run.state.owned[id])
+		return total
+	# Queue more level-ups, then choose normally: a fresh press after the delay chooses exactly one.
+	run.state.xp = run.state.next_xp * 40.0
+	run.card_age = 2.0
+	var before: int = owned_total.call()
+	var key_before: String = run.card_key
+	run._select_card(1)
+	run._update_hud()
+	check(owned_total.call() == before + 1, "a fresh press after the delay chooses exactly one card (%d -> %d)" % [before, owned_total.call()])
+	check(not run.state.cards.is_empty() and run.card_key != key_before and run.card_age == 0.0 and not run.card_gate_open(), "the next queued draw opens with the gate shut")
+	run._select_card(1)
+	check(owned_total.call() == before + 1, "the same press cannot choose again on the next queued draw")
+	# A fire button held while the next draw opens keeps the gate shut even after the delay.
+	var held := InputEventMouseButton.new()
+	held.button_index = MOUSE_BUTTON_LEFT; held.pressed = true; held.button_mask = MOUSE_BUTTON_MASK_LEFT
+	Input.parse_input_event(held); Input.flush_buffered_events()
+	run.card_age = 2.0; run.reveal_all_cards()
+	run._select_card(0)
+	run._update_hud()
+	var after_first: int = owned_total.call()
+	check(after_first == before + 2 and run.card_hold_from_open, "a press made while the draw is up chooses; the draw it opens starts held (%s)" % run.card_hold_from_open)
+	run.card_age = 2.0; run.reveal_all_cards()
+	run._select_card(1)
+	check(owned_total.call() == after_first, "a mouse button held since the draw opened never chooses")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT; release.pressed = false
+	Input.parse_input_event(release); Input.flush_buffered_events()
+	run.set_physics_process(true)
+	await physics_frame; await physics_frame
+	run.set_physics_process(false)
+	check(not run.card_hold_from_open and run.card_gate_open(), "after the release the gate opens")
+	run._select_card(1)
+	check(owned_total.call() == after_first + 1, "then a fresh press chooses")
+	run.queue_free()
+	await process_frame
+
+	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures > 0 else 0)

@@ -115,6 +115,14 @@ const CARD_REVEAL_START := 0.25
 const CARD_REVEAL_STEP := 0.35
 const CARD_REVEAL_TIME := 0.9
 var card_age := 0.0
+## Card input gate (user request 2026-10-20): a card is chosen only by a fresh press made after the
+## draw has been up CARD_GATE_DELAY seconds AND every mouse button and choice key held when it opened
+## has been let go. The mouse merely resting on a card, a held fire button, a key repeat or a click
+## that opened with the draw never chooses.
+const CARD_GATE_DELAY := 0.3
+const CARD_GATE_KEYS := ["select_card_1", "select_card_2", "select_card_3", "confirm_action", "ui_accept"]
+## True while a mouse button or choice key that was already down when the draw opened is still held.
+var card_hold_from_open := false
 var card_key := ""
 var manual_reveals: Array[float] = []
 var card_hint: Label
@@ -227,7 +235,9 @@ func _physics_process(dt: float) -> void:
 	_step_xp(dt)
 	# Reveal clocks stand still while the pause panel covers the cards.
 	if modal_kind != "cards": pass
-	elif not state.cards.is_empty(): card_age += dt # the special draw plays like the ordinary one
+	elif not state.cards.is_empty():
+		card_age += dt # the special draw plays like the ordinary one
+		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 	_update_music()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 	if tutorial != null:
@@ -883,6 +893,7 @@ func _show_cards() -> void:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
 		card_key = key
 		card_age = 0.0
+		card_hold_from_open = _choice_input_held()
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
 	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
@@ -922,6 +933,7 @@ func _show_cards() -> void:
 			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			button.clip_text = true # the long accessible text must not stretch the click area past the card (it overlapped its neighbours)
 			button.modulate.a = 0.0
+			button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS # the press itself must come after the gate opens
 		else:
 			button = _button(modal_column, face, _select_card.bind(i))
 			button.custom_minimum_size.y = 84
@@ -1000,8 +1012,20 @@ func _card_keys() -> String:
 func _card_help_text(_pickable: bool) -> String:
 	return "우클릭 재추첨 %d회" % state.card_rerolls if state.card_rerolls > 0 else ""
 
+## Whether a choice may be made now (see CARD_GATE_DELAY).
+func card_gate_open() -> bool:
+	return card_age >= CARD_GATE_DELAY and not card_hold_from_open
+
+## Whether any mouse button or choice key is down (the gate waits until all are released).
+func _choice_input_held() -> bool:
+	if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE): return true
+	for action: String in CARD_GATE_KEYS:
+		if InputMap.has_action(action) and Input.is_action_pressed(action): return true
+	return false
+
 func _select_card(index: int) -> void:
 	if _real_chest():
+		# Marking a chest card is not the choice (the confirm button is); only the confirm is gated.
 		if state.select_chest_card(index): _show_cards()
 		return
 	if _needs_reveal(index):
@@ -1009,6 +1033,7 @@ func _select_card(index: int) -> void:
 		# Turning a basic card over is only an animation; the roulette rebuilds its face-down text.
 		if not _is_basic_draw(): _show_cards()
 		return
+	if not card_gate_open(): return
 	if not _card_pickable(index): return
 	if state.choose_card(index) and state.cards.is_empty():
 		card_key = ""
@@ -1016,6 +1041,7 @@ func _select_card(index: int) -> void:
 		modal_kind = ""
 
 func _confirm_chest_card() -> void:
+	if card_hold_from_open: return # a press held since the chest opened never confirms
 	# A level-up queued behind the chest is drawn inside confirm_chest_card() and
 	# has already rebuilt the modal; hide it only when no draw is waiting.
 	if state.confirm_chest_card() and state.cards.is_empty():
