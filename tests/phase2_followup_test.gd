@@ -46,7 +46,7 @@ func verify() -> void:
 	s.elapsed = 120
 	s.xp = s.next_xp
 	s._check_level()
-	check(s.perk_draw and s.cards.size() == 2, "tenth level opens the perk choice (user request 2026-10-16)")
+	check(not s.perk_draw and s.luck_roulette, "tenth level is the luck roulette (perks come from the gauge since 2026-10-22)")
 	s.cards.clear(); s.perk_draw = false; s.chest_choices = false; s.luck_roulette = true
 	s.cards.assign(s.draw_cards(s.available_cards(2), 3))   # the old luck roulette's odds are still checked
 	compare_probs(s.tier_probabilities(), [0.0,0.0,0.3729872335264,0.34490705643327,0.20377839099979,0.042241562301,0.03608575673955], "tenth-level (roulette) probabilities")

@@ -28,6 +28,7 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	enemy.ghost = maxf(float(enemy.get("ghost", enemy.hp)), float(enemy.hp))
 	enemy.ghost_wait = 0.55
 	s.note_damage(minf(amount,maxf(0.0,float(enemy.hp)))) # what the pause panel's damage record counts (the health really taken)
+	if int(enemy.kind) in [13,14]: s.add_perk_gauge(minf(amount,maxf(0.0,float(enemy.hp)))/maxf(1.0,float(enemy.max_hp))*s.PERK_BOSS_SHARE) # the perk gauge
 	enemy.hp -= amount
 	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
 

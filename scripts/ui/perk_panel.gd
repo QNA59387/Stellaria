@@ -1,5 +1,6 @@
 extends Control
-## The perk (특전) window, under the attribute window: a header that folds and unfolds it (click, or press F) and, unfolded, three rows (levels 10 / 20 / 30)
+## The perk (특전) window, under the attribute window: a header that folds and unfolds it (click, or press F), under it the perk gauge
+## (user request 2026-10-22: fills to 100% for each perk, three in a run, see RunState.perk_gauge) and, unfolded, three rows (perk 1 / 2 / 3)
 ## with the two perks on offer at each level as icon buttons. The chosen perk shines in blue-violet, the one not taken is dim, a level not reached
 ## yet is locked. Hover shows the name and what it does. It never pauses the game (user request 2026-10-17).
 
@@ -9,6 +10,7 @@ const Fonts = preload("res://scripts/ui/fonts.gd")
 
 const WIDTH := 266.0
 const HEADER := 30.0
+const GAUGE := 22.0
 const ROW := 52.0
 const ACCENT := Color(0.40, 0.58, 1.0)
 const SECOND := Color(0.68, 0.45, 1.0)
@@ -19,6 +21,9 @@ var expanded := false
 var slots := {}
 var _signature := ""
 var _textures := {}
+var gauge: Control
+var gauge_part := 0.0
+var gauge_tier := 0
 
 func _init() -> void:
 	name = "PerkPanel"
@@ -33,9 +38,17 @@ func _init() -> void:
 	header.add_theme_color_override("font_color", ACCENT.lightened(0.25))
 	header.pressed.connect(toggle)
 	add_child(header)
+	gauge = Control.new()
+	gauge.name = "PerkGauge"
+	gauge.position = Vector2(0, HEADER + 3.0)
+	gauge.size = Vector2(WIDTH, GAUGE)
+	gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gauge.draw.connect(_draw_gauge)
+	add_child(gauge)
+	size.y = HEADER + 3.0 + GAUGE
 	body = Control.new()
 	body.name = "PerkBody"
-	body.position = Vector2(0, HEADER + 4.0)
+	body.position = Vector2(0, HEADER + GAUGE + 7.0)
 	body.size = Vector2(WIDTH, ROW * 3.0 + 10.0)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.visible = false
@@ -49,7 +62,7 @@ func _init() -> void:
 	for row in levels.size():
 		var level: int = levels[row]
 		var tag := Label.new()
-		tag.text = "Lv.%d" % level
+		tag.text = "특전 %d" % (row + 1)
 		tag.position = Vector2(8, 5.0 + ROW * row + 14.0)
 		tag.add_theme_font_size_override("font_size", 13)
 		tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
@@ -81,7 +94,35 @@ func toggle() -> void:
 func set_expanded(value: bool) -> void:
 	expanded = value
 	body.visible = value
-	size.y = HEADER + (4.0 + body.size.y if value else 0.0)
+	size.y = HEADER + 3.0 + GAUGE + (4.0 + body.size.y if value else 0.0)
+
+## The gauge toward the next perk: `part` 0..1, `tier` perks taken so far.
+func update_gauge(part: float, tier: int) -> void:
+	if is_equal_approx(part, gauge_part) and tier == gauge_tier: return
+	gauge_part = part
+	gauge_tier = tier
+	gauge.queue_redraw()
+
+func _draw_gauge() -> void:
+	var w := gauge.size.x
+	var h := gauge.size.y
+	var plate := PackedVector2Array([Vector2(8, 0), Vector2(w, 0), Vector2(w - 8, h), Vector2(0, h)])
+	gauge.draw_colored_polygon(plate, Color(0.03, 0.05, 0.12, 0.92))
+	var done := gauge_tier >= 3
+	var fill := 1.0 if done else gauge_part
+	var bar := Rect2(Vector2(10, 5), Vector2((w - 64.0) * fill, h - 10))
+	var colour := ACCENT.lerp(SECOND, fill)
+	gauge.draw_rect(Rect2(Vector2(10, 5), Vector2(w - 64.0, h - 10)), Color(colour, 0.15))
+	if fill > 0.0:
+		gauge.draw_rect(bar, Color(colour, 0.9))
+		gauge.draw_line(bar.position, Vector2(bar.end.x, bar.position.y), Color(1, 1, 1, 0.6), 1.0)
+	for k in 3:
+		var pip := Vector2(w - 46.0 + 13.0 * float(k), h * 0.5)
+		gauge.draw_circle(pip, 4.5, SECOND.lightened(0.3) if k < gauge_tier else Color(0.3, 0.35, 0.5, 0.8))
+	gauge.draw_polyline(PackedVector2Array([plate[0], plate[1], plate[2], plate[3], plate[0]]), Color(colour, 0.6), 1.0, true)
+	if fill >= 0.999 and not done:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
+		gauge.draw_rect(bar.grow(1.0), Color(1, 1, 1, 0.5 * pulse), false, 2.0)
 
 ## Refreshes the header and every slot from the run: `owned` is the perk dictionary, `level` the ship's level.
 func update_perks(owned: Dictionary, level: int) -> void:
@@ -100,7 +141,9 @@ func update_perks(owned: Dictionary, level: int) -> void:
 		var sibling_taken := false
 		for perk: Dictionary in level_perks:
 			if owned.has(perk.id) and perk.id != id: sibling_taken = true
-		var reached := level >= int(entry.level)
+		var keys: Array = Synergy.PERK_PAIRS.keys()
+		keys.sort()
+		var reached := gauge_tier > keys.find(int(entry.level)) or chosen
 		var colour := ACCENT.lerp(SECOND, 0.5)
 		var style := StyleBoxFlat.new()
 		style.set_corner_radius_all(4)

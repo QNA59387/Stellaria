@@ -29,26 +29,33 @@ func level_up(s: RefCounted) -> void:
 	s._check_level()
 
 func verify() -> void:
-	# --- Perks arrive at levels 10 / 20 / 30, two fixed choices, the same for everyone.
-	var s := fresh(); s.level = 8
+	# --- Perks come from the perk gauge (2026-10-22), three in a run, two fixed choices each, the same for everyone.
+	var s := fresh(); s.level = 9
 	level_up(s)
-	check(s.level == 9 and not s.perk_draw, "level nine is an ordinary draw")
+	check(s.level == 10 and not s.perk_draw, "level ten is no longer a perk")
 	s.cards.clear()
-	level_up(s)
-	check(s.level == 10 and s.perk_draw and s.cards.size() == 2 and not s.special_draw, "level ten offers two perks")
-	check(s.cards[0].id == "perk_dash" and s.cards[1].id == "perk_parry", "the pair is fixed")
-	check(s.apply_perk(0) and s.perks.has("perk_dash") and not s.perk_draw and s.cards.is_empty(), "picking a perk closes the draw")
-	var other := fresh(); other.level = 9
-	level_up(other)
-	check(other.cards[0].id == "perk_dash", "every run sees the same pair")
-	s.level = 19; level_up(s)
-	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_bounce", "level twenty: bullet-path perks")
+	s.add_perk_gauge(99.0)
+	s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(not s.perk_draw and s.perk_part() > 0.98, "the gauge fills toward 100")
+	s.add_perk_gauge(5.0)
+	s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(s.perk_draw and s.cards.size() == 2 and not s.special_draw, "a full gauge offers two perks")
+	check(s.cards[0].id == "perk_dash" and s.cards[1].id == "perk_parry", "the first pair is fixed")
+	check(s.apply_perk(0) and s.perks.has("perk_dash") and not s.perk_draw and s.cards.is_empty() and s.perk_tier == 1 and s.perk_gauge == 0.0, "picking a perk closes the draw and empties the gauge")
+	s.add_perk_gauge(1000.0)
+	check(is_equal_approx(s.perk_gauge, 150.0), "the second perk costs 150 and the gauge stops there")
+	s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_bounce", "perk two: bullet-path perks")
 	s.apply_perk(1)
-	s.level = 29; level_up(s)
-	check(s.perk_draw and s.cards[0].id == "perk_laser" and s.cards[1].id == "perk_lastword", "level thirty: laser or the last word")
+	s.add_perk_gauge(1000.0); s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(s.perk_draw and s.cards[0].id == "perk_laser" and s.cards[1].id == "perk_lastword", "perk three: laser or the last word")
 	s.apply_perk(1)
-	s.level = 39; level_up(s)
-	check(not s.perk_draw and s.cards.size() == 3, "beyond thirty it is the roulette / ordinary draw again")
+	s.add_perk_gauge(1000.0); s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(not s.perk_draw and s.perk_tier == 3 and s.perk_part() == 1.0, "three in a run, then the gauge stays full")
+	# Pace: flying alone fills perk one in about two and a half minutes; kills and bosses bring it sooner.
+	var pace := fresh()
+	for i in 60 * 120: pace.add_perk_gauge(pace.PERK_PASSIVE / 60.0)
+	check(pace.perk_gauge >= 80.0 and pace.perk_gauge < 100.0, "two minutes of flying alone: %.0f of 100" % pace.perk_gauge)
 	# --- 섬광 대쉬: invulnerable while dashing.
 	s = fresh(); s.stats["perk_dash"] = 1.0; s.stamina = 60.0
 	s.try_dash(Vector2.RIGHT, Vector2.ZERO)

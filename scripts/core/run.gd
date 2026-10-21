@@ -873,7 +873,8 @@ func _update_hud() -> void:
 	buff_plate.visible = not buff_icons.is_empty()
 	attribute_panel.update_odds(state.attribute)
 	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
-	perk_panel.update_perks(state.perks, state.level)
+	perk_panel.update_gauge(state.perk_part(), state.perk_tier)
+	perk_panel.update_perks(state.perks, state.perk_tier)
 	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
 	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)

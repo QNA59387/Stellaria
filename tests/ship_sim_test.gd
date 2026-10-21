@@ -15,18 +15,21 @@ func play(id: String, seconds: float) -> Dictionary:
 	s.setup(root.get_node("App").source_catalog, 20261016)
 	s.apply_ship(id)
 	var perks_seen := 0
+	var first_perk := -1.0
 	var special_seen := 0
 	var steps := int(seconds * 30.0)
 	for i in steps:
 		if s.over: break
 		if not s.cards.is_empty():
-			if s.perk_draw: perks_seen += 1
+			if s.perk_draw:
+				perks_seen += 1
+				if first_perk < 0.0: first_perk = s.elapsed
 			if s.special_draw: special_seen += 1
 			s.choose_card(0)
 			continue
 		var movement := Vector2.from_angle(float(i) * 0.013) * 0.7
 		s.tick(1.0 / 30.0, movement, s.player + Vector2(300, 0).rotated(float(i) * 0.02), true)
-	return {"state": s, "perks": perks_seen, "special": special_seen}
+	return {"state": s, "perks": perks_seen, "special": special_seen, "first_perk": first_perk}
 
 func verify() -> void:
 	for ship: Dictionary in Ships.SHIPS:
@@ -35,7 +38,8 @@ func verify() -> void:
 		print("SIM %s: t=%.0f level=%d kills=%d perks=%d special=%d over=%s hp=%.0f" % [ship.id, s.elapsed, s.level, s.kills, result.perks, result.special, s.over, s.hp])
 		check(s.kills > 20, "%s: the run produces kills (%d)" % [ship.id, s.kills])
 		check(s.elapsed > 20.0, "%s: the bot survives the opening (%.0f s)" % [ship.id, s.elapsed])
-		check(result.perks == 0 or s.level >= 10, "%s: perks only after level 10" % ship.id)
+		# Perks come from the perk gauge (2026-10-22): at most three, the first not before about 1.5 minutes.
+		check(result.perks <= 3 and (result.perks == 0 or float(result.first_perk) >= 90.0), "%s: perks from the gauge (%d, first at %.0f s)" % [ship.id, result.perks, float(result.first_perk)])
 	# A strong state to reach the later levels: all perks and a boss draw show up.
 	var strong := State.new()
 	strong.setup(root.get_node("App").source_catalog, 7)
@@ -53,7 +57,7 @@ func verify() -> void:
 			continue
 		strong.tick(1.0 / 30.0, Vector2.from_angle(float(i) * 0.013) * 0.7, strong.player + Vector2(300, 0).rotated(float(i) * 0.02), true)
 	print("SIM strong: level=%d perks=%d special=%d kills=%d" % [strong.level, seen.perk, seen.special, strong.kills])
-	check(seen.perk >= 1 and strong.level >= 10, "an invulnerable run reaches the perk levels (%d perk choices, level %d)" % [seen.perk, strong.level])
+	check(seen.perk >= 2 and strong.level >= 10, "an invulnerable run fills the perk gauge more than once (%d perk choices, level %d)" % [seen.perk, strong.level])
 	check(seen.special >= 1, "a boss opens a special draw in the run (%d)" % seen.special)
 	print("SHIP_SIM checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

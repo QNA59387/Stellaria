@@ -34,6 +34,7 @@ func capture() -> void:
 		"shipselect": await ship_select_shot()
 		"rewind": await rewind_shots()
 		"fortress": await fortress_shots()
+		"perkgauge": await perk_gauge_shot()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -340,6 +341,19 @@ func fortress_shots() -> void:
 			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
 			await process_frame
 		await shoot("fortress-%d" % roundi(level * 100))
+	run.queue_free()
+	await process_frame
+
+func perk_gauge_shot() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.perk_tier = 1; s.perks["perk_dash"] = true; s.owned["perk_dash"] = 1
+	s.perk_gauge = 150.0 * 0.62
+	run.perk_panel.set_expanded(true)
+	for i in 4:
+		run._update_hud()
+		await process_frame
+	await shoot("perk-gauge")
 	run.queue_free()
 	await process_frame
 

@@ -81,6 +81,16 @@ var ult_guard := 0.0 # (재정비, before 2026-10-22: seconds of halved damage t
 ## 오리온 역행 (2026-10-22): the last 5 s of the ship (Ultimates.snapshot every 0.05 s); while `ult_rewind` > 0 it flies back
 ## along `rewind_path` (now -> 5 s ago) and takes no control.
 var rewind_log: Array = []
+## The perk gauge (user request 2026-10-22, Overwatch-like; replaces the perks at levels 10/20/30): it fills from flying time, kills and
+## damage to bosses (with a bonus for beating one); each time it reaches PERK_COSTS[perk_tier] a perk pair opens, three in a run.
+## Tuned so a run has perk 1 just before the mid boss (2 min), perk 2 right after beating it and perk 3 as the final boss falls.
+const PERK_COSTS := [100.0, 150.0, 220.0]
+const PERK_PASSIVE := 0.7
+const PERK_KILL := 0.05
+const PERK_BOSS_SHARE := 40.0
+const PERK_BOSS_DEFEAT := {13: 50.0, 14: 80.0}
+var perk_gauge := 0.0
+var perk_tier := 0
 var rewind_clock := 0.0
 var rewind_path: Array = []
 var ult_rewind := 0.0
@@ -392,6 +402,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
 	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt)
+	if not dying and not over and boss_intro <= 0.0: add_perk_gauge(PERK_PASSIVE * dt)
+	if perk_ready() and cards.is_empty() and not dying and not over and special_delay <= 0.0: _open_perk_draw()
 	Ultimates.step(self, dt)
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
@@ -600,6 +612,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			heal(2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
 			add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
+			add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
 			Synergy.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			SpecialEnemies.comet_death(self, enemy)
@@ -1058,9 +1071,7 @@ func _check_level() -> void:
 	level += 1
 	next_xp = int(2.4 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3)) # 1.2x slower levelling (user request 2026-10-16)
 	draw_count += 1
-	# User request 2026-10-16: levels 10, 20 and 30 offer a perk (two fixed choices, the same for every ship);
-	# the special cards now come from the bosses (queue_special_draw).
-	if level % 10 == 0 and _open_perk_draw(): return
+	# The perks come from the perk gauge now (2026-10-22), not from levels 10/20/30; the special cards come from the bosses.
 	luck_roulette = level % 10 == 0
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
 	_apply_wish()
@@ -1240,9 +1251,32 @@ func open_chest(tier: int) -> bool:
 	cards_requested.emit()
 	return true
 
+## The perk gauge: `amount` points toward the next perk (nothing after the third).
+func add_perk_gauge(amount: float) -> void:
+	if perk_tier >= PERK_COSTS.size() or amount <= 0.0: return
+	perk_gauge = minf(float(PERK_COSTS[perk_tier]), perk_gauge + amount)
+
+func perk_ready() -> bool:
+	return perk_tier < PERK_COSTS.size() and perk_gauge >= float(PERK_COSTS[perk_tier]) - 0.001
+
+## 0..1 toward the next perk (1 when all three are taken).
+func perk_part() -> float:
+	if perk_tier >= PERK_COSTS.size(): return 1.0
+	return clampf(perk_gauge / float(PERK_COSTS[perk_tier]), 0.0, 1.0)
+
+## The pair offered at the current perk tier (the pairs keep their old level keys 10/20/30).
+func perk_level_key() -> int:
+	var keys: Array = Synergy.PERK_PAIRS.keys()
+	keys.sort()
+	return int(keys[mini(perk_tier, keys.size() - 1)])
+
 func _open_perk_draw() -> bool:
-	var pair := Synergy.perk_pair(level, owned)
-	if pair.is_empty(): return false
+	if not perk_ready(): return false
+	var pair := Synergy.perk_pair(perk_level_key(), owned)
+	if pair.is_empty():
+		perk_tier += 1 # that pair was taken already: on to the next
+		perk_gauge = 0.0
+		return false
 	cards = pair
 	perk_draw = true
 	special_draw = false
@@ -1256,6 +1290,8 @@ func apply_perk(index: int) -> bool:
 	var perk: Dictionary = cards[index]
 	owned[perk.id] = 1
 	perks[perk.id] = true
+	perk_gauge = 0.0
+	perk_tier += 1
 	stats[perk.effect] = 1.0
 	high_cards += 1
 	event.emit("divine")
