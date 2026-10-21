@@ -61,6 +61,7 @@ func contours() -> void:
 			for frame in 18 + 25 * n:
 				s.invincible = 1.0
 				e.pos = Vector2(640, 340); e.attack = 99.0
+				if kind == 15 and n == 1 and frame % 3 == 0: s.fire_bullet(e.pos + Vector2(160, -40), Vector2.UP, 1.0) # shots for it to feed on
 				s.advance_frame(1.0 / 30.0, Vector2.ZERO, e.pos, false)
 				run._update_hud()
 				await process_frame

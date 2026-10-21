@@ -53,6 +53,9 @@ var glows: Array = []
 var neon_lines := NeonGem.empty_glow()
 var glow_layer: Node2D
 var number_layer: Node2D
+var contour_layer: Node2D
+## The contours to draw this frame: [edges, colour, pulse].
+var contours: Array = []
 var hit_numbers := HitNumbers.new()
 var number_font: Font
 var glow_back_layer: Node2D
@@ -103,6 +106,13 @@ func bind(run_state: RefCounted) -> void:
 	glow_back_layer.material = additive
 	glow_back_layer.draw.connect(func() -> void: NeonGem.draw_glow_back(glow_back_layer, neon_lines))
 	add_child(glow_back_layer)
+	# The aimed enemy's contour above the additive glow, so a bright body or aura cannot wash it out
+	# (user report 2026-10-21: 증폭 and 절단자).
+	contour_layer = Node2D.new()
+	contour_layer.name = "Contours"
+	contour_layer.z_index = 30
+	contour_layer.draw.connect(_draw_contours)
+	add_child(contour_layer)
 	# Damage indicators sit on top of everything, above the additive glow.
 	number_font = Visuals.number_font(UI_FONT)
 	number_layer = Node2D.new()
@@ -172,6 +182,7 @@ func _process(dt: float) -> void:
 	queue_redraw()
 	if number_layer != null: number_layer.queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
+	if contour_layer != null: contour_layer.queue_redraw()
 	if glow_back_layer != null: glow_back_layer.queue_redraw()
 	if rock_layer != null:
 		rock_layer.queue_redraw()
@@ -541,11 +552,6 @@ func _draw_status(enemy: Dictionary) -> void:
 func _drawn_shape(enemy: Dictionary, kind: int) -> PackedVector2Array:
 	var centre := Vector2(enemy.pos)
 	var radius: float = float(enemy.radius) * DRAW_SCALE
-	if kind == 17:
-		var spin: float = -Special.prism_angle(float(enemy.get("prism_age", enemy.get("age", 0.0))))
-		var hexagon := PackedVector2Array()
-		for i in 6: hexagon.append(centre + Vector2.from_angle(spin + float(i) * TAU / 6.0) * radius * 1.5)
-		return hexagon
 	if kind == 26:
 		# The cutter's arrowhead with its V cut, as neon_kinds `_rush` draws it (size = body x 1.02).
 		var heading_26: float = enemy.pos.angle_to_point(enemy.aim) if float(enemy.get("warning", 0.0)) > 0.0 or Vector2(enemy.get("velocity", Vector2.ZERO)).length() <= 40.0 else Vector2(enemy.velocity).angle()
@@ -599,7 +605,7 @@ func _drawn_polys(centre: Vector2, reach: float) -> Array:
 const TARGET_GREEN := Color(0.35, 1.0, 0.45)
 ## How far from the centre (in drawn radii) a drawn piece still belongs to the aimed body: the bosses
 ## carry orbiting shards, shield plates and crystals; the rest only their own crystals and spikes.
-const TARGET_REACH := {13: 2.0, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6}
+const TARGET_REACH := {13: 2.0, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19: 2.4, 23: 3.2, 24: 2.0, 10: 1.4}
 
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
 ## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
@@ -617,14 +623,26 @@ func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
 	# Only the outer silhouette (user request 2026-10-20, with a sketch): the pieces are merged into
 	# one shape and its holes dropped, so no line runs inside the body where pieces meet or leave gaps.
 	var outer := _silhouette(polys, clampf(float(enemy.radius) * 0.18, 3.0, 16.0))
+	if int(enemy.kind) == 15:
+		# The black hole: the shadow's own ring as well as the outline round shadow and disc.
+		var hole := PackedVector2Array()
+		for i in 32: hole.append(Vector2(enemy.pos) + Vector2.from_angle(float(i) * TAU / 32.0) * float(enemy.radius) * DRAW_SCALE * 0.78)
+		outer.append(hole)
 	var edges := PackedVector2Array()
 	for poly: PackedVector2Array in outer:
 		for k in poly.size():
 			edges.append(poly[k])
 			edges.append(poly[(k + 1) % poly.size()])
-	draw_multiline(edges, Color(line_colour, 0.22 + 0.08 * pulse), 6.0, true)
-	draw_multiline(edges, line_colour, 2.2, true)
+	contours.append([edges, line_colour, pulse])
 	for k in range(0, edges.size(), 10): glows.append([edges[k], minf(18.0, float(enemy.radius) * 0.35), Color(line_colour, 0.14)])
+
+## The contours of this frame, on the layer above the glow.
+func _draw_contours() -> void:
+	for entry: Array in contours:
+		var edges: PackedVector2Array = entry[0]
+		if edges.size() < 2: continue
+		contour_layer.draw_multiline(edges, Color(entry[1], 0.22 + 0.08 * float(entry[2])), 6.0, true)
+		contour_layer.draw_multiline(edges, entry[1], 2.2, true)
 
 ## The union of `polys` without holes: the outer outline(s) of a body made of pieces. Every piece is
 ## grown by `close` first so gaps between pieces close up, and the result shrunk back after.
@@ -1101,6 +1119,7 @@ func _draw_absorb_core(core: Dictionary) -> void:
 
 func _draw() -> void:
 	glows.clear()
+	contours.clear()
 	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return

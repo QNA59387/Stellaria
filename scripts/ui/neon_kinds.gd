@@ -108,6 +108,7 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 		NeonCut.triangles(canvas, points, colours)
 		var plate := PackedVector2Array(outer)
 		for i in range(steps, -1, -1): plate.append(inner[i])
+		if NeonCut.capturing: NeonCut.captured.append(plate.duplicate()) # the plates belong to the aimed body (2026-10-21)
 		plate.append(outer[0])
 		NeonCut.neon_loop(canvas, glow, plate, colour, 1.6, 0.6)
 		# The energy channel along the plate: a dark groove with a bright core, and data pulses running along it.
@@ -539,6 +540,7 @@ static func _hex_frame(canvas: CanvasItem, glow: Dictionary, center: Vector2, ou
 		for corner: Vector2 in [m0, m1, i1, m0, i1, i0]:
 			points.append(corner); colours.append(low)
 		outer_loop.append(o0); inner_loop.append(i0)
+	if NeonCut.capturing: NeonCut.captured.append(outer_loop.duplicate())
 	outer_loop.append(outer_loop[0]); inner_loop.append(inner_loop[0])
 	NeonCut.triangles(canvas, points, colours)
 	NeonCut.neon_loop(canvas, glow, outer_loop, colour.lerp(Color.WHITE, 0.3), 2.4, 0.8)
@@ -616,6 +618,19 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	NeonCut.dotted(canvas, NeonCut.circle(center, Special.LENS_RADIUS, 96), Color(colour, 0.16), 1.5)
 	var hole := body * 0.74
+	var feeding := float(enemy.get("feeding", 0.0))
+	var spin := float(enemy.get("spin", elapsed * 1.6))
+	if feeding > 0.01:
+		# Feeding on shots: streaks of light spiralling in from the pull range, a hot bloom round the
+		# shadow and a brighter disc (user request 2026-10-21).
+		for k in 14:
+			var cycle := fposmod(spin * 0.35 + float(k) / 14.0, 1.0)
+			var a := float(k) * TAU / 14.0 + (1.0 - cycle) * 2.4 + spin * 0.2
+			var r_now := lerpf(Special.LENS_RADIUS * 0.9, hole * 1.1, cycle)
+			var r_prev := lerpf(Special.LENS_RADIUS * 0.9, hole * 1.1, maxf(0.0, cycle - 0.08))
+			canvas.draw_line(center + Vector2.from_angle(a + 0.35) * r_prev, center + Vector2.from_angle(a) * r_now, Color(1.0, 0.75, 0.40, 0.75 * feeding * cycle), 2.0 + 2.0 * cycle, true)
+		_back_glow(glow, center, body * (2.6 + 0.8 * feeding), Color(1.0, 0.62, 0.26, 0.45 * feeding))
+		(glow.spots as Array).append([center, body * (1.6 + 0.6 * feeding), Color(1.0, 0.85, 0.6, 0.35 * feeding)])
 	# User request 2026-10-15: the lens was too flashy. Kept: the pull range, one contracting ring and
 	# the black hole with its disc; removed: the three spiral arms with their beads, the side glows,
 	# and most of the bent-light arcs and disc streaks.
@@ -644,11 +659,11 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				canvas.draw_arc(center, hole * (1.04 + 0.12 * float(k)), PI * 0.10, PI * 0.90, 28, Color(hot.lerp(amber, f), 0.45 - 0.15 * float(k)), 1.5, true)
 			# The photon ring.
 			var rim := NeonCut.circle(center, hole + 1.2, 64)
-			canvas.draw_polyline(rim, Color(1.0, 0.93, 0.78, 0.14), 5.0, true)
-			canvas.draw_polyline(rim, Color(1.0, 0.97, 0.88, 0.95), 1.5, true)
+			canvas.draw_polyline(rim, Color(1.0, 0.93, 0.78, 0.14 + 0.3 * feeding), 5.0 + 4.0 * feeding, true)
+			canvas.draw_polyline(rim, Color(1.0, 0.97, 0.88, 0.95), 1.5 + 1.0 * feeding, true)
 			(glow.loops as Array).append([rim, Color(1.0, 0.82, 0.55), 0.9])
 			# A bright spot circling the photon ring.
-			var orbit := elapsed * 2.2
+			var orbit := spin * 1.4
 			var spot := center + Vector2(cos(orbit), sin(orbit) * flatten * 1.8).rotated(tilt) * (hole + 1.2)
 			canvas.draw_circle(spot, 2.4, Color(1.0, 0.97, 0.88, 0.95))
 			(glow.spots as Array).append([spot, body * 0.35, Color(1.0, 0.85, 0.6, 0.45)])
@@ -666,8 +681,8 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				var beam := 0.30 + 0.70 * (0.5 + 0.5 * cos(middle - PI))
 				# Bright clumps ride round the disc, the inner streaks faster than the outer ones.
 				var speed := 2.6 / pow(radius_k, 1.5)
-				var swirl := 0.22 + 0.78 * pow(0.5 + 0.5 * cos(2.0 * (middle - elapsed * speed) + float(k) * 0.35), 2.0)
-				var alpha := pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain)
+				var swirl := 0.22 + 0.78 * pow(0.5 + 0.5 * cos(2.0 * (middle - spin * speed) + float(k) * 0.35), 2.0)
+				var alpha := minf(1.0, pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain) * (1.0 + 0.9 * feeding))
 				var p0 := Vector2(cos(a0), sin(a0) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a0))
 				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a1))
 				canvas.draw_line(center + p0, center + p1, Color(warm, alpha), 1.3 + 1.5 * (1.0 - mix), true)
@@ -1010,6 +1025,11 @@ static func _solid(canvas: CanvasItem, glow: Dictionary, center: Vector2, faces:
 			var c1: Vector3 = face[(k + 1) % face.size()]
 			lines.append(center + Vector2(c0.x, c0.y)); lines.append(center + Vector2(c1.x, c1.y))
 	NeonCut.triangles(canvas, points, colours)
+	if NeonCut.capturing and alpha > 0.3 and hull_points.size() > 2:
+		var solid_hull := Geometry2D.convex_hull(hull_points)
+		if solid_hull.size() > 3:
+			solid_hull.remove_at(solid_hull.size() - 1)
+			NeonCut.captured.append(solid_hull) # a solid is body: the aimed contour includes it (2026-10-21)
 	canvas.draw_multiline(lines, Color(rim.lerp(Color.WHITE, 0.5), 0.7 * alpha), 1.0, true)
 	var hull := Geometry2D.convex_hull(hull_points) if outline_hull else PackedVector2Array()
 	if hull.size() > 2:
