@@ -73,7 +73,9 @@ func verify() -> void:
 ", "|"))
 	check(tip.text_at(Vector2(900, 650)) == "", "and nothing far from it")
 	check(float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec")) >= 1000.0, "the engine tooltip is switched off (the game draws its own)")
-	check(load("res://scripts/ui/aim_point.gd").USE_CROSSHAIR == false, "the pointer is the ordinary system one (the crosshair is off)")
+	# 2026-10-20 (user request, superseding 2026-10-17): the source's own red bracket pointer is back.
+	var aim_script: GDScript = load("res://scripts/ui/aim_point.gd")
+	check(aim_script.COLOUR == Color8(255, 72, 86) and aim_script.STROKES.size() == 8, "the pointer is the source's red bracket pointer")
 	scene.queue_free()
 	print("USER_BATCH_1017 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

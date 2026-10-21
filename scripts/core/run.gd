@@ -15,6 +15,7 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
+const LevelUpFx = preload("res://scripts/ui/levelup_fx.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
@@ -123,6 +124,9 @@ const CARD_GATE_DELAY := 0.3
 const CARD_GATE_KEYS := ["select_card_1", "select_card_2", "select_card_3", "confirm_action", "ui_accept"]
 ## True while a mouse button or choice key that was already down when the draw opened is still held.
 var card_hold_from_open := false
+## The level-up moment before a level draw (LevelUpFx); when the last one ended (real seconds).
+var levelup_fx: Node2D
+var levelup_last_end := -100.0
 var card_key := ""
 var manual_reveals: Array[float] = []
 var card_hint: Label
@@ -144,12 +148,26 @@ func _ready() -> void:
 	world.name = "World"
 	add_child(world)
 	world.bind(state)
+	# The pointer on its own top layer, above the HUD and every panel (source: drawn last in every state).
+	var pointer_layer := CanvasLayer.new()
+	pointer_layer.name = "PointerLayer"
+	pointer_layer.layer = 120
+	add_child(pointer_layer)
 	var aim_point := AimPoint.new()
 	aim_point.name = "AimPoint"
 	aim_point.run = self
-	add_child(aim_point)
+	pointer_layer.add_child(aim_point)
+	# The level-up moment plays over the HUD, before the cards are dealt.
+	var celebration_layer := CanvasLayer.new()
+	celebration_layer.name = "LevelUpLayer"
+	celebration_layer.layer = 2
+	add_child(celebration_layer)
+	levelup_fx = LevelUpFx.new()
+	levelup_fx.name = "LevelUpFx"
+	levelup_fx.visible = false
+	celebration_layer.add_child(levelup_fx)
 	_build_ui()
-	state.cards_requested.connect(_show_cards)
+	state.cards_requested.connect(_on_cards_requested)
 	state.event.connect(func(kind: String) -> void:
 		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
 		_boss_cards(kind))
@@ -233,6 +251,10 @@ func _exit_tree() -> void:
 
 func _physics_process(dt: float) -> void:
 	_step_xp(dt)
+	if modal_kind == "levelup" and levelup_fx.step(dt):
+		levelup_last_end = Time.get_ticks_msec() * 0.001
+		modal_kind = ""
+		if not state.cards.is_empty() and not state.over: _show_cards()
 	# Reveal clocks stand still while the pause panel covers the cards.
 	if modal_kind != "cards": pass
 	elif not state.cards.is_empty():
@@ -258,7 +280,26 @@ func _input(event: InputEvent) -> void:
 	else: return
 	get_viewport().set_input_as_handled()
 
+## A draw was requested. A level draw (not a chest or a boss's special draw) first plays the level-up
+## moment when the frame loop is running (play); the cards are dealt when it ends. Draws queued
+## right behind each other get the short version. Without the loop (tests) the cards come at once.
+func _on_cards_requested() -> void:
+	var level_draw: bool = not state.chest_choices
+	if level_draw and is_physics_processing() and not state.over and (modal_kind == "" or modal_kind == "cards"):
+		overlay.hide()
+		modal_kind = "levelup"
+		var quick: bool = Time.get_ticks_msec() * 0.001 - levelup_last_end < LevelUpFx.CHAIN
+		var world_node: Node2D = get_node_or_null("World")
+		levelup_fx.play((world_node.position if world_node != null else Vector2.ZERO) + state.player, state.level, quick)
+		return
+	_show_cards()
+
 func _unhandled_input(event: InputEvent) -> void:
+	if modal_kind == "levelup" and not event.is_echo() and ((event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed)) and not event.is_action_pressed("pause_codex"):
+		# Any press only hurries the celebration; it never chooses (the card gate sees it held).
+		levelup_fx.skip()
+		get_viewport().set_input_as_handled()
+		return
 	if tutorial != null and tutorial.done and event.is_action_pressed("confirm_action") and not event.is_echo():
 		# Marked first: the scene is replaced at once.
 		get_viewport().set_input_as_handled()
@@ -885,6 +926,11 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	return button
 
 func _show_cards() -> void:
+	if levelup_fx != null and levelup_fx.playing():
+		# Dealt early (a panel was closed over the celebration): the celebration ends here.
+		levelup_fx.left = 0.0
+		levelup_fx.visible = false
+		levelup_last_end = Time.get_ticks_msec() * 0.001
 	_clear_modal("cards")
 	special_card_key = ""
 	var key := "%d:%s:%s:%s:" % [state.level,state.chest_choices,state.special_draw,state.perk_draw]
@@ -1024,6 +1070,7 @@ func _choice_input_held() -> bool:
 	return false
 
 func _select_card(index: int) -> void:
+	if modal_kind != "cards": return # nothing is chosen while the level-up moment plays or a panel covers the cards
 	if _real_chest():
 		# Marking a chest card is not the choice (the confirm button is); only the confirm is gated.
 		if state.select_chest_card(index): _show_cards()

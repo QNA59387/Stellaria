@@ -1,61 +1,32 @@
 extends Node2D
-## The aiming point (user request 2026-10-15): while a run is being played the system cursor is
-## hidden and a crosshair follows the mouse: a thin ring that turns slowly, four ticks, a bright
-## centre dot and a soft glow. It contracts and flashes for an instant whenever a shot leaves,
-## and tightens when the mouse is over an enemy that can be hit. Nothing else changes: the mouse
-## still picks the target and the click destination as before. It disappears (and the system cursor
-## returns) while a card draw, panel, pause or the end screen is open.
+## The aiming point, as in the source game (main.py on_draw, restored 2026-10-20 at the user's
+## request): the system cursor is hidden and a small red pointer is drawn at the mouse -- the four
+## corners of a 20 px square (arms of 6 px, 2 px wide) and a centre dot, colour (255, 72, 86). The
+## source draws it last in every state, so here it lives on its own canvas layer above every panel
+## and shows during play, pause, the card choice and the end screen alike; only one pointer is ever
+## visible. It follows the mouse position, not the target or the aim direction (as in the source).
+## Leaving the run scene gives the system cursor back.
+
+const COLOUR := Color8(255, 72, 86)
+## [corner x, corner y, arm x, arm y] for the eight strokes, from the source (y flipped for Godot).
+const STROKES := [[-10, -10, 6, 0], [-10, -10, 0, 6], [10, -10, -6, 0], [10, -10, 0, 6], [-10, 10, 6, 0], [-10, 10, 0, -6], [10, 10, -6, 0], [10, 10, 0, -6]]
 
 var run # the run scene (scripts/core/run.gd)
-var _kick := 0.0
-var _last_fire := 0.0
 
 func _ready() -> void:
-	z_index = 200
-	top_level = true
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-## User request 2026-10-17: the pointer is the ordinary system one (as in the original), always above every window; the crosshair is off.
-const USE_CROSSHAIR := false
-
-func _active() -> bool:
-	if not USE_CROSSHAIR: return false
-	return run != null and run.state != null and run.modal_kind == "" and run.state.cards.is_empty() and not run.state.over and not run.state.paused
-
-func _process(dt: float) -> void:
-	var active := _active()
-	visible = active
-	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if active else Input.MOUSE_MODE_VISIBLE
-	if not active: return
-	global_position = get_global_mouse_position()
-	# A shot just left when the fire timer jumps back up.
-	var fire_timer: float = run.state.fire_timer
-	if fire_timer > _last_fire + 0.05: _kick = 1.0
-	_last_fire = fire_timer
-	_kick = move_toward(_kick, 0.0, dt * 6.0)
+func _process(_dt: float) -> void:
+	# Every state of the run shows it; keep the system pointer hidden (a panel or focus change must not bring it back).
+	if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	position = get_viewport().get_mouse_position()
 	queue_redraw()
 
 func _draw() -> void:
-	var t := Time.get_ticks_msec() * 0.001
-	var over_enemy := false
-	for enemy: Dictionary in run.state.enemies:
-		if enemy.hp > 0 and Vector2(enemy.pos).distance_to(global_position) < float(enemy.radius) * 1.4:
-			over_enemy = true
-			break
-	var colour := Color(1.0, 0.45, 0.55) if over_enemy else Color(0.55, 0.95, 1.0)
-	var ring := 15.0 - 3.0 * (1.0 if over_enemy else 0.0) - 4.0 * _kick
-	# Soft glow, the ring in two passes, ticks and the dot.
-	draw_circle(Vector2.ZERO, ring + 6.0, Color(colour, 0.10))
-	draw_arc(Vector2.ZERO, ring, 0.0, TAU, 40, Color(colour, 0.25), 4.0, true)
-	for k in 4:
-		var start := t * 0.9 + float(k) * TAU / 4.0
-		draw_arc(Vector2.ZERO, ring, start, start + TAU / 4.0 * 0.62, 10, Color(colour.lerp(Color.WHITE, 0.4), 0.95), 1.8, true)
-	var ticks := PackedVector2Array()
-	for k in 4:
-		var d := Vector2.from_angle(float(k) * PI * 0.5)
-		ticks.append(d * (ring + 4.0)); ticks.append(d * (ring + 11.0 + 3.0 * _kick))
-	draw_multiline(ticks, Color(colour, 0.9), 2.0, true)
-	draw_circle(Vector2.ZERO, 2.6 + 1.6 * _kick, Color(1, 1, 1, 0.95))
-	draw_arc(Vector2.ZERO, ring + 10.0 + 6.0 * _kick, 0.0, TAU, 40, Color(colour, 0.35 * _kick), 2.0, true)
+	for stroke: Array in STROKES:
+		var corner := Vector2(float(stroke[0]), float(stroke[1]))
+		draw_line(corner, corner + Vector2(float(stroke[2]), float(stroke[3])), COLOUR, 2.0)
+	draw_circle(Vector2.ZERO, 1.5, COLOUR, true, -1.0, true)

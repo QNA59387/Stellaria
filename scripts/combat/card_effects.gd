@@ -110,6 +110,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		enemy.exposed_until = s.elapsed + 3.0
 	var close := float(s.stat("closeshot"))
 	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.18 * close
+	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
 	damage(s,enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))

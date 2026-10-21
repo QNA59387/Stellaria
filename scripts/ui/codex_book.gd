@@ -19,6 +19,7 @@ const ACCENT := Color(0.28, 0.85, 1.0)
 const MUTED := Color(0.55, 0.65, 0.76)
 const RARITY := [Color(0.62, 0.66, 0.72), Color(0.4, 0.88, 0.5), Color(0.36, 0.64, 1.0), Color(0.72, 0.5, 1.0), Color(1.0, 0.78, 0.3), Color(1.0, 0.4, 0.45), Color(0.6, 1.0, 0.95), Color(1.0, 0.3, 0.62)]
 const LIST_WIDTH := 290.0
+const PERK_COLOUR := Color(1.0, 0.72, 0.30)
 const BODY_HEIGHT := 400.0
 
 var view: RefCounted
@@ -86,6 +87,23 @@ func _collect() -> void:
 				if tab == Info.OWNED and count == 0: continue
 				var tier := int(card.tier)
 				entries.append({"name": String(card.name), "colour": RARITY[mini(tier, RARITY.size() - 1)], "card": card, "count": count, "tier": tier, "dim": count == 0})
+			# User request 2026-10-20: the attribute card lines, the special grade and the perks belong in
+			# the codex too. Each keeps its own mechanic (shown on its page); none is an ordinary rarity.
+			for line: Dictionary in s.CardLines.LINES:
+				var picks := int(s.owned.get("line:" + String(line.id), 0))
+				if tab == Info.OWNED and picks == 0: continue
+				entries.append({"name": String(line.name), "colour": AttrIcons.colour_of(String(line.attr)) if AttrIcons.has_icon(String(line.attr)) else Color(0.8, 0.86, 0.95), "line": line, "count": picks, "tier": -1, "dim": picks == 0})
+			var specials: Array = s.special_pool.duplicate()
+			specials.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.name) < String(b.name))
+			for card: Dictionary in specials:
+				var count := int(s.owned.get(card.id, 0))
+				if tab == Info.OWNED and count == 0: continue
+				entries.append({"name": String(card.name), "colour": RARITY[7], "card": card, "count": count, "tier": 7, "dim": count == 0, "special": true})
+			for level: int in s.Synergy.PERK_PAIRS:
+				for perk: Dictionary in s.Synergy.PERK_PAIRS[level]:
+					var taken := int(s.owned.get(perk.id, 0))
+					if tab == Info.OWNED and taken == 0: continue
+					entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "level": level, "count": taken, "tier": -1, "dim": taken == 0})
 		Info.BUFFS:
 			for kind: String in Effects.BUFF_NAMES:
 				entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
@@ -129,6 +147,8 @@ func _entry_button(i: int) -> Button:
 		side.add_theme_font_size_override("font_size", 13)
 		var count := int(entry.count)
 		var rarity: String = String(view.catalog.rarities[tier]) if tier >= 1 else ""
+		if entry.has("line"): rarity = String(entry.line.attr)
+		elif entry.has("perk"): rarity = "특전 · LV %d" % int(entry.level)
 		side.text = ("%s  ×%d" % [rarity, count]).strip_edges() if count > 0 else rarity
 		side.add_theme_color_override("font_color", colour.lightened(0.2) if not dim else colour.darkened(0.3))
 		button.add_child(side)
@@ -271,6 +291,12 @@ func _buff_page(entry: Dictionary) -> void:
 	side.add_child(Rich.label(String(Info.BUFF_DETAILS[kind]), 21))
 
 func _card_page(entry: Dictionary) -> void:
+	if entry.has("line"):
+		_line_page(entry)
+		return
+	if entry.has("perk"):
+		_perk_page(entry)
+		return
 	var card: Dictionary = entry.card
 	var colour: Color = entry.colour
 	var tier: int = entry.tier
@@ -305,11 +331,55 @@ func _card_page(entry: Dictionary) -> void:
 	number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
 	stages.add_child(number)
 	page_box.add_child(Rich.label(String(card.description), 24))
+	if bool(entry.get("special", false)):
+		page_box.add_child(Rich.label("스페셜 등급: 보스를 쓰러뜨리면 열리는 스페셜 뽑기에서만 나옵니다. 일반 카드 뽑기에는 나오지 않습니다.", 17))
 	if card.has("requires"):
 		var before := ""
 		for other: Dictionary in view.state.pool:
 			if other.id == card.requires: before = String(other.name)
 		if before != "": page_box.add_child(Rich.label("먼저 *%s*을(를) 얻어야 나옵니다." % before, 17))
+
+## An attribute card line: its attribute, the values per rarity, the limit and how many times it was taken.
+func _line_page(entry: Dictionary) -> void:
+	var line: Dictionary = entry.line
+	var colour: Color = entry.colour
+	var lines_script: Script = view.state.CardLines
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation", 8)
+	page_box.add_child(tags)
+	tags.add_child(_chip(String(line.attr), colour))
+	tags.add_child(_chip("능력 카드", Color(0.7, 0.8, 0.95)))
+	page_box.add_child(_title(String(line.name), colour, 34))
+	page_box.add_child(_rule(colour))
+	page_box.add_child(Rich.label(String(line.text), 24))
+	var values: Array = line.values
+	var unit := String(line.unit)
+	var shown: Array[String] = []
+	if String(line.kind) == "steps":
+		for v in values: shown.append("+%s%s" % [lines_script.number_text(float(v)), unit])
+		page_box.add_child(Rich.label("한 번에 %s  ·  한도 %s%s" % [" / ".join(shown), lines_script.number_text(float(line.limit)), unit], 18))
+	else:
+		for i in values.size(): shown.append("%s +%s%s" % [String(view.catalog.rarities[i]), lines_script.number_text(float(values[i])), unit])
+		page_box.add_child(Rich.label("등급별 수치: %s" % "  ·  ".join(shown), 17))
+		page_box.add_child(Rich.label("한도 %s%s  ·  최대 %d번 고를 수 있습니다." % [lines_script.number_text(float(line.limit)), unit, lines_script.MAX_PICKS], 17))
+	page_box.add_child(Rich.label("고른 횟수 %d" % int(entry.count), 17))
+
+## A perk: chosen once per run as one of a pair at its level; the same for every ship.
+func _perk_page(entry: Dictionary) -> void:
+	var perk: Dictionary = entry.perk
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation", 8)
+	page_box.add_child(tags)
+	tags.add_child(_chip("특전", PERK_COLOUR))
+	tags.add_child(_chip("LV %d" % int(entry.level), PERK_COLOUR))
+	page_box.add_child(_title(String(perk.name), PERK_COLOUR, 34))
+	page_box.add_child(_rule(PERK_COLOUR))
+	page_box.add_child(Rich.label(String(perk.description), 24))
+	var other := ""
+	for pair_perk: Dictionary in view.state.Synergy.PERK_PAIRS[int(entry.level)]:
+		if String(pair_perk.id) != String(perk.id): other = String(pair_perk.name)
+	page_box.add_child(Rich.label("레벨 %d에 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 모든 기체에 같습니다. 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.level), other], 17))
+	if int(entry.count) > 0: page_box.add_child(Rich.label("이번 판에서 고른 특전입니다.", 17))
 
 func _chip(text: String, colour: Color) -> Label:
 	var chip := Label.new()

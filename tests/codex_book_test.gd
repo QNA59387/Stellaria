@@ -89,7 +89,10 @@ func verify() -> void:
 	# --- Cards: the catalogue lists every card, the owned tab only the owned ones; the page has rarity and description.
 	var cards := view_of(s, {})
 	cards[0].fill(cards[1], Info.CARDS)
-	check(cards[0].book.entries.size() == s.pool.size(), "the card codex lists every card")
+	# Since 2026-10-20 the catalogue also lists the attribute card lines, the special grade and the perks.
+	var perk_count := 0
+	for level: int in s.Synergy.PERK_PAIRS: perk_count += (s.Synergy.PERK_PAIRS[level] as Array).size()
+	check(cards[0].book.entries.size() == s.pool.size() + s.CardLines.LINES.size() + s.special_pool.size() + perk_count, "the card codex lists every card, line, special and perk")
 	var common: Dictionary = cards[0].book.entries[0]
 	check(int(common.tier) == 0 and cards[0].book.page_text().contains(String(common.card.description).substr(0, 4)), "the first card is a common one and its page reads its effect")
 	var owned_state := State.new()

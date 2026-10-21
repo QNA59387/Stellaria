@@ -86,19 +86,28 @@ static func ellipse(center: Vector2, radius: Vector2, turn: float) -> PackedVect
 
 ## Experience gem grades (user request 2026-10-16): the more experience a gem is worth, the fancier it looks.
 ## Value ranges: under 7, under 14, under 28, under 60, and above.
+## Grades of an experience gem by its value, as in the source game (config.py XP_THRESHOLDS, engine.py
+## gem_tier): 0 / 10 / 20 / 40 / 80 / 160 / 320 -> grades 0..6, coloured with the source's rarity palette
+## (config.py COLORS). Restored 2026-10-20 (user request); values, pickup and merging are unchanged.
+const XP_THRESHOLDS := [0, 10, 20, 40, 80, 160, 320]
+const XP_COLOURS := [Color8(180, 195, 213), Color8(90, 229, 151), Color8(71, 159, 255), Color8(179, 115, 255), Color8(255, 189, 71), Color8(255, 93, 130), Color8(161, 255, 249)]
+
 static func xp_tier(value: int) -> int:
-	return 0 if value < 7 else (1 if value < 14 else (2 if value < 28 else (3 if value < 60 else 4)))
+	var tier := 0
+	for i in XP_THRESHOLDS.size():
+		if value >= int(XP_THRESHOLDS[i]): tier = i
+	return tier
 
-const XP_COLOURS := [Color("a8ff82"), Color("58f2c4"), Color("5cc6ff"), Color("b88cff"), Color("ffdf6e")]
-
-## A clean cut diamond, drawn flat and sharp. Grade 0 is a small plain stone; each grade adds size and one more flourish:
-## 1 a shine line, 2 a pulsing ring, 3 orbiting sparks and a bright core, 4 rotating rays and a trail of motes.
+## A clean cut diamond, drawn flat and sharp. Grade 0 is a small plain stone; each grade adds size (the source's
+## 5 + 0.7 per grade, a little larger here) and one more flourish: 1 a shine line, 2 a pulsing ring, 3 the source's
+## outer diamond line, a bright core and orbiting sparks, 4 rotating rays and a trail of motes, 5 a second ring
+## turning the other way, 6 a crown of twinkling points.
 static func xp_gem(canvas: CanvasItem, at: Vector2, tier: int, time: float) -> void:
-	tier = clampi(tier, 0, 4)
+	tier = clampi(tier, 0, 6)
 	var colour: Color = XP_COLOURS[tier]
 	var phase := at.x * 0.05 + at.y * 0.03
 	var c := at + Vector2(0, sin(time * 2.6 + phase) * 1.6)
-	var r := 5.2 + 1.9 * float(tier)
+	var r := 5.2 + 1.3 * float(tier)
 	var sparkle := 0.5 + 0.5 * sin(time * 4.0 + phase)
 	glow(canvas, c, r * (3.0 + 0.5 * float(tier)), Color(colour, 0.22 + 0.06 * float(tier)))
 	if tier >= 4:
@@ -126,10 +135,22 @@ static func xp_gem(canvas: CanvasItem, at: Vector2, tier: int, time: float) -> v
 		if shine > 0.0 and shine < 1.0:
 			canvas.draw_line(c + Vector2(-r * 0.5, r * 0.9 - shine * r * 1.8), c + Vector2(r * 0.1, r * 0.9 - shine * r * 1.8 - r * 0.7), Color(1, 1, 1, 0.8 * sin(shine * PI)), 1.5, true)
 	if tier >= 3:
+		var outer := PackedVector2Array([c + Vector2(0, -r * 1.65), c + Vector2(r * 1.2, 0), c + Vector2(0, r * 1.65), c + Vector2(-r * 1.2, 0), c + Vector2(0, -r * 1.65)])
+		canvas.draw_polyline(outer, Color(colour, 0.55), 1.0, true)
 		canvas.draw_circle(c, r * 0.28, Color(1, 1, 1, 0.85))
-		for k in 2 + (tier - 3):
-			var angle := time * (1.7 if k % 2 == 0 else -1.3) + float(k) * TAU / float(2 + tier - 3)
+		for k in mini(4, 2 + (tier - 3)):
+			var angle := time * (1.7 if k % 2 == 0 else -1.3) + float(k) * TAU / float(mini(4, 2 + tier - 3))
 			canvas.draw_circle(c + Vector2.from_angle(angle) * r * 1.9, 1.7, Color(1, 1, 1, 0.9))
+	if tier >= 5:
+		var ring2 := r * (2.3 - 0.25 * sparkle)
+		canvas.draw_arc(c, ring2, -time * 1.4, -time * 1.4 + 4.2, 32, Color(colour.lightened(0.3), 0.55), 1.4, true)
+	if tier >= 6:
+		for k in 8:
+			var a := float(k) * TAU / 8.0 + time * 0.4
+			var twinkle := 0.5 + 0.5 * sin(time * 6.0 + float(k) * 1.7)
+			var p := c + Vector2.from_angle(a) * r * 2.7
+			canvas.draw_line(p - Vector2(2.2, 0) * twinkle, p + Vector2(2.2, 0) * twinkle, Color(1, 1, 1, 0.85 * twinkle), 1.2, true)
+			canvas.draw_line(p - Vector2(0, 2.2) * twinkle, p + Vector2(0, 2.2) * twinkle, Color(1, 1, 1, 0.85 * twinkle), 1.2, true)
 
 ## Experience crystal (user request 2026-10-15: sharper and cooler): a cut gem that turns about its tall axis
 ## (its width swings as it does), a lit crown of three facets over a deeper pavilion, the facet nearest the

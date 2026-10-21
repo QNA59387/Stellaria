@@ -138,5 +138,46 @@ func verify() -> void:
 	for i in 10: cs.tick(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
 	check(cs.trails.filter(func(p: Dictionary) -> bool: return int(p.owner) == int(comet.id) and Vector2(p.pos).x > died_at.x + 1.0).is_empty(), "nothing extends it afterwards")
 
+	# --- Batch 4: same-target stacks and their mark ---
+	var fs := fresh()
+	fs.stats.focus_fire = 10.0; fs.stats.focus_rate = 5.0
+	var a := {"id": 501, "kind": 0, "hp": 50.0, "max_hp": 50.0, "pos": Vector2(500, 300), "radius": 12.0}
+	var b := {"id": 502, "kind": 0, "hp": 50.0, "max_hp": 50.0, "pos": Vector2(560, 300), "radius": 12.0}
+	fs.enemies.append(a); fs.enemies.append(b)
+	for i in 7: fs.Synergy.focus_hit(fs, {"launch_angle": 0.0}, a)
+	check(int(fs.focus_id) == 501 and int(fs.focus_stacks) == 5, "consecutive main-gun hits stack up to 5 on one enemy")
+	check(is_equal_approx(fs.Synergy.focus_rate_factor(fs), 1.25), "연속 타격 가속: +5%% fire rate per stack (%.2f)" % fs.Synergy.focus_rate_factor(fs))
+	fs.Synergy.focus_hit(fs, {"launch_angle": 0.0, "drone": true}, b)
+	fs.Synergy.focus_hit(fs, {"pierce": 0}, b) # a fragment (no launch_angle)
+	check(int(fs.focus_id) == 501 and int(fs.focus_stacks) == 5, "drone shots and fragments never move the mark")
+	var piercing := {"launch_angle": 0.0}
+	fs.Synergy.focus_hit(fs, piercing, a)
+	fs.Synergy.focus_hit(fs, piercing, b)
+	check(int(fs.focus_id) == 501, "the later victims of a piercing shot do not move the mark")
+	fs.Synergy.focus_hit(fs, {"launch_angle": 0.0}, b)
+	check(int(fs.focus_id) == 502 and int(fs.focus_stacks) == 0, "a counting hit on another enemy moves the mark at zero stacks")
+	b.hp = 0.0
+	fs.Synergy.focus_cleanup(fs)
+	check(int(fs.focus_id) == 0 and int(fs.focus_stacks) == 0 and is_equal_approx(fs.Synergy.focus_rate_factor(fs), 1.0), "the mark leaves a dead enemy")
+	var CardLinesScript: GDScript = load("res://scripts/core/card_lines.gd")
+	check(CardLinesScript.line_by_id("focus_rate").get("attr", "") == "무속성", "연속 타격 가속 is a 무속성 line")
+
+	# --- Batch 4: the level-up moment comes before the cards and never chooses ---
+	var lr = load("res://scenes/run.tscn").instantiate()
+	root.add_child(lr); await process_frame
+	lr.state.spawning = false; lr.state.treasure_next = INF
+	lr.state.level = 3; lr.state.xp = lr.state.next_xp * 1.5
+	lr.state._check_level()
+	check(lr.modal_kind == "levelup" and not lr.overlay.visible and lr.levelup_fx.playing(), "a level-up first plays its moment, no cards yet")
+	lr._select_card(1)
+	check(lr.state.cards.size() == 3, "nothing is chosen during the moment")
+	var frames := 0
+	while lr.modal_kind == "levelup" and frames < 120:
+		await physics_frame
+		frames += 1
+	check(lr.modal_kind == "cards" and lr.overlay.visible and frames >= 45 and frames <= 65, "then the cards are dealt after about 0.9 s at 60 Hz (%d frames)" % frames)
+	lr.queue_free()
+	await process_frame
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

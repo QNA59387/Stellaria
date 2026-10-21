@@ -104,6 +104,7 @@ func verify() -> void:
 	check(Ships.ultimate_text("flare").begins_with("태양 폭발"), "every ship has an ultimate entry")
 	# --- Gem grades.
 	var Vis = load("res://scripts/ui/visuals.gd")
-	check(Vis.xp_tier(6) == 0 and Vis.xp_tier(7) == 1 and Vis.xp_tier(14) == 2 and Vis.xp_tier(28) == 3 and Vis.xp_tier(60) == 4 and Vis.xp_tier(5000) == 4, "gem grades by value")
+	# Source grades (config.py XP_THRESHOLDS 0/10/20/40/80/160/320), restored 2026-10-20.
+	check(Vis.xp_tier(9) == 0 and Vis.xp_tier(10) == 1 and Vis.xp_tier(20) == 2 and Vis.xp_tier(40) == 3 and Vis.xp_tier(80) == 4 and Vis.xp_tier(160) == 5 and Vis.xp_tier(320) == 6 and Vis.xp_tier(5000) == 6, "gem grades by value")
 	print("SHIP checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

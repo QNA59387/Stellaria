@@ -1,10 +1,10 @@
 {
     "task_id": "VISUAL-FIXES-1020",
-    "owner": "claude",
+    "owner": null,
     "agent": "claude-opus-5-5; effort not exposed",
-    "status": "in_progress",
+    "status": "idle",
     "started_at": "2026-10-21",
-    "notes": "docs/ai/CLAUDE_VISUAL_FIXES_20261020.md: 8 sections in 4 batches (shot accuracy/health fill/input gate; contours/labels/bars; models/trails/lightning/codex; stacking/codex additions/XP+aim/level-up).",
+    "notes": "VISUAL-FIXES-1020 done 2026-10-21 (see HANDOFF_LOG). Ownership released. Next: user playtest of these fixes and W9 boss balance.",
     "files_in_scope": [
         "scripts/",
         "tests/",

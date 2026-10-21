@@ -18,6 +18,7 @@ func capture() -> void:
 		"codex": await codex()
 		"measure": await measure()
 		"batch3": await batch3()
+		"batch4": await batch4()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -183,4 +184,51 @@ func batch3() -> void:
 	for frame in 20: await process_frame
 	await shoot("batch3-buffs")
 	holder.queue_free()
+
+## The level-up moment, the same-target mark at full stacks, experience gems of every grade, the
+## pointer over the dealt cards, and the codex with its new perk entries.
+func batch4() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.stats.focus_fire = 10.0; s.stats.focus_rate = 5.0
+	s.player = Vector2(640, 520)
+	var foe: Dictionary = s.spawn_enemy(Vector2(640, 260), 2)
+	foe.speed = 0.0; foe.velocity = Vector2.ZERO; foe.max_hp = 1.0e6; foe.hp = 1.0e6
+	for i in 6: s.Synergy.focus_hit(s, {"launch_angle": 0.0}, foe)
+	var values := [5, 12, 25, 50, 100, 200, 400]
+	for i in values.size():
+		s.gems.append({"pos": Vector2(330 + i * 100, 400), "value": values[i], "velocity": Vector2.ZERO, "attract": 0.0})
+	run.set_physics_process(true)
+	for frame in 12:
+		s.invincible = 1.0
+		foe.pos = Vector2(640, 260)
+		for i in values.size(): s.gems[i].pos = Vector2(330 + i * 100, 400)
+		await process_frame
+	await shoot("batch4-mark-gems")
+	s.xp = s.next_xp * 1.2
+	s._check_level()
+	for frame in 18: await physics_frame
+	await shoot("batch4-levelup")
+	for frame in 60: await physics_frame
+	await shoot("batch4-cards")
+	var Info: GDScript = load("res://scripts/ui/info_panel.gd")
+	run._show_panel(Info.CARDS)
+	await process_frame
+	var book = run.panel.book
+	var perk_at := -1
+	var line_at := -1
+	for i in book.entries.size():
+		if book.entries[i].has("perk") and perk_at < 0: perk_at = i
+		if book.entries[i].has("line") and String(book.entries[i].line.id) == "focus_rate": line_at = i
+	print("VF codex entries=", book.entries.size(), " perk_at=", perk_at, " line_at=", line_at)
+	book.select(perk_at)
+	await process_frame
+	await process_frame
+	await shoot("batch4-codex-perk")
+	book.select(line_at)
+	await process_frame
+	await process_frame
+	await shoot("batch4-codex-line")
+	run.queue_free()
+	await process_frame
 

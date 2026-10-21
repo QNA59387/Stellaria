@@ -103,9 +103,13 @@ func verify() -> void:
 	var foe := {"id": 77, "kind": 0, "hp": 100.0, "max_hp": 100.0}
 	var other := {"id": 78, "kind": 0, "hp": 100.0, "max_hp": 100.0}
 	var hits: Array = []
-	for i in 7: hits.append(s.Synergy.target_bonus(s, foe, 10.0))
+	for i in 7:
+		var shot := {"launch_angle": 0.0}
+		s.Synergy.focus_hit(s, shot, foe) # since 2026-10-20 the stack is counted per first hit of a main-gun shot
+		hits.append(s.Synergy.target_bonus(s, foe, 10.0))
 	check(is_equal_approx(float(hits[0]), 10.0) and is_equal_approx(float(hits[5]), 15.0) and is_equal_approx(float(hits[6]), 15.0), "focus fire stacks 10%% a hit up to five (%s)" % [hits])
-	check(is_equal_approx(s.Synergy.target_bonus(s, other, 10.0), 10.0), "another enemy starts the stacks over")
+	s.Synergy.focus_hit(s, {"launch_angle": 0.0}, other)
+	check(is_equal_approx(s.Synergy.target_bonus(s, other, 10.0), 10.0) and int(s.focus_id) == 78, "another enemy starts the stacks over")
 	for id: String in ["double_tap", "crit_dmg", "focus_fire"]:
 		check(CardLines.line_by_id(id).get("attr", "") == "무속성", "%s is a 무속성 line" % id)
 

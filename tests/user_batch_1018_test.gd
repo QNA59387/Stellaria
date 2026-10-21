@@ -53,7 +53,7 @@ func verify() -> void:
 	check(is_equal_approx(float(eye.plates[0]), 6000.0) and float(eye.hp) == float(eye.max_hp), "a plate takes the damage, the body none")
 	Special.hit_eye_plate(s, eye, 0, 99999.0, through)
 	check(float(eye.plates[0]) == 0.0 and int(Special.eye_plate_contact(s, eye, through + Vector2.from_angle(float(arc[0])) * 40.0, through - Vector2.from_angle(float(arc[0])) * 40.0, 4.0)[1]) != 0, "a broken plate lets shots through")
-	# --- A comet that dies leaves its trail tapering on.
+	# --- A comet that dies: since 2026-10-20 (user request) its trail ends where it died, nothing runs on ahead.
 	s = fresh()
 	var comet: Dictionary = s.spawn_enemy(Vector2(300, 300), 20)
 	comet.velocity = Vector2(120, 0)
@@ -61,7 +61,7 @@ func verify() -> void:
 	var before: int = s.trails.size()
 	Special.comet_death(s, comet)
 	var last: Dictionary = s.trails[s.trails.size() - 1]
-	check(s.trails.size() > before + 3 and float(last.radius) < float(comet.radius) * 0.3 and Vector2(last.pos).x > Vector2(comet.pos).x, "a dead comet's trail carries on ahead and thins out")
+	check(s.trails.size() <= before + 1 and Vector2(last.pos).x <= Vector2(comet.pos).x + 0.5 and bool(last.get("end", false)), "a dead comet's trail ends where it died")
 	# --- Experience: orbs give less, the experience cards too.
 	s = fresh()
 	s.gems.append({"pos": s.player, "value": 100, "velocity": Vector2.ZERO, "attract": 0.0})

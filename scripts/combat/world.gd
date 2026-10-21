@@ -633,6 +633,37 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
 		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 70, 11, Color("ff8aa0"))
 
+## The same-target mark (user request 2026-10-20, read like a target mark in Brawl Stars): four
+## corner brackets turning slowly round the marked enemy and a row of pips per active effect that
+## light up with the stacks -- gold for 집중 사격 (damage), cyan for 연속 타격 가속 (fire rate).
+func _draw_focus_mark(enemy: Dictionary) -> void:
+	var at: Vector2 = enemy.pos
+	var r: float = float(enemy.radius) * DRAW_SCALE + 10.0
+	var stacks: int = int(state.focus_stacks)
+	var full: bool = stacks >= state.Synergy.FOCUS_MAX
+	var spin: float = state.elapsed * (0.8 + 0.25 * float(stacks))
+	var tone := Color(1.0, 0.82, 0.30) if state.stat("focus_fire") > 0 else Color(0.40, 0.90, 1.0)
+	var beat: float = 0.5 + 0.5 * sin(state.elapsed * 10.0) if full else 0.0
+	for k in 4:
+		var corner := Vector2.from_angle(spin + float(k) * PI * 0.5 + PI * 0.25)
+		var tip := at + corner * (r + 4.0 * beat)
+		draw_line(tip, tip - corner.rotated(0.6) * r * 0.42, Color(0, 0, 0, 0.6), 4.5, true)
+		draw_line(tip, tip - corner.rotated(-0.6) * r * 0.42, Color(0, 0, 0, 0.6), 4.5, true)
+		draw_line(tip, tip - corner.rotated(0.6) * r * 0.42, tone.lerp(Color.WHITE, 0.3 * beat), 2.2, true)
+		draw_line(tip, tip - corner.rotated(-0.6) * r * 0.42, tone.lerp(Color.WHITE, 0.3 * beat), 2.2, true)
+	var rows: Array = []
+	if state.stat("focus_fire") > 0: rows.append(Color(1.0, 0.82, 0.30))
+	if state.stat("focus_rate") > 0: rows.append(Color(0.40, 0.90, 1.0))
+	for row in rows.size():
+		var y: float = at.y + r + 26.0 + float(row) * 8.0 # under the name label
+		for k in state.Synergy.FOCUS_MAX:
+			var pip := Vector2(at.x + (float(k) - 2.0) * 9.0, y)
+			var lit: bool = k < stacks
+			var diamond := PackedVector2Array([pip + Vector2(0, -3.5), pip + Vector2(3.5, 0), pip + Vector2(0, 3.5), pip + Vector2(-3.5, 0)])
+			draw_colored_polygon(diamond, rows[row] if lit else Color(0.08, 0.1, 0.16, 0.85))
+			draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color(rows[row], 0.9), 1.0, true)
+	if full: glows.append([at, r * 1.4, Color(tone, 0.25 * beat)])
+
 ## A chain-lightning jump between the two enemies the real chain hit (user request 2026-10-20): a
 ## jagged bolt that re-forms a few times while it lives (0.5 s), a thin white-hot core in a restrained
 ## blue glow, two short forks, and sparks where it strikes. Nothing persists after it fades.
@@ -1129,6 +1160,7 @@ func _draw() -> void:
 						if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, 0.80 * sqrt(flash_part)))
 				glows.append([enemy.pos, float(enemy.radius) * (2.2 if kind not in state.BossFlow.KINDS else 1.2), Color(1, 1, 1, (0.35 if kind not in state.BossFlow.KINDS else 0.12) * flash_part)])
 			if targeted: _draw_target_outline(enemy, polys)
+		if int(enemy.id) == int(state.focus_id) and enemy.hp > 0 and state.Synergy.focus_active(state): _draw_focus_mark(enemy)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		# Every kind but the bosses (their bar names them) and hatchlings gets its name, the ordinary ones too.
 		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not preview: _draw_name(enemy, kind)

@@ -179,12 +179,35 @@ static func target_bonus(s: RefCounted, enemy: Dictionary, amount: float) -> flo
 	if s.stat("target_hp") > 0:
 		var cap: float = s.attack_damage() * (3.0 if int(enemy.kind) in [13, 14] else 25.0)
 		total += minf(float(enemy.hp) * 0.01 * s.stat("target_hp"), cap)
-	if s.stat("focus_fire") > 0:
-		# 집중 사격: each hit on the same enemy in a row adds a stack (up to 5); another enemy starts over.
-		if int(enemy.id) == int(s.focus_id): s.focus_stacks = mini(5, int(s.focus_stacks) + 1)
-		else: s.focus_id = int(enemy.id); s.focus_stacks = 0
+	if s.stat("focus_fire") > 0 and int(enemy.id) == int(s.focus_id):
 		total *= 1.0 + 0.01 * s.stat("focus_fire") * float(s.focus_stacks)
 	return total
+
+## Same-target stacks (집중 사격 damage, 연속 타격 가속 fire rate). Rule (2026-10-20, reported to the
+## user): only the FIRST enemy a main-gun shot hits counts -- drone shots, fragments, the later victims
+## of a piercing shot, chain lightning and burns never change the mark. A counting hit on the marked
+## enemy adds a stack (up to FOCUS_MAX); on another enemy it moves the mark there with no stack.
+const FOCUS_MAX := 5
+
+static func focus_active(s: RefCounted) -> bool:
+	return s.stat("focus_fire") > 0 or s.stat("focus_rate") > 0
+
+static func focus_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
+	if not focus_active(s) or bool(bullet.get("drone", false)) or not bullet.has("launch_angle") or bool(bullet.get("focus_counted", false)): return
+	bullet.focus_counted = true
+	if int(enemy.id) == int(s.focus_id): s.focus_stacks = mini(FOCUS_MAX, int(s.focus_stacks) + 1)
+	else: s.focus_id = int(enemy.id); s.focus_stacks = 0
+
+## The mark leaves an enemy that is dead or gone.
+static func focus_cleanup(s: RefCounted) -> void:
+	if int(s.focus_id) == 0: return
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.id) == int(s.focus_id) and enemy.hp > 0: return
+	s.focus_id = 0; s.focus_stacks = 0
+
+## 연속 타격 가속: fire rate factor from the stacks on the marked enemy.
+static func focus_rate_factor(s: RefCounted) -> float:
+	return 1.0 + 0.01 * s.stat("focus_rate") * float(s.focus_stacks) if s.stat("focus_rate") > 0 and int(s.focus_id) != 0 else 1.0
 
 ## 상태 이상 차단: while the shield holds, burns and burning ground do no damage.
 static func status_warded(s: RefCounted) -> bool:

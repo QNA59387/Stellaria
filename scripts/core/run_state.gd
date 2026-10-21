@@ -392,10 +392,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
+	Synergy.focus_cleanup(self)
 	if burst_left > 0 and not dying:
 		burst_timer -= dt
 		if burst_timer <= 0.0:
