@@ -135,18 +135,19 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 ## rings that leave it continuously, broken into arcs that turn as they spread and fade.
 static func _wave(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	# One ripple is released every second and lives 1.4 s (so each overlaps the next for 0.4 s); it
-	# spreads from the body out to 1.4 body radii.
+	# spreads from the body out to 1.55 body radii (smaller since 2026-10-20: it is only the idle sign of
+	# the kind; the damaging wave is the world's own ring at its true radius).
 	var rate := 1.0
 	for k in 2:
 		var age := fposmod(elapsed, 1.0) + float(k)
 		if age >= 1.4: continue
 		var phase := age / 1.4
-		var ring_radius := body * (1.0 + 1.1 * (1.0 - pow(1.0 - phase, 2.0)))
+		var ring_radius := body * (0.95 + 0.60 * (1.0 - pow(1.0 - phase, 2.0)))
 		var fade := clampf((1.0 - phase) * 1.7, 0.0, 1.0)
 		for arc in 3:
 			var start := float(arc) * TAU / 3.0 + phase * 1.4 + float(k)
 			var segment := NeonCut.circle(center, ring_radius, 12, start, start + TAU / 3.0 * 0.72)
-			canvas.draw_polyline(segment, Color(colour.lerp(Color.WHITE, 0.35), 0.95 * fade), 2.0 + 3.5 * (1.0 - phase), true)
+			canvas.draw_polyline(segment, Color(colour.lerp(Color.WHITE, 0.35), 0.95 * fade), 1.6 + 2.0 * (1.0 - phase), true)
 			(glow.loops as Array).append([segment, Color(colour * fade, 1.0), 0.6])
 	NeonGem.draw(canvas, glow, center, body * 0.80, turn, "medium", int(options.seed), float(options.hit), colour)
 	var throb := 0.5 + 0.5 * sin(elapsed * rate * TAU)
@@ -730,6 +731,33 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 				# verts order: (i,c) (i,c+1) (i+1,c) (i+1,c+1)
 				for v in [0, 1, 2, 1, 3, 2]:
 					points.append(verts[v]); colours.append(shades[v])
+		# A rounded cap where a trail stops for good (its comet died, user request 2026-10-20 with a
+		# sketch): a half disc in the same gradient, bulging past the last point along the trail.
+		# Both ends: the oldest end always, the newest one when its comet is gone.
+		var ends: Array = [[run[0], run[1]]]
+		if not heads.has(int(run[count - 1].owner)): ends.append([run[count - 1], run[count - 2]])
+		for pair: Array in ends:
+			var tail: Dictionary = pair[0]
+			var outward: Vector2 = Vector2(tail.pos) - Vector2(pair[1].pos)
+			outward = outward.normalized() if outward.length() > 0.01 else Vector2.RIGHT
+			var reach := float(tail.reach)
+			var steps := 10
+			for ring in offsets.size() / 2:
+				var outer_side: int = ring
+				var inner_side: int = ring + 1
+				for k in steps:
+					var a0 := -PI * 0.5 + PI * float(k) / float(steps)
+					var a1 := -PI * 0.5 + PI * float(k + 1) / float(steps)
+					var d0 := outward.rotated(a0)
+					var d1 := outward.rotated(a1)
+					var r_out := reach * absf(float(offsets[outer_side]))
+					var r_in := reach * absf(float(offsets[inner_side]))
+					var c_out := Color(tints[outer_side], float(strengths[outer_side]) * float(tail.alpha) * 0.85)
+					var c_in := Color(tints[inner_side], float(strengths[inner_side]) * float(tail.alpha) * 0.85)
+					var quad := [Vector2(tail.pos) + d0 * r_out, Vector2(tail.pos) + d0 * r_in, Vector2(tail.pos) + d1 * r_out, Vector2(tail.pos) + d1 * r_in]
+					var quad_colours := [c_out, c_in, c_out, c_in]
+					for v in [0, 1, 2, 1, 3, 2]:
+						points.append(quad[v]); colours.append(quad_colours[v])
 		var tris: PackedVector2Array = glow.back_tris
 		var tri_colours: PackedColorArray = glow.back_colors
 		for point_2d in points: tris.append(point_2d)
@@ -1003,34 +1031,61 @@ static func _rapid(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 	NeonGem.draw(canvas, glow, center, radius, 0.0, "large", int(options.seed), float(options.hit), colour, palette, {"axis": aim3, "point": true, "stretch": Vector3(1.6, 0.8, 0.8), "taper": 0.45, "roll": 0.5, "halo": false})
 	var nose := Vector3(center.x, center.y, 0.0) + aim3 * (radius * 1.6 * 0.9)
 	var muzzle := NeonGem.draw_barrel(canvas, glow, nose - aim3 * radius * 0.30, aim3, radius * 0.58, radius * 0.30, colour, 0.35 + 0.65 * ready, [colour.darkened(0.62), colour.lerp(Color.WHITE, 0.5)], 4, elapsed * 6.0)
-	_flash(canvas, glow, muzzle, facing, body, Color(1.0, 0.40, 0.78), clampf((attack - 0.45) / 0.15, 0.0, 1.0))
+	# The flash only right after a real shot (the rules reset `attack` to its 0.75 s period); a fresh
+	# meteor starts with 0.8-1.6 s and must not show a flash before it has fired (user report 2026-10-20).
+	var just_fired := clampf((attack - 0.60) / 0.15, 0.0, 1.0) if attack <= 0.751 else 0.0
+	_flash(canvas, glow, muzzle, facing, body, Color(1.0, 0.40, 0.78), just_fired)
 
 ## 폭발: a dark rock split by molten seams that glow brighter as it charges (warning), shaking,
 ## with chunks drifting off it and sparks thrown out.
 static func _blast(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
+	# Redesigned 2026-10-20 (user request: no spoke/spike look; an explosive identity with a halo).
+	# Idle: a calm heat corona behind the rock, soft flame tongues licking off its rim and embers
+	# drifting away, breathing slowly; nothing about it says "about to blow". Arming (the rules'
+	# `warning`, 1 s): anticipation -- the rock squeezes in while the light and the embers are drawn
+	# into it, the seams go white, and at the very end it swells for an instant. The burst and its
+	# aftermath are the world's enemy_explosion effect.
 	var warning := float(enemy.get("warning", 0.0))
 	var heat := clampf(1.0 - warning, 0.0, 1.0) if warning > 0.0 else 0.0
-	var pulse := 0.5 + 0.5 * sin(elapsed * (5.0 + 14.0 * heat))
-	var c := center + Vector2(sin(elapsed * 70.0), cos(elapsed * 61.0)) * body * 0.04 * heat
+	var gather := heat * heat * (3.0 - 2.0 * heat)
+	var swell := pow(heat, 10.0)
+	var breath := 0.5 + 0.5 * sin(elapsed * 1.3 + float(int(options.seed) % 7))
+	var c := center + Vector2(sin(elapsed * 70.0), cos(elapsed * 61.0)) * body * 0.035 * gather
 	var seed_value := int(options.seed)
-	# The spikes standing out of the rock: tapered, flickering, orange at the root and white-hot at the tip (user request 2026-10-15/18).
-	for k in 14:
-		var direction := Vector2.from_angle(float(k) * TAU / 14.0 + turn * 0.3 + 0.1 * sin(float(k) * 3.1))
-		var flick := 0.5 + 0.5 * sin(elapsed * (3.0 + 0.4 * float(k % 4)) + float(k) * 1.7)
-		var length := body * (1.18 + 0.30 * flick + 0.28 * float(k % 3) / 2.0 + 0.7 * heat)
-		var root_width := body * (0.075 + 0.02 * float(k % 2))
-		var base := c + direction * body * 0.92
-		var tip := c + direction * length
-		var side := direction.orthogonal() * root_width
-		canvas.draw_colored_polygon(PackedVector2Array([base + side, tip, base - side]), Color(1.0, 0.50 + 0.2 * flick, 0.18, 0.42 + 0.45 * heat))
-		canvas.draw_polygon(PackedVector2Array([base + side * 0.45, tip, base - side * 0.45]), PackedColorArray([Color(1.0, 0.72, 0.4, 0.7), Color(1.0, 0.98, 0.85, 0.95), Color(1.0, 0.72, 0.4, 0.7)]))
-		(glow.spots as Array).append([tip, body * 0.18, Color(1.0, 0.55, 0.2, 0.25 + 0.3 * heat)])
-	NeonGem.draw(canvas, glow, c, body * 0.92, turn, "large", seed_value, float(options.hit), colour, [Color(0.07, 0.03, 0.12), Color(0.52, 0.30, 0.50)], {"halo": false})
-	# Fissures: part of the model. Each face of the crystal carries its own cracks, in the plane of the face, so they turn with it and are hidden
-	# exactly when their face turns away (no cut-offs, no effect laid over the ball).
-	var hot := Color(1.0, 0.50 + 0.35 * heat, 0.15 + 0.50 * heat).lerp(Color.WHITE, heat * pulse * 0.5)
-	_face_cracks(canvas, glow, c, seed_value, hot, heat, body)
-	(glow.spots as Array).append([c, body * (1.0 + 0.5 * heat), Color(1.0, 0.45, 0.2, 0.28 + 0.30 * heat)])
+	var size := body * 0.92 * (1.0 - 0.10 * gather + 0.22 * swell)
+	var ember := Color(1.0, 0.52, 0.16)
+	var white_hot := Color(1.0, 0.93, 0.78)
+	# The halo behind everything.
+	for k in 3:
+		_back_glow(glow, c, body * (1.5 + 0.35 * float(k) + 0.12 * breath + 0.9 * gather), Color(ember.lerp(white_hot, 0.5 * gather), (0.30 - 0.07 * float(k)) + 0.35 * gather))
+	# Flame tongues: soft, fading to nothing at their tips (no hard spikes), short while idle, leaning
+	# inward and shrinking as it arms.
+	for k in 11:
+		var around := float(k) * TAU / 11.0 + turn * 0.25 + 0.3 * sin(elapsed * 0.7 + float(k))
+		var flick := 0.5 + 0.5 * sin(elapsed * (4.0 + 0.6 * float(k % 3)) + float(k) * 2.3)
+		var d := Vector2.from_angle(around)
+		var root := c + d * size * 0.88
+		var length := body * (0.30 + 0.16 * flick) * (1.0 - 0.6 * gather)
+		var tip := root + d.rotated(0.35 * sin(elapsed * 2.0 + float(k))) * length
+		var w := d.orthogonal() * body * 0.13
+		canvas.draw_polygon(PackedVector2Array([root + w, tip, root - w]), PackedColorArray([Color(ember, 0.55), Color(1.0, 0.8, 0.4, 0.0), Color(ember, 0.55)]))
+	# Embers: drifting out while idle, pulled in while arming.
+	for k in 9:
+		var cycle := fposmod(elapsed * (0.35 + 0.05 * float(k % 4)) + float(k) * 0.37, 1.0)
+		var out := cycle if gather < 0.05 else 1.0 - cycle
+		var d := Vector2.from_angle(float(k) * 2.4 + float(seed_value % 5))
+		var at := c + d * body * (1.0 + 1.3 * out * (1.0 - 0.5 * gather))
+		canvas.draw_circle(at, 1.0 + 1.6 * (1.0 - out), Color(1.0, 0.75, 0.35, 0.85 * (1.0 - out * 0.8)))
+	NeonGem.draw(canvas, glow, c, size, turn, "large", seed_value, float(options.hit), colour, [Color(0.07, 0.03, 0.12), Color(0.52, 0.30, 0.50)], {"halo": false})
+	# Fissures: part of the model, molten while idle and white-hot as it arms.
+	var hot := Color(1.0, 0.50 + 0.35 * gather, 0.15 + 0.50 * gather).lerp(Color.WHITE, gather * 0.6)
+	_face_cracks(canvas, glow, c, seed_value, hot, heat, size / 0.92)
+	if gather > 0.0:
+		# The light drawn into it: rings closing in on the rock.
+		for k in 2:
+			var cycle := fposmod(elapsed * 2.4 + float(k) * 0.5, 1.0)
+			canvas.draw_arc(c, body * (2.4 - 1.4 * cycle), 0.0, TAU, 40, Color(white_hot, 0.5 * gather * cycle), 2.0, true)
+	(glow.spots as Array).append([c, body * (1.0 + 0.6 * gather), Color(ember, 0.24 + 0.36 * gather)])
 
 ## Cracks in the planes of the faces that NeonGem.draw just drew (`last_faces`): a trunk from near the middle of the face toward an edge, forking
 ## once; a groove with a lit wall, a dark wall and a molten floor. A crack never leaves its face, and it thins as the face turns edge-on.
@@ -1158,15 +1213,30 @@ static func _radiance(canvas: CanvasItem, glow: Dictionary, center: Vector2, rad
 
 ## The 절단자's trail (user request 2026-10-18): a smooth ribbon through the places it has been in the last 0.65 s, with a pale core, soft light along it and sparks
 ## flung off to both sides. It fades by time, so it never ends in a cut.
-static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, size: float, elapsed: float, seed_value: int) -> void:
+## Fixed 2026-10-20: the ribbon leaves the body's V notch (its engine), not its centre; it follows the
+## body wherever it is drawn (shake, codex preview) by shifting the recorded path by the same amount;
+## a jump in the path (teleport, a new run-in) starts a fresh ribbon; and each quad goes down as two
+## plain triangles, so a sharp turn can no longer fail to triangulate.
+static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, size: float, elapsed: float, seed_value: int, center: Vector2 = Vector2.INF, back: Vector2 = Vector2.ZERO) -> void:
 	var trail: Array = enemy.get("rush_trail", [])
-	var count := trail.size()
-	if count < 2: return
+	if trail.size() < 2: return
+	var shift: Vector2 = (center - Vector2(enemy.pos)) if center != Vector2.INF else Vector2.ZERO
 	var points: Array[Vector2] = []
 	var fades: Array[float] = []
 	for entry: Array in trail:
-		points.append(entry[0])
+		var at: Vector2 = Vector2(entry[0]) + shift
+		if not points.is_empty() and at.distance_to(points[points.size() - 1]) > size * 4.0:
+			points.clear(); fades.clear() # a jump: only the part after it is drawn
+		points.append(at)
 		fades.append(clampf(1.0 - (elapsed - float(entry[1])) / 0.65, 0.0, 1.0))
+	# The newest end sits on the notch the engine burns from.
+	if center != Vector2.INF:
+		points.append(center + back * size * 0.30)
+		fades.append(1.0)
+	var count := points.size()
+	if count < 2: return
+	var strip_points := PackedVector2Array()
+	var strip_colours := PackedColorArray()
 	# Three ribbons on top of each other (a wide soft one, the body, a pale core), each a strip of quads whose width and strength follow the fade
 	# of the point it passes, so the whole thing narrows smoothly to nothing.
 	for layer: Array in [[1.5, Color(0.85, 0.12, 0.75), 0.22], [1.0, Color(1.0, 0.32, 0.80), 0.55], [0.30, Color(1.0, 0.88, 0.97), 0.92]]:
@@ -1183,7 +1253,9 @@ static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 			colours.append(Color(layer[1], float(layer[2]) * fades[i]))
 		for i in count - 1:
 			if fades[i] <= 0.0 and fades[i + 1] <= 0.0: continue
-			canvas.draw_polygon(PackedVector2Array([left[i], left[i + 1], right[i + 1], right[i]]), PackedColorArray([colours[i], colours[i + 1], colours[i + 1], colours[i]]))
+			for v: Array in [[left[i], colours[i]], [left[i + 1], colours[i + 1]], [right[i + 1], colours[i + 1]], [left[i], colours[i]], [right[i + 1], colours[i + 1]], [right[i], colours[i]]]:
+				strip_points.append(v[0]); strip_colours.append(v[1])
+	NeonCut.triangles(canvas, strip_points, strip_colours)
 	for i in range(0, count, 3):
 		if fades[i] > 0.0: (glow.spots as Array).append([points[i], size * 1.2 * fades[i], Color(1.0, 0.25, 0.70, 0.24 * fades[i])])
 	# Sparks flung off to both sides.
@@ -1558,7 +1630,7 @@ static func _rush(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var seed_value := int(options.seed)
 	_back_glow(glow, center, size * 2.2, Color(1.0, 0.15, 0.65, 0.35 + 0.15 * heat))
 	NeonSpecials._flame(glow, center + back * size * 0.5, back, size * (3.4 if dashing else 1.8), size * 0.42, colour, elapsed, seed_value)
-	_rush_trail(canvas, glow, enemy, size, elapsed, seed_value)
+	_rush_trail(canvas, glow, enemy, size, elapsed, seed_value, center, back)
 	var spin := Basis(Vector3(0, 0, 1), heading) * Basis(Vector3(1, 0, 0), 0.20 * sin(elapsed * 2.5))
 	var nose := spin * Vector3(size, 0, 0)
 	var top := spin * Vector3(-0.02 * size, 0, 0.32 * size)

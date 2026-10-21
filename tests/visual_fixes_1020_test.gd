@@ -124,5 +124,19 @@ func verify() -> void:
 	for part: float in [1.0, 0.8, 0.74, 0.5, 0.49, 0.26, 0.24, 0.0]: stages.append(NeonKinds.shield_crack_stage({"hp": part * 15000.0, "max_hp": 15000.0}))
 	check(stages == [0, 0, 1, 1, 2, 2, 3, 3], "shield crack stages at 75 / 50 / 25%% of the current bar (%s)" % [stages])
 
+	# --- Batch 3: a comet's trail stops where it dies ---
+	var cs := fresh()
+	var comet: Dictionary = cs.spawn_enemy(Vector2(200, 200), 20)
+	comet.velocity = Vector2(300, 0); comet.speed = 300.0
+	for i in 30: cs.tick(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
+	var died_at: Vector2 = comet.pos
+	var before_death: int = cs.trails.size()
+	cs.Effects.damage(cs, comet, float(comet.hp) + 1.0, false)
+	cs.tick(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
+	var ahead: int = cs.trails.filter(func(p: Dictionary) -> bool: return Vector2(p.pos).x > died_at.x + 1.0).size()
+	check(cs.trails.size() <= before_death + 1 and ahead == 0, "a dying comet adds nothing ahead of where it died (%d -> %d, %d ahead)" % [before_death, cs.trails.size(), ahead])
+	for i in 10: cs.tick(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
+	check(cs.trails.filter(func(p: Dictionary) -> bool: return int(p.owner) == int(comet.id) and Vector2(p.pos).x > died_at.x + 1.0).is_empty(), "nothing extends it afterwards")
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

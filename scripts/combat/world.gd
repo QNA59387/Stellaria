@@ -34,6 +34,7 @@ const BACKGROUND_NAME := "background"
 const COMET_KINDS := [20, 26]
 const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
 const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
+const CompanionArt = preload("res://scripts/ui/companion_art.gd")
 ## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
 const BULLET_STYLE := 2
 ## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
@@ -631,6 +632,32 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
 		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 70, 11, Color("ff8aa0"))
+
+## A chain-lightning jump between the two enemies the real chain hit (user request 2026-10-20): a
+## jagged bolt that re-forms a few times while it lives (0.5 s), a thin white-hot core in a restrained
+## blue glow, two short forks, and sparks where it strikes. Nothing persists after it fades.
+func _draw_chain_arc(flash: Dictionary) -> void:
+	var a: Vector2 = flash.pos
+	var b: Vector2 = flash.to
+	if a.distance_to(b) < 2.0: return
+	var left: float = clampf(float(flash.life) / 0.5, 0.0, 1.0)
+	var strength: float = pow(left, 0.7)
+	var seed_value: int = int(a.x * 3.1 + a.y * 7.7 + b.x) + int((1.0 - left) * 14.0) # re-jagged ~every 35 ms
+	var bolt: PackedVector2Array = NeonKinds._lightning(a, b, minf(22.0, a.distance_to(b) * 0.12), 9, seed_value)
+	draw_polyline(bolt, Color(0.35, 0.75, 1.0, 0.35 * strength), 6.0, true)
+	draw_polyline(bolt, Color(0.70, 0.92, 1.0, 0.9 * strength), 2.0, true)
+	draw_polyline(bolt, Color(1, 1, 1, strength), 1.0, true)
+	for fork in 2:
+		var from: Vector2 = bolt[3 + fork * 3]
+		var away: Vector2 = a.direction_to(b).rotated((0.9 if fork == 0 else -0.8) + 0.3 * sin(float(seed_value + fork)))
+		var branch: PackedVector2Array = NeonKinds._lightning(from, from + away * a.distance_to(b) * 0.18, 5.0, 4, seed_value + 11 + fork)
+		draw_polyline(branch, Color(0.75, 0.93, 1.0, 0.7 * strength), 1.2, true)
+	for k in 6:
+		var d := Vector2.from_angle(float(k) * TAU / 6.0 + float(seed_value % 5))
+		var spark := 4.0 + 10.0 * (1.0 - left)
+		draw_line(b + d * spark * 0.4, b + d * spark, Color(0.85, 0.96, 1.0, strength), 1.4, true)
+	glows.append([b, 16.0, Color(0.45, 0.8, 1.0, 0.45 * strength)])
+	glows.append([a.lerp(b, 0.5), a.distance_to(b) * 0.25, Color(0.4, 0.75, 1.0, 0.12 * strength)])
 
 ## The ship's death (user request 2026-10-18, showier): a white core flash, shock rings, a chain of small blasts, hull shards that spin away,
 ## sparks and embers that drift up. Everything is a function of the time since the hit, so it plays the same at any frame rate.
@@ -1240,6 +1267,9 @@ func _draw() -> void:
 		_draw_enemy_bar(enemy, kind)
 		_draw_status(enemy)
 	for bullet: Dictionary in state.bullets:
+		if bullet.get("drone", false):
+			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
+			continue
 		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for beam: Dictionary in state.beams:
@@ -1326,18 +1356,22 @@ func _draw() -> void:
 		draw_arc(warning.pos,32,0,TAU*progress,36,Color("6de8ff"),4,true)
 		draw_line(warning.pos-Vector2(12,0),warning.pos+Vector2(12,0),Color("e8d2ff"),2)
 		draw_line(warning.pos-Vector2(0,12),warning.pos+Vector2(0,12),Color("e8d2ff"),2)
+	# Companions (user request 2026-10-20): models in the ships' language, see CompanionArt.
 	for i in int(state.stat("orbit")):
 		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*3+i*TAU/maxf(1,state.stat("orbit")))*90
-		draw_circle(at,16,Color("ba9af2"))
-		draw_circle(at,10,Color("4e4070"))
+		CompanionArt.satellite(self, at, state.elapsed + float(i), glows)
 	var gravity := mini(4,int(state.stat("gravity")))
 	for i in gravity:
 		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*1.8+i*TAU/gravity)*84
-		draw_arc(at,22,0,TAU,28,Color("9379dc"),2,true)
+		CompanionArt.gravity_orb(self, at, state.elapsed + float(i), glows)
 	var drones := mini(7,int(state.stat("drone")))
 	for i in drones:
 		var at := Effects.drone_position(state,i,drones)
-		draw_colored_polygon(PackedVector2Array([at+Vector2(0,-8),at+Vector2(6,6),at+Vector2(-6,6)]),Color("94d0e8"))
+		var drone_target: Dictionary = {}
+		for enemy: Dictionary in state.enemies:
+			if int(enemy.id) == state.target_id: drone_target = enemy
+		var facing: Vector2 = at.direction_to(drone_target.pos) if not drone_target.is_empty() else state.aim
+		CompanionArt.drone(self, at, facing, state.elapsed + float(i) * 0.37, glows)
 	if not preview:
 		_draw_ultimate_fx()
 		_draw_boss_menace()
@@ -1445,6 +1479,6 @@ func _draw() -> void:
 				var tip: Vector2 = Vector2(flash.pos) + Vector2(0.0, float(flash.radius) * 0.5 - rise * float(flash.radius) * 1.6)
 				draw_polyline(PackedVector2Array([tip + Vector2(-9, 8), tip, tip + Vector2(9, 8)]), Color(1.0, 0.8, 0.6, 0.9 * (1.0 - rise)), 3.0, true)
 			glows.append([flash.pos, float(flash.radius) * 2.4, Color(BUFFED, 0.5 * fading)])
-		elif flash.kind == "chain": draw_line(flash.pos,flash.to,Color(0.5,0.9,1,alpha),2,true)
+		elif flash.kind == "chain": _draw_chain_arc(flash)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,true)

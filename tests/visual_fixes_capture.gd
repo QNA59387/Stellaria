@@ -15,6 +15,9 @@ func capture() -> void:
 	match mode:
 		"contours": await contours()
 		"field": await field()
+		"codex": await codex()
+		"measure": await measure()
+		"batch3": await batch3()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -84,3 +87,100 @@ func field() -> void:
 	await shoot("field")
 	run.queue_free()
 	await process_frame
+
+## Every meteor's codex picture, laid out in a grid, at three moments of its animation.
+func codex() -> void:
+	var Preview: GDScript = load("res://scripts/ui/meteor_preview.gd")
+	var catalog: Dictionary = root.get_node("App").source_catalog
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	var back := ColorRect.new(); back.color = Color(0.1, 0.1, 0.12); back.size = Vector2(1280, 720)
+	holder.add_child(back)
+	root.add_child(holder)
+	var kinds: Array = []
+	for meteor: Dictionary in catalog.meteors: kinds.append(int(meteor.id))
+	for i in kinds.size():
+		var preview: Control = Preview.new()
+		holder.add_child(preview)
+		preview.position = Vector2(8 + (i % 9) * 140, 8 + (i / 9) * 140) - Vector2(35, 35)
+		preview.scale = Vector2(0.62, 0.62)
+		preview.show_kind(int(kinds[i]), catalog)
+	for moment in 3:
+		for frame in 40 + 25 * moment: await process_frame
+		await shoot("codex-%d" % moment)
+
+## Each codex picture over 4 s of its animation, 16 frames, saved at full viewport resolution to
+## validation/vf_measure/<kind>-<n>.png for tests/vf_preview_bounds.py (the widest drawn extent).
+func measure() -> void:
+	var Preview: GDScript = load("res://scripts/ui/meteor_preview.gd")
+	var catalog: Dictionary = root.get_node("App").source_catalog
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://validation/vf_measure"))
+	for meteor: Dictionary in catalog.meteors:
+		var kind := int(meteor.id)
+		var preview: Control = Preview.new()
+		root.add_child(preview)
+		preview.show_kind(kind, catalog)
+		preview.stage.scale *= 0.5 # measured at half size, so nothing is cut off; the analyser doubles it
+		for n in 16:
+			for frame in 15: await process_frame
+			await RenderingServer.frame_post_draw
+			preview.viewport.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://validation/vf_measure/%d-%d.png" % [kind, n]))
+		preview.queue_free()
+		await process_frame
+
+## Companions and drone shots, chain lightning, a comet that has just died, the cutter's trail and
+## the buff pictures of the codex.
+func batch3() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.stats.drone = 3.0; s.stats.orbit = 2.0; s.stats.gravity = 1.0; s.stats.chain = 3.0; s.stats.shots = 1.0
+	s.player = Vector2(640, 560)
+	var pack: Array = []
+	for at: Vector2 in [Vector2(560, 260), Vector2(640, 230), Vector2(720, 270), Vector2(610, 330), Vector2(700, 340)]:
+		var e: Dictionary = s.spawn_enemy(at, 2)
+		e.speed = 0.0; e.velocity = Vector2.ZERO; e.max_hp = 1.0e5; e.hp = 1.0e5
+		pack.append(e)
+	var comet: Dictionary = s.spawn_enemy(Vector2(120, 140), 20)
+	comet.velocity = Vector2(260, 40); comet.speed = 260.0
+	for frame in 50:
+		s.invincible = 1.0
+		for i in pack.size(): pack[i].pos = [Vector2(560, 260), Vector2(640, 230), Vector2(720, 270), Vector2(610, 330), Vector2(700, 340)][i]
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 230), true)
+		run._update_hud()
+		await process_frame
+	s.Effects.damage(s, comet, float(comet.hp) + 1.0, false)
+	for frame in 8:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 230), true)
+		run._update_hud()
+		await process_frame
+	await shoot("batch3-field")
+	run.queue_free()
+	await process_frame
+	run = await fresh_run()
+	s = run.state
+	var cutter: Dictionary = s.spawn_enemy(Vector2(200, 300), 26)
+	for frame in 75:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
+		await process_frame
+		if frame % 25 == 24: await shoot("batch3-cutter-%d" % (frame / 25))
+	run.queue_free()
+	await process_frame
+	var BuffPreview: GDScript = load("res://scripts/ui/buff_preview.gd")
+	var Icons: GDScript = load("res://scripts/ui/icons.gd")
+	var holder := Control.new()
+	holder.size = Vector2(1280, 720)
+	var back := ColorRect.new(); back.color = Color(0.1, 0.1, 0.12); back.size = Vector2(1280, 720)
+	holder.add_child(back)
+	root.add_child(holder)
+	var kinds: Array = Icons.BUFF_NAMES.keys()
+	for i in kinds.size():
+		var preview: Control = BuffPreview.new()
+		preview.kind = kinds[i]
+		preview.position = Vector2(10 + (i % 6) * 212, 10 + (i / 6) * 212)
+		holder.add_child(preview)
+	for frame in 20: await process_frame
+	await shoot("batch3-buffs")
+	holder.queue_free()
+

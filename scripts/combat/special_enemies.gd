@@ -823,18 +823,14 @@ static func hit_eye_plate(s: RefCounted, e: Dictionary, index: int, amount: floa
 		s.effect.emit("satellite_break", at, Vector2.ZERO, float(e.radius) * 0.4)
 		s.shake.emit(3.0, 0.2)
 
-## A comet that dies leaves its trail tapering on ahead: points that carry on along its heading with a shrinking radius, so the ribbon narrows to
-## nothing over a stretch instead of ending flat (user request 2026-10-17/18).
+## A comet that dies stops its trail where it died (user request 2026-10-20): one last point at the
+## place of death closes the ribbon, nothing is added ahead of it, and the end is drawn with a rounded
+## cap (NeonKinds.draw_trails) that fades with the rest of the trail.
 static func comet_death(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 20 or not bool(e.get("trail_started", false)): return
-	var direction: Vector2 = Vector2(e.get("velocity", Vector2.ZERO))
-	if direction.length() < 1.0: return
-	direction = direction.normalized()
-	var spacing := maxf(16.0, float(e.radius) * 1.35)
-	var at: Vector2 = e.get("trail_pos", e.pos)
-	var count := 7
-	for i in count:
-		if s.trails.size() >= TRAIL_CAP: break
-		at = at.move_toward(e.pos, spacing) if at.distance_to(e.pos) > 1.0 and i == 0 else at + direction * spacing
-		var shrink := 1.0 - float(i + 1) / float(count + 1)
-		s.trails.append({"pos":at,"radius":float(e.radius) * shrink,"life":COMET_TRAIL_LIFE * (0.55 + 0.45 * shrink),"owner":int(e.id)})
+	var last: Vector2 = e.get("trail_pos", e.pos)
+	if last.distance_to(e.pos) > 2.0 and s.trails.size() < TRAIL_CAP:
+		s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id),"end":true})
+	elif not s.trails.is_empty() and int(s.trails[-1].get("owner", -1)) == int(e.id):
+		s.trails[-1].end = true
+	e.trail_started = false # nothing may extend it any more

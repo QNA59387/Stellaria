@@ -16,9 +16,19 @@ const ULT_COLORS := {
 static func is_buff(kind: String) -> bool:
 	return BUFF_COLORS.has(kind)
 
+## A filled shape with an antialiased edge (filled polygons are not antialiased, so icons drawn at
+## different sizes looked unevenly crisp, user report 2026-10-20).
+static func _fill(canvas: CanvasItem, points: PackedVector2Array, col: Color) -> void:
+	if Geometry2D.triangulate_polygon(points).is_empty(): return
+	canvas.draw_colored_polygon(points, col)
+	canvas.draw_polyline(points + PackedVector2Array([points[0]]), col, 1.0, true)
+
+static func _box(canvas: CanvasItem, rect: Rect2, col: Color) -> void:
+	_fill(canvas, PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]), col)
+
 static func _badge(canvas: CanvasItem, c: Vector2, r: float, col: Color, back_alpha: float = 0.92) -> void:
-	canvas.draw_circle(c, r + 2.0, Color(col, 0.28))
-	canvas.draw_circle(c, r, Color(0.03, 0.05, 0.10, back_alpha))
+	canvas.draw_circle(c, r + 2.0, Color(col, 0.28), true, -1.0, true)
+	canvas.draw_circle(c, r, Color(0.03, 0.05, 0.10, back_alpha), true, -1.0, true)
 	canvas.draw_arc(c, r, 0.0, TAU, 32, col, maxf(1.6, r * 0.12), true)
 
 ## The bare pictogram (no badge), `u` is the unit size (about the radius of the picture).
@@ -28,41 +38,46 @@ static func buff_glyph(canvas: CanvasItem, kind: String, c: Vector2, u: float, c
 		"explosion":
 			var star := PackedVector2Array()
 			for i in 16: star.append(c + Vector2.from_angle(float(i) * TAU / 16.0) * u * (1.15 if i % 2 == 0 else 0.55))
-			canvas.draw_colored_polygon(star, col)
-			canvas.draw_circle(c, u * 0.3, Color(1.0, 0.95, 0.7))
+			_fill(canvas, star, col)
+			canvas.draw_circle(c, u * 0.3, Color(1.0, 0.95, 0.7), true, -1.0, true)
 		"repair":
-			canvas.draw_rect(Rect2(c + Vector2(-u * 0.25, -u * 0.95), Vector2(u * 0.5, u * 1.9)), col)
-			canvas.draw_rect(Rect2(c + Vector2(-u * 0.95, -u * 0.25), Vector2(u * 1.9, u * 0.5)), col)
-			canvas.draw_rect(Rect2(c + Vector2(-u * 0.12, -u * 0.6), Vector2(u * 0.24, u * 1.2)), Color.WHITE)
+			_box(canvas, Rect2(c + Vector2(-u * 0.25, -u * 0.95), Vector2(u * 0.5, u * 1.9)), col)
+			_box(canvas, Rect2(c + Vector2(-u * 0.95, -u * 0.25), Vector2(u * 1.9, u * 0.5)), col)
+			_box(canvas, Rect2(c + Vector2(-u * 0.12, -u * 0.6), Vector2(u * 0.24, u * 1.2)), Color.WHITE)
 		"phase":
-			canvas.draw_arc(c, u * 0.95, 0.0, TAU, 24, bright, 2.4, true)
+			canvas.draw_arc(c, u * 0.95, 0.0, TAU, 40, bright, maxf(2.0, u * 0.2), true)
 			for k in 6:
 				var a := float(k) * TAU / 6.0
-				canvas.draw_arc(c, u * 0.55, a, a + 0.55, 6, col, 2.4, true)
-			canvas.draw_circle(c, u * 0.18, Color.WHITE)
+				canvas.draw_arc(c, u * 0.55, a, a + 0.55, 10, col, maxf(2.0, u * 0.2), true)
+			canvas.draw_circle(c, u * 0.18, Color.WHITE, true, -1.0, true)
 		"rapid":
 			for offset: float in [-0.55, 0.45]:
 				canvas.draw_polyline(PackedVector2Array([c + Vector2(offset - 0.45, -0.9) * u, c + Vector2(offset + 0.45, 0) * u, c + Vector2(offset - 0.45, 0.9) * u]), bright, maxf(2.2, u * 0.28), true)
 		"triple":
-			for offset: float in [-0.7, 0.0, 0.7]:
-				canvas.draw_line(c + Vector2(offset * u, u * 0.95), c + Vector2(offset * u, -u * 0.7), bright, maxf(2.4, u * 0.3), true)
-				canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(offset * u, -u * 1.1), c + Vector2(offset * u - u * 0.22, -u * 0.6), c + Vector2(offset * u + u * 0.22, -u * 0.6)]), bright)
+			# Three identical arrows; each head is sized from its own shaft (at least half again as wide),
+			# so small icons no longer get heads thinner than their shafts (user report 2026-10-20).
+			var shaft := maxf(2.0, u * 0.26)
+			var head := maxf(shaft * 1.6, u * 0.42) * 0.5
+			for offset: float in [-0.68, 0.0, 0.68]:
+				var x := c.x + offset * u
+				canvas.draw_line(Vector2(x, c.y + u * 0.95), Vector2(x, c.y - u * 0.52), bright, shaft, true)
+				_fill(canvas, PackedVector2Array([Vector2(x, c.y - u * 1.12), Vector2(x - head, c.y - u * 0.5), Vector2(x + head, c.y - u * 0.5)]), bright)
 		"pierce":
 			canvas.draw_line(c + Vector2(-u * 0.9, 0), c + Vector2(u * 0.7, 0), bright, maxf(2.4, u * 0.26), true)
-			canvas.draw_colored_polygon(PackedVector2Array([c + Vector2(u * 1.15, 0), c + Vector2(u * 0.55, -u * 0.45), c + Vector2(u * 0.55, u * 0.45)]), bright)
+			_fill(canvas, PackedVector2Array([c + Vector2(u * 1.15, 0), c + Vector2(u * 0.55, -u * 0.45), c + Vector2(u * 0.55, u * 0.45)]), bright)
 			for x: float in [-0.25, 0.25]:
-				canvas.draw_line(c + Vector2(x * u, -u * 0.8), c + Vector2(x * u, u * 0.8), col, 2.2, true)
+				canvas.draw_line(c + Vector2(x * u, -u * 0.8), c + Vector2(x * u, u * 0.8), col, maxf(1.8, u * 0.18), true)
 		"overcharge":
 			var bolt := PackedVector2Array([c + Vector2(u * 0.25, -u * 1.15), c + Vector2(-u * 0.6, u * 0.1), c + Vector2(-u * 0.05, u * 0.1), c + Vector2(-u * 0.25, u * 1.15), c + Vector2(u * 0.6, -u * 0.2), c + Vector2(u * 0.05, -u * 0.2)])
-			canvas.draw_colored_polygon(bolt, bright)
+			_fill(canvas, bolt, bright)
 		"absorb":
-			canvas.draw_arc(c + Vector2(0, -u * 0.1), u * 0.7, 0.0, PI, 14, col, maxf(3.0, u * 0.42), true)
+			canvas.draw_arc(c + Vector2(0, -u * 0.1), u * 0.7, 0.0, PI, 24, col, maxf(3.0, u * 0.42), true)
 			canvas.draw_line(c + Vector2(-u * 0.7, -u * 0.1), c + Vector2(-u * 0.7, u * 0.85), col, maxf(3.0, u * 0.42), true)
 			canvas.draw_line(c + Vector2(u * 0.7, -u * 0.1), c + Vector2(u * 0.7, u * 0.85), col, maxf(3.0, u * 0.42), true)
-			canvas.draw_rect(Rect2(c + Vector2(-u * 0.95, u * 0.5), Vector2(u * 0.5, u * 0.35)), Color.WHITE)
-			canvas.draw_rect(Rect2(c + Vector2(u * 0.45, u * 0.5), Vector2(u * 0.5, u * 0.35)), Color.WHITE)
+			_box(canvas, Rect2(c + Vector2(-u * 0.95, u * 0.5), Vector2(u * 0.5, u * 0.35)), Color.WHITE)
+			_box(canvas, Rect2(c + Vector2(u * 0.45, u * 0.5), Vector2(u * 0.5, u * 0.35)), Color.WHITE)
 		_:
-			canvas.draw_circle(c, u * 0.6, col)
+			canvas.draw_circle(c, u * 0.6, col, true, -1.0, true)
 
 static func draw_buff(canvas: CanvasItem, kind: String, c: Vector2, r: float) -> void:
 	var col: Color = BUFF_COLORS.get(kind, Color.WHITE)
@@ -70,16 +85,18 @@ static func draw_buff(canvas: CanvasItem, kind: String, c: Vector2, r: float) ->
 	buff_glyph(canvas, kind, c, r * 0.58, col)
 
 ## A buff lying on the field: the badge, a ring turning round it, a light column and its name underneath.
-static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector2, time: float, with_label: bool = true) -> void:
+## `scale` draws it bigger at full resolution (the codex picture) instead of magnifying a small drawing.
+static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector2, time: float, with_label: bool = true, scale: float = 1.0) -> void:
 	var col: Color = BUFF_COLORS.get(kind, Color.WHITE)
-	var c := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 2.5)
+	var s := scale
+	var c := at + Vector2(0, sin(time * 3.2 + at.x * 0.03) * 2.5 * s)
 	var pulse := 0.5 + 0.5 * sin(time * 4.0 + at.y * 0.02)
 	# Soft light behind it: wide faint layers, then a short column.
-	for k in 7: canvas.draw_circle(c, 46.0 + 4.0 * pulse - float(k) * 6.0, Color(col, 0.028))
-	canvas.draw_polygon(PackedVector2Array([c + Vector2(-9, 0), c + Vector2(9, 0), c + Vector2(3, -52), c + Vector2(-3, -52)]), PackedColorArray([Color(col, 0.22), Color(col, 0.22), Color(col, 0.0), Color(col, 0.0)]))
-	draw_buff(canvas, kind, c, 14.0)
-	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0, time * 2.0 + PI * 0.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
-	canvas.draw_arc(c, 19.0 + 1.5 * pulse, time * 2.0 + PI, time * 2.0 + PI * 1.8, 12, Color(1, 1, 1, 0.6), 1.5, true)
+	for k in 7: canvas.draw_circle(c, (46.0 + 4.0 * pulse - float(k) * 6.0) * s, Color(col, 0.028), true, -1.0, true)
+	canvas.draw_polygon(PackedVector2Array([c + Vector2(-9, 0) * s, c + Vector2(9, 0) * s, c + Vector2(3, -52) * s, c + Vector2(-3, -52) * s]), PackedColorArray([Color(col, 0.22), Color(col, 0.22), Color(col, 0.0), Color(col, 0.0)]))
+	draw_buff(canvas, kind, c, 14.0 * s)
+	canvas.draw_arc(c, (19.0 + 1.5 * pulse) * s, time * 2.0, time * 2.0 + PI * 0.8, 24, Color(1, 1, 1, 0.6), 1.5 * s, true)
+	canvas.draw_arc(c, (19.0 + 1.5 * pulse) * s, time * 2.0 + PI, time * 2.0 + PI * 1.8, 24, Color(1, 1, 1, 0.6), 1.5 * s, true)
 	if not with_label: return
 	var label := String(BUFF_NAMES.get(kind, kind))
 	canvas.draw_string_outline(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, 4, Color(0, 0, 0, 0.9))
