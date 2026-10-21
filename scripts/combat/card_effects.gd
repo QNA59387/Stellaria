@@ -89,12 +89,7 @@ static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -
 	return maxf(0.3,1-s.stat("slow"))*(1-power)
 
 static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
-	var treasures: Array[Dictionary] = []
-	for enemy: Dictionary in nearby(s,bullet.pos,150):
-		if int(enemy.kind) == 24: treasures.append(enemy)
-	if not treasures.is_empty():
-		var toward: Vector2 = bullet.pos.direction_to(treasures[0].pos)*bullet.velocity.length()
-		bullet.velocity = bullet.velocity.lerp(toward,minf(1,dt*3.5))
+	# (The treasure meteor no longer pulls shots: user request 2026-10-22.)
 	if s.stat("homing") <= 0 or int(bullet.get("target_id",0)) == 0: return
 	for enemy: Dictionary in s.enemies+s.boss_cores:
 		if enemy.hp <= 0 or int(enemy.id) != int(bullet.target_id): continue

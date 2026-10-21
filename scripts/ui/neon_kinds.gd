@@ -305,9 +305,10 @@ static func _orbiters(canvas: CanvasItem, glow: Dictionary, center: Vector2, fac
 		var local := Vector2(cos(theta) * rx, sin(theta) * ry) * body * bob
 		NeonGem.draw(canvas, glow, center + local.rotated(facing.angle()), body * (0.10 + 0.03 * float(i % 3)), elapsed * 0.8 + float(i), "small", seed_value + i, 0.0, colour)
 
-## 공허 지뢰: a black crystal with a fat red 3D spike standing on each of its faces. The spikes are
-## fixed to the crystal and turn with it, so spikes swing from the back to the front as it tumbles;
-## the blast range shows in red as it arms.
+## 공허 지뢰 (redesigned 2026-10-22: it read as a crystal, not a machine): a sea mine. A round gunmetal shell shaded like
+## a ball, a glowing red seam round its waist and one across it, black horns standing out of it with red-hot tips, and a
+## red warning lamp that blinks (fast while it arms). The horns are fixed to the shell and turn with it; the blast
+## range shows in red as it arms.
 static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	var red := Color(1.0, 0.27, 0.25)
 	var warning := float(enemy.get("warning", 0.0))
@@ -324,16 +325,48 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		var data := NeonGem.face_data(i)
 		var direction: Vector3 = spin * (data[0] as Vector3)
 		(back if direction.z < 0.0 else front).append([direction, float(data[1])])
-	# Solid spikes (user request 2026-10-20: "0% transparency"): a deep saturated red whose lit faces stay
-	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
-	var spike_red := Color(0.86, 0.08, 0.12)
+	# Solid matte horns (never see-through, no shine), black metal.
+	var horn := Color(0.30, 0.29, 0.33)
+	var hot := Color(1.0, 0.16, 0.10)
+	var hit := float(options.hit)
+	var shell := ball * 0.88
 	for item: Array in back:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
-	# No glow for the body: the glow layer lies over the world, so its rim light and halo showed through
-	# the spikes and made them look see-through (user report 2026-10-21).
-	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)], {"halo": false})
+		_spike(canvas, glow, center, shell, item[0], body * 0.62, body * 0.17, horn, false, true, true)
+	# The shell: a smooth ball, lit from the star's side, with a dark rim.
+	var light_side := NeonCut.LIGHT_2D if NeonCut.LIGHT_2D.length_squared() > 0.0 else Vector2(-0.5, -0.6)
+	for k in 9:
+		var u := float(k) / 8.0
+		canvas.draw_circle(center + light_side.normalized() * shell * 0.32 * u, shell * (1.0 - 0.78 * u), Color(0.06, 0.06, 0.08).lerp(Color(0.36, 0.35, 0.40), u * u).lerp(Color.WHITE, 0.5 * hit))
+	canvas.draw_arc(center, shell, 0.0, TAU, 48, Color(0.02, 0.02, 0.03), 2.0, true)
+	if NeonCut.capturing: NeonCut.captured.append(NeonCut.circle(center, shell, 24))
+	# Red seams: a band round the waist and one across, turning with the shell; the near half glows.
+	var throb := 0.6 + 0.4 * sin(elapsed * (14.0 if warning > 0.0 else 3.0))
+	for seam in 2:
+		var tilt := turn + float(seam) * PI * 0.5
+		var squash := 0.34 if seam == 0 else 0.92
+		var near := PackedVector2Array()
+		for i in 25:
+			var a := PI * float(i) / 24.0
+			near.append(center + Vector2(cos(a) * shell, sin(a) * shell * squash).rotated(tilt))
+		canvas.draw_polyline(near, Color(hot, 0.35 * throb), 5.0, true)
+		canvas.draw_polyline(near, Color(1.0, 0.55, 0.45, 0.95 * throb), 1.6, true)
+		(glow.loops as Array).append([near, hot, 0.5 * throb])
+	# The warning lamp on top: a small red dome that blinks.
+	var blink := 1.0 if fposmod(elapsed * (6.0 if warning > 0.0 else 1.2), 1.0) < 0.35 else 0.25
+	var lamp := center + Vector2(0, -shell * 0.62).rotated(turn * 0.3)
+	canvas.draw_circle(lamp, body * 0.13, Color(0.25, 0.02, 0.02))
+	canvas.draw_circle(lamp, body * 0.09, Color(hot, blink))
+	canvas.draw_circle(lamp - Vector2(body * 0.03, body * 0.03), body * 0.03, Color(1, 0.9, 0.85, blink))
+	(glow.spots as Array).append([lamp, body * 0.55, Color(hot, 0.55 * blink)])
 	for item: Array in front:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
+		var dir: Vector3 = (item[0] as Vector3).normalized()
+		_spike(canvas, glow, center, shell, dir, body * 0.62, body * 0.17, horn, false, true, true)
+		# Its red-hot tip.
+		var tip3 := dir * (shell + body * 0.62)
+		var tip := center + Vector2(tip3.x, tip3.y)
+		var cap := center + Vector2(dir.x, dir.y) * (shell + body * 0.50)
+		canvas.draw_circle(cap, body * 0.085, Color(hot, 0.95))
+		canvas.draw_line(cap, tip, Color(1.0, 0.45, 0.35, 0.9), 1.4, true)
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
 ## target; the bore glows while it aims and the beam is a thin bright column with a white core.
 static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
@@ -621,16 +654,17 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var feeding := float(enemy.get("feeding", 0.0))
 	var spin := float(enemy.get("spin", elapsed * 1.6))
 	if feeding > 0.01:
-		# Feeding on shots: streaks of light spiralling in from the pull range, a hot bloom round the
-		# shadow and a brighter disc (user request 2026-10-21).
-		for k in 14:
-			var cycle := fposmod(spin * 0.35 + float(k) / 14.0, 1.0)
-			var a := float(k) * TAU / 14.0 + (1.0 - cycle) * 2.4 + spin * 0.2
-			var r_now := lerpf(Special.LENS_RADIUS * 0.9, hole * 1.1, cycle)
-			var r_prev := lerpf(Special.LENS_RADIUS * 0.9, hole * 1.1, maxf(0.0, cycle - 0.08))
-			canvas.draw_line(center + Vector2.from_angle(a + 0.35) * r_prev, center + Vector2.from_angle(a) * r_now, Color(1.0, 0.75, 0.40, 0.75 * feeding * cycle), 2.0 + 2.0 * cycle, true)
-		_back_glow(glow, center, body * (2.6 + 0.8 * feeding), Color(1.0, 0.62, 0.26, 0.45 * feeding))
-		(glow.spots as Array).append([center, body * (1.6 + 0.6 * feeding), Color(1.0, 0.85, 0.6, 0.35 * feeding)])
+		# Feeding on shots: a few faint threads of the disc's own light drifting slowly inward and a soft
+		# warm bloom round the shadow (user request 2026-10-22: calm, not fast flashy streaks).
+		for k in 7:
+			var cycle := fposmod(elapsed * 0.22 + float(k) / 7.0, 1.0)
+			var a := float(k) * TAU / 7.0 + (1.0 - cycle) * 1.6 + spin * 0.1
+			var r_now := lerpf(Special.LENS_RADIUS * 0.8, hole * 1.15, cycle)
+			var r_prev := lerpf(Special.LENS_RADIUS * 0.8, hole * 1.15, maxf(0.0, cycle - 0.12))
+			var fade := sin(cycle * PI)
+			canvas.draw_line(center + Vector2.from_angle(a + 0.3) * r_prev, center + Vector2.from_angle(a) * r_now, Color(colour.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.28 * feeding * fade), 1.4, true)
+		_back_glow(glow, center, body * (2.4 + 0.4 * feeding), Color(1.0, 0.70, 0.40, 0.18 * feeding))
+		(glow.spots as Array).append([center, body * (1.5 + 0.3 * feeding), Color(1.0, 0.88, 0.7, 0.14 * feeding)])
 	# User request 2026-10-15: the lens was too flashy. Kept: the pull range, one contracting ring and
 	# the black hole with its disc; removed: the three spiral arms with their beads, the side glows,
 	# and most of the bent-light arcs and disc streaks.
@@ -659,8 +693,8 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				canvas.draw_arc(center, hole * (1.04 + 0.12 * float(k)), PI * 0.10, PI * 0.90, 28, Color(hot.lerp(amber, f), 0.45 - 0.15 * float(k)), 1.5, true)
 			# The photon ring.
 			var rim := NeonCut.circle(center, hole + 1.2, 64)
-			canvas.draw_polyline(rim, Color(1.0, 0.93, 0.78, 0.14 + 0.3 * feeding), 5.0 + 4.0 * feeding, true)
-			canvas.draw_polyline(rim, Color(1.0, 0.97, 0.88, 0.95), 1.5 + 1.0 * feeding, true)
+			canvas.draw_polyline(rim, Color(1.0, 0.93, 0.78, 0.14 + 0.12 * feeding), 5.0 + 1.5 * feeding, true)
+			canvas.draw_polyline(rim, Color(1.0, 0.97, 0.88, 0.95), 1.5 + 0.4 * feeding, true)
 			(glow.loops as Array).append([rim, Color(1.0, 0.82, 0.55), 0.9])
 			# A bright spot circling the photon ring.
 			var orbit := spin * 1.4
@@ -682,7 +716,7 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				# Bright clumps ride round the disc, the inner streaks faster than the outer ones.
 				var speed := 2.6 / pow(radius_k, 1.5)
 				var swirl := 0.22 + 0.78 * pow(0.5 + 0.5 * cos(2.0 * (middle - spin * speed) + float(k) * 0.35), 2.0)
-				var alpha := minf(1.0, pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain) * (1.0 + 0.9 * feeding))
+				var alpha := minf(1.0, pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain) * (1.0 + 0.3 * feeding))
 				var p0 := Vector2(cos(a0), sin(a0) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a0))
 				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a1))
 				canvas.draw_line(center + p0, center + p1, Color(warm, alpha), 1.3 + 1.5 * (1.0 - mix), true)

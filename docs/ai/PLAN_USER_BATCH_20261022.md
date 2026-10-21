@@ -74,3 +74,20 @@ attack, no click. Handed to the SFX owner; Claude does not edit assets/audio/ or
 3. G: what does 100% mean? Recommended: stored damage equal to the ship's maximum health.
 4. H: what fills the gauge? Recommended: kills (by meteor score) plus boss damage; perk 1 at about 2 minutes.
 5. A4: a reference picture for the mine, if there is one.
+
+## Added 2026-10-22 (second message)
+| # | Request | Bundle |
+|---|---|---|
+| J1 | Black hole feeding effect too fast and out of place: make it calm | A |
+| J2 | Crusher: a drifting pebble sometimes gets the aimed outline | A |
+| J3 | Final boss bullet-column pattern has a safe gap | K |
+| J4 | Titan fortress burst too strong (16,000 by tanking on purpose): cap it without making the ship useless | G |
+| J5 | Final boss entering phase 3 covers the whole screen | K |
+| J6 | The wide field may be bigger | K |
+| J7 | Boss shield plates 1,000 health | K |
+| J8 | Final boss phase 3: 5 min limit, then a closing field kills the player and the boss evolves out of reach | K |
+| J9 | Mid boss "go to the safe zone" pattern must explain itself to a first-time player | K |
+| J10 | Meteor codex: stats only for meteors seen; stats at the current run time | E |
+
+Decisions taken as recommended (user: "a 부터 제작"): P + pause button for the light pause, push only on the
+rewind arrival, 100% fortress = max health, perk gauge from kills and boss damage.

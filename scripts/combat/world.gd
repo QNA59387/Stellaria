@@ -740,6 +740,58 @@ func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
 			draw_line(glint - Vector2(0, 4) * tw, glint + Vector2(0, 4) * tw, Color(1, 1, 1, 0.9 * tw), 1.4, true)
 	glows.append([enemy.pos, radius * 1.2, Color(0.5, 0.85, 1.0, 0.16)])
 
+## Fire on a burning enemy (user request 2026-10-22: the old big red disc looked wrong): like the ice, it follows the drawn body.
+## Every piece glows from inside, deep red to orange, with molten cracks from its middle; the outline burns orange; flame tongues
+## lick up from the upper edge of the outline and embers rise off it.
+func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
+	var polys: Array = ice_shapes.get(int(enemy.id), [])
+	if polys.is_empty():
+		var blob := PackedVector2Array()
+		for i in 12: blob.append(Vector2(enemy.pos) + Vector2.from_angle(float(i) * TAU / 12.0) * radius * 0.82)
+		polys = [blob]
+	var seed_value: float = float(int(enemy.id))
+	var flicker: float = 0.5 + 0.5 * sin(time * 9.0 + seed_value)
+	var many := polys.size() > 6
+	for poly: PackedVector2Array in polys:
+		if poly.size() < 3 or Geometry2D.triangulate_polygon(poly).is_empty(): continue
+		var middle := Vector2.ZERO
+		for point: Vector2 in poly: middle += point
+		middle /= float(poly.size())
+		draw_colored_polygon(poly, Color(1.0, 0.22, 0.04, 0.22 + 0.08 * flicker))
+		if many: continue
+		var inner := PackedVector2Array()
+		for point: Vector2 in poly: inner.append(middle.lerp(point, 0.5))
+		if not Geometry2D.triangulate_polygon(inner).is_empty(): draw_colored_polygon(inner, Color(1.0, 0.6, 0.15, 0.20 + 0.10 * flicker))
+		for k in 2:
+			var corner: Vector2 = poly[(k * poly.size() / 2 + int(seed_value)) % poly.size()]
+			var bend: Vector2 = middle.lerp(corner, 0.5) + (corner - middle).orthogonal() * 0.15 * sin(seed_value + float(k))
+			var crack := PackedVector2Array([middle, bend, middle.lerp(corner, 0.9)])
+			draw_polyline(crack, Color(1.0, 0.45, 0.08, 0.9), 2.2, true)
+			draw_polyline(crack, Color(1.0, 0.92, 0.6, 0.85 * (0.6 + 0.4 * flicker)), 0.9, true)
+	var outline: Array = _silhouette(polys, 2.0) if polys.size() <= 14 else polys
+	for edge_poly: PackedVector2Array in outline:
+		var closed := PackedVector2Array(edge_poly)
+		closed.append(edge_poly[0])
+		draw_polyline(closed, Color(1.0, 0.30, 0.06, 0.45), 4.0, true)
+		draw_polyline(closed, Color(1.0, 0.70, 0.30, 0.9), 1.4, true)
+		# Flame tongues from the upper part of the outline, swaying.
+		var step := maxi(1, edge_poly.size() / 10)
+		for i in range(0, edge_poly.size(), step):
+			var at: Vector2 = edge_poly[i]
+			if at.y > Vector2(enemy.pos).y + radius * 0.2: continue
+			var phase := fposmod(time * 2.2 + float(i) * 0.37 + seed_value * 0.1, 1.0)
+			var tall := radius * (0.25 + 0.35 * sin(phase * PI))
+			var sway := sin(time * 6.0 + float(i)) * radius * 0.08
+			var top := at + Vector2(sway, -tall)
+			var side := Vector2(radius * 0.08, 0)
+			draw_colored_polygon(PackedVector2Array([at - side, top, at + side]), Color(1.0, 0.42, 0.08, 0.55 * sin(phase * PI)))
+			draw_colored_polygon(PackedVector2Array([at - side * 0.45, at.lerp(top, 0.6), at + side * 0.45]), Color(1.0, 0.88, 0.5, 0.7 * sin(phase * PI)))
+	for k in 5:
+		var cycle: float = fposmod(time * 0.9 + float(k) * 0.2 + seed_value * 0.1, 1.0)
+		var ember: Vector2 = Vector2(enemy.pos) + Vector2(sin(float(k) * 2.3 + seed_value) * radius * 0.7 + sin(time * 3.0 + float(k)) * 4.0, -radius * (0.5 + 1.3 * cycle))
+		draw_circle(ember, 1.8 * (1.0 - cycle) + 0.6, Color(1.0, 0.75, 0.3, 0.85 * (1.0 - cycle)))
+	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
+
 ## A cold zone (빙결 field, user request 2026-10-21 for a better look): it spreads open from its middle in a quarter second, a frosted
 ## floor that is paler toward its edge, ice cracks running out from the middle and a ring of crystal shards standing round its rim,
 ## mist curling round inside, snow motes drifting up and glints; it thins away in its last half second.
@@ -809,27 +861,8 @@ func _draw_status(enemy: Dictionary) -> void:
 	var big_boss: bool = int(enemy.kind) in [13, 14] # a boss keeps its own picture: only the small icons below, no wash over the body
 	if big_boss and float(enemy.get("burn_time", 0.0)) > 0.0: found.append("burn")
 	if not big_boss and float(enemy.get("burn_time", 0.0)) > 0.0:
-		# Fire: the rock itself goes red and glows from inside, lava cracks run across it, soft flames and embers rise off it.
 		found.append("burn")
-		var sd: float = float(int(enemy.id))
-		var flicker: float = 0.5 + 0.5 * sin(time * 9.0 + sd)
-		draw_circle(enemy.pos, radius, Color(1.0, 0.16, 0.04, 0.30 + 0.10 * flicker))
-		draw_circle(enemy.pos, radius * 0.6, Color(1.0, 0.5, 0.1, 0.22))
-		for k in 5:
-			var a0: float = sd * 1.7 + float(k) * 1.26
-			var p0: Vector2 = enemy.pos + Vector2.from_angle(a0) * radius * 0.15
-			var p1: Vector2 = enemy.pos + Vector2.from_angle(a0 + 0.35) * radius * 0.55
-			var p2: Vector2 = enemy.pos + Vector2.from_angle(a0 - 0.2) * radius * 0.92
-			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(1.0, 0.55, 0.1, 0.95), 2.4, true)
-			draw_polyline(PackedVector2Array([p0, p1, p2]), Color(1.0, 0.95, 0.6, 0.8), 0.9, true)
-		draw_arc(enemy.pos, radius + 2.0, 0.0, TAU, 40, Color(1.0, 0.25, 0.08, 0.85), 3.0, true)
-		for k in 7:
-			var cycle: float = fposmod(time * 1.1 + float(k) * 0.143 + sd * 0.1, 1.0)
-			var base: Vector2 = enemy.pos + Vector2(sin(float(k) * 2.3 + sd) * radius * 0.8, radius * 0.2)
-			var at: Vector2 = base + Vector2(sin(time * 4.0 + float(k) * 1.9) * 4.0, -(radius * 0.4 + radius * 1.1 * cycle))
-			draw_circle(at, 6.0 * (1.0 - cycle) + 1.5, Color(1.0, 0.45 + 0.4 * cycle, 0.1, 0.55 * (1.0 - cycle)))
-			draw_circle(at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.95, 0.65, 0.8 * (1.0 - cycle)))
-		glows.append([enemy.pos, radius * 2.3, Color(1.0, 0.25, 0.05, 0.34)])
+		_draw_fire_coat(enemy, radius, time)
 	if (not big_boss and state.Synergy.in_frost(state, enemy.pos)) or float(enemy.get("frozen", 0.0)) > 0.0:
 		found.append("slow")
 		if not big_boss: _draw_ice_coat(enemy, radius, time)
@@ -910,7 +943,7 @@ func _drawn_polys(centre: Vector2, reach: float) -> Array:
 const TARGET_GREEN := Color(0.35, 1.0, 0.45)
 ## How far from the centre (in drawn radii) a drawn piece still belongs to the aimed body: the bosses
 ## carry orbiting shards, shield plates and crystals; the rest only their own crystals and spikes.
-const TARGET_REACH := {13: 2.0, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19: 2.4, 23: 3.2, 24: 2.0, 10: 1.4}
+const TARGET_REACH := {13: 1.85, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19: 2.4, 23: 3.2, 24: 2.0, 10: 1.4}
 
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
 ## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
@@ -1503,7 +1536,7 @@ func _draw() -> void:
 		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
 		# The shape of the body is read off what is drawn (the aimed meteor gets its outline, a meteor that was just hit flashes white).
 		var flashing: bool = float(hit_glow.get(int(enemy.id), 0.0)) > 0.0
-		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos))
+		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
 		if targeted or flashing or chilled:
 			NeonGem.capture = true
 			NeonGem.best_area = 0.0

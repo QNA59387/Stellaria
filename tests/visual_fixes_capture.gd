@@ -27,6 +27,7 @@ func capture() -> void:
 		"aim": await aim_probe()
 		"tail": await tail()
 		"panel": await panel_shots()
+		"a1022": await a1022()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -199,6 +200,28 @@ func panel_shots() -> void:
 	run.panel.book.filter.select(2); run.panel.book._apply_filter()
 	for i in 6: await process_frame
 	await shoot("panel-meteors")
+	run.queue_free()
+	await process_frame
+
+## Bundle A (2026-10-22): the new void mine, the sharper chain dash, fire on bodies, the calmer feeding black hole.
+func a1022() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var spots := [[16, Vector2(250, 260)], [16, Vector2(420, 260)], [5, Vector2(640, 250)], [4, Vector2(860, 250)], [15, Vector2(1060, 300)], [0, Vector2(300, 500)], [2, Vector2(520, 500)], [8, Vector2(760, 500)], [16, Vector2(980, 520)]]
+	var made: Array = []
+	for spot: Array in spots:
+		var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0]))
+		e.speed = 0.0; e.velocity = Vector2(1, 0.2); e.hp = 1.0e6; e.max_hp = 1.0e6
+		made.append(e)
+	for frame in 50:
+		s.invincible = 1.0
+		for i in made.size():
+			made[i].pos = spots[i][1]; made[i].attack = 99.0
+			if i >= 5: made[i].burn_time = 3.0; made[i].burn = 1.0
+		if frame % 3 == 0: s.fire_bullet(Vector2(1060, 300) + Vector2(150, 60), Vector2.LEFT, 1.0)
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 250), false)
+		await process_frame
+	await shoot("a1022")
 	run.queue_free()
 	await process_frame
 

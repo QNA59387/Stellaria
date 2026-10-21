@@ -225,7 +225,8 @@ static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half
 	var spin := Basis(Vector3(0, 0, 1), heading) * Basis(Vector3(1, 0, 0), roll)
 	var width := thin
 	var height := width * 0.78
-	var rings := [[-0.05, 1.0], [-0.74, 1.0], [-1.0, 0.70]]
+	# The chain dash: a much longer, needle-like nose and a tapering tail (user request 2026-10-22: sharper).
+	var rings := [[-0.05, 0.92], [-0.62, 0.92], [-1.0, 0.42]] if chain else [[-0.05, 1.0], [-0.74, 1.0], [-1.0, 0.70]]
 	var ring_points: Array = []
 	for ring: Array in rings:
 		var points3: Array[Vector3] = []
@@ -233,7 +234,7 @@ static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half
 			var a := float(k) * TAU / 6.0
 			points3.append(spin * Vector3(float(ring[0]) * half_length, cos(a) * width * float(ring[1]), sin(a) * height * float(ring[1])))
 		ring_points.append(points3)
-	var nose3 := spin * Vector3(half_length, 0.0, 0.0)
+	var nose3 := spin * Vector3(half_length * (1.75 if chain else 1.0), 0.0, 0.0)
 	var faces: Array = []   # each: [corner list (3D), tag]
 	for k in 6:
 		var j := (k + 1) % 6

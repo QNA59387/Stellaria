@@ -41,6 +41,11 @@ func _ready() -> void:
 	_register_inputs()
 	_ensure_buses()
 	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
+	# No text anywhere may fall back to the engine's own font (user rule, 2026-10-22: tooltips and chips used it):
+	# the engine default theme and the fallback font become the UI font.
+	var ui_font: Font = load("res://scripts/ui/fonts.gd").ui()
+	ThemeDB.get_default_theme().default_font = ui_font
+	ThemeDB.fallback_font = ui_font
 	var tip_layer := CanvasLayer.new()
 	tip_layer.layer = 128
 	add_child(tip_layer)

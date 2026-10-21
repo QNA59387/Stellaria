@@ -516,8 +516,8 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			pulled = true
 		# Feeding (user request 2026-10-21): rises fast while shots are being pulled in, falls slowly; the
 		# drawing turns the disc faster and brighter with it. `spin` is the disc's accumulated turn.
-		lens.feeding = minf(1.0, float(lens.get("feeding", 0.0)) + dt * 4.0) if pulled else maxf(0.0, float(lens.get("feeding", 0.0)) - dt * 1.2)
-		lens.spin = float(lens.get("spin", 0.0)) + dt * (1.6 + 7.0 * float(lens.feeding))
+		lens.feeding = minf(1.0, float(lens.get("feeding", 0.0)) + dt * 1.2) if pulled else maxf(0.0, float(lens.get("feeding", 0.0)) - dt * 0.6)
+		lens.spin = float(lens.get("spin", 0.0)) + dt * (1.6 + 1.4 * float(lens.feeding)) # a calm speed-up (user request 2026-10-22)
 		if pulled and lens.lens_sound_timer <= 0:
 			lens.lens_sound_timer = 1.25
 			s.event.emit("gravity_pull")
