@@ -75,6 +75,10 @@ func verify() -> void:
 	fire(s)
 	s.hurt(500.0)
 	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 500.0), "철벽 요새: nothing gets through, the damage is stored")
+	check(is_equal_approx(Ultimates.fortress_charge(s), minf(1.5, 500.0 / s.max_hp)), "the charge is the stored damage over max health (2026-10-22)")
+	s.ult_absorbed = 100000.0
+	check(is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 10.0 + 1.5 * s.max_hp * 2.0), "and the shockwave stops growing at 150% (no 16,000 from tanking on purpose)")
+	s.ult_absorbed = 500.0
 	for i in 70: s.tick(0.1, Vector2.ZERO, s.player, false)
 	check(s.ult_fortress <= 0.0 and near.hp < 1000.0 and s.ult_absorbed == 0.0, "and goes out as a shockwave when it ends")
 	# --- 스위프트

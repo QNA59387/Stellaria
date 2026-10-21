@@ -33,6 +33,7 @@ func capture() -> void:
 		"lightpause": await light_pause_shot()
 		"shipselect": await ship_select_shot()
 		"rewind": await rewind_shots()
+		"fortress": await fortress_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -320,6 +321,25 @@ func rewind_shots() -> void:
 		s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(900, 200), false)
 		await process_frame
 	await shoot("rewind-arrive")
+	run.queue_free()
+	await process_frame
+
+## 철벽 요새 at 0 / 30 / 60 / 100 / 150% (2026-10-22).
+func fortress_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.ship_id = "titan"
+	s.player = Vector2(640, 400)
+	s.Ultimates.activate(s, "titan")
+	await create_timer(1.4).timeout # the cast flash fades
+	for level: float in [0.0, 0.3, 0.6, 1.0, 1.5]:
+		s.ult_absorbed = s.max_hp * level; s.ult_fortress = 5.0
+		for frame in 8:
+			if run.modal_kind != "": run._resume()
+			s.paused = false
+			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+			await process_frame
+		await shoot("fortress-%d" % roundi(level * 100))
 	run.queue_free()
 	await process_frame
 

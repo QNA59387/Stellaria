@@ -17,6 +17,9 @@ const KILL_CHARGE := 1.4
 const BOSS_CHARGE := 25.0
 
 const GUARD_TIME := 4.0
+## 철벽 요새's charge (user request 2026-10-22): the stored damage as a share of the ship's maximum health; 100% = its max health.
+## The shockwave grows with it up to FORTRESS_CAP (150%): it used to be unlimited (16,000 by tanking on purpose).
+const FORTRESS_CAP := 1.5
 const REWIND_TIME := 0.6
 const REWIND_SPAN := 5.0
 const REWIND_STEP := 0.05
@@ -153,9 +156,18 @@ static func _strike(s: RefCounted) -> void:
 		s.effect.emit("chain", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), 70.0), enemy.pos, 0.0)
 	if not targets.is_empty() or s.ult_storm_tick > 0.0: s.shake.emit(2.5, 0.12)
 
+## 0.. FORTRESS_CAP: the stored damage over the ship's maximum health.
+static func fortress_charge(s: RefCounted) -> float:
+	return minf(FORTRESS_CAP, float(s.ult_absorbed) / maxf(1.0, float(s.max_hp)))
+
+## The shockwave's damage per enemy: 10x attack, plus up to 1.5x max health x2 of what was held off (so the cap follows the ship's
+## health, the 타이탄's strength, instead of whatever it soaked).
+static func fortress_power(s: RefCounted) -> float:
+	return s.attack_damage() * 10.0 + fortress_charge(s) * float(s.max_hp) * 2.0
+
 ## 철벽 요새 ends: the damage it held off goes out as a shockwave.
 static func _fortress_burst(s: RefCounted) -> void:
-	var power: float = s.attack_damage() * 10.0 + s.ult_absorbed * 2.0
+	var power: float = fortress_power(s)
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 480.0 + float(enemy.radius):
 			s.Effects.hit(s, "ult", enemy, power * (0.3 if int(enemy.kind) in [13, 14] else 1.0), true, true, "blast")
