@@ -218,7 +218,12 @@ func verify() -> void:
 	click_at(Vector2(640,400),MOUSE_BUTTON_RIGHT)
 	check(not run.state.destination.is_finite() and run.modal_kind == "","a right click on the field does nothing")
 	click(hud_pause); await frames()
-	check(run.state.paused and run.modal_kind == "pause" and run.panel.close_button.has_focus() and not run.state.destination.is_finite(),"the HUD pause button answers a mouse click and does not move the ship")
+	check(run.state.paused and run.modal_kind == "light_pause" and not run.overlay.visible and run.light_pause.visible and run.light_pause.get_index() == 0 and not run.state.destination.is_finite(),"the HUD pause button gives the light pause over the dimmed field and does not move the ship (2026-10-22)")
+	click(hud_pause); await frames()
+	check(not run.state.paused and run.modal_kind == "" and not run.light_pause.visible,"pressed again it goes on, the field bright again")
+	click(hud_pause); await frames()
+	press(KEY_ESCAPE); await frames()
+	check(run.state.paused and run.modal_kind == "pause" and run.panel.close_button.has_focus() and not run.light_pause.visible,"ESC from the light pause opens the full panel")
 
 	# ---------------------------------------------------------------- Pause panel
 	click_at(Vector2(30,690)); click(hud_pause)

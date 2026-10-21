@@ -280,7 +280,7 @@ func verify() -> void:
 	var pause: Button = run.pause_button
 	check(pause != null and pause.focus_mode == Control.FOCUS_NONE and pause.get_global_rect().position.y > 620 and pause.tooltip_text == "일시정지","one small pause cap at the bottom right, mouse only")
 	pause.pressed.emit()
-	check(run.state.paused and run.modal_kind == "pause","the ESC cap pauses")
+	check(run.state.paused and run.modal_kind == "light_pause","the cap gives the light pause (2026-10-22)")
 	run._resume()
 	run.queue_free(); await frames()
 	check(not app.tutorial_mode,"fixture left no tutorial flag")

@@ -30,6 +30,7 @@ func capture() -> void:
 		"a1022": await a1022()
 		"freeze": await freeze_shots()
 		"shieldstrip": await shield_strip()
+		"lightpause": await light_pause_shot()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -266,6 +267,19 @@ func shield_strip() -> void:
 		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
 		await process_frame
 		if frame in [6, 20]: await shoot("shield-break-%d" % frame)
+	run.queue_free()
+	await process_frame
+
+func light_pause_shot() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	for spot in [Vector2(400, 300), Vector2(700, 260), Vector2(900, 420)]: s.spawn_enemy(spot, 2)
+	for frame in 20:
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(700, 260), false)
+		await process_frame
+	run._on_pause_button()
+	await create_timer(0.5).timeout
+	await shoot("light-pause")
 	run.queue_free()
 	await process_frame
 
