@@ -495,6 +495,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
 			enemy_dt = 0.0
 		enemy.age = float(enemy.get("age", 0)) + enemy_dt
+		# The codex opens a meteor once it has been seen on screen (user request 2026-10-22: observed, not only killed).
+		if not discovered.has(int(enemy.kind)) and field.has_point(enemy.pos) and not bool(enemy.get("hatchling", false)): discovered[int(enemy.kind)] = true
 		if int(enemy.kind) in BossFlow.KINDS:
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue

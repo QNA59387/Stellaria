@@ -46,6 +46,12 @@ func _ready() -> void:
 	var ui_font: Font = load("res://scripts/ui/fonts.gd").ui()
 	ThemeDB.get_default_theme().default_font = ui_font
 	ThemeDB.fallback_font = ui_font
+	# The Latin-only display fonts (numbers, tags) have no Hangul: a Korean word in them fell back to the engine's font
+	# ("기동형" on a ship button, user report 2026-10-22). Their fallback is the bold Korean display font.
+	var hangul: Font = load("res://assets/fonts/GmarketSansBold.otf")
+	for path: String in ["res://assets/fonts/Orbitron-Bold.ttf", "res://assets/fonts/Audiowide-Regular.ttf"]:
+		var latin: Font = load(path)
+		if latin != null and hangul != null and not latin.fallbacks.has(hangul): latin.fallbacks = latin.fallbacks + [hangul]
 	var tip_layer := CanvasLayer.new()
 	tip_layer.layer = 128
 	add_child(tip_layer)

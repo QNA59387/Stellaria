@@ -28,6 +28,9 @@ var role_label: Label
 var desc_label: Label
 var stats_label: Label
 var stats_value_label: Label
+## The number rows with the hover comparison (scripts/ui/stat_compare.gd) and the averages of all ships.
+var stat_rows: Control
+var averages: Dictionary = {}
 var info_label: Label
 var cards_label: Label
 var info_rich: RichTextLabel
@@ -172,6 +175,14 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	stats_value_label.add_theme_constant_override("line_spacing", 1)
 	stats_value_label.add_theme_font_override("font", Fonts.ui_bold())
 	stats_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# The plain labels keep the text (tests read it); the rows draw it, with DPS and the comparison on hover.
+	stats_label.visible = false
+	stats_value_label.visible = false
+	stat_rows = load("res://scripts/ui/stat_compare.gd").new()
+	stat_rows.name = "StatRows"
+	stat_rows.position = Vector2(1026, 108)
+	add_child(stat_rows)
+	averages = Ships.stat_averages(catalog)
 	# Below the chart: pros, cons and the ultimate as coloured headed rows.
 	var info_plate := HudPlate.new()
 	info_plate.position = Vector2(692, 412)
@@ -247,6 +258,7 @@ func _choose(id: String) -> void:
 		values.append(String(row[1]))
 	stats_label.text = "\n".join(names)
 	stats_value_label.text = "\n".join(values)
+	stat_rows.set_rows(Ships.stat_values(state), averages)
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]

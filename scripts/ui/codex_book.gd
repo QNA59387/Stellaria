@@ -325,7 +325,7 @@ func _meteor_page(entry: Dictionary) -> void:
 	var colour: Color = entry.colour
 	if not bool(entry.known):
 		page_box.add_child(_title("???", colour, 40))
-		page_box.add_child(Rich.label("아직 만나지 못한 운석입니다.\n직접 처치하면 기록이 열립니다.", 20))
+		page_box.add_child(Rich.label("아직 관측하지 못한 운석입니다.\n화면에서 마주치면 기록이 열립니다.", 20))
 		return
 	var kind: int = entry.id
 	var meteor: Dictionary = view.catalog.meteors[kind]
@@ -350,10 +350,13 @@ func _meteor_page(entry: Dictionary) -> void:
 	grid.add_theme_constant_override("h_separation", 18)
 	grid.add_theme_constant_override("v_separation", 6)
 	side.add_child(grid)
-	_stat_row(grid, "체력", CodexData.format_number(CodexData.health_of(meteor)), Color(1.0, 0.55, 0.55))
-	_stat_row(grid, "속도", CodexData.format_number(CodexData.speed_of(meteor)), Color(0.5, 0.95, 1.0))
+	# The numbers as such a meteor spawns now in this run (user request 2026-10-22).
+	var s: RefCounted = view.state if view.in_run else null
+	_stat_row(grid, "체력", CodexData.format_number(CodexData.health_now(meteor, s)), Color(1.0, 0.55, 0.55))
+	_stat_row(grid, "속도", CodexData.format_number(CodexData.speed_now(meteor, s)), Color(0.5, 0.95, 1.0))
 	_stat_row(grid, "접촉 피해", CodexData.format_number(CodexData.contact_of(kind)), Color(1.0, 0.7, 0.4))
 	_stat_row(grid, "점수", CodexData.format_number(float(meteor.score)), Color(0.6, 1.0, 0.7))
+	if s != null: side.add_child(Rich.label("지금(%02d:%02d) 나오는 운석 기준" % [int(s.elapsed) / 60, int(s.elapsed) % 60], 14))
 	page_box.add_child(_rule(colour))
 	page_box.add_child(Rich.label(CodexData.text_of(kind), 19))
 

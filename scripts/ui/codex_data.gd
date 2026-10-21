@@ -68,6 +68,17 @@ static func health_of(meteor: Dictionary) -> float:
 		26: return 100000.0
 	return float(meteor.hp) * 0.271 * (1.25 if int(meteor.id) == 15 else 1.0)
 
+## Health and speed as a meteor of this kind spawns now, `elapsed` seconds into a run (the same scaling as RunState.spawn_enemy;
+## user request 2026-10-22: the codex shows the current numbers). Bosses keep their fixed health.
+static func health_now(meteor: Dictionary, s: RefCounted) -> float:
+	if s == null or int(meteor.id) in [13, 14, 26]: return health_of(meteor)
+	return health_of(meteor) * float(s.threat(0.18)) * (0.8 if float(s.elapsed) < 60.0 else 1.0)
+
+static func speed_now(meteor: Dictionary, s: RefCounted) -> float:
+	if s == null: return speed_of(meteor)
+	var elapsed := float(s.elapsed)
+	return speed_of(meteor) * (1.0 + elapsed / 500.0 if elapsed <= 300.0 else 1.6 + (elapsed - 300.0) / 250.0)
+
 static func speed_of(meteor: Dictionary) -> float:
 	return float(meteor.speed) * 1.65 * 0.56
 

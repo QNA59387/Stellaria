@@ -31,6 +31,7 @@ func capture() -> void:
 		"freeze": await freeze_shots()
 		"shieldstrip": await shield_strip()
 		"lightpause": await light_pause_shot()
+		"shipselect": await ship_select_shot()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -281,6 +282,19 @@ func light_pause_shot() -> void:
 	await create_timer(0.5).timeout
 	await shoot("light-pause")
 	run.queue_free()
+	await process_frame
+
+## The ship selection with the DPS row and the comparison card of a hovered stat (2026-10-22).
+func ship_select_shot() -> void:
+	var picker: Control = load("res://scripts/ui/ship_select.gd").new()
+	root.add_child(picker)
+	picker.setup(root.get_node("App").source_catalog, "titan")
+	for i in 3: await process_frame
+	picker.stat_rows.hovered = 2
+	picker.stat_rows.queue_redraw()
+	for i in 3: await process_frame
+	await shoot("ship-select")
+	picker.queue_free()
 	await process_frame
 
 func fresh_run() -> Node:

@@ -83,6 +83,37 @@ static func preview(id: String, catalog: Dictionary) -> RefCounted:
 	state.apply_ship(id)
 	return state
 
+## The numbers of a ship at the start of a run for the comparison on the selection screen (user request 2026-10-22):
+## {name, value, text, better} where `better` is 1 when more is better. DPS first: one shot's damage x shots a second x
+## shots per volley (the base gun, before cards).
+static func stat_values(s: RefCounted) -> Array:
+	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
+	var shots: float = 1.0 + s.stat("shots")
+	var rows: Array = [
+		{"name": "DPS", "value": damage * rate * shots, "text": "%.1f" % (damage * rate * shots), "better": 1},
+		{"name": "최대 체력", "value": float(s.max_hp), "text": "%d" % int(s.max_hp), "better": 1},
+		{"name": "보호막", "value": float(s.stat("shield")), "text": "%d" % int(s.stat("shield")), "better": 1},
+		{"name": "공격력", "value": damage, "text": "%.1f" % damage, "better": 1},
+		{"name": "연사", "value": rate, "text": "초당 %.1f회" % rate, "better": 1},
+		{"name": "발사 탄수", "value": shots, "text": "%d발" % int(shots), "better": 1},
+		{"name": "관통", "value": 1.0 + s.stat("pierce"), "text": "%d회" % (1 + int(s.stat("pierce"))), "better": 1},
+		{"name": "이동 속도", "value": 210.0 * minf(2.2, 1.0 + s.stat("speed")), "text": "%d" % int(210.0 * minf(2.2, 1.0 + s.stat("speed"))), "better": 1},
+		{"name": "대쉬", "value": s.max_stamina() / 20.0, "text": "%d칸" % int(s.max_stamina() / 20.0), "better": 1},
+		{"name": "체력 재생", "value": s.hp_regen_rate(), "text": "초당 %.1f" % s.hp_regen_rate(), "better": 1},
+		{"name": "보호막 재충전", "value": s.shield_regen_rate(), "text": "초당 %.2f" % s.shield_regen_rate(), "better": 1},
+	]
+	return rows
+
+## Per stat name, the average of all ships at the start (for "평균 대비").
+static func stat_averages(catalog: Dictionary) -> Dictionary:
+	var sums := {}
+	for ship: Dictionary in SHIPS:
+		for row: Dictionary in stat_values(preview(String(ship.id), catalog)):
+			sums[row.name] = float(sums.get(row.name, 0.0)) + float(row.value)
+	for key: String in sums: sums[key] = float(sums[key]) / float(SHIPS.size())
+	return sums
+
 ## The plain numbers of a ship at the start of a run, as [name, text] rows (shown on the selection screen).
 static func stat_lines(s: RefCounted) -> Array:
 	var damage: float = s.base_damage * (1.0 + s.stat("damage"))

@@ -152,7 +152,7 @@ func verify() -> void:
 	check(treasure.velocity == direction, "treasure follows straight crossing path")
 	treasure.age = 10
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.enemies.is_empty() and s.kills == 0 and not s.discovered.has(24) and s.chests.is_empty(), "expired treasure grants no kill, discovery or chest")
+	check(s.enemies.is_empty() and s.kills == 0 and s.chests.is_empty(), "expired treasure grants no kill or chest (seeing it opens its codex entry since 2026-10-22)")
 	s = fresh()
 	check(s.chest_weights()[0] == 62, "opening chest weights")
 	s.elapsed = 270
