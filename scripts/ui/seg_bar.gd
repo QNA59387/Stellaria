@@ -39,7 +39,8 @@ func _draw() -> void:
 	var count := int(ceil(max_value / step_unit - 0.0001))
 	var gap := 2.0
 	# Every `step_big` points a wide black gap instead of a thin one (League of Legends style, user request 2026-10-20).
-	var big_gap := 5.0
+	# The black gap is 1.5x the ordinary 2 px one (user request 2026-10-21: it was too wide at 7 px).
+	var big_gap := 1.0
 	var bigs := 0
 	for i in range(1, count): if is_zero_approx(fposmod(float(i) * step_unit, step_big)): bigs += 1
 	# The last segment holds only what is left (70 with units of 20: three full and one of 10), so it is

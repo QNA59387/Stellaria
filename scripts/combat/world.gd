@@ -1262,9 +1262,6 @@ func _draw() -> void:
 			draw_line(enemy.pos,enemy.aim,Color(enemy_color,0.35),2,true)
 			draw_arc(enemy.aim,34,0,TAU,40,Color(enemy_color,0.8),2,true)
 			draw_arc(enemy.aim,26,0,TAU*warp_progress,36,Color("65e7ff"),3,true)
-		if kind == 11 and enemy.velocity.length_squared() > 0:
-			var boost: float = float(enemy.get("echo_boost",0))
-			draw_line(enemy.pos-enemy.velocity.normalized()*(10+24*boost),enemy.pos-enemy.velocity.normalized()*enemy.radius*0.35,Color(enemy_color,0.25+0.45*boost),2+3*boost,true)
 		if enemy.get("hatchling",false):
 			var facing: float = enemy.velocity.angle()
 			var core := PackedVector2Array()

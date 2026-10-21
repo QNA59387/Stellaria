@@ -7,7 +7,7 @@ const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const MINE_SPIN := 1.3
 const COMET_TRAIL_LIFE := 8.0
 const TRAIL_CAP := 900
-const KINDS := [4, 5, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
+const KINDS := [4, 5, 9, 10, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
 const DASH_KINDS := [4, 5]
 ## Half-width a dashing ?뚯쭊 / ?곗뇙 ?뚯쭊 adds to its own radius for contact and for the danger lane
 ## (was 8.5 for contact and 16 for the lane; user asked 2026-10-15 for the lane to be as wide as the
@@ -15,8 +15,8 @@ const DASH_KINDS := [4, 5]
 const DASH_MARGIN := 0.0
 ## Seconds of warning before a 시공 도약 leaps.
 const TEMPORAL_WARNING := 1.0
-const CONTACT_DAMAGE := {4:34.0, 5:30.0, 9:20.0, 10:16.0, 11:16.0, 12:26.0, 15:18.0, 16:22.0, 17:18.0, 18:26.0, 19:18.0, 20:22.0, 21:20.0, 22:16.0, 23:20.0, 25:24.0, 26:75.0}
-const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 11:Color("ffbd47"), 12:Color("ff5d82"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
+const CONTACT_DAMAGE := {4:34.0, 5:30.0, 9:20.0, 10:16.0, 12:26.0, 15:18.0, 16:22.0, 17:18.0, 18:26.0, 19:18.0, 20:22.0, 21:20.0, 22:16.0, 23:20.0, 25:24.0, 26:75.0}
+const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 12:Color("ff5d82"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
 const EXPLOSION_RADIUS := 150.0
 const EXPLOSION_DAMAGE := 28.0
 const TEMPORAL_BULLET_COUNT := 10
@@ -71,12 +71,6 @@ const OUTLINES := {
 
 static func initialize(e: Dictionary, speed_factor: float) -> void:
 	if int(e.kind) not in KINDS: return
-	if int(e.kind) == 11:
-		e.speed = 45.0
-		e.speed_factor = 1.0
-		e.echo_boost = 0.0
-		e.echo_boost_active = false
-		return
 	if int(e.kind) == 9:
 		e.screen_time = 0.0
 		e.warning = 0.0
@@ -164,9 +158,6 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	if e.hp <= 0: return true
 	if raw_dt < 0: raw_dt = dt
 	# dt is already adjusted by global and local slow in RunState; never scale twice.
-	if int(e.kind) == 11:
-		step_echo(s,e,dt)
-		return true
 	if int(e.kind) == 12:
 		step_explosive(s,e,dt)
 		return true
@@ -735,25 +726,6 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		s.hurt(75.0*s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
-
-static func step_echo(s: RefCounted, e: Dictionary, dt: float) -> void:
-	if e.velocity == Vector2.ZERO:
-		e.velocity = e.pos.direction_to(s.player)*30.0
-	if bool(e.echo_boost_active):
-		e.echo_boost = minf(1,float(e.echo_boost)+dt/1.8)
-	var current_speed := minf(150,30*pow(5,float(e.echo_boost)))
-	e.velocity = e.velocity.normalized()*current_speed
-	e.pos += e.velocity*dt
-	e.rotation += dt*0.3
-	var hit_x: bool = e.pos.x < e.radius or e.pos.x > 1280-e.radius
-	var hit_y: bool = e.pos.y < e.radius or e.pos.y > 720-e.radius
-	if hit_x or hit_y:
-		e.pos = e.pos.clamp(Vector2(e.radius,e.radius),Vector2(1280-e.radius,720-e.radius))
-		if hit_x: e.velocity.x = -e.velocity.x
-		if hit_y: e.velocity.y = -e.velocity.y
-		e.echo_boost = 0.0
-		e.echo_boost_active = true
-		e.velocity = e.velocity.normalized()*30.0
 
 static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
 	# User rule (2026-10-12): hatchlings are short-lived minions outside the ordinary ceiling.

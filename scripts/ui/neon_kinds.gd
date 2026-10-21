@@ -221,6 +221,11 @@ static func _hatcher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 
 
 ## Flat-shaded face colour: `normal` is 3D (z toward the viewer), lit by the star like the gems.
+## A plain lit face: from a deep shade of `colour` to `colour` itself, never past it toward white.
+static func _matte(colour: Color, normal: Vector3) -> Color:
+	var lit := clampf(normal.normalized().dot(NeonCut.LIGHT.normalized()), 0.0, 1.0)
+	return colour.darkened(0.6).lerp(colour, pow(lit, 0.9))
+
 static func _face(colour: Color, normal: Vector3) -> Color:
 	var dark := colour.darkened(0.55).lerp(Color(0.18, 0.05, 0.30), 0.30)
 	var bright := colour.lerp(Color.WHITE, 0.28)
@@ -233,7 +238,9 @@ static func _cylinder(canvas: CanvasItem, glow: Dictionary, base: Vector3, axis:
 ## A real 3D spike: a cone whose axis points `dir` (z toward the viewer) from the surface of a
 ## ball of radius `ball` around `center`. Its round base shows as an ellipse, its sides are
 ## smooth-lit by their own normals and only the side facing the viewer is drawn.
-static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, colour: Color, glowing: bool = true, opaque: bool = false) -> void:
+## `matte`: plain lit faces in the spike's own colour (no white highlight, no rim light) -- the void mine's
+## solid spikes (user request 2026-10-21: not see-through, no shine).
+static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, colour: Color, glowing: bool = true, opaque: bool = false, matte: bool = false) -> void:
 	var axis := dir.normalized()
 	var u := axis.cross(Vector3(0, 0, 1))
 	if u.length() < 0.2: u = axis.cross(Vector3(1, 0, 0))
@@ -258,9 +265,9 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 		hull_points.append(center + Vector2(ring[k].x, ring[k].y))
 		var mid: Vector3 = (norms[k] + norms[k + 1]) * 0.5
 		if mid.z < -0.1: continue
-		points.append(tip); colours.append(_face(colour, mid).lightened(0.12))
-		points.append(center + Vector2(ring[k].x, ring[k].y)); colours.append(_face(colour, norms[k]))
-		points.append(center + Vector2(ring[k + 1].x, ring[k + 1].y)); colours.append(_face(colour, norms[k + 1]))
+		points.append(tip); colours.append(_matte(colour, mid) if matte else _face(colour, mid).lightened(0.12))
+		points.append(center + Vector2(ring[k].x, ring[k].y)); colours.append(_matte(colour, norms[k]) if matte else _face(colour, norms[k]))
+		points.append(center + Vector2(ring[k + 1].x, ring[k + 1].y)); colours.append(_matte(colour, norms[k + 1]) if matte else _face(colour, norms[k + 1]))
 	var hull := Geometry2D.convex_hull(hull_points)
 	if NeonCut.capturing and hull.size() > 3:
 		# A spike is solid body: the aimed enemy's contour includes it (user request 2026-10-20).
@@ -269,10 +276,11 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 		NeonCut.captured.append(solid_part)
 	if opaque and hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty():
 		# Nothing may show through it: the whole silhouette in the shade first, the lit faces over it.
-		canvas.draw_colored_polygon(hull, _face(colour, Vector3(0.0, 0.25, 0.35)).darkened(0.12))
+		canvas.draw_colored_polygon(hull, colour.darkened(0.55) if matte else _face(colour, Vector3(0.0, 0.25, 0.35)).darkened(0.12))
 	NeonCut.triangles(canvas, points, colours)
 	if hull.size() > 2:
 		if glowing: NeonCut.neon_loop(canvas, glow, hull, colour, 1.4, 0.45)
+		elif matte: canvas.draw_polyline(hull, colour.darkened(0.35), 1.2, true)
 		else: canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), 1.4, true)
 	if glowing: (glow.spots as Array).append([tip, half * 1.1, Color(colour, 0.32)])
 
@@ -319,10 +327,10 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
 	var spike_red := Color(0.86, 0.08, 0.12)
 	for item: Array in back:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true)
+		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
 	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)])
 	for item: Array in front:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true)
+		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
 ## target; the bore glows while it aims and the beam is a thin bright column with a white core.
 static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
@@ -582,7 +590,7 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 	var warning := float(enemy.get("warning", 0.0))
 	var pulse := 0.5 + 0.5 * sin(elapsed * 9.0)
 	var aim3 := Vector3(facing.x, facing.y, 0.25).normalized()
-	_floaters(canvas, glow, center, body, elapsed, colour, 3, 1.5, int(options.seed))
+	# (The three floating satellites were removed on 2026-10-21, user request.)
 	var radius := body * 0.78
 	var stretch := 1.6
 	NeonGem.draw(canvas, glow, center, radius, 0.0, "large", int(options.seed), float(options.hit), colour, [colour.darkened(0.62), colour.lerp(Color.WHITE, 0.6)], {"axis": aim3, "point": true, "stretch": Vector3(stretch, 0.8, 0.8), "roll": 0.7, "halo": false})
@@ -662,6 +670,12 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a1))
 				canvas.draw_line(center + p0, center + p1, Color(warm, alpha), 1.3 + 1.5 * (1.0 - mix), true)
 
+## A direction round a trail cap at `angle` from `outward`, shortened along `outward` by `squash`.
+static func _cap_direction(outward: Vector2, angle: float, squash: float) -> Vector2:
+	var d := outward.rotated(angle)
+	var along := d.dot(outward)
+	return d - outward * along * (1.0 - squash)
+
 ## The comet's damage trail as one smooth streak of light. Each point is a circle of damage (radius
 ## * sqrt of its life ratio, plus 8.5 reach); a strip through them (shared edge vertices, so it
 ## holds together round a turn) is filled with a gradient across its width: white-hot in the
@@ -733,11 +747,14 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 					points.append(verts[v]); colours.append(shades[v])
 		# A rounded cap where a trail stops for good (its comet died, user request 2026-10-20 with a
 		# sketch): a half disc in the same gradient, bulging past the last point along the trail.
-		# Both ends: the oldest end always, the newest one when its comet is gone.
-		var ends: Array = [[run[0], run[1]]]
-		if not heads.has(int(run[count - 1].owner)): ends.append([run[count - 1], run[count - 2]])
+		# Both ends get a cap (user request 2026-10-21: the trail ended flat while the glow round the
+		# comet was round). The head end is its own piece: the same colour bands as the ribbon, bent
+		# round in a half-ellipse a little shorter than it is wide, so it reads as the ribbon flowing
+		# into the comet's glow rather than a disc stuck on; the comet body is drawn over its middle.
+		var ends: Array = [[run[0], run[1], 1.0], [run[count - 1], run[count - 2], 0.8 if heads.has(int(run[count - 1].owner)) else 1.0]]
 		for pair: Array in ends:
 			var tail: Dictionary = pair[0]
+			var squash: float = pair[2]
 			var outward: Vector2 = Vector2(tail.pos) - Vector2(pair[1].pos)
 			outward = outward.normalized() if outward.length() > 0.01 else Vector2.RIGHT
 			var reach := float(tail.reach)
@@ -748,8 +765,8 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 				for k in steps:
 					var a0 := -PI * 0.5 + PI * float(k) / float(steps)
 					var a1 := -PI * 0.5 + PI * float(k + 1) / float(steps)
-					var d0 := outward.rotated(a0)
-					var d1 := outward.rotated(a1)
+					var d0 := _cap_direction(outward, a0, squash)
+					var d1 := _cap_direction(outward, a1, squash)
 					var r_out := reach * absf(float(offsets[outer_side]))
 					var r_in := reach * absf(float(offsets[inner_side]))
 					var c_out := Color(tints[outer_side], float(strengths[outer_side]) * float(tail.alpha) * 0.85)
@@ -1040,8 +1057,7 @@ static func _rapid(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 ## with chunks drifting off it and sparks thrown out.
 static func _blast(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	# Redesigned 2026-10-20 (user request: no spoke/spike look; an explosive identity with a halo).
-	# Idle: a calm heat corona behind the rock, soft flame tongues licking off its rim and embers
-	# drifting away, breathing slowly; nothing about it says "about to blow". Arming (the rules'
+	# Idle: a calm heat corona behind the rock and embers drifting away, breathing slowly; nothing about it says "about to blow". Arming (the rules'
 	# `warning`, 1 s): anticipation -- the rock squeezes in while the light and the embers are drawn
 	# into it, the seams go white, and at the very end it swells for an instant. The burst and its
 	# aftermath are the world's enemy_explosion effect.
@@ -1058,17 +1074,7 @@ static func _blast(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 	# The halo behind everything.
 	for k in 3:
 		_back_glow(glow, c, body * (1.5 + 0.35 * float(k) + 0.12 * breath + 0.9 * gather), Color(ember.lerp(white_hot, 0.5 * gather), (0.30 - 0.07 * float(k)) + 0.35 * gather))
-	# Flame tongues: soft, fading to nothing at their tips (no hard spikes), short while idle, leaning
-	# inward and shrinking as it arms.
-	for k in 11:
-		var around := float(k) * TAU / 11.0 + turn * 0.25 + 0.3 * sin(elapsed * 0.7 + float(k))
-		var flick := 0.5 + 0.5 * sin(elapsed * (4.0 + 0.6 * float(k % 3)) + float(k) * 2.3)
-		var d := Vector2.from_angle(around)
-		var root := c + d * size * 0.88
-		var length := body * (0.30 + 0.16 * flick) * (1.0 - 0.6 * gather)
-		var tip := root + d.rotated(0.35 * sin(elapsed * 2.0 + float(k))) * length
-		var w := d.orthogonal() * body * 0.13
-		canvas.draw_polygon(PackedVector2Array([root + w, tip, root - w]), PackedColorArray([Color(ember, 0.55), Color(1.0, 0.8, 0.4, 0.0), Color(ember, 0.55)]))
+	# (The ring of flame tongues was removed on 2026-10-21: it stood apart from the rock, user report.)
 	# Embers: drifting out while idle, pulled in while arming.
 	for k in 9:
 		var cycle := fposmod(elapsed * (0.35 + 0.05 * float(k % 4)) + float(k) * 0.37, 1.0)
@@ -1629,7 +1635,8 @@ static func _rush(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var heat := 0.55 + 0.45 * sin(elapsed * 8.0) + (0.4 if warning > 0.0 or dashing else 0.0)
 	var seed_value := int(options.seed)
 	_back_glow(glow, center, size * 2.2, Color(1.0, 0.15, 0.65, 0.35 + 0.15 * heat))
-	NeonSpecials._flame(glow, center + back * size * 0.5, back, size * (3.4 if dashing else 1.8), size * 0.42, colour, elapsed, seed_value)
+	# The flame grows out of the V notch itself (it hung free of the body before, user report 2026-10-21).
+	NeonSpecials._flame(glow, center + back * size * 0.22, back, size * (3.4 if dashing else 1.8), size * 0.42, colour, elapsed, seed_value)
 	_rush_trail(canvas, glow, enemy, size, elapsed, seed_value, center, back)
 	var spin := Basis(Vector3(0, 0, 1), heading) * Basis(Vector3(1, 0, 0), 0.20 * sin(elapsed * 2.5))
 	var nose := spin * Vector3(size, 0, 0)

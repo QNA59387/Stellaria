@@ -19,6 +19,7 @@ func capture() -> void:
 		"measure": await measure()
 		"batch3": await batch3()
 		"batch4": await batch4()
+		"fix1021": await fix1021()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -98,8 +99,7 @@ func codex() -> void:
 	var back := ColorRect.new(); back.color = Color(0.1, 0.1, 0.12); back.size = Vector2(1280, 720)
 	holder.add_child(back)
 	root.add_child(holder)
-	var kinds: Array = []
-	for meteor: Dictionary in catalog.meteors: kinds.append(int(meteor.id))
+	var kinds: Array = load("res://scripts/ui/codex_data.gd").order(catalog.meteors) # what the codex really lists
 	for i in kinds.size():
 		var preview: Control = Preview.new()
 		holder.add_child(preview)
@@ -229,6 +229,31 @@ func batch4() -> void:
 	await process_frame
 	await process_frame
 	await shoot("batch4-codex-line")
+	run.queue_free()
+	await process_frame
+
+## 2026-10-21 fixes: a comet flying with its trail, the ultimate gauge the moment it fills and a while
+## after, the health bar with its black gaps.
+func fix1021() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.max_hp = 260.0; s.hp = 215.0
+	var comet: Dictionary = s.spawn_enemy(Vector2(150, 200), 20)
+	comet.velocity = Vector2(240, 60); comet.speed = 240.0
+	for frame in 45:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(900, 600), false)
+		run._update_hud()
+		await process_frame
+	await shoot("fix-comet")
+	s.ult_charge = s.Ultimates.MAX
+	run._update_hud()
+	for frame in 8: await process_frame
+	await shoot("fix-ult-burst")
+	for frame in 50:
+		run._update_hud()
+		await process_frame
+	await shoot("fix-ult-ready")
 	run.queue_free()
 	await process_frame
 

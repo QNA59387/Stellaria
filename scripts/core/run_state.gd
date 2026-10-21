@@ -11,7 +11,8 @@ signal shake(strength: float, duration: float)
 signal damaged(at: Vector2, amount: float, tag: String, id: int, lethal: bool)
 
 const BASIC_KINDS := [0, 1, 2, 3]
-const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+## 11 (가속) was deleted on 2026-10-21 (user request); its data entry stays only so ids keep their places.
+const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
@@ -562,7 +563,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				SpecialEnemies.hatch(self,enemy,[-0.55,0.55])
 			feedback.emit("kill", enemy.pos)
 			event.emit("kill")
-		elif int(enemy.kind) not in [11,13,14,26] and (enemy.pos.y > 820 or enemy.pos.x < -150 or enemy.pos.x > 1430):
+		elif int(enemy.kind) not in [13,14,26] and (enemy.pos.y > 820 or enemy.pos.x < -150 or enemy.pos.x > 1430):
 			# Source kill loop: a meteor more than 150 px outside the left or right edge or 100 px
 			# below the screen (Arcade y < -100) is removed without kill credit. Echo, bosses and
 			# the rush meteor are exempt; nothing is removed above the screen.

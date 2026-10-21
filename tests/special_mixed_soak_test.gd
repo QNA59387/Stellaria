@@ -47,7 +47,7 @@ func verify() -> void:
 			for key: String in ["hostile","prism_waves","temporal_summons","mine_zones","waves","trails"]:
 				if not s.get(key).is_empty(): live_patterns[key] = true
 		check(not s.over and s.elapsed >= start+120,"%dfps two simulated minutes complete" % fps)
-		check(seen.size() == 25,"%dfps all twenty-five kinds injected across combined encounters" % fps)
+		check(seen.size() == State.IMPLEMENTED_KINDS.size(),"%dfps all %d implemented kinds injected across combined encounters" % [fps, State.IMPLEMENTED_KINDS.size()])
 		check(bounded and finite,"%dfps caps and finite positions stay valid" % fps)
 		check(s.kills > 0 and card_count > 0,"%dfps combat and growth continue" % fps)
 		check(live_patterns.size() == 6,"%dfps every special hazard collection becomes active" % fps)

@@ -90,7 +90,7 @@ func verify() -> void:
 	# --- E5: meteors far outside the screen are removed without credit.
 	for row: Array in [[0,Vector2(-160,380),false],[0,Vector2(-140,380),true],[0,Vector2(1440,380),false],[0,Vector2(1420,380),true],
 			[0,Vector2(640,830),false],[0,Vector2(640,810),true],[0,Vector2(640,-400),true],[4,Vector2(-160,380),false],[24,Vector2(-160,380),false],
-			[11,Vector2(-160,380),true],[13,Vector2(-160,380),true],[14,Vector2(-160,380),true]]:
+			[13,Vector2(-160,380),true],[14,Vector2(-160,380),true]]:
 		s = fresh(320); s.mid_boss_spawned = false; s.final_boss_spawned = false
 		e = place(s,int(row[0]),row[1])
 		if int(row[0]) in [13,14]: s.boss_intro = 0

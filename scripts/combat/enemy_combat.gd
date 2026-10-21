@@ -39,7 +39,7 @@ static func roll_kind(s: RefCounted) -> int:
 			if int(enemy.kind) == 17 and enemy.hp > 0: prism_count += 1
 		if prism_count < 2: others.append(17)
 	if s.elapsed >= 125: others.append(25)
-	# User request 2026-10-15: the accelerating meteor (kind 11) is gone from the game.
+	# The accelerating meteor (kind 11) left the game on 2026-10-15 and its code on 2026-10-21.
 	if s.elapsed >= 140: others.append(18)
 	if s.elapsed >= 150: others.append(19)
 	return weighted(s, others,

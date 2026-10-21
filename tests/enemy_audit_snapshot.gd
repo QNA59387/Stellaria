@@ -5,7 +5,7 @@ const State = preload("res://scripts/core/run_state.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 const EnemyCombat = preload("res://scripts/combat/enemy_combat.gd")
 const PLAYER := Vector2(640,380)
-const KINDS := [0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,17,18,19,20,21,22,23,24,25,26]
+const KINDS := [0,1,2,3,4,5,6,7,8,9,10,12,15,16,17,18,19,20,21,22,23,24,25,26]
 const ALL := ["x","y","vx","vy","attack","warning","alive","hostile","trails","waves","mines","prisms","enemies","damage","hits"]
 const MASK := {19:["x","y","vx","vy","attack","warning","alive"],
 	21:["x","y","vx","vy","attack","warning","alive","hostile","trails","waves","mines","prisms"]}
@@ -29,10 +29,7 @@ func place(s: RefCounted, kind: int, dx: float, dy: float, attack: float = 1.0, 
 	var e: Dictionary = s.spawn_enemy(at(dx,dy),kind)
 	var base: Dictionary = catalog.meteors[kind]
 	e.radius = float(base.radius); e.hp = hp; e.max_hp = hp; e.attack = attack; e.velocity = Vector2.ZERO; e.screen_time = 3.0
-	if kind == 11:
-		e.speed = 45.0; e.speed_factor = 1.0
-	else:
-		e.speed = float(base.speed); e.speed_factor = 0.56
+	e.speed = float(base.speed); e.speed_factor = 0.56
 	if kind == 23: e.satellites = [55.0,55.0,55.0]
 	if kind == 24:
 		e.treasure_lifetime = 8.0; e.velocity = Vector2(30,0)
@@ -155,7 +152,7 @@ func snapshot() -> void:
 		result["hit_steps_near_%d" % kind] = hit_steps(kind,120,-40)
 	for row: Array in [["left_out",0,-160,340],["left_in",0,-140,340],["right_out",0,1440,340],["right_in",0,1420,340],
 			["below_out",0,640,-110],["below_in",0,640,-90],["above_far",0,640,1000],
-			["echo_exempt",11,-160,340],["rush_exempt",26,-160,340],["dash_left_out",4,-160,340],["treasure_left_out",24,-160,340]]:
+			["rush_exempt",26,-160,340],["dash_left_out",4,-160,340],["treasure_left_out",24,-160,340]]:
 		var s := quiet(); var e := place(s,int(row[1]),float(row[2])-640,float(row[3])-340)
 		if int(row[1]) == 26:
 			e.rush_stage = "chase"; e.rush_timer = 5.0; e.pos = Vector2(float(row[2]),720-float(row[3])); e.velocity = Vector2.ZERO
@@ -166,19 +163,14 @@ func snapshot() -> void:
 		s.hostile.append({"pos":Vector2(float(row[1]),720-float(row[2])),"velocity":Vector2.ZERO,"age":0.0,"radius":4.0,"damage":10.0,"source":0})
 		tick(s)
 		result["hostile_bounds_"+String(row[0])] = [s.hostile.size()]
-	var echo_state := quiet(); var echo := place(echo_state,11,-580,0); echo.velocity = Vector2(-30,0)
-	var echo_trail: Array = []
-	for step in 480:
-		tick(echo_state,1.0/60)
-		if (step+1) % 30 == 0: echo_trail.append([echo.pos.x,720-echo.pos.y,echo.velocity.x,-echo.velocity.y,echo.echo_boost,echo.echo_boost_active])
-	result.echo_wall_bounce = echo_trail
+	# Kind 11 (가속) and its wall bounce were deleted on 2026-10-21 (user request).
 	for elapsed: int in [30,50,70,100,140,190,250,400]: result["spawn_roll_%d" % elapsed] = roll_frequencies(elapsed)
 	result.spawn_roll_30_two_shooters = roll_frequencies(30,[6,7])
 	result.spawn_roll_190_two_prisms = roll_frequencies(190,[17,17])
 	for elapsed: int in [0,59,61,200,301,420]:
 		var rows: Array = []
 		for kind in 27:
-			if kind in [13,14]: continue
+			if kind in [11,13,14]: continue # 11 (가속) was deleted on 2026-10-21
 			var s := quiet(elapsed)
 			var e: Dictionary = s.spawn_enemy(Vector2(300,420),kind)
 			var base: Dictionary = catalog.meteors[kind]
@@ -186,7 +178,6 @@ func snapshot() -> void:
 			if kind in [4,5]: row.append(float(e.speed)/float(e.speed_factor))
 			if kind == 23: row.append(e.satellites)
 			if kind == 21: row.append(e.attack)
-			if kind == 11: row.append_array([e.speed,e.speed_factor])
 			rows.append(row)
 		result["spawn_stats_%d" % elapsed] = rows
 	result.amplifier_before_5s = buff_case(4.9,100)
