@@ -40,6 +40,7 @@ var shield_bar: Control
 var experience: Control
 var parry_chip: Control
 var pause_button: Button
+var light_pause: Control
 var target_button: Button
 var target_icon: Control
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
@@ -356,6 +357,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		if confirm: _confirm_give_up()
 		else: _show_panel(Info.PAUSE)
 		return
+	if modal_kind == "light_pause":
+		# The light pause: its key or ENTER goes on, ESC opens the full panel, nothing else reaches the game.
+		if event.is_echo(): return
+		if event.is_action_pressed("light_pause") or event.is_action_pressed("confirm_action"): _end_light_pause()
+		elif event.is_action_pressed("pause_codex"):
+			_end_light_pause()
+			_show_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("light_pause") and not event.is_echo() and modal_kind == "" and not state.over:
+		_show_light_pause()
+		get_viewport().set_input_as_handled()
+		return
 	if state.paused and PanelView.is_panel(modal_kind) and not event.is_echo() and (event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")):
 		# Source pause keys: Q asks to give up, ENTER closes like ESC.
 		if event.is_action_pressed("give_up"): _ask_give_up()
@@ -509,8 +523,11 @@ func _build_ui() -> void:
 	pause_button.custom_minimum_size = Vector2(40, 40)
 	pause_button.position = Vector2(1226, 640)
 	pause_button.size = Vector2(40, 40)
-	pause_button.pressed.connect(_show_pause)
+	pause_button.pressed.connect(_on_pause_button)
 	root.add_child(pause_button)
+	light_pause = load("res://scripts/ui/light_pause.gd").new()
+	root.add_child(light_pause)
+	root.move_child(light_pause, 0) # under every HUD element: it darkens the field, not the HUD
 	var pause_icon := TimerIcon.new()
 	pause_icon.glyph = "pause"
 	pause_icon.color = Color("7fd6ff")
@@ -1156,6 +1173,24 @@ func _show_target_mode() -> void:
 func _show_pause() -> void:
 	_show_panel(Info.PAUSE)
 
+## The pause button (user request 2026-10-22): a light pause over the dimmed field instead of the ESC panel; pressed again it goes on.
+func _on_pause_button() -> void:
+	if modal_kind == "light_pause": _end_light_pause()
+	elif modal_kind == "": _show_light_pause()
+	else: _show_pause()
+
+func _show_light_pause() -> void:
+	if state.over or state.dying or modal_kind != "": return
+	state.paused = true
+	modal_kind = "light_pause"
+	light_pause.open()
+
+func _end_light_pause() -> void:
+	if modal_kind != "light_pause": return
+	light_pause.close()
+	modal_kind = ""
+	state.paused = false
+
 func _show_probability() -> void:
 	_show_panel(Info.ODDS)
 
@@ -1205,6 +1240,9 @@ func _confirm_give_up() -> void:
 	state.finish()
 
 func _resume() -> void:
+	if modal_kind == "light_pause":
+		_end_light_pause()
+		return
 	give_up_confirm = false
 	if not state.cards.is_empty() and not state.over:
 		# Back to the choice that the panel covered; its reveal clocks continue.
