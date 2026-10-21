@@ -178,6 +178,9 @@ static func _pose_of(name: String, t: float, e: Dictionary) -> Dictionary:
 		"p21": # rises and raises the sky: lifts while the stars are called, slams down with each wave
 			if not acting: return {"offset": Vector2(0, -r * 0.25 * u), "scale": 1.0 + 0.12 * u, "glow": u}
 			return {"offset": Vector2(0, r * 0.1 * pow(1.0 - fposmod(v * 3.0, 1.0), 3.0)), "glow": 0.8, "crack": 0.4}
+		"p23": # rears back and calls its blade: a pull, then a jolt with every slash
+			if not acting: return {"offset": Vector2(0, -r * 0.2 * u), "glow": u, "crack": 0.3 * u}
+			return {"offset": jitter * r * 0.05 * pow(1.0 - fposmod(v * 5.0, 1.0), 2.0), "glow": 0.7}
 		"p22": # sways side to side, each wall flung with a twist
 			return {"spin": 0.8 * sin(t * TAU * 2.0), "offset": Vector2(sin(t * TAU * 2.0), 0.0) * r * 0.12, "glow": 0.4 + 0.3 * u}
 	return {}

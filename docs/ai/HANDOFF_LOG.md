@@ -1243,3 +1243,22 @@ Funplay MCP was available (get_project_info / get_scene_info: port 8766, the edi
 - Ultimate ready (Overwatch-like): a white flash and two shock rings the moment it fills; while ready light sweeps round the ring, a gold halo breathes, sparks circle it and the SPACE tag glows (`ultimate_gauge.gd`).
 - Comet trail: both ends are capped; the head end is its own piece (`_cap_direction`, a half-ellipse 0.8 as long as it is wide, in the ribbon's colour bands) so the ribbon flows into the comet's glow.
 - Capture tool: `tests/visual_fixes_capture.gd -- fix1021`; the codex grid mode lists only what the codex lists (CodexData.order). Evidence: validation/20261021-vf-codex-*.png, -fix-*.png (inspected). Regression validation/20261021-fix1021-regression-summary.log: only the 2 pre-existing failures after fixing special_mixed_soak and the enemy snapshot (18/0, 88/0).
+
+## 2026-10-21 KST — User batch B (in progress, paused at the user's request) — Claude Opus 5.5 (Claude Code, local)
+
+Done in code (compile 0 errors; focused suites green: boss_patterns 31/0, boss_moves 167/0, boss_foundation 65/0, boss_integration 100/0, visual_fixes_1020 89 checks; full regression b1021 was still running at the pause -- result in validation/20261021-b1021-regression-summary.log, not yet read):
+- Ship shield bubble sized and centred on the drawn hull; ship-select preview no longer bobs; ship-select stats on their own plate, pros/cons/ultimate as coloured rows (no overlap).
+- Targeting: nearest by distance to the body's edge (the enemy under the cursor wins at once); new target-mode switch beside the pause button ("mouse" / "ship", App.target_mode in settings.json).
+- Void mine: its body no longer adds glow on top of the spikes (that made them look see-through). Sniper satellites gone (earlier). Cutter: barbs, wing prongs, needle nose; trail wider with a haze layer, electric core and embers.
+- Screen-wide damage numbers: NOT reproduced (storm and judgment show a number on every enemy in a probe; ultimates not probed) -- ask the user which card.
+- 절대 균열: the cut maximum shows as a corrupted violet striped end on enemy bars and the boss bar.
+- XP gems: the source sprite model (render_cache.py gem: faint disc, diamond, outer diamond from grade 3) at (5 + 0.7 x grade) x 3.4 px.
+- Level-up: the moment plays while the game keeps running (RunState.draw_hold); only the card choice pauses. Dash/ultimate work during it; the old "any press skips" was removed.
+- Enemy bars: fixed 76 px, segments per 5 health with a wide black gap per 50 (x10 when thinner than 3 px).
+- Observer plates 5,000 each, cracking by their own health; boss-summoned rocks 1,000 health with an armoured model and no name label.
+- Final boss: phase 4 removed (PHASES 14:3). Bar 1 empty -> 4.2 s evolution (camera push in, burst, pull out), 50,000-health evolved form (scaled like bar 1), radius x1.6, wings, crown, cracks; the field becomes RunState.WIDE_FIELD (1.5x, camera = viewport canvas_transform; screen overlays use the view rect); boss bar at its grandest (flames, sparks, double gold frame). Phase 3 set merges the old phase 4 and the new #23 구역 절단 (the cutter slicing lanes; boss_slashes). #13 clock laser raises a cover near the ship (boss_cover) that stops the beam.
+- Boss kill animation: the fallen body (RunState.last_dead_boss) shakes, cracks with light and swells before the burst.
+- Badges: the star on the medal removed.
+- Outline sheets of every codex meteor: validation/20261021-outline-sheet-1.png / -2.png (sent to the user for marking odd outlines).
+- Tests updated for the new rules (boss patterns/moves/foundation/integration, visual_fixes bar units and plate cracks).
+- NOT verified: feel of the evolution/camera, wide-field balance (50,000 hp), #23 and the cover in play, the regression result.

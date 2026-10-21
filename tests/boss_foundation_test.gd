@@ -85,11 +85,11 @@ func verify() -> void:
 	check(e.phase == 2 and is_equal_approx(e.speed,speed*1.28),"final phase two at 50 percent of bar 1")
 	e.hp = 0.0; tick(s)
 	check(e.phase == 3 and int(e.bar) == 2 and is_equal_approx(e.hp,e.max_hp) and s.final_boss_defeated_at < 0,"bar 1 empty: transformation, bar 2 full, phase three")
-	for i in 200:
+	for i in 300: # the evolution lasts 4.2 s
 		if not s.cards.is_empty(): s.choose_card(0) # level-up cards from the mid boss's experience would hold the clock
 		tick(s,1.0/60.0)
 	e.hp = e.max_hp*0.5; tick(s)
-	check(e.phase == 4 and is_equal_approx(e.speed,speed*1.28*1.18),"final phase four at 50 percent of bar 2")
+	check(e.phase == 3 and is_equal_approx(e.speed,speed*1.28),"the evolved form keeps one phase (no phase four, 2026-10-21)")
 	s.elapsed = 400; s.spawning = false; defeat(s,e)
 	check(s.final_boss_defeated_at == 400 and s.rush_next == 430 and s.encounter_stage == "survival","final defeat enables rush30seconds later")
 	check(s.pending_special_rewards.size() == 2 and s.discovered.has(14),"each boss has a separate special reward and discovery")

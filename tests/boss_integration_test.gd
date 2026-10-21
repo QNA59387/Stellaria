@@ -34,7 +34,7 @@ func verify() -> void:
 	e.phase = 2; e.bar = 1; e.screen_time = 3; e.speed = 0; e.attack = 100
 	s.advance_frame(0.2,Vector2.ZERO,s.player,false)
 	check(s.boss_arena_radius == 730,"the arena stays open on the first bar")
-	e.phase = 4; e.bar = 2
+	e.phase = 3; e.bar = 2 # the evolved form (one phase since 2026-10-21)
 	s.player = Vector2(1260,690)
 	s.advance_frame(0.2,Vector2.ONE,s.player,false)
 	check(s.boss_arena_radius < 730 and s.boss_arena_radius > 725,"the arena starts closing slowly on the second bar (%.1f)" % s.boss_arena_radius)
@@ -60,7 +60,7 @@ func verify() -> void:
 		for target: RefCounted in [s,control]:
 			e = target.spawn_enemy(Vector2(450,280),14)
 			# Already in the last phase: a phase change would freeze only the frame-driven state.
-			e.phase = 4; e.bar = 2; e.hp = e.max_hp*0.3; e.speed = 30
+			e.phase = 3; e.bar = 2; e.hp = e.max_hp*0.3; e.speed = 30
 			e.attack = 0.7; e.special_timer = 0; e.core_cycle = 0; e.screen_time = 3
 			target.invincible = 100; target.boss_arena_radius = 400
 			target.BossSpecial.rotating(target,e,2)
@@ -104,7 +104,7 @@ func verify() -> void:
 				phase_seen = maxi(phase_seen,int(e.phase))
 				peaks[0] = maxi(peaks[0],s.bullets.size()); peaks[1] = maxi(peaks[1],s.hostile.size()); peaks[2] = maxi(peaks[2],s.enemies.size())
 			check(not s.over and s.total_damage > 0,"build%d damages boss%d and survives fixture" % [build_index,kind])
-			check(patterns_seen.size() >= 5 and phase_seen == (2 if kind == 13 else 4),"build%d runs many patterns and reaches boss%d's last phase (%d patterns)" % [build_index,kind,patterns_seen.size()])
+			check(patterns_seen.size() >= 4 and phase_seen == (2 if kind == 13 else 3),"build%d runs many patterns and reaches boss%d's last phase (%d patterns)" % [build_index,kind,patterns_seen.size()])
 			check(modal_frozen,"build%d freezes compound encounter in modals" % build_index)
 			check(peaks[0] <= 180 and peaks[1] <= 240 and peaks[2] <= 20,"card/boss combination remains bounded")
 			check(s.enemies.all(func(v: Dictionary) -> bool: return int(v.kind) in [13,14] or v.get("boss_summoned",false)),"no random enemy leaks into boss encounter")
@@ -129,7 +129,7 @@ func verify() -> void:
 		for revive in [false,true]:
 			s = fresh(); e = s.BossFlow.begin(s,kind); s.boss_intro = 0
 			e.pos = Vector2(400,300); e.speed = 0; e.hp = 1; e.special_timer = INF; e.attack = 100
-			e.phase = 2 if kind == 13 else 4
+			e.phase = 2 if kind == 13 else 3
 			if kind == 14: e.bar = 2; e.finale_done = true
 			s.hp = 1; s.shield = 0; s.stats.shield = 0; s.invincible = 0
 			if revive: s.stats.revive = 1

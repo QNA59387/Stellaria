@@ -119,10 +119,10 @@ func verify() -> void:
 	# --- Batch 2: enemy bars, shield cracks ---
 	var EnemyBars: GDScript = load("res://scripts/ui/enemy_bars.gd")
 	var NeonKinds: GDScript = load("res://scripts/ui/neon_kinds.gd")
-	check(EnemyBars.seg_unit(4.0, 80.0) == 1.0 and EnemyBars.seg_unit(70.0, 120.0) == 5.0 and 125000.0 / EnemyBars.seg_unit(125000.0, 190.0) <= 190.0 / 7.0, "enemy bar units keep every segment at least 7 px")
+	check(EnemyBars.seg_unit(4.0, 76.0) == 5.0 and EnemyBars.seg_unit(70.0, 76.0) == 5.0 and EnemyBars.seg_unit(200.0, 76.0) == 50.0 and 125000.0 / EnemyBars.seg_unit(125000.0, 76.0) <= 76.0 / 3.0, "enemy bars count in 5 (50 big), tenfold when segments would be under 3 px")
 	var stages: Array = []
-	for part: float in [1.0, 0.8, 0.74, 0.5, 0.49, 0.26, 0.24, 0.0]: stages.append(NeonKinds.shield_crack_stage({"hp": part * 15000.0, "max_hp": 15000.0}))
-	check(stages == [0, 0, 1, 1, 2, 2, 3, 3], "shield crack stages at 75 / 50 / 25%% of the current bar (%s)" % [stages])
+	for part: float in [1.0, 0.8, 0.74, 0.5, 0.49, 0.26, 0.24, 0.0]: stages.append(NeonKinds.shield_crack_stage(part))
+	check(stages == [0, 0, 1, 1, 2, 2, 3, 3], "plate crack stages at 75 / 50 / 25%% of the plate's own health (%s)" % [stages])
 
 	# --- Batch 3: a comet's trail stops where it dies ---
 	var cs := fresh()
@@ -171,11 +171,14 @@ func verify() -> void:
 	check(lr.modal_kind == "levelup" and not lr.overlay.visible and lr.levelup_fx.playing(), "a level-up first plays its moment, no cards yet")
 	lr._select_card(1)
 	check(lr.state.cards.size() == 3, "nothing is chosen during the moment")
+	var clock_before: float = lr.state.elapsed
+	for i in 10: await physics_frame
+	check(lr.state.elapsed > clock_before + 0.1 and lr.modal_kind == "levelup", "the game keeps running while the moment plays (2026-10-21)")
 	var frames := 0
 	while lr.modal_kind == "levelup" and frames < 120:
 		await physics_frame
 		frames += 1
-	check(lr.modal_kind == "cards" and lr.overlay.visible and frames >= 45 and frames <= 65, "then the cards are dealt after about 0.9 s at 60 Hz (%d frames)" % frames)
+	check(lr.modal_kind == "cards" and lr.overlay.visible and frames >= 35 and frames <= 65, "then the cards are dealt after about 0.9 s at 60 Hz (%d frames, 10 already waited)" % frames)
 	lr.queue_free()
 	await process_frame
 

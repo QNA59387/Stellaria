@@ -11,13 +11,19 @@ const MID_BOSS_HEALTH := 3000.0
 const FINAL_BOSS_HEALTH := 15000.0
 const FINAL_BOSS_BARS := 2
 const TRANSFORM_TIME := 3.0
+## The evolution (user request 2026-10-21): when the first bar empties the final boss bursts, the view
+## closes in on it, and it rises as a bigger form with EVOLVED_HEALTH (scaled like its first bar) on a
+## field 1.5x as large (RunState.WIDE_FIELD). The evolved form has one phase (3); phase 4 is gone.
+const EVOLVE_TIME := 4.2
+const EVOLVED_HEALTH := 50000.0
+const EVOLVED_SIZE := 1.6
 const BossPatterns = preload("res://scripts/combat/boss_patterns.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const BossFinale = preload("res://scripts/combat/boss_finale.gd")
 ## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
 const MAX_RUSHERS := 3
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
-const PHASES := {13:2,14:4}
+const PHASES := {13:2,14:3}
 # HP ratios (of the current bar) at which the next phase starts. The phase logic, the HUD markers
 # and the codex text all read this one table. The final boss's phase 3 starts with its second bar.
 const PHASE_THRESHOLDS := {13:[0.5],14:[0.5]}
@@ -99,6 +105,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	e.attack = float(e.attack)-dt
 	e.weak = maxf(0.0,float(e.get("weak",0.0))-raw_dt)
 	e.transform = maxf(0.0,float(e.get("transform",0.0))-raw_dt)
+	e.evolve = maxf(0.0,float(e.get("evolve",0.0))-raw_dt)
 	if int(e.kind) == 14:
 		BossFinale.sample_damage(s,e)
 		if BossFinale.step(s,e,raw_dt): return
@@ -115,7 +122,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
 		s.event.emit("boss_phase")
 		s.BossFx.phase_up(s,e,next)
-	var inside: bool = Rect2(0,78,1280,642).has_point(e.pos)
+	var inside: bool = s.play_rect().has_point(e.pos)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var ready: bool = inside and float(e.screen_time) >= 3.0
 	if float(e.dash) > 0:
@@ -166,11 +173,16 @@ static func intercept_death(s: RefCounted, e: Dictionary) -> bool:
 		BossFinale.begin(s,e)
 		return true
 	e.bar = int(e.get("bar",1))+1
+	e.max_hp = float(e.max_hp) * EVOLVED_HEALTH / FINAL_BOSS_HEALTH
 	e.hp = e.max_hp; e.ghost = e.max_hp
-	e.phase = 3; e.attack = TRANSFORM_TIME+0.8
+	e.erase("ult_origin"); e.erase("ult_cut") # a new body: earlier cuts of its maximum do not carry over
+	e.radius = float(e.radius) * EVOLVED_SIZE
+	e.evolved = true; e.evolve = EVOLVE_TIME; e.evolve_at = e.pos
+	e.phase = 3; e.attack = EVOLVE_TIME+0.8
 	_cancel_move(s,e)
-	s.BossFx.start_transform(s,e,TRANSFORM_TIME)
-	s.BossFx.play(e,"transform",TRANSFORM_TIME)
+	s.field = s.WIDE_FIELD
+	s.BossFx.start_transform(s,e,EVOLVE_TIME)
+	s.BossFx.play(e,"transform",EVOLVE_TIME)
 	s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*3)
 	s.event.emit("boss_phase")
 	s.event.emit("boss_roar")
@@ -203,18 +215,19 @@ const SWEEP_SIZE := 330.0
 const SWEEP_VOID := 3.2
 
 ## [corner point, point on the vertical edge, point on the horizontal edge] of corner 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right.
-static func corner_points(corner: int) -> Array[Vector2]:
-	var x := 0.0 if corner % 2 == 0 else 1280.0
-	var y := 78.0 if corner < 2 else 720.0
-	var dx := SWEEP_SIZE if corner % 2 == 0 else -SWEEP_SIZE
-	var dy := SWEEP_SIZE * 0.8 if corner < 2 else -SWEEP_SIZE * 0.8
+static func corner_points(corner: int, area: Rect2 = Rect2(0, 78, 1280, 642)) -> Array[Vector2]:
+	var k := area.size.x / 1280.0
+	var x := area.position.x if corner % 2 == 0 else area.end.x
+	var y := area.position.y if corner < 2 else area.end.y
+	var dx := SWEEP_SIZE * k if corner % 2 == 0 else -SWEEP_SIZE * k
+	var dy := SWEEP_SIZE * 0.8 * k if corner < 2 else -SWEEP_SIZE * 0.8 * k
 	return [Vector2(x, y), Vector2(x, y + dy), Vector2(x + dx, y)]
 
 ## Starts `count` sweeps, bottom corners first, 0.45 s apart.
 static func start_corner_sweeps(s: RefCounted, count: int) -> void:
 	var order := [2, 3, 0, 1]
 	for i in mini(count, 4):
-		var points := corner_points(order[i])
+		var points := corner_points(order[i], s.play_rect())
 		var a: Vector2 = points[1]
 		var b: Vector2 = points[2]
 		var direction := (b - a).normalized()
@@ -286,6 +299,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 		s.final_due = s.elapsed+120
 		s.encounter_stage = "intermission"
 	elif int(e.kind) == 14 and s.final_boss_defeated_at < 0:
+		s.field = s.SCREEN # the wide field ends with the evolved boss
 		s.final_boss_spawned = true
 		s.final_boss_defeated_at = s.elapsed
 		if s.surge_time < 0: s.surge_time = s.elapsed
@@ -302,6 +316,7 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.last_boss_kind = int(e.kind)
+	s.last_dead_boss = e.duplicate(true)
 	s.effect.emit("boss_death", e.pos, Vector2.ZERO, float(e.radius))
 	s.shake.emit(14.0, 1.3)
 	s.BossFx.death(s)

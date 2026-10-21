@@ -30,6 +30,7 @@ var stats_label: Label
 var stats_value_label: Label
 var info_label: Label
 var cards_label: Label
+var info_rich: RichTextLabel
 
 ## Draws the chosen ship large, slowly turning its engines; nothing here touches the run.
 class Preview extends Control:
@@ -40,8 +41,9 @@ class Preview extends Control:
 		queue_redraw()
 	func _draw() -> void:
 		var time := Time.get_ticks_msec() * 0.001
-		var centre := size * 0.5 + Vector2(0, 34.0 + 5.0 * sin(time * 1.6))
-		
+		# Held still (the slow up-and-down read as awkward, user report 2026-10-21); only its engines move.
+		var centre := size * 0.5 + Vector2(0, 34.0)
+
 		draw_set_transform(centre, 0.0, Vector2.ONE * 3.3)
 		Visuals.ship(self, Vector2.ZERO, -PI * 0.5, time, false, true, ship_style)
 		draw_set_transform(Vector2.ZERO)
@@ -157,14 +159,42 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	chart.position = Vector2(700, 100)
 	chart.size = Vector2(300, 270)
 	add_child(chart)
-	# Far right: the numbers behind the chart.
-	stats_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color("d5e2f3"))
-	stats_value_label = _label(Vector2(1022, 112), Vector2(236, 260), 17, Color(1.0, 0.9, 0.55))
+	# Far right: the numbers behind the chart, on their own plate, one row per stat (user report
+	# 2026-10-21: the list ran into the text below it).
+	var stats_plate := HudPlate.new()
+	stats_plate.position = Vector2(1012, 100)
+	stats_plate.size = Vector2(250, 300)
+	stats_plate.cut = 12.0
+	add_child(stats_plate)
+	stats_label = _label(Vector2(1026, 108), Vector2(222, 286), 15, Color("9fb4cc"))
+	stats_label.add_theme_constant_override("line_spacing", 1)
+	stats_value_label = _label(Vector2(1026, 108), Vector2(222, 286), 15, Color(1.0, 0.86, 0.45))
+	stats_value_label.add_theme_constant_override("line_spacing", 1)
+	stats_value_label.add_theme_font_override("font", Fonts.ui_bold())
 	stats_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	info_label = _label(Vector2(700, 376), Vector2(520, 110), 18, Color("d5e2f3"))
-	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cards_label = _label(Vector2(700, 484), Vector2(520, 110), 17, Color("b6c8dc"))
-	cards_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Below the chart: pros, cons and the ultimate as coloured headed rows.
+	var info_plate := HudPlate.new()
+	info_plate.position = Vector2(692, 412)
+	info_plate.size = Vector2(570, 196)
+	info_plate.cut = 12.0
+	add_child(info_plate)
+	info_rich = RichTextLabel.new()
+	info_rich.position = Vector2(708, 424)
+	info_rich.size = Vector2(540, 176)
+	info_rich.bbcode_enabled = true
+	info_rich.scroll_active = false
+	info_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_rich.add_theme_font_override("normal_font", Fonts.ui())
+	info_rich.add_theme_font_override("bold_font", Fonts.ui_bold())
+	info_rich.add_theme_font_size_override("normal_font_size", 17)
+	info_rich.add_theme_font_size_override("bold_font_size", 17)
+	info_rich.add_theme_color_override("default_color", Color("dfe9f6"))
+	info_rich.add_theme_constant_override("line_separation", 4)
+	add_child(info_rich)
+	info_label = _label(Vector2(0, 0), Vector2(1, 1), 1, Color(0, 0, 0, 0)) # kept for the tests that read the text
+	info_label.visible = false
+	cards_label = _label(Vector2(700, 600), Vector2(1, 1), 1, Color("b6c8dc"))
+	cards_label.visible = false
 	# Below: Back and Launch.
 	back_button = _bottom_button("뒤로 가기  /  ESC", Vector2(372, 628), func() -> void: closed.emit())
 	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void: launched.emit(selected))
@@ -220,6 +250,7 @@ func _choose(id: String) -> void:
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
+	info_rich.text = "[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	cards_label.text = ""
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -39,10 +39,12 @@ const PATTERNS := {
 	# Final boss only (user request 2026-10-20: the two bosses should share almost nothing).
 	21: ["유성 낙하", Weight.HEAVY, 1.3, 64.0, 5, 9.0],
 	22: ["탄막 커튼", Weight.MEDIUM, 1.0, 0.0, 22, 3.0],
+	# The cutter comes in and slices the field lane by lane, then leaves (user request 2026-10-21).
+	23: ["구역 절단", Weight.HEAVY, 1.3, 70.0, 5, 10.0],
 }
 
 ## Link pairs (design section 1): after the key, these follow-ups are weighted LINK_WEIGHT.
-const LINKS := {2: [3, 5], 7: [1, 5], 6: [3], 5: [1], 13: [14], 12: [10], 16: [15, 21], 18: [11], 20: [22], 21: [4]}
+const LINKS := {2: [3, 5], 7: [1, 5], 6: [3], 5: [1], 13: [14], 12: [10], 16: [15, 21], 18: [11], 20: [22], 21: [4], 23: [10]}
 const LINK_WEIGHT := 2.5
 ## After the weak point, a medium pattern is favoured (a breather, design section 1).
 const AFTER_LIGHT_MEDIUM_WEIGHT := 2.5
@@ -62,15 +64,16 @@ const PHASE_PATTERNS := {
 	FINAL_BOSS: {
 		1: [4, 10, 19, 12, 9],
 		2: [4, 10, 19, 12, 9, 13, 14, 15],
-		3: [11, 16, 18, 21, 22, 4, 10],
-		4: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15],
+		# The evolved form (2026-10-21): one phase with the best of the former phases 3 and 4 and the
+		# cutter's slicing (#23).
+		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23],
 	},
 }
 ## First pattern of each phase: a readable one. Design gives mid 1 = #1 and final 1 = #4; the others
 ## are this build's choice (a medium pattern new in that phase), open for the user to change.
 const FIRST := {
 	MID_BOSS: {1: 1, 2: 8},
-	FINAL_BOSS: {1: 4, 2: 14, 3: 11, 4: 22},
+	FINAL_BOSS: {1: 4, 2: 14, 3: 23},
 }
 
 ## Phase-up limits (design section 2).

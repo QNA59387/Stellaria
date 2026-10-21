@@ -1,10 +1,23 @@
 {
-    "task_id": "VISUAL-FIXES-1020",
+    "task_id": "USER-BATCH-1021B",
     "owner": null,
     "agent": "claude-opus-5-5; effort not exposed",
     "status": "idle",
     "started_at": "2026-10-21",
-    "notes": "VISUAL-FIXES-1020 done 2026-10-21 (see HANDOFF_LOG). Ownership released. Next: user playtest of these fixes and W9 boss balance.",
+    "notes": "USER-BATCH-1021B paused at the user request (usage). Code committed; full regression b1021 result not yet read; screen-wide damage numbers not reproduced (ask which card). See HANDOFF_LOG.",
+    "parallel_audio_task": {
+        "task_id": "SFX-20261021",
+        "owner": "codex",
+        "agent": "current Codex session; model/effort not exposed",
+        "status": "in_progress",
+        "authorization": "User explicitly requested concurrent audio production while Claude handles gameplay. Primary Claude claim preserved.",
+        "exclusive_paths": [
+            "assets/audio/sfx/",
+            "tools/audio_pack/",
+            "project.godot"
+        ],
+        "constraints": "Do not edit Claude-owned scripts, tests or gameplay. Audio bridge isolated under assets/audio/sfx. Preserve BGM and user volume settings. Human listening remains pending."
+    },
     "files_in_scope": [
         "scripts/",
         "tests/",

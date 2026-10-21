@@ -16,6 +16,7 @@ const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const LevelUpFx = preload("res://scripts/ui/levelup_fx.gd")
+const TargetModeIcon = preload("res://scripts/ui/target_mode_icon.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
@@ -39,6 +40,8 @@ var shield_bar: Control
 var experience: Control
 var parry_chip: Control
 var pause_button: Button
+var target_button: Button
+var target_icon: Control
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
 var _xp_level_seen := 1
 var boss_status: VBoxContainer
@@ -248,16 +251,18 @@ func _release_audio() -> void:
 
 func _exit_tree() -> void:
 	_release_audio()
+	if is_inside_tree(): get_viewport().canvas_transform = Transform2D.IDENTITY # the camera belongs to the run
 
 func _physics_process(dt: float) -> void:
 	_step_xp(dt)
+	_update_camera(dt)
 	if modal_kind == "levelup" and levelup_fx.step(dt):
 		levelup_last_end = Time.get_ticks_msec() * 0.001
 		modal_kind = ""
 		if not state.cards.is_empty() and not state.over: _show_cards()
 	# Reveal clocks stand still while the pause panel covers the cards.
 	if modal_kind != "cards": pass
-	elif not state.cards.is_empty():
+	elif not state.cards.is_empty() and modal_kind == "cards":
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 	_update_music()
@@ -280,6 +285,34 @@ func _input(event: InputEvent) -> void:
 	else: return
 	get_viewport().set_input_as_handled()
 
+## The camera (the viewport's canvas transform; the HUD, pointer and backdrop layers are not moved):
+## the whole field in view (zoomed out 1.5x on the evolved final boss's wide field), and during the
+## evolution a push in on the boss, a hold while it bursts, then the pull back out (user request 2026-10-21).
+var cam_zoom := 1.0
+var cam_centre := Vector2(640, 360)
+
+func _update_camera(dt: float) -> void:
+	var field: Rect2 = state.field
+	var zoom := State.SCREEN.size.x / field.size.x
+	var centre := field.get_center()
+	var boss: Dictionary = State.BossFlow.current(state)
+	if not boss.is_empty() and float(boss.get("evolve", 0.0)) > 0.0:
+		var t := 1.0 - float(boss.evolve) / State.BossFlow.EVOLVE_TIME
+		var at: Vector2 = boss.get("evolve_at", boss.pos)
+		if t < 0.45:
+			var u := smoothstep(0.0, 1.0, t / 0.45)
+			cam_zoom = lerpf(1.0, 1.7, u); cam_centre = Vector2(640, 360).lerp(at, u)
+		elif t < 0.7:
+			cam_zoom = 1.7; cam_centre = at
+		else:
+			var u := smoothstep(0.0, 1.0, (t - 0.7) / 0.3)
+			cam_zoom = lerpf(1.7, zoom, u); cam_centre = at.lerp(centre, u)
+	else:
+		var follow := 1.0 - exp(-4.0 * dt)
+		cam_zoom = lerpf(cam_zoom, zoom, follow); cam_centre = cam_centre.lerp(centre, follow)
+		if absf(cam_zoom - zoom) < 0.001: cam_zoom = zoom
+	get_viewport().canvas_transform = Transform2D(0.0, Vector2(cam_zoom, cam_zoom), 0.0, Vector2(640, 360) - cam_centre * cam_zoom)
+
 ## A draw was requested. A level draw (not a chest or a boss's special draw) first plays the level-up
 ## moment when the frame loop is running (play); the cards are dealt when it ends. Draws queued
 ## right behind each other get the short version. Without the loop (tests) the cards come at once.
@@ -290,16 +323,12 @@ func _on_cards_requested() -> void:
 		modal_kind = "levelup"
 		var quick: bool = Time.get_ticks_msec() * 0.001 - levelup_last_end < LevelUpFx.CHAIN
 		var world_node: Node2D = get_node_or_null("World")
-		levelup_fx.play((world_node.position if world_node != null else Vector2.ZERO) + state.player, state.level, quick)
+		levelup_fx.play(get_viewport().canvas_transform * ((world_node.position if world_node != null else Vector2.ZERO) + state.player), state.level, quick)
+		state.draw_hold = levelup_fx.total # the fight goes on while it plays
 		return
 	_show_cards()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if modal_kind == "levelup" and not event.is_echo() and ((event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed)) and not event.is_action_pressed("pause_codex"):
-		# Any press only hurries the celebration; it never chooses (the card gate sees it held).
-		levelup_fx.skip()
-		get_viewport().set_input_as_handled()
-		return
 	if tutorial != null and tutorial.done and event.is_action_pressed("confirm_action") and not event.is_echo():
 		# Marked first: the scene is replaced at once.
 		get_viewport().set_input_as_handled()
@@ -351,23 +380,24 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif PanelView.is_panel(modal_kind):
 		return
-	elif not state.cards.is_empty():
+	elif not state.cards.is_empty() and modal_kind == "cards":
 		for i in 3:
 			if event.is_action_pressed("select_card_%d" % (i + 1)) and not event.is_echo():
 				_select_card(i)
 				get_viewport().set_input_as_handled()
 				break
-	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("dash") and not event.is_echo():
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("dash") and not event.is_echo():
 		state.try_dash(Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 		get_viewport().set_input_as_handled()
-	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("ultimate") and not event.is_echo():
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("ultimate") and not event.is_echo():
 		state.try_ultimate()
 		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("reroll_card") and state.stat("perk_parry") > 0:
 		state.try_parry()
 		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
-		state.destination = get_global_mouse_position().clamp(State.BOUNDS.position, State.BOUNDS.end)
+		var bounds: Rect2 = state.player_bounds()
+		state.destination = get_global_mouse_position().clamp(bounds.position, bounds.end)
 		get_viewport().set_input_as_handled()
 
 func _build_ui() -> void:
@@ -486,6 +516,22 @@ func _build_ui() -> void:
 	pause_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pause_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pause_button.add_child(pause_icon)
+	# Beside it the target mode: aim at the enemy nearest the mouse or nearest the ship (user request 2026-10-21).
+	target_button = Button.new()
+	target_button.name = "TargetModeButton"
+	target_button.flat = true
+	target_button.focus_mode = Control.FOCUS_NONE
+	target_button.custom_minimum_size = Vector2(40, 40)
+	target_button.position = Vector2(1180, 640)
+	target_button.size = Vector2(40, 40)
+	target_button.pressed.connect(_toggle_target_mode)
+	root.add_child(target_button)
+	target_icon = TargetModeIcon.new()
+	target_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	target_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_button.add_child(target_icon)
+	state.target_mode = App.target_mode
+	_show_target_mode()
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -864,8 +910,9 @@ func _update_hud() -> void:
 		bar.marks = State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)].duplicate()
 		bar.ghost_value = float(boss.get("ghost", boss.hp))
 		bar.bar_index = int(boss.get("bar", 1))
+		bar.cut = float(boss.get("ult_cut", 0.0))
 		bar.bars = State.BossFlow.FINAL_BOSS_BARS if int(boss.kind) == 14 else 1
-		bar.transform = 1.0 - float(boss.get("transform", 0.0)) / State.BossFlow.TRANSFORM_TIME if float(boss.get("transform", 0.0)) > 0.0 else 0.0
+		bar.transform = 1.0 - float(boss.get("transform", 0.0)) / maxf(0.01, float(boss.get("transform_length", State.BossFlow.TRANSFORM_TIME))) if float(boss.get("transform", 0.0)) > 0.0 else 0.0
 		bar.crystals = State.BossFinale.crystals(state, boss).size() if State.BossFinale.active(boss) and bool(boss.get("crystals_out", false)) else -1
 		bar.heal_flash = clampf(float(boss.get("heal_flash", 0.0)) / 0.4, 0.0, 1.0)
 		# self_modulate tints the bar only. `modulate` would also tint the child phase
@@ -926,6 +973,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	return button
 
 func _show_cards() -> void:
+	state.draw_hold = 0.0
 	if levelup_fx != null and levelup_fx.playing():
 		# Dealt early (a panel was closed over the celebration): the celebration ends here.
 		levelup_fx.left = 0.0
@@ -1094,6 +1142,15 @@ func _confirm_chest_card() -> void:
 	if state.confirm_chest_card() and state.cards.is_empty():
 		overlay.hide()
 		modal_kind = ""
+
+func _toggle_target_mode() -> void:
+	App.remember_target_mode("ship" if state.target_mode == "mouse" else "mouse")
+	state.target_mode = App.target_mode
+	_show_target_mode()
+
+func _show_target_mode() -> void:
+	target_icon.set("mode", state.target_mode)
+	target_button.tooltip_text = "조준: 마우스에서 가까운 적" if state.target_mode == "mouse" else "조준: 기체에서 가까운 적"
 
 func _show_pause() -> void:
 	_show_panel(Info.PAUSE)

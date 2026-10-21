@@ -54,6 +54,7 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 		18: s.BossFlow.start_corner_sweeps(s, mini(4, n))
 		20: _plan_clones(s, e, telegraph)
 		21: _plan_meteors(s, e, telegraph)
+		23: _plan_slashes(s, e, telegraph)
 	s.event.emit("boss_skill")
 
 ## Seconds a pattern keeps going after its telegraph.
@@ -82,6 +83,7 @@ static func action_time(e: Dictionary, id: int) -> float:
 		20: return 3.2
 		21: return _meteor_gap(n) * float(METEOR_WAVES - 1) + 0.6
 		22: return _curtain_gap(n) * float(_curtain_walls(n)) + 1.2
+		23: return SLASH_GAP * float(Patterns.count(23, n)) + 0.9
 	return 0.5
 
 ## Runs while the telegraph counts down.
@@ -119,6 +121,7 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		20: e.emit_t = 0.0
 		21: pass
 		22: e.emit_t = 0.0; e.emitted = 0
+		23: pass
 	if Patterns.shake(id, n) > 0.0: s.shake.emit(Patterns.shake(id, n), 0.35 * Patterns.shake_time(n))
 
 ## Runs while the pattern plays out.
@@ -212,6 +215,10 @@ static func advance(s: RefCounted, dt: float) -> void:
 		var origin: Vector2 = owner.pos + Vector2(extra.get("from", Vector2.ZERO))
 		shot(s, owner, origin, float(queued.angle), float(queued.speed), extra)
 	_advance_zones(s, dt)
+	_advance_slashes(s, dt)
+	for cover: Dictionary in s.boss_cover.duplicate():
+		cover.life = float(cover.life) - dt
+		if cover.life <= 0.0: s.boss_cover.erase(cover)
 	_advance_fields(s, dt)
 	_advance_safe(s, dt)
 	_advance_summon_bursts(s, dt)
@@ -407,7 +414,7 @@ static func _summons(s: RefCounted, e: Dictionary, n: int) -> void:
 		if s.enemies.size() >= 24: break
 		var child: Dictionary = s.spawn_enemy(at, 0)
 		child.speed = 0.0; child.velocity = Vector2.ZERO
-		child.max_hp *= 3; child.hp = child.max_hp; child.boss_summoned = true
+		child.max_hp = s.SpecialEnemies.SUMMON_ROCK_HEALTH; child.hp = child.max_hp; child.boss_summoned = true
 		child.burst_timer = 6.0; child.burst_total = 6.0; child.burst_count = 8 + 2 * (n - 1); child.burst_owner = int(e.id)
 		var h: Dictionary = s.BossSpecial.beam(s, e, e.pos, child.pos, 0.4, damage(s, e, 0.6), 14)
 		h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
@@ -498,6 +505,19 @@ static func _clock_laser(s: RefCounted, e: Dictionary, n: int) -> void:
 	var middle: float = s.rng.randf_range(160.0, 360.0)
 	h.gap_from = middle - gap * 0.5; h.gap_to = middle + gap * 0.5
 	h.colour = colour(e)
+	# A cover near the ship, between it and the boss (user request 2026-10-21: the sweep could not be
+	# dodged): standing behind it keeps the beam off.
+	var toward: Vector2 = s.player.direction_to(e.pos) if s.player.distance_to(e.pos) > 1.0 else Vector2.UP
+	s.boss_cover.append({"pos": s.player + toward * COVER_DISTANCE, "radius": COVER_RADIUS, "life": action_time(e, 13) + 0.4, "total": action_time(e, 13) + 0.4})
+
+## True when a cover stands between `from` and `point` (the beam is stopped before it gets there).
+static func covered(s: RefCounted, from: Vector2, point: Vector2) -> bool:
+	for cover: Dictionary in s.boss_cover:
+		var at: Vector2 = cover.pos
+		if from.distance_to(at) >= from.distance_to(point): continue
+		var nearest := Geometry2D.get_closest_point_to_segment(at, from, point)
+		if nearest.distance_to(at) < float(cover.radius): return true
+	return false
 
 ## --- #14 레이저 격자: lasers in columns, then rows (more lines, less delay later). ---
 static func _laser_grid(s: RefCounted, e: Dictionary, n: int) -> void:
@@ -581,7 +601,7 @@ static func _plan_clones(s: RefCounted, e: Dictionary, telegraph: float) -> void
 	# Round the middle of the field, clear of the boss bar at the top.
 	for k in count:
 		var d := Vector2.from_angle(float(k) * TAU / float(count) - PI * 0.5)
-		spots.append(Vector2(640, 375) + Vector2(d.x * 300.0, d.y * 140.0)) # wide and flat: clear of the bar and the HUD
+		spots.append(s.field.get_center() + Vector2(0, 15) * s.field_k() + Vector2(d.x * 300.0, d.y * 140.0) * s.field_k()) # wide and flat: clear of the bar and the HUD
 	for k in count:
 		if k == real:
 			e.pos = spots[k]
@@ -615,12 +635,13 @@ static func _plan_meteors(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 	var n := phase_of(e)
 	var count := Patterns.count(21, n)
 	var radius := Patterns.radius(21, n)
-	var room: float = maxf(120.0, float(s.boss_arena_radius) - radius - 30.0)
+	var room: float = maxf(120.0, float(s.boss_arena_radius) * s.field_k() - radius - 30.0)
 	for wave in METEOR_WAVES:
 		for k in count:
-			var at: Vector2 = s.player if k == 0 else Vector2(s.rng.randf_range(90.0, 1190.0), s.rng.randf_range(130.0, 650.0))
+			var area: Rect2 = s.play_rect().grow(-60.0)
+			var at: Vector2 = s.player if k == 0 else Vector2(s.rng.randf_range(area.position.x, area.end.x), s.rng.randf_range(area.position.y, area.end.y))
 			at = s.BossSpecial.CENTER + (at - s.BossSpecial.CENTER).limit_length(room)
-			at = at.clamp(Vector2(70, 110), Vector2(1210, 660))
+			at = at.clamp(area.position, area.end)
 			var land := telegraph + _meteor_gap(n) * float(wave) + 0.06 * float(k)
 			s.boss_zones.append({"owner": int(e.id), "shape": "meteor", "pos": at, "radius": radius, "delay": land, "shown": maxf(0.0, land - 1.1), "age": 0.0, "hit": false, "damage": damage(s, e, 1.0), "tilt": s.rng.randf_range(-0.5, 0.5)})
 
@@ -641,14 +662,65 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 	var side: int = [0, 1, 2, 0][index % 4] # 0 from the top, 1 from the left, 2 from the right
 	var count := Patterns.count(22, n)
 	var hole := 150.0 * pow(0.9, float(n - 1))
-	var across := 1280.0 if side == 0 else 642.0
-	var player_at: float = s.player.x if side == 0 else s.player.y - 78.0
+	var area: Rect2 = s.play_rect()
+	var across := area.size.x if side == 0 else area.size.y
+	var player_at: float = s.player.x - area.position.x if side == 0 else s.player.y - area.position.y
 	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
-	for k in count:
-		var along := across * (float(k) + 0.5) / float(count)
+	var shots := int(round(float(count) * area.size.x / 1280.0))
+	for k in shots:
+		var along := across * (float(k) + 0.5) / float(shots)
 		if absf(along - hole_at) < hole * 0.5: continue
-		var origin := Vector2(along, 80.0) if side == 0 else (Vector2(0.0, 78.0 + along) if side == 1 else Vector2(1280.0, 78.0 + along))
+		var origin := Vector2(area.position.x + along, area.position.y + 2.0) if side == 0 else (Vector2(area.position.x, area.position.y + along) if side == 1 else Vector2(area.end.x, area.position.y + along))
 		var angle := PI * 0.5 if side == 0 else (0.0 if side == 1 else PI)
 		shot(s, e, origin, angle, 0.9 + 0.08 * float(n - 1), {"radius": 7.0, "curtain": true})
 	s.event.emit("enemy_shoot")
+
+## --- The cover of #13 ---
+const COVER_DISTANCE := 70.0
+const COVER_RADIUS := 34.0
+
+## --- #23 구역 절단 (final boss): the cutter comes in from beyond the edge and slashes straight across
+## the field, lane after lane (vertical, horizontal, the two diagonals in turn; the last one through
+## the ship), and leaves on the far side. Each lane shows first; the cut hurts where it passes. ---
+const SLASH_GAP := 0.55
+const SLASH_TIME := 0.32
+const SLASH_LINGER := 0.45
+
+static func _plan_slashes(s: RefCounted, e: Dictionary, telegraph: float) -> void:
+	var n := phase_of(e)
+	var count := Patterns.count(23, n)
+	var width := Patterns.radius(23, n)
+	var area: Rect2 = s.play_rect()
+	var margin := 160.0
+	for k in count:
+		var kind_of := k % 4
+		var through: Vector2 = s.player if k == count - 1 else Vector2(s.rng.randf_range(area.position.x + 120.0, area.end.x - 120.0), s.rng.randf_range(area.position.y + 100.0, area.end.y - 100.0))
+		var direction := [Vector2.DOWN, Vector2.RIGHT, Vector2(1, 1).normalized(), Vector2(1, -1).normalized()][kind_of] as Vector2
+		if k % 2 == 1: direction = -direction
+		var reach := area.size.length() * 0.75 + margin
+		s.boss_slashes.append({"owner": int(e.id), "id": int(e.id) * 100 + k, "from": through - direction * reach, "to": through + direction * reach, "width": width, "start": telegraph * 0.5 + SLASH_GAP * float(k) * 0.5, "at": telegraph + SLASH_GAP * float(k), "age": 0.0, "hit": false, "damage": damage(s, e, 1.2)})
+
+## Where the cutter's head is along slash `slash` now (0..1), or -1 before it starts.
+static func slash_progress(slash: Dictionary) -> float:
+	var since := float(slash.age) - float(slash.at)
+	if since < 0.0: return -1.0
+	return clampf(since / SLASH_TIME, 0.0, 1.0)
+
+static func _advance_slashes(s: RefCounted, dt: float) -> void:
+	for slash: Dictionary in s.boss_slashes.duplicate():
+		if s.BossSpecial.owner(s, int(slash.owner)).is_empty(): s.boss_slashes.erase(slash); continue
+		slash.age = float(slash.age) + dt
+		var p := slash_progress(slash)
+		if p >= 0.0 and not slash.hit:
+			var head: Vector2 = Vector2(slash.from).lerp(slash.to, p)
+			var nearest := Geometry2D.get_closest_point_to_segment(s.player, slash.from, head)
+			if nearest.distance_to(s.player) < float(slash.width) * 0.5 + 8.5:
+				slash.hit = true
+				s.hurt(float(slash.damage))
+			if p >= 1.0: slash.hit = true
+		if p >= 0.0 and p < 1.0 and float(slash.get("cut_t", -1.0)) < 0.0:
+			slash.cut_t = 0.0
+			s.shake.emit(8.0, 0.25)
+			s.event.emit("dash")
+		if float(slash.age) > float(slash.at) + SLASH_TIME + SLASH_LINGER: s.boss_slashes.erase(slash)
 

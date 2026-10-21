@@ -178,7 +178,7 @@ static func drone_position(s: RefCounted, i: int, count: int) -> Vector2:
 static func meteor(s: RefCounted, count: int) -> void:
 	var targets: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp > 0 and Rect2(0,0,1280,720).has_point(enemy.pos): targets.append(enemy)
+		if enemy.hp > 0 and s.field.has_point(enemy.pos): targets.append(enemy)
 	for i in mini(count,targets.size()):
 		var index: int = s.rng.randi_range(0,targets.size()-1)
 		var enemy: Dictionary = targets[index]
@@ -280,7 +280,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				bullet.velocity += bullet.pos.direction_to(at)*pow(1-distance/110,2)*1900*dt
 				break
 		# Source: -40..1320 by Arcade y -40..770, i.e. 50 px above to 40 px below the screen here.
-		if bullet.age >= 16 or not Rect2(-40,-50,1360,810).has_point(bullet.pos): s.hostile.erase(bullet)
+		if bullet.age >= 16 or not s.cull_rect().has_point(bullet.pos): s.hostile.erase(bullet)
 	while s.hostile.size() > 240: s.hostile.pop_front()
 
 static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool = false) -> void:

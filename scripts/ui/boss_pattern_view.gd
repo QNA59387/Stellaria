@@ -323,6 +323,8 @@ static func hazards(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		var ready := clampf(float(zone.age) / maxf(0.01, float(zone.delay)), 0.0, 1.0)
 		_zone_shape(c, zone, col, ready, bool(zone.hit), time)
 	marks(c, s, glows)
+	slashes(c, s, glows)
+	cover(c, s, glows)
 	for safe: Dictionary in BossMoves.active_safe(s):
 		var left := clampf(1.0 - (float(safe.age) - float(safe.start)) / maxf(0.01, float(safe.delay) - float(safe.start)), 0.0, 1.0)
 		_glow_ring(c, safe.pos, float(safe.radius), Color(0.85, 0.95, 1.0), 3.0, 0.95)
@@ -480,6 +482,7 @@ static func _clone(c: CanvasItem, s: RefCounted, clone: Dictionary, boss: Dictio
 static func arena_wall(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 	var radius := float(s.boss_arena_radius)
 	if radius >= 700.0: return
+	radius *= s.field_k()
 	var at: Vector2 = s.BossSpecial.CENTER
 	var time: float = s.elapsed
 	var col := Color(0.86, 0.36, 1.0)
@@ -505,13 +508,14 @@ static func arena_wall(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 static func arena_void(c: CanvasItem, s: RefCounted) -> void:
 	var radius := float(s.boss_arena_radius)
 	if radius >= 700.0: return
+	radius *= s.field_k()
 	var at: Vector2 = s.BossSpecial.CENTER
 	var steps := 96
 	for k in steps:
 		var d0 := Vector2.from_angle(float(k) * TAU / float(steps))
 		var d1 := Vector2.from_angle(float(k + 1) * TAU / float(steps))
 		c.draw_polygon(PackedVector2Array([at + d0 * (radius + 6.0), at + d0 * (radius + 70.0), at + d1 * (radius + 70.0), at + d1 * (radius + 6.0)]), PackedColorArray([Color(0.06, 0.0, 0.10, 0.25), Color(0.01, 0.0, 0.03, 0.80), Color(0.01, 0.0, 0.03, 0.80), Color(0.06, 0.0, 0.10, 0.25)]))
-		c.draw_colored_polygon(PackedVector2Array([at + d0 * (radius + 70.0), at + d0 * 1600.0, at + d1 * 1600.0, at + d1 * (radius + 70.0)]), Color(0.01, 0.0, 0.03, 0.80))
+		c.draw_colored_polygon(PackedVector2Array([at + d0 * (radius + 70.0), at + d0 * 2600.0, at + d1 * 2600.0, at + d1 * (radius + 70.0)]), Color(0.01, 0.0, 0.03, 0.80))
 
 ## The darkness of a safe-circle countdown: everything outside the safe circles dims. One circle:
 ## a soft dark ring from its edge outward with a faint light inside; two: fine cells whose shade
@@ -564,3 +568,61 @@ static func crystal(c: CanvasItem, s: RefCounted, crystal: Dictionary, glows: Ar
 	var health := clampf(float(crystal.hp) / maxf(1.0, float(crystal.max_hp)), 0.0, 1.0)
 	c.draw_rect(Rect2(at + Vector2(-r, r + 16.0), Vector2(2.0 * r, 4.0)), Color(0.05, 0.1, 0.08, 0.8))
 	c.draw_rect(Rect2(at + Vector2(-r, r + 16.0), Vector2(2.0 * r * health, 4.0)), CRYSTAL_COLOUR)
+
+## #23: each lane first as a warning band across the field (filling, chevrons running along it), then
+## the cut -- a hot magenta scar drawn behind the cutter's head (the world draws the cutter itself) --
+## fading after it has passed.
+static func slashes(c: CanvasItem, s: RefCounted, glows: Array) -> void:
+	var time: float = s.elapsed
+	var col := Color(1.0, 0.25, 0.70)
+	for slash: Dictionary in s.boss_slashes:
+		var a: Vector2 = slash.from
+		var b: Vector2 = slash.to
+		var along := a.direction_to(b)
+		var side := along.orthogonal() * float(slash.width) * 0.5
+		var p := BossMoves.slash_progress(slash)
+		if p < 0.0:
+			if float(slash.age) < float(slash.start): continue
+			var ready := clampf((float(slash.age) - float(slash.start)) / maxf(0.01, float(slash.at) - float(slash.start)), 0.0, 1.0)
+			c.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(col, 0.06 + 0.16 * ready))
+			_glow_line(c, a + side, b + side, col, 1.5, 0.4 + 0.5 * ready)
+			_glow_line(c, a - side, b - side, col, 1.5, 0.4 + 0.5 * ready)
+			var length := a.distance_to(b)
+			for k in 12:
+				var d := fposmod(float(k) * length / 12.0 + time * (300.0 + 700.0 * ready), length)
+				var tip := a + along * d
+				c.draw_polyline(PackedVector2Array([tip - along * 14.0 + side * 0.4, tip, tip - along * 14.0 - side * 0.4]), Color(col.lerp(WHITE_HOT, 0.4), 0.5 + 0.4 * ready), 3.0, true)
+			continue
+		var head := a.lerp(b, p)
+		var after := clampf((float(slash.age) - float(slash.at) - BossMoves.SLASH_TIME) / BossMoves.SLASH_LINGER, 0.0, 1.0)
+		var fade := 1.0 - after
+		c.draw_line(a, head, Color(col, 0.35 * fade), float(slash.width) * (0.9 - 0.5 * after), true)
+		c.draw_line(a, head, Color(col.lerp(WHITE_HOT, 0.3), 0.8 * fade), float(slash.width) * 0.25, true)
+		c.draw_line(a, head, Color(WHITE_HOT, fade), 3.0, true)
+		for k in 6:
+			var spark := a.lerp(head, fposmod(float(k) * 0.17 + time * 2.0, 1.0))
+			c.draw_line(spark, spark + along.orthogonal().rotated(float(k)) * 18.0 * fade, Color(1.0, 0.8, 0.95, fade), 2.0, true)
+		glows.append([head, 70.0, Color(col, 0.5 * fade)])
+
+## The cover #13 raises: a standing crystal shield between the ship and the boss, its life as a ring,
+## and the shelter behind it faintly lit.
+static func cover(c: CanvasItem, s: RefCounted, glows: Array) -> void:
+	var boss: Dictionary = s.BossFlow.current(s)
+	for item: Dictionary in s.boss_cover:
+		var at: Vector2 = item.pos
+		var r := float(item.radius)
+		var life := clampf(float(item.life) / maxf(0.01, float(item.total)), 0.0, 1.0)
+		var appear := clampf((float(item.total) - float(item.life)) / 0.25, 0.0, 1.0)
+		var away := at.direction_to(boss.pos).rotated(PI) if not boss.is_empty() else Vector2.DOWN
+		var shelter := PackedVector2Array([at + away.orthogonal() * r, at + away.orthogonal() * r * 1.6 + away * 160.0, at - away.orthogonal() * r * 1.6 + away * 160.0, at - away.orthogonal() * r])
+		c.draw_polygon(shelter, PackedColorArray([Color(0.4, 0.9, 1.0, 0.16 * appear), Color(0.4, 0.9, 1.0, 0.0), Color(0.4, 0.9, 1.0, 0.0), Color(0.4, 0.9, 1.0, 0.16 * appear)]))
+		var hexagon := PackedVector2Array()
+		for k in 6: hexagon.append(at + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * r * appear)
+		c.draw_colored_polygon(hexagon, Color(0.10, 0.22, 0.34, 0.95))
+		var inner := PackedVector2Array()
+		for k in 6: inner.append(at + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * r * 0.6 * appear)
+		c.draw_colored_polygon(inner, Color(0.35, 0.75, 0.95, 0.9))
+		_glow_ring(c, at, r * 1.05 * appear, Color(0.45, 0.9, 1.0), 2.5, 0.9)
+		_glow_ring(c, at, r * 1.3, Color(0.45, 0.9, 1.0), 2.0, 0.8, -PI * 0.5, -PI * 0.5 + TAU * life)
+		glows.append([at, r * 2.0, Color(0.45, 0.9, 1.0, 0.3)])
+

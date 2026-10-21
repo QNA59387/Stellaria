@@ -2,7 +2,8 @@ extends RefCounted
 ## Advanced rules from reference/arcade/encounters.py, reflected into y-down coordinates.
 const CENTER := Vector2(640,360)
 ## Arena radius the final boss closes in to on its second bar, by phase, and how fast (px/s).
-const ARENA_SQUEEZE := {3: 520.0, 4: 420.0}
+## (Screen units; the evolved final boss fights in phase 3 only since 2026-10-21.)
+const ARENA_SQUEEZE := {3: 520.0}
 const ARENA_CLOSE_SPEED := 5.0
 
 static func owner(s: RefCounted, id: int) -> Dictionary:
@@ -19,6 +20,7 @@ static func clear(s: RefCounted) -> void:
 	s.boss_cores.clear(); s.boss_marks.clear()
 	s.boss_summons.clear(); s.boss_teleports.clear()
 	s.boss_shots.clear(); s.boss_zones.clear(); s.boss_fields.clear(); s.boss_safe.clear(); s.boss_clones.clear()
+	s.boss_slashes.clear(); s.boss_cover.clear()
 	s.boss_arena_radius = 730.0
 
 static func ranged(s: RefCounted, e: Dictionary) -> float:
@@ -132,7 +134,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		if s.enemies.size() < 20:
 			var child: Dictionary = s.spawn_enemy(marker.pos,0)
 			child.speed = 0.0; child.velocity = Vector2.ZERO
-			child.max_hp *= 3; child.hp = child.max_hp; child.boss_summoned = true
+			child.max_hp = s.SpecialEnemies.SUMMON_ROCK_HEALTH; child.hp = child.max_hp; child.boss_summoned = true
 			var h := beam(s,e,e.pos,child.pos,0.4,ranged(s,e)*0.8,14)
 			h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
 		s.boss_summons.erase(marker)
@@ -186,16 +188,18 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 		var closest := Geometry2D.get_closest_point_to_segment(s.player,h.from,h.to)
 		# The clock laser has a gap (a stretch of its length) the player can slip through.
 		var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
+		if h.get("clock",false) and s.BossMoves.covered(s,h.from,s.player): in_gap = true
 		if not in_gap and closest.distance_to(s.player) < 8.5+float(h.width)/2:
 			s.hurt(h.damage); h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
 	return true
 
 static func constrain_player(s: RefCounted) -> void:
 	if s.boss_arena_radius < 700:
-		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius-8.5)
+		# The radius is kept in screen units and scaled to the field (the evolved final boss's is 1.5x).
+		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius*s.field_k()-8.5)
 
 static func constrain_boss(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 14 or s.boss_arena_radius >= 700: return
-	var limit: float = s.boss_arena_radius-e.radius-18
+	var limit: float = s.boss_arena_radius*s.field_k()-e.radius-18
 	if e.pos.distance_to(CENTER) > limit:
 		e.pos = CENTER+(e.pos-CENTER).limit_length(limit); e.velocity *= 0.25

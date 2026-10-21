@@ -131,32 +131,45 @@ static func _dividers(c: CanvasItem, style: int, body: Rect2, max_hp: float, sla
 
 const SegBar = preload("res://scripts/ui/seg_bar.gd")
 ## Units the segmented bar may count in (the smallest that keeps each segment at least SEG_MIN px).
-const SEG_UNITS := [1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0]
-const SEG_MIN := 7.0
+## User request 2026-10-21: a segment per 5 health and a wide black gap every 50; when a segment would
+## be thinner than SEG_MIN px both grow tenfold (50 / 500, 500 / 5000 ...). Every bar is BAR_WIDTH wide.
+const BAR_WIDTH := 76.0
+const SEG_MIN := 3.0
 
 static func seg_unit(max_hp: float, width: float) -> float:
-	for unit: float in SEG_UNITS:
-		if max_hp / unit <= width / SEG_MIN: return unit
-	return SEG_UNITS[SEG_UNITS.size() - 1]
+	var unit := 5.0
+	while max_hp / unit > width / SEG_MIN: unit *= 10.0
+	return unit
 
 ## The enemy bar in the language of the player's health bar (user request 2026-10-20): slanted
 ## segments with a dark track, a lit upper half and a bright top line, the part just lost in white;
 ## the last segment holds only the remainder, so a full bar is full to its end. Gold edge when aimed.
-static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool) -> void:
+static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool, cut: float = 0.0, time: float = 0.0) -> void:
 	if max_hp <= 0.0: return
+	# 절대 균열 took `cut` of the maximum away: the live bar keeps the rest of the width and the lost part
+	# sits at its end as a corrupted zone (see `corrupted`).
+	var full_width := width
+	cut = clampf(cut, 0.0, 0.95)
+	width = full_width * (1.0 - cut)
 	var slant := 3.0
-	var gap := 1.2
+	var gap := 0.8
 	var unit := seg_unit(max_hp, width)
+	var big := unit * 10.0
 	var units := max_hp / unit
 	var count := int(ceil(units - 0.0001))
-	var step := (width - slant) / units
+	var bigs := 0
+	for i in range(1, count): if is_zero_approx(fposmod(float(i) * unit, big)): bigs += 1
+	var big_gap := 1.6
+	var step := (width - slant - big_gap * float(bigs)) / units
+	var shift := 0.0
 	var fraction := clampf(hp / max_hp, 0.0, 1.0)
 	var colour := fill_colour(0, fraction)
 	# A dark plate behind the whole bar so it reads on any background.
 	c.draw_colored_polygon(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0)]), Color(0.0, 0.0, 0.02, 0.85))
 	for i in count:
+		if i > 0 and is_zero_approx(fposmod(float(i) * unit, big)): shift += big_gap
 		var capacity := minf(1.0, units - float(i))
-		var x0 := left.x + step * float(i)
+		var x0 := left.x + step * float(i) + shift
 		var x1 := x0 + step * capacity - gap
 		var y0 := left.y
 		var y1 := left.y + height
@@ -173,6 +186,26 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach, y1), Vector2(x0, y1)]), colour.darkened(0.3))
 			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant * 0.45, y0 + height * 0.55), Vector2(x0 + slant * 0.45, y0 + height * 0.55)]), colour)
 			c.draw_line(Vector2(x0 + slant, y0 + 0.5), Vector2(reach + slant, y0 + 0.5), Color(1, 1, 1, 0.55), 1.0)
+	if cut > 0.0: corrupted(c, Rect2(left + Vector2(width, 0), Vector2(full_width - width, height)), time)
+	width = full_width
 	var edge := Color(1.0, 0.86, 0.35, 0.95) if targeted else Color(0.70, 0.78, 0.90, 0.55)
 	c.draw_polyline(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)]), edge, 1.2 if targeted else 1.0, true)
+
+## Maximum health taken away (user request 2026-10-21, like the anti-heal of Overwatch): a dark violet
+## stretch with diagonal stripes drifting through it, a hot magenta seam where it meets the live bar
+## and a faint pulse, so the lost maximum reads as corrupted rather than empty.
+static func corrupted(c: CanvasItem, rect: Rect2, time: float) -> void:
+	if rect.size.x < 1.0: return
+	c.draw_rect(rect, Color(0.16, 0.02, 0.20, 0.95))
+	var pulse := 0.5 + 0.5 * sin(time * 4.0)
+	var step := 6.0
+	var shift := fposmod(time * 14.0, step)
+	var x := rect.position.x - rect.size.y + shift - step
+	while x < rect.end.x:
+		var a := Vector2(maxf(rect.position.x, x), rect.end.y)
+		var b := Vector2(minf(rect.end.x, x + rect.size.y), rect.position.y)
+		if b.x > a.x: c.draw_line(Vector2(a.x, rect.end.y - (a.x - x)), Vector2(b.x, rect.end.y - (b.x - x)), Color(0.72, 0.18, 0.86, 0.55 + 0.2 * pulse), 1.6, true)
+		x += step
+	c.draw_line(rect.position, Vector2(rect.position.x, rect.end.y), Color(1.0, 0.35, 0.95, 0.95), 2.0)
+	c.draw_rect(rect, Color(0.75, 0.25, 0.95, 0.35 + 0.25 * pulse), false, 1.0)
 

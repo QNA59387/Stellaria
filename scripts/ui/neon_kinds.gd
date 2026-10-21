@@ -328,7 +328,9 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var spike_red := Color(0.86, 0.08, 0.12)
 	for item: Array in back:
 		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
-	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)])
+	# No glow for the body: the glow layer lies over the world, so its rim light and halo showed through
+	# the spikes and made them look see-through (user report 2026-10-21).
+	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)], {"halo": false})
 	for item: Array in front:
 		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true, true)
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
@@ -1245,7 +1247,8 @@ static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 	var strip_colours := PackedColorArray()
 	# Three ribbons on top of each other (a wide soft one, the body, a pale core), each a strip of quads whose width and strength follow the fade
 	# of the point it passes, so the whole thing narrows smoothly to nothing.
-	for layer: Array in [[1.5, Color(0.85, 0.12, 0.75), 0.22], [1.0, Color(1.0, 0.32, 0.80), 0.55], [0.30, Color(1.0, 0.88, 0.97), 0.92]]:
+	# Wider since 2026-10-21 (user request: the trail looked meagre), with a fourth outer haze.
+	for layer: Array in [[2.6, Color(0.55, 0.05, 0.65), 0.14], [1.9, Color(0.85, 0.12, 0.75), 0.26], [1.25, Color(1.0, 0.32, 0.80), 0.58], [0.40, Color(1.0, 0.88, 0.97), 0.95]]:
 		var left := PackedVector2Array()
 		var right := PackedVector2Array()
 		var colours := PackedColorArray()
@@ -1262,10 +1265,21 @@ static func _rush_trail(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 			for v: Array in [[left[i], colours[i]], [left[i + 1], colours[i + 1]], [right[i + 1], colours[i + 1]], [left[i], colours[i]], [right[i + 1], colours[i + 1]], [right[i], colours[i]]]:
 				strip_points.append(v[0]); strip_colours.append(v[1])
 	NeonCut.triangles(canvas, strip_points, strip_colours)
+	# An electric core running down the middle, re-forming as it flickers, and embers shed off it.
+	var zap := int(elapsed * 20.0)
+	for i in range(0, count - 1, 2):
+		if fades[i] <= 0.05: continue
+		var bolt := _lightning(points[i], points[mini(i + 2, count - 1)], size * 0.18 * fades[i], 3, seed_value + zap + i)
+		canvas.draw_polyline(bolt, Color(1.0, 0.75, 0.95, 0.85 * fades[i]), 1.4, true)
+	for k in 14:
+		var index := (k * 5 + zap) % (count - 1)
+		if fades[index] <= 0.0: continue
+		var drift := Vector2.from_angle(_noise(seed_value + k, zap) * TAU) * size * (0.6 + 0.9 * (1.0 - fades[index]))
+		canvas.draw_circle(points[index] + drift, 1.2 + 2.0 * fades[index], Color(1.0, 0.6, 0.9, 0.85 * fades[index]))
 	for i in range(0, count, 3):
 		if fades[i] > 0.0: (glow.spots as Array).append([points[i], size * 1.2 * fades[i], Color(1.0, 0.25, 0.70, 0.24 * fades[i])])
 	# Sparks flung off to both sides.
-	for k in 22:
+	for k in 34:
 		var index := (k * 7 + int(elapsed * 30.0) * 3) % (count - 1)
 		if fades[index] <= 0.0: continue
 		var direction := Vector2.from_angle(_noise(seed_value + k, int(elapsed * 30.0)) * TAU)
@@ -1287,8 +1301,10 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	# 각성 (second bar, phases 3-4): a crown of long crystal blades behind everything, gold and violet,
 	# and the body warms toward crimson (user request 2026-10-20: the model grows with each phase).
 	var awake := 1.0 if phase >= 3 else 0.0
-	if phase >= 2: _observer_halo(canvas, glow, center, radius, elapsed, phase)
-	if phase >= 3: _observer_crown(canvas, glow, center, radius, elapsed, phase)
+	var evolved: bool = bool(enemy.get("evolved", false))
+	if evolved: _observer_wings(canvas, glow, center, radius, elapsed)
+	if phase >= 2: _observer_halo(canvas, glow, center, radius, elapsed, phase + (1 if evolved else 0))
+	if phase >= 3: _observer_crown(canvas, glow, center, radius, elapsed, 4 if evolved else phase)
 	for layer in phase + 1:
 		var ring_radius := radius * (2.75 + 0.14 * float(layer))
 		for arc in 8:
@@ -1308,7 +1324,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 			_glow_diamond(canvas, glow, center + gap * radius * (1.78 + 0.05 * sin(elapsed * 2.6 + float(k))), radius * 0.08, radius * 0.19, gap.angle(), colour, 0.7 + 0.4 * sin(elapsed * 3.4 + float(k) * 0.9))
 	# Eight chunky stone plates, each with its own health (10,000); a broken one is gone.
 	var plate_health: Array = enemy.get("plates", [])
-	var crack_stage := shield_crack_stage(enemy)
+
 	for i in 8:
 		if i < plate_health.size() and float(plate_health[i]) <= 0.0: continue
 		var plate_strength: float = clampf(float(plate_health[i]) / Special.EYE_PLATE_HEALTH, 0.0, 1.0) if i < plate_health.size() else 1.0
@@ -1335,19 +1351,15 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 		var chase := 0.5 + 0.5 * sin(elapsed * 3.0 - float(i) * 0.8)
 		canvas.draw_polyline(outline, Color(1.0, 0.5, 0.88, (0.35 + 0.4 * chase) * (0.45 + 0.55 * plate_strength)), 3.4, true)
 		canvas.draw_polyline(outline, Color(1.0, 0.82, 0.96, (0.6 + 0.4 * chase) * (0.45 + 0.55 * plate_strength)), 1.2, true)
-		if plate_strength < 0.66:
-			# Cracks across a worn plate.
-			for crack in int(ceil((1.0 - plate_strength) * 4.0)):
-				var from_at: Vector2 = plate[1 + crack]
-				var to_at: Vector2 = plate[plate.size() - 2 - crack]
-				canvas.draw_line(from_at, from_at.lerp(to_at, 0.6), Color(0.03, 0.0, 0.06, 0.9), 1.6, true)
 		canvas.draw_line(plate[2], plate[plate.size() - 3], Color(1.0, 0.7, 0.9, 0.35), 1.0, true)
+		# Each plate cracks with its own health (75 / 50 / 25%), not the boss's (user request 2026-10-21).
+		var crack_stage := shield_crack_stage(plate_strength)
 		if crack_stage > 0: _shield_cracks(canvas, plate, plate_middle, crack_stage, i + seed_value, elapsed)
 	# The heap with its round socket.
 	var wobble := Basis(Vector3(0, 0, 1), elapsed * 0.22) * Basis(Vector3(1, 0, 0), 0.06 * sin(elapsed * 0.7))
 	canvas.draw_circle(center, radius * 1.02, Color(0.04, 0.0, 0.08))
 	_cluster(canvas, glow, center, radius * 1.05, wobble, 22, 0.40, Color(0.09, 0.05, 0.20).lerp(Color(0.18, 0.03, 0.10), awake), Color(0.52, 0.34, 0.80).lerp(Color(0.85, 0.45, 0.55), awake), colour, seed_value, 0.70, false, Color(colour.lerp(Color(1.0, 0.78, 0.35), awake * 0.6), 0.95))
-	if phase >= 4: _observer_cracks(canvas, glow, center, radius, elapsed, seed_value)
+	if phase >= 4 or bool(enemy.get("evolved", false)): _observer_cracks(canvas, glow, center, radius, elapsed, seed_value)
 	var socket := radius * 0.80
 	canvas.draw_circle(center, socket, Color(0.03, 0.0, 0.07))
 	var socket_ring := NeonCut.circle(center, socket, 48)
@@ -1654,6 +1666,33 @@ static func _rush(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		[nose, top, fore_right], [nose, fore_right, right], [fore_right, top, mid_right], [fore_right, mid_right, right], [top, notch, mid_right], [mid_right, notch, right],
 		[nose, bottom, left], [nose, bottom, right], [bottom, left, notch], [bottom, right, notch]]
 	_solid(canvas, glow, center, faces, Color(0.08, 0.02, 0.17), Color(0.78, 0.54, 0.96), Color(1.0, 0.32, 0.82), 1.0, false)
+	# Barbs (user request 2026-10-21: sharper, meaner): serrated teeth along both leading edges, a long
+	# prong trailing from each wing tip and the nose drawn out to a needle; two-tone like the body.
+	var barb_dark := Color(0.20, 0.04, 0.30)
+	var barb_lit := Color(0.92, 0.55, 1.0)
+	for wing: Vector3 in [left, right]:
+		var edge_from := Vector2(nose.x, nose.y)
+		var edge_to := Vector2(wing.x, wing.y)
+		var out := (edge_to - edge_from).orthogonal().normalized()
+		if out.dot(edge_from.lerp(edge_to, 0.5)) < 0.0: out = -out
+		for k in 3:
+			var f := 0.28 + 0.22 * float(k)
+			var root := center + edge_from.lerp(edge_to, f)
+			var root2 := center + edge_from.lerp(edge_to, f + 0.12)
+			var tip := root2 + out * size * (0.22 + 0.05 * float(k)) + (edge_to - edge_from).normalized() * size * 0.10
+			canvas.draw_colored_polygon(PackedVector2Array([root, tip, root2]), barb_dark)
+			canvas.draw_colored_polygon(PackedVector2Array([root, tip, root.lerp(root2, 0.5)]), barb_lit)
+			canvas.draw_polyline(PackedVector2Array([root, tip, root2]), Color(1.0, 0.45, 0.88, 0.95), 1.4, true)
+		var prong_root := center + edge_to
+		var prong_tip := prong_root + back * size * 0.55 + (edge_to - edge_from).normalized() * size * 0.12
+		var prong_side := (prong_tip - prong_root).orthogonal().normalized() * size * 0.07
+		canvas.draw_colored_polygon(PackedVector2Array([prong_root + prong_side, prong_tip, prong_root - prong_side]), barb_dark)
+		canvas.draw_polyline(PackedVector2Array([prong_root + prong_side, prong_tip, prong_root - prong_side]), Color(1.0, 0.45, 0.88, 0.95), 1.4, true)
+		(glow.spots as Array).append([prong_tip, size * 0.25, Color(1.0, 0.3, 0.75, 0.35)])
+	var needle := center + Vector2(nose.x, nose.y) + forward * size * 0.35
+	var needle_side := forward.orthogonal() * size * 0.06
+	canvas.draw_colored_polygon(PackedVector2Array([center + Vector2(nose.x, nose.y) + needle_side, needle, center + Vector2(nose.x, nose.y) - needle_side]), barb_lit)
+	(glow.spots as Array).append([needle, size * 0.3, Color(1.0, 0.85, 0.95, 0.4)])
 	# The true outline, V cut and all (a convex hull would close the notch).
 	var silhouette := PackedVector2Array([center + Vector2(nose.x, nose.y), center + Vector2(left.x, left.y), center + Vector2(notch.x, notch.y), center + Vector2(right.x, right.y), center + Vector2(nose.x, nose.y)])
 	canvas.draw_polyline(silhouette, Color(1.0, 0.45, 0.88, 0.9), 4.0, true)
@@ -1751,6 +1790,36 @@ static func _observer_crown(canvas: CanvasItem, glow: Dictionary, center: Vector
 		canvas.draw_polyline(PackedVector2Array([base + half, tip, base - half]), Color(tone.lightened(0.5), 0.95), 1.4, true)
 		(glow.spots as Array).append([tip, radius * 0.35, Color(tone, 0.45)])
 
+## The evolved form (2026-10-21): two great wings of crimson blades edged in gold, beating slowly, with
+## light running along their edges -- behind everything else.
+static func _observer_wings(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, elapsed: float) -> void:
+	var beat := sin(elapsed * 1.3)
+	for side: float in [-1.0, 1.0]:
+		for k in 6:
+			var spread := deg_to_rad(-62.0 + 22.0 * float(k)) + 0.10 * beat * side
+			var d := Vector2(side * cos(spread), sin(spread) - 0.25)
+			d = d.normalized()
+			var base := center + Vector2(side * radius * 1.3, -radius * 0.3)
+			var length := radius * (4.4 - 0.35 * absf(float(k) - 2.0))
+			var tip := base + d * length
+			var w := d.orthogonal() * radius * (0.22 - 0.02 * float(k))
+			var bend := d.orthogonal() * side * radius * 0.35
+			var blade := PackedVector2Array([base + w, base.lerp(tip, 0.55) + bend + w * 0.6, tip, base.lerp(tip, 0.55) + bend - w * 0.6, base - w])
+			# Plain triangle fans (a bent blade is not always a simple polygon to triangulate).
+			var hub := base.lerp(tip, 0.45) + bend * 0.8
+			var fan := PackedVector2Array()
+			var fan_colours := PackedColorArray()
+			for i in blade.size():
+				for p: Vector2 in [hub, blade[i], blade[(i + 1) % blade.size()]]:
+					fan.append(p); fan_colours.append(Color(0.32, 0.03, 0.10, 0.96))
+			for p: Vector2 in [base, base.lerp(tip, 0.55) + bend + w * 0.2, tip]:
+				fan.append(p); fan_colours.append(Color(0.85, 0.16, 0.30, 0.95))
+			NeonCut.triangles(canvas, fan, fan_colours)
+			canvas.draw_polyline(blade + PackedVector2Array([blade[0]]), Color(1.0, 0.82, 0.42, 0.95), 1.8, true)
+			var run := fposmod(elapsed * 0.7 + float(k) * 0.13, 1.0)
+			(glow.spots as Array).append([base.lerp(tip, run), radius * 0.35, Color(1.0, 0.6, 0.3, 0.45)])
+		(glow.spots as Array).append([center + Vector2(side * radius * 3.0, -radius * 0.8), radius * 3.0, Color(1.0, 0.2, 0.35, 0.18)])
+
 ## Phase 4: the heap splits along burning cracks that flicker, and lightning jumps across it.
 static func _observer_cracks(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, elapsed: float, seed_value: int) -> void:
 	var flicker := 0.7 + 0.3 * sin(elapsed * 17.0) * sin(elapsed * 5.3)
@@ -1768,13 +1837,12 @@ static func _observer_cracks(canvas: CanvasItem, glow: Dictionary, center: Vecto
 		canvas.draw_polyline(bolt, Color(1, 1, 1, 0.9), 1.0, true)
 		(glow.loops as Array).append([bolt, Color(1.0, 0.3, 0.4), 0.8])
 
-## The Observer's shield cracks with the boss's health within its current bar (user request
-## 2026-10-20): stage 0 above SHIELD_CRACKS[0], then one stage per threshold passed. A new bar after the
-## transformation starts whole again. Presentation only; the plates' own health is unchanged.
+## A shield plate cracks with its own health (`part` 0..1 of EYE_PLATE_HEALTH): stage 0 above
+## SHIELD_CRACKS[0], then one stage per threshold passed (user requests 2026-10-20/21).
 const SHIELD_CRACKS := [0.75, 0.50, 0.25]
 
-static func shield_crack_stage(enemy: Dictionary) -> int:
-	var part := clampf(float(enemy.get("hp", 1.0)) / maxf(1.0, float(enemy.get("max_hp", 1.0))), 0.0, 1.0)
+static func shield_crack_stage(part: float) -> int:
+	part = clampf(part, 0.0, 1.0)
 	var stage := 0
 	for limit: float in SHIELD_CRACKS:
 		if part < limit: stage += 1

@@ -25,15 +25,15 @@ func run(boss: int, seed_value: int, plan: Array) -> Array:
 
 func verify() -> void:
 	# --- Table ---
-	check(Patterns.PATTERNS.size() == 22 and Patterns.PATTERNS.keys().all(func(id: int) -> bool: return id >= 1 and id <= 22), "twenty-two patterns numbered 1-22")
+	check(Patterns.PATTERNS.size() == 23 and Patterns.PATTERNS.keys().all(func(id: int) -> bool: return id >= 1 and id <= 23), "twenty-three patterns numbered 1-23")
 	var used: Dictionary = {}
 	for boss: int in Patterns.PHASE_PATTERNS:
 		for phase: int in Patterns.PHASE_PATTERNS[boss]:
 			for id: int in Patterns.PHASE_PATTERNS[boss][phase]: used[id] = true
 			check(Patterns.patterns_for(boss, phase).has(Patterns.FIRST[boss][phase]), "first pattern of %d/%d belongs to the phase" % [boss, phase])
-	check(used.size() == 22, "every pattern is used by some boss phase")
+	check(used.size() == 23, "every pattern is used by some boss phase")
 	check(Patterns.patterns_for(13, 1) == [1, 2, 3, 5, 9] and Patterns.patterns_for(13, 2).size() == 8, "mid boss phases as designed")
-	check(Patterns.patterns_for(14, 1).size() == 5 and [17, 20, 21, 22].all(func(id: int) -> bool: return Patterns.patterns_for(14, 4).has(id)), "final boss phases as designed")
+	check(Patterns.patterns_for(14, 1).size() == 5 and [17, 20, 21, 22, 23].all(func(id: int) -> bool: return Patterns.patterns_for(14, 3).has(id)) and not Patterns.PHASE_PATTERNS[14].has(4), "final boss phases as designed (the evolved form has one phase, 2026-10-21)")
 	# User request 2026-10-20: the two bosses share only the weak point.
 	var mid_set := {}
 	for phase: int in Patterns.PHASE_PATTERNS[13]:
@@ -56,7 +56,7 @@ func verify() -> void:
 	# --- Determinism and hard rules ---
 	var plan := [[1, 300], [2, 300]]
 	check(run(13, 77, plan) == run(13, 77, plan), "same seed, same order (mid boss)")
-	var final_plan := [[1, 200], [2, 200], [3, 200], [4, 200]]
+	var final_plan := [[1, 200], [2, 200], [3, 200]]
 	var a := run(14, 5, final_plan)
 	check(a == run(14, 5, final_plan) and a != run(14, 6, final_plan), "same seed same order, other seed other order (final boss)")
 	var repeats := 0
@@ -73,7 +73,7 @@ func verify() -> void:
 		var phase := 1 + i / 200
 		if not Patterns.patterns_for(14, phase).has(b[i]): outside += 1
 	check(outside == 0, "only patterns of the current phase")
-	check(b[0] == 4 and b[200] == Patterns.FIRST[14][2] and b[400] == Patterns.FIRST[14][3] and b[600] == Patterns.FIRST[14][4], "each phase opens with its fixed pattern")
+	check(b[0] == 4 and b[200] == Patterns.FIRST[14][2] and b[400] == Patterns.FIRST[14][3], "each phase opens with its fixed pattern")
 
 	# --- Weights ---
 	var rng := rng_with(123)

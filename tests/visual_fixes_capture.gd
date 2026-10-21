@@ -4,7 +4,8 @@ extends SceneTree
 ## mode "contours": every kind in KINDS aimed at (green contour) at two moments of its animation ->
 ## validation/20261021-vf-contour-<kind>-<n>.png. Other modes are added per batch below.
 
-const KINDS := [0, 1, 2, 4, 5, 12, 15, 16, 21, 25, 26, 13, 14]
+## Every kind the codex lists (the outline sheet the user asked for, 2026-10-21).
+const KINDS := [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 13, 14]
 
 func _initialize() -> void: call_deferred("capture")
 
@@ -20,6 +21,7 @@ func capture() -> void:
 		"batch3": await batch3()
 		"batch4": await batch4()
 		"fix1021": await fix1021()
+		"b1021": await b1021()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -254,6 +256,89 @@ func fix1021() -> void:
 		run._update_hud()
 		await process_frame
 	await shoot("fix-ult-ready")
+	run.queue_free()
+	await process_frame
+
+## 2026-10-21 batch B: the ship screen, the field (shield, bars, a cut maximum, mine, cutter, armoured
+## rock), the final boss's evolution and evolved form with #23 and #13's cover, and a boss's death.
+func b1021() -> void:
+	var ShipSelect: GDScript = load("res://scripts/ui/ship_select.gd")
+	var picker: Control = ShipSelect.new()
+	root.add_child(picker)
+	picker.setup(root.get_node("App").source_catalog, "splitter")
+	for i in 6: await process_frame
+	await shoot("b-ships")
+	picker.queue_free()
+	await process_frame
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.player = Vector2(640, 560); s.shield = 20.0
+	var spots := [[16, Vector2(260, 260)], [26, Vector2(980, 300)], [2, Vector2(640, 250)], [0, Vector2(420, 400)]]
+	var made: Array = []
+	for spot: Array in spots:
+		var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0]))
+		e.speed = 0.0; e.velocity = Vector2.ZERO
+		made.append(e)
+	made[2].max_hp = 600.0; made[2].hp = 380.0; made[2].ult_origin = 857.0; made[2].ult_cut = 0.3
+	made[3].boss_summoned = true; made[3].max_hp = 1000.0; made[3].hp = 700.0
+	for frame in 30:
+		s.invincible = 1.0
+		for i in made.size(): made[i].pos = spots[i][1]
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 250), false)
+		run._update_hud()
+		await process_frame
+	await shoot("b-field")
+	run.queue_free()
+	await process_frame
+	# The evolution, on the run's own clock (camera included).
+	run = await fresh_run()
+	s = run.state
+	s.mid_boss_spawned = true
+	var boss: Dictionary = s.BossFlow.begin(s, 14)
+	s.boss_intro = 0.0
+	if run.boss_banner != null: run.boss_banner.visible = false
+	boss.pos = Vector2(640, 300); boss.age = 10.0; boss.screen_time = 5.0; boss.speed = 0.0
+	run.set_physics_process(true)
+	for frame in 20:
+		s.invincible = 1.0; s.hp = s.max_hp
+		await physics_frame
+	boss.hp = 0.0
+	var marks := {12: "b-evolve-1", 70: "b-evolve-2", 130: "b-evolve-3", 200: "b-evolve-4", 300: "b-evolved"}
+	for frame in 301:
+		s.invincible = 1.0; s.hp = s.max_hp
+		if run.modal_kind != "": run._resume()
+		await physics_frame
+		if marks.has(frame): await shoot(marks[frame])
+	boss.speed = 0.0
+	s.BossMoves.begin(s, boss, 23)
+	for frame in 75:
+		s.invincible = 1.0; s.hp = s.max_hp
+		await physics_frame
+		if frame == 74: await shoot("b-slash")
+	s.BossMoves.finish(s, boss)
+	s.boss_slashes.clear()
+	s.BossMoves.begin(s, boss, 13)
+	for frame in 110:
+		s.invincible = 1.0; s.hp = s.max_hp
+		await physics_frame
+	await shoot("b-cover")
+	run.queue_free()
+	await process_frame
+	# A boss's death.
+	run = await fresh_run()
+	s = run.state
+	var mid: Dictionary = s.BossFlow.begin(s, 13)
+	s.boss_intro = 0.0
+	if run.boss_banner != null: run.boss_banner.visible = false
+	mid.pos = Vector2(640, 320); mid.age = 10.0; mid.screen_time = 5.0; mid.speed = 0.0
+	run.set_physics_process(true)
+	for frame in 10: await physics_frame
+	s.Effects.damage(s, mid, float(mid.hp) + 1.0, false)
+	for frame in 150:
+		s.invincible = 1.0; s.hp = s.max_hp
+		if run.modal_kind != "": run._resume()
+		await physics_frame
+		if frame in [20, 60, 110]: await shoot("b-death-%d" % frame)
 	run.queue_free()
 	await process_frame
 

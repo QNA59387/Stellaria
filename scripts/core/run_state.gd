@@ -32,6 +32,10 @@ const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8:
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
 const XP_SCALE := 0.7
 const BOUNDS := Rect2(18, 22, 1244, 674)
+## The playing field in world units. Normally the screen (1280 x 720); the final boss's evolved form
+## widens it 1.5x round the same centre and the view zooms out to show it (user request 2026-10-21).
+const SCREEN := Rect2(0, 0, 1280, 720)
+const WIDE_FIELD := Rect2(-320, -180, 1920, 1080)
 const SPECIAL_CHEST_CHANCE := 0.01
 # User request 2026-10-15: one special card per draw (it was three picks per chest).
 const SPECIAL_PICKS := 1
@@ -126,6 +130,17 @@ var death_pos := Vector2.ZERO
 var paused := false
 var spawn_timer := 0.0
 var fire_timer := 0.0
+## Seconds a waiting draw does NOT stop the game yet (the level-up moment plays while the fight goes on,
+## user request 2026-10-21: only the card choice itself pauses).
+var draw_hold := 0.0
+var field := SCREEN
+## A copy of the boss that just fell (it has left `enemies` already), for its death animation.
+var last_dead_boss: Dictionary = {}
+## Boss pattern #23's slashes and the cover that pattern #13 raises near the ship (2026-10-21).
+var boss_slashes: Array[Dictionary] = []
+var boss_cover: Array[Dictionary] = []
+## "mouse" or "ship": what the target is chosen nearest to (App.target_mode).
+var target_mode := "mouse"
 ## 연속 사격: follow-up volleys still to fire, the time to the next one and its target.
 var burst_left := 0
 var burst_timer := 0.0
@@ -267,7 +282,9 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	# Match Arcade Game.update's presentation gate while retaining tick() as the
 	# deterministic simulation entry point (like Arcade Game.tick).
 	if over or paused: return
-	if not cards.is_empty():
+	if not cards.is_empty() and draw_hold > 0.0:
+		draw_hold = maxf(0.0, draw_hold - dt)
+	elif not cards.is_empty():
 		# Source update(): at most 0.25 s of a frame counts toward the chest reveal.
 		Progression.tick_chest_reveal(self,minf(maxf(0,dt),0.25))
 		return
@@ -377,15 +394,20 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			velocity = dash_dir * DASH_SPEED * 0.25
 			dash_time = maxf(0.0, dash_time - dt)
 			dash_trail.append({"pos": player, "life": 0.28})
-		player = player.clamp(BOUNDS.position, BOUNDS.end)
+		var bounds := player_bounds()
+		player = player.clamp(bounds.position, bounds.end)
 		BossSpecial.constrain_player(self)
 	for trail_point: Dictionary in dash_trail: trail_point.life = float(trail_point.life) - dt
 	dash_trail = dash_trail.filter(func(point: Dictionary) -> bool: return float(point.life) > 0.0)
+	# The target: the enemy whose drawn body is nearest the mouse (or the ship, `target_mode`) -- by
+	# distance to its edge, not its centre, so the one under the cursor is chosen at once even beside a
+	# big meteor (user report 2026-10-21: the gun kept to the old target until it died).
 	var target: Dictionary = {}
 	var closest := INF
+	var reference: Vector2 = player if target_mode == "ship" else mouse
 	for enemy: Dictionary in enemies+boss_cores:
-		if enemy.hp > 0 and Rect2(0, 78, 1280, 642).has_point(enemy.pos):
-			var distance: float = mouse.distance_squared_to(enemy.pos)
+		if enemy.hp > 0 and play_rect().has_point(enemy.pos):
+			var distance: float = maxf(0.0, reference.distance_to(enemy.pos) - float(enemy.radius) * 1.18) + reference.distance_to(enemy.pos) * 0.001
 			if distance < closest:
 				closest = distance
 				target = enemy
@@ -526,7 +548,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				bullets.erase(bullet)
 				break
-		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not Rect2(-40, -50, 1360, 810).has_point(bullet.pos): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
+		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not cull_rect().has_point(bullet.pos): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
 	if ult_freeze <= 0.0: Effects.hostile_step(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
@@ -681,12 +703,13 @@ func _contain_enemies() -> void:
 	for e: Dictionary in enemies:
 		if e.hp <= 0 or int(e.kind) in [24, 26]: continue
 		var reach: float = float(e.radius) * 0.6
-		var inside: bool = e.pos.x > reach and e.pos.x < 1280.0 - reach and e.pos.y > 78.0 + reach and e.pos.y < 720.0 - reach
+		var area := play_rect()
+		var inside: bool = e.pos.x > area.position.x + reach and e.pos.x < area.end.x - reach and e.pos.y > area.position.y + reach and e.pos.y < area.end.y - reach
 		if not bool(e.get("entered", false)):
 			if inside: e.entered = true
 			continue
 		if inside: continue
-		var held := Vector2(clampf(e.pos.x, reach, 1280.0 - reach), clampf(e.pos.y, 78.0 + reach, 720.0 - reach))
+		var held := Vector2(clampf(e.pos.x, area.position.x + reach, area.end.x - reach), clampf(e.pos.y, area.position.y + reach, area.end.y - reach))
 		if held.x != e.pos.x: e.velocity.x = absf(e.velocity.x) * signf(held.x - e.pos.x) * 0.8
 		if held.y != e.pos.y: e.velocity.y = absf(e.velocity.y) * signf(held.y - e.pos.y) * 0.8
 		e.pos = held
@@ -904,6 +927,24 @@ func _volley(target: Dictionary, factor: float) -> void:
 			_fire_main(ghost, ghost.direction_to(target_at).rotated(fan), amount * 0.7, int(target.id), crit)
 	event.emit("shoot")
 
+## How much bigger the field is than the screen (1, or 1.5 for the evolved final boss).
+func field_k() -> float:
+	return field.size.x / SCREEN.size.x
+
+## Where enemies can be aimed at and the HUD does not cover (the strip under the top bar left out).
+func play_rect() -> Rect2:
+	var k := field_k()
+	return Rect2(field.position + Vector2(0, 78.0 * k), field.size - Vector2(0, 78.0 * k))
+
+## Where the ship may go (BOUNDS scaled to the field).
+func player_bounds() -> Rect2:
+	var k := field_k()
+	return Rect2(field.position + BOUNDS.position * k, BOUNDS.size * k)
+
+## Shots outside this are gone (the source's -40..1320 by 50 above / 40 below, scaled).
+func cull_rect() -> Rect2:
+	return Rect2(field.position - Vector2(40, 50), field.size + Vector2(80, 90))
+
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
@@ -911,7 +952,8 @@ func attack_damage() -> float:
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:
-	return (BOUNDS.position + BOUNDS.end - player).clamp(BOUNDS.position, BOUNDS.end)
+	var bounds := player_bounds()
+	return (bounds.position + bounds.end - player).clamp(bounds.position, bounds.end)
 
 ## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
 func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false) -> void:

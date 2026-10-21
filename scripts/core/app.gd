@@ -19,6 +19,9 @@ var discovered: Dictionary = {}
 var selected_ship := "orion"
 # How big the ship is drawn (settings.json "ship_scale", 0.5 - 2.0). The ship pictures themselves can be any resolution.
 var ship_scale := 1.0
+## Which enemy the gun aims at (settings.json "target_mode"): "mouse" = the one nearest the mouse,
+## "ship" = the one nearest the ship (user request 2026-10-21).
+var target_mode := "mouse"
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 # Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
@@ -60,6 +63,7 @@ func _read_settings() -> Dictionary:
 
 func load_settings() -> void:
 	ship_scale = clampf(float(_read_settings().get("ship_scale", 1.0)), 0.5, 2.0)
+	target_mode = "ship" if String(_read_settings().get("target_mode", "mouse")) == "ship" else "mouse"
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	var saved_volumes: Variant = _read_settings().get("volumes", {})
@@ -159,6 +163,23 @@ func remember_ship(id: String) -> bool:
 	if settings_path == "": return true
 	var data := _read_settings()
 	data["ship"] = selected_ship
+	var temp := settings_path.get_basename() + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	var folder := DirAccess.open(settings_path.get_base_dir())
+	if folder == null or folder.rename(temp, settings_path) != OK:
+		DirAccess.remove_absolute(temp)
+		return false
+	return true
+
+## Stores the target mode; other keys of the file are kept.
+func remember_target_mode(mode: String) -> bool:
+	target_mode = "ship" if mode == "ship" else "mouse"
+	if settings_path == "": return true
+	var data := _read_settings()
+	data["target_mode"] = target_mode
 	var temp := settings_path.get_basename() + ".tmp"
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null: return false

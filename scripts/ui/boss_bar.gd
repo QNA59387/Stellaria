@@ -25,6 +25,8 @@ var bars := 1
 var transform := 0.0
 var crystals := -1
 var heal_flash := 0.0
+## Fraction of the maximum taken away by 절대 균열 (shown as a corrupted end of the groove).
+var cut := 0.0
 var _last_value := -1.0
 ## A phase change sweeps light across the bar for PHASE_BURST seconds (user request 2026-10-20).
 var _last_phase := 1
@@ -34,6 +36,7 @@ var _flash := 0.0
 var _intro := 0.0
 const NAME_FONT = preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const NUMBER_FONT = preload("res://assets/fonts/Orbitron-Bold.ttf")
+const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
 var _font: Font
 
 func _init() -> void:
@@ -192,9 +195,11 @@ func _draw() -> void:
 	# On arrival the health fills the groove from empty to full (design section 7).
 	fraction = minf(fraction, clampf((_intro - 0.9) / 0.5, 0.0, 1.0))
 	var ghost := clampf(ghost_value / maxf(1.0, max_value), 0.0, 1.0)
+	var live_width := groove.size.x * (1.0 - clampf(cut, 0.0, 0.95))
 	if ghost > fraction:
-		draw_rect(Rect2(groove.position.x + groove.size.x * fraction, groove.position.y, groove.size.x * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.92))
-	var fill := Rect2(groove.position, Vector2(groove.size.x * fraction, groove.size.y))
+		draw_rect(Rect2(groove.position.x + live_width * fraction, groove.position.y, live_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.92))
+	if cut > 0.0: EnemyBars.corrupted(self, Rect2(groove.position + Vector2(live_width, 0), Vector2(groove.size.x - live_width, groove.size.y)), time)
+	var fill := Rect2(groove.position, Vector2(live_width * fraction, groove.size.y))
 	if fill.size.x > 0.5:
 		var hot := accent.lerp(Color(1.0, 0.15, 0.15), clampf((0.35 - fraction) / 0.35, 0.0, 1.0))
 		draw_rect(fill, hot.darkened(0.35))
@@ -278,8 +283,8 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 				var tall := 14.0 if k % 2 == 0 else 8.0
 				draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - tall), Vector2(x + 5.0, steel.position.y)]), Color(0.62, 0.35, 1.0, 0.95) if k % 2 == 0 else Color(1.0, 0.8, 0.35, 0.95))
 			draw_rect(steel, Color(1.0, 0.8, 0.35, 0.8), false, 1.5)
-		if phase >= 4:
-			# Final phase 4: the frame splits and red lightning runs along it.
+		if phase >= 4 or bar_index >= 2:
+			# The evolved bar: the frame splits and red lightning runs along it.
 			for k in 3:
 				var start := steel.position.x + steel.size.x * fposmod(time * 0.6 + float(k) / 3.0, 1.0)
 				var bolt := PackedVector2Array()
@@ -287,6 +292,22 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 				draw_polyline(bolt, Color(1.0, 0.2, 0.25, 0.9), 2.0)
 			draw_line(Vector2(cx - 40.0, steel.position.y), Vector2(cx - 30.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
 			draw_line(Vector2(cx + 60.0, steel.position.y), Vector2(cx + 52.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
+		if bar_index >= 2:
+			# The evolved bar (2026-10-21): flames along both long edges, sparks rising off the top and a
+			# double gold frame, so the second form's bar is unmistakably greater.
+			for edge_y: float in [steel.position.y, steel.end.y]:
+				var up := -1.0 if edge_y == steel.position.y else 1.0
+				for k in 40:
+					var x := steel.position.x + steel.size.x * (float(k) + 0.5) / 40.0
+					var flick := 0.5 + 0.5 * sin(time * 11.0 + float(k) * 1.9)
+					var tall := (10.0 + 10.0 * flick) * (1.0 if up < 0.0 else 0.6)
+					draw_colored_polygon(PackedVector2Array([Vector2(x - 6.0, edge_y), Vector2(x, edge_y + up * tall), Vector2(x + 6.0, edge_y)]), Color(1.0, 0.3 + 0.4 * flick, 0.2, 0.85))
+			for k in 18:
+				var rise := fposmod(time * 0.9 + float(k) * 0.055, 1.0)
+				var x := steel.position.x + steel.size.x * fposmod(float(k) * 0.618, 1.0)
+				draw_circle(Vector2(x, steel.position.y - 6.0 - rise * 30.0), 2.0 * (1.0 - rise) + 0.5, Color(1.0, 0.8, 0.4, 1.0 - rise))
+			draw_rect(steel.grow(5.0), Color(1.0, 0.82, 0.4, 0.9), false, 2.0)
+			draw_rect(steel.grow(9.0), Color(1.0, 0.3, 0.35, 0.6 + 0.3 * pulse), false, 1.5)
 		if bars > 1:
 			# Which bar this is: two pips under the left end.
 			for k in bars:
@@ -309,6 +330,7 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 
 ## How grand the bar is: 1 for the first phase, up to 4 (the final boss's last phase).
 func _tier() -> int:
+	if style == "eye" and bar_index >= 2: return 4 # the evolved final boss: the grandest bar
 	return clampi(phase + (1 if style == "crusher" and phase >= 2 else 0), 1, 4)
 
 ## Colour of the bar's light by tier: the boss accent, hot red, violet-gold, white-hot crimson.

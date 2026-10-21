@@ -33,7 +33,7 @@ func arena(kind: int, phase: int) -> Array:
 
 ## What a pattern leaves on the field right now.
 func traces(s: RefCounted, e: Dictionary) -> int:
-	return s.hostile.size() + s.boss_hazards.size() + s.boss_marks.size() + s.boss_zones.size() + s.boss_fields.size() + s.boss_safe.size() + s.boss_clones.size() + s.corner_sweeps.size() + (1 if float(e.get("dash", 0.0)) > 0.0 else 0) + (1 if float(e.get("weak", 0.0)) > 0.0 else 0) + s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size()
+	return s.hostile.size() + s.boss_slashes.size() + s.boss_hazards.size() + s.boss_marks.size() + s.boss_zones.size() + s.boss_fields.size() + s.boss_safe.size() + s.boss_clones.size() + s.corner_sweeps.size() + (1 if float(e.get("dash", 0.0)) > 0.0 else 0) + (1 if float(e.get("weak", 0.0)) > 0.0 else 0) + s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size()
 
 func verify() -> void:
 	# --- Every pattern of every phase runs and leaves something ---
@@ -105,25 +105,26 @@ func verify() -> void:
 	CardEffects.damage(s, e, 100.0)
 	check(is_equal_approx(before - e.hp, plain * 1.5), "weak point open: 1.5x damage")
 
-	# --- Final boss: two bars, transformation, four phases ---
+	# --- Final boss: two bars, the evolution, three phases (2026-10-21) ---
 	s = fresh()
 	e = s.BossFlow.begin(s, 14)
 	s.boss_intro = 0.0
-	check(is_equal_approx(e.max_hp, 15000.0) and int(e.bar) == 1 and s.BossFlow.PHASES[14] == 4, "final boss: bar 1 of 15000, four phases")
+	check(is_equal_approx(e.max_hp, 15000.0) and int(e.bar) == 1 and s.BossFlow.PHASES[14] == 3, "final boss: bar 1 of 15000, three phases")
 	e.hp = 7400.0
 	s.BossFlow.step(s, e, 0.016, 0.016)
 	check(int(e.phase) == 2, "bar 1 below half: phase 2")
 	e.hp = 0.0
 	s.tick(1.0 / 60.0, Vector2.ZERO, Vector2.ZERO, false)
-	check(s.enemies.has(e) and int(e.bar) == 2 and int(e.phase) == 3 and is_equal_approx(e.hp, e.max_hp) and s.BossFx.transforming(e), "bar 1 empty: it transforms and comes back full on bar 2, phase 3")
+	check(s.enemies.has(e) and int(e.bar) == 2 and int(e.phase) == 3 and is_equal_approx(e.hp, e.max_hp) and s.BossFx.transforming(e), "bar 1 empty: it evolves and comes back full on bar 2, phase 3")
+	check(is_equal_approx(e.max_hp, 50000.0) and bool(e.get("evolved", false)) and is_equal_approx(s.field_k(), 1.5), "the evolved form has 50,000 health on a field 1.5x as large")
 	check(s.final_boss_defeated_at < 0.0, "the transformation is not a defeat")
 	before = e.hp
 	CardEffects.damage(s, e, 500.0)
 	check(is_equal_approx(e.hp, before), "no damage while transforming")
-	for step in 200: s.tick(1.0 / 60.0, Vector2.ZERO, Vector2.ZERO, false)
-	e.hp = 7400.0
+	for step in 300: s.tick(1.0 / 60.0, Vector2.ZERO, Vector2.ZERO, false)
+	e.hp = e.max_hp * 0.3
 	s.BossFlow.step(s, e, 0.016, 0.016)
-	check(int(e.phase) == 4, "bar 2 below half: phase 4")
+	check(int(e.phase) == 3, "the evolved form keeps its one phase (no phase 4)")
 
 	# --- A long fight keeps the rules ---
 	pair = arena(14, 1)

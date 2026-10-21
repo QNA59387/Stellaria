@@ -19,10 +19,4 @@ func _draw() -> void:
 		draw_arc(c, 17.0, -2.6, -0.6, 12, Color(1, 1, 1, 0.55), 2.0, true)
 	else:
 		draw_arc(c, 17.0, 0.0, TAU, 28, Color(colour, 0.8), 1.6, true)
-	if tier > 0:
-		# A small star pressed into the medal, in the dark of the rim.
-		var star := PackedVector2Array()
-		for k in 10:
-			star.append(c + Vector2.from_angle(-PI * 0.5 + float(k) * PI / 5.0) * (10.0 if k % 2 == 0 else 4.4))
-		draw_colored_polygon(star, colour.darkened(0.45))
-		draw_polyline(star + PackedVector2Array([star[0]]), colour.lightened(0.5), 1.0, true)
+	# (The star pressed into the medal was removed on 2026-10-21, user request.)
