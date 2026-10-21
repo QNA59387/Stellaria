@@ -31,7 +31,7 @@ func verify() -> void:
 	s.setup(catalog, 5)
 	s.spawning = false
 	# --- Tabs and text helpers.
-	check(Info.TABS == ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "뽑기 확률", "화면 설정", "소리 설정"], "nine tabs, without combo, badge and perk, with the settings")
+	check(Info.TABS == ["일시정지", "현재 스탯", "보유 강화", "강화", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정"], "nine tabs, without combo, badge and perk, with the settings, no 도감 in the names (2026-10-21)")
 	var marked := Rich.markup("체력 +15%, 10초 동안 *관통* 3발")
 	check(marked.contains("[color=#ffd36b]+15%[/color]") and marked.contains("[color=#ffd36b]10초[/color]") and marked.contains("[b][color=#7ee8ff]") and marked.contains("[color=#ffd36b]3발[/color]"), "numbers with their unit turn gold and *words* turn bold")
 	check(not Rich.markup("가나다 라마바").replace(char(0x2060), "").contains(char(0x2060)) and Rich.markup("가나다").contains(char(0x2060)), "Korean words are glued so lines break at spaces only")
@@ -117,6 +117,45 @@ func verify() -> void:
 	var pause := view_of(s, {})
 	pause[0].fill(pause[1], Info.PAUSE)
 	check(pause[1].find_child("PauseSummary", true, false) != null and pause[1].get_child_count() == 4, "the pause tab has the run tiles and the key legend")
+	# --- 2026-10-21: search and grade filter on the meteor and card tabs; the damage record on the pause tab.
+	var finder := view_of(s, {0: true, 1: true, 2: true, 13: true})
+	finder[0].fill(finder[1], Info.METEORS)
+	await process_frame
+	var meteor_book: Control = finder[0].book
+	check(meteor_book.search != null and meteor_book.filter != null and meteor_book.filter.item_count == 4, "the meteor tab has a search box and a filter (전체 / 일반 / 특수 / 보스)")
+	meteor_book.filter.select(3); meteor_book._apply_filter()
+	check(meteor_book.entries.size() == 2 and meteor_book.entries.all(func(e: Dictionary) -> bool: return int(e.id) in [13, 14]), "the boss filter lists the two bosses")
+	meteor_book.filter.select(0); meteor_book.search.text = "대형"; meteor_book._apply_filter()
+	check(meteor_book.entries.size() == 1 and String(meteor_book.entries[0].name) == "대형", "the search finds a meteor by name")
+	var card_view := view_of(s, {})
+	card_view[0].fill(card_view[1], Info.CARDS)
+	await process_frame
+	var card_book: Control = card_view[0].book
+	card_book.filter.select(card_book.filter_options.find_custom(func(o: Array) -> bool: return String(o[0]) == "능력 카드")); card_book._apply_filter()
+	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return e.has("line")), "the 능력 카드 filter keeps only the card lines")
+	card_book.filter.select(0); card_book.search.text = "화염"; card_book._apply_filter()
+	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._words(e).contains("화염")), "the search finds cards by attribute")
+	card_book.search.text = "없는카드이름"; card_book._apply_filter()
+	check(card_book.entries.is_empty() and card_book.page_text().contains("찾는 항목이 없습니다"), "no match says so")
+	var hit_state := State.new()
+	hit_state.setup(catalog, 6)
+	var rock: Dictionary = hit_state.spawn_enemy(Vector2(500, 300), 2)
+	rock.hp = 1.0e6; rock.max_hp = 1.0e6
+	hit_state.Effects.damage(hit_state, rock, 30.0)
+	hit_state.Effects.hit(hit_state, "orbit", rock, 50.0)
+	hit_state.Effects.hit(hit_state, "orbit", rock, 20.0)
+	hit_state.Effects.hit(hit_state, "drone", rock, 10.0)
+	var DamageBook: GDScript = load("res://scripts/ui/damage_book.gd")
+	var groups: Array = DamageBook.groups(hit_state)
+	check(groups.size() == 2 and String(groups[0].attr) == "소환" and is_equal_approx(float(groups[0].total), 80.0) and groups[0].cards.size() == 2 and String(groups[1].attr) == "무속성" and String(groups[1].cards[0].name) == "주포 사격", "damage is booked per source, summons under 소환 (orbit 70 as one entry, drone 10), the gun under 무속성")
+	var record := view_of(hit_state, {})
+	record[0].fill(record[1], Info.PAUSE)
+	await process_frame
+	var report: Control = record[1].find_child("DamageReport", true, false)
+	check(report != null and report.list.get_child_count() == 2, "the pause tab shows the record with one row per attribute")
+	report.toggle("소환")
+	check(report.list.get_child_count() == 4, "opening 소환 lists its two cards")
+	for entry: Array in [finder, card_view, record]: entry[2].queue_free()
 	for entry: Array in [made, every, buffs, cards, mine, none, odds, pause]: entry[2].queue_free()
 	await process_frame
 	print("CODEX_BOOK checks=%d failures=%d" % [checks, failures])

@@ -103,6 +103,13 @@ var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 var attribute := "무속성"
 var dash_dir := Vector2.ZERO
 var dash_trail: Array = []
+## The pause panel's damage record (user request 2026-10-21): health taken from enemies per source key (card effect or stat
+## key, "main" for the gun, "drone" / "orbit" / "seeker" for summons, "ult" for ultimates); `dmg_source` is the key of the
+## hit being dealt now (CardEffects.hit sets it). scripts/ui/damage_book.gd names and groups the keys.
+var damage_book: Dictionary = {}
+var dmg_source := "main"
+## How long the dash's streak and afterimages stay where they were left, fading (user request 2026-10-21: longer).
+const DASH_TRAIL_LIFE := 0.5
 var invincible := 0.0
 var stats: Dictionary = {"shield": 25.0}
 var enemies: Array[Dictionary] = []
@@ -405,7 +412,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			player += dash_dir * DASH_SPEED * minf(dt, dash_time)
 			velocity = dash_dir * DASH_SPEED * 0.25
 			dash_time = maxf(0.0, dash_time - dt)
-			dash_trail.append({"pos": player, "life": 0.28})
+			dash_trail.append({"pos": player, "life": DASH_TRAIL_LIFE, "aim": aim}) # each afterimage keeps the heading it had
 		var bounds := player_bounds()
 		player = player.clamp(bounds.position, bounds.end)
 		BossSpecial.constrain_player(self)
@@ -417,22 +424,17 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var target: Dictionary = {}
 	var closest := INF
 	var reference: Vector2 = player if target_mode == "ship" else mouse
+	# Any enemy whose body shows on screen can be aimed at, also one still entering past the top band or a
+	# side (user report 2026-10-21: the outline only came once a meteor had drifted well into the field).
 	for enemy: Dictionary in enemies+boss_cores:
-		if enemy.hp > 0 and play_rect().has_point(enemy.pos):
+		if enemy.hp > 0 and field.has_point(enemy.pos):
 			var distance: float = maxf(0.0, reference.distance_to(enemy.pos) - float(enemy.radius) * 1.18) + reference.distance_to(enemy.pos) * 0.001
 			if distance < closest:
 				closest = distance
 				target = enemy
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
-	var new_target: int = 0 if target.is_empty() else int(target.id)
-	if new_target != 0 and new_target != target_id:
-		# The aim moved to another enemy (the mouse went over it, or the target mode changed): the guided shots
-		# already in the air turn to it at once instead of finishing on the old one (user report 2026-10-21).
-		for bullet: Dictionary in bullets:
-			if int(bullet.get("target_id", 0)) != 0 and not bool(bullet.get("drone", false)) and not bool(bullet.get("returning", false)):
-				bullet.target_id = new_target
-				bullet.launch_angle = Vector2(bullet.velocity).angle()
-	target_id = new_target
+	# (Guided shots keep the enemy they were fired at: user decision 2026-10-21.)
+	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self))
@@ -754,7 +756,11 @@ func _resolve_enemy_contacts() -> void:
 		if body_hit or swept_hit:
 			hurt(amount)
 			if int(enemy.kind) not in [4,5,26]:
-				Effects.damage(self,enemy,25.0,false,false)
+				Effects.hit(self,"ram",enemy,25.0,false,false)
+
+func note_damage(amount: float) -> void:
+	if amount <= 0.0: return
+	damage_book[dmg_source] = float(damage_book.get(dmg_source, 0.0)) + amount
 
 ## Whether the shield bubble is up (it has points and is not waiting to come back).
 func shield_up() -> bool:
@@ -904,7 +910,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			invincible = 3.0
 			hostile.clear()
 			for enemy: Dictionary in enemies:
-				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.damage(self, enemy, attack_damage() * 20.0, true, true, "blast")
+				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.hit(self, "perk_lastword", enemy, attack_damage() * 20.0, true, true, "blast")
 			Effects.visual(self, "judgment", player, 500)
 			feedback.emit("revive", player)
 			return
@@ -1132,9 +1138,9 @@ func _apply_card_effects(card: Dictionary) -> void:
 			stats.damage = stat("damage") + 1.2
 			max_hp += 120
 			hp = minf(max_hp, hp + 120)
-			Effects.meteor(self, 10)
+			Effects.meteor(self, 10, "cataclysm")
 		"judgment":
-			for enemy: Dictionary in enemies: Effects.damage(self, enemy, 800 if int(enemy.kind) in [13, 14] else 3000, true, true, "execute")
+			for enemy: Dictionary in enemies: Effects.hit(self, "judgment", enemy, 800 if int(enemy.kind) in [13, 14] else 3000, true, true, "execute")
 			Effects.visual(self, "judgment", player, 500)
 
 ## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.

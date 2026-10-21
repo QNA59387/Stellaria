@@ -143,7 +143,7 @@ static func shock_hit(s: RefCounted, enemy: Dictionary) -> void:
 		enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), s.stat("shock_stun"))
 	if s.stat("shock_hp") > 0 and enemy.hp > 0:
 		var cap: float = s.attack_damage() * (3.0 if boss else 30.0)
-		s.Effects.damage(s, enemy, minf(float(enemy.hp) * 0.01 * s.stat("shock_hp"), cap), true, true, "shock")
+		s.Effects.hit(s, "shock_hp", enemy, minf(float(enemy.hp) * 0.01 * s.stat("shock_hp"), cap), true, true, "shock")
 
 # --- Lightning ------------------------------------------------------------------------------------------
 static func shock_scale(s: RefCounted) -> float:
@@ -243,7 +243,7 @@ static func on_shield_break(s: RefCounted) -> void:
 	if power <= 0: return
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 260.0 + enemy.radius:
-			s.Effects.damage(s, enemy, s.attack_damage() * power, true, true, "blast")
+			s.Effects.hit(s, "barrier_burst" if s.stat("barrier_burst") > 0 else "barrier_wave", enemy, s.attack_damage() * power, true, true, "blast")
 	s.Effects.visual(s, "nova", s.player, 260)
 
 # --- Life and health ------------------------------------------------------------------------------------
@@ -263,7 +263,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 			other.burn_time = 6.0
 	if burning and s.stat("fire_blast") > 0:
 		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 110.0, enemy.id):
-			s.Effects.damage(s, other, s.attack_damage() * 0.01 * s.stat("fire_blast"), true, true, "burn")
+			s.Effects.hit(s, "fire_blast", other, s.attack_damage() * 0.01 * s.stat("fire_blast"), true, true, "burn")
 		s.Effects.visual(s, "blast", enemy.pos, 110)
 	if burning and (s.stat("fire_spread") > 0 or s.stat("fire_chain") > 0):
 		var reach: float = (90.0 + 40.0 * s.stat("fire_spread") if s.stat("fire_spread") > 0 else 40.0) + s.stat("fire_chain")
@@ -273,7 +273,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 		s.Effects.visual(s, "blast", enemy.pos, reach)
 	if s.stat("frost_shatter") > 0 and in_frost(s, enemy.pos):
 		for other: Dictionary in s.Effects.nearby(s, enemy.pos, 110.0, enemy.id):
-			s.Effects.damage(s, other, s.attack_damage() * 3.0 * s.stat("frost_shatter"), true, true, "frost")
+			s.Effects.hit(s, "frost_shatter", other, s.attack_damage() * 3.0 * s.stat("frost_shatter"), true, true, "frost")
 		s.Effects.visual(s, "freeze", enemy.pos, 110)
 
 # --- 추적 소환수 (seekers) --------------------------------------------------------------------------------
@@ -308,7 +308,7 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 		seeker.pos += seeker.velocity * dt
 		if seeker.pos.distance_to(target.pos) < float(target.radius) + 10.0:
 			target.seeker_gen = int(seeker.gen) + 1
-			s.Effects.damage(s, target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
+			s.Effects.hit(s, "seeker", target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
 			s.Effects.visual(s, "blast", target.pos, 46)
 			s.seekers.erase(seeker)
 

@@ -803,8 +803,11 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 			var line := PackedVector2Array()
 			var line_colours := PackedColorArray()
 			for i in count:
-				line.append(Vector2(run[i].pos) + Vector2(normals[i]) * float(run[i].reach) * float(streak))
-				line_colours.append(Color(0.55 + 0.4 * (1.0 - absf(streak)), 0.85, 1.0, (0.55 if streak == 0.0 else 0.35) * float(run[i].alpha)))
+				# At the old end the streaks draw together into the middle and fade, so the tail closes round
+				# instead of stopping in a row of line ends (user report 2026-10-21).
+				var taper := smoothstep(0.0, 1.0, float(i) / 5.0)
+				line.append(Vector2(run[i].pos) + Vector2(normals[i]) * float(run[i].reach) * float(streak) * taper)
+				line_colours.append(Color(0.55 + 0.4 * (1.0 - absf(streak)), 0.85, 1.0, (0.55 if streak == 0.0 else 0.35) * float(run[i].alpha) * taper))
 			canvas.draw_polyline_colors(line, line_colours, 1.0 if streak != 0.0 else 1.8, true)
 		# A strong glow along the middle.
 		for i in count:

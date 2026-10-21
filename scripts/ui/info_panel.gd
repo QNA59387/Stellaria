@@ -7,7 +7,8 @@ const Effects = preload("res://scripts/combat/card_effects.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
 # The ESC panel's tabs (user request 2026-10-18: the combo, badge and perk tabs are gone; the line builders of those pages below stay for the tests).
-const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화 도감", "운석 도감", "버프 도감", "뽑기 확률", "화면 설정", "소리 설정"]
+# User request 2026-10-21: no "도감" in the names ("운석 도감" is just "운석").
+const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정"]
 const PAUSE := 0
 const STATS := 1
 const OWNED := 2
@@ -28,7 +29,7 @@ const BUFF_DETAILS := {
 const COMBO_THRESHOLDS := [5, 15, 30, 50, 80, 120, 175, 250, 350, 500, 700, 950, 1250, 1650, 2200, 3000]
 
 static func title(tab: int, in_run: bool) -> String:
-	if tab == PAUSE: return "일시정지" if in_run else "도감"
+	if tab == PAUSE: return "일시정지" if in_run else "정보"
 	return TABS[tab]
 
 ## Source Game.cooldown_remaining: [remaining, period] of a timed passive skill.

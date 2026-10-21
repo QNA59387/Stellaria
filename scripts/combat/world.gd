@@ -80,7 +80,7 @@ var hit_glow: Dictionary = {}
 var comet_ghosts: Dictionary = {}
 ## The ship's recent engine positions for its short flame trail: {pos, aim, age} (user request 2026-10-21).
 var engine_trail: Array[Dictionary] = []
-const ENGINE_TRAIL_TIME := 0.22
+const ENGINE_TRAIL_TIME := 0.5
 ## Dash starts still on screen: {pos, dir, life}; `_dash_seen` spots a new dash by its timer jumping up.
 var dash_bursts: Array[Dictionary] = []
 var _dash_seen := 0.0
@@ -303,8 +303,9 @@ func _draw_shield(at: Vector2, r: float) -> void:
 		draw_circle(from, 6.0 * hit, Color(1.0, 1.0, 1.0, 0.9 * hit))
 		glows.append([from, r * 0.6, Color(tone.lerp(Color.WHITE, 0.4), 0.55 * hit)])
 
-## The short flame trail behind the engines (user request 2026-10-21): a ribbon from each nozzle through where it was over the last
-## 0.22 s, flame-coloured and narrowing, with a white core near the ship and a few embers; it shrinks to nothing when the ship stands.
+## The flame trail behind the engines (user request 2026-10-21): left in the world where the engines have been over the last 0.5 s
+## (each point keeps the place and heading it had, so turning the ship never swings it), flame-coloured, narrowing and fading
+## where it is oldest, with a white core near the ship and a few embers.
 func _draw_engine_trail() -> void:
 	if engine_trail.size() < 2: return
 	var style: Dictionary = state.Ships.style_of(state.ship_id)
@@ -362,16 +363,16 @@ func _draw_dash() -> void:
 		var a: Vector2 = trail[i].pos
 		var b: Vector2 = trail[i + 1].pos
 		if a.distance_squared_to(b) < 0.25: continue
-		var fa: float = clampf(float(trail[i].life) / 0.28, 0.0, 1.0)
-		var fb: float = clampf(float(trail[i + 1].life) / 0.28, 0.0, 1.0)
+		var fa: float = clampf(float(trail[i].life) / state.DASH_TRAIL_LIFE, 0.0, 1.0)
+		var fb: float = clampf(float(trail[i + 1].life) / state.DASH_TRAIL_LIFE, 0.0, 1.0)
 		var side := (b - a).orthogonal().normalized()
 		draw_polygon(PackedVector2Array([a + side * 14.0 * fa, b + side * 14.0 * fb, b - side * 14.0 * fb, a - side * 14.0 * fa]), PackedColorArray([Color(neon, 0.30 * fa), Color(neon, 0.30 * fb), Color(neon, 0.30 * fb), Color(neon, 0.30 * fa)]))
 		draw_line(a, b, Color(1, 1, 1, 0.85 * fb), 2.5 * fb + 0.5, true)
 	# Afterimages of the ship along the path.
 	for i in range(0, trail.size(), 2):
-		var fade: float = clampf(float(trail[i].life) / 0.28, 0.0, 1.0)
+		var fade: float = clampf(float(trail[i].life) / state.DASH_TRAIL_LIFE, 0.0, 1.0)
 		draw_set_transform(trail[i].pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
-		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(neon.lerp(Color.WHITE, 0.3), 0.45 * fade * fade)}))
+		Visuals.ship(self, Vector2.ZERO, Vector2(trail[i].get("aim", state.aim)).angle(), state.elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(neon.lerp(Color.WHITE, 0.3), 0.45 * fade * fade)}))
 		draw_set_transform(Vector2.ZERO)
 	# Speed lines alongside while the dash lasts.
 	if float(state.dash_time) > 0.0:
@@ -682,6 +683,20 @@ func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
 		for i in 12: blob.append(Vector2(enemy.pos) + Vector2.from_angle(float(i) * TAU / 12.0) * radius * 0.82 * (1.0 + 0.08 * sin(float(int(enemy.id)) + float(i) * 2.3)))
 		polys = [blob]
 	var seed_value: float = float(int(enemy.id))
+	# A body of many small pieces (the 공허 지뢰's spikes, user report 2026-10-21: a white mess) is iced as one: its outline
+	# gets a light coat, no cracks per piece and no frost needles on spikes that are sharp already.
+	var many := polys.size() > 6
+	if many:
+		var whole: Array = _silhouette(polys, 2.0)
+		for shape: PackedVector2Array in whole:
+			if shape.size() < 3 or Geometry2D.triangulate_polygon(shape).is_empty(): continue
+			draw_colored_polygon(shape, Color(0.60, 0.88, 1.0, 0.26))
+			var closed := PackedVector2Array(shape)
+			closed.append(shape[0])
+			draw_polyline(closed, Color(0.55, 0.85, 1.0, 0.30), 3.0, true)
+			draw_polyline(closed, Color(0.88, 0.98, 1.0, 0.85), 1.2, true)
+		glows.append([enemy.pos, radius * 1.0, Color(0.5, 0.85, 1.0, 0.12)])
+		return
 	for poly: PackedVector2Array in polys:
 		if poly.size() < 3 or Geometry2D.triangulate_polygon(poly).is_empty(): continue
 		var middle := Vector2.ZERO

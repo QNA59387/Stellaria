@@ -48,7 +48,7 @@ static func _flare(s: RefCounted) -> void:
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp <= 0: continue
 		var boss: bool = int(enemy.kind) in [13, 14]
-		s.Effects.damage(s, enemy, s.attack_damage() * (6.0 if boss else 20.0), true, true, "burn")
+		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (6.0 if boss else 20.0), true, true, "burn")
 		enemy.burn = maxf(float(enemy.get("burn", 0.0)), float(enemy.max_hp) * (0.01 if boss else 0.03))
 		enemy.burn_time = FIRE_TIME
 
@@ -85,7 +85,7 @@ static func _strike(s: RefCounted) -> void:
 		var enemy: Dictionary = targets[pick]
 		targets.remove_at(pick)
 		var boss: bool = int(enemy.kind) in [13, 14]
-		s.Effects.damage(s, enemy, s.attack_damage() * (2.0 if boss else 4.5), true, true, "shock")
+		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (2.0 if boss else 4.5), true, true, "shock")
 		if not boss: enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), 0.7)
 		s.effect.emit("chain", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), 70.0), enemy.pos, 0.0)
 	if not targets.is_empty() or s.ult_storm_tick > 0.0: s.shake.emit(2.5, 0.12)
@@ -95,7 +95,7 @@ static func _fortress_burst(s: RefCounted) -> void:
 	var power: float = s.attack_damage() * 10.0 + s.ult_absorbed * 2.0
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 480.0 + float(enemy.radius):
-			s.Effects.damage(s, enemy, power * (0.3 if int(enemy.kind) in [13, 14] else 1.0), true, true, "blast")
+			s.Effects.hit(s, "ult", enemy, power * (0.3 if int(enemy.kind) in [13, 14] else 1.0), true, true, "blast")
 	s.hostile.clear()
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 480.0)
 	s.shake.emit(10.0, 0.6)

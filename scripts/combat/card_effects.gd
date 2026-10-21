@@ -27,8 +27,17 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	# Souls-style health: the bar does not drop at once. The lost part stays white (`ghost`) and collapses when the hits stop.
 	enemy.ghost = maxf(float(enemy.get("ghost", enemy.hp)), float(enemy.hp))
 	enemy.ghost_wait = 0.55
+	s.note_damage(minf(amount,maxf(0.0,float(enemy.hp)))) # what the pause panel's damage record counts (the health really taken)
 	enemy.hp -= amount
 	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
+
+## `damage` booked to a source for the pause panel's damage record (user request 2026-10-21): `source` is the card effect or
+## stat key behind the hit ("main" for the gun, "drone", "orbit", "seeker" for summons ...); DamageBook names and groups it.
+static func hit(s: RefCounted, source: String, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
+	var before: String = s.dmg_source
+	s.dmg_source = source
+	damage(s,enemy,amount,burn_bonus,count_health_damage,tag)
+	s.dmg_source = before
 
 static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -52,7 +61,7 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
 			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
-			damage(s,enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false,"burn")
+			hit(s,"incendiary",enemy,float(enemy.burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false,"burn")
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
 
 ## The white part of a health bar waits while hits keep coming, then falls to the real health in a moment.
@@ -96,10 +105,10 @@ static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
 		bullet.velocity = bullet.velocity.lerp(Vector2.from_angle(aimed)*bullet.velocity.length(),minf(1,dt*5))
 		return
 
-static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: float, rebound: int = 0) -> void:
+static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: float, rebound: int = 0, source: String = "main") -> void:
 	if s.bullets.size() >= 180: return
 	# Secondary fragments do not inherit the parent's proc stats (no recursive explosion).
-	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound})
+	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound,"src":source})
 
 static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
 	var amount: float = float(bullet.damage)*(1+s.stat("boss") if int(enemy.kind) in [13,14] else 1.0)
@@ -113,13 +122,13 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.18 * close
 	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
-	damage(s,enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
+	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
 	s.feedback.emit("hit_enemy",enemy.pos)
 	var rank := float(bullet.get("missile",0))
 	if rank > 0:
 		var radius := 55+20*rank
-		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): damage(s,other,bullet.damage*(0.45+0.1*rank),true,true,"blast")
+		for other: Dictionary in nearby(s,enemy.pos,radius,enemy.id): hit(s,"missile",other,bullet.damage*(0.45+0.1*rank),true,true,"blast")
 		visual(s,"blast",enemy.pos,radius)
 	var source: Dictionary = enemy
 	var shock: float = s.Synergy.shock_scale(s)
@@ -127,7 +136,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		var options := nearby(s,source.pos,145,source.id)
 		if options.is_empty(): break
 		var other: Dictionary = options[0]
-		damage(s,other,bullet.damage*0.55*shock,true,true,"shock")
+		hit(s,"cascade",other,bullet.damage*0.55*shock,true,true,"shock")
 		visual(s,"chain",source.pos,32,other.pos)
 		source = other
 	rank = float(bullet.get("incendiary",0))
@@ -154,11 +163,11 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if rebounds > 0:
 		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
 			if bullet.hit.has(other.id): continue
-			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45*shock,rebounds-1)
+			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45*shock,rebounds-1,"rebound")
 			break
 	var fragments := int(bullet.get("shrapnel",0))
 	if fragments > 0:
-		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24)
+		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24,0,"shrapnel")
 	s.Synergy.frost_shot_zone(s,enemy.pos)
 	var blast: float = s.stat("blast")
 	var chain: int = s.Synergy.chain_targets(s)
@@ -167,7 +176,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		for i in others.size():
 			var other: Dictionary = others[i]
 			if enemy.pos.distance_to(other.pos) < blast or i < chain:
-				damage(s,other,bullet.damage*0.35*(shock if i < chain else 1.0),true,true,"shock" if i < chain else "blast")
+				hit(s,"chain" if i < chain else "blast",other,bullet.damage*0.35*(shock if i < chain else 1.0),true,true,"shock" if i < chain else "blast")
 				if i < chain:
 					visual(s,"chain",enemy.pos,0,other.pos)
 					s.Synergy.shock_hit(s,other)
@@ -176,7 +185,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 static func drone_position(s: RefCounted, i: int, count: int) -> Vector2:
 	return s.player+Vector2.from_angle(s.elapsed*0.72+i*TAU/maxi(1,count))*(54+4*sin(s.elapsed*1.1+i))
 
-static func meteor(s: RefCounted, count: int) -> void:
+static func meteor(s: RefCounted, count: int, source: String = "meteor") -> void:
 	var targets: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.field.has_point(enemy.pos): targets.append(enemy)
@@ -184,16 +193,16 @@ static func meteor(s: RefCounted, count: int) -> void:
 		var index: int = s.rng.randi_range(0,targets.size()-1)
 		var enemy: Dictionary = targets[index]
 		targets.remove_at(index)
-		damage(s,enemy,s.attack_damage()*15,true,true,"blast")
+		hit(s,source,enemy,s.attack_damage()*15,true,true,"blast")
 		visual(s,"meteor",enemy.pos,52)
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
-		if s.stat("storm") > 0: damage(s,enemy,s.attack_damage()*0.6*s.stat("storm")*dt,true,true,"shock")
+		if s.stat("storm") > 0: hit(s,"storm",enemy,s.attack_damage()*0.6*s.stat("storm")*dt,true,true,"shock")
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			if at.distance_to(enemy.pos) < enemy.radius+16: damage(s,enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s),true,true,"summon")
+			if at.distance_to(enemy.pos) < enemy.radius+16: hit(s,"orbit",enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s),true,true,"summon")
 	s.drone_timer -= dt
 	if s.stat("drone") > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)
@@ -236,7 +245,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			if effect == "judgment": amount = 400.0 if int(enemy.kind) in [13,14] else 1000.0
 			elif effect == "singularity": amount = s.attack_damage()*28
 			elif effect == "nova": amount = s.attack_damage()*2
-			damage(s,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
+			hit(s,effect,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
 
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():
@@ -295,7 +304,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool 
 			s.buff_pickups.append({"pos":enemy.pos,"kind":keys[s.rng.randi_range(0,keys.size()-1)],"age":0.0})
 	var creation: bool = s.stat("creation") > 0
 	if int(enemy.kind) == 12 or creation:
-		for other: Dictionary in nearby(s,enemy.pos,100,enemy.id): damage(s,other,s.attack_damage()*1.5,true,true,"blast")
+		for other: Dictionary in nearby(s,enemy.pos,100,enemy.id): hit(s,"creation" if creation else "kind12",other,s.attack_damage()*1.5,true,true,"blast")
 	if creation:
 		visual(s,"blast",enemy.pos,100)
 		if not defer_creation_heal: finish_kill(s,enemy)
@@ -309,7 +318,7 @@ static func collect(s: RefCounted, kind: String) -> void:
 	s.powers_collected += 1
 	match kind:
 		"explosion":
-			for enemy: Dictionary in s.enemies: damage(s,enemy,maxf(45,s.attack_damage()*5),true,true,"blast")
+			for enemy: Dictionary in s.enemies: hit(s,"buff_explosion",enemy,maxf(45,s.attack_damage()*5),true,true,"blast")
 		"repair": s.heal(maxf(20,s.max_hp*0.5))
 		"phase": s.phase_charges = mini(3,s.phase_charges+1)
 		"absorb":

@@ -24,6 +24,9 @@ func capture() -> void:
 		"b1021": await b1021()
 		"b1022": await b1022()
 		"ice": await ice()
+		"aim": await aim_probe()
+		"tail": await tail()
+		"panel": await panel_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -117,6 +120,85 @@ func ice() -> void:
 		await process_frame
 		if frame == 6: await shoot("ice-open")
 	await shoot("ice")
+	run.queue_free()
+	await process_frame
+
+## How many frames the aimed target takes to follow the mouse in the real run scene (mouse moved by input events, not the OS cursor).
+func aim_probe() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var a: Dictionary = s.spawn_enemy(Vector2(400, 300), 2)
+	var b: Dictionary = s.spawn_enemy(Vector2(880, 300), 2)
+	for e: Dictionary in [a, b]: e.speed = 0.0; e.velocity = Vector2.ZERO; e.hp = 1.0e6; e.max_hp = 1.0e6
+	run.set_physics_process(true)
+	for frame in 120: await physics_frame # the camera settles first
+	var screen_k: float = float(DisplayServer.window_get_size().x) / 1280.0
+	print("AIM_PROBE canvas=%s window=%s" % [str(root.canvas_transform), str(DisplayServer.window_get_size())])
+	for target: Dictionary in [a, b, a]:
+		var motion := InputEventMouseMotion.new()
+		motion.position = Vector2(target.pos) * screen_k
+		motion.global_position = motion.position
+		root.push_input(motion)
+		var frames := 0
+		while s.target_id != int(target.id) and frames < 300:
+			s.invincible = 1.0; a.pos = Vector2(400, 300); b.pos = Vector2(880, 300)
+			await physics_frame
+			frames += 1
+			if frames <= 3 or frames % 10 == 0: print("AIM_PROBE   f=%d mouse=%s target=%d" % [frames, str(run.get_global_mouse_position()), s.target_id])
+		print("AIM_PROBE target=%d frames=%d mouse=%s mode=%s" % [int(target.id), frames, str(run.get_global_mouse_position()), s.target_mode])
+	run.queue_free()
+	await process_frame
+
+## A comet crossing the field (its trail's old end), and the ship moving and turning with its engine trail and a dash (2026-10-21).
+func tail() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var comet: Dictionary = s.spawn_enemy(Vector2(150, 160), 20)
+	comet.pos = Vector2(150, 160); comet.velocity = Vector2(260, 70)
+	comet.hp = 1.0e6; comet.max_hp = 1.0e6
+	s.player = Vector2(300, 560)
+	for frame in 150:
+		s.invincible = 1.0
+		var step := Vector2(1, 0) if frame < 60 else Vector2(0, -1)
+		s.advance_frame(1.0 / 60.0, step if frame < 120 else Vector2.ZERO, Vector2(640, 100) + Vector2(sin(frame * 0.1) * 300.0, 0), false)
+		if frame == 125: s.try_dash(Vector2(1, 0), Vector2(900, 500))
+		await process_frame
+		await process_frame
+		if frame in [100, 132]: await shoot("tail-%d" % frame)
+		if frame == 136: s.Effects.damage(s, comet, 2.0e6, false)
+		if frame == 146: await shoot("tail-dead")
+	run.queue_free()
+	await process_frame
+
+## The pause tab with the damage record (소환 opened), a card page with its attribute badge, the meteor tab filtered (2026-10-21).
+func panel_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var rock: Dictionary = s.spawn_enemy(Vector2(500, 300), 2)
+	rock.hp = 1.0e9; rock.max_hp = 1.0e9
+	for pair: Array in [["main", 48210.0], ["orbit", 9120.0], ["drone", 15400.0], ["seeker", 3300.0], ["incendiary", 22100.0], ["missile", 8800.0], ["fire_blast", 4100.0], ["chain", 12700.0], ["ult", 30500.0], ["buff_explosion", 1800.0]]:
+		s.Effects.hit(s, String(pair[0]), rock, float(pair[1]))
+	run._show_panel(1 - 1)
+	await process_frame
+	var report: Control = run.modal_column.find_child("DamageReport", true, false)
+	report.toggle("소환")
+	report.toggle("화염")
+	for i in 4: await process_frame
+	await shoot("panel-pause")
+	run._show_panel(3)
+	for i in 3: await process_frame
+	var book: Control = run.panel.book
+	book.search.text = "자가"; book._apply_filter()
+	for i in 4: await process_frame
+	await shoot("panel-card")
+	book.search.text = "화염"; book._apply_filter()
+	for i in 4: await process_frame
+	await shoot("panel-search")
+	run._show_panel(4)
+	for i in 3: await process_frame
+	run.panel.book.filter.select(2); run.panel.book._apply_filter()
+	for i in 6: await process_frame
+	await shoot("panel-meteors")
 	run.queue_free()
 	await process_frame
 

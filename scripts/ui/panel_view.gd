@@ -15,6 +15,7 @@ const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const DisplaySettings = preload("res://scripts/ui/display_settings.gd")
 const VolumeBar = preload("res://scripts/ui/volume_bar.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
+const DamageReport = preload("res://scripts/ui/damage_report.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
@@ -132,9 +133,21 @@ func _pause_summary() -> Control:
 	box.add_theme_constant_override("separation", 14)
 	box.custom_minimum_size = Vector2(0, SCROLL_SIZE.y)
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	var outer := box
 	if in_run:
+		# The damage record on the left (user request 2026-10-21), the run tiles beside it.
+		var sides := HBoxContainer.new()
+		sides.add_theme_constant_override("separation", 14)
+		sides.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		box.add_child(sides)
+		sides.add_child(DamageReport.new(state))
+		var tiles_box := VBoxContainer.new()
+		tiles_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tiles_box.alignment = BoxContainer.ALIGNMENT_CENTER
+		sides.add_child(tiles_box)
+		box = tiles_box
 		var grid := GridContainer.new()
-		grid.columns = 3
+		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 12)
 		grid.add_theme_constant_override("v_separation", 12)
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,12 +161,12 @@ func _pause_summary() -> Control:
 			["콤보", "%d" % state.combo, Color(0.8, 0.6, 1.0)],
 			["기체 체력", "%d / %d" % [int(ceilf(state.hp)), int(state.max_hp)], Color(0.45, 0.95, 0.95)]]
 		for tile: Array in tiles: grid.add_child(_tile(String(tile[0]), String(tile[1]), tile[2]))
-	return box
+	return outer
 
 func _tile(caption: String, value: String, colour: Color) -> Control:
 	var tile := PanelContainer.new()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.custom_minimum_size = Vector2(0, 92)
+	tile.custom_minimum_size = Vector2(236, 92) # equal columns beside the damage record
 	var style := _box(Color(0.03, 0.07, 0.12, 0.88), Color(colour, 0.55), 1, 8, 12)
 	style.border_width_left = 4
 	tile.add_theme_stylebox_override("panel", style)

@@ -276,6 +276,7 @@ func _input(event: InputEvent) -> void:
 	# The report's and the panel's buttons hold keyboard focus, so TAB and the arrows would move
 	# that focus (and a following ENTER would press another button) instead of switching the tab.
 	if event.is_echo(): return
+	if get_viewport().gui_get_focus_owner() is LineEdit: return # typing in the codex search: the arrows move the cursor there
 	var step := 0
 	if event.is_action_pressed("ui_left"): step = -1
 	elif event.is_action_pressed("switch_report") or event.is_action_pressed("ui_right"): step = 1

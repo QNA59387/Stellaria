@@ -4,6 +4,8 @@ extends HBoxContainer
 ##   cards    a bar in the rarity colour and the name; the page has the rarity, the attribute, the stages and the effect
 ##   buffs    the name in the buff's colour; the page has the orb, the effect and how it drops
 ## Selecting follows the mouse and the keyboard focus, so UP / DOWN walk through the list.
+## Above the list (user request 2026-10-21) a search box (name or attribute) and a grade filter: meteors by kind
+## (일반 / 특수 / 보스), cards by rarity and by sort (스페셜, 능력 카드, 특전). The buff tab has neither.
 
 const Info = preload("res://scripts/ui/info_panel.gd")
 const Rich = preload("res://scripts/ui/rich.gd")
@@ -13,6 +15,7 @@ const BuffPreview = preload("res://scripts/ui/buff_preview.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
+const AttrBadge = preload("res://scripts/ui/attr_badge.gd")
 const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
@@ -25,7 +28,14 @@ const BODY_HEIGHT := 400.0
 var view: RefCounted
 var tab := Info.METEORS
 var entries: Array[Dictionary] = []
+## Everything the tab lists; `entries` is the part the search and the filter let through.
+var all_entries: Array[Dictionary] = []
 var buttons: Array[Button] = []
+var search: LineEdit
+var filter: OptionButton
+var list: VBoxContainer
+## The filter's choices: [caption, test(entry) -> bool].
+var filter_options: Array = []
 var selected := 0
 var list_scroll: ScrollContainer
 var page: PanelContainer
@@ -40,21 +50,46 @@ func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 	custom_minimum_size = Vector2(0, BODY_HEIGHT)
 	add_theme_constant_override("separation", 14)
 	_collect()
+	var left := VBoxContainer.new()
+	left.name = "CodexLeft"
+	left.add_theme_constant_override("separation", 6)
+	add_child(left)
+	var searchable := tab in [Info.METEORS, Info.OWNED, Info.CARDS]
+	if searchable:
+		search = LineEdit.new()
+		search.name = "CodexSearch"
+		search.placeholder_text = "검색  (이름 · 속성)"
+		search.clear_button_enabled = true
+		search.custom_minimum_size = Vector2(LIST_WIDTH, 36)
+		search.add_theme_font_size_override("font_size", 16)
+		search.add_theme_stylebox_override("normal", _box(Color(0.03, 0.07, 0.12, 0.95), Color(ACCENT, 0.45), 1, 5, 8))
+		search.add_theme_stylebox_override("focus", _box(Color(0.05, 0.11, 0.18, 0.98), ACCENT, 2, 5, 8))
+		search.text_changed.connect(func(_text: String) -> void: _apply_filter())
+		left.add_child(search)
+		filter = OptionButton.new()
+		filter.name = "CodexFilter"
+		filter.focus_mode = Control.FOCUS_NONE
+		filter.custom_minimum_size = Vector2(LIST_WIDTH, 34)
+		filter.add_theme_font_size_override("font_size", 15)
+		for key in ["normal", "hover", "pressed"]:
+			filter.add_theme_stylebox_override(key, _box(Color(0.03, 0.07, 0.12, 0.95) if key == "normal" else Color(0.06, 0.13, 0.21, 0.98), Color(ACCENT, 0.45 if key == "normal" else 0.85), 1, 5, 8))
+		_fill_filter()
+		filter.item_selected.connect(func(_index: int) -> void: _apply_filter())
+		left.add_child(filter)
 	list_scroll = ScrollContainer.new()
 	list_scroll.name = list_name
-	list_scroll.custom_minimum_size = Vector2(LIST_WIDTH, BODY_HEIGHT)
+	list_scroll.custom_minimum_size = Vector2(LIST_WIDTH, BODY_HEIGHT - (82.0 if searchable else 0.0))
+	list_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list_scroll.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.09, 0.82), Color(ACCENT, 0.4), 1, 6, 6))
 	_style_scrollbar(list_scroll)
-	add_child(list_scroll)
-	var list := VBoxContainer.new()
+	left.add_child(list_scroll)
+	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
 	list_scroll.add_child(list)
-	for i in entries.size():
-		var button := _entry_button(i)
-		list.add_child(button)
-		buttons.append(button)
+	entries = all_entries.duplicate()
+	_build_buttons()
 	page = PanelContainer.new()
 	page.name = "CodexPage"
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -71,6 +106,55 @@ func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 	page_scroll.add_child(page_box)
 	select(0)
 
+func _build_buttons() -> void:
+	for button: Button in buttons:
+		list.remove_child(button)
+		button.queue_free()
+	buttons.clear()
+	for i in entries.size():
+		var button := _entry_button(i)
+		list.add_child(button)
+		buttons.append(button)
+
+## The filter's choices for this tab.
+func _fill_filter() -> void:
+	filter_options.clear()
+	if tab == Info.METEORS:
+		filter_options = [["전체", func(_e: Dictionary) -> bool: return true],
+			["일반 운석", func(e: Dictionary) -> bool: return int(e.id) in [0, 1, 2]],
+			["특수 운석", func(e: Dictionary) -> bool: return not int(e.id) in [0, 1, 2, 13, 14]],
+			["보스", func(e: Dictionary) -> bool: return int(e.id) in [13, 14]]]
+	else:
+		filter_options.append(["전체 등급", func(_e: Dictionary) -> bool: return true])
+		var rarities: Array = view.catalog.rarities
+		for t in mini(7, rarities.size()):
+			filter_options.append([String(rarities[t]), func(e: Dictionary) -> bool: return e.has("card") and not bool(e.get("special", false)) and int(e.tier) == t])
+		filter_options.append(["스페셜", func(e: Dictionary) -> bool: return bool(e.get("special", false))])
+		filter_options.append(["능력 카드", func(e: Dictionary) -> bool: return e.has("line")])
+		filter_options.append(["특전", func(e: Dictionary) -> bool: return e.has("perk")])
+	for option: Array in filter_options: filter.add_item(String(option[0]))
+	filter.select(0)
+
+## The words an entry is found by: its name and its attribute.
+func _words(entry: Dictionary) -> String:
+	var words := String(entry.name)
+	if entry.has("card"): words += " " + String(view.state.CardLines.group_of(entry.card))
+	elif entry.has("line"): words += " " + String(entry.line.attr)
+	elif entry.has("perk"): words += " 특전"
+	return words.to_lower()
+
+## Keeps the entries that match the search words and the chosen filter, then rebuilds the list.
+func _apply_filter() -> void:
+	var query := search.text.strip_edges().to_lower() if search != null else ""
+	var test: Callable = filter_options[filter.selected][1] if filter != null and filter.selected >= 0 else Callable()
+	entries.clear()
+	for entry: Dictionary in all_entries:
+		if query != "" and not _words(entry).contains(query): continue
+		if test.is_valid() and not bool(test.call(entry)): continue
+		entries.append(entry)
+	_build_buttons()
+	select(0)
+
 # --- What the list holds.
 func _collect() -> void:
 	var s: RefCounted = view.state
@@ -80,33 +164,33 @@ func _collect() -> void:
 			for id in CodexData.order(meteors):
 				var meteor: Dictionary = meteors[id]
 				var known: bool = view.discovered.has(id)
-				entries.append({"name": String(meteor.name) if known else "???", "colour": CodexData.colour_of(meteor) if known else Color(0.5, 0.56, 0.66), "id": id, "known": known, "tier": -1})
+				all_entries.append({"name": String(meteor.name) if known else "???", "colour": CodexData.colour_of(meteor) if known else Color(0.5, 0.56, 0.66), "id": id, "known": known, "tier": -1})
 		Info.OWNED, Info.CARDS:
 			for card: Dictionary in Info.sorted_cards(s):
 				var count := int(s.owned.get(card.id, 0))
 				if tab == Info.OWNED and count == 0: continue
 				var tier := int(card.tier)
-				entries.append({"name": String(card.name), "colour": RARITY[mini(tier, RARITY.size() - 1)], "card": card, "count": count, "tier": tier, "dim": count == 0})
+				all_entries.append({"name": String(card.name), "colour": RARITY[mini(tier, RARITY.size() - 1)], "card": card, "count": count, "tier": tier, "dim": count == 0})
 			# User request 2026-10-20: the attribute card lines, the special grade and the perks belong in
 			# the codex too. Each keeps its own mechanic (shown on its page); none is an ordinary rarity.
 			for line: Dictionary in s.CardLines.LINES:
 				var picks := int(s.owned.get("line:" + String(line.id), 0))
 				if tab == Info.OWNED and picks == 0: continue
-				entries.append({"name": String(line.name), "colour": AttrIcons.colour_of(String(line.attr)) if AttrIcons.has_icon(String(line.attr)) else Color(0.8, 0.86, 0.95), "line": line, "count": picks, "tier": -1, "dim": picks == 0})
+				all_entries.append({"name": String(line.name), "colour": AttrIcons.colour_of(String(line.attr)) if AttrIcons.has_icon(String(line.attr)) else Color(0.8, 0.86, 0.95), "line": line, "count": picks, "tier": -1, "dim": picks == 0})
 			var specials: Array = s.special_pool.duplicate()
 			specials.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.name) < String(b.name))
 			for card: Dictionary in specials:
 				var count := int(s.owned.get(card.id, 0))
 				if tab == Info.OWNED and count == 0: continue
-				entries.append({"name": String(card.name), "colour": RARITY[7], "card": card, "count": count, "tier": 7, "dim": count == 0, "special": true})
+				all_entries.append({"name": String(card.name), "colour": RARITY[7], "card": card, "count": count, "tier": 7, "dim": count == 0, "special": true})
 			for level: int in s.Synergy.PERK_PAIRS:
 				for perk: Dictionary in s.Synergy.PERK_PAIRS[level]:
 					var taken := int(s.owned.get(perk.id, 0))
 					if tab == Info.OWNED and taken == 0: continue
-					entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "level": level, "count": taken, "tier": -1, "dim": taken == 0})
+					all_entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "level": level, "count": taken, "tier": -1, "dim": taken == 0})
 		Info.BUFFS:
 			for kind: String in Effects.BUFF_NAMES:
-				entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
+				all_entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
 
 func _entry_button(i: int) -> Button:
 	var entry: Dictionary = entries[i]
@@ -175,8 +259,11 @@ func select(index: int) -> void:
 		_: _card_page(entry)
 
 func _empty_page() -> void:
+	for child: Node in page_box.get_children():
+		page_box.remove_child(child)
+		child.queue_free()
 	var note := Label.new()
-	note.text = "아직 획득한 카드가 없습니다."
+	note.text = "찾는 항목이 없습니다." if (search != null and search.text.strip_edges() != "") or (filter != null and filter.selected > 0) else "아직 획득한 카드가 없습니다."
 	note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -305,7 +392,7 @@ func _card_page(entry: Dictionary) -> void:
 	page_box.add_child(tags)
 	tags.add_child(_chip(String(view.catalog.rarities[tier]), colour))
 	var group: String = view.state.CardLines.group_of(card)
-	if AttrIcons.has_icon(group): tags.add_child(_chip(group, AttrIcons.colour_of(group)))
+	tags.add_child(AttrBadge.new().setup(group))
 	page_box.add_child(_title(String(card.name), colour, 34))
 	page_box.add_child(_rule(colour))
 	var cap := int(card.cap)
@@ -347,7 +434,7 @@ func _line_page(entry: Dictionary) -> void:
 	var tags := HBoxContainer.new()
 	tags.add_theme_constant_override("separation", 8)
 	page_box.add_child(tags)
-	tags.add_child(_chip(String(line.attr), colour))
+	tags.add_child(AttrBadge.new().setup(String(line.attr)))
 	tags.add_child(_chip("능력 카드", Color(0.7, 0.8, 0.95)))
 	page_box.add_child(_title(String(line.name), colour, 34))
 	page_box.add_child(_rule(colour))
