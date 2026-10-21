@@ -488,7 +488,7 @@ static func step_support(s: RefCounted, dt: float) -> void:
 		s.effect.emit("buff_cast",amplifier.pos,Vector2.ZERO,BUFF_RADIUS)
 		s.event.emit("shield_cast")
 	for lens: Dictionary in living:
-		if int(lens.kind) != 15: continue
+		if int(lens.kind) != 15 or float(s.ult_freeze) > 0.0: continue # 절대영도: the lens stands still too
 		lens.lens_sound_timer = maxf(0,float(lens.get("lens_sound_timer",0))-dt)
 		var pulled := false
 		for bullet: Dictionary in s.bullets:

@@ -28,6 +28,8 @@ func capture() -> void:
 		"tail": await tail()
 		"panel": await panel_shots()
 		"a1022": await a1022()
+		"freeze": await freeze_shots()
+		"shieldstrip": await shield_strip()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -222,6 +224,48 @@ func a1022() -> void:
 		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 250), false)
 		await process_frame
 	await shoot("a1022")
+	run.queue_free()
+	await process_frame
+
+## 절대영도: two stills 0.5 s apart while it holds; everything but the ship must match (2026-10-22).
+func freeze_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	for spot: Array in [[15, Vector2(400, 300)], [16, Vector2(640, 250)], [20, Vector2(860, 300)], [4, Vector2(1000, 450)]]:
+		var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0]))
+		e.hp = 1.0e6; e.max_hp = 1.0e6
+	for frame in 40:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 250), false)
+		await process_frame
+	s.ult_freeze = 5.0
+	for n in 2:
+		for frame in 15:
+			s.invincible = 1.0
+			s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(640, 250), false)
+			await process_frame
+		await shoot("freeze-%d" % n)
+	run.queue_free()
+	await process_frame
+
+## The ship shield at 100/80/60/40/20/5% and its break at two moments (2026-10-22).
+func shield_strip() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.player = Vector2(640, 420); s.aim = Vector2.UP
+	for level: float in [1.0, 0.8, 0.6, 0.4, 0.2, 0.05]:
+		for frame in 40:
+			s.shield = s.stat("shield") * level; s.shield_lock = 0.0
+			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+			s.aim = Vector2.UP
+			await process_frame
+		await shoot("shield-%d" % roundi(level * 100))
+	s.invincible = 0.0
+	s.hurt(9999.0)
+	for frame in 30:
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+		await process_frame
+		if frame in [6, 20]: await shoot("shield-break-%d" % frame)
 	run.queue_free()
 	await process_frame
 

@@ -175,6 +175,16 @@ func _process(dt: float) -> void:
 		fx.age = float(fx.age) + dt
 		if fx.age > 3.2: boss_fx.erase(fx)
 	state.ship_scale = App.ship_scale # the shield bubble the rules use is the one drawn
+	# The shield's look follows what is left over about 0.3 s; the moment it breaks starts the falling-apart look.
+	var shield_part: float = clampf(float(state.shield) / maxf(1.0, float(state.stat("shield"))), 0.0, 1.0)
+	_shield_shown = move_toward(_shield_shown, shield_part, dt * 3.3)
+	var up: bool = state.shield_up()
+	if up:
+		_shield_break_at = state.hit_center(); _shield_break_r = state.hit_radius()
+	elif _shield_was_up:
+		_shield_break = 0.6; _shield_shown = 0.0
+	_shield_was_up = up
+	_shield_break = maxf(0.0, _shield_break - dt)
 	if not state.paused and state.cards.is_empty() and not state.over:
 		for point: Dictionary in engine_trail: point.age = float(point.age) + dt
 		while not engine_trail.is_empty() and float(engine_trail[0].age) > ENGINE_TRAIL_TIME: engine_trail.pop_front()
@@ -210,73 +220,84 @@ func _process(dt: float) -> void:
 		edge_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
 
-## The shield bubble (user request 2026-10-21), in three looks by how much is left:
-## - over 2/3: a whole cyan bubble with a bright fresnel rim, a hexagon lattice that shows toward the edge,
-##   a band of light sweeping across it and two highlights circling;
-## - 1/3 to 2/3: paler and thinner, cells of the lattice gone and cracks running in from the rim, the rim wavering;
-## - under 1/3: amber, the rim broken into flickering pieces, most cells gone, deep cracks.
-## A blocked shot sends a ripple from where it struck (`shield_hit`, `shield_hit_pos`).
+## The shield bubble. It wears gradually (user request 2026-10-22, before: three fixed looks): `_shield_shown` follows the shield
+## left over about 0.3 s, and from it the colour slides cyan -> pale teal -> amber -> red, lattice cells drop out one by one,
+## cracks appear one at a time (one per 12% lost, in a fixed order, each growing in from the rim), the flicker grows and below
+## 25% the rim breaks into pieces. A blocked shot sends a ripple from where it struck (`shield_hit`, `shield_hit_pos`).
+## When it breaks, `_draw_shield_break` lets the pieces fall away over half a second.
+var _shield_shown := 1.0
+var _shield_was_up := false
+var _shield_break := 0.0
+var _shield_break_at := Vector2.ZERO
+var _shield_break_r := 0.0
+
+static func _shield_tone(part: float) -> Color:
+	if part > 0.6: return Color(0.55, 0.95, 0.95).lerp(Color(0.40, 0.86, 1.0), (part - 0.6) / 0.4)
+	if part > 0.25: return Color(1.0, 0.66, 0.30).lerp(Color(0.55, 0.95, 0.95), (part - 0.25) / 0.35)
+	return Color(1.0, 0.30, 0.22).lerp(Color(1.0, 0.66, 0.30), part / 0.25)
+
 func _draw_shield(at: Vector2, r: float) -> void:
-	var part: float = clampf(float(state.shield) / maxf(1.0, float(state.stat("shield"))), 0.0, 1.0)
-	var t: float = float(state.elapsed)
+	var part: float = clampf(_shield_shown, 0.0, 1.0)
+	var t: float = float(real_elapsed)
+	var tone: Color = _shield_tone(part)
+	var wear := 1.0 - part
+	var flicker := 1.0 - wear * 0.35 * (0.5 + 0.5 * sin(t * (9.0 + 14.0 * wear))) * (1.0 + absf(sin(t * 23.0)) * wear)
 	var stage := 0 if part > 0.66 else (1 if part > 0.33 else 2)
-	var tone: Color = [Color(0.40, 0.86, 1.0), Color(0.55, 0.95, 0.95), Color(1.0, 0.62, 0.28)][stage]
-	var flicker := 1.0
-	if stage == 1: flicker = 0.85 + 0.15 * sin(t * 13.0)
-	elif stage == 2: flicker = 0.55 + 0.45 * absf(sin(t * 9.0) * sin(t * 23.0 + 1.0))
 	var hit: float = float(state.shield_hit)
 	# The body: rings that grow stronger toward the edge, like light grazing a sphere.
 	draw_circle(at, r, Color(tone, 0.05 * flicker))
 	for k in 6:
 		var u := float(k) / 5.0
 		draw_arc(at, r * (0.70 + 0.30 * u), 0.0, TAU, 64, Color(tone, (0.02 + 0.07 * u * u) * flicker), r * 0.07, true)
-	# The lattice: hexagon cells, clearer near the rim; cells drop out as the shield wears.
+	# The lattice: hexagon cells, clearer near the rim; each cell has its own point of wear where it goes out.
 	var cell := r * 0.22
-	var lost := 0.0 if stage == 0 else (0.35 if stage == 1 else 0.7)
 	for row in range(-5, 6):
 		for col in range(-5, 6):
 			var centre := Vector2(float(col) * cell * 1.5, float(row) * cell * 1.732 + (cell * 0.866 if col % 2 != 0 else 0.0))
 			var d := centre.length() / r
 			if d > 0.92: continue
 			var noise := fposmod(sin(float(row * 37 + col * 101)) * 43758.5453, 1.0)
-			if noise < lost: continue
+			var fade_out := clampf((noise - wear * 0.85) / 0.08, 0.0, 1.0)
+			if fade_out <= 0.0: continue
 			var sweep := clampf(1.0 - absf(fposmod(t * 0.45, 1.6) - 0.3 - (centre.x / r + 1.0) * 0.5) * 5.0, 0.0, 1.0)
 			var near_hit := 0.0
 			if hit > 0.0: near_hit = hit * clampf(1.0 - (at + centre).distance_to(state.shield_hit_pos) / (r * 0.8), 0.0, 1.0)
-			var a := (0.04 + 0.22 * d * d + 0.35 * sweep + 0.8 * near_hit) * flicker
+			var a := (0.04 + 0.22 * d * d + 0.35 * sweep + 0.8 * near_hit) * flicker * fade_out
 			var hexagon := PackedVector2Array()
-			# The cells curve with the sphere: smaller toward the rim.
 			var squeeze := 1.0 - 0.35 * d * d
 			for i in 7: hexagon.append(at + centre * (1.0 - 0.12 * d * d) + Vector2.from_angle(float(i) * TAU / 6.0) * cell * 0.92 * squeeze)
 			draw_polyline(hexagon, Color(tone.lerp(Color.WHITE, 0.3 + 0.5 * near_hit), a), 1.0, true)
-	# Cracks running in from the rim once it wears.
-	if stage >= 1:
-		var count := 3 if stage == 1 else 5
-		var depth := 0.30 if stage == 1 else 0.5
-		for k in count:
-			var angle := float(k) * TAU / float(count) + 0.7 + 0.4 * sin(float(k) * 3.1)
-			var crack := PackedVector2Array([at + Vector2.from_angle(angle) * r])
-			for j in 5:
-				var u := float(j + 1) / 5.0
-				var jag := 0.10 * sin(float(k * 11 + j * 5) * 2.3) * (1.0 + u)
-				crack.append(at + Vector2.from_angle(angle + jag) * r * (1.0 - depth * u))
-			draw_polyline(crack, Color(tone, 0.25 * flicker), 2.2, true)
-			draw_polyline(crack, Color(1.0, 1.0, 1.0, 0.6 * flicker), 0.9, true)
-			# A short branch off the second joint.
+	# Cracks, one per 12% lost, in a fixed order round the bubble; the newest grows in from the rim.
+	var cracks := wear / 0.12
+	for k in mini(8, ceili(cracks)):
+		var grown := clampf(cracks - float(k), 0.0, 1.0)
+		var angle := float(k) * 2.39996 + 0.7
+		var depth := (0.28 + 0.06 * float(k % 3)) * grown
+		var crack := PackedVector2Array([at + Vector2.from_angle(angle) * r])
+		for j in 5:
+			var u := float(j + 1) / 5.0
+			var jag := 0.10 * sin(float(k * 11 + j * 5) * 2.3) * (1.0 + u)
+			crack.append(at + Vector2.from_angle(angle + jag) * r * (1.0 - depth * u))
+		draw_polyline(crack, Color(tone, 0.25 * flicker), 2.2, true)
+		draw_polyline(crack, Color(1.0, 1.0, 1.0, 0.6 * flicker), 0.9, true)
+		if grown > 0.6:
 			var fork: Vector2 = crack[2]
-			draw_line(fork, fork + (fork - at).normalized().rotated(1.2 * signf(sin(float(k) * 1.7) + 0.01)) * -r * 0.16, Color(1.0, 1.0, 1.0, 0.45 * flicker), 0.8, true)
-	# The rim: whole, wavering, or broken into pieces.
+			draw_line(fork, fork + (fork - at).normalized().rotated(1.2 * signf(sin(float(k) * 1.7) + 0.01)) * -r * 0.16 * (grown - 0.6) / 0.4, Color(1.0, 1.0, 1.0, 0.45 * flicker), 0.8, true)
+	# The rim: thinning as it wears; under 25% it comes apart into pieces, more of them missing the lower it gets.
 	var rim := Color(tone.lerp(Color.WHITE, 0.35), 0.9 * flicker)
-	if stage < 2:
-		draw_arc(at, r, 0.0, TAU, 72, Color(tone, 0.35 * flicker), 5.0, true)
-		draw_arc(at, r, 0.0, TAU, 72, rim, 1.8 if stage == 0 else 1.3, true)
+	if part > 0.25:
+		draw_arc(at, r, 0.0, TAU, 72, Color(tone, 0.35 * flicker), 3.0 + 2.0 * part, true)
+		draw_arc(at, r, 0.0, TAU, 72, rim, 1.1 + 0.8 * part, true)
 	else:
-		for k in 10:
-			var start := float(k) * TAU / 10.0 + 0.1 * sin(t * 4.0 + float(k))
-			var on := absf(sin(t * 7.0 + float(k) * 2.7))
-			if on < 0.25: continue
-			draw_arc(at, r, start, start + TAU / 10.0 * 0.62, 8, Color(tone, 0.4 * on), 4.0, true)
-			draw_arc(at, r, start, start + TAU / 10.0 * 0.62, 8, Color(rim, rim.a * on), 1.4, true)
+		var broken := 1.0 - part / 0.25
+		for k in 12:
+			var start := float(k) * TAU / 12.0 + 0.08 * sin(t * 4.0 + float(k))
+			var noise := fposmod(sin(float(k) * 12.9898) * 43758.5453, 1.0)
+			if noise < broken * 0.6: continue
+			var on := 0.6 + 0.4 * absf(sin(t * 7.0 + float(k) * 2.7))
+			var span := TAU / 12.0 * (0.85 - 0.35 * broken)
+			draw_arc(at, r, start, start + span, 8, Color(tone, 0.4 * on), 4.0, true)
+			draw_arc(at, r, start, start + span, 8, Color(rim, rim.a * on), 1.3, true)
 	# Highlights circling it, like light on glass.
 	if stage == 0:
 		for k in 2:
@@ -302,6 +323,35 @@ func _draw_shield(at: Vector2, r: float) -> void:
 		draw_arc(at, r, side - 0.6 * hit, side + 0.6 * hit, 16, Color(1.0, 1.0, 1.0, hit), 3.5, true)
 		draw_circle(from, 6.0 * hit, Color(1.0, 1.0, 1.0, 0.9 * hit))
 		glows.append([from, r * 0.6, Color(tone.lerp(Color.WHITE, 0.4), 0.55 * hit)])
+
+## The shield breaking (2026-10-22: it vanished all at once): the rim splits into twelve pieces that drift out, turn and sink
+## as they fade over 0.6 s, the body's last light dies away and a few glass splinters fall.
+func _draw_shield_break() -> void:
+	var u := 1.0 - _shield_break / 0.6
+	var fade := 1.0 - u
+	var at: Vector2 = _shield_break_at
+	var r: float = _shield_break_r
+	var tone := _shield_tone(0.0).lerp(Color(1.0, 0.75, 0.5), 0.3)
+	draw_circle(at, r, Color(tone, 0.10 * fade * fade))
+	for k in 12:
+		var mid_angle := (float(k) + 0.5) * TAU / 12.0
+		var out := Vector2.from_angle(mid_angle)
+		var piece_at: Vector2 = at + out * r
+		var drift := out * r * (0.15 + 0.6 * u) * (0.8 + 0.4 * fposmod(float(k) * 0.618, 1.0)) + Vector2(0, 60.0 * u * u)
+		var turn := u * (1.5 + float(k % 3)) * (1.0 if k % 2 == 0 else -1.0)
+		# Each piece turns about its own middle on the rim.
+		draw_set_transform(piece_at + drift, turn, Vector2.ONE)
+		var start := mid_angle - TAU / 12.0 * 0.42
+		draw_arc(-out * r, r, start, start + TAU / 12.0 * 0.84, 8, Color(tone, 0.45 * fade), 4.0, true)
+		draw_arc(-out * r, r, start, start + TAU / 12.0 * 0.84, 8, Color(1.0, 0.95, 0.85, 0.9 * fade), 1.3, true)
+		draw_set_transform(Vector2.ZERO)
+	for k in 10:
+		var angle := float(k) * 2.4 + 0.4
+		var p: Vector2 = at + Vector2.from_angle(angle) * r * (0.5 + 0.7 * u) + Vector2(0, 90.0 * u * u)
+		var size := 2.5 + float(k % 3)
+		var shard := PackedVector2Array([p + Vector2.from_angle(angle + u * 5.0) * size, p + Vector2.from_angle(angle + u * 5.0 + 2.4) * size * 0.5, p + Vector2.from_angle(angle + u * 5.0 + 3.8) * size * 0.7])
+		draw_colored_polygon(shard, Color(1.0, 0.9, 0.75, 0.6 * fade))
+	glows.append([at, r * 1.4, Color(tone, 0.35 * fade * fade)])
 
 ## The flame trail behind the engines (user request 2026-10-21): left in the world where the engines have been over the last 0.5 s
 ## (each point keeps the place and heading it had, so turning the ship never swings it), flame-coloured, narrowing and fading
@@ -372,7 +422,7 @@ func _draw_dash() -> void:
 	for i in range(0, trail.size(), 2):
 		var fade: float = clampf(float(trail[i].life) / state.DASH_TRAIL_LIFE, 0.0, 1.0)
 		draw_set_transform(trail[i].pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
-		Visuals.ship(self, Vector2.ZERO, Vector2(trail[i].get("aim", state.aim)).angle(), state.elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(neon.lerp(Color.WHITE, 0.3), 0.45 * fade * fade)}))
+		Visuals.ship(self, Vector2.ZERO, Vector2(trail[i].get("aim", state.aim)).angle(), real_elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(neon.lerp(Color.WHITE, 0.3), 0.45 * fade * fade)}))
 		draw_set_transform(Vector2.ZERO)
 	# Speed lines alongside while the dash lasts.
 	if float(state.dash_time) > 0.0:
@@ -380,7 +430,7 @@ func _draw_dash() -> void:
 		var side := dir.orthogonal()
 		for k in 6:
 			var offset := (float(k) - 2.5) * 9.0
-			var back := 30.0 + 22.0 * fposmod(float(k) * 0.37 + state.elapsed * 6.0, 1.0)
+			var back := 30.0 + 22.0 * fposmod(float(k) * 0.37 + real_elapsed * 6.0, 1.0)
 			var from: Vector2 = state.player + side * offset - dir * back
 			draw_line(from, from - dir * (26.0 + 10.0 * float(k % 3)), Color(1, 1, 1, 0.55), 1.4, true)
 		glows.append([state.player, 70.0, Color(neon, 0.45)])
@@ -480,7 +530,7 @@ func _draw_boss_presentation() -> void:
 
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
-	var time: float = state.elapsed
+	var time: float = real_elapsed # the ultimates' own looks keep moving, also during 절대영도
 	if state.ult_guard > 0.0:
 		var pulse: float = 0.5 + 0.5 * sin(time * 8.0)
 		draw_arc(state.player, 40.0 + 3.0 * pulse, 0.0, TAU, 40, Color(0.5, 1.0, 0.8, 0.7), 4.0, true)
@@ -1455,7 +1505,23 @@ func _draw_absorb_core(core: Dictionary) -> void:
 	draw_rect(Rect2(at + Vector2(-36, 64), Vector2(72 * maxf(0, core.hp / core.max_hp), 6)), color)
 	draw_string(UI_FONT, at + Vector2(-65, -70), "흡수 코어 %.1f초" % core.life, HORIZONTAL_ALIGNMENT_CENTER, 130, 18, color)
 
+## 절대영도 (user request 2026-10-22): while it holds, every enemy, shot, trail and pattern stands completely still, their
+## animations too. The world is drawn with the clock stopped at the moment the freeze began (`state.elapsed` is swapped
+## for the drawing only and put back at once); the ship and the player's own things use `real_elapsed`.
+var real_elapsed := 0.0
+var _frozen_at := -1.0
+
 func _draw() -> void:
+	real_elapsed = float(state.elapsed) if state != null else 0.0
+	if state != null and float(state.ult_freeze) > 0.0:
+		if _frozen_at < 0.0: _frozen_at = real_elapsed
+		state.elapsed = _frozen_at
+	else:
+		_frozen_at = -1.0
+	_draw_world()
+	if state != null: state.elapsed = real_elapsed
+
+func _draw_world() -> void:
 	glows.clear()
 	contours.clear()
 	ice_shapes.clear()
@@ -1770,7 +1836,7 @@ func _draw() -> void:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
 			continue
-		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), state.elapsed + float(bullet.get("age", 0.0)))
+		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)))
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for beam: Dictionary in state.beams:
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
@@ -1896,7 +1962,7 @@ func _draw() -> void:
 	if not preview and not state.over and not state.dying: _draw_engine_trail()
 	if not preview and not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
-		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
+		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 		draw_set_transform(Vector2.ZERO)
 		if state.stat("perk_mirror") > 0:
 			var ghost: Vector2 = state.mirror_position()
@@ -1906,6 +1972,7 @@ func _draw() -> void:
 			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, true)
 		# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
 		if state.shield_up(): _draw_shield(state.hit_center(), state.hit_radius())
+		if _shield_break > 0.0: _draw_shield_break()
 		if state.player_burn_ticks > 0:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,true)
 	for flash: Dictionary in flashes:
@@ -1915,19 +1982,6 @@ func _draw() -> void:
 		elif flash.kind in ["shield", "shield_break"]: color = Color.WHITE
 		color.a = flash.life / 0.45
 		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else (85 if flash.kind == "death" else 25)), 0, TAU, 32, color, 2, true)
-		if flash.kind == "shield_break":
-			# The bubble shatters: glass shards fly off it, spinning, amber like its last look (2026-10-21).
-			var gone: float = 1.0 - color.a
-			var bubble: float = state.BUBBLE_RADIUS * state.HULL_DRAW * App.ship_scale
-			for k in 12:
-				var angle := float(k) * TAU / 12.0 + 0.3 * sin(float(k) * 5.1)
-				var at: Vector2 = flash.pos + Vector2.from_angle(angle) * bubble * (1.0 + 1.3 * gone * (0.8 + 0.4 * sin(float(k) * 3.7)))
-				var spin := angle + gone * (4.0 + float(k % 3))
-				var size := 3.5 + 2.0 * float(k % 3)
-				var shard := PackedVector2Array([at + Vector2.from_angle(spin) * size, at + Vector2.from_angle(spin + 2.4) * size * 0.5, at + Vector2.from_angle(spin + 3.8) * size * 0.7])
-				draw_colored_polygon(shard, Color(1.0, 0.85, 0.65, 0.40 * color.a))
-				draw_polyline(shard + PackedVector2Array([shard[0]]), Color(1.0, 0.95, 0.85, 0.9 * color.a), 1.0, true)
-			glows.append([flash.pos, bubble * 1.6, Color(1.0, 0.7, 0.4, 0.5 * color.a)])
 	for fx: Dictionary in boss_fx: _draw_boss_death(fx)
 	for flash: Dictionary in skill_flashes:
 		var alpha: float = minf(0.55,flash.life*1.1)
