@@ -22,8 +22,80 @@ func capture() -> void:
 		"batch4": await batch4()
 		"fix1021": await fix1021()
 		"b1021": await b1021()
+		"b1022": await b1022()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
+
+## 2026-10-21 batch: the 성간 파쇄자's core in both phases, the shield bubble at full / half / low with shots striking it and
+## its break, the engine flames and trail while moving, a dash under way and the stamina gauge just after it.
+func b1022() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var boss: Dictionary = s.BossFlow.begin(s, 13)
+	s.boss_intro = 0.0
+	if run.boss_banner != null: run.boss_banner.visible = false
+	boss.pos = Vector2(640, 330); boss.age = 10.0; boss.screen_time = 5.0; boss.speed = 0.0; boss.attack = 99.0
+	for frame in 30:
+		s.invincible = 1.0; boss.pos = Vector2(640, 330); boss.attack = 99.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, boss.pos, false)
+		await process_frame
+	await shoot("c-crusher-1")
+	boss.phase = 2; boss.phase_flash = 0.0
+	for frame in 20:
+		s.invincible = 1.0; boss.pos = Vector2(640, 330); boss.attack = 99.0
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, boss.pos, false)
+		await process_frame
+	await shoot("c-crusher-2")
+	run.queue_free()
+	await process_frame
+	# The shield at three levels, shots striking it, the ship moving right (flames, trail).
+	for level: float in [1.0, 0.5, 0.2]:
+		run = await fresh_run()
+		s = run.state
+		s.player = Vector2(560, 420)
+		for frame in 24:
+			s.shield = s.stat("shield") * level
+			s.invincible = 0.0 if frame > 12 else 1.0
+			if frame == 16:
+				var at: Vector2 = s.hit_center() + Vector2(110, -70)
+				s.hostile.append({"pos": at, "velocity": at.direction_to(s.player) * 900.0, "radius": 5.0, "damage": 0.001, "age": 0.0})
+			s.advance_frame(1.0 / 30.0, Vector2(1, 0) if frame < 12 else Vector2.ZERO, Vector2(900, 200), false)
+			s.aim = Vector2(1, -1).normalized()
+			run._update_hud()
+			await process_frame
+		await shoot("c-shield-%d" % roundi(level * 100))
+		run.queue_free()
+		await process_frame
+	# The break.
+	run = await fresh_run()
+	s = run.state
+	s.player = Vector2(560, 420)
+	s.shield = 1.0; s.invincible = 0.0
+	s.hurt(5.0)
+	for frame in 5:
+		s.advance_frame(1.0 / 30.0, Vector2.ZERO, Vector2(900, 200), false)
+		await process_frame
+	await shoot("c-shield-break")
+	run.queue_free()
+	await process_frame
+	# Moving with the shield down: flames and trail; then a dash and the gauge right after it.
+	run = await fresh_run()
+	s = run.state
+	s.player = Vector2(400, 420)
+	s.shield = 0.0; s.shield_lock = 99.0
+	for frame in 14:
+		s.advance_frame(1.0 / 30.0, Vector2(1, -0.4).normalized(), Vector2(900, 200), false)
+		run._update_hud()
+		await process_frame
+	await shoot("c-move")
+	s.try_dash(Vector2(1, 0), Vector2(900, 420))
+	for frame in 4:
+		s.advance_frame(1.0 / 60.0, Vector2(1, 0), Vector2(900, 420), false)
+		run._update_hud()
+		await process_frame
+	await shoot("c-dash")
+	run.queue_free()
+	await process_frame
 
 func fresh_run() -> Node:
 	var run: Node = load("res://scenes/run.tscn").instantiate()

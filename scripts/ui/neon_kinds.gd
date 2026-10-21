@@ -1176,14 +1176,31 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 	# The hollow and the core inside it: the light, then a sharp faceted jewel that reflects it, both under every stone (user request 2026-10-18).
 	var amethyst := Color(0.66, 0.40, 1.0).lerp(Color(1.0, 0.30, 0.55), evo)
 	_radiance(canvas, glow, center, radius, amethyst, elapsed, evo, surge)
-	var core_size := radius * (0.60 + 0.08 * evo + 0.12 * surge + 0.02 * throb)
+	# The heart beats (lub-dub every 1.6 s, faster in the second phase): the crystal swells a little and its light flares with it
+	# (user request 2026-10-21: the core had too little presence; brighter, like a final boss).
+	var beat := _heartbeat(elapsed * (1.0 + 0.35 * evo))
+	var core_size := radius * (0.66 + 0.08 * evo + 0.12 * surge + 0.03 * throb + 0.05 * beat)
+	var hot := Color(1.0, 0.86, 1.0).lerp(Color(1.0, 0.80, 0.62), evo)
+	# The light round the crystal, inside the hollow: a soft bright pool that swells with each beat.
+	for k in 4:
+		canvas.draw_circle(center, core_size * (1.25 - 0.22 * float(k)), Color(amethyst.lerp(hot, 0.25 * float(k)), 0.10 + 0.07 * float(k) + 0.10 * beat))
 	# A long, pointed crystal standing upright and rolling about its axis; its faces catch the light one after another (no particles).
-	NeonGem.draw(canvas, glow, center, core_size, elapsed * 0.45, "large", seed_value + 99, 0.0, amethyst, [Color(0.14, 0.02, 0.40).lerp(Color(0.40, 0.01, 0.18), evo), Color(1.0, 0.94, 1.0).lerp(Color(1.0, 0.92, 0.82), evo)], {"halo": false, "angle": -PI * 0.5, "point": true, "stretch": Vector3(1.65, 0.80, 0.80), "taper": 0.55, "roll": elapsed * 0.55, "twinkle": elapsed * 0.45})
+	NeonGem.draw(canvas, glow, center, core_size, elapsed * 0.45, "large", seed_value + 99, 0.0, amethyst.lerp(hot, 0.35), [Color(0.42, 0.16, 0.92).lerp(Color(0.80, 0.10, 0.30), evo), Color(1.0, 0.98, 1.0)], {"halo": false, "angle": -PI * 0.5, "point": true, "stretch": Vector3(1.65, 0.80, 0.80), "taper": 0.55, "roll": elapsed * 0.55, "twinkle": elapsed * 0.45})
+	# The fire inside it: a white-hot seam down its length and a heart of light at its middle.
+	var seam_top := center + Vector2.UP * core_size * 1.05
+	var seam_bottom := center + Vector2.DOWN * core_size * 1.05
+	canvas.draw_line(seam_top, seam_bottom, Color(hot, 0.35 + 0.3 * beat), core_size * 0.22, true)
+	canvas.draw_line(seam_top.lerp(center, 0.25), seam_bottom.lerp(center, 0.25), Color(1, 1, 1, 0.55 + 0.4 * beat), core_size * 0.08, true)
+	canvas.draw_circle(center, core_size * (0.20 + 0.08 * beat), Color(hot, 0.65))
+	canvas.draw_circle(center, core_size * (0.10 + 0.05 * beat), Color(1, 1, 1, 0.95))
+	(glow.spots as Array).append([center, core_size * (1.6 + 0.6 * beat), Color(hot, 0.45 + 0.35 * beat)])
+	(glow.spots as Array).append([center, radius * (2.4 + 0.5 * beat), Color(amethyst, 0.22 + 0.18 * beat)])
 	# The stones, over it, with a hollow left open at the front.
 	var dark := Color(0.19, 0.06, 0.44).lerp(Color(0.34, 0.04, 0.16), evo)
 	var lit := Color(0.86, 0.66, 1.0).lerp(Color(1.0, 0.62, 0.55), evo)
 	var rim := Color(0.80, 0.52, 1.0).lerp(Color(1.0, 0.34, 0.26), evo)
 	_cluster(canvas, glow, center, radius, spin, 24, 0.38, dark, lit, rim, seed_value, 0.80, false, Color(rim.lerp(Color(1.0, 0.45, 0.85), 0.4), 0.95))
+	_core_flare(canvas, glow, center, core_size, radius, hot, amethyst, elapsed, beat, seed_value)
 	if phase >= 2:
 		# Flare arcs sweeping round the whole, and eight red spikes standing out of it, both growing with the change.
 		for k in 4:
@@ -1218,6 +1235,54 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 			if ring > 0.0 and ring < 1.0: canvas.draw_arc(center, radius * (1.0 + 3.2 * ring), 0.0, TAU, 72, Color(1.0, 0.55 - 0.2 * float(k), 0.4, 0.85 * (1.0 - ring)), 6.0 * (1.0 - ring) + 1.0, true)
 		if t < 0.25: canvas.draw_circle(center, radius * 1.3, Color(1.0, 0.95, 0.9, 0.5 * (1.0 - t / 0.25)))
 		_phase_burst(canvas, glow, center, radius, flash, 1.5, pink)
+
+## A heartbeat: two quick pulses (lub-dub) and a rest, 0..1, period 1.6 s of `time`.
+static func _heartbeat(time: float) -> float:
+	var t := fposmod(time, 1.6)
+	return maxf(exp(-pow((t - 0.10) / 0.07, 2.0)), 0.7 * exp(-pow((t - 0.36) / 0.08, 2.0)))
+
+## The crusher's core shining out through the stones (user request 2026-10-21): a four-pointed star of light turning slowly over the
+## hollow, long thin rays that flare with every heartbeat, a ring of light pushed out by each beat and little arcs of energy
+## crackling from the crystal to the stones round it.
+static func _core_flare(canvas: CanvasItem, glow: Dictionary, center: Vector2, core_size: float, radius: float, hot: Color, amethyst: Color, elapsed: float, beat: float, seed_value: int) -> void:
+	var turn := elapsed * 0.25
+	for k in 4:
+		var direction := Vector2.from_angle(turn + float(k) * PI * 0.5)
+		var length := radius * ((1.05 if k % 2 == 0 else 0.75) + 0.45 * beat)
+		var side := direction.orthogonal() * core_size * 0.10
+		canvas.draw_polygon(PackedVector2Array([center + side, center + direction * length, center - side]), PackedColorArray([Color(hot, 0.55 + 0.3 * beat), Color(hot, 0.0), Color(hot, 0.55 + 0.3 * beat)]))
+		canvas.draw_line(center, center + direction * length * 0.7, Color(1, 1, 1, 0.45 + 0.4 * beat), 1.2, true)
+	# Thinner diagonal rays between them.
+	for k in 4:
+		var direction := Vector2.from_angle(turn + PI * 0.25 + float(k) * PI * 0.5)
+		canvas.draw_line(center + direction * core_size * 0.3, center + direction * radius * (0.55 + 0.25 * beat), Color(hot, 0.35 + 0.3 * beat), 1.0, true)
+	canvas.draw_circle(center, core_size * (0.16 + 0.06 * beat), Color(1, 1, 1, 0.9))
+	# The ring each beat sends out.
+	var since := fposmod(elapsed, 1.6)
+	if since < 0.9:
+		var u := since / 0.9
+		canvas.draw_arc(center, radius * (0.6 + 1.3 * u), 0.0, TAU, 64, Color(hot, 0.55 * (1.0 - u)), 3.0 * (1.0 - u) + 0.6, true)
+		(glow.loops as Array).append([_ring_points(center, radius * (0.6 + 1.3 * u), 48), amethyst, 0.5 * (1.0 - u)])
+	# Arcs of energy jumping from the crystal to the stones, a new set every 0.12 s.
+	var tick := int(elapsed / 0.12)
+	for k in 3:
+		var angle := float((tick * 7 + k * 13 + seed_value) % 31) / 31.0 * TAU
+		var from := center + Vector2.from_angle(angle) * core_size * 0.5
+		var to := center + Vector2.from_angle(angle + 0.25) * radius * 0.92
+		var bolt := PackedVector2Array([from])
+		for j in 4:
+			var u := float(j + 1) / 5.0
+			var wiggle := sin(float(tick * 3 + j * 5 + k) * 2.7) * radius * 0.07
+			bolt.append(from.lerp(to, u) + (to - from).orthogonal().normalized() * wiggle)
+		bolt.append(to)
+		canvas.draw_polyline(bolt, Color(hot, 0.5), 2.4, true)
+		canvas.draw_polyline(bolt, Color(1, 1, 1, 0.85), 1.0, true)
+		(glow.loops as Array).append([bolt, amethyst, 0.6])
+
+static func _ring_points(center: Vector2, radius: float, steps: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in steps + 1: points.append(center + Vector2.from_angle(float(i) * TAU / float(steps)) * radius)
+	return points
 
 ## The light the crusher's core gives off, in place of a flat disc: a soft fan of colour that fades toward the stones, slow shafts of light
 ## turning behind them and a pool of glows of falling strength (user request 2026-10-18).

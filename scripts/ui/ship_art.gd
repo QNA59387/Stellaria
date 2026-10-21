@@ -34,6 +34,37 @@ const FLAMES := {
 }
 static var _textures := {}
 
+## Where each painted ship's engines open, in picture pixels (1024 square, nose up) with a flame size: the live flames and
+## the trail start there (user request 2026-10-21, measured from assets/ships/ship_*.png).
+const NOZZLES := {
+	"orion": [[510, 700, 1.0], [403, 700, 0.55], [618, 700, 0.55]], "flare": [[511, 700, 1.1], [353, 700, 0.6], [670, 700, 0.6]],
+	"splitter": [[363, 720, 0.9], [660, 720, 0.9]], "titan": [[357, 690, 0.8], [510, 690, 1.15], [664, 690, 0.8]],
+	"swift": [[510, 710, 1.0], [415, 700, 0.5], [608, 700, 0.5]], "piercer": [[510, 770, 1.0]],
+}
+
+## The engines of ship `id` in ship space at picture scale `k`: [forward, side, size] each.
+static func nozzles(id: String, k: float = 1.0) -> Array:
+	var out: Array = []
+	for entry: Array in NOZZLES.get(id, NOZZLES.orion):
+		out.append([(37.5 - float(entry[1]) / 1024.0 * 64.0) * k, (float(entry[0]) / 1024.0 - 0.5) * 64.0 * k, float(entry[2])])
+	return out
+
+## A live engine flame from `root` backwards (`f` forward, `s` sideways): a flickering teardrop in three layers, the outer
+## in the ship's flame colour, a pale middle and a white-hot core, with a bright knot just behind the nozzle.
+## Longer while the ship moves.
+static func live_flame(canvas: CanvasItem, root: Vector2, f: Vector2, s: Vector2, size: float, time: float, flame: Color, seed_value: float, moving: bool) -> void:
+	var flicker := 0.5 + 0.5 * sin(time * 31.0 + seed_value * 2.3) * sin(time * 17.0 + seed_value)
+	var length := (15.0 + 6.0 * flicker + (9.0 if moving else 0.0)) * size
+	var width := 3.4 * size
+	var layers := [[1.0, 1.0, Color(flame, 0.55)], [0.72, 0.62, Color(flame.lerp(Color.WHITE, 0.45), 0.85)], [0.42, 0.30, Color(1.0, 1.0, 1.0, 0.95)]]
+	for layer: Array in layers:
+		var l: float = length * float(layer[0])
+		var w: float = width * float(layer[1])
+		var sway := s * sin(time * 23.0 + seed_value) * 0.6 * size
+		var shape := PackedVector2Array([root + s * w * 0.8, root - f * l * 0.22 + s * w, root - f * l * 0.55 + s * w * 0.55 + sway * 0.5, root - f * l + sway, root - f * l * 0.55 - s * w * 0.55 + sway * 0.5, root - f * l * 0.22 - s * w, root - s * w * 0.8])
+		canvas.draw_colored_polygon(shape, layer[2])
+	canvas.draw_circle(root - f * length * 0.18, width * 0.38, Color(1.0, 1.0, 1.0, 0.75 + 0.25 * flicker))
+
 static func _texture(id: String) -> Texture2D:
 	if _textures.has(id): return _textures[id]
 	var path := "res://assets/ships/ship_%s.png" % id
@@ -55,6 +86,13 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 	_glow(canvas, at - f * 14.0, 22.0, Color(flame, 0.14 if _texture(id) == null else 0.0))
 	# The hull is a painted picture (assets/ships/, user request 2026-10-16); the code drawing below is only the fallback.
 	var picture := _texture(id)
+	if picture != null and style.has("ghost"):
+		# A dash afterimage: the picture alone, tinted and faded (user request 2026-10-21).
+		var gk: float = float(style.get("scale", 1.0))
+		var ghost_quad := PackedVector2Array([at + f * 37.5 * gk - s * 32.0 * gk, at + f * 37.5 * gk + s * 32.0 * gk, at - f * 26.5 * gk + s * 32.0 * gk, at - f * 26.5 * gk - s * 32.0 * gk])
+		var g: Color = style.ghost
+		canvas.draw_polygon(ghost_quad, PackedColorArray([g, g, g, g]), PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), picture)
+		return
 	if picture != null and FLAMES.has(id):
 		# The pictures already carry their flames; the engines only glow brighter when the ship moves.
 		for entry: Array in FLAMES[id]: _glow(canvas, at + f * (float(entry[0]) - 6.0) + s * float(entry[1]), 9.0 * flare, Color(flame, 0.0))
@@ -64,6 +102,9 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		var corner_s := 32.0 * k
 		var quad := PackedVector2Array([at + f * 37.5 * k - s * corner_s, at + f * 37.5 * k + s * corner_s, at - f * 26.5 * k + s * corner_s, at - f * 26.5 * k - s * corner_s])
 		var tint := Color(2.6, 2.6, 2.6, 1.0) if white else Color.WHITE
+		# Live flames out of the engines, behind the hull (user request 2026-10-21): they start under the picture's own painted flames.
+		for nozzle: Array in nozzles(id, k):
+			live_flame(canvas, at + f * float(nozzle[0]) + s * float(nozzle[1]), f, s, float(nozzle[2]) * k, time, flame, float(nozzle[1]), moving)
 		canvas.draw_polygon(quad, PackedColorArray([tint, tint, tint, tint]), PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]), picture)
 		return
 	match id:

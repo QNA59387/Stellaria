@@ -51,6 +51,17 @@ var hp := 100.0
 var max_hp := 100.0
 var shield := 25.0
 var shield_lock := 0.0
+## The shield bubble (user request 2026-10-21): while the shield holds, hostile shots stop at the bubble drawn
+## round the ship (centre ahead of the ship's middle, see `hit_center`), not at the hull; once it breaks, the
+## hull's own 8.5 px circle takes over. `ship_scale` is App.ship_scale (the world sets it), so the bubble
+## the rules use is the one on screen. `shield_hit` is the ripple of the last blocked shot (1 -> 0) at `shield_hit_pos`.
+const HULL_HIT := 8.5
+const BUBBLE_RADIUS := 33.0
+const BUBBLE_AHEAD := 5.5
+const HULL_DRAW := 1.18 * 1.3
+var ship_scale := 1.0
+var shield_hit := 0.0
+var shield_hit_pos := Vector2.ZERO
 ## Stamina (user request 2026-10-15, revised): 60 in three cells of 20, so at most three dashes. Q dashes for one
 ## cell, with no cooldown; it refills 5 per second while moving and 12.5 per second while standing still.
 ## The base shot. The source's 10 is kept as a test override (card maths is checked against it); the game
@@ -372,6 +383,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
 	parry_time = maxf(0.0, parry_time - dt)
+	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
 	Synergy.step_perks(self, dt)
 	Synergy.step_seekers(self, dt)
 	if combo_timer <= 0: combo = 0
@@ -735,6 +747,18 @@ func _resolve_enemy_contacts() -> void:
 			hurt(amount)
 			if int(enemy.kind) not in [4,5,26]:
 				Effects.damage(self,enemy,25.0,false,false)
+
+## Whether the shield bubble is up (it has points and is not waiting to come back).
+func shield_up() -> bool:
+	return shield > 0.0 and shield_lock <= 0.0
+
+## The centre of what hostile shots hit: the bubble's while the shield holds, else the ship's.
+func hit_center() -> Vector2:
+	return player + aim * BUBBLE_AHEAD * HULL_DRAW * ship_scale if shield_up() else player
+
+## The radius of what hostile shots hit: the bubble while the shield holds, else the hull.
+func hit_radius() -> float:
+	return BUBBLE_RADIUS * HULL_DRAW * ship_scale if shield_up() else HULL_HIT
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:

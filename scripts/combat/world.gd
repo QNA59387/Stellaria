@@ -35,6 +35,7 @@ const COMET_KINDS := [20, 26]
 const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
 const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
 const CompanionArt = preload("res://scripts/ui/companion_art.gd")
+const ShipArt = preload("res://scripts/ui/ship_art.gd")
 ## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
 const BULLET_STYLE := 2
 ## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
@@ -75,6 +76,12 @@ var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
 ## Comets that have just died: id -> {pos, since}; their last head fades out (see _draw).
 var comet_ghosts: Dictionary = {}
+## The ship's recent engine positions for its short flame trail: {pos, aim, age} (user request 2026-10-21).
+var engine_trail: Array[Dictionary] = []
+const ENGINE_TRAIL_TIME := 0.22
+## Dash starts still on screen: {pos, dir, life}; `_dash_seen` spots a new dash by its timer jumping up.
+var dash_bursts: Array[Dictionary] = []
+var _dash_seen := 0.0
 var _last_comet_heads: Dictionary = {}
 var _last_comet_motion: Dictionary = {}
 const BUFF_COLORS := {"luck":Color("97ff8b"),"explosion":Color("ff7048"),"repair":Color("52f497"),"phase":Color("b385ff"),"rapid":Color("48e6e7"),"triple":Color("ffbd47"),"pierce":Color("68b5ff"),"overcharge":Color("ff5ca5"),"absorb":Color("be82ff")}
@@ -165,6 +172,18 @@ func _process(dt: float) -> void:
 	for fx: Dictionary in boss_fx.duplicate():
 		fx.age = float(fx.age) + dt
 		if fx.age > 3.2: boss_fx.erase(fx)
+	state.ship_scale = App.ship_scale # the shield bubble the rules use is the one drawn
+	if not state.paused and state.cards.is_empty() and not state.over:
+		for point: Dictionary in engine_trail: point.age = float(point.age) + dt
+		while not engine_trail.is_empty() and float(engine_trail[0].age) > ENGINE_TRAIL_TIME: engine_trail.pop_front()
+		if not engine_trail.is_empty() and Vector2(engine_trail[engine_trail.size() - 1].pos).distance_to(state.player) > 80.0: engine_trail.clear() # a jump
+		if not state.dying: engine_trail.append({"pos": Vector2(state.player), "aim": Vector2(state.aim), "age": 0.0})
+		for burst: Dictionary in dash_bursts.duplicate():
+			burst.life = float(burst.life) - dt
+			if float(burst.life) <= 0.0: dash_bursts.erase(burst)
+	if float(state.dash_time) > _dash_seen + 0.001:
+		dash_bursts.append({"pos": Vector2(state.player) - Vector2(state.dash_dir) * 6.0, "dir": Vector2(state.dash_dir), "life": 0.45})
+	_dash_seen = float(state.dash_time)
 	if not state.paused and state.cards.is_empty() and not state.over:
 		for flash: Dictionary in flashes.duplicate():
 			flash.life -= dt
@@ -188,6 +207,180 @@ func _process(dt: float) -> void:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
+
+## The shield bubble (user request 2026-10-21), in three looks by how much is left:
+## - over 2/3: a whole cyan bubble with a bright fresnel rim, a hexagon lattice that shows toward the edge,
+##   a band of light sweeping across it and two highlights circling;
+## - 1/3 to 2/3: paler and thinner, cells of the lattice gone and cracks running in from the rim, the rim wavering;
+## - under 1/3: amber, the rim broken into flickering pieces, most cells gone, deep cracks.
+## A blocked shot sends a ripple from where it struck (`shield_hit`, `shield_hit_pos`).
+func _draw_shield(at: Vector2, r: float) -> void:
+	var part: float = clampf(float(state.shield) / maxf(1.0, float(state.stat("shield"))), 0.0, 1.0)
+	var t: float = float(state.elapsed)
+	var stage := 0 if part > 0.66 else (1 if part > 0.33 else 2)
+	var tone: Color = [Color(0.40, 0.86, 1.0), Color(0.55, 0.95, 0.95), Color(1.0, 0.62, 0.28)][stage]
+	var flicker := 1.0
+	if stage == 1: flicker = 0.85 + 0.15 * sin(t * 13.0)
+	elif stage == 2: flicker = 0.55 + 0.45 * absf(sin(t * 9.0) * sin(t * 23.0 + 1.0))
+	var hit: float = float(state.shield_hit)
+	# The body: rings that grow stronger toward the edge, like light grazing a sphere.
+	draw_circle(at, r, Color(tone, 0.05 * flicker))
+	for k in 6:
+		var u := float(k) / 5.0
+		draw_arc(at, r * (0.70 + 0.30 * u), 0.0, TAU, 64, Color(tone, (0.02 + 0.07 * u * u) * flicker), r * 0.07, true)
+	# The lattice: hexagon cells, clearer near the rim; cells drop out as the shield wears.
+	var cell := r * 0.22
+	var lost := 0.0 if stage == 0 else (0.35 if stage == 1 else 0.7)
+	for row in range(-5, 6):
+		for col in range(-5, 6):
+			var centre := Vector2(float(col) * cell * 1.5, float(row) * cell * 1.732 + (cell * 0.866 if col % 2 != 0 else 0.0))
+			var d := centre.length() / r
+			if d > 0.92: continue
+			var noise := fposmod(sin(float(row * 37 + col * 101)) * 43758.5453, 1.0)
+			if noise < lost: continue
+			var sweep := clampf(1.0 - absf(fposmod(t * 0.45, 1.6) - 0.3 - (centre.x / r + 1.0) * 0.5) * 5.0, 0.0, 1.0)
+			var near_hit := 0.0
+			if hit > 0.0: near_hit = hit * clampf(1.0 - (at + centre).distance_to(state.shield_hit_pos) / (r * 0.8), 0.0, 1.0)
+			var a := (0.04 + 0.22 * d * d + 0.35 * sweep + 0.8 * near_hit) * flicker
+			var hexagon := PackedVector2Array()
+			# The cells curve with the sphere: smaller toward the rim.
+			var squeeze := 1.0 - 0.35 * d * d
+			for i in 7: hexagon.append(at + centre * (1.0 - 0.12 * d * d) + Vector2.from_angle(float(i) * TAU / 6.0) * cell * 0.92 * squeeze)
+			draw_polyline(hexagon, Color(tone.lerp(Color.WHITE, 0.3 + 0.5 * near_hit), a), 1.0, true)
+	# Cracks running in from the rim once it wears.
+	if stage >= 1:
+		var count := 3 if stage == 1 else 5
+		var depth := 0.30 if stage == 1 else 0.5
+		for k in count:
+			var angle := float(k) * TAU / float(count) + 0.7 + 0.4 * sin(float(k) * 3.1)
+			var crack := PackedVector2Array([at + Vector2.from_angle(angle) * r])
+			for j in 5:
+				var u := float(j + 1) / 5.0
+				var jag := 0.10 * sin(float(k * 11 + j * 5) * 2.3) * (1.0 + u)
+				crack.append(at + Vector2.from_angle(angle + jag) * r * (1.0 - depth * u))
+			draw_polyline(crack, Color(tone, 0.25 * flicker), 2.2, true)
+			draw_polyline(crack, Color(1.0, 1.0, 1.0, 0.6 * flicker), 0.9, true)
+			# A short branch off the second joint.
+			var fork: Vector2 = crack[2]
+			draw_line(fork, fork + (fork - at).normalized().rotated(1.2 * signf(sin(float(k) * 1.7) + 0.01)) * -r * 0.16, Color(1.0, 1.0, 1.0, 0.45 * flicker), 0.8, true)
+	# The rim: whole, wavering, or broken into pieces.
+	var rim := Color(tone.lerp(Color.WHITE, 0.35), 0.9 * flicker)
+	if stage < 2:
+		draw_arc(at, r, 0.0, TAU, 72, Color(tone, 0.35 * flicker), 5.0, true)
+		draw_arc(at, r, 0.0, TAU, 72, rim, 1.8 if stage == 0 else 1.3, true)
+	else:
+		for k in 10:
+			var start := float(k) * TAU / 10.0 + 0.1 * sin(t * 4.0 + float(k))
+			var on := absf(sin(t * 7.0 + float(k) * 2.7))
+			if on < 0.25: continue
+			draw_arc(at, r, start, start + TAU / 10.0 * 0.62, 8, Color(tone, 0.4 * on), 4.0, true)
+			draw_arc(at, r, start, start + TAU / 10.0 * 0.62, 8, Color(rim, rim.a * on), 1.4, true)
+	# Highlights circling it, like light on glass.
+	if stage == 0:
+		for k in 2:
+			var start := t * 1.4 + float(k) * PI
+			draw_arc(at, r * 0.97, start, start + 0.9, 16, Color(1.0, 1.0, 1.0, 0.75), 2.2, true)
+		draw_arc(at, r * 0.78, -2.5, -1.7, 12, Color(1.0, 1.0, 1.0, 0.35), 2.0, true)
+	glows.append([at, r * 1.25, Color(tone, (0.16 if stage == 0 else 0.10) * flicker + 0.25 * hit)])
+	# A blocked shot: a bright flash on the rim where it struck and a ring spreading from there across the bubble.
+	if hit > 0.0:
+		var from: Vector2 = state.shield_hit_pos
+		for wave in 2:
+			var spread := maxf(2.0, (1.0 - hit) * r * (1.3 - 0.45 * float(wave)))
+			var run := PackedVector2Array()
+			for i in 41:
+				var point: Vector2 = from + Vector2.from_angle(float(i) * TAU / 40.0) * spread
+				if point.distance_to(at) <= r - 1.0: run.append(point)
+				elif run.size() > 1:
+					draw_polyline(run, Color(tone.lerp(Color.WHITE, 0.6), (0.7 - 0.3 * float(wave)) * hit), 2.0 - 0.8 * float(wave), true)
+					run = PackedVector2Array()
+				else: run = PackedVector2Array()
+			if run.size() > 1: draw_polyline(run, Color(tone.lerp(Color.WHITE, 0.6), (0.7 - 0.3 * float(wave)) * hit), 2.0 - 0.8 * float(wave), true)
+		var side: float = (from - at).angle()
+		draw_arc(at, r, side - 0.6 * hit, side + 0.6 * hit, 16, Color(1.0, 1.0, 1.0, hit), 3.5, true)
+		draw_circle(from, 6.0 * hit, Color(1.0, 1.0, 1.0, 0.9 * hit))
+		glows.append([from, r * 0.6, Color(tone.lerp(Color.WHITE, 0.4), 0.55 * hit)])
+
+## The short flame trail behind the engines (user request 2026-10-21): a ribbon from each nozzle through where it was over the last
+## 0.22 s, flame-coloured and narrowing, with a white core near the ship and a few embers; it shrinks to nothing when the ship stands.
+func _draw_engine_trail() -> void:
+	if engine_trail.size() < 2: return
+	var style: Dictionary = state.Ships.style_of(state.ship_id)
+	var flame: Color = style.get("flame", Color(0.35, 0.85, 1.0))
+	var k: float = DRAW_SCALE * 1.3
+	for nozzle: Array in ShipArt.nozzles(String(style.get("design", "orion")), App.ship_scale):
+		var size: float = float(nozzle[2])
+		var points := PackedVector2Array()
+		var fades: Array[float] = []
+		for entry: Dictionary in engine_trail:
+			var f: Vector2 = Vector2(entry.aim).normalized() if Vector2(entry.aim).length_squared() > 0.0 else Vector2.UP
+			# The trail starts where the live flame ends, a little behind the nozzle.
+			points.append(Vector2(entry.pos) + (f * (float(nozzle[0]) - 14.0 * size * App.ship_scale) + f.orthogonal() * float(nozzle[1])) * k)
+			fades.append(1.0 - float(entry.age) / ENGINE_TRAIL_TIME)
+		for layer in 3:
+			var width: float = [12.0, 6.5, 2.6][layer] * size * k * App.ship_scale
+			var colour: Color = [Color(flame, 0.22), Color(flame.lerp(Color.WHITE, 0.3), 0.5), Color(flame.lerp(Color.WHITE, 0.8), 0.85)][layer]
+			for i in points.size() - 1:
+				var a := points[i]
+				var b := points[i + 1]
+				if a.distance_squared_to(b) < 0.25: continue
+				var side := (b - a).orthogonal().normalized()
+				var wa := width * 0.5 * fades[i]
+				var wb := width * 0.5 * fades[i + 1]
+				var ca := Color(colour, colour.a * fades[i] * fades[i])
+				var cb := Color(colour, colour.a * fades[i + 1] * fades[i + 1])
+				draw_polygon(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb, a - side * wa]), PackedColorArray([ca, cb, cb, ca]))
+		# Embers shed along it.
+		for i in range(0, points.size(), 3):
+			var fade: float = fades[i]
+			var drift := Vector2(sin(float(i) * 12.9 + float(nozzle[1])), cos(float(i) * 7.3)) * (1.0 - fade) * 9.0
+			draw_circle(points[i] + drift, 1.4 * fade + 0.4, Color(flame.lerp(Color.WHITE, 0.5), 0.8 * fade))
+		glows.append([points[points.size() - 1], 16.0 * size * App.ship_scale, Color(flame, 0.35)])
+
+## The dash (redesigned 2026-10-21, user request): a burst where it starts (a squashed shock ring and a chevron pointing the way),
+## a bright streak along the path, speed lines alongside and afterimages of the ship fading behind it.
+func _draw_dash() -> void:
+	var style: Dictionary = state.Ships.style_of(state.ship_id)
+	var neon: Color = style.get("neon", Color(0.45, 0.95, 1.0))
+	for burst: Dictionary in dash_bursts:
+		var u: float = 1.0 - float(burst.life) / 0.45
+		var dir: Vector2 = burst.dir
+		draw_set_transform(burst.pos, dir.angle(), Vector2(0.55, 1.0))
+		draw_arc(Vector2.ZERO, 14.0 + 46.0 * u, 0.0, TAU, 40, Color(neon.lerp(Color.WHITE, 0.4), 0.85 * (1.0 - u)), 3.0 * (1.0 - u) + 0.8, true)
+		draw_arc(Vector2.ZERO, 8.0 + 30.0 * u, 0.0, TAU, 32, Color(1, 1, 1, 0.6 * (1.0 - u)), 1.5, true)
+		draw_set_transform(Vector2.ZERO)
+		var side := dir.orthogonal()
+		var tip: Vector2 = burst.pos + dir * (18.0 + 30.0 * u)
+		draw_polyline(PackedVector2Array([tip - dir * 12.0 + side * 12.0, tip, tip - dir * 12.0 - side * 12.0]), Color(1, 1, 1, 0.8 * (1.0 - u)), 2.5, true)
+		glows.append([burst.pos, 50.0, Color(neon, 0.4 * (1.0 - u))])
+	var trail: Array = state.dash_trail
+	if trail.is_empty(): return
+	# The streak: a ribbon through the dash path, widest near the ship.
+	for i in trail.size() - 1:
+		var a: Vector2 = trail[i].pos
+		var b: Vector2 = trail[i + 1].pos
+		if a.distance_squared_to(b) < 0.25: continue
+		var fa: float = clampf(float(trail[i].life) / 0.28, 0.0, 1.0)
+		var fb: float = clampf(float(trail[i + 1].life) / 0.28, 0.0, 1.0)
+		var side := (b - a).orthogonal().normalized()
+		draw_polygon(PackedVector2Array([a + side * 14.0 * fa, b + side * 14.0 * fb, b - side * 14.0 * fb, a - side * 14.0 * fa]), PackedColorArray([Color(neon, 0.30 * fa), Color(neon, 0.30 * fb), Color(neon, 0.30 * fb), Color(neon, 0.30 * fa)]))
+		draw_line(a, b, Color(1, 1, 1, 0.85 * fb), 2.5 * fb + 0.5, true)
+	# Afterimages of the ship along the path.
+	for i in range(0, trail.size(), 2):
+		var fade: float = clampf(float(trail[i].life) / 0.28, 0.0, 1.0)
+		draw_set_transform(trail[i].pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
+		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(neon.lerp(Color.WHITE, 0.3), 0.45 * fade * fade)}))
+		draw_set_transform(Vector2.ZERO)
+	# Speed lines alongside while the dash lasts.
+	if float(state.dash_time) > 0.0:
+		var dir: Vector2 = state.dash_dir
+		var side := dir.orthogonal()
+		for k in 6:
+			var offset := (float(k) - 2.5) * 9.0
+			var back := 30.0 + 22.0 * fposmod(float(k) * 0.37 + state.elapsed * 6.0, 1.0)
+			var from: Vector2 = state.player + side * offset - dir * back
+			draw_line(from, from - dir * (26.0 + 10.0 * float(k % 3)), Color(1, 1, 1, 0.55), 1.4, true)
+		glows.append([state.player, 70.0, Color(neon, 0.45)])
 
 ## The weight of a boss on the whole screen (user request 2026-10-16): a tint over the background, light pressing in from the edges that
 ## grows with every phase and breathes, faster while it charges an attack, and a hard flash at the moment of a phase change.
@@ -1127,10 +1320,7 @@ func _draw() -> void:
 	for field: Dictionary in state.fields:
 		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
 		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
-	# The dash leaves a fading trail of cyan light behind the player.
-	for point: Dictionary in state.dash_trail:
-		var fade: float = clampf(float(point.life) / 0.28, 0.0, 1.0)
-		draw_circle(point.pos, 12.0 * (0.4 + 0.6 * fade), Color(0.45, 0.95, 1.0, 0.45 * fade))
+	if not preview and not state.over: _draw_dash()
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
 	var comet_heads := {}
 	var comet_motion := {}
@@ -1557,6 +1747,7 @@ func _draw() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
 	if state.dying: _draw_ship_death()
+	if not preview and not state.over and not state.dying: _draw_engine_trail()
 	if not preview and not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), state.elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
@@ -1567,15 +1758,8 @@ func _draw() -> void:
 			Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 			draw_set_transform(Vector2.ZERO)
 			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, true)
-		if state.shield > 0:
-			# Sized and centred on the drawn ship (the picture spans -26.5..37.5 along its heading at
-			# DRAW_SCALE x 1.3 x ship_scale), so the bubble wraps the hull (user report 2026-10-21).
-			var hull_k: float = DRAW_SCALE * 1.3 * App.ship_scale
-			var bubble_at: Vector2 = pos + state.aim * 5.5 * hull_k
-			var bubble: float = 33.0 * hull_k
-			draw_circle(bubble_at, bubble, Color(0.45,0.85,1,0.07))
-			draw_arc(bubble_at, bubble, 0, TAU, 64, Color(0.55,0.9,1,0.55), 1.5, true)
-			draw_arc(bubble_at, bubble, state.elapsed*1.6, state.elapsed*1.6+1.1, 16, Color(0.9,0.98,1,0.9), 2.0, true)
+		# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
+		if state.shield_up(): _draw_shield(state.hit_center(), state.hit_radius())
 		if state.player_burn_ticks > 0:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,true)
 	for flash: Dictionary in flashes:
@@ -1585,6 +1769,19 @@ func _draw() -> void:
 		elif flash.kind in ["shield", "shield_break"]: color = Color.WHITE
 		color.a = flash.life / 0.45
 		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else (85 if flash.kind == "death" else 25)), 0, TAU, 32, color, 2, true)
+		if flash.kind == "shield_break":
+			# The bubble shatters: glass shards fly off it, spinning, amber like its last look (2026-10-21).
+			var gone: float = 1.0 - color.a
+			var bubble: float = state.BUBBLE_RADIUS * state.HULL_DRAW * App.ship_scale
+			for k in 12:
+				var angle := float(k) * TAU / 12.0 + 0.3 * sin(float(k) * 5.1)
+				var at: Vector2 = flash.pos + Vector2.from_angle(angle) * bubble * (1.0 + 1.3 * gone * (0.8 + 0.4 * sin(float(k) * 3.7)))
+				var spin := angle + gone * (4.0 + float(k % 3))
+				var size := 3.5 + 2.0 * float(k % 3)
+				var shard := PackedVector2Array([at + Vector2.from_angle(spin) * size, at + Vector2.from_angle(spin + 2.4) * size * 0.5, at + Vector2.from_angle(spin + 3.8) * size * 0.7])
+				draw_colored_polygon(shard, Color(1.0, 0.85, 0.65, 0.40 * color.a))
+				draw_polyline(shard + PackedVector2Array([shard[0]]), Color(1.0, 0.95, 0.85, 0.9 * color.a), 1.0, true)
+			glows.append([flash.pos, bubble * 1.6, Color(1.0, 0.7, 0.4, 0.5 * color.a)])
 	for fx: Dictionary in boss_fx: _draw_boss_death(fx)
 	for flash: Dictionary in skill_flashes:
 		var alpha: float = minf(0.55,flash.life*1.1)

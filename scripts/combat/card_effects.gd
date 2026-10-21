@@ -263,7 +263,11 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
 		# Source: hostile shots pass through the wreck during the death sequence.
-		if not s.dying and s.segment_hits(previous,bullet.pos,s.player,8.5+radius):
+		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
+		if not s.dying and s.segment_hits(previous,bullet.pos,s.hit_center(),s.hit_radius()+radius):
+			if s.shield_up():
+				s.shield_hit_pos = s.hit_center()+s.hit_center().direction_to(bullet.pos)*s.hit_radius()
+				s.shield_hit = 1.0
 			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
 			s.hurt(bullet.damage)
 			s.hostile.erase(bullet)
