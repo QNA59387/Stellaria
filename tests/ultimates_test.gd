@@ -27,15 +27,27 @@ func fire(s: RefCounted) -> void:
 
 func verify() -> void:
 	# --- 오리온
+	# 역행 (2026-10-22): 5 s of flying recorded, then hurt; the ultimate flies back and restores.
 	var s := fresh("orion")
-	s.hp = 30.0
-	s.hostile.append({"pos": Vector2(800, 300), "velocity": Vector2.ZERO, "damage": 10.0, "radius": 5.0, "source": 6, "age": 0.0})
-	s.shield = 0.0
+	s.player = Vector2(300, 500)
+	var start_hp: float = s.hp
+	for i in 300: s.tick(1.0 / 60.0, Vector2(1, 0), Vector2(640, 100), false) # 5 s flying right
+	var five_ago: Vector2 = s.rewind_log[0].pos
+	check(s.rewind_log.size() == 100 and five_ago.x < 330.0, "the last 5 s are recorded, 20 samples a second")
+	var score_before: int = s.score
+	s.hp = 30.0; s.shield = 0.0; s.shield_lock = 8.0; s.stamina = 0.0
+	var pushed := target(s, Vector2(five_ago) + Vector2(60, 0))
+	pushed.kind = 0
+	s.hostile.append({"pos": Vector2(five_ago) + Vector2(0, 80), "velocity": Vector2.ZERO, "damage": 10.0, "radius": 5.0, "age": 0.0})
 	fire(s)
-	check(s.hostile.is_empty() and s.hp >= 30.0 + s.max_hp * 0.4 - 0.01 and s.shield > 0.0 and s.ult_guard > 3.9, "재정비: shots gone, health and shield back, guard on")
-	s.shield = 0.0; s.hp = 50.0
-	s.hurt(10.0)
-	check(is_equal_approx(s.hp, 45.0), "and damage taken is halved")
+	check(s.ult_rewind > 0.5 and s.invincible > 0.5, "it flies back, untouchable")
+	var mid := Vector2(s.player)
+	s.tick(0.3, Vector2(0, 1), Vector2(640, 100), false)
+	check(s.player.x < mid.x and s.ult_rewind > 0.0, "the ship goes back along its path and does not take the controls")
+	for i in 30: s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+	check(s.ult_rewind <= 0.0 and s.player.distance_to(five_ago) < 30.0, "it arrives where it was 5 s ago")
+	check(is_equal_approx(s.hp, start_hp) and s.shield > 0.0 and s.shield_lock <= 0.01 and s.stamina > 50.0, "health, shield, shield wait and stamina as they were then")
+	check(s.invincible > 0.8 and s.hostile.is_empty() and Vector2(pushed.pos).distance_to(s.player) > 200.0 and s.score == score_before, "1 s invincible, nearby enemy pushed off, shots close by gone; score untouched")
 	# --- 플레어
 	s = fresh("flare")
 	var a := target(s, Vector2(800, 400)); var b := target(s, Vector2(860, 400)); var far := target(s, Vector2(1200, 100))

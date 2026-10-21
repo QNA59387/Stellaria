@@ -32,6 +32,7 @@ func capture() -> void:
 		"shieldstrip": await shield_strip()
 		"lightpause": await light_pause_shot()
 		"shipselect": await ship_select_shot()
+		"rewind": await rewind_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -295,6 +296,31 @@ func ship_select_shot() -> void:
 	for i in 3: await process_frame
 	await shoot("ship-select")
 	picker.queue_free()
+	await process_frame
+
+## 오리온 역행: flying a curve for 5 s, then the rewind half way and the arrival among enemies (2026-10-22).
+func rewind_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.ship_id = "orion"
+	s.player = Vector2(300, 560)
+	for frame in 300:
+		s.invincible = 1.0
+		var heading := Vector2.from_angle(-0.4 + float(frame) * 0.012)
+		s.tick(1.0 / 60.0, heading, Vector2(900, 200), false)
+		if frame % 10 == 0: await process_frame
+	for spot in [Vector2(320, 520), Vector2(250, 600), Vector2(380, 610)]:
+		var e: Dictionary = s.spawn_enemy(spot, 2); e.speed = 0.0; e.velocity = Vector2.ZERO
+	s.Ultimates.activate(s, "orion")
+	for frame in 18:
+		s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(900, 200), false)
+		await process_frame
+	await shoot("rewind-mid")
+	for frame in 22:
+		s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(900, 200), false)
+		await process_frame
+	await shoot("rewind-arrive")
+	run.queue_free()
 	await process_frame
 
 func fresh_run() -> Node:

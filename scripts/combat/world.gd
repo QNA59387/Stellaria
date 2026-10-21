@@ -154,7 +154,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 func _process(dt: float) -> void:
@@ -324,6 +324,39 @@ func _draw_shield(at: Vector2, r: float) -> void:
 		draw_circle(from, 6.0 * hit, Color(1.0, 1.0, 1.0, 0.9 * hit))
 		glows.append([from, r * 0.6, Color(tone.lerp(Color.WHITE, 0.4), 0.55 * hit)])
 
+## 역행 under way (2026-10-22, Tracer's Recall): the field turns cold blue, the path still to fly back shows as a dotted line of light,
+## blue afterimages of the ship are left along the way it has just flown, a clock ring spins backwards round the ship and streaks
+## run backward along its motion.
+func _draw_rewind() -> void:
+	var u: float = 1.0 - float(state.ult_rewind) / state.Ultimates.REWIND_TIME
+	var path: Array = state.rewind_path
+	_draw_vignette(Color(0.35, 0.6, 1.0, 0.18 * sin(u * PI) + 0.05), 200.0)
+	draw_rect(_view_rect(), Color(0.20, 0.35, 0.70, 0.05 * sin(u * PI)))
+	if path.size() > 1:
+		var eased := 1.0 - pow(1.0 - u, 2.0)
+		var at_index := int(eased * float(path.size() - 1))
+		# The way still to go.
+		for i in range(at_index, path.size() - 1, 2):
+			draw_line(path[i], path[i + 1], Color(0.6, 0.85, 1.0, 0.55), 2.0, true)
+		draw_circle(path[path.size() - 1], 10.0, Color(0.6, 0.85, 1.0, 0.5))
+		draw_arc(path[path.size() - 1], 16.0 + 4.0 * sin(real_elapsed * 10.0), 0.0, TAU, 32, Color(1, 1, 1, 0.8), 2.0, true)
+		# Afterimages along the way already flown.
+		var style: Dictionary = state.Ships.style_of(state.ship_id)
+		for k in 5:
+			var i := at_index - (k + 1) * 4
+			if i < 0: break
+			draw_set_transform(path[i], 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
+			Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(0.55, 0.8, 1.0, 0.45 * (1.0 - float(k) / 5.0))}))
+			draw_set_transform(Vector2.ZERO)
+	var face := 46.0
+	var spin := -real_elapsed * 9.0
+	draw_arc(state.player, face, 0.0, TAU, 48, Color(0.55, 0.85, 1.0, 0.85), 2.5, true)
+	for i in 12:
+		var d := Vector2.from_angle(float(i) * TAU / 12.0 + spin * 0.2)
+		draw_line(state.player + d * face * 0.84, state.player + d * face, Color(0.9, 0.97, 1.0, 0.9), 1.5, true)
+	draw_line(state.player, state.player + Vector2.from_angle(spin) * face * 0.8, Color(1, 1, 1, 0.9), 2.5, true)
+	glows.append([state.player, 90.0, Color(0.45, 0.75, 1.0, 0.45)])
+
 ## The shield breaking (2026-10-22: it vanished all at once): the rim splits into twelve pieces that drift out, turn and sink
 ## as they fade over 0.6 s, the body's last light dies away and a few glass splinters fall.
 func _draw_shield_break() -> void:
@@ -382,7 +415,9 @@ func _draw_engine_trail() -> void:
 				var wb := width * 0.5 * fades[i + 1]
 				var ca := Color(colour, colour.a * fades[i] * fades[i])
 				var cb := Color(colour, colour.a * fades[i + 1] * fades[i + 1])
-				draw_polygon(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb, a - side * wa]), PackedColorArray([ca, cb, cb, ca]))
+				# Two plain triangles (a fast move, like the rewind, can make a quad too thin to triangulate).
+				draw_primitive(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb]), PackedColorArray([ca, cb, cb]), PackedVector2Array())
+				draw_primitive(PackedVector2Array([a + side * wa, b - side * wb, a - side * wa]), PackedColorArray([ca, cb, ca]), PackedVector2Array())
 		# Embers shed along it.
 		for i in range(0, points.size(), 3):
 			var fade: float = fades[i]
@@ -531,6 +566,7 @@ func _draw_boss_presentation() -> void:
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
 	var time: float = real_elapsed # the ultimates' own looks keep moving, also during 절대영도
+	if float(state.ult_rewind) > 0.0: _draw_rewind()
 	if state.ult_guard > 0.0:
 		var pulse: float = 0.5 + 0.5 * sin(time * 8.0)
 		draw_arc(state.player, 40.0 + 3.0 * pulse, 0.0, TAU, 40, Color(0.5, 1.0, 0.8, 0.7), 4.0, true)
@@ -594,16 +630,14 @@ func _draw_ult_cast(flash: Dictionary) -> void:
 	glows.append([at, reach * (0.7 + 0.5 * quick), Color(col, 0.42 * fade)])
 	match id:
 		"orion":
-			for k in 3:
-				var ring: float = clampf(cast * 1.4 - float(k) * 0.18, 0.0, 1.0)
-				var hex := PackedVector2Array()
-				for i in 7: hex.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + float(k) * 0.26) * reach * (0.2 + 0.8 * ring))
-				draw_polyline(hex, Color(col.lightened(0.4), 0.85 * (1.0 - ring)), 4.0, true)
-			for i in 14:
-				var rise: float = fposmod(cast * 1.3 + float(i) * 0.071, 1.0)
-				var p: Vector2 = at + Vector2(sin(float(i) * 2.3) * 120.0, 40.0 - rise * 190.0)
-				draw_line(p - Vector2(5, 0), p + Vector2(5, 0), Color(0.6, 1.0, 0.75, fade), 2.0, true)
-				draw_line(p - Vector2(0, 5), p + Vector2(0, 5), Color(0.6, 1.0, 0.75, fade), 2.0, true)
+			# 역행 starts: a clock face snaps open round the ship, its hands spinning backwards.
+			var face: float = reach * 0.35 * (0.6 + 0.4 * quick)
+			draw_arc(at, face, 0.0, TAU, 64, Color(0.55, 0.85, 1.0, 0.9 * fade), 3.0, true)
+			for i in 12:
+				var d := Vector2.from_angle(float(i) * TAU / 12.0)
+				draw_line(at + d * face * 0.84, at + d * face * (0.98 if i % 3 == 0 else 0.92), Color(0.85, 0.95, 1.0, fade), 2.0 if i % 3 == 0 else 1.2, true)
+			draw_line(at, at + Vector2.from_angle(-cast * TAU * 2.0 - PI * 0.5) * face * 0.8, Color(1, 1, 1, fade), 3.0, true)
+			draw_line(at, at + Vector2.from_angle(-cast * TAU * 0.5 - PI * 0.5) * face * 0.5, Color(1, 1, 1, fade), 4.0, true)
 		"flare":
 			draw_circle(at, reach * (0.08 + 0.92 * quick), Color(1.0, 0.55, 0.15, 0.20 * fade))
 			draw_circle(at, reach * (0.05 + 0.5 * quick), Color(1.0, 0.85, 0.5, 0.35 * fade))
@@ -2010,6 +2044,19 @@ func _draw_world() -> void:
 			_draw_plate_break(flash)
 		elif flash.kind == "ultimate":
 			_draw_ult_cast(flash)
+		elif flash.kind == "rewind_arrive":
+			# 역행 arrives: a bright flash and a shock ring pushing out to the push range, clock ticks flying off it.
+			var arrive: float = clampf(1.0 - float(flash.life) / 0.8, 0.0, 1.0)
+			var gone: float = 1.0 - arrive
+			var reach: float = float(flash.radius)
+			draw_circle(flash.pos, 40.0 * gone, Color(1, 1, 1, 0.8 * gone * gone))
+			draw_arc(flash.pos, reach * (0.15 + 0.85 * arrive), 0.0, TAU, 72, Color(0.55, 0.85, 1.0, 0.9 * gone), 8.0 * gone + 1.5, true)
+			draw_arc(flash.pos, reach * (0.10 + 0.70 * arrive), 0.0, TAU, 72, Color(1, 1, 1, 0.7 * gone), 2.0, true)
+			for i in 12:
+				var d := Vector2.from_angle(float(i) * TAU / 12.0 + arrive)
+				var p: Vector2 = flash.pos + d * reach * (0.2 + 0.9 * arrive)
+				draw_line(p, p + d * 14.0 * gone, Color(0.85, 0.95, 1.0, gone), 2.5, true)
+			glows.append([flash.pos, reach * (0.6 + 0.6 * arrive), Color(0.45, 0.75, 1.0, 0.45 * gone)])
 		elif flash.kind == "shard_block":
 			# A shot stopped dead by the shard: a bright ring, sparks flying back along the shot and a short flash.
 			var block: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)

@@ -77,7 +77,13 @@ var stamina := STAMINA_MAX
 var dash_time := 0.0
 var ult_charge := 0.0 # 0..Ultimates.MAX
 var ult_uses := 0
-var ult_guard := 0.0 # 오리온: seconds of halved damage taken
+var ult_guard := 0.0 # (재정비, before 2026-10-22: seconds of halved damage taken)
+## 오리온 역행 (2026-10-22): the last 5 s of the ship (Ultimates.snapshot every 0.05 s); while `ult_rewind` > 0 it flies back
+## along `rewind_path` (now -> 5 s ago) and takes no control.
+var rewind_log: Array = []
+var rewind_clock := 0.0
+var rewind_path: Array = []
+var ult_rewind := 0.0
 var ult_fire := 0.0 # 플레어: seconds in which a burning enemy spreads its fire when it dies
 var ult_storm := 0.0 # 스플리터: seconds of lightning left
 var ult_storm_tick := 0.0
@@ -403,7 +409,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
 	if active_buffs.has("rapid"): target_velocity *= 1.4
-	if not dying:
+	if not dying and ult_rewind <= 0.0:
 		var decay := exp(-4.5 * dt)
 		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
 		velocity = target_velocity + (velocity - target_velocity) * decay
@@ -436,7 +442,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# (Guided shots keep the enemy they were fired at: user decision 2026-10-21.)
 	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
-	if firing and not dying and fire_timer <= 0 and not target.is_empty():
+	if firing and not dying and ult_rewind <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
@@ -783,7 +789,7 @@ func max_stamina() -> float:
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
 func try_dash(movement: Vector2, mouse: Vector2) -> bool:
-	if over or dying or paused or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
+	if over or dying or paused or ult_rewind > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
 	var direction := movement
 	if direction.length_squared() < 0.01 and destination != Vector2.INF: direction = player.direction_to(destination)
 	if direction.length_squared() < 0.01 and player.distance_to(mouse) > 8.0: direction = player.direction_to(mouse)

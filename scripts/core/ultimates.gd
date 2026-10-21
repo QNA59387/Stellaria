@@ -1,6 +1,8 @@
 extends RefCounted
 ## Ultimates (user request 2026-10-16). Charge: 0.7 per second flying, 1.4 per kill, 25 per boss; fired with Space.
-##   오리온  재정비      : every enemy shot is wiped, 40% health and the shield come back, 4 s of half damage taken.
+##   오리온  역행        : (2026-10-22, was 재정비) the ship flies back along its last 5 s in 0.6 s, like Tracer's Recall, and
+##                         comes back with the health, shield, stamina and parry cooldown it had then (never worse than now);
+##                         on arrival 1 s invincible, enemies close by pushed away and enemy shots close by wiped.
 ##   플레어  태양 폭발    : a huge blast hurts everything on screen and sets it burning for 8 s; the burning spread when one dies.
 ##   스플리터 번개 폭풍    : for 3 s lightning keeps striking random enemies (three every 0.15 s), stunning them.
 ##   타이탄  철벽 요새    : 6 s in which nothing can hurt the ship; the damage it would have taken is stored and goes out as a shockwave.
@@ -15,6 +17,10 @@ const KILL_CHARGE := 1.4
 const BOSS_CHARGE := 25.0
 
 const GUARD_TIME := 4.0
+const REWIND_TIME := 0.6
+const REWIND_SPAN := 5.0
+const REWIND_STEP := 0.05
+const REWIND_PUSH := 260.0
 const FIRE_TIME := 8.0
 const STORM_TIME := 3.0
 const FORTRESS_TIME := 6.0
@@ -36,12 +42,67 @@ static func activate(s: RefCounted, ship_id: String) -> void:
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 300.0 if ship_id != "flare" else 700.0)
 	s.shake.emit(8.0, 0.5)
 
+## What the rewind brings back, sampled every REWIND_STEP while flying (RunState.tick).
+static func snapshot(s: RefCounted) -> Dictionary:
+	return {"pos": Vector2(s.player), "hp": float(s.hp), "shield": float(s.shield), "shield_lock": float(s.shield_lock), "stamina": float(s.stamina), "parry_cd": float(s.parry_cd)}
+
+## Records the ship's state for the rewind (only the 오리온 needs it, but it is cheap).
+static func record(s: RefCounted, dt: float) -> void:
+	if s.dying or s.ult_rewind > 0.0: return
+	s.rewind_clock += dt
+	if s.rewind_clock < REWIND_STEP: return
+	s.rewind_clock = 0.0
+	s.rewind_log.append(snapshot(s))
+	while s.rewind_log.size() > int(REWIND_SPAN / REWIND_STEP): s.rewind_log.pop_front()
+
 static func _orion(s: RefCounted) -> void:
-	s.hostile.clear()
-	s.heal(s.max_hp * 0.4)
-	s.shield_lock = 0.0
-	s.shield = s.stat("shield")
-	s.ult_guard = GUARD_TIME
+	if s.rewind_log.is_empty(): s.rewind_log.append(snapshot(s))
+	var path: Array = [Vector2(s.player)]
+	for i in range(s.rewind_log.size() - 1, -1, -1): path.append(Vector2(s.rewind_log[i].pos))
+	s.rewind_path = path
+	s.ult_rewind = REWIND_TIME
+	s.invincible = maxf(s.invincible, REWIND_TIME + 0.05)
+	s.dash_time = 0.0
+	s.destination = Vector2.INF
+	s.velocity = Vector2.ZERO
+
+## The flight back: the ship follows its recorded path from now to 5 s ago, faster at the start and slowing into the end.
+static func _rewind_step(s: RefCounted, dt: float) -> void:
+	s.ult_rewind = maxf(0.0, s.ult_rewind - dt)
+	var path: Array = s.rewind_path
+	if path.size() > 1:
+		var u: float = 1.0 - float(s.ult_rewind) / REWIND_TIME
+		var eased: float = 1.0 - pow(1.0 - u, 2.0)
+		var f: float = eased * float(path.size() - 1)
+		var i := mini(int(f), path.size() - 2)
+		s.player = Vector2(path[i]).lerp(Vector2(path[i + 1]), f - float(i))
+	s.invincible = maxf(s.invincible, 0.05)
+	if s.ult_rewind <= 0.0: _rewind_arrive(s)
+
+static func _rewind_arrive(s: RefCounted) -> void:
+	var back: Dictionary = s.rewind_log[0] if not s.rewind_log.is_empty() else snapshot(s)
+	s.player = Vector2(back.pos)
+	s.hp = clampf(maxf(s.hp, float(back.hp)), 0.0, s.max_hp)
+	s.shield = clampf(maxf(s.shield, float(back.shield)), 0.0, s.stat("shield"))
+	s.shield_lock = minf(s.shield_lock, float(back.shield_lock))
+	s.stamina = clampf(maxf(s.stamina, float(back.stamina)), 0.0, s.max_stamina())
+	s.parry_cd = minf(s.parry_cd, float(back.parry_cd))
+	s.invincible = maxf(s.invincible, 1.0)
+	# Enemies close by are pushed out of the way (bosses stand), enemy shots close by are gone.
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or int(enemy.kind) in [13, 14]: continue
+		var offset: Vector2 = Vector2(enemy.pos) - Vector2(s.player)
+		var distance: float = offset.length()
+		if distance > REWIND_PUSH + float(enemy.radius): continue
+		var away := offset.normalized() if distance > 0.01 else Vector2.UP
+		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
+		enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) + away * 260.0
+	for bullet: Dictionary in s.hostile.duplicate():
+		if s.player.distance_to(bullet.pos) < REWIND_PUSH * 0.85: s.hostile.erase(bullet)
+	s.rewind_log.clear()
+	s.rewind_path = []
+	s.effect.emit("rewind_arrive", s.player, Vector2.ZERO, REWIND_PUSH)
+	s.shake.emit(5.0, 0.3)
 
 static func _flare(s: RefCounted) -> void:
 	s.ult_fire = FIRE_TIME
@@ -54,6 +115,8 @@ static func _flare(s: RefCounted) -> void:
 
 ## Advances every running ultimate (called each tick).
 static func step(s: RefCounted, dt: float) -> void:
+	if s.ult_rewind > 0.0: _rewind_step(s, dt)
+	record(s, dt)
 	s.ult_guard = maxf(0.0, s.ult_guard - dt)
 	s.ult_fire = maxf(0.0, s.ult_fire - dt)
 	s.ult_freeze = maxf(0.0, s.ult_freeze - dt)
