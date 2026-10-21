@@ -306,14 +306,14 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	# Bound catch-up and avoid a long frame skipping narrow beam/collision windows.
 	# Boss slow motion and the short freeze of a phase change scale the simulated time.
 	var remaining := minf(maxf(0,BossFx.scale_frame(self,dt)),0.25)
-	while remaining > 0.00000001 and not over and not paused and cards.is_empty() and boss_intro <= 0:
+	while remaining > 0.00000001 and not over and not paused and (cards.is_empty() or draw_hold > 0.0) and boss_intro <= 0:
 		var step := minf(remaining,1.0/60)
 		tick(step,movement,mouse,firing)
 		remaining -= step
 
 func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
 	if over or paused: return
-	if not cards.is_empty():
+	if not cards.is_empty() and draw_hold <= 0.0: # a draw waiting out the level-up moment does not stop the fight
 		Progression.tick_chest_reveal(self, dt)
 		return
 	if dying:

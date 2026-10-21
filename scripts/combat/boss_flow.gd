@@ -32,7 +32,7 @@ const CODEX_PHASES := {
 	13:[["조준 레이저 · 돌진 · 정지·전환 링 · 표시 폭발 · 약점 노출"],
 		["앞 패턴 강화 · 원형 폭발 · 안전한 원 · 소환체 연결"]],
 	14:[["나선 · 예측 조준 부채꼴 · 방패 사격 · 추적 분열구 · 약점 노출"],["앞 패턴 강화 · 시계 레이저 · 레이저 격자 · 따라오는 장판"],
-		["변신 · 조여오는 경기장 · 도형 탄막 · 중력 우물 · 모서리 쓸기 · 유성 낙하 · 탄막 커튼"],["앞 패턴 강화 · 구역 소멸 · 분신 · 시계 레이저 · 따라오는 장판"]],
+		["진화 (체력 50,000 · 넓어진 전장) · 조여오는 경기장 · 도형 탄막 · 중력 우물 · 모서리 쓸기 · 유성 낙하 · 탄막 커튼 · 구역 소멸 · 분신 · 구역 절단"]],
 }
 const RANGED_DAMAGE := {13:32.0,14:9.0}
 const BULLET_BASE_SPEED := 330.0
@@ -332,7 +332,7 @@ static func codex_lines(kind: int) -> Array[String]:
 	for i in phases.size():
 		# Two phases per bar: the first from full to the threshold, the second below it.
 		var span := "100~%d%%" % half if i % 2 == 0 else "%d%% 이하" % half
-		if kind == 14: span = "막대 %d · %s" % [i / 2 + 1, span]
+		if kind == 14: span = "막대 %d · %s" % [i / 2 + 1, span] if i < 2 else "막대 2 · 진화형"
 		lines.append("%d단계 (%s): %s" % [i+1,span,phases[i][0]])
 		for extra in range(1,phases[i].size()): lines.append(String(phases[i][extra]))
 	return lines

@@ -53,7 +53,8 @@ func verify() -> void:
 		check(lines[0].begins_with("1단계 (%s100~%d%%)" % [bar_prefix,roundi(float(thresholds[0])*100)]),"kind %d: first phase span ends at the threshold" % kind)
 		var label := "2단계 (%s%d%% 이하)" % [bar_prefix,roundi(float(thresholds[0])*100)]
 		check(lines.any(func(line: String) -> bool: return line.begins_with(label)),"kind %d: phase 2 text names its threshold" % kind)
-		if kind == 14: check(lines.any(func(line: String) -> bool: return line.begins_with("3단계 (막대 2 · 100~50%)")) and lines.any(func(line: String) -> bool: return line.begins_with("4단계 (막대 2 · 50% 이하)")),"final boss: phases 3 and 4 on bar 2")
+		# Since 2026-10-21 the second bar is the evolved form's single phase.
+		if kind == 14: check(lines.any(func(line: String) -> bool: return line.begins_with("3단계 (막대 2 · 진화형)")) and not lines.any(func(line: String) -> bool: return line.begins_with("4단계")),"final boss: one evolved phase on bar 2")
 		check(not lines.any(func(line: String) -> bool: return line.begins_with("흡수 코어")),"kind %d: the retired absorb core is not described" % kind)
 		check(Boss.codex_text(kind,"NAME").split("\n")[0] == "NAME" and Boss.codex_text(kind,"NAME").split("\n").size() == lines.size()+1,"kind %d: full text is the name plus the lines" % kind)
 	check(not Boss.codex_text(14,"x").contains("70%") and not Boss.codex_text(14,"x").contains("35%"),"outdated 70%/35% thresholds are not shown")
