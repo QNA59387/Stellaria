@@ -271,6 +271,11 @@ static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half
 	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.45), 1.0, true)
 	for item: Array in engraved: _engrave(canvas, center, item[0], item[1], item[2], colour, elapsed, dashing, half_length)
 	var hull := Geometry2D.convex_hull(hull_points)
+	if NeonGem.capture and hull.size() > 3:
+		# The aimed dash crystal's contour is this drawn hull (rolled, stretched, trembling), not a fixed shape.
+		var body := PackedVector2Array(hull)
+		body.remove_at(body.size() - 1)
+		NeonGem.captured.append(body)
 	if hull.size() > 2:
 		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), maxf(1.2, half_length * 0.06), true)
 		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.80), maxf(0.6, half_length * 0.025), true)

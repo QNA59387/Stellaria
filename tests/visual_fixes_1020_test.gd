@@ -116,5 +116,13 @@ func verify() -> void:
 	run.queue_free()
 	await process_frame
 
+	# --- Batch 2: enemy bars, shield cracks ---
+	var EnemyBars: GDScript = load("res://scripts/ui/enemy_bars.gd")
+	var NeonKinds: GDScript = load("res://scripts/ui/neon_kinds.gd")
+	check(EnemyBars.seg_unit(4.0, 80.0) == 1.0 and EnemyBars.seg_unit(70.0, 120.0) == 5.0 and 125000.0 / EnemyBars.seg_unit(125000.0, 190.0) <= 190.0 / 7.0, "enemy bar units keep every segment at least 7 px")
+	var stages: Array = []
+	for part: float in [1.0, 0.8, 0.74, 0.5, 0.49, 0.26, 0.24, 0.0]: stages.append(NeonKinds.shield_crack_stage({"hp": part * 15000.0, "max_hp": 15000.0}))
+	check(stages == [0, 0, 1, 1, 2, 2, 3, 3], "shield crack stages at 75 / 50 / 25%% of the current bar (%s)" % [stages])
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

@@ -128,3 +128,51 @@ static func _dividers(c: CanvasItem, style: int, body: Rect2, max_hp: float, sla
 				c.draw_colored_polygon(PackedVector2Array([Vector2(x + shift - 2.5, body.position.y - 1.0), Vector2(x + shift, body.position.y - 6.0), Vector2(x + shift + 2.5, body.position.y - 1.0)]), Color(0.8, 0.15, 0.2))
 		else:
 			c.draw_line(Vector2(x + shift, body.end.y - body.size.y * 0.45), Vector2(x, body.end.y), dark, 1.0)
+
+const SegBar = preload("res://scripts/ui/seg_bar.gd")
+## Units the segmented bar may count in (the smallest that keeps each segment at least SEG_MIN px).
+const SEG_UNITS := [1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0, 20000.0, 50000.0]
+const SEG_MIN := 7.0
+
+static func seg_unit(max_hp: float, width: float) -> float:
+	for unit: float in SEG_UNITS:
+		if max_hp / unit <= width / SEG_MIN: return unit
+	return SEG_UNITS[SEG_UNITS.size() - 1]
+
+## The enemy bar in the language of the player's health bar (user request 2026-10-20): slanted
+## segments with a dark track, a lit upper half and a bright top line, the part just lost in white;
+## the last segment holds only the remainder, so a full bar is full to its end. Gold edge when aimed.
+static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool) -> void:
+	if max_hp <= 0.0: return
+	var slant := 3.0
+	var gap := 1.2
+	var unit := seg_unit(max_hp, width)
+	var units := max_hp / unit
+	var count := int(ceil(units - 0.0001))
+	var step := (width - slant) / units
+	var fraction := clampf(hp / max_hp, 0.0, 1.0)
+	var colour := fill_colour(0, fraction)
+	# A dark plate behind the whole bar so it reads on any background.
+	c.draw_colored_polygon(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0)]), Color(0.0, 0.0, 0.02, 0.85))
+	for i in count:
+		var capacity := minf(1.0, units - float(i))
+		var x0 := left.x + step * float(i)
+		var x1 := x0 + step * capacity - gap
+		var y0 := left.y
+		var y1 := left.y + height
+		var shape := PackedVector2Array([Vector2(x0 + slant, y0), Vector2(x1 + slant, y0), Vector2(x1, y1), Vector2(x0, y1)])
+		c.draw_colored_polygon(shape, Color(0.06, 0.07, 0.11, 0.95))
+		var lost := SegBar.segment_fill(ghost_hp, max_hp, unit, i)
+		var full := SegBar.segment_fill(hp, max_hp, unit, i)
+		if lost > full:
+			var a := x0 + (x1 - x0) * full
+			var b := x0 + (x1 - x0) * lost
+			c.draw_colored_polygon(PackedVector2Array([Vector2(a + slant, y0), Vector2(b + slant, y0), Vector2(b, y1), Vector2(a, y1)]), Color(1, 1, 1, 0.92))
+		if full > 0.0:
+			var reach := x0 + (x1 - x0) * full
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach, y1), Vector2(x0, y1)]), colour.darkened(0.3))
+			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant * 0.45, y0 + height * 0.55), Vector2(x0 + slant * 0.45, y0 + height * 0.55)]), colour)
+			c.draw_line(Vector2(x0 + slant, y0 + 0.5), Vector2(reach + slant, y0 + 0.5), Color(1, 1, 1, 0.55), 1.0)
+	var edge := Color(1.0, 0.86, 0.35, 0.95) if targeted else Color(0.70, 0.78, 0.90, 0.55)
+	c.draw_polyline(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)]), edge, 1.2 if targeted else 1.0, true)
+

@@ -261,6 +261,11 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 		points.append(center + Vector2(ring[k].x, ring[k].y)); colours.append(_face(colour, norms[k]))
 		points.append(center + Vector2(ring[k + 1].x, ring[k + 1].y)); colours.append(_face(colour, norms[k + 1]))
 	var hull := Geometry2D.convex_hull(hull_points)
+	if NeonCut.capturing and hull.size() > 3:
+		# A spike is solid body: the aimed enemy's contour includes it (user request 2026-10-20).
+		var solid_part := PackedVector2Array(hull)
+		solid_part.remove_at(solid_part.size() - 1)
+		NeonCut.captured.append(solid_part)
 	if opaque and hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty():
 		# Nothing may show through it: the whole silhouette in the shade first, the lit faces over it.
 		canvas.draw_colored_polygon(hull, _face(colour, Vector3(0.0, 0.25, 0.35)).darkened(0.12))
@@ -309,11 +314,14 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		var data := NeonGem.face_data(i)
 		var direction: Vector3 = spin * (data[0] as Vector3)
 		(back if direction.z < 0.0 else front).append([direction, float(data[1])])
+	# Solid spikes (user request 2026-10-20: "0% transparency"): a deep saturated red whose lit faces stay
+	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
+	var spike_red := Color(0.86, 0.08, 0.12)
 	for item: Array in back:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, red, false, true)
+		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true)
 	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)])
 	for item: Array in front:
-		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, red, false, true)
+		_spike(canvas, glow, center, ball * float(item[1]), item[0], body * 0.62, body * 0.24, spike_red, false, true)
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
 ## target; the bore glows while it aims and the beam is a thin bright column with a white core.
 static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
@@ -879,6 +887,7 @@ static func _glow_diamond(canvas: CanvasItem, glow: Dictionary, at: Vector2, hal
 	canvas.draw_colored_polygon(PackedVector2Array([tail, left, at]), mid)
 	canvas.draw_colored_polygon(PackedVector2Array([tail, at, right]), dark)
 	var loop := PackedVector2Array([tip, left, tail, right, tip])
+	if NeonCut.capturing: NeonCut.captured.append(PackedVector2Array([tip, left, tail, right]))
 	canvas.draw_polyline(loop, Color(1.0, 1.0, 1.0, 0.95), 1.5, true)
 	canvas.draw_line(tip, tail, Color(1.0, 1.0, 1.0, 0.45), 1.0, true)
 	canvas.draw_line(left, right, Color(1.0, 1.0, 1.0, 0.45), 1.0, true)
@@ -1221,6 +1230,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 			_glow_diamond(canvas, glow, center + gap * radius * (1.78 + 0.05 * sin(elapsed * 2.6 + float(k))), radius * 0.08, radius * 0.19, gap.angle(), colour, 0.7 + 0.4 * sin(elapsed * 3.4 + float(k) * 0.9))
 	# Eight chunky stone plates, each with its own health (10,000); a broken one is gone.
 	var plate_health: Array = enemy.get("plates", [])
+	var crack_stage := shield_crack_stage(enemy)
 	for i in 8:
 		if i < plate_health.size() and float(plate_health[i]) <= 0.0: continue
 		var plate_strength: float = clampf(float(plate_health[i]) / Special.EYE_PLATE_HEALTH, 0.0, 1.0) if i < plate_health.size() else 1.0
@@ -1235,6 +1245,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 			var a := lerpf(a0, a1, float(step) / float(steps))
 			plate.append(center + Vector2.from_angle(a) * radius * (1.28 + 0.06 * (_noise(i + 20, step) - 0.5)))
 		var shade := 0.5 + 0.5 * cos((a0 + a1) * 0.5 + PI * 0.25)
+		if NeonCut.capturing: NeonCut.captured.append(plate.duplicate()) # the shield plates are part of the aimed body
 		canvas.draw_colored_polygon(plate, Color(0.12, 0.06, 0.26).lerp(Color(0.40, 0.24, 0.66), shade))
 		var inner := PackedVector2Array()
 		var plate_middle := center + Vector2.from_angle((a0 + a1) * 0.5) * radius * 1.45
@@ -1253,6 +1264,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 				var to_at: Vector2 = plate[plate.size() - 2 - crack]
 				canvas.draw_line(from_at, from_at.lerp(to_at, 0.6), Color(0.03, 0.0, 0.06, 0.9), 1.6, true)
 		canvas.draw_line(plate[2], plate[plate.size() - 3], Color(1.0, 0.7, 0.9, 0.35), 1.0, true)
+		if crack_stage > 0: _shield_cracks(canvas, plate, plate_middle, crack_stage, i + seed_value, elapsed)
 	# The heap with its round socket.
 	var wobble := Basis(Vector3(0, 0, 1), elapsed * 0.22) * Basis(Vector3(1, 0, 0), 0.06 * sin(elapsed * 0.7))
 	canvas.draw_circle(center, radius * 1.02, Color(0.04, 0.0, 0.08))
@@ -1676,4 +1688,28 @@ static func _observer_cracks(canvas: CanvasItem, glow: Dictionary, center: Vecto
 		canvas.draw_polyline(bolt, Color(1.0, 0.25, 0.4, 0.75), 3.0, true)
 		canvas.draw_polyline(bolt, Color(1, 1, 1, 0.9), 1.0, true)
 		(glow.loops as Array).append([bolt, Color(1.0, 0.3, 0.4), 0.8])
+
+## The Observer's shield cracks with the boss's health within its current bar (user request
+## 2026-10-20): stage 0 above SHIELD_CRACKS[0], then one stage per threshold passed. A new bar after the
+## transformation starts whole again. Presentation only; the plates' own health is unchanged.
+const SHIELD_CRACKS := [0.75, 0.50, 0.25]
+
+static func shield_crack_stage(enemy: Dictionary) -> int:
+	var part := clampf(float(enemy.get("hp", 1.0)) / maxf(1.0, float(enemy.get("max_hp", 1.0))), 0.0, 1.0)
+	var stage := 0
+	for limit: float in SHIELD_CRACKS:
+		if part < limit: stage += 1
+	return stage
+
+## Modelled cracks over one shield plate: a jagged dark fissure lit by a thin hot seam, more and
+## longer with each stage; the last stage glows and flickers.
+static func _shield_cracks(canvas: CanvasItem, plate: PackedVector2Array, middle: Vector2, stage: int, seed_value: int, elapsed: float) -> void:
+	var count := stage * 2 - 1
+	for k in count:
+		var from: Vector2 = plate[(k * 3 + seed_value) % plate.size()]
+		var to := middle.lerp(plate[(k * 5 + seed_value + 4) % plate.size()], 0.35 + 0.2 * float(stage))
+		var line := _lightning(from.lerp(middle, 0.15), to, from.distance_to(to) * 0.12, 5, seed_value * 7 + k)
+		canvas.draw_polyline(line, Color(0.02, 0.0, 0.05, 0.95), 2.6, true)
+		var heat := 0.55 + 0.45 * sin(elapsed * 9.0 + float(k)) if stage >= 3 else 0.6
+		canvas.draw_polyline(line, Color(1.0, 0.55, 0.85, 0.35 + 0.35 * heat * float(stage) / 3.0), 1.0, true)
 

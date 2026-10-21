@@ -23,6 +23,8 @@ const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 # Ordinary meteor kinds and their size class: 1 소형, 0 일반, 2 대형.
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
+## Name colours of the ordinary meteors (their crystal colours, lightened in the label).
+const ORDINARY_NAME_COLOUR := {1: Color(0.55, 0.95, 1.0), 0: Color(1.0, 0.62, 0.86), 2: Color(0.78, 0.62, 1.0)}
 ## An amplified meteor (증폭 aura) turns hot crimson all over: its crystal, rim, sparks and the flash when it is empowered (user request 2026-10-16).
 const BUFFED := Color(1.0, 0.28, 0.14)
 const BUFFED_PALETTE := [Color(0.24, 0.03, 0.05), Color(1.0, 0.62, 0.42)]
@@ -473,8 +475,9 @@ func _draw_status(enemy: Dictionary) -> void:
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
 	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
 
-## The shape of a body that is not built of crystals the capture can read: the dash kinds (a pointed crystal along its heading) and the prism (its
-## hexagonal frame). Empty for every other kind.
+## The shape of a body that is not built of crystals the capture can read: the prism (its hexagonal
+## frame), the cutter's arrowhead and the black hole's shadow. Empty for every other kind (the dash
+## crystals are read off their drawn hull since 2026-10-20).
 func _drawn_shape(enemy: Dictionary, kind: int) -> PackedVector2Array:
 	var centre := Vector2(enemy.pos)
 	var radius: float = float(enemy.radius) * DRAW_SCALE
@@ -490,15 +493,26 @@ func _drawn_shape(enemy: Dictionary, kind: int) -> PackedVector2Array:
 		var shape_26 := PackedVector2Array()
 		for corner: Vector2 in [Vector2(1.0, 0.0), Vector2(-0.88, 1.0), Vector2(-0.30, 0.0), Vector2(-0.88, -1.0)]: shape_26.append(centre + corner.rotated(heading_26) * unit)
 		return shape_26
-	if kind in Special.DASH_KINDS and not enemy.get("hatchling", false):
-		var chain: bool = kind == 5
-		var heading: float = enemy.pos.angle_to_point(enemy.aim) if float(enemy.get("warning", 0.0)) > 0.0 or float(enemy.get("laser", 0.0)) > 0.0 else Vector2(enemy.velocity).angle()
-		var forward := Vector2.from_angle(heading)
-		var side := forward.orthogonal()
-		var body_radius: float = radius * 0.88
-		var half: float = body_radius * (1.75 if chain else 1.7) * 0.95
-		var wide: float = body_radius * (0.72 if chain else 0.80)
-		return PackedVector2Array([centre + forward * half, centre + forward * half * 0.35 + side * wide, centre - forward * half * 0.55 + side * wide * 0.85, centre - forward * half, centre - forward * half * 0.55 - side * wide * 0.85, centre + forward * half * 0.35 - side * wide])
+	if kind == 15:
+		# The black hole: its shadow with the photon ring, and the lit disc round it (an ellipse banked
+		# like the drawing), as two solid parts.
+		var hole := PackedVector2Array()
+		for i in 24: hole.append(centre + Vector2.from_angle(float(i) * TAU / 24.0) * radius * 0.80)
+		# Same bank and squash as NeonKinds._lens draws the disc (inner bright half of it).
+		var velocity := Vector2(enemy.get("velocity", Vector2.ZERO))
+		var moving := clampf(velocity.length() / 70.0, 0.0, 1.0)
+		var time: float = state.elapsed
+		var tilt := lerp_angle(-0.30, velocity.angle() * 0.55 - 0.30 * 0.45, moving * 0.8) + 0.10 * sin(time * 0.5)
+		var flatten := 0.26 + 0.12 * sin(time * 0.65) + 0.10 * moving
+		var disc := PackedVector2Array()
+		for i in 32:
+			var a := float(i) * TAU / 32.0
+			disc.append(centre + Vector2(cos(a), sin(a) * flatten).rotated(tilt) * radius * 1.75)
+		var joined := Geometry2D.merge_polygons(hole, disc)
+		# The merged outer shape is the one that reaches the disc's far edge.
+		for part: PackedVector2Array in joined:
+			if Geometry2D.is_point_in_polygon(centre + Vector2(radius * 1.7, 0).rotated(tilt), part): return part
+		return hole
 	return PackedVector2Array()
 
 ## Every crystal rim drawn within `reach` of `centre` while capturing, each as an open polygon (no repeated last point), for the shape of a body.
@@ -521,6 +535,12 @@ func _drawn_polys(centre: Vector2, reach: float) -> Array:
 		if middle.distance_to(centre) <= reach * 3.2: result.append(PackedVector2Array(hull))
 	return result
 
+## The aimed enemy's contour colour (one green for every ship).
+const TARGET_GREEN := Color(0.35, 1.0, 0.45)
+## How far from the centre (in drawn radii) a drawn piece still belongs to the aimed body: the bosses
+## carry orbiting shards, shield plates and crystals; the rest only their own crystals and spikes.
+const TARGET_REACH := {13: 2.0, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6}
+
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
 ## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
 func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
@@ -532,20 +552,19 @@ func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
 			blob.append(enemy.pos + Vector2.from_angle(angle) * float(enemy.radius) * DRAW_SCALE * (1.0 + 0.07 * sin(float(int(enemy.id)) + float(i) * 2.3)))
 		polys = [blob]
 	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
-	var line_colour: Color = state.Ships.outline_colour(state.ship_id)
+	# One coherent green contour for every ship (user request 2026-10-20), no fill over the body.
+	var line_colour := TARGET_GREEN
 	# Only the outer silhouette (user request 2026-10-20, with a sketch): the pieces are merged into
 	# one shape and its holes dropped, so no line runs inside the body where pieces meet or leave gaps.
 	var outer := _silhouette(polys, clampf(float(enemy.radius) * 0.18, 3.0, 16.0))
 	var edges := PackedVector2Array()
 	for poly: PackedVector2Array in outer:
-		if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(line_colour, 0.10 + 0.05 * pulse))
 		for k in poly.size():
 			edges.append(poly[k])
 			edges.append(poly[(k + 1) % poly.size()])
-	draw_multiline(edges, Color(line_colour, 1.0), 5.0, true)
-	draw_multiline(edges, Color(line_colour.lerp(Color.WHITE, 0.6), 0.9), 1.8, true)
-	glows.append([enemy.pos, float(enemy.radius) * 2.6, Color(line_colour, 0.30)])
-	for k in range(0, edges.size(), 6): glows.append([edges[k], float(enemy.radius) * 0.5, Color(line_colour, 0.20)])
+	draw_multiline(edges, Color(line_colour, 0.22 + 0.08 * pulse), 6.0, true)
+	draw_multiline(edges, line_colour, 2.2, true)
+	for k in range(0, edges.size(), 10): glows.append([edges[k], minf(18.0, float(enemy.radius) * 0.35), Color(line_colour, 0.14)])
 
 ## The union of `polys` without holes: the outer outline(s) of a body made of pieces. Every piece is
 ## grown by `close` first so gaps between pieces close up, and the result shrunk back after.
@@ -599,7 +618,8 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	var fraction: float = hp / max_hp
 	var ghost_fraction: float = ghost / max_hp
 	# The look is the player's choice (settings, five styles); the divisions are per 10 / 100 / 1000 health.
-	EnemyBars.draw(self, App.enemy_bar_style, left, width, height, fraction, ghost_fraction, max_hp, targeted, state.elapsed)
+	# The player's segmented bar language, scaled down (user request 2026-10-20).
+	EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted)
 	var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute"))
 	if execute_at > 0.0:
 		var notch: Vector2 = left + Vector2(width * execute_at, 0)
@@ -804,13 +824,19 @@ func _draw_glow() -> void:
 ## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
 func _draw_name(enemy: Dictionary, kind: int) -> void:
-	if kind >= state.meteors.size(): return
-	var label: String = str(state.meteors[kind].get("name", ""))
+	var label := _meteor_name(kind)
 	if label == "": return
-	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else Special.COLORS.get(kind, Color.WHITE))
-	var at: Vector2 = Vector2(enemy.pos) + Vector2(-60, float(enemy.radius) * DRAW_SCALE + 20)
-	draw_string_outline(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, 4, Color(0.02, 0.01, 0.06, 0.85))
-	draw_string(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 12, colour.lerp(Color.WHITE, 0.25))
+	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else (ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color.WHITE))))
+	var at: Vector2 = Vector2(enemy.pos) + Vector2(-60, float(enemy.radius) * DRAW_SCALE + 21)
+	# The shared field font (Fonts.ui_bold, IBM Plex Sans KR) at a size that keeps Korean legible.
+	draw_string_outline(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0.02, 0.01, 0.06, 0.88))
+	draw_string(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, colour.lerp(Color.WHITE, 0.25))
+
+## A meteor kind's name from the data, found by the entry's own id (not its place in the list).
+func _meteor_name(kind: int) -> String:
+	for entry: Dictionary in state.meteors:
+		if int(entry.get("id", -1)) == kind: return str(entry.get("name", ""))
+	return ""
 
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
 	if int(e.kind) in NeonKinds.KINDS:
@@ -1060,22 +1086,25 @@ func _draw() -> void:
 			NeonCut.capturing = false
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
 			# the flash lie exactly on the meteor's own rim. Kinds drawn as flat polygons give their polygon.
-			var is_neon: bool = (kind in NeonKinds.KINDS and not enemy.get("hatchling", false)) or kind in ORDINARY_CLASS
+			var is_neon: bool = (kind in NeonKinds.KINDS or kind in Special.DASH_KINDS) and not enemy.get("hatchling", false) or kind in ORDINARY_CLASS
 			var explicit: PackedVector2Array = _drawn_shape(enemy, kind)
 			var polys: Array = []
 			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
 			if not explicit.is_empty(): polys = [explicit]
-			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * 1.25)
+			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * float(TARGET_REACH.get(kind, 1.25)))
 			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
 			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
 			if flashing:
 				# Hit flash: the whole body goes white for a moment so every hit reads.
-				for poly: PackedVector2Array in polys:
-					if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, 0.80 * sqrt(flash_part)))
-				glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1, 1, 1, 0.35 * flash_part)])
+				# Not on bosses: they are hit all the time and would stay washed out pale (user request 2026-10-20).
+				if kind not in state.BossFlow.KINDS:
+					for poly: PackedVector2Array in polys:
+						if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, 0.80 * sqrt(flash_part)))
+				glows.append([enemy.pos, float(enemy.radius) * (2.2 if kind not in state.BossFlow.KINDS else 1.2), Color(1, 1, 1, (0.35 if kind not in state.BossFlow.KINDS else 0.12) * flash_part)])
 			if targeted: _draw_target_outline(enemy, polys)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
-		if kind >= 3 and kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not preview: _draw_name(enemy, kind)
+		# Every kind but the bosses (their bar names them) and hatchlings gets its name, the ordinary ones too.
+		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not preview: _draw_name(enemy, kind)
 		# Each boss pattern's own telegraph (BossPatternView).
 		if kind in state.BossFlow.KINDS: BossPatternView.telegraph(self, state, enemy, glows)
 		if kind == 12 and float(enemy.get("warning",0)) > 0:

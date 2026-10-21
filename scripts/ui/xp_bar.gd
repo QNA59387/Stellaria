@@ -42,7 +42,7 @@ func _draw() -> void:
 	var tab := PackedVector2Array([Vector2(0, y0 - TAB.y), Vector2(TAB.x - 12.0, y0 - TAB.y), Vector2(TAB.x, y0), Vector2(0, y0)])
 	draw_colored_polygon(tab, Color(0.03, 0.07, 0.05, 0.94))
 	draw_polyline(tab + PackedVector2Array([tab[0]]), black, 2.5, true)
-	draw_polyline(tab + PackedVector2Array([tab[0]]), Color(GREEN, 0.55), 1.0, true)
+	draw_polyline(tab + PackedVector2Array([tab[0]]), Color(GREEN, 0.95), 1.5, true)
 	# The bar.
 	draw_rect(Rect2(0, y0, size.x, BAR_HEIGHT), Color(0.02, 0.05, 0.03, 0.92))
 	var fraction := clampf(value / max_value, 0.0, 1.0)
@@ -52,3 +52,6 @@ func _draw() -> void:
 		draw_rect(Rect2(2, y0 + 2, width, (BAR_HEIGHT - 4) * 0.5), GREEN.lightened(0.15))
 		draw_line(Vector2(2 + width, y0 + 1), Vector2(2 + width, y0 + BAR_HEIGHT - 1), Color(1, 1, 1, 0.8), 1.5)
 	draw_rect(Rect2(0, y0, size.x, BAR_HEIGHT), black, false, 2.0)
+	# A continuous pale-green line round the track itself, lighter and quieter than the tab's border
+	# (user request 2026-10-20).
+	draw_rect(Rect2(0.5, y0 + 0.5, size.x - 1.0, BAR_HEIGHT - 1.0), Color(GREEN.lightened(0.45), 0.6), false, 1.0)
