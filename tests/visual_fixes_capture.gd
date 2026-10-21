@@ -23,6 +23,7 @@ func capture() -> void:
 		"fix1021": await fix1021()
 		"b1021": await b1021()
 		"b1022": await b1022()
+		"ice": await ice()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -94,6 +95,28 @@ func b1022() -> void:
 		run._update_hud()
 		await process_frame
 	await shoot("c-dash")
+	run.queue_free()
+	await process_frame
+
+## A cold zone opening and open, with enemies of several kinds inside it wearing ice that fits their bodies (2026-10-21).
+func ice() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var spots := [[0, Vector2(560, 300)], [2, Vector2(700, 330)], [6, Vector2(620, 420)], [16, Vector2(330, 330)], [9, Vector2(950, 330)], [21, Vector2(1000, 520)]]
+	var made: Array = []
+	for spot: Array in spots:
+		var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0]))
+		e.speed = 0.0; e.velocity = Vector2.ZERO
+		made.append(e)
+	s.fields.append({"pos": Vector2(630, 360), "radius": 170.0, "power": 0.5, "life": 30.0, "age": 0.0})
+	made[3].frozen = 30.0; made[4].frozen = 30.0; made[5].frozen = 30.0
+	for frame in 40:
+		s.invincible = 1.0
+		for i in made.size(): made[i].pos = spots[i][1]; made[i].attack = 99.0
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(1200, 700), false)
+		await process_frame
+		if frame == 6: await shoot("ice-open")
+	await shoot("ice")
 	run.queue_free()
 	await process_frame
 

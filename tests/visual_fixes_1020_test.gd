@@ -198,5 +198,18 @@ func verify() -> void:
 	sb.Effects.hostile_step(sb, 0.06)
 	check(sb.hostile.size() == 1 and sb.hp == hp_before, "the same shot now flies past the hull")
 
+	# --- 2026-10-21: guided shots turn to the new target as soon as the mouse picks another enemy ---
+	var gs := fresh()
+	gs.stats.homing = 1.0
+	gs.player = Vector2(640, 600)
+	var left: Dictionary = gs.spawn_enemy(Vector2(400, 250), 0)
+	var right: Dictionary = gs.spawn_enemy(Vector2(880, 250), 0)
+	for e: Dictionary in [left, right]: e.speed = 0.0; e.velocity = Vector2.ZERO; e.hp = 1.0e6; e.max_hp = 1.0e6
+	gs.tick(1.0 / 60.0, Vector2.ZERO, left.pos, true)
+	var guided: Array = gs.bullets.filter(func(b: Dictionary) -> bool: return int(b.get("target_id", 0)) == int(left.id))
+	check(not guided.is_empty(), "shots go out guided to the enemy under the mouse")
+	gs.tick(1.0 / 60.0, Vector2.ZERO, right.pos, false)
+	check(gs.target_id == int(right.id) and guided.all(func(b: Dictionary) -> bool: return int(b.target_id) == int(right.id)), "moving the mouse to another enemy turns the shots already flying to it at once")
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

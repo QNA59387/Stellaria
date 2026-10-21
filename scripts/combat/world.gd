@@ -57,6 +57,8 @@ var number_layer: Node2D
 var contour_layer: Node2D
 ## The contours to draw this frame: [edges, colour, pulse].
 var contours: Array = []
+## The drawn body of each chilled enemy this frame (id -> its crystal polygons), so its ice fits the body (2026-10-21).
+var ice_shapes: Dictionary = {}
 var hit_numbers := HitNumbers.new()
 var number_font: Font
 var glow_back_layer: Node2D
@@ -670,6 +672,119 @@ func _draw_corner_sweeps() -> void:
 				draw_line(from_edge, to_edge, Color(1.0, 0.4, 0.45, 0.35 * life), 2.0, true)
 			glows.append([Vector2(points[0]).lerp(Vector2(points[1]).lerp(points[2], 0.5), 0.5), 150.0, Color(shade, 0.22 * life)])
 
+## Ice on a chilled enemy (user request 2026-10-21: it must fit the body, not a big circle over it): every crystal the body is drawn from
+## gets a pale glassy coat, a lighter core and frost cracks from its middle; round the body's outline a bright icy rim with small
+## frost needles pointing out, and a few glints that twinkle. Kinds that leave no drawn shape fall back to a lumpy outline at their drawn size.
+func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
+	var polys: Array = ice_shapes.get(int(enemy.id), [])
+	if polys.is_empty():
+		var blob := PackedVector2Array()
+		for i in 12: blob.append(Vector2(enemy.pos) + Vector2.from_angle(float(i) * TAU / 12.0) * radius * 0.82 * (1.0 + 0.08 * sin(float(int(enemy.id)) + float(i) * 2.3)))
+		polys = [blob]
+	var seed_value: float = float(int(enemy.id))
+	for poly: PackedVector2Array in polys:
+		if poly.size() < 3 or Geometry2D.triangulate_polygon(poly).is_empty(): continue
+		var middle := Vector2.ZERO
+		for point: Vector2 in poly: middle += point
+		middle /= float(poly.size())
+		draw_colored_polygon(poly, Color(0.60, 0.88, 1.0, 0.40))
+		var inner := PackedVector2Array()
+		for point: Vector2 in poly: inner.append(middle.lerp(point, 0.62))
+		if not Geometry2D.triangulate_polygon(inner).is_empty(): draw_colored_polygon(inner, Color(0.90, 0.98, 1.0, 0.20))
+		# Frost cracks from the middle to two corners, bent once.
+		for k in 2:
+			var corner: Vector2 = poly[(k * poly.size() / 2 + int(seed_value)) % poly.size()]
+			var bend: Vector2 = middle.lerp(corner, 0.5) + (corner - middle).orthogonal() * 0.12 * sin(seed_value + float(k) * 2.0)
+			draw_polyline(PackedVector2Array([middle, bend, middle.lerp(corner, 0.92)]), Color(0.95, 1.0, 1.0, 0.75), 1.0, true)
+		var ring := PackedVector2Array(poly)
+		ring.append(poly[0])
+		draw_polyline(ring, Color(0.80, 0.96, 1.0, 0.75), 1.2, true)
+	# The body's outline: a bright icy rim with frost needles pointing out.
+	var outline: Array = _silhouette(polys, 2.0) if polys.size() <= 10 else polys
+	for edge_poly: PackedVector2Array in outline:
+		var closed := PackedVector2Array(edge_poly)
+		closed.append(edge_poly[0])
+		draw_polyline(closed, Color(0.55, 0.85, 1.0, 0.35), 4.0, true)
+		draw_polyline(closed, Color(0.88, 0.98, 1.0, 0.95), 1.6, true)
+		var centre := Vector2.ZERO
+		for point: Vector2 in edge_poly: centre += point
+		centre /= float(edge_poly.size())
+		var step := maxi(1, edge_poly.size() / 9)
+		for i in range(0, edge_poly.size(), step):
+			var at: Vector2 = edge_poly[i]
+			var out := (at - centre).normalized()
+			var length := 3.0 + 3.0 * absf(sin(seed_value * 1.3 + float(i) * 1.9))
+			var side := out.orthogonal() * 1.6
+			draw_colored_polygon(PackedVector2Array([at + side, at + out * length, at - side]), Color(0.92, 0.99, 1.0, 0.9))
+		# Glints at three corners.
+		for k in 3:
+			var glint: Vector2 = edge_poly[(k * edge_poly.size() / 3 + int(seed_value) * 3) % edge_poly.size()].lerp(centre, 0.25)
+			var tw: float = maxf(0.0, sin(time * 3.0 + float(k) * 2.1 + seed_value))
+			if tw <= 0.05: continue
+			draw_line(glint - Vector2(4, 0) * tw, glint + Vector2(4, 0) * tw, Color(1, 1, 1, 0.9 * tw), 1.4, true)
+			draw_line(glint - Vector2(0, 4) * tw, glint + Vector2(0, 4) * tw, Color(1, 1, 1, 0.9 * tw), 1.4, true)
+	glows.append([enemy.pos, radius * 1.2, Color(0.5, 0.85, 1.0, 0.16)])
+
+## A cold zone (빙결 field, user request 2026-10-21 for a better look): it spreads open from its middle in a quarter second, a frosted
+## floor that is paler toward its edge, ice cracks running out from the middle and a ring of crystal shards standing round its rim,
+## mist curling round inside, snow motes drifting up and glints; it thins away in its last half second.
+func _draw_frost_field(field: Dictionary) -> void:
+	var at: Vector2 = field.pos
+	var age: float = float(field.get("age", 1.0))
+	var open: float = 1.0 - pow(1.0 - clampf(age / 0.25, 0.0, 1.0), 3.0)
+	var fade: float = clampf(float(field.life) / 0.5, 0.0, 1.0)
+	var r: float = float(field.radius) * open
+	if r < 2.0: return
+	var time: float = state.elapsed
+	var seed_value: float = fposmod(at.x * 0.37 + at.y * 0.73, 100.0)
+	var ice := Color(0.55, 0.86, 1.0)
+	# The floor: rings growing paler toward the edge.
+	for k in 5:
+		var u := float(k) / 4.0
+		draw_circle(at, r * (1.0 - 0.18 * u), Color(ice, (0.035 + 0.02 * u) * fade))
+	# Cracks out from the middle, each forking once.
+	for k in 9:
+		var angle := seed_value + float(k) * TAU / 9.0 + 0.25 * sin(seed_value + float(k) * 3.1)
+		var p1: Vector2 = at + Vector2.from_angle(angle) * r * 0.35
+		var p2: Vector2 = at + Vector2.from_angle(angle + 0.18 * sin(float(k) * 1.7 + seed_value)) * r * 0.7
+		var p3: Vector2 = at + Vector2.from_angle(angle - 0.1) * r * 0.93
+		draw_polyline(PackedVector2Array([at, p1, p2, p3]), Color(0.85, 0.97, 1.0, 0.45 * fade), 1.3, true)
+		draw_line(p2, p2 + Vector2.from_angle(angle + 0.7) * r * 0.18, Color(0.85, 0.97, 1.0, 0.3 * fade), 1.0, true)
+	# A broken ring of ice joining the cracks a little way out.
+	for k in 9:
+		var start := seed_value + float(k) * TAU / 9.0 + 0.1
+		draw_arc(at, r * 0.55, start, start + TAU / 9.0 * 0.7, 6, Color(0.85, 0.97, 1.0, 0.22 * fade), 1.0, true)
+	# Mist curling round inside.
+	for k in 3:
+		var turn := time * (0.5 + 0.15 * float(k)) * (1.0 if k % 2 == 0 else -1.0) + float(k) * 2.1
+		draw_arc(at, r * (0.45 + 0.17 * float(k)), turn, turn + 1.6, 24, Color(0.85, 0.96, 1.0, 0.16 * fade), r * 0.10, true)
+	# The rim: crystal shards standing round the edge, leaning out, between a soft band and a bright line.
+	draw_arc(at, r, 0.0, TAU, 72, Color(ice, 0.30 * fade), 6.0, true)
+	draw_arc(at, r, 0.0, TAU, 72, Color(0.85, 0.97, 1.0, 0.85 * fade), 1.5, true)
+	var shards := 22
+	for k in shards:
+		var angle := float(k) * TAU / float(shards) + seed_value
+		var out := Vector2.from_angle(angle)
+		var tall := (6.0 + 6.0 * absf(sin(seed_value * 2.0 + float(k) * 1.7))) * open
+		var base: Vector2 = at + out * (r - 2.0)
+		var side := out.orthogonal() * 3.2
+		var lean := out.rotated(0.25 * sin(float(k) * 2.9 + seed_value))
+		var shard := PackedVector2Array([base + side, base + lean * tall, base - side])
+		draw_colored_polygon(shard, Color(0.70, 0.92, 1.0, 0.75 * fade))
+		draw_line(base, base + lean * tall, Color(1, 1, 1, 0.8 * fade), 1.0, true)
+	# Snow motes drifting up and glints twinkling.
+	for k in 10:
+		var cycle := fposmod(time * 0.5 + float(k) * 0.1 + seed_value * 0.01, 1.0)
+		var mote: Vector2 = at + Vector2(sin(float(k) * 2.4 + seed_value) * r * 0.75 + sin(time * 1.5 + float(k)) * 4.0, r * 0.5 - cycle * r)
+		if mote.distance_to(at) < r: draw_circle(mote, 1.6, Color(1, 1, 1, 0.7 * sin(cycle * PI) * fade))
+	for k in 4:
+		var tw := maxf(0.0, sin(time * 2.5 + float(k) * 1.7 + seed_value))
+		if tw < 0.05: continue
+		var glint: Vector2 = at + Vector2.from_angle(seed_value * 3.0 + float(k) * 1.9) * r * (0.3 + 0.15 * float(k))
+		draw_line(glint - Vector2(5, 0) * tw, glint + Vector2(5, 0) * tw, Color(1, 1, 1, 0.85 * tw * fade), 1.4, true)
+		draw_line(glint - Vector2(0, 5) * tw, glint + Vector2(0, 5) * tw, Color(1, 1, 1, 0.85 * tw * fade), 1.4, true)
+	glows.append([at, r * 0.9, Color(ice, 0.12 * fade)])
+
 ## Burning, slowed, stunned and exposed enemies show it at a glance: an effect on the body and a small icon over the health bar.
 func _draw_status(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return
@@ -701,26 +816,8 @@ func _draw_status(enemy: Dictionary) -> void:
 			draw_circle(at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.95, 0.65, 0.8 * (1.0 - cycle)))
 		glows.append([enemy.pos, radius * 2.3, Color(1.0, 0.25, 0.05, 0.34)])
 	if (not big_boss and state.Synergy.in_frost(state, enemy.pos)) or float(enemy.get("frozen", 0.0)) > 0.0:
-		# Ice: a thin pale sheet over the whole rock, frost cracks inside it, a bright rim and a few glints.
 		found.append("slow")
-		var sd2: float = float(int(enemy.id))
-		draw_circle(enemy.pos, radius, Color(0.62, 0.9, 1.0, 0.34))
-		draw_circle(enemy.pos, radius * 0.72, Color(0.85, 0.97, 1.0, 0.14))
-		for k in 7:
-			var a1: float = sd2 * 0.9 + float(k) * TAU / 7.0
-			var q0: Vector2 = enemy.pos + Vector2.from_angle(a1) * radius * 0.1
-			var q1: Vector2 = enemy.pos + Vector2.from_angle(a1 + 0.25) * radius * 0.5
-			var q2: Vector2 = enemy.pos + Vector2.from_angle(a1 - 0.1) * radius * 0.95
-			draw_polyline(PackedVector2Array([q0, q1, q2]), Color(0.92, 0.99, 1.0, 0.85), 1.2, true)
-			draw_line(q1, q1 + Vector2.from_angle(a1 + 1.2) * radius * 0.25, Color(0.92, 0.99, 1.0, 0.7), 1.0, true)
-		draw_arc(enemy.pos, radius + 1.0, 0.0, TAU, 40, Color(0.75, 0.95, 1.0, 0.95), 2.6, true)
-		draw_arc(enemy.pos, radius - 3.0, PI * 1.05, PI * 1.55, 12, Color(1, 1, 1, 0.85), 3.0, true)
-		for k in 3:
-			var glint: Vector2 = enemy.pos + Vector2.from_angle(sd2 + float(k) * 2.1) * radius * 0.7
-			var tw: float = 0.5 + 0.5 * sin(time * 4.0 + float(k) * 2.0)
-			draw_line(glint - Vector2(4, 0) * tw, glint + Vector2(4, 0) * tw, Color(1, 1, 1, 0.9), 1.5, true)
-			draw_line(glint - Vector2(0, 4) * tw, glint + Vector2(0, 4) * tw, Color(1, 1, 1, 0.9), 1.5, true)
-		glows.append([enemy.pos, radius * 1.8, Color(0.5, 0.85, 1.0, 0.22)])
+		if not big_boss: _draw_ice_coat(enemy, radius, time)
 	if float(enemy.get("stun_time", 0.0)) > 0.0:
 		found.append("stun")
 		for k in 3:
@@ -1313,13 +1410,12 @@ func _draw_absorb_core(core: Dictionary) -> void:
 func _draw() -> void:
 	glows.clear()
 	contours.clear()
+	ice_shapes.clear()
 	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
 	if not preview: _draw_boss_special()
-	for field: Dictionary in state.fields:
-		draw_circle(field.pos,field.radius,Color(0.4,0.8,1,0.055))
-		draw_arc(field.pos,field.radius,0,TAU,48,Color(0.4,0.8,1,0.4),1.5,true)
+	for field: Dictionary in state.fields: _draw_frost_field(field)
 	if not preview and not state.over: _draw_dash()
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
 	var comet_heads := {}
@@ -1392,7 +1488,8 @@ func _draw() -> void:
 		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
 		# The shape of the body is read off what is drawn (the aimed meteor gets its outline, a meteor that was just hit flashes white).
 		var flashing: bool = float(hit_glow.get(int(enemy.id), 0.0)) > 0.0
-		if targeted or flashing:
+		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos))
+		if targeted or flashing or chilled:
 			NeonGem.capture = true
 			NeonGem.best_area = 0.0
 			NeonGem.best_rim = PackedVector2Array()
@@ -1464,7 +1561,7 @@ func _draw() -> void:
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
-		if targeted or flashing:
+		if targeted or flashing or chilled:
 			NeonGem.capture = false
 			NeonCut.capturing = false
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
@@ -1476,6 +1573,7 @@ func _draw() -> void:
 			if not explicit.is_empty(): polys = [explicit]
 			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * float(TARGET_REACH.get(kind, 1.25)))
 			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
+			if chilled: ice_shapes[int(enemy.id)] = polys
 			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
 			if flashing:
 				# Hit flash: the whole body goes white for a moment so every hit reads.

@@ -122,7 +122,7 @@ static func frost_shot_zone(s: RefCounted, at: Vector2) -> void:
 			field.life = maxf(float(field.life), life)
 			return
 	if s.fields.size() >= zone_limit(s): return
-	s.fields.append({"pos": at, "radius": radius, "power": zone_power(s, 0.25), "life": life, "shot": true})
+	s.fields.append({"pos": at, "radius": radius, "power": zone_power(s, 0.25), "life": life, "shot": true, "age": 0.0})
 	s.Effects.visual(s, "freeze", at, radius)
 
 # --- Lightning lines ------------------------------------------------------------------------------------

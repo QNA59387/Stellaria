@@ -47,6 +47,7 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 		if s.active_buffs[key] <= 0: s.active_buffs.erase(key)
 	for field: Dictionary in s.fields.duplicate():
 		field.life -= dt
+		field.age = float(field.get("age",0.0))+dt # for the zone's opening look (world.gd)
 		if field.life <= 0: s.fields.erase(field)
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
@@ -214,7 +215,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 		var rank := mini(3,int(s.stat("freeze")))
 		var radius: float = (110+30*rank)*0.75*s.Synergy.field_scale(s)
 		var at: Vector2 = s.player if target.is_empty() else target.pos
-		if s.fields.size() < s.Synergy.zone_limit(s): s.fields.append({"pos":at,"radius":radius,"power":s.Synergy.zone_power(s,minf(0.90,(0.30+0.12*rank)*1.30)),"life":s.Synergy.zone_life(s,3.4)})
+		if s.fields.size() < s.Synergy.zone_limit(s): s.fields.append({"pos":at,"radius":radius,"power":s.Synergy.zone_power(s,minf(0.90,(0.30+0.12*rank)*1.30)),"life":s.Synergy.zone_life(s,3.4),"age":0.0})
 		s.freeze_timer = maxi(1,4-rank)*s.Synergy.zone_rate(s)
 		visual(s,"freeze",at,radius)
 	for effect: String in PERIODS:

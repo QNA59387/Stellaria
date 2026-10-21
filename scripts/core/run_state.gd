@@ -424,7 +424,15 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				closest = distance
 				target = enemy
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
-	target_id = 0 if target.is_empty() else int(target.id)
+	var new_target: int = 0 if target.is_empty() else int(target.id)
+	if new_target != 0 and new_target != target_id:
+		# The aim moved to another enemy (the mouse went over it, or the target mode changed): the guided shots
+		# already in the air turn to it at once instead of finishing on the old one (user report 2026-10-21).
+		for bullet: Dictionary in bullets:
+			if int(bullet.get("target_id", 0)) != 0 and not bool(bullet.get("drone", false)) and not bool(bullet.get("returning", false)):
+				bullet.target_id = new_target
+				bullet.launch_angle = Vector2(bullet.velocity).angle()
+	target_id = new_target
 	fire_timer -= dt
 	if firing and not dying and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self))
