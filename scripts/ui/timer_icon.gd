@@ -66,9 +66,9 @@ func _draw() -> void:
 	frame.set_border_width_all(2)
 	draw_style_box(frame, box)
 	if caption != "" and font != null:
-		var tw := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 6.0
-		draw_rect(Rect2(Vector2((size.x - tw) / 2.0, size.y - 16), Vector2(tw, 14)), Color(0, 0, 0, 0.78))
-		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 12, Color(1.0, 0.25, 0.25) if urgent else Color(0.95, 0.98, 1.0))
+		var tw := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 6.0
+		draw_rect(Rect2(Vector2((size.x - tw) / 2.0, size.y - 16), Vector2(tw, 15)), Color(0, 0, 0, 0.78))
+		draw_string(font, Vector2(0, size.y - 5), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color(1.0, 0.25, 0.25) if urgent else Color(0.95, 0.98, 1.0))
 
 func _draw_glyph(at: Vector2, unit: float) -> void:
 	var bright := color.lightened(0.35)

@@ -1216,7 +1216,7 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		var label := "%d / %d" % [ceili(hp), ceili(max_hp)]
 		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
-		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 70, 11, Color("ff8aa0"))
+		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color("ff8aa0"))
 
 ## A rock the boss summoned and tied to itself (pattern #8, 1,000 health since 2026-10-21): it must look
 ## tougher than a stray meteor -- a dark steel crystal inside a heavy hexagonal armour frame with bolts,

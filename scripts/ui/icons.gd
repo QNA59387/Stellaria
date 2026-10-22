@@ -99,8 +99,8 @@ static func draw_pickup(canvas: CanvasItem, font: Font, kind: String, at: Vector
 	canvas.draw_arc(c, (19.0 + 1.5 * pulse) * s, time * 2.0 + PI, time * 2.0 + PI * 1.8, 24, Color(1, 1, 1, 0.6), 1.5 * s, true)
 	if not with_label: return
 	var label := String(BUFF_NAMES.get(kind, kind))
-	canvas.draw_string_outline(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, 4, Color(0, 0, 0, 0.9))
-	canvas.draw_string(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 12, col.lightened(0.5))
+	canvas.draw_string_outline(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 14, 4, Color(0, 0, 0, 0.9))
+	canvas.draw_string(font, c + Vector2(-45, 33), label, HORIZONTAL_ALIGNMENT_CENTER, 90, 14, col.lightened(0.5))
 
 ## Status over an enemy: burning, slowed, stunned, exposed. `r` is the badge radius.
 static func draw_status(canvas: CanvasItem, kind: String, c: Vector2, r: float, time: float) -> void:

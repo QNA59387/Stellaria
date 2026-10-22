@@ -131,7 +131,7 @@ func draw(canvas: CanvasItem, font: Font) -> void:
 		canvas.draw_set_transform(at, 0.0, Vector2(pop, pop * squash))
 		var origin := Vector2(-width * 0.5, size * 0.36)
 		if n.tag == "crit":
-			canvas.draw_string(font, Vector2(-16.0, -size * 0.78), "CRIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.95, 0.6, alpha))
+			canvas.draw_string(font, Vector2(-16.0, -size * 0.78), "CRIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.95, 0.6, alpha))
 		canvas.draw_string_outline(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 5, edge)
 		canvas.draw_string(font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, fill)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -77,7 +77,7 @@ func _init() -> void:
 			slot.size = Vector2(100, ROW - 6.0)
 			slot.focus_mode = Control.FOCUS_NONE
 			slot.clip_text = true
-			slot.add_theme_font_size_override("font_size", 12)
+			slot.add_theme_font_size_override("font_size", 14)
 			slot.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			slot.expand_icon = true
 			slot.add_theme_constant_override("icon_max_width", 30)

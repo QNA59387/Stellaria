@@ -1182,7 +1182,7 @@ func _mode_button(button_name: String, at: Vector2, action: Callable) -> Button:
 	button.size = Vector2(40, 40)
 	button.custom_minimum_size = Vector2(40, 40)
 	button.add_theme_font_override("font", Fonts.button())
-	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_font_size_override("font_size", 14)
 	button.pressed.connect(action)
 	return button
 

@@ -161,8 +161,8 @@ class _Face extends Control:
 		var number := DamageBook.short(amount)
 		var percent := "%d%%" % roundi(share * 100.0)
 		var number_size := 14 if attr != "" else 12
-		var percent_x := size.x - 6.0 - numbers.get_string_size(percent, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(numbers, Vector2(percent_x, h * 0.42 + 5), percent, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(colour, 0.9))
+		var percent_x := size.x - 6.0 - numbers.get_string_size(percent, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(numbers, Vector2(percent_x, h * 0.42 + 5), percent, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(colour, 0.9))
 		var number_x := size.x - 56.0 - numbers.get_string_size(number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_size).x
 		draw_string(numbers, Vector2(number_x, h * 0.42 + 5), number, HORIZONTAL_ALIGNMENT_LEFT, -1, number_size, Color(1.0, 0.9, 0.55))
 		# The share bar.
