@@ -18,8 +18,12 @@ const BOSS_CHARGE := 25.0
 
 const GUARD_TIME := 4.0
 ## 철벽 요새's charge (user request 2026-10-22): the stored damage as a share of the ship's maximum health; 100% = its max health.
-## The shockwave grows with it up to FORTRESS_CAP (150%): it used to be unlimited (16,000 by tanking on purpose).
-const FORTRESS_CAP := 1.0
+## The shockwave grows with it up to FORTRESS_CAP (1000% since 2026-10-23; it used to be unlimited, 16,000 by tanking on purpose).
+const FORTRESS_CAP := 10.0 # 1000% (user request 2026-10-23)
+## Ramming during 철벽 요새: while touching an enemy the ram repeats every FORTRESS_RAM_GAP s and each adds FORTRESS_RAM_CHARGE
+## (35% of the cap's unit), so hugging enemies for the whole 6 s reaches 1000% (the user wants it reachable).
+const FORTRESS_RAM_GAP := 0.2
+const FORTRESS_RAM_CHARGE := 0.35
 ## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
 const CHARGE_RATE := {"orion": 1.0, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
 ## 태양 폭발's buffs while it burns (user request 2026-10-22).
@@ -210,7 +214,9 @@ static func fortress_charge(s: RefCounted) -> float:
 ## The shockwave's damage per enemy: 10x attack, up to 50x at 100% (2026-10-22: it follows the ship's attack, not the health it soaked,
 ## which reached 10,000+ late in a run).
 static func fortress_power(s: RefCounted) -> float:
-	return s.attack_damage() * (10.0 + 40.0 * fortress_charge(s))
+	# Past 100% each further 100% adds 6x (1000% = 104x attack), so a full charge is a big blast without the old runaway.
+	var charge := fortress_charge(s)
+	return s.attack_damage() * (10.0 + 40.0 * minf(charge, 1.0) + 6.0 * maxf(0.0, charge - 1.0))
 
 ## 철벽 요새 ends: the damage it held off goes out as a shockwave.
 static func _fortress_burst(s: RefCounted) -> void:

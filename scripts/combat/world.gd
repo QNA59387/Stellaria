@@ -381,17 +381,19 @@ func _draw_shield(at: Vector2, r: float) -> void:
 
 ## 철벽 요새 (user request 2026-10-22): the charge in percent over the ship (stored damage / max health, see Ultimates.fortress_charge)
 ## and a shell that grows grander with it: one hexagon at the start, a second at 25%, a third at 50%, orbiting sparks from 75%, and
-## from 100% a gold, crackling shell with arcs jumping round it; blue turns gold toward 100% and white-gold past it.
+## from 100% a gold, crackling shell with arcs jumping round it; blue turns gold toward 100% and white-gold past it; the number runs
+## to 1000%, where it shakes, cycles colour and blazes.
 func _draw_fortress(time: float) -> void:
 	var charge: float = state.Ultimates.fortress_charge(state)
+	var look := minf(charge, 1.5) # the shell and its light stop growing at 150%; past it only the number climbs to 1000%
 	var at: Vector2 = state.player
 	var tone := Color(0.4, 0.7, 1.0).lerp(Color(1.0, 0.82, 0.35), clampf(charge, 0.0, 1.0)).lerp(Color(1.0, 0.97, 0.85), clampf((charge - 1.0) * 2.0, 0.0, 1.0))
 	var rings := 1 + int(charge >= 0.25) + int(charge >= 0.5)
 	for k in rings:
 		var hexagon := PackedVector2Array()
-		var reach := 62.0 + 14.0 * float(k) + 6.0 * charge
+		var reach := 62.0 + 14.0 * float(k) + 6.0 * look
 		for i in 7: hexagon.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + time * (0.8 if k % 2 == 0 else -0.6) + float(k) * 0.3) * reach)
-		if k == 0: draw_colored_polygon(hexagon.slice(0, 6), Color(tone, 0.14 + 0.10 * charge))
+		if k == 0: draw_colored_polygon(hexagon.slice(0, 6), Color(tone, 0.14 + 0.10 * look))
 		draw_polyline(hexagon, Color(tone, 0.95 - 0.2 * float(k)), 5.0 - float(k), false)
 		draw_polyline(hexagon, Color(1, 1, 1, 0.7), 1.5, false)
 	if charge >= 0.75:
@@ -409,15 +411,24 @@ func _draw_fortress(time: float) -> void:
 				bolt.append(at + Vector2.from_angle(a) * (84.0 + 10.0 * sin(float(tick + j * 3 + k) * 2.1)))
 			draw_polyline(bolt, Color(1.0, 0.95, 0.7, 0.9), 2.0, false)
 		draw_arc(at, 106.0, 0.0, TAU, 64, Color(tone, 0.5 + 0.3 * sin(time * 9.0)), 3.0, false)
-	glows.append([at, 110.0 + 50.0 * charge, Color(tone, 0.30 + 0.25 * charge)])
-	# The percentage over the ship.
+	glows.append([at, 110.0 + 50.0 * look, Color(tone, 0.30 + 0.25 * look)])
+	# The percentage over the ship, growing toward 1000%.
+	var maxed: bool = charge >= float(state.Ultimates.FORTRESS_CAP) - 0.001
 	var text := "%d%%" % roundi(charge * 100.0)
 	var font: Font = number_font if number_font != null else UI_FONT
-	var size_px := 20 + int(10.0 * minf(charge, 1.5))
+	var size_px := 20 + int(14.0 * minf(charge, 10.0) / 10.0 + 8.0 * minf(charge, 1.0)) + (8 if maxed else 0)
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-	var spot := at + Vector2(-width * 0.5, -96.0 - 8.0 * charge)
+	var spot := at + Vector2(-width * 0.5, -96.0 - 8.0 * minf(charge, 3.0))
+	var colour := tone.lerp(Color.WHITE, 0.3)
+	if maxed:
+		# 1000% (user request 2026-10-23): the number shakes hard, cycles through hot colours and blazes with light.
+		spot += Vector2(randf_range(-4.0, 4.0), randf_range(-4.0, 4.0))
+		colour = Color.from_hsv(fposmod(time * 1.6, 1.0), 0.65, 1.0)
+		glows.append([spot + Vector2(width * 0.5, -size_px * 0.35), width * 0.9, Color(colour, 0.40)])
+		glows.append([at, 170.0, Color(colour, 0.30)])
+		draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 14, Color(colour, 0.35))
 	draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0.02, 0.04, 0.10, 0.9))
-	draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, tone.lerp(Color.WHITE, 0.3))
+	draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
 
 ## 역행 under way (2026-10-22, Tracer's Recall): the field turns cold blue, the path still to fly back shows as a dotted line of light,
 ## blue afterimages of the ship are left along the way it has just flown, a clock ring spins backwards round the ship and streaks

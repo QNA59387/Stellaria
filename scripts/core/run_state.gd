@@ -818,12 +818,16 @@ func _resolve_enemy_contacts() -> void:
 		if body_hit or swept_hit:
 			hurt(amount * ShipKits.contact_taken_factor(self))
 			# Ramming hurts once per contact (user request 2026-10-23: it hit every tick while touching).
-			if int(enemy.kind) not in [4,5,26] and not enemy.get("rammed", false):
+			# 철벽 요새 (user request 2026-10-23): during it the ram repeats while touching and each fills the charge toward 1000%.
+			if ult_fortress > 0.0 and int(enemy.kind) not in [4,5,26]:
+				if elapsed >= float(enemy.get("ram_next", -1.0)):
+					enemy.ram_next = elapsed + Ultimates.FORTRESS_RAM_GAP
+					enemy.rammed = true
+					Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
+					ult_absorbed += Ultimates.FORTRESS_RAM_CHARGE * max_hp
+			elif int(enemy.kind) not in [4,5,26] and not enemy.get("rammed", false):
 				enemy.rammed = true
-				var ram := ShipKits.ram_damage(self)
-				Effects.hit(self,"ram",enemy,ram,false,false)
-				# 철벽 요새 (user request 2026-10-23): a ram during it also fills the stored charge, so ramming builds the burst.
-				if ult_fortress > 0.0: ult_absorbed += ram
+				Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
 		else:
 			enemy.rammed = false
 

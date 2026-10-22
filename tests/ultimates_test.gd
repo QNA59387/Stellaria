@@ -75,9 +75,19 @@ func verify() -> void:
 	fire(s)
 	s.hurt(500.0)
 	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 500.0), "철벽 요새: nothing gets through, the damage is stored")
-	check(is_equal_approx(Ultimates.fortress_charge(s), minf(1.0, 500.0 / s.max_hp)), "the charge is the stored damage over max health, up to 100% (2026-10-22)")
+	check(is_equal_approx(Ultimates.fortress_charge(s), minf(10.0, 500.0 / s.max_hp)), "the charge is the stored damage over max health, up to 1000% (2026-10-23)")
 	s.ult_absorbed = 100000.0
-	check(is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 50.0), "and the shockwave follows attack, 10x up to 50x at 100% (no 10,000+ late)")
+	check(is_equal_approx(Ultimates.fortress_charge(s), 10.0) and is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 104.0), "and the shockwave follows attack: 50x at 100%, 104x at 1000%")
+	# Hugging an enemy through the whole 6 s reaches 1000% (user: it must be reachable).
+	var hug := fresh("titan")
+	var wall := target(hug, hug.player, 1.0e9)
+	fire(hug)
+	var top := 0.0
+	for i in 350:
+		wall.pos = hug.player
+		hug.tick(1.0 / 60.0, Vector2.ZERO, hug.player, false)
+		top = maxf(top, Ultimates.fortress_charge(hug))
+	check(top >= 10.0 - 0.001, "ramming through 철벽 요새 reaches 1000%% (got %d%%)" % roundi(top * 100.0))
 	s.ult_absorbed = 500.0
 	for i in 70: s.tick(0.1, Vector2.ZERO, s.player, false)
 	check(s.ult_fortress <= 0.0 and near.hp < 1000.0 and s.ult_absorbed == 0.0, "and goes out as a shockwave when it ends")
