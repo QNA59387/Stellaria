@@ -563,6 +563,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	Effects.skills(self, dt, target, mouse)
 	SpecialEnemies.step_prisms(self,dt)
 	if over: return
+	_grid_build()
 	for bullet: Dictionary in bullets.duplicate():
 		if bool(bullet.get("boomerang", false)) and Synergy.boomerang_step(self, bullet, dt): continue
 		Effects.steer(self, bullet, dt)
@@ -583,7 +584,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		while true:
 			var victim: Dictionary = {}
 			var first := INF
-			for enemy: Dictionary in enemies+boss_cores:
+			for enemy: Dictionary in _grid_near(previous, bullet.pos, float(bullet.get("radius", 4))):
 				if enemy.hp <= 0 or bullet.hit.has(enemy.id): continue
 				var contact := segment_contact(previous, bullet.pos, enemy.pos, float(enemy.radius) + float(bullet.get("radius", 4)) + (10 if int(enemy.kind) == 24 else 0))
 				if contact < first:
@@ -1067,6 +1068,47 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		bullet.style = ship_id
 	bullets.append(bullet)
 	shots_fired += 1
+
+## Spatial grid for shot collisions (performance O9, 2026-10-22): enemies are bucketed by centre into GRID_CELL cells once per
+## tick, and a shot only tests the enemies in the cells around its swept segment (widened by the largest enemy radius). The
+## candidates keep list order, so ties resolve as before; with few enemies, or when the list changed mid-tick (a split, a
+## spawn), the whole list is used.
+const GRID_CELL := 160.0
+const GRID_MIN := 12
+const GRID_SLACK := 60.0 # knockback within the tick, the treasure meteor's +10
+var _grid: Dictionary = {}
+var _grid_list: Array = []
+var _grid_reach := 0.0
+
+func _grid_build() -> void:
+	_grid = {}
+	_grid_list = enemies + boss_cores
+	_grid_reach = 0.0
+	if _grid_list.size() < GRID_MIN: return
+	for index in _grid_list.size():
+		var enemy: Dictionary = _grid_list[index]
+		_grid_reach = maxf(_grid_reach, float(enemy.radius))
+		var cell := Vector2i((Vector2(enemy.pos) / GRID_CELL).floor())
+		var bucket: PackedInt32Array = _grid.get(cell, PackedInt32Array())
+		bucket.append(index)
+		_grid[cell] = bucket # packed arrays are values: store it back
+
+func _grid_near(from: Vector2, to: Vector2, bullet_radius: float) -> Array:
+	var all: Array = enemies + boss_cores
+	if _grid.is_empty() or all.size() != _grid_list.size(): return all
+	var reach := _grid_reach + bullet_radius + GRID_SLACK
+	var low := Vector2i(((from.min(to) - Vector2(reach, reach)) / GRID_CELL).floor())
+	var high := Vector2i(((from.max(to) + Vector2(reach, reach)) / GRID_CELL).floor())
+	if (high.x - low.x + 1) * (high.y - low.y + 1) > _grid.size(): return all
+	var picked := PackedInt32Array()
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			var bucket: Variant = _grid.get(Vector2i(x, y))
+			if bucket != null: picked.append_array(bucket)
+	picked.sort()
+	var out: Array = []
+	for index in picked: out.append(_grid_list[index])
+	return out
 
 static func segment_contact(a: Vector2, b: Vector2, center: Vector2, radius: float) -> float:
 	var offset := a - center
