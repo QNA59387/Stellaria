@@ -201,7 +201,11 @@ func _set_quality(level: int) -> void:
 
 func _process(dt: float) -> void:
 	if state == null: return
-	if quality_auto: _watch_quality(dt)
+	# The player's graphics setting: fixed high or low, or automatic.
+	match App.graphics:
+		"high": if quality_auto and quality != 0: _set_quality(0)
+		"low": if quality_auto and quality != 2: _set_quality(2)
+		_: if quality_auto: _watch_quality(dt)
 	# Screen shake: the whole world jolts (the HUD does not).
 	_shake_left = maxf(0.0, _shake_left - dt)
 	if _shake_left > 0.0:

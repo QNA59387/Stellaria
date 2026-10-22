@@ -23,6 +23,13 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		if is_full: game.apply_display())
 	full.name = "FullScreen"
+	# Graphics: 자동 -> 고사양 -> 저사양 -> 자동 (user request 2026-10-22).
+	var order := ["auto", "high", "low"]
+	var graphics := _button(column, "그래픽  %s" % game.GRAPHICS_NAMES[game.graphics], width, func() -> void:
+		game.graphics = order[(order.find(game.graphics) + 1) % order.size()]
+		game.remember_setting("graphics", game.graphics)
+		refresh.call())
+	graphics.name = "Graphics"
 
 static func _button(parent: Control, text: String, width: float, action: Callable) -> Button:
 	var button: Button = PlateButton.new()
