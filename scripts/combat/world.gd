@@ -167,7 +167,8 @@ func bind(run_state: RefCounted) -> void:
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
 ## The frame time is averaged over two seconds; above 20 ms (under ~50 fps) the quality steps down, below 11 ms for eight seconds
-## it steps back up. 0 full; 1 no MSAA, bodies and coats cached from 8 enemies; 2 also one glow pass and the plain coat look.
+## it steps back up. 0 full; 1 no MSAA, bodies and coats cached from 8 enemies; 2 also one glow pass and the plain coat look;
+## 3 also the whole game drawn at 1280 x 720 and scaled up.
 var quality := 0
 var quality_auto := true # the perf probe turns it off to measure a fixed level
 var _quality_time := 0.0
@@ -183,7 +184,7 @@ func _watch_quality(dt: float) -> void:
 	var average := _quality_time / float(_quality_frames)
 	_quality_time = 0.0
 	_quality_frames = 0
-	if average > QUALITY_SLOW and quality < 2:
+	if average > QUALITY_SLOW and quality < 3:
 		_set_quality(quality + 1)
 		_quality_calm = 0.0
 	elif average < QUALITY_FAST and quality > 0:
@@ -195,16 +196,23 @@ func _watch_quality(dt: float) -> void:
 		_quality_calm = 0.0
 
 func _set_quality(level: int) -> void:
-	quality = clampi(level, 0, 2)
-	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
+	quality = clampi(level, 0, 3)
+	if is_inside_tree():
+		get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
+		# Level 3: the whole game is drawn at its 1280 x 720 design size and scaled up (the surest saving on integrated graphics).
+		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if quality >= 3 else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	NeonGem.low_glow = quality >= 2
+
+## Leaving the run: menus are drawn sharp again.
+func _exit_tree() -> void:
+	if quality >= 3: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 
 func _process(dt: float) -> void:
 	if state == null: return
 	# The player's graphics setting: fixed high or low, or automatic.
 	match App.graphics:
 		"high": if quality_auto and quality != 0: _set_quality(0)
-		"low": if quality_auto and quality != 2: _set_quality(2)
+		"low": if quality_auto and quality != 3: _set_quality(3)
 		_: if quality_auto: _watch_quality(dt)
 	# Screen shake: the whole world jolts (the HUD does not).
 	_shake_left = maxf(0.0, _shake_left - dt)

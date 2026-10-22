@@ -30,6 +30,11 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 		game.remember_setting("graphics", game.graphics)
 		refresh.call())
 	graphics.name = "Graphics"
+	var fps := _button(column, "FPS 표시  %s" % ("켜짐" if game.show_fps else "꺼짐"), width, func() -> void:
+		game.show_fps = not game.show_fps
+		game.remember_setting("show_fps", game.show_fps)
+		refresh.call())
+	fps.name = "ShowFps"
 
 static func _button(parent: Control, text: String, width: float, action: Callable) -> Button:
 	var button: Button = PlateButton.new()

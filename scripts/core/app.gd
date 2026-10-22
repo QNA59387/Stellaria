@@ -29,6 +29,33 @@ var aim_assist := true
 ## quality with the frame rate, "high" keeps full quality, "low" keeps the lowest level (see world.gd `quality`).
 var graphics := "auto"
 const GRAPHICS_NAMES := {"auto": "자동", "high": "고사양", "low": "저사양"}
+## The frame-rate counter in the top-left corner (settings.json "show_fps", user request 2026-10-23), above every screen.
+var show_fps := false
+var _fps_layer: CanvasLayer
+var _fps_label: Label
+var _fps_wait := 0.0
+
+func _process(dt: float) -> void:
+	if _fps_label == null: return
+	_fps_layer.visible = show_fps
+	if not show_fps: return
+	_fps_wait -= dt
+	if _fps_wait > 0.0: return
+	_fps_wait = 0.25
+	_fps_label.text = "%d FPS" % roundi(Engine.get_frames_per_second())
+
+func _make_fps_counter() -> void:
+	_fps_layer = CanvasLayer.new()
+	_fps_layer.layer = 128
+	_fps_label = Label.new()
+	_fps_label.position = Vector2(8, 4)
+	_fps_label.add_theme_font_size_override("font_size", 16)
+	_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
+	_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_fps_label.add_theme_constant_override("outline_size", 5)
+	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_layer.add_child(_fps_label)
+	add_child(_fps_layer)
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 # Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
@@ -46,6 +73,7 @@ var enemy_bar_style := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
+	_make_fps_counter()
 	_ensure_buses()
 	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
 	# No text anywhere may fall back to the engine's own font (user rule, 2026-10-22: tooltips and chips used it):
@@ -86,6 +114,7 @@ func load_settings() -> void:
 	aim_assist = bool(_read_settings().get("aim_assist", true))
 	graphics = String(_read_settings().get("graphics", "auto"))
 	if not GRAPHICS_NAMES.has(graphics): graphics = "auto"
+	show_fps = bool(_read_settings().get("show_fps", false))
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	var saved_volumes: Variant = _read_settings().get("volumes", {})
