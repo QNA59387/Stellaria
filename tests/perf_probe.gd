@@ -2,7 +2,8 @@ extends SceneTree
 ## Performance probe (2026-10-22): runs the real run scene off screen under several loads and prints, per scenario, the average and
 ## worst cost of the simulation step (RunState.advance_frame, timed directly) and of a whole frame (process + draw, from
 ## Performance monitors and the frame delta). Start hidden:
-##   godot --path . --audio-driver Dummy --disable-vsync --position 9000,9000 -s tests/perf_probe.gd
+##   godot --path . --no-window --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s tests/perf_probe.gd [-- quick]
+## (--no-window: no window is created, so the user's game keeps its focus; never a positioned window)
 
 const FRAMES := 180
 

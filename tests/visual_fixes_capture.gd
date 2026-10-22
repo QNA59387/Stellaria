@@ -1,6 +1,6 @@
 extends SceneTree
 ## Stills for docs/ai/CLAUDE_VISUAL_FIXES_20261020.md (no GIFs). Start off screen and hidden:
-##   godot --path . --audio-driver Dummy --disable-vsync --position 9000,9000 -s tests/visual_fixes_capture.gd -- <mode>
+##   godot --path . --no-window --resolution 1920x1080 --audio-driver Dummy --disable-vsync -s tests/visual_fixes_capture.gd -- <mode>
 ## mode "contours": every kind in KINDS aimed at (green contour) at two moments of its animation ->
 ## validation/20261021-vf-contour-<kind>-<n>.png. Other modes are added per batch below.
 
