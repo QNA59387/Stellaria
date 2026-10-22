@@ -777,17 +777,6 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 		current.append(point)
 		last_owner = owner
 	if not current.is_empty(): runs.append(current)
-	# A trail whose comet is gone (user report 2026-10-22: its end stayed a round blob where the comet died): the newest points narrow
-	# to a point instead, so the trail ends like a streak that has run out.
-	for run: Array in runs:
-		var last: Dictionary = run[-1]
-		if heads.has(int(last.owner)) or run.size() < 3: continue
-		var taper := mini(8, run.size() - 1)
-		for k in taper:
-			var point: Dictionary = run[run.size() - 1 - k]
-			var u := float(k) / float(taper)
-			point.reach = float(point.reach) * (0.08 + 0.92 * u)
-			point.alpha = float(point.alpha) * (0.4 + 0.6 * u)
 	for run: Array in runs:
 		var newest: Dictionary = run[-1]
 		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < (90.0 if float(fades.get(newest.owner, 1.0)) >= 1.0 else 260.0):
@@ -866,6 +855,19 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 				var taper := smoothstep(0.0, 1.0, float(i) / 5.0)
 				line.append(Vector2(run[i].pos) + Vector2(normals[i]) * float(run[i].reach) * float(streak) * taper)
 				line_colours.append(Color(0.55 + 0.4 * (1.0 - absf(streak)), 0.85, 1.0, (0.55 if streak == 0.0 else 0.35) * float(run[i].alpha) * taper))
+			# A trail whose comet is gone ends blunt and round (user sketch 2026-10-22): each side streak bends round the end in a
+			# half circle, so the pairs meet in a U like the ribbon's own round cap, instead of stopping in a cut line.
+			if not heads.has(int(run[count - 1].owner)) and streak != 0.0 and count >= 2:
+				var end: Dictionary = run[count - 1]
+				var out := (Vector2(end.pos) - Vector2(run[count - 2].pos)).normalized()
+				var side := Vector2(normals[count - 1])
+				var ring := float(end.reach) * absf(float(streak))
+				var start_angle := (side * signf(float(streak))).angle()
+				var turn := out.angle() - start_angle
+				turn = wrapf(turn, -PI, PI)
+				for k in range(1, 9):
+					line.append(Vector2(end.pos) + Vector2.from_angle(start_angle + turn * float(k) / 8.0) * ring)
+					line_colours.append(Color(0.55 + 0.4 * (1.0 - absf(streak)), 0.85, 1.0, 0.35 * float(end.alpha)))
 			canvas.draw_polyline_colors(line, line_colours, 1.0 if streak != 0.0 else 1.8, true)
 		# A strong glow along the middle.
 		for i in count:
