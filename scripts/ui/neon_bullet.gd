@@ -63,18 +63,71 @@ static func _orb(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2
 	(glow.spots as Array).append([at, r * 3.6, Color(colour, 0.34)])
 
 ## 3. A neon ring with a bright dot in its hollow and a faint trail of rings (the one in use).
+## Performance (2026-10-22): the ring is baked once per colour into a small texture (underlay, ring, white rim, centre dot and the
+## three spinning dots) and drawn as one turned texture; the trail is a plain white ring texture tinted. Same-texture draws batch,
+## so two hundred shots cost a handful of draw calls instead of nine commands each.
+const RING_TEXTURE_SIZE := 48
+const RING_REACH := 2.1 # the texture spans -2.1 r .. 2.1 r
+static var _ring_textures := {}
+static var _trail_texture: ImageTexture
+
 static func _ring(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2, r: float, t: float, colour: Color) -> void:
+	if _trail_texture == null: _trail_texture = _bake_trail()
 	for k in 2:
-		canvas.draw_arc(at - dir * r * (1.5 + 1.5 * float(k)), r * (1.25 - 0.3 * float(k)), 0.0, TAU, 20, Color(colour, 0.32 - 0.12 * float(k)), maxf(1.0, r * 0.35), false)
-	canvas.draw_circle(at, r * 2.0, UNDERLAY)
-	var radius := r * 1.45
-	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour, maxf(2.0, r * 0.75), false)
-	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour.lerp(Color.WHITE, 0.75), maxf(1.0, r * 0.28), false)
-	for k in 3:
-		var a := t * 7.0 + float(k) * TAU / 3.0
-		canvas.draw_circle(at + Vector2.from_angle(a) * radius, maxf(1.3, r * 0.34), Color.WHITE)
-	canvas.draw_circle(at, r * 0.5, colour.lerp(Color.WHITE, 0.5))
+		var reach := r * (1.25 - 0.3 * float(k)) * RING_REACH / 1.25
+		canvas.draw_texture_rect(_trail_texture, Rect2(at - dir * r * (1.5 + 1.5 * float(k)) - Vector2(reach, reach), Vector2(reach, reach) * 2.0), false, Color(colour, 0.32 - 0.12 * float(k)))
+	var key := colour.to_rgba32()
+	var texture: ImageTexture = _ring_textures.get(key)
+	if texture == null:
+		if _ring_textures.size() > 32: _ring_textures.clear() # colours are fixed per source; this only guards a drifting one
+		texture = _bake_ring(colour)
+		_ring_textures[key] = texture
+	var half := r * RING_REACH
+	canvas.draw_set_transform(at, t * 7.0)
+	canvas.draw_texture_rect(texture, Rect2(-half, -half, half * 2.0, half * 2.0), false)
+	canvas.draw_set_transform(Vector2.ZERO)
 	(glow.spots as Array).append([at, r * 3.2, Color(colour, 0.28)])
+
+## Distance-based coverage with a one-pixel soft edge.
+static func _cover(distance: float, edge: float, pixel: float) -> float:
+	return clampf((edge - distance) / pixel + 0.5, 0.0, 1.0)
+
+static func _over(under: Color, top: Color, amount: float) -> Color:
+	var a := top.a * amount
+	var out_a := a + under.a * (1.0 - a)
+	if out_a <= 0.0: return Color(0, 0, 0, 0)
+	var rgb := (Color(top.r, top.g, top.b) * a + Color(under.r, under.g, under.b) * under.a * (1.0 - a)) / out_a
+	return Color(rgb.r, rgb.g, rgb.b, out_a)
+
+static func _bake_ring(colour: Color) -> ImageTexture:
+	var size := RING_TEXTURE_SIZE
+	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	var pixel := 2.0 * RING_REACH / float(size) # one pixel in units of r
+	var dots: Array[Vector2] = []
+	for k in 3: dots.append(Vector2.from_angle(float(k) * TAU / 3.0) * 1.45)
+	for y in size:
+		for x in size:
+			var p := (Vector2(x, y) + Vector2(0.5, 0.5)) * pixel - Vector2(RING_REACH, RING_REACH)
+			var d := p.length()
+			var c := Color(0, 0, 0, 0)
+			c = _over(c, UNDERLAY, _cover(d, 2.0, pixel))
+			c = _over(c, colour, _cover(absf(d - 1.45), 0.375, pixel))
+			c = _over(c, colour.lerp(Color.WHITE, 0.75), _cover(absf(d - 1.45), 0.14, pixel))
+			for dot in dots: c = _over(c, Color.WHITE, _cover(p.distance_to(dot), 0.34, pixel))
+			c = _over(c, colour.lerp(Color.WHITE, 0.5), _cover(d, 0.5, pixel))
+			image.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(image)
+
+## A white ring (radius 1.25 of 2.1, width 0.35) for the trail, tinted per draw.
+static func _bake_trail() -> ImageTexture:
+	var size := RING_TEXTURE_SIZE
+	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
+	var pixel := 2.0 * RING_REACH / float(size)
+	for y in size:
+		for x in size:
+			var d := ((Vector2(x, y) + Vector2(0.5, 0.5)) * pixel - Vector2(RING_REACH, RING_REACH)).length()
+			image.set_pixel(x, y, Color(1, 1, 1, _cover(absf(d - 1.25), 0.175, pixel)))
+	return ImageTexture.create_from_image(image)
 
 ## 4. A four-pointed star that spins, a smaller one turned half a step inside it.
 static func _star(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2, r: float, t: float, colour: Color) -> void:

@@ -29,4 +29,4 @@ func _draw() -> void:
 	for stroke: Array in STROKES:
 		var corner := Vector2(float(stroke[0]), float(stroke[1]))
 		draw_line(corner, corner + Vector2(float(stroke[2]), float(stroke[3])), COLOUR, 2.0)
-	draw_circle(Vector2.ZERO, 1.5, COLOUR, true, -1.0, true)
+	draw_circle(Vector2.ZERO, 1.5, COLOUR, true, -1.0, false)

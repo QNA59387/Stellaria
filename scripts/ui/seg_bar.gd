@@ -69,7 +69,7 @@ func _draw() -> void:
 			var upper := PackedVector2Array([Vector2(x0 + slant, 0), Vector2(x0 + slant + reach, 0), Vector2(x0 + reach + slant * 0.5, h * 0.5), Vector2(x0 + slant * 0.5, h * 0.5)])
 			draw_colored_polygon(upper, colour)
 			draw_line(Vector2(x0 + slant, 0.5), Vector2(x0 + slant + reach, 0.5), Color(1, 1, 1, 0.55), 1.0)
-		draw_polyline(shape + PackedVector2Array([shape[0]]), edge if fraction > 0.0 else Color(edge, 0.22), 1.0, true)
+		draw_polyline(shape + PackedVector2Array([shape[0]]), edge if fraction > 0.0 else Color(edge, 0.22), 1.0, false)
 
 ## How full segment `index` is (0..1) for `value` of `max_value` in units of `unit`; the last
 ## segment's capacity is the remainder, so a full bar fills every segment completely.
@@ -81,8 +81,8 @@ static func segment_fill(value: float, max_value: float, unit: float, index: int
 func _glyph(at: Vector2) -> void:
 	var line := Color(colour.lightened(0.35), 0.95)
 	if glyph == "plus":
-		draw_line(at + Vector2(-6, 0), at + Vector2(6, 0), line, 2.4, true)
-		draw_line(at + Vector2(0, -6), at + Vector2(0, 6), line, 2.4, true)
+		draw_line(at + Vector2(-6, 0), at + Vector2(6, 0), line, 2.4, false)
+		draw_line(at + Vector2(0, -6), at + Vector2(0, 6), line, 2.4, false)
 	else:
 		var shield := PackedVector2Array([at + Vector2(-6, -6), at + Vector2(6, -6), at + Vector2(6, 1), at + Vector2(0, 7), at + Vector2(-6, 1), at + Vector2(-6, -6)])
-		draw_polyline(shield, line, 2.0, true)
+		draw_polyline(shield, line, 2.0, false)

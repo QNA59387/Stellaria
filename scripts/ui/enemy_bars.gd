@@ -169,11 +169,11 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 	var fraction := clampf(hp / max_hp, 0.0, 1.0)
 	var colour := fill_colour(0, fraction)
 	# A dark plate behind the whole bar so it reads on any background.
-	c.draw_colored_polygon(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0)]), Color(0.0, 0.0, 0.02, 0.85))
 	# Every segment's quads go into one triangle batch (performance O10, 2026-10-22: a bar drew 4-5 commands per segment, and with
-	# every enemy burning every bar shows).
+	# every enemy burning every bar shows); the plate is the batch's first quad (no polygon triangulation per bar).
 	var tri_points := PackedVector2Array()
 	var tri_colours := PackedColorArray()
+	_quad(tri_points, tri_colours, left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), Color(0.0, 0.0, 0.02, 0.85))
 	for i in count:
 		if i > 0 and is_zero_approx(fposmod(float(i) * unit, big)): shift += big_gap
 		var capacity := minf(1.0, units - float(i))

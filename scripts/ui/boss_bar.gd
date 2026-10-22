@@ -65,7 +65,7 @@ func _poly(points: PackedVector2Array, fill: Color, edge: Color, edge_width: flo
 	draw_colored_polygon(points, fill)
 	var loop := PackedVector2Array(points)
 	loop.append(points[0])
-	draw_polyline(loop, edge, edge_width, true)
+	draw_polyline(loop, edge, edge_width, false)
 
 ## A tapering blade from `base` along `dir` (unit), `length` long and `width` wide at the base, bent sideways by `curl`.
 func _blade(base: Vector2, dir: Vector2, length: float, width: float, curl: float, fill: Color, edge: Color) -> void:
@@ -99,8 +99,8 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 					for tip in tips: membrane.append(tip)
 					_poly(membrane, Color(mid, 0.78), Color(bright, 0.9), 1.4)
 					for tip in tips:
-						draw_line(root, tip, Color(dark, 0.95), 3.0, true)
-						draw_line(root, tip, Color(bright, 0.8), 1.0, true)
+						draw_line(root, tip, Color(dark, 0.95), 3.0, false)
+						draw_line(root, tip, Color(bright, 0.8), 1.0, false)
 						_blade(tip, (tip - root).normalized(), 12.0, 7.0, 0.0, Color(0.94, 0.90, 0.96), Color(0.2, 0.1, 0.2))
 				for side: float in [-1.0, 1.0]:
 					var inner := PackedVector2Array()
@@ -121,8 +121,8 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 				# The socket and the eye.
 				_glow_disc(centre, 46.0 + 5.0 * pulse, Color(accent, 0.55))
 				draw_circle(centre, 27.0, Color(0.05, 0.02, 0.07))
-				draw_arc(centre, 27.0, 0.0, TAU, 40, Color(bright, 0.95), 3.0, true)
-				draw_arc(centre, 21.0, 0.0, TAU, 36, Color(accent, 0.6), 1.5, true)
+				draw_arc(centre, 27.0, 0.0, TAU, 40, Color(bright, 0.95), 3.0, false)
+				draw_arc(centre, 21.0, 0.0, TAU, 36, Color(accent, 0.6), 1.5, false)
 				for k in 8:
 					var a := float(k) * TAU / 8.0 + PI / 8.0
 					_blade(centre + Vector2.from_angle(a) * 27.0, Vector2.from_angle(a), 9.0, 6.0, 0.0, Color(0.92, 0.88, 0.94), Color(0.2, 0.1, 0.2))
@@ -170,7 +170,7 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 					facets.append(centre + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * 16.0)
 				_poly(gem, Color(dark, 0.98), Color(bright, 0.95), 2.4)
 				_poly(facets, Color(accent, 0.9), Color(1, 1, 1, 0.8), 1.2)
-				for k in 6: draw_line(gem[k], facets[k], Color(bright, 0.8), 1.2, true)
+				for k in 6: draw_line(gem[k], facets[k], Color(bright, 0.8), 1.2, false)
 				draw_circle(centre, 5.0 + 1.5 * pulse, Color(1.0, 0.97, 0.95))
 
 func _draw() -> void:
@@ -401,5 +401,5 @@ func _phase_sweep(groove: Rect2, steel: Rect2, cx: float, cy: float) -> void:
 	for k in 3:
 		var ring := clampf(t * 1.6 - float(k) * 0.2, 0.0, 1.0)
 		if ring > 0.0 and ring < 1.0:
-			draw_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, true)
+			draw_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, false)
 
