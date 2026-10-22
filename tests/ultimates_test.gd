@@ -75,9 +75,9 @@ func verify() -> void:
 	fire(s)
 	s.hurt(500.0)
 	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 500.0), "철벽 요새: nothing gets through, the damage is stored")
-	check(is_equal_approx(Ultimates.fortress_charge(s), minf(1.5, 500.0 / s.max_hp)), "the charge is the stored damage over max health (2026-10-22)")
+	check(is_equal_approx(Ultimates.fortress_charge(s), minf(1.0, 500.0 / s.max_hp)), "the charge is the stored damage over max health, up to 100% (2026-10-22)")
 	s.ult_absorbed = 100000.0
-	check(is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 10.0 + 1.5 * s.max_hp * 2.0), "and the shockwave stops growing at 150% (no 16,000 from tanking on purpose)")
+	check(is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 50.0), "and the shockwave follows attack, 10x up to 50x at 100% (no 10,000+ late)")
 	s.ult_absorbed = 500.0
 	for i in 70: s.tick(0.1, Vector2.ZERO, s.player, false)
 	check(s.ult_fortress <= 0.0 and near.hp < 1000.0 and s.ult_absorbed == 0.0, "and goes out as a shockwave when it ends")
@@ -103,15 +103,25 @@ func verify() -> void:
 	fire(s)
 	check(not s.ult_zone.is_empty() and s.ult_zone.pos == s.player, "절대 균열: a field opens at the ship's position")
 	s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(is_equal_approx(float(inside.get("ult_cut", 0.0)), 0.05) and float(outside.get("ult_cut", 0.0)) == 0.0 and inside.max_hp < 1000.0 * 1.0 + 1e9, "5%% of maximum health goes at once, only inside")
+	check(is_equal_approx(float(inside.get("ult_cut", 0.0)), 0.08) and float(outside.get("ult_cut", 0.0)) == 0.0 and inside.max_hp < 1000.0 * 1.0 + 1e9, "8%% of maximum health goes at once, only inside")
 	check(s.hp > 50.0, "and the ship gets one health back")
 	s.player = Vector2(100, 100) # moving away does not move the field
-	for i in 60: s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(is_equal_approx(float(inside.ult_cut), 0.5), "the cuts stop at -50%% of the original (%.2f)" % float(inside.ult_cut))
+	for i in 76: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(inside.hp <= 0.0 and bool(inside.get("void_burst", false)), "a meteor is cut all the way and bursts (2026-10-22)")
+	check(s.void_echoes.size() == 1, "and leaves an afterimage")
+	var passer := target(s, Vector2(s.void_echoes[0].pos), 1000.0)
+	s.surge_time = 0.0 # no difficulty growth during the check
+	s.tick(0.05, Vector2.ZERO, s.player, false)
+	var touched_max: float = float(passer.max_hp) + float(passer.get("echo_rate", 0.0)) * 0.05
+	for i in 70: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(bool(passer.get("echo_touched", false)) and float(passer.get("echo_drain", 1.0)) <= 0.0 and float(passer.max_hp) < touched_max * 0.75, "a meteor touching it loses about 30%% of its maximum health over 3 s (%.0f of %.0f; the last field cut also hit it)" % [float(passer.max_hp), touched_max])
+	var after: float = float(passer.max_hp)
+	for i in 70: s.tick(0.05, Vector2.ZERO, s.player, false)
+	check(is_equal_approx(float(passer.max_hp), after), "only once")
 	var big := target(s, Vector2(700, 420), 3000.0)
 	big.kind = 14
 	s.player = Vector2(100, 100)
 	print("ULT ok")
-	check(Ultimates.ZONE_CAP == 0.5 and Ultimates.ZONE_TICK == 0.25 and Ultimates.ZONE_CUT == 0.05, "zone numbers as specified")
+	check(Ultimates.ZONE_CAP == 0.5 and Ultimates.ZONE_TICK == 0.25 and Ultimates.ZONE_CUT == 0.08, "zone numbers as specified")
 	print("ULTIMATES checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

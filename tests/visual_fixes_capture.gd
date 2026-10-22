@@ -35,6 +35,7 @@ func capture() -> void:
 		"rewind": await rewind_shots()
 		"fortress": await fortress_shots()
 		"perkgauge": await perk_gauge_shot()
+		"ultfx": await ult_fx_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -356,6 +357,29 @@ func perk_gauge_shot() -> void:
 	await shoot("perk-gauge")
 	run.queue_free()
 	await process_frame
+
+## 2026-10-22 batch 3: the void mine, the storm bolt, the void burst and echo, the freeze icing everything, the flare's deep red fire.
+func ult_fx_shots() -> void:
+	for id: String in ["splitter", "piercer", "swift", "flare"]:
+		var run := await fresh_run()
+		var s: RefCounted = run.state
+		s.ship_id = id
+		var spots := [[16, Vector2(330, 280)], [0, Vector2(560, 300)], [2, Vector2(780, 260)], [6, Vector2(980, 330)], [16, Vector2(700, 470)]]
+		for spot: Array in spots:
+			var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0])); e.speed = 0.0; e.velocity = Vector2.ZERO; e.attack = 99.0
+			if id != "piercer": e.hp = 1.0e6; e.max_hp = 1.0e6
+		s.player = Vector2(640, 380)
+		s.Ultimates.activate(s, id)
+		var frames: int = int({"splitter": 8, "piercer": 200, "swift": 20, "flare": 40}[id])
+		for frame in frames:
+			s.invincible = 1.0
+			if run.modal_kind != "": run._resume()
+			s.paused = false
+			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+			await process_frame
+		await shoot("ultfx-" + id)
+		run.queue_free()
+		await process_frame
 
 func fresh_run() -> Node:
 	var run: Node = load("res://scenes/run.tscn").instantiate()

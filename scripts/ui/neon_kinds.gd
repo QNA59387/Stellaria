@@ -285,6 +285,51 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 		else: canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), 1.4, true)
 	if glowing: (glow.spots as Array).append([tip, half * 1.1, Color(colour, 0.32)])
 
+## A three-sided pyramid spike for the void mine: from a triangle base on the ball of radius `ball` to a point along `dir`. Each face is
+## flat-lit black-red, the three ridges glow red and the tip is red-hot. `twist` turns the base triangle about the axis.
+static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, twist: float) -> void:
+	var axis := dir.normalized()
+	var u := axis.cross(Vector3(0, 0, 1))
+	if u.length() < 0.2: u = axis.cross(Vector3(1, 0, 0))
+	u = u.normalized()
+	var v := axis.cross(u).normalized()
+	var root := axis * ball
+	var tip3 := root + axis * length
+	var tip := center + Vector2(tip3.x, tip3.y)
+	var base: Array[Vector3] = []
+	for k in 3:
+		var th := twist + TAU * float(k) / 3.0
+		base.append(root + (u * cos(th) + v * sin(th)) * half)
+	var hull_points := PackedVector2Array([tip])
+	for b: Vector3 in base: hull_points.append(center + Vector2(b.x, b.y))
+	var hull := Geometry2D.convex_hull(hull_points)
+	if NeonCut.capturing and hull.size() > 3:
+		var solid_part := PackedVector2Array(hull)
+		solid_part.remove_at(solid_part.size() - 1)
+		NeonCut.captured.append(solid_part)
+	if hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty(): canvas.draw_colored_polygon(hull, Color(0.10, 0.02, 0.04))
+	var faces: Array = []
+	for k in 3:
+		var a: Vector3 = base[k]
+		var b: Vector3 = base[(k + 1) % 3]
+		var normal := (a - tip3).cross(b - tip3).normalized()
+		if normal.dot(axis) < 0.0: normal = -normal
+		faces.append([a, b, normal, (a + b + tip3).z])
+	faces.sort_custom(func(x: Array, y: Array) -> bool: return float(x[3]) < float(y[3]))
+	for face: Array in faces:
+		var normal: Vector3 = face[2]
+		if normal.z < -0.15: continue
+		var lit := clampf(normal.dot(NeonCut.LIGHT.normalized()), 0.0, 1.0)
+		var shade := Color(0.06, 0.02, 0.05).lerp(Color(0.55, 0.06, 0.10), pow(lit, 1.2))
+		var a: Vector3 = face[0]
+		var b: Vector3 = face[1]
+		canvas.draw_colored_polygon(PackedVector2Array([tip, center + Vector2(a.x, a.y), center + Vector2(b.x, b.y)]), shade)
+	for b3: Vector3 in base:
+		var p := center + Vector2(b3.x, b3.y)
+		canvas.draw_line(p, tip, Color(1.0, 0.22, 0.18, 0.85), 1.3, true)
+	canvas.draw_circle(tip, half * 0.22, Color(1.0, 0.35, 0.25))
+	(glow.spots as Array).append([tip, half * 1.2, Color(1.0, 0.2, 0.15, 0.35)])
+
 ## Small faceted shards floating around a body, bobbing and turning.
 static func _floaters(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, count: int, reach: float, seed_value: int) -> void:
 	for i in count:
@@ -305,10 +350,10 @@ static func _orbiters(canvas: CanvasItem, glow: Dictionary, center: Vector2, fac
 		var local := Vector2(cos(theta) * rx, sin(theta) * ry) * body * bob
 		NeonGem.draw(canvas, glow, center + local.rotated(facing.angle()), body * (0.10 + 0.03 * float(i % 3)), elapsed * 0.8 + float(i), "small", seed_value + i, 0.0, colour)
 
-## 공허 지뢰 (redesigned 2026-10-22: it read as a crystal, not a machine): a sea mine. A round gunmetal shell shaded like
-## a ball, a glowing red seam round its waist and one across it, black horns standing out of it with red-hot tips, and a
-## red warning lamp that blinks (fast while it arms). The horns are fixed to the shell and turn with it; the blast
-## range shows in red as it arms.
+## 공허 지뢰: a black crystal with a 3D spike standing on each of its faces (2026-10-22: the spikes are three-sided pyramids, black
+## faces with glowing red ridges and red tips; the sea-mine redesign was rejected). The spikes are
+## fixed to the crystal and turn with it, so spikes swing from the back to the front as it tumbles;
+## the blast range shows in red as it arms.
 static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	var red := Color(1.0, 0.27, 0.25)
 	var warning := float(enemy.get("warning", 0.0))
@@ -324,49 +369,17 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	for i in NeonGem.face_count():
 		var data := NeonGem.face_data(i)
 		var direction: Vector3 = spin * (data[0] as Vector3)
-		(back if direction.z < 0.0 else front).append([direction, float(data[1])])
-	# Solid matte horns (never see-through, no shine), black metal.
-	var horn := Color(0.30, 0.29, 0.33)
-	var hot := Color(1.0, 0.16, 0.10)
-	var hit := float(options.hit)
-	var shell := ball * 0.88
+		(back if direction.z < 0.0 else front).append([direction, float(data[1]), float(i) * 0.7 + turn * 0.0])
+	# Solid spikes (user request 2026-10-20: "0% transparency"): a deep saturated red whose lit faces stay
+	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
+	var spike_red := Color(0.86, 0.08, 0.12)
 	for item: Array in back:
-		_spike(canvas, glow, center, shell, item[0], body * 0.62, body * 0.17, horn, false, true, true)
-	# The shell: a smooth ball, lit from the star's side, with a dark rim.
-	var light_side := NeonCut.LIGHT_2D if NeonCut.LIGHT_2D.length_squared() > 0.0 else Vector2(-0.5, -0.6)
-	for k in 9:
-		var u := float(k) / 8.0
-		canvas.draw_circle(center + light_side.normalized() * shell * 0.32 * u, shell * (1.0 - 0.78 * u), Color(0.06, 0.06, 0.08).lerp(Color(0.36, 0.35, 0.40), u * u).lerp(Color.WHITE, 0.5 * hit))
-	canvas.draw_arc(center, shell, 0.0, TAU, 48, Color(0.02, 0.02, 0.03), 2.0, true)
-	if NeonCut.capturing: NeonCut.captured.append(NeonCut.circle(center, shell, 24))
-	# Red seams: a band round the waist and one across, turning with the shell; the near half glows.
-	var throb := 0.6 + 0.4 * sin(elapsed * (14.0 if warning > 0.0 else 3.0))
-	for seam in 2:
-		var tilt := turn + float(seam) * PI * 0.5
-		var squash := 0.34 if seam == 0 else 0.92
-		var near := PackedVector2Array()
-		for i in 25:
-			var a := PI * float(i) / 24.0
-			near.append(center + Vector2(cos(a) * shell, sin(a) * shell * squash).rotated(tilt))
-		canvas.draw_polyline(near, Color(hot, 0.35 * throb), 5.0, true)
-		canvas.draw_polyline(near, Color(1.0, 0.55, 0.45, 0.95 * throb), 1.6, true)
-		(glow.loops as Array).append([near, hot, 0.5 * throb])
-	# The warning lamp on top: a small red dome that blinks.
-	var blink := 1.0 if fposmod(elapsed * (6.0 if warning > 0.0 else 1.2), 1.0) < 0.35 else 0.25
-	var lamp := center + Vector2(0, -shell * 0.62).rotated(turn * 0.3)
-	canvas.draw_circle(lamp, body * 0.13, Color(0.25, 0.02, 0.02))
-	canvas.draw_circle(lamp, body * 0.09, Color(hot, blink))
-	canvas.draw_circle(lamp - Vector2(body * 0.03, body * 0.03), body * 0.03, Color(1, 0.9, 0.85, blink))
-	(glow.spots as Array).append([lamp, body * 0.55, Color(hot, 0.55 * blink)])
+		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]))
+	# No glow for the body: the glow layer lies over the world, so its rim light and halo showed through
+	# the spikes and made them look see-through (user report 2026-10-21).
+	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)], {"halo": false})
 	for item: Array in front:
-		var dir: Vector3 = (item[0] as Vector3).normalized()
-		_spike(canvas, glow, center, shell, dir, body * 0.62, body * 0.17, horn, false, true, true)
-		# Its red-hot tip.
-		var tip3 := dir * (shell + body * 0.62)
-		var tip := center + Vector2(tip3.x, tip3.y)
-		var cap := center + Vector2(dir.x, dir.y) * (shell + body * 0.50)
-		canvas.draw_circle(cap, body * 0.085, Color(hot, 0.95))
-		canvas.draw_line(cap, tip, Color(1.0, 0.45, 0.35, 0.9), 1.4, true)
+		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]))
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
 ## target; the bore glows while it aims and the beam is a thin bright column with a white core.
 static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:

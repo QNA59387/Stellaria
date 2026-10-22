@@ -19,7 +19,20 @@ const BOSS_CHARGE := 25.0
 const GUARD_TIME := 4.0
 ## 철벽 요새's charge (user request 2026-10-22): the stored damage as a share of the ship's maximum health; 100% = its max health.
 ## The shockwave grows with it up to FORTRESS_CAP (150%): it used to be unlimited (16,000 by tanking on purpose).
-const FORTRESS_CAP := 1.5
+const FORTRESS_CAP := 1.0
+## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
+const CHARGE_RATE := {"orion": 1.0, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
+## 태양 폭발's buffs while it burns (user request 2026-10-22).
+const FIRE_RATE_BONUS := 0.3
+const FIRE_SPEED_BONUS := 0.25
+## 절대 균열's afterimages: a meteor that dies with its maximum health cut leaves one for ECHO_TIME; a meteor touching it loses
+## ECHO_CUT of its maximum health over ECHO_DRAIN seconds, once.
+const ECHO_TIME := 10.0
+const ECHO_CUT := 0.3
+const ECHO_DRAIN := 3.0
+
+static func charge_rate(ship_id: String) -> float:
+	return float(CHARGE_RATE.get(ship_id, 1.0))
 const REWIND_TIME := 0.6
 const REWIND_SPAN := 5.0
 const REWIND_STEP := 0.05
@@ -31,7 +44,7 @@ const FREEZE_TIME := 5.0
 const ZONE_TIME := 4.0
 const ZONE_RADIUS := 300.0
 const ZONE_TICK := 0.25
-const ZONE_CUT := 0.05
+const ZONE_CUT := 0.08 # 13 cuts reach 100% within the 4 s field (2026-10-22)
 const ZONE_CAP := 0.5
 
 static func activate(s: RefCounted, ship_id: String) -> void:
@@ -115,11 +128,15 @@ static func _flare(s: RefCounted) -> void:
 		if enemy.hp <= 0: continue
 		var boss: bool = int(enemy.kind) in [13, 14]
 		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (6.0 if boss else 20.0), true, true, "burn")
-		enemy.burn = maxf(float(enemy.get("burn", 0.0)), float(enemy.max_hp) * (0.01 if boss else 0.03))
+		# The ultimate's own fire (2026-10-22): deep red, worth 30% of the current health over its time (5% on a boss).
+		var share: float = 0.05 if boss else 0.30
+		enemy.burn = maxf(float(enemy.get("burn", 0.0)), maxf(0.0, float(enemy.hp)) * share / FIRE_TIME)
 		enemy.burn_time = FIRE_TIME
+		enemy.ult_burn_until = s.elapsed + FIRE_TIME
 
 ## Advances every running ultimate (called each tick).
 static func step(s: RefCounted, dt: float) -> void:
+	_step_echoes(s, dt)
 	if s.ult_rewind > 0.0: _rewind_step(s, dt)
 	record(s, dt)
 	s.ult_guard = maxf(0.0, s.ult_guard - dt)
@@ -155,17 +172,45 @@ static func _strike(s: RefCounted) -> void:
 		var boss: bool = int(enemy.kind) in [13, 14]
 		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (2.0 if boss else 4.5), true, true, "shock")
 		if not boss: enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), 0.7)
-		s.effect.emit("chain", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), 70.0), enemy.pos, 0.0)
+		s.effect.emit("ult_bolt", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), float(enemy.pos.y) - 520.0), enemy.pos, 0.0)
 	if not targets.is_empty() or s.ult_storm_tick > 0.0: s.shake.emit(2.5, 0.12)
+
+## A meteor whose maximum health 절대 균열 cut has died: it leaves an afterimage its own size (called from the kill loop).
+static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
+	if float(enemy.get("ult_cut", 0.0)) <= 0.0 or int(enemy.kind) in [13, 14]: return
+	s.void_echoes.append({"pos": Vector2(enemy.pos), "radius": float(enemy.radius) * 1.6, "life": ECHO_TIME, "kind": int(enemy.kind)})
+	s.effect.emit("void_burst", enemy.pos, Vector2.ZERO, float(enemy.radius) * 2.2)
+	while s.void_echoes.size() > 24: s.void_echoes.pop_front()
+
+static func _step_echoes(s: RefCounted, dt: float) -> void:
+	for echo: Dictionary in s.void_echoes.duplicate():
+		echo.life = float(echo.life) - dt
+		if float(echo.life) <= 0.0:
+			s.void_echoes.erase(echo)
+			continue
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("echo_touched", false)) or int(enemy.kind) in [13, 14]: continue
+			if Vector2(enemy.pos).distance_to(echo.pos) > float(echo.radius) + float(enemy.radius): continue
+			enemy.echo_touched = true
+			enemy.echo_drain = ECHO_DRAIN
+			enemy.echo_rate = float(enemy.max_hp) * ECHO_CUT / ECHO_DRAIN
+	for enemy: Dictionary in s.enemies:
+		if float(enemy.get("echo_drain", 0.0)) <= 0.0 or enemy.hp <= 0: continue
+		var step := minf(dt, float(enemy.echo_drain))
+		enemy.echo_drain = float(enemy.echo_drain) - step
+		var amount: float = float(enemy.echo_rate) * step
+		enemy.max_hp = maxf(1.0, float(enemy.max_hp) - amount)
+		enemy.hp = float(enemy.hp) - amount
+		enemy.ghost = float(enemy.hp)
 
 ## 0.. FORTRESS_CAP: the stored damage over the ship's maximum health.
 static func fortress_charge(s: RefCounted) -> float:
 	return minf(FORTRESS_CAP, float(s.ult_absorbed) / maxf(1.0, float(s.max_hp)))
 
-## The shockwave's damage per enemy: 10x attack, plus up to 1.5x max health x2 of what was held off (so the cap follows the ship's
-## health, the 타이탄's strength, instead of whatever it soaked).
+## The shockwave's damage per enemy: 10x attack, up to 50x at 100% (2026-10-22: it follows the ship's attack, not the health it soaked,
+## which reached 10,000+ late in a run).
 static func fortress_power(s: RefCounted) -> float:
-	return s.attack_damage() * 10.0 + fortress_charge(s) * float(s.max_hp) * 2.0
+	return s.attack_damage() * (10.0 + 40.0 * fortress_charge(s))
 
 ## 철벽 요새 ends: the damage it held off goes out as a shockwave.
 static func _fortress_burst(s: RefCounted) -> void:
@@ -186,7 +231,8 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 		if enemy.hp <= 0: continue
 		if enemy.pos.distance_to(zone.pos) > float(zone.radius) + float(enemy.radius): continue
 		var boss: bool = int(enemy.kind) in [13, 14]
-		var cap: float = ZONE_CAP * (0.5 if boss else 1.0)
+		# Meteors can be cut all the way (2026-10-22): at 100% they burst; bosses stop at 25%.
+		var cap: float = ZONE_CAP * 0.5 if boss else 1.0
 		var origin: float = float(enemy.get("ult_origin", enemy.max_hp))
 		enemy.ult_origin = origin
 		var cut: float = float(enemy.get("ult_cut", 0.0))
@@ -197,6 +243,9 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 		enemy.max_hp = maxf(1.0, float(enemy.max_hp) - amount)
 		enemy.hp = float(enemy.hp) - amount
 		enemy.ghost = float(enemy.hp)
+		if not boss and float(enemy.ult_cut) >= 0.9999:
+			enemy.hp = 0.0
+			enemy.void_burst = true
 		s.damaged.emit(enemy.pos, amount, "drain", int(enemy.id), enemy.hp <= 0)
 		healed += 1
 	if healed > 0: s.heal(float(healed))

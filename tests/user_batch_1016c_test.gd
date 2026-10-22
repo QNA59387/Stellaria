@@ -57,7 +57,7 @@ func verify() -> void:
 	# --- Rarity: 신성 is the rarest at about half a percent; 전설 and above got more likely.
 	s = fresh()
 	var probabilities: Array[float] = s.CardRules.distribution(s.CardRules.counts_for(s.pool), 1.0)
-	check(probabilities[6] > 0.0045 and probabilities[6] < 0.0055 and probabilities[6] < probabilities[5] and probabilities[5] < probabilities[4], "신성 about 0.5%% and the rarest (%.4f)" % probabilities[6])
+	check(probabilities[6] > 0.0008 and probabilities[6] < 0.0012 and probabilities[6] < probabilities[5] and probabilities[5] < probabilities[4], "신성 about 0.1%% and the rarest (%.4f, 2026-10-22)" % probabilities[6])
 	# --- Other attributes 2% each.
 	s = fresh("flare")
 	var odds: Dictionary = s.attribute_odds()

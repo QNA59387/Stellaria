@@ -93,6 +93,8 @@ var perk_gauge := 0.0
 var perks_enabled := true
 ## The final boss's closing field after phase 3's time limit: {pos, radius}, empty until then (BossFlow._phase_three_clock).
 var storm: Dictionary = {}
+## 절대 균열's afterimages: {pos, radius, life, kind} (Ultimates.on_kill).
+var void_echoes: Array[Dictionary] = []
 var perk_tier := 0
 var rewind_clock := 0.0
 var rewind_path: Array = []
@@ -422,7 +424,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if not dying:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
-	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed"))
+	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
 		var decay := exp(-4.5 * dt)
@@ -458,7 +460,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
 	if firing and not dying and ult_rewind <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
@@ -615,6 +617,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
 				add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
 			Synergy.on_kill(self, enemy)
+			Ultimates.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			SpecialEnemies.comet_death(self, enemy)
 			if over: return
@@ -1326,7 +1329,7 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount)
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * Ultimates.charge_rate(ship_id if ship_id != "" else "orion"))
 
 func ult_ready() -> bool:
 	return ult_charge >= Ultimates.MAX - 0.0001

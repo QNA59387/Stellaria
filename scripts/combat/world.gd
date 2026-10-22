@@ -154,7 +154,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 func _process(dt: float) -> void:
@@ -952,6 +952,11 @@ func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
 		var cycle: float = fposmod(time * 0.9 + float(k) * 0.2 + seed_value * 0.1, 1.0)
 		var ember: Vector2 = Vector2(enemy.pos) + Vector2(sin(float(k) * 2.3 + seed_value) * radius * 0.7 + sin(time * 3.0 + float(k)) * 4.0, -radius * (0.5 + 1.3 * cycle))
 		draw_circle(ember, 1.8 * (1.0 - cycle) + 0.6, Color(1.0, 0.75, 0.3, 0.85 * (1.0 - cycle)))
+	# 태양 폭발's own fire is a deeper, darker red (user request 2026-10-22).
+	if float(enemy.get("ult_burn_until", 0.0)) > float(state.elapsed):
+		for poly: PackedVector2Array in polys:
+			if poly.size() >= 3 and not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(0.55, 0.0, 0.04, 0.35 + 0.1 * flicker))
+		glows.append([enemy.pos, radius * 1.8, Color(0.85, 0.02, 0.06, 0.35)])
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
 
 ## A cold zone (빙결 field, user request 2026-10-21 for a better look): it spreads open from its middle in a quarter second, a frosted
@@ -1025,7 +1030,7 @@ func _draw_status(enemy: Dictionary) -> void:
 	if not big_boss and float(enemy.get("burn_time", 0.0)) > 0.0:
 		found.append("burn")
 		_draw_fire_coat(enemy, radius, time)
-	if (not big_boss and state.Synergy.in_frost(state, enemy.pos)) or float(enemy.get("frozen", 0.0)) > 0.0:
+	if (not big_boss and (state.Synergy.in_frost(state, enemy.pos) or float(state.ult_freeze) > 0.0)) or float(enemy.get("frozen", 0.0)) > 0.0: # 절대영도 ices everything (2026-10-22)
 		found.append("slow")
 		if not big_boss: _draw_ice_coat(enemy, radius, time)
 	if float(enemy.get("stun_time", 0.0)) > 0.0:
@@ -1268,6 +1273,85 @@ func _draw_focus_mark(enemy: Dictionary) -> void:
 ## A chain-lightning jump between the two enemies the real chain hit (user request 2026-10-20): a
 ## jagged bolt that re-forms a few times while it lives (0.5 s), a thin white-hot core in a restrained
 ## blue glow, two short forks, and sparks where it strikes. Nothing persists after it fades.
+## 번개 폭풍's strike (user request 2026-10-22: richer than one plain line): a jagged main bolt from the sky with branches forking off,
+## a white core in a violet-blue sheath, a flash where it lands with sparks and a scorch ring. The shape changes every 0.05 s.
+func _draw_ult_bolt(flash: Dictionary) -> void:
+	var a: Vector2 = flash.pos
+	var b: Vector2 = flash.to
+	var left: float = clampf(float(flash.life) / 0.55, 0.0, 1.0)
+	var flicker := 0.6 + 0.4 * absf(sin(real_elapsed * 60.0 + a.x))
+	var strength := left * flicker
+	var seed_value := int(real_elapsed / 0.05) + int(a.x)
+	var main := _jagged(a, b, 14, 26.0, seed_value)
+	_bolt_line(main, strength, 1.0)
+	# Branches off the main bolt.
+	for k in 4:
+		var at_index := 3 + (seed_value + k * 5) % (main.size() - 5)
+		var from: Vector2 = main[at_index]
+		var dir := (b - a).normalized().rotated((0.7 + 0.3 * float(k % 2)) * (1.0 if k % 2 == 0 else -1.0))
+		var branch := _jagged(from, from + dir * (60.0 + 30.0 * float(k)), 6, 12.0, seed_value + k * 13)
+		_bolt_line(branch, strength * 0.8, 0.55)
+	# The landing.
+	draw_circle(b, 34.0 * left, Color(1, 1, 1, 0.55 * strength))
+	draw_arc(b, 20.0 + 40.0 * (1.0 - left), 0.0, TAU, 32, Color(0.75, 0.7, 1.0, 0.8 * left), 3.0, true)
+	for k in 8:
+		var d := Vector2.from_angle(float(k) * TAU / 8.0 + float(seed_value % 7))
+		draw_line(b + d * 10.0, b + d * (24.0 + 26.0 * (1.0 - left)), Color(1.0, 0.95, 0.7, left), 2.0, true)
+	glows.append([b, 90.0, Color(0.6, 0.55, 1.0, 0.6 * strength)])
+	glows.append([a.lerp(b, 0.5), 140.0, Color(0.5, 0.5, 1.0, 0.25 * strength)])
+
+static func _jagged(a: Vector2, b: Vector2, steps: int, sway: float, seed_value: int) -> PackedVector2Array:
+	var points := PackedVector2Array([a])
+	var side := (b - a).orthogonal().normalized()
+	for i in range(1, steps):
+		var u := float(i) / float(steps)
+		var noise := sin(float(seed_value * 31 + i * 17) * 1.37) * 0.6 + sin(float(seed_value * 7 + i * 5) * 2.91) * 0.4
+		points.append(a.lerp(b, u) + side * noise * sway * (1.0 - absf(u - 0.5)))
+	points.append(b)
+	return points
+
+func _bolt_line(points: PackedVector2Array, strength: float, width: float) -> void:
+	draw_polyline(points, Color(0.45, 0.4, 1.0, 0.35 * strength), 12.0 * width, true)
+	draw_polyline(points, Color(0.7, 0.75, 1.0, 0.8 * strength), 5.0 * width, true)
+	draw_polyline(points, Color(1, 1, 1, strength), 2.0 * width, true)
+
+## 절대 균열 bursting a meteor it cut to nothing (2026-10-22): a purple whirl folding in, then a burst of violet shards and a dark core.
+func _draw_void_burst(flash: Dictionary) -> void:
+	var u: float = 1.0 - clampf(float(flash.life) / 0.9, 0.0, 1.0)
+	var at: Vector2 = flash.pos
+	var reach: float = float(flash.radius)
+	var violet := Color(0.72, 0.30, 1.0)
+	for k in 3:
+		var turn := u * 7.0 + float(k) * TAU / 3.0
+		var arm := PackedVector2Array()
+		for j in 12:
+			var w := float(j) / 11.0
+			arm.append(at + Vector2.from_angle(turn + w * 2.4) * reach * (1.0 - w) * (1.0 - 0.6 * u))
+		draw_polyline(arm, Color(violet.lerp(Color.WHITE, 0.3), 0.9 * (1.0 - u)), 3.0, true)
+	if u > 0.35:
+		var burst := (u - 0.35) / 0.65
+		for k in 12:
+			var d := Vector2.from_angle(float(k) * TAU / 12.0 + 0.3)
+			var p := at + d * reach * (0.3 + 1.2 * burst)
+			draw_colored_polygon(PackedVector2Array([p + d * 8.0, p + d.orthogonal() * 3.0, p - d * 4.0, p - d.orthogonal() * 3.0]), Color(0.85, 0.55, 1.0, 1.0 - burst))
+		draw_arc(at, reach * (0.4 + 1.1 * burst), 0.0, TAU, 48, Color(violet, 0.8 * (1.0 - burst)), 4.0 * (1.0 - burst) + 1.0, true)
+	draw_circle(at, reach * 0.25 * (1.0 - u), Color(0.08, 0.0, 0.14, 0.9))
+	glows.append([at, reach * 1.3, Color(violet, 0.5 * (1.0 - u))])
+
+## A 절대 균열 afterimage: the dead meteor's ghost as a slowly turning violet rift its own size, fading over its last seconds.
+func _draw_void_echo(echo: Dictionary) -> void:
+	var life: float = float(echo.life)
+	var fade: float = clampf(life / 2.0, 0.0, 1.0) * clampf((state.Ultimates.ECHO_TIME - life) / 0.4, 0.0, 1.0)
+	var at: Vector2 = echo.pos
+	var r: float = float(echo.radius)
+	var t: float = state.elapsed
+	draw_circle(at, r, Color(0.20, 0.0, 0.30, 0.30 * fade))
+	for k in 3:
+		var start := t * (0.8 + 0.3 * float(k)) * (1.0 if k % 2 == 0 else -1.0) + float(k)
+		draw_arc(at, r * (0.55 + 0.2 * float(k)), start, start + 3.6, 24, Color(0.75, 0.40, 1.0, 0.55 * fade), 2.0, true)
+	draw_arc(at, r, 0.0, TAU, 40, Color(0.85, 0.55, 1.0, 0.7 * fade), 1.5, true)
+	glows.append([at, r * 1.2, Color(0.6, 0.2, 1.0, 0.22 * fade)])
+
 func _draw_chain_arc(flash: Dictionary) -> void:
 	var a: Vector2 = flash.pos
 	var b: Vector2 = flash.to
@@ -1644,6 +1728,7 @@ func _draw_world() -> void:
 	if state == null: return
 	if not preview: _draw_boss_special()
 	for field: Dictionary in state.fields: _draw_frost_field(field)
+	for echo: Dictionary in state.void_echoes: _draw_void_echo(echo)
 	if not preview and not state.over: _draw_dash()
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
 	var comet_heads := {}
@@ -1716,7 +1801,7 @@ func _draw_world() -> void:
 		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
 		# The shape of the body is read off what is drawn (the aimed meteor gets its outline, a meteor that was just hit flashes white).
 		var flashing: bool = float(hit_glow.get(int(enemy.id), 0.0)) > 0.0
-		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
+		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(state.ult_freeze) > 0.0 or float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
 		if targeted or flashing or chilled:
 			NeonGem.capture = true
 			NeonGem.best_area = 0.0
@@ -2193,5 +2278,7 @@ func _draw_world() -> void:
 				draw_polyline(PackedVector2Array([tip + Vector2(-9, 8), tip, tip + Vector2(9, 8)]), Color(1.0, 0.8, 0.6, 0.9 * (1.0 - rise)), 3.0, true)
 			glows.append([flash.pos, float(flash.radius) * 2.4, Color(BUFFED, 0.5 * fading)])
 		elif flash.kind == "chain": _draw_chain_arc(flash)
+		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
+		elif flash.kind == "void_burst": _draw_void_burst(flash)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,true)
