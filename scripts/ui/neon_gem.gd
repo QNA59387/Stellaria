@@ -279,9 +279,28 @@ static func empty_glow() -> Dictionary:
 ## soft (one strip per pass, so nothing overlaps within a pass), then the triangles in one batch.
 static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
 	for spot: Array in glow.spots: Visuals.glow(canvas, spot[0], float(spot[1]), spot[2])
+	# Every loop of one width goes out as one multiline per pass (performance, 2026-10-22: three polylines per crystal edge loop
+	# were thousands of commands in a crowd). Segments carry their own colour.
+	var groups := {}
 	for entry: Array in glow.loops:
+		var loop: PackedVector2Array = entry[0]
+		if loop.size() < 2: continue
+		var width := float(entry[2])
+		if not groups.has(width): groups[width] = [PackedVector2Array(), []]
+		var group: Array = groups[width]
+		var segments: PackedVector2Array = group[0]
+		for k in loop.size() - 1:
+			segments.append(loop[k]); segments.append(loop[k + 1])
+		group[0] = segments
+		(group[1] as Array).append([loop.size() - 1, entry[1]])
+	for width: float in groups:
+		var group: Array = groups[width]
 		for glow_pass: Array in GLOW_PASSES:
-			canvas.draw_polyline(entry[0], Color(entry[1], float(glow_pass[1])), float(glow_pass[0]) * float(entry[2]), false)
+			var colours := PackedColorArray()
+			for run: Array in group[1]:
+				var colour := Color(run[1], float(glow_pass[1]))
+				for k in int(run[0]): colours.append(colour)
+			canvas.draw_multiline_colors(group[0], colours, float(glow_pass[0]) * width)
 	var points: PackedVector2Array = glow.tris
 	if points.is_empty(): return
 	var order := PackedInt32Array()
