@@ -26,7 +26,7 @@ const COLOUR := {
 	20: Color(0.62, 0.52, 1.0),   # 혜성: violet crystal, blue-white tail
 	22: Color(1.0, 0.42, 0.74),   # 저격: pink
 	24: Color(1.0, 0.82, 0.28),   # 보물: gold
-	16: Color(1.0, 0.27, 0.25),   # 지뢰: red spikes on a violet ball
+	16: Color(1.0, 0.48, 0.48),   # 지뢰: red spikes on a violet ball
 	8: Color(1.0, 0.36, 0.46),    # 산탄: red-pink
 	9: Color(0.56, 0.48, 1.0),    # 광선: blue-violet
 	25: Color(1.0, 0.36, 0.86),   # 파동: magenta
@@ -286,7 +286,7 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 	if glowing: (glow.spots as Array).append([tip, half * 1.1, Color(colour, 0.32)])
 
 ## A three-sided pyramid spike for the void mine: from a triangle base on the ball of radius `ball` to a point along `dir`. Each face is
-## flat-lit black-red, the three ridges glow red and the tip is red-hot. `twist` turns the base triangle about the axis.
+## flat-lit in a pale red (2026-10-23), the three ridges glow and the tip has no cap. `twist` turns the base triangle about the axis.
 static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, twist: float) -> void:
 	var axis := dir.normalized()
 	var u := axis.cross(Vector3(0, 0, 1))
@@ -307,7 +307,7 @@ static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball
 		var solid_part := PackedVector2Array(hull)
 		solid_part.remove_at(solid_part.size() - 1)
 		NeonCut.captured.append(solid_part)
-	if hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty(): canvas.draw_colored_polygon(hull, Color(0.10, 0.02, 0.04))
+	if hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty(): canvas.draw_colored_polygon(hull, Color(0.36, 0.10, 0.12))
 	var faces: Array = []
 	for k in 3:
 		var a: Vector3 = base[k]
@@ -320,15 +320,16 @@ static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball
 		var normal: Vector3 = face[2]
 		if normal.z < -0.15: continue
 		var lit := clampf(normal.dot(NeonCut.LIGHT.normalized()), 0.0, 1.0)
-		var shade := Color(0.06, 0.02, 0.05).lerp(Color(0.55, 0.06, 0.10), pow(lit, 1.2))
+		# A paler red overall (user request 2026-10-23).
+		var shade := Color(0.40, 0.12, 0.14).lerp(Color(0.96, 0.46, 0.48), pow(lit, 1.2))
 		var a: Vector3 = face[0]
 		var b: Vector3 = face[1]
 		canvas.draw_colored_polygon(PackedVector2Array([tip, center + Vector2(a.x, a.y), center + Vector2(b.x, b.y)]), shade)
 	for b3: Vector3 in base:
 		var p := center + Vector2(b3.x, b3.y)
-		canvas.draw_line(p, tip, Color(1.0, 0.22, 0.18, 0.85), 1.3, false)
-	canvas.draw_circle(tip, half * 0.22, Color(1.0, 0.35, 0.25))
-	(glow.spots as Array).append([tip, half * 1.2, Color(1.0, 0.2, 0.15, 0.35)])
+		canvas.draw_line(p, tip, Color(1.0, 0.55, 0.55, 0.85), 1.3, false)
+	# No round cap on the tip (user request 2026-10-23); a soft glow remains.
+	(glow.spots as Array).append([tip, half * 1.2, Color(1.0, 0.45, 0.45, 0.30)])
 
 ## Small faceted shards floating around a body, bobbing and turning.
 static func _floaters(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, count: int, reach: float, seed_value: int) -> void:
@@ -355,7 +356,7 @@ static func _orbiters(canvas: CanvasItem, glow: Dictionary, center: Vector2, fac
 ## fixed to the crystal and turn with it, so spikes swing from the back to the front as it tumbles;
 ## the blast range shows in red as it arms.
 static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
-	var red := Color(1.0, 0.27, 0.25)
+	var red := Color(1.0, 0.48, 0.48)
 	var warning := float(enemy.get("warning", 0.0))
 	if warning > 0.0:
 		var arming := clampf(1.0 - warning / 0.35, 0.0, 1.0)

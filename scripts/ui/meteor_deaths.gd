@@ -57,8 +57,8 @@ static func draw(c: CanvasItem, kind: int, at: Vector2, r: float, u: float, seed
 				var d := Vector2.from_angle(float(k) * TAU / 10.0 + float(seed_value % 7))
 				var p := at + d * r * (0.8 + 2.8 * u)
 				var side := d.orthogonal() * 5.0 * fade
-				c.draw_colored_polygon(PackedVector2Array([p + d * 12.0 * fade, p + side, p - side]), Color(0.85, 0.08, 0.12, fade))
-			c.draw_arc(at, r * (1.0 + 3.0 * u), 0.0, TAU, 48, Color(1.0, 0.25, 0.2, 0.9 * fade), 5.0 * fade + 1.0, false)
+				c.draw_colored_polygon(PackedVector2Array([p + d * 12.0 * fade, p + side, p - side]), Color(0.95, 0.42, 0.44, fade))
+			c.draw_arc(at, r * (1.0 + 3.0 * u), 0.0, TAU, 48, Color(1.0, 0.5, 0.5, 0.9 * fade), 5.0 * fade + 1.0, false)
 			c.draw_circle(at, r * 0.6 * fade, Color(0.08, 0.0, 0.03, fade))
 			glows.append([at, r * 3.5, Color(1.0, 0.15, 0.1, 0.5 * fade)])
 		17:

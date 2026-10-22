@@ -7,8 +7,10 @@ extends SubViewportContainer
 const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const VIEW := Vector2(640, 560) # the part of the field shown (it is drawn at half size)
+const BOX := Vector2(308, 308) # the zone on screen
+const VIEW := Vector2(440, 440) # the part of the field shown, drawn at 0.7 (user request 2026-10-23: it looked too small)
 const CENTRE := Vector2(640, 380)
+const DUMMY_HP := 3000.0 # user request 2026-10-23: 50,000 was far too much
 
 var state: RefCounted
 var world: Node2D
@@ -24,14 +26,14 @@ func _init() -> void:
 	name = "TestZone"
 	stretch = true
 	stretch_shrink = 1
-	custom_minimum_size = VIEW * 0.5
+	custom_minimum_size = BOX
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func setup(source_catalog: Dictionary, id: String) -> void:
 	catalog = source_catalog
 	view = SubViewport.new()
-	view.size = Vector2i(VIEW * 0.5)
-	# Drawn as if it were VIEW large, then shrunk into the half-size box.
+	view.size = Vector2i(BOX)
+	# Drawn as if it were VIEW large, then shrunk into the box.
 	view.size_2d_override = Vector2i(VIEW)
 	view.size_2d_override_stretch = true
 	view.transparent_bg = false
@@ -40,14 +42,23 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	readout = Label.new()
 	readout.position = Vector2(8, 6)
 	readout.add_theme_font_override("font", Fonts.button())
-	readout.add_theme_font_size_override("font_size", 13)
-	readout.size = Vector2(VIEW.x * 0.5 - 16.0, 40.0)
-	readout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	readout.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
+	readout.add_theme_font_size_override("font_size", 15)
+	readout.size = Vector2(BOX.x - 16.0, 22.0)
+	readout.add_theme_color_override("font_color", Color(0.45, 1.0, 0.85)) # DPS in its own colour (user request 2026-10-23)
 	readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	readout.add_theme_constant_override("outline_size", 4)
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(readout)
+	var keys := Label.new()
+	keys.text = "WASD · Q 대쉬 · Space 궁극기"
+	keys.position = Vector2(8, BOX.y - 24.0)
+	keys.size = Vector2(BOX.x - 16.0, 20.0)
+	keys.add_theme_font_size_override("font_size", 13)
+	keys.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 0.85))
+	keys.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	keys.add_theme_constant_override("outline_size", 4)
+	keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(keys)
 	choose(id)
 
 ## Starts the zone over with ship `id`.
@@ -66,7 +77,7 @@ func choose(id: String) -> void:
 	state.target_mode = "ship"
 	state.ult_charge = 100.0
 	dummy = state.spawn_enemy(CENTRE - Vector2(0, 60), 2)
-	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.max_hp = 50000.0; dummy.hp = 50000.0; dummy.attack = 999.0
+	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.max_hp = DUMMY_HP; dummy.hp = DUMMY_HP; dummy.attack = 999.0
 	dummy.test_dummy = true
 	state.damaged.connect(func(_at: Vector2, amount: float, _tag: String, id_hit: int, _lethal: bool) -> void:
 		if amount > 0.0 and int(id_hit) == int(dummy.id): hits.append([Time.get_ticks_msec() * 0.001, amount]))
@@ -97,9 +108,10 @@ func _physics_process(dt: float) -> void:
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
-	readout.text = "DPS %s\n(마우스를 올린 동안) WASD · Q 대쉬 · Space 궁극기" % _short(total / 5.0)
+	readout.text = "DPS %s" % _short(total / 5.0)
 
-func _unhandled_input(event: InputEvent) -> void:
+## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
+func _input(event: InputEvent) -> void:
 	if state == null or not get_global_rect().has_point(get_global_mouse_position()): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:

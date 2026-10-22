@@ -164,7 +164,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	desc_label.visible = false
 	var zone_plate := HudPlate.new()
 	zone_plate.position = Vector2(366, 298)
-	zone_plate.size = Vector2(332, 300)
+	zone_plate.size = Vector2(320, 320)
 	zone_plate.cut = 14.0
 	add_child(zone_plate)
 	test_zone = load("res://scripts/ui/test_zone.gd").new()
@@ -199,22 +199,22 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	averages = Ships.stat_averages(catalog)
 	# Below the chart: pros, cons and the ultimate as coloured headed rows.
 	var info_plate := HudPlate.new()
-	info_plate.position = Vector2(692, 412)
-	info_plate.size = Vector2(570, 196)
+	info_plate.position = Vector2(698, 412)
+	info_plate.size = Vector2(564, 196)
 	info_plate.cut = 12.0
 	add_child(info_plate)
 	info_rich = RichTextLabel.new()
-	info_rich.position = Vector2(708, 424)
-	info_rich.size = Vector2(540, 176)
+	info_rich.position = Vector2(714, 424)
+	info_rich.size = Vector2(534, 176)
 	info_rich.bbcode_enabled = true
 	info_rich.scroll_active = false
 	info_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_rich.add_theme_font_override("normal_font", Fonts.ui())
 	info_rich.add_theme_font_override("bold_font", Fonts.ui_bold())
-	info_rich.add_theme_font_size_override("normal_font_size", 17)
-	info_rich.add_theme_font_size_override("bold_font_size", 17)
+	info_rich.add_theme_font_size_override("normal_font_size", 15)
+	info_rich.add_theme_font_size_override("bold_font_size", 15)
 	info_rich.add_theme_color_override("default_color", Color("dfe9f6"))
-	info_rich.add_theme_constant_override("line_separation", 4)
+	info_rich.add_theme_constant_override("line_separation", 0)
 	add_child(info_rich)
 	info_label = _label(Vector2(0, 0), Vector2(1, 1), 1, Color(0, 0, 0, 0)) # kept for the tests that read the text
 	info_label.visible = false

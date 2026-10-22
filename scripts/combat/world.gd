@@ -1507,11 +1507,46 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		draw_line(notch + Vector2(0, -4), notch + Vector2(0, height + 4), Color("ff4466"), 2.0)
 		var skull := PackedVector2Array([notch + Vector2(-3, -7), notch + Vector2(3, -7), notch + Vector2(0, -3)])
 		draw_colored_polygon(skull, Color("ff4466"))
-	if targeted:
+	if targeted and not enemy.get("test_dummy", false):
 		var label := "%d / %d" % [ceili(hp), ceili(max_hp)]
 		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
 		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color("ff8aa0"))
+
+## The test zone's dummy (user request 2026-10-23): an angular steel target, not a meteor -- an octagonal armour block cut
+## into lit facets around a raised centre plate, bright bevel edges, bolts on the rim and a red target mark.
+func _draw_dummy(at: Vector2, size: float, turn: float, hit: float) -> void:
+	var light := Vector2(-0.55, -0.85).normalized()
+	var rim := PackedVector2Array()
+	var plate := PackedVector2Array()
+	for k in 8:
+		var a := float(k) * TAU / 8.0 + PI / 8.0 + turn * 0.15
+		rim.append(at + Vector2.from_angle(a) * size)
+		plate.append(at + Vector2.from_angle(a) * size * 0.55)
+	draw_colored_polygon(rim, Color(0.10, 0.11, 0.14))
+	for k in 8:
+		var j := (k + 1) % 8
+		var mid := ((rim[k] + rim[j]) * 0.5 - at).normalized()
+		var lit := clampf(0.5 + 0.5 * mid.dot(-light), 0.0, 1.0)
+		var steel := Color(0.22, 0.24, 0.29).lerp(Color(0.80, 0.84, 0.90), lit * lit).lerp(Color.WHITE, 0.25 * hit)
+		draw_colored_polygon(PackedVector2Array([rim[k], rim[j], plate[j], plate[k]]), steel)
+	var face := Color(0.42, 0.45, 0.52).lerp(Color.WHITE, 0.25 * hit)
+	draw_colored_polygon(plate, face)
+	var closed_rim := PackedVector2Array(rim)
+	closed_rim.append(rim[0])
+	draw_polyline(closed_rim, Color(0.86, 0.90, 0.96), 1.6, false)
+	var closed_plate := PackedVector2Array(plate)
+	closed_plate.append(plate[0])
+	draw_polyline(closed_plate, Color(0.95, 0.97, 1.0, 0.8), 1.2, false)
+	for k in 8: draw_line(rim[k], plate[k], Color(0.06, 0.07, 0.09, 0.8), 1.0, false)
+	for k in 8:
+		var bolt := at + (rim[k] - at) * 0.80
+		draw_circle(bolt, maxf(1.5, size * 0.05), Color(0.12, 0.13, 0.16))
+		draw_circle(bolt - light * 0.6, maxf(0.8, size * 0.025), Color(0.85, 0.88, 0.94))
+	draw_arc(at, size * 0.30, 0.0, TAU, 32, Color(1.0, 0.32, 0.30), maxf(1.5, size * 0.06), false)
+	draw_circle(at, size * 0.09, Color(1.0, 0.32, 0.30))
+	draw_line(at - Vector2(size * 0.42, 0), at + Vector2(size * 0.42, 0), Color(1.0, 0.32, 0.30, 0.7), 1.2, false)
+	draw_line(at - Vector2(0, size * 0.42), at + Vector2(0, size * 0.42), Color(1.0, 0.32, 0.30, 0.7), 1.2, false)
 
 ## A rock the boss summoned and tied to itself (pattern #8, 1,000 health since 2026-10-21): it must look
 ## tougher than a stray meteor -- a dark steel crystal inside a heavy hexagonal armour frame with bolts,
@@ -2206,6 +2241,8 @@ func _draw_world() -> void:
 			if kind in COMET_KINDS:
 				Visuals.comet_tail(self, enemy.pos, float(enemy.radius), enemy.velocity, glows)
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, Color(1.0, 0.80, 0.90), hit_part, star_light)
+			elif enemy.get("test_dummy", false):
+				_draw_dummy(Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, hit_part)
 			elif enemy.get("boss_summoned", false):
 				_draw_summon_rock(enemy, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, hit_part)
 			elif ORDINARY_CLASS.has(kind):
@@ -2245,14 +2282,14 @@ func _draw_world() -> void:
 				# Not on bosses: they are hit all the time and would stay washed out pale (user request 2026-10-20).
 				if kind not in state.BossFlow.KINDS:
 					for poly: PackedVector2Array in polys:
-						if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, 0.80 * sqrt(flash_part)))
+						if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, (0.25 if enemy.get("test_dummy", false) else 0.80) * sqrt(flash_part))) # the dummy is hit nonstop: a light flash keeps its steel readable
 				glows.append([enemy.pos, float(enemy.radius) * (2.2 if kind not in state.BossFlow.KINDS else 1.2), Color(1, 1, 1, (0.35 if kind not in state.BossFlow.KINDS else 0.12) * flash_part)])
-			if targeted: _draw_target_outline(enemy, polys)
+			if targeted and not enemy.get("test_dummy", false): _draw_target_outline(enemy, polys)
 		if perf_on: _perf_add("outline_flash", after_t)
 		if int(enemy.id) == int(state.focus_id) and enemy.hp > 0 and state.Synergy.focus_active(state): _draw_focus_mark(enemy)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		# Every kind but the bosses (their bar names them) and hatchlings gets its name, the ordinary ones too.
-		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not preview: _draw_name(enemy, kind)
+		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not enemy.get("test_dummy",false) and not preview: _draw_name(enemy, kind)
 		# Each boss pattern's own telegraph (BossPatternView).
 		if kind in state.BossFlow.KINDS: BossPatternView.telegraph(self, state, enemy, glows)
 		if kind == 12 and float(enemy.get("warning",0)) > 0:
