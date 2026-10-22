@@ -817,7 +817,9 @@ func _resolve_enemy_contacts() -> void:
 		var body_hit: bool = player.distance_to(enemy.pos) < reach
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
 		if body_hit or swept_hit:
-			hurt(amount * ShipKits.contact_taken_factor(self))
+			# During 철벽 요새 the body contact itself is not stored every tick: only the rams below fill the charge, so the
+			# damage dealt and the percentage rise together (user report 2026-10-23: one hit showed while the % kept climbing).
+			if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
 			# Ramming hurts once per contact (user request 2026-10-23: it hit every tick while touching).
 			# 철벽 요새 (user request 2026-10-23): during it the ram repeats while touching and each fills the charge toward 1000%.
 			if ult_fortress > 0.0 and int(enemy.kind) not in [4,5,26]:

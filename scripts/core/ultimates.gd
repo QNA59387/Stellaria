@@ -21,9 +21,9 @@ const GUARD_TIME := 4.0
 ## The shockwave grows with it up to FORTRESS_CAP (1000% since 2026-10-23; it used to be unlimited, 16,000 by tanking on purpose).
 const FORTRESS_CAP := 10.0 # 1000% (user request 2026-10-23)
 ## Ramming during 철벽 요새: while touching an enemy the ram repeats every FORTRESS_RAM_GAP s and each adds FORTRESS_RAM_CHARGE
-## (35% of the cap's unit), so hugging enemies for the whole 6 s reaches 1000% (the user wants it reachable).
+## (40% each; 0.35 fell just short with frame timing), so hugging enemies for the whole 6 s reaches 1000% (the user wants it reachable).
 const FORTRESS_RAM_GAP := 0.2
-const FORTRESS_RAM_CHARGE := 0.35
+const FORTRESS_RAM_CHARGE := 0.40
 ## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
 const CHARGE_RATE := {"orion": 1.0, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
 ## 태양 폭발's buffs while it burns (user request 2026-10-22).
