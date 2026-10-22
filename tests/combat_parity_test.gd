@@ -93,7 +93,7 @@ func verify() -> void:
 	check(e.hp == 100 and e.ally_shields.is_empty(),"contact consumes one ally shield")
 	check(s.total_damage == 25,"absorbed contact uses source armor damage accounting")
 	advance(s)
-	check(e.hp == 75 and s.total_damage == 25,"contact is exactly25 without burn bonus or health-damage score")
+	check(e.hp == 100 and s.total_damage == 25,"ramming hurts once per contact (user rule 2026-10-23), no burn bonus or health-damage score")
 	s = fresh(300); e = s.spawn_enemy(s.player,0)
 	e.speed = 0; e.hp = 20; s.invincible = 10
 	advance(s)

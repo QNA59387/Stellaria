@@ -191,6 +191,7 @@ var fire_mode := "auto"
 ## Ship traits' clocks (ShipKits): when the ship was last hit, the 타이탄's speed burst, the 스플리터's volley count.
 var last_hit_at := -99.0
 var trait_speed_until := 0.0
+var focus_hp_bonus := 0.0 # 오리온's 집중: the maximum health it adds right now (ShipKits.step)
 var volleys := 0
 var aim_assist := true
 const ASSIST_REACH := 70.0
@@ -438,6 +439,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if not dying:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
+	ShipKits.step(self)
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
@@ -570,6 +572,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var previous: Vector2 = bullet.pos
 		ShipKits.accelerate(bullet, dt)
 		bullet.pos += bullet.velocity * dt
+		if bullet.has("travel"): bullet.travel = float(bullet.travel) + Vector2(bullet.velocity).length() * dt
 		bullet.age += dt
 		if float(bullet.get("life_max", 0.0)) > 0.0 and float(bullet.age) >= float(bullet.life_max):
 			bullets.erase(bullet) # the 타이탄's pellets carry only so far
@@ -611,6 +614,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if victim.is_empty(): break
 			bullet.hit[victim.id] = true
 			if int(victim.id) < 0: BossSpecial.hit_core(self,victim,float(bullet.damage))
+			elif bullet.has("falloff"):
+				# The shotgun's damage falls with distance (ShipKits.range_factor); the pellet keeps its own number.
+				var full := float(bullet.damage)
+				bullet.damage = full * ShipKits.range_factor(bullet)
+				Effects.impact(self, bullet, victim)
+				bullet.damage = full
 			else: Effects.impact(self, bullet, victim)
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				bullets.erase(bullet)
@@ -808,8 +817,12 @@ func _resolve_enemy_contacts() -> void:
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
 		if body_hit or swept_hit:
 			hurt(amount * ShipKits.contact_taken_factor(self))
-			if int(enemy.kind) not in [4,5,26]:
+			# Ramming hurts once per contact (user request 2026-10-23: it hit every tick while touching).
+			if int(enemy.kind) not in [4,5,26] and not enemy.get("rammed", false):
+				enemy.rammed = true
 				Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
+		else:
+			enemy.rammed = false
 
 func note_damage(amount: float) -> void:
 	if amount <= 0.0: return
@@ -1065,6 +1078,7 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		bullet.radius = float(kit.radius) + stat("plasma")
 		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
+		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
 		bullet.style = ship_id
 	bullets.append(bullet)
 	shots_fired += 1

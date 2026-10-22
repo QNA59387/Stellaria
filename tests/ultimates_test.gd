@@ -46,7 +46,7 @@ func verify() -> void:
 	check(s.player.x < mid.x and s.ult_rewind > 0.0, "the ship goes back along its path and does not take the controls")
 	for i in 30: s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
 	check(s.ult_rewind <= 0.0 and s.player.distance_to(five_ago) < 30.0, "it arrives where it was 5 s ago")
-	check(is_equal_approx(s.hp, start_hp) and s.shield > 0.0 and s.shield_lock <= 0.01 and s.stamina > 50.0, "health, shield, shield wait and stamina as they were then")
+	check(absf(s.hp - start_hp) < 1.0 and s.shield > 0.0 and s.shield_lock <= 0.01 and s.stamina > 50.0, "health, shield, shield wait and stamina as they were then (health within regeneration: 집중 raises the ceiling)")
 	check(s.invincible > 0.8 and s.hostile.is_empty() and Vector2(pushed.pos).distance_to(s.player) > 200.0 and s.score == score_before, "1 s invincible, nearby enemy pushed off, shots close by gone; score untouched")
 	# --- 플레어
 	s = fresh("flare")
