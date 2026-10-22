@@ -123,11 +123,11 @@ func draw(canvas: CanvasItem, font: Font) -> void:
 			var spread := t / 0.32
 			for ray in 10:
 				var angle := float(ray) * TAU / 10.0 + float(n.seed % 7)
-				canvas.draw_line(at + Vector2.from_angle(angle) * (14.0 + 30.0 * spread), at + Vector2.from_angle(angle) * (22.0 + 62.0 * spread), Color(1.0, 0.9, 0.4, 0.9 * (1.0 - spread)), 3.0 * (1.0 - spread) + 0.8, true)
-			canvas.draw_arc(at, 12.0 + 54.0 * spread, 0.0, TAU, 28, Color(1.0, 0.75, 0.2, 0.8 * (1.0 - spread)), 3.0 * (1.0 - spread) + 1.0, true)
+				canvas.draw_line(at + Vector2.from_angle(angle) * (14.0 + 30.0 * spread), at + Vector2.from_angle(angle) * (22.0 + 62.0 * spread), Color(1.0, 0.9, 0.4, 0.9 * (1.0 - spread)), 3.0 * (1.0 - spread) + 0.8, false)
+			canvas.draw_arc(at, 12.0 + 54.0 * spread, 0.0, TAU, 28, Color(1.0, 0.75, 0.2, 0.8 * (1.0 - spread)), 3.0 * (1.0 - spread) + 1.0, false)
 		if n.lethal and t < 0.4:
 			var ring := t / 0.4
-			canvas.draw_arc(at + Vector2(0, 6), 10.0 + 46.0 * ring, 0.0, TAU, 28, Color(fill.r, fill.g, fill.b, 0.8 * (1.0 - ring)), 2.5 * (1.0 - ring) + 0.8, true)
+			canvas.draw_arc(at + Vector2(0, 6), 10.0 + 46.0 * ring, 0.0, TAU, 28, Color(fill.r, fill.g, fill.b, 0.8 * (1.0 - ring)), 2.5 * (1.0 - ring) + 0.8, false)
 		canvas.draw_set_transform(at, 0.0, Vector2(pop, pop * squash))
 		var origin := Vector2(-width * 0.5, size * 0.36)
 		if n.tag == "crit":
