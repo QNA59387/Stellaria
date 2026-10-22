@@ -1,0 +1,642 @@
+[
+  {
+    "id": "shoot",
+    "file": "01_무기/shoot_01.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -26.62,
+    "rms_dbfs": -38.81,
+    "dc": -2.1385424064867422e-06,
+    "clipped_samples": 0,
+    "sha256": "d9cf10f052e8ca9b04edf4bd971a686ce60f776cb4606741e3fda8e01a1af7f7"
+  },
+  {
+    "id": "shoot",
+    "file": "01_무기/shoot_02.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -26.62,
+    "rms_dbfs": -38.81,
+    "dc": -2.1385424064867422e-06,
+    "clipped_samples": 0,
+    "sha256": "d9cf10f052e8ca9b04edf4bd971a686ce60f776cb4606741e3fda8e01a1af7f7"
+  },
+  {
+    "id": "shoot",
+    "file": "01_무기/shoot_03.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -26.62,
+    "rms_dbfs": -38.81,
+    "dc": -2.1385424064867422e-06,
+    "clipped_samples": 0,
+    "sha256": "d9cf10f052e8ca9b04edf4bd971a686ce60f776cb4606741e3fda8e01a1af7f7"
+  },
+  {
+    "id": "drone",
+    "file": "01_무기/drone_01.wav",
+    "seconds": 0.045,
+    "peak_dbfs": -29.26,
+    "rms_dbfs": -41.27,
+    "dc": -1.4086122866030093e-05,
+    "clipped_samples": 0,
+    "sha256": "fb5a2056e69da744fba51d00d878d110d6b8f5a7aa867d230fdcfeecac543f2e"
+  },
+  {
+    "id": "hit_enemy",
+    "file": "01_무기/hit_enemy_01.wav",
+    "seconds": 0.034,
+    "peak_dbfs": -29.54,
+    "rms_dbfs": -41.0,
+    "dc": 3.478106330422794e-06,
+    "clipped_samples": 0,
+    "sha256": "9abab51aa1d017af21c8b079f6c37b66fde54f6035dd3bdc43efb93ab59fc092"
+  },
+  {
+    "id": "hit_enemy",
+    "file": "01_무기/hit_enemy_02.wav",
+    "seconds": 0.034,
+    "peak_dbfs": -29.54,
+    "rms_dbfs": -41.0,
+    "dc": 3.478106330422794e-06,
+    "clipped_samples": 0,
+    "sha256": "9abab51aa1d017af21c8b079f6c37b66fde54f6035dd3bdc43efb93ab59fc092"
+  },
+  {
+    "id": "hit_enemy",
+    "file": "01_무기/hit_enemy_03.wav",
+    "seconds": 0.034,
+    "peak_dbfs": -29.54,
+    "rms_dbfs": -41.0,
+    "dc": 3.478106330422794e-06,
+    "clipped_samples": 0,
+    "sha256": "9abab51aa1d017af21c8b079f6c37b66fde54f6035dd3bdc43efb93ab59fc092"
+  },
+  {
+    "id": "crit",
+    "file": "01_무기/crit_01.wav",
+    "seconds": 0.1,
+    "peak_dbfs": -20.67,
+    "rms_dbfs": -34.18,
+    "dc": -1.7916361490885415e-05,
+    "clipped_samples": 0,
+    "sha256": "3d7f0c64640ce42c5f40b49e591b6d6c4d9094854e6bf6f035fb1d6e19396274"
+  },
+  {
+    "id": "kill",
+    "file": "01_무기/kill_01.wav",
+    "seconds": 0.085,
+    "peak_dbfs": -24.41,
+    "rms_dbfs": -36.68,
+    "dc": 5.03390443091299e-06,
+    "clipped_samples": 0,
+    "sha256": "c5a8050c2ceb225f132346efa1665addae353dc7f6e2f449b7d83086ee22fe72"
+  },
+  {
+    "id": "kill",
+    "file": "01_무기/kill_02.wav",
+    "seconds": 0.085,
+    "peak_dbfs": -24.41,
+    "rms_dbfs": -36.68,
+    "dc": 5.03390443091299e-06,
+    "clipped_samples": 0,
+    "sha256": "c5a8050c2ceb225f132346efa1665addae353dc7f6e2f449b7d83086ee22fe72"
+  },
+  {
+    "id": "kill",
+    "file": "01_무기/kill_03.wav",
+    "seconds": 0.085,
+    "peak_dbfs": -24.41,
+    "rms_dbfs": -36.68,
+    "dc": 5.03390443091299e-06,
+    "clipped_samples": 0,
+    "sha256": "c5a8050c2ceb225f132346efa1665addae353dc7f6e2f449b7d83086ee22fe72"
+  },
+  {
+    "id": "enemy_shoot",
+    "file": "02_위험/enemy_shoot_01.wav",
+    "seconds": 0.085,
+    "peak_dbfs": -20.82,
+    "rms_dbfs": -33.97,
+    "dc": -0.00017846051384420955,
+    "clipped_samples": 0,
+    "sha256": "466efaa7ead6ccd986bbc52392d6cbeba63acaaf4b5249c8282fdf46cff6a616"
+  },
+  {
+    "id": "sniper",
+    "file": "02_위험/sniper_01.wav",
+    "seconds": 0.115,
+    "peak_dbfs": -18.74,
+    "rms_dbfs": -30.9,
+    "dc": -3.121970356374547e-05,
+    "clipped_samples": 0,
+    "sha256": "66fe3bbf247cf4b3a5584e2c8c8faea483a98ab8ef9bbfece9e50d935c60648f"
+  },
+  {
+    "id": "laser",
+    "file": "02_위험/laser_01.wav",
+    "seconds": 0.13,
+    "peak_dbfs": -19.24,
+    "rms_dbfs": -31.93,
+    "dc": -0.00012398255177033254,
+    "clipped_samples": 0,
+    "sha256": "214e3f782cc4e2816989bf2b4a51302756018e9c8fd558b9ac0fd126e29f0aa8"
+  },
+  {
+    "id": "dash",
+    "file": "03_기동방어/dash_01.wav",
+    "seconds": 0.1,
+    "peak_dbfs": -24.85,
+    "rms_dbfs": -32.91,
+    "dc": -1.4826456705729167e-05,
+    "clipped_samples": 0,
+    "sha256": "d523b718ede3b1a036260e90b7e98ec455334561111ac8e910e17e8c3a0d0777"
+  },
+  {
+    "id": "enemy_dash",
+    "file": "02_위험/enemy_dash_01.wav",
+    "seconds": 0.12,
+    "peak_dbfs": -23.86,
+    "rms_dbfs": -31.92,
+    "dc": -1.514222886827257e-05,
+    "clipped_samples": 0,
+    "sha256": "d589a88fbe33e840c482d1224071390f2cacd0d6090c9820c268712491fcdafb"
+  },
+  {
+    "id": "rush",
+    "file": "02_위험/rush_01.wav",
+    "seconds": 0.15,
+    "peak_dbfs": -22.85,
+    "rms_dbfs": -30.92,
+    "dc": -1.5263027615017362e-05,
+    "clipped_samples": 0,
+    "sha256": "9602b1fdeed24a07692caa8588a0eb9c27698d56a08789de1b96802b1f3f1497"
+  },
+  {
+    "id": "teleport",
+    "file": "02_위험/teleport_01.wav",
+    "seconds": 0.13,
+    "peak_dbfs": -24.84,
+    "rms_dbfs": -32.91,
+    "dc": -1.4965350811298076e-05,
+    "clipped_samples": 0,
+    "sha256": "6ea6211173e62971cad722b43edf485ca68cb2975c26328c36fc85e76a56d46c"
+  },
+  {
+    "id": "explosion",
+    "file": "02_위험/explosion_01.wav",
+    "seconds": 0.18,
+    "peak_dbfs": -18.02,
+    "rms_dbfs": -30.82,
+    "dc": 0.0004231523584436487,
+    "clipped_samples": 0,
+    "sha256": "8d5a063f7c741fe0a7c5d14c97dcf112b3a1c27df47f247e828e7888ec3b2f13"
+  },
+  {
+    "id": "mine",
+    "file": "02_위험/mine_01.wav",
+    "seconds": 0.21,
+    "peak_dbfs": -19.16,
+    "rms_dbfs": -31.9,
+    "dc": 0.0004209034026615203,
+    "clipped_samples": 0,
+    "sha256": "771fe21fb175fa4904630a6cc151538a65479bb6646f839efeb83a088e7a7366"
+  },
+  {
+    "id": "wave",
+    "file": "02_위험/wave_01.wav",
+    "seconds": 0.15,
+    "peak_dbfs": -19.94,
+    "rms_dbfs": -31.69,
+    "dc": -0.00011921776665581597,
+    "clipped_samples": 0,
+    "sha256": "18a22225d25c02285e4b7e66f86f88b5ac0db6d73973aa099c43ca9419b59cf3"
+  },
+  {
+    "id": "gravity_pull",
+    "file": "02_위험/gravity_pull_01.wav",
+    "seconds": 0.145,
+    "peak_dbfs": -22.85,
+    "rms_dbfs": -34.69,
+    "dc": -0.00010881972038882902,
+    "clipped_samples": 0,
+    "sha256": "c89ee3e86a6a272541bf1df77779ebce96f157c43e92e16d5b8ffda481075c53"
+  },
+  {
+    "id": "hatch",
+    "file": "02_위험/hatch_01.wav",
+    "seconds": 0.085,
+    "peak_dbfs": -22.23,
+    "rms_dbfs": -33.75,
+    "dc": -0.00016138413373161764,
+    "clipped_samples": 0,
+    "sha256": "23611cbc7cc8d7f0730a6e6d727b8443229a20bce400c87b13c8e0a0dcb1c7df"
+  },
+  {
+    "id": "shield_cast",
+    "file": "03_기동방어/shield_cast_01.wav",
+    "seconds": 0.145,
+    "peak_dbfs": -20.02,
+    "rms_dbfs": -31.74,
+    "dc": -4.728032254624641e-05,
+    "clipped_samples": 0,
+    "sha256": "6801c86ff41dc4c1c31c58f1867121c3404449be15a4c4bdcbfbb39bcc382eca"
+  },
+  {
+    "id": "shield_hit",
+    "file": "03_기동방어/shield_hit_01.wav",
+    "seconds": 0.1,
+    "peak_dbfs": -19.27,
+    "rms_dbfs": -33.22,
+    "dc": 6.389617919921875e-06,
+    "clipped_samples": 0,
+    "sha256": "26ce95b9d9d1f765ca31a3a5caf4098462530a340777e51412c6fc06db5efbf2"
+  },
+  {
+    "id": "shield_break",
+    "file": "03_기동방어/shield_break_01.wav",
+    "seconds": 0.145,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -29.76,
+    "dc": 6.015821434985632e-06,
+    "clipped_samples": 0,
+    "sha256": "d85f9f328871821c705cc649b1dc480d025d86d34ed48837d08286c68a2104e5"
+  },
+  {
+    "id": "hurt",
+    "file": "03_기동방어/hurt_01.wav",
+    "seconds": 0.105,
+    "peak_dbfs": -19.54,
+    "rms_dbfs": -31.63,
+    "dc": 2.482580760168651e-06,
+    "clipped_samples": 0,
+    "sha256": "a984d5615aff1c59968b258cddedbdcc2c22c9c31407d5d11475a80b05aff85c"
+  },
+  {
+    "id": "burn",
+    "file": "03_기동방어/burn_01.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -27.52,
+    "rms_dbfs": -38.66,
+    "dc": -0.0001684015447443182,
+    "clipped_samples": 0,
+    "sha256": "775a5eeda30f7d0912fbef0fa18c31455d920605b8760821fcb91f820ab8da91"
+  },
+  {
+    "id": "parry",
+    "file": "03_기동방어/parry_01.wav",
+    "seconds": 0.13,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -32.06,
+    "dc": -1.2314625275440705e-05,
+    "clipped_samples": 0,
+    "sha256": "f906f2aa222ab27bddeac30c4b03de5eda1c8b5e65d890c8a2929ac3dc214006"
+  },
+  {
+    "id": "phase",
+    "file": "03_기동방어/phase_01.wav",
+    "seconds": 0.08,
+    "peak_dbfs": -25.84,
+    "rms_dbfs": -33.9,
+    "dc": -1.4869372049967448e-05,
+    "clipped_samples": 0,
+    "sha256": "a33074063e661adafa215368bc36f58a3c8fee5438c967bb50929a9d9f85500c"
+  },
+  {
+    "id": "revive",
+    "file": "03_기동방어/revive_01.wav",
+    "seconds": 0.39,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -30.21,
+    "dc": -2.9513367220886752e-05,
+    "clipped_samples": 0,
+    "sha256": "0cf592bda7e67add65da8381a462478c3b5735c1b92693d4c3836599ba981d73"
+  },
+  {
+    "id": "death",
+    "file": "03_기동방어/death_01.wav",
+    "seconds": 0.32,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -31.12,
+    "dc": 0.0003953973452250163,
+    "clipped_samples": 0,
+    "sha256": "7dbb46e1ece2913d2bdfdc660cc098a252b37516048051c43acff67e9fcf7f55"
+  },
+  {
+    "id": "chain",
+    "file": "04_특성스킬/chain_01.wav",
+    "seconds": 0.063,
+    "peak_dbfs": -26.44,
+    "rms_dbfs": -37.82,
+    "dc": -1.270556576037533e-05,
+    "clipped_samples": 0,
+    "sha256": "769efc2153bd08299a76b1f2dd3952e6c89b7f345442958c361f64eefc6ab2d6"
+  },
+  {
+    "id": "chain",
+    "file": "04_특성스킬/chain_02.wav",
+    "seconds": 0.063,
+    "peak_dbfs": -26.37,
+    "rms_dbfs": -37.82,
+    "dc": -1.0424820834366734e-05,
+    "clipped_samples": 0,
+    "sha256": "0e8f88969fbdb3270e5a03d34cc86cff42dc0c46f7fd83b297ef0754a7d6a581"
+  },
+  {
+    "id": "chain",
+    "file": "04_특성스킬/chain_03.wav",
+    "seconds": 0.063,
+    "peak_dbfs": -26.49,
+    "rms_dbfs": -37.79,
+    "dc": -1.4431262142443784e-05,
+    "clipped_samples": 0,
+    "sha256": "05998fe9941c3ba12aaaf20b0a0cf3c0b9e7e344b1cc0171479569175e952fdb"
+  },
+  {
+    "id": "freeze",
+    "file": "04_특성스킬/freeze_01.wav",
+    "seconds": 0.15,
+    "peak_dbfs": -18.93,
+    "rms_dbfs": -33.21,
+    "dc": -1.4101664225260417e-05,
+    "clipped_samples": 0,
+    "sha256": "c6d4edc604b523c87c6010fa6300c25c8019f7386c650cadf418a1962a7875a1"
+  },
+  {
+    "id": "blast",
+    "file": "04_특성스킬/blast_01.wav",
+    "seconds": 0.12,
+    "peak_dbfs": -20.76,
+    "rms_dbfs": -33.86,
+    "dc": 9.76509518093533e-05,
+    "clipped_samples": 0,
+    "sha256": "7197840f4f1404aad3663aaaae9b0c2f94a8d1bc5a1a580ed86adfd99747a368"
+  },
+  {
+    "id": "nova",
+    "file": "04_특성스킬/nova_01.wav",
+    "seconds": 0.21,
+    "peak_dbfs": -19.26,
+    "rms_dbfs": -30.5,
+    "dc": -9.733230348617312e-05,
+    "clipped_samples": 0,
+    "sha256": "e053f1f94e7ada12bd1327fc369f205dc5825f68a37381dfd93fcfc82b66b52c"
+  },
+  {
+    "id": "singularity",
+    "file": "04_특성스킬/singularity_01.wav",
+    "seconds": 0.23,
+    "peak_dbfs": -19.78,
+    "rms_dbfs": -31.51,
+    "dc": -0.00010036800218665082,
+    "clipped_samples": 0,
+    "sha256": "0f9fe4aa99893d93464748643ae51d210b38e1c1ded5b95d2837c3a5de57a2b2"
+  },
+  {
+    "id": "sun",
+    "file": "04_특성스킬/sun_01.wav",
+    "seconds": 0.12,
+    "peak_dbfs": -19.4,
+    "rms_dbfs": -32.06,
+    "dc": 7.984373304578993e-06,
+    "clipped_samples": 0,
+    "sha256": "e332f0055ddd7b5741b0dca632088ba1830023d02a650667b9fbb5264d00a03f"
+  },
+  {
+    "id": "judgment",
+    "file": "04_특성스킬/judgment_01.wav",
+    "seconds": 0.23,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -31.4,
+    "dc": 0.00021921517192453579,
+    "clipped_samples": 0,
+    "sha256": "d85c818a70aa5c53685b93c4dae0021b238e8a0ce0e364015558a2ccab51c65e"
+  },
+  {
+    "id": "execute",
+    "file": "04_특성스킬/execute_01.wav",
+    "seconds": 0.065,
+    "peak_dbfs": -20.75,
+    "rms_dbfs": -33.26,
+    "dc": -1.6373854417067307e-05,
+    "clipped_samples": 0,
+    "sha256": "34afb2c666bde446423e05a3c5b3e6747ae848aa5027b90a0f9ac03be352e70f"
+  },
+  {
+    "id": "ultimate",
+    "file": "04_특성스킬/ultimate_01.wav",
+    "seconds": 0.28,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -29.6,
+    "dc": -8.134387788318452e-05,
+    "clipped_samples": 0,
+    "sha256": "b96de73143cd5e3672d3609a59fec362c2a85ff100797b64fd4feed782bceb15"
+  },
+  {
+    "id": "ultimate_ready",
+    "file": "04_특성스킬/ultimate_ready_01.wav",
+    "seconds": 0.31,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -30.4,
+    "dc": -4.897579070060484e-06,
+    "clipped_samples": 0,
+    "sha256": "8dea87b223ec99169e3f7cc0cb8caf15898f22b25c9bfaa868fbb5238734bb29"
+  },
+  {
+    "id": "xp",
+    "file": "05_성장보상/xp_01.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -28.6,
+    "rms_dbfs": -41.34,
+    "dc": -1.5663378166429926e-05,
+    "clipped_samples": 0,
+    "sha256": "1cf30b156c423058734bfc1b4d0d1cb6a68f96173430022182464c8e7c6b00bd"
+  },
+  {
+    "id": "xp",
+    "file": "05_성장보상/xp_02.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -28.64,
+    "rms_dbfs": -41.33,
+    "dc": -1.672686952533144e-05,
+    "clipped_samples": 0,
+    "sha256": "922b0b25c32d4c2f203100c1a244f647f75e635216099fefbb595b7e652bea4f"
+  },
+  {
+    "id": "xp",
+    "file": "05_성장보상/xp_03.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -28.49,
+    "rms_dbfs": -41.33,
+    "dc": -1.4958237156723485e-05,
+    "clipped_samples": 0,
+    "sha256": "f31802a57eaa62e962a40038e1e05293e9b8069b235bd2e1984019eea77d5ef4"
+  },
+  {
+    "id": "buff",
+    "file": "05_성장보상/buff_01.wav",
+    "seconds": 0.16,
+    "peak_dbfs": -20.69,
+    "rms_dbfs": -32.77,
+    "dc": -3.218650817871094e-07,
+    "clipped_samples": 0,
+    "sha256": "7f1d7757904baf640c985aec98cae62584343e0215736fa28835627d07c84dd4"
+  },
+  {
+    "id": "levelup",
+    "file": "05_성장보상/levelup_01.wav",
+    "seconds": 0.3,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -30.16,
+    "dc": -1.2306637234157985e-05,
+    "clipped_samples": 0,
+    "sha256": "13d74bad4c6ab6c772c292669394134b9ddeb662592a48c89e4f8427f5b32c4b"
+  },
+  {
+    "id": "card_deal",
+    "file": "05_성장보상/card_deal_01.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -21.23,
+    "rms_dbfs": -35.66,
+    "dc": -0.00017856251109730115,
+    "clipped_samples": 0,
+    "sha256": "3a64de6f80496da17a3fde77b2900d5d210b0c79fa61383a4eee28ff47e24557"
+  },
+  {
+    "id": "card_flip",
+    "file": "05_성장보상/card_flip_01.wav",
+    "seconds": 0.035,
+    "peak_dbfs": -23.0,
+    "rms_dbfs": -37.17,
+    "dc": -1.880100795200893e-05,
+    "clipped_samples": 0,
+    "sha256": "d33bb42001cccf0f46b6cc9bd78760bd0cae250f8dc04c4fc8b480b7b4bf8c43"
+  },
+  {
+    "id": "card_rare",
+    "file": "05_성장보상/card_rare_01.wav",
+    "seconds": 0.2,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -32.02,
+    "dc": -1.4053980509440104e-05,
+    "clipped_samples": 0,
+    "sha256": "05ca3dffd8c30db04bbe73211d537f7ba92052d50dc2488cd0f3d91fba8a2ef1"
+  },
+  {
+    "id": "upgrade",
+    "file": "05_성장보상/upgrade_01.wav",
+    "seconds": 0.145,
+    "peak_dbfs": -19.72,
+    "rms_dbfs": -31.78,
+    "dc": 2.209893588362069e-06,
+    "clipped_samples": 0,
+    "sha256": "413a44e17ab786697702a6bfe0ee69dc3fb2d0909fff7e52c8306411360d6110"
+  },
+  {
+    "id": "divine",
+    "file": "05_성장보상/divine_01.wav",
+    "seconds": 0.34,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -30.01,
+    "dc": -9.265600466260722e-06,
+    "clipped_samples": 0,
+    "sha256": "fddf9214d06326bf96efa9d237d84f5119c505f3abf5eed3780a1dee018571ce"
+  },
+  {
+    "id": "boss",
+    "file": "06_보스/boss_01.wav",
+    "seconds": 0.44,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -31.44,
+    "dc": -5.984450831557765e-05,
+    "clipped_samples": 0,
+    "sha256": "f489653b30467006171072197c74617f0eb9bd4ce9554eaf24d523de9a032d34"
+  },
+  {
+    "id": "boss_skill",
+    "file": "06_보스/boss_skill_01.wav",
+    "seconds": 0.19,
+    "peak_dbfs": -19.67,
+    "rms_dbfs": -33.22,
+    "dc": -0.00010856494568941886,
+    "clipped_samples": 0,
+    "sha256": "a821205272fe05e68c9fdb5bae7bb0f98fe50b477abe778830bacb15b43b7f3b"
+  },
+  {
+    "id": "boss_laser",
+    "file": "06_보스/boss_laser_01.wav",
+    "seconds": 0.19,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -30.95,
+    "dc": -6.239372387266996e-05,
+    "clipped_samples": 0,
+    "sha256": "b1cf8eaabc51de25537578949ac6c4e99cb6cbfbd4e6738f5feff7dcb74616f6"
+  },
+  {
+    "id": "boss_phase",
+    "file": "06_보스/boss_phase_01.wav",
+    "seconds": 0.4,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -31.22,
+    "dc": -7.494926452636719e-05,
+    "clipped_samples": 0,
+    "sha256": "4d51fd01d76c6c343c2e286e2b0ff4124ea4673ef214d41242774617e1c4570d"
+  },
+  {
+    "id": "boss_defeated",
+    "file": "06_보스/boss_defeated_01.wav",
+    "seconds": 0.4,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -31.63,
+    "dc": 0.00018588860829671223,
+    "clipped_samples": 0,
+    "sha256": "1b91c6b8c3e9c26416bb5999a4f956e3538ff01991a5d3f8bb6c57f9a08fdd79"
+  },
+  {
+    "id": "ui_hover",
+    "file": "07_UI/ui_hover_01.wav",
+    "seconds": 0.025,
+    "peak_dbfs": -28.65,
+    "rms_dbfs": -42.25,
+    "dc": 2.1514892578125e-05,
+    "clipped_samples": 0,
+    "sha256": "0cc6af6552339e6835b8d9b4c31623f94f9a6fe4756c6356cab438a2f25ce649"
+  },
+  {
+    "id": "ui_click",
+    "file": "07_UI/ui_click_01.wav",
+    "seconds": 0.04,
+    "peak_dbfs": -22.64,
+    "rms_dbfs": -37.12,
+    "dc": -2.2745132446289064e-05,
+    "clipped_samples": 0,
+    "sha256": "3fbba495722ca311dd7cce4f24fc82de058e1d581e6bf9f04f125e2a890588b9"
+  },
+  {
+    "id": "ui_open",
+    "file": "07_UI/ui_open_01.wav",
+    "seconds": 0.055,
+    "peak_dbfs": -21.96,
+    "rms_dbfs": -36.19,
+    "dc": 5.347511985085227e-05,
+    "clipped_samples": 0,
+    "sha256": "c52dd3145cff8388d4c72f02fd58400b1b2f06c40ca415f0f7401a1d23dcf6b8"
+  },
+  {
+    "id": "ui_close",
+    "file": "07_UI/ui_close_01.wav",
+    "seconds": 0.045,
+    "peak_dbfs": -21.07,
+    "rms_dbfs": -35.48,
+    "dc": -0.000320505212854456,
+    "clipped_samples": 0,
+    "sha256": "79e404f6c5cb624052128b6a1d097c23239bad08a70e85c16af476ca318d3729"
+  },
+  {
+    "id": "ambient",
+    "file": "08_환경/ambient_01.wav",
+    "seconds": 4.0,
+    "peak_dbfs": -40.85,
+    "rms_dbfs": -48.7,
+    "dc": -1.529200871785482e-05,
+    "clipped_samples": 0,
+    "sha256": "ff51892f8a353f39cf74f2725b124bbbaf7c9cbc28bc3b75e997dead305004ce"
+  }
+]

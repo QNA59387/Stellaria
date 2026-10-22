@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.6", "GL Compatibility")
 [autoload]
 
 App="*res://scripts/core/app.gd"
+StellariaAudio="*res://assets/audio/sfx/director.gd"
 FunplayMcpRuntimeBridge="*res://addons/funplay_mcp/runtime/funplay_mcp_runtime_bridge.gd"
 
 [display]

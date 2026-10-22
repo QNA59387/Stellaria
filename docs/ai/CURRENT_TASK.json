@@ -1,22 +1,25 @@
 {
-    "task_id": "USER-BATCH-1021B",
+    "task_id": "SHIP-FX-1021",
     "owner": null,
     "agent": "claude-opus-5-5; effort not exposed",
     "status": "idle",
     "started_at": "2026-10-21",
-    "notes": "USER-BATCH-1021B paused at the user request (usage). Code committed; full regression b1021 result not yet read; screen-wide damage numbers not reproduced (ask which card). See HANDOFF_LOG.",
+    "notes": "SHIP-FX-1021 done (bc92c07): shield bubble hitbox and look, stamina dash flash, dash redesign, engine flames and trail, crusher core. Claude ownership released; the parallel SFX task keeps its own entry.",
     "parallel_audio_task": {
         "task_id": "SFX-20261021",
-        "owner": "codex",
+        "owner": null,
         "agent": "current Codex session; model/effort not exposed",
-        "status": "in_progress",
+        "status": "awaiting_verification",
+        "handoff": "User selected R4 B: shoot/hit_enemy/kill/hurt applied byte-identical to auditioned prototypes in all10 slots. Other54 WAVs hash-identical. Runtime378/0, pack465/0. Live listening pending; see SFX_20261021.md. Claim released.",
         "authorization": "User explicitly requested concurrent audio production while Claude handles gameplay. Primary Claude claim preserved.",
         "exclusive_paths": [
             "assets/audio/sfx/",
             "tools/audio_pack/",
-            "project.godot"
+            "project.godot",
+            "scripts/core/run.gd: audio construction/release only",
+            "scripts/ui/panel_view.gd: volume preview only"
         ],
-        "constraints": "Do not edit Claude-owned scripts, tests or gameplay. Audio bridge isolated under assets/audio/sfx. Preserve BGM and user volume settings. Human listening remains pending."
+        "constraints": "Clean-r3: only assets/audio/sfx and tools/audio_pack implementation. Claude SHIP-FX claim active: do not edit scripts, project settings or visual work. Preserve BGM and saved volume. Fix hover per entry and dry distinct cue families. Human listening pending."
     },
     "files_in_scope": [
         "scripts/",

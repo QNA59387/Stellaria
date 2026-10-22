@@ -208,19 +208,8 @@ func _boss_cards(kind: String) -> void:
 func _build_audio() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	for kind: String in ["ambient", "shoot", "enemy_shoot", "sniper", "laser", "shield_cast", "shield_break", "hit", "kill", "xp"]:
-		var player := AudioStreamPlayer.new()
-		var file: String = {"shoot": "shot", "enemy_shoot": "enemy-shot", "shield_cast":"shield-cast", "shield_break": "shield-break"}.get(kind, kind)
-		player.stream = load("res://assets/audio/%s.wav" % file)
-		player.volume_db = -22 if kind == "ambient" else (-13 if kind == "shoot" else -8)
-		player.bus = String({"ambient": "Ambient", "shoot": "Shot", "enemy_shoot": "Enemy", "sniper": "Enemy", "laser": "Enemy", "shield_cast": "Shield", "shield_break": "Shield"}.get(kind, "Hit"))
-		add_child(player)
-		audio[kind] = player
-	state.event.connect(func(kind: String) -> void:
-		if audio.has(kind): audio[kind].play())
-	var ambient: AudioStreamPlayer = audio.ambient
-	ambient.finished.connect(ambient.play)
-	ambient.play()
+	# SFX owns its bounded pool and state hooks; do not create duplicate legacy players.
+	get_node("/root/StellariaAudio").attach_run(self)
 	# One music player for the whole run; MusicDirector decides the track.
 	music_player = AudioStreamPlayer.new()
 	music_player.name = "Music"
@@ -244,6 +233,8 @@ func _play_music() -> void:
 	if music_player.stream != null: music_player.play()
 
 func _release_audio() -> void:
+	var sound := get_node_or_null("/root/StellariaAudio")
+	if sound != null: sound.release_run(self)
 	if is_instance_valid(music_player):
 		music_player.stop()
 		music_player.stream = null

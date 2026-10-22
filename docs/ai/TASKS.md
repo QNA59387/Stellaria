@@ -1,5 +1,11 @@
 # TASKS
 
+2026-10-21 SFX R4 B user selection applied to four cues; runtime378/0, pack465/0, other54 WAVs unchanged. Awaiting in-game HUMAN listening; next current Codex scoped tuning. Queue22/31 (71.0%) unchanged. Details SFX_20261021.md.
+
+2026-10-21 latest SFX clean-r3: user feedback implemented; dry differentiated audio, per-entry hover, single tab transition click. Runtime 378/0, pack 455/0, browser65 passed. Awaiting HUMAN listening/independent review; next current Codex scoped adjustment if requested (model/effort not exposed). Overall22/31 (71.0%), no phase closure. See SFX_20261021.md; older measurements below historical.
+
+2026-10-21 user-assigned audio subtask SFX-20261021: production/integration complete, awaiting human listening and independent review. 54 cues / 64 WAVs plus listening catalog; audio 364/0 headless, 366/0 no-window, package 452/0. Full game regression still has the same five pre-existing failures. See [SFX_20261021.md](SFX_20261021.md). Existing queue remains 22/31 (71.0%); no phase promotion.
+
 Latest P6-06 A/B: validation/20261014-background-recede-background-before.png vs -after.png. Background grading only, meteor shader unchanged; user chooses look next. Codex follow-up, effort not exposed;22/31 unchanged.
 
 Latest visual checkpoint: validation/20261014-nebula-fill-game.png; less white highlight, navy/violet shadow and broad weak cool fill. Await user look approval; next current Codex scoped tuning, effort not exposed.22/31 unchanged.

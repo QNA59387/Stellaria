@@ -1,0 +1,127 @@
+{
+  "prototype_files": 20,
+  "runtime_modified": false,
+  "human_listening": "pending",
+  "files": [
+    {
+      "file": "A_shoot.wav",
+      "seconds": 0.038,
+      "peak_dbfs": -24.909405166287883,
+      "sha256": "9a6d463d5a2b39372b0fa2f090c693e6ca1292b46ae5137440d89e29a8d91ed4"
+    },
+    {
+      "file": "A_hit_enemy.wav",
+      "seconds": 0.027,
+      "peak_dbfs": -29.04233152015937,
+      "sha256": "bdcfe4fcf6bca884960ca231dd1cb4f90213cafb33da7c9af7a20513b42a3619"
+    },
+    {
+      "file": "A_kill.wav",
+      "seconds": 0.063,
+      "peak_dbfs": -22.773810791096764,
+      "sha256": "61886618dc6c65ae5adfeba8ab3e30c7dcf86b5962c57224b5389113e483af31"
+    },
+    {
+      "file": "A_hurt.wav",
+      "seconds": 0.085,
+      "peak_dbfs": -18.311337257720602,
+      "sha256": "df5103dbcfb99bad4058c8659a9be8936e004de437d3aa126fa28925b223853f"
+    },
+    {
+      "file": "A_mix.wav",
+      "seconds": 7.0,
+      "peak_dbfs": -18.311337257720602,
+      "sha256": "cb773e5ddbebc3fe5124e8dd39213a8969e1db16e887dfa543f0ff8e01063570"
+    },
+    {
+      "file": "B_shoot.wav",
+      "seconds": 0.055,
+      "peak_dbfs": -26.620848990947955,
+      "sha256": "d9cf10f052e8ca9b04edf4bd971a686ce60f776cb4606741e3fda8e01a1af7f7"
+    },
+    {
+      "file": "B_hit_enemy.wav",
+      "seconds": 0.034,
+      "peak_dbfs": -29.544545931819993,
+      "sha256": "9abab51aa1d017af21c8b079f6c37b66fde54f6035dd3bdc43efb93ab59fc092"
+    },
+    {
+      "file": "B_kill.wav",
+      "seconds": 0.085,
+      "peak_dbfs": -24.41086048709051,
+      "sha256": "c5a8050c2ceb225f132346efa1665addae353dc7f6e2f449b7d83086ee22fe72"
+    },
+    {
+      "file": "B_hurt.wav",
+      "seconds": 0.105,
+      "peak_dbfs": -19.540037664990017,
+      "sha256": "a984d5615aff1c59968b258cddedbdcc2c22c9c31407d5d11475a80b05aff85c"
+    },
+    {
+      "file": "B_mix.wav",
+      "seconds": 7.0,
+      "peak_dbfs": -19.540037664990017,
+      "sha256": "14a092a580f914070ca166658a34fde744592f6e285780fd29319ffb032a5764"
+    },
+    {
+      "file": "C_shoot.wav",
+      "seconds": 0.06,
+      "peak_dbfs": -23.960268768492377,
+      "sha256": "1803843dfc23feb3fea6f91f5c002bc7a5a0bbf5e8e96c70a45a316754f2677c"
+    },
+    {
+      "file": "C_hit_enemy.wav",
+      "seconds": 0.04,
+      "peak_dbfs": -25.281101698392273,
+      "sha256": "cb687d327b8fa9480661a053315c1c42ddb22a814f05cca10cb1ff0339a4e3ac"
+    },
+    {
+      "file": "C_kill.wav",
+      "seconds": 0.095,
+      "peak_dbfs": -19.51744103228818,
+      "sha256": "592219a192c1b6ec234b14e39e321c587d2afbcc78f723322d6f96ad00a295d4"
+    },
+    {
+      "file": "C_hurt.wav",
+      "seconds": 0.115,
+      "peak_dbfs": -18.00051964147548,
+      "sha256": "34b78cb9c39b8751eeb2aca7b2d3b6c3a4381ccb34f3759b147ddae9fe9afbae"
+    },
+    {
+      "file": "C_mix.wav",
+      "seconds": 7.0,
+      "peak_dbfs": -18.00051964147548,
+      "sha256": "1bf1c7368af770c10bfa5b8fd2e7c03c2484a4cd0d7b0d4995aa979ad4d11aae"
+    },
+    {
+      "file": "D_shoot.wav",
+      "seconds": 0.065,
+      "peak_dbfs": -26.054595610837513,
+      "sha256": "9d2da424ef1b9cdeae44490ad6ede953b499d90aad560a3f73e6ba92ed75642a"
+    },
+    {
+      "file": "D_hit_enemy.wav",
+      "seconds": 0.045,
+      "peak_dbfs": -28.689257760976616,
+      "sha256": "499b4e17db16f8b3d5369a1d7b1491c1c8b1200fa98bd131327f8cca4f896c0f"
+    },
+    {
+      "file": "D_kill.wav",
+      "seconds": 0.1,
+      "peak_dbfs": -23.99798801075626,
+      "sha256": "6d609e6751826b50740dd850334b20a8f6f7c749f68cd083180af690e3d11bf0"
+    },
+    {
+      "file": "D_hurt.wav",
+      "seconds": 0.125,
+      "peak_dbfs": -19.306878712242504,
+      "sha256": "d5b900dd4718e0783c8fc18efb25bd9cbb3ffb87d620b6cffcf70ea62927b531"
+    },
+    {
+      "file": "D_mix.wav",
+      "seconds": 7.0,
+      "peak_dbfs": -19.306878712242504,
+      "sha256": "b802b473bc16a8e4b397a5293c72c3953beb74f37c8bc8d78afbb7f592822773"
+    }
+  ]
+}

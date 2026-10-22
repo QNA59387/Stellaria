@@ -389,13 +389,8 @@ func _step_button(text: String, action: Callable) -> Button:
 ## A short sound on the given bus so a change of its loudness can be heard.
 func _feedback_sound(bus: String) -> void:
 	if DisplayServer.get_name() == "headless": return
-	var player := AudioStreamPlayer.new()
-	player.stream = load("res://assets/audio/hit.wav")
-	player.bus = bus
-	player.volume_db = -8.0
-	player.finished.connect(player.queue_free)
-	(Engine.get_main_loop() as SceneTree).root.add_child(player)
-	player.play()
+	var sound := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("StellariaAudio")
+	if sound != null: sound.preview(bus)
 
 ## The odds tab: the share of every rarity (left) and of every attribute (right) as a coloured bar with its percentage.
 func _odds(parent: Control) -> void:

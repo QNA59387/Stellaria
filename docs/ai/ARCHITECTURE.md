@@ -96,3 +96,7 @@ No settings file and no shared (online) leaderboard yet: P6-08 and P5-03. Never 
 ## 8. Do-not-touch areas
 
 `addons/funplay_mcp/` (third-party addon), `reference/arcade/` (original source of truth), `.funplay/` (Funplay-generated), `.godot/` (cache).
+
+## 9. SFX update (2026-10-21; supersedes historical Run SFX description above)
+
+`StellariaAudio` autoload (`assets/audio/sfx/director.gd`) owns a bounded 14-voice SFX pool and separate ambience, reading existing category mute/gain settings and feeding an SFX-only limiter bus into Master. Run delegates SFX setup/release; it still owns Music unchanged. The adapter observes four state signals, progression/drone edges, card reveal timestamps and button actions without changing simulation. `library.gd` explicitly preloads all edited WAVs for export dependency discovery. Generation, provenance, listening catalog and quiet test tooling live under `tools/audio_pack/` (excluded from exports). See SFX_20261021.md for verification and remaining human acceptance.

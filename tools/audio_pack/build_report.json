@@ -1,0 +1,10 @@
+{
+  "cues": 54,
+  "wav_files": 64,
+  "sample_rate": 48000,
+  "format": "mono PCM16",
+  "total_clipped": 0,
+  "max_peak_dbfs": -18.0,
+  "demo_peak_dbfs": -18.37375897368949,
+  "human_listening": "PENDING"
+}

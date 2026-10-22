@@ -1,0 +1,20 @@
+[
+  {
+    "pack": "sci-fi-sounds",
+    "page": "https://kenney.nl/assets/sci-fi-sounds",
+    "url": "https://kenney.nl/media/pages/assets/sci-fi-sounds/6b296f9ecf-1677589334/kenney_sci-fi-sounds.zip",
+    "file": "sci-fi-sounds.zip",
+    "license": "CC0-1.0",
+    "sha256": "119340f351a5098ad814f78719438c0da355a9ce8a4c8a3af6a8d48aa3d49e04",
+    "bytes": 5875104
+  },
+  {
+    "pack": "interface-sounds",
+    "page": "https://kenney.nl/assets/interface-sounds",
+    "url": "https://kenney.nl/media/pages/assets/interface-sounds/fa43c1dd4d-1677589452/kenney_interface-sounds.zip",
+    "file": "interface-sounds.zip",
+    "license": "CC0-1.0",
+    "sha256": "f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232",
+    "bytes": 834536
+  }
+]

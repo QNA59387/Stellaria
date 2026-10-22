@@ -15,6 +15,14 @@ Read-only inspection confirmed a clean working tree before planning, an idle cla
 
 ## 1. Snapshot
 
+2026-10-21 SFX selection: user chose R4 B for shoot/hit_enemy/kill/hurt. Exact prototype PCM applied to10 slots; remaining54 WAVs unchanged by hash. Runtime378/0, pack465/0; live listening pending. See SFX_20261021.md. Queue22/31 unchanged.
+
+2026-10-21 SFX clean-r3 supersedes soft-r2: 53 active dry cues across six families, no propulsion samples/reverb; responsive per-entry hover and single dry ESC tab clicks. Runtime 378/0, pack 455/0, browser 65 media passed. Only audio/tools changed; Claude SHIP-FX preserved. Human listening, independent review and export pending. See SFX_20261021.md. Queue 22/31 unchanged.
+
+2026-10-21 SFX soft-r2: user rejected the initial abrasive mix. Replaced crunchy blasts/kills and buzzing electronic cues, reduced high frequencies/levels/tails, reduced SFX voices to 8 and disabled persistent ambience. New audio 367/0, pack 452/0, browser 65 media loaded. BGM and simulation unchanged; user listening still pending. See SFX_20261021.md latest revision; older audio measurements below are historical.
+
+2026-10-21 SFX production (Codex, user-assigned): 54 edited CC0 cues / 64 WAVs, SFX-only bounded audio director and portable Korean listening catalog are implemented. BGM/gameplay unchanged. Audio checks 364/0 headless and 366/0 no-window rendering; pack 452/0; browser loads all 65 listening items. Full existing regression reconciles to 59/64 passing, the same five failures as the pre-audio b1021 baseline. Human listening, independent review and exported build remain pending; no MCP tool available this session. See [SFX_20261021.md](SFX_20261021.md) for exact logs, limits and files. Queue unchanged 22/31.
+
 2026-10-20 boss redesign W1 (Claude Opus 5.5): `scripts/combat/boss_patterns.gd` holds the 20-pattern table, the weighted selection engine and phase-up scaling of BOSS_DESIGN.md v2; `tests/boss_patterns_test.gd` 32/0. Not wired into the bosses yet (W3+). Waiting for the user before W2.
 
 2026-10-21 follow-up (Claude Opus 5.5): kind 11 (가속) deleted from the code (24 implemented kinds), matte solid mine spikes, no sniper satellites, no flame tongues on the explosion meteor, cutter flame at its notch, 3 px health-bar gaps, Overwatch-like ultimate-ready effect, rounded comet trail ends. Regression: only the 2 pre-existing failures.
