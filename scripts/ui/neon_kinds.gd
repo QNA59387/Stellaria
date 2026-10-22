@@ -777,6 +777,17 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 		current.append(point)
 		last_owner = owner
 	if not current.is_empty(): runs.append(current)
+	# A trail whose comet is gone (user report 2026-10-22: its end stayed a round blob where the comet died): the newest points narrow
+	# to a point instead, so the trail ends like a streak that has run out.
+	for run: Array in runs:
+		var last: Dictionary = run[-1]
+		if heads.has(int(last.owner)) or run.size() < 3: continue
+		var taper := mini(8, run.size() - 1)
+		for k in taper:
+			var point: Dictionary = run[run.size() - 1 - k]
+			var u := float(k) / float(taper)
+			point.reach = float(point.reach) * (0.08 + 0.92 * u)
+			point.alpha = float(point.alpha) * (0.4 + 0.6 * u)
 	for run: Array in runs:
 		var newest: Dictionary = run[-1]
 		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < (90.0 if float(fades.get(newest.owner, 1.0)) >= 1.0 else 260.0):

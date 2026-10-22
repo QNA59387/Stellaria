@@ -136,11 +136,12 @@ static func draw_motif(canvas: CanvasItem, group: String, rect: Rect2, time: flo
 				canvas.draw_line(Vector2(x - sparkle, y), Vector2(x + sparkle, y), Color(col, a * 3.0 * sin(cycle * PI)), 1.2, true)
 				canvas.draw_line(Vector2(x, y - sparkle), Vector2(x, y + sparkle), Color(col, a * 3.0 * sin(cycle * PI)), 1.2, true)
 		"체력":
-			var base_y := rect.end.y - 70.0
-			var points := PackedVector2Array()
-			for i in 24:
-				var x := rect.position.x + 10.0 + float(i) * (rect.size.x - 20.0) / 23.0
-				var phase := fposmod(time * 0.9 - float(i) * 0.045, 1.0)
-				var y := base_y - (14.0 * exp(-pow((phase - 0.5) * 11.0, 2.0)) - 6.0 * exp(-pow((phase - 0.62) * 14.0, 2.0)))
-				points.append(Vector2(x, y))
-			canvas.draw_polyline(points, Color(col, a * 3.0), 1.8, true)
+			# Small green crosses rising like the 화염 embers (2026-10-22: the heartbeat line ran over the card's text).
+			for k in 12:
+				var cycle := fposmod(time * 0.3 + float(k) * 0.193, 1.0)
+				var x := rect.position.x + rect.size.x * fposmod(float(k) * 0.41 + 0.05 * sin(time * 0.8 + float(k)), 1.0)
+				var y := rect.end.y - 6.0 - cycle * rect.size.y * 0.8
+				var arm := 3.2 * (1.0 - cycle) + 1.2
+				var c := Color(col, a * 2.4 * sin(cycle * PI))
+				canvas.draw_line(Vector2(x - arm, y), Vector2(x + arm, y), c, 1.6, true)
+				canvas.draw_line(Vector2(x, y - arm), Vector2(x, y + arm), c, 1.6, true)

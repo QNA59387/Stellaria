@@ -46,6 +46,11 @@ func _init() -> void:
 func text_at(at: Vector2) -> String:
 	var hovered := get_viewport().gui_get_hovered_control()
 	if hovered != null and hovered != self and hovered.tooltip_text != "": return hovered.tooltip_text
+	# Controls that another HUD element lies over (the ultimate gauge, user report 2026-10-22: hovering showed nothing) register in
+	# the "tooltip_spots" group and are found by their rectangle.
+	for node: Node in get_tree().get_nodes_in_group("tooltip_spots"):
+		var spot := node as Control
+		if spot != null and spot.is_visible_in_tree() and spot.tooltip_text != "" and spot.get_global_rect().has_point(at): return spot.tooltip_text
 	var scene: Node = get_tree().current_scene
 	if scene == null or scene.get("state") == null:
 		scene = null
@@ -70,15 +75,19 @@ func _process(_dt: float) -> void:
 		_panel.visible = false
 		return
 	if _label.text != text:
-		_label.text = text
-		_label.custom_minimum_size.x = 0.0
-		_label.size = Vector2.ZERO
-		_panel.size = Vector2.ZERO
-		# Wrap long text at a readable width.
+		# A text that only ticks (a buff's seconds left) keeps the panel's size: resizing every frame made it flicker (2026-10-22).
 		var font: Font = Fonts.ui()
 		var widest := 0.0
 		for line in text.split("\n"): widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
-		_label.custom_minimum_size.x = minf(widest + 4.0, 380.0)
+		var width := minf(widest + 4.0, 380.0)
+		var same_shape: bool = _panel.visible and text.count("\n") == _label.text.count("\n") and absf(width - _label.custom_minimum_size.x) < 24.0
+		_label.text = text
+		if not same_shape:
+			# Wrap long text at a readable width.
+			_label.custom_minimum_size.x = 0.0
+			_label.size = Vector2.ZERO
+			_panel.size = Vector2.ZERO
+			_label.custom_minimum_size.x = width
 	_panel.visible = true
 	var screen := Vector2(1280, 720)
 	var target := at + Vector2(18, 20)

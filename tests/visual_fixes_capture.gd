@@ -37,6 +37,7 @@ func capture() -> void:
 		"perkgauge": await perk_gauge_shot()
 		"ultfx": await ult_fx_shots()
 		"shots": await ship_shots()
+		"cometdeath": await comet_death_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -400,6 +401,27 @@ func ship_shots() -> void:
 		await shoot("shots-" + id)
 		run.queue_free()
 		await process_frame
+
+func comet_death_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.player = Vector2(640, 650)
+	var comet: Dictionary = s.spawn_enemy(Vector2(200, 200), 20)
+	comet.pos = Vector2(200, 200); comet.velocity = Vector2(300, 80); comet.hp = 1.0e6; comet.max_hp = 1.0e6
+	for frame in 90:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+		await process_frame
+	var at: Vector2 = comet.pos
+	print("COMET_AT ", at)
+	s.Effects.damage(s, comet, 2.0e6, false)
+	for frame in 40:
+		s.invincible = 1.0
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+		await process_frame
+		if frame in [1, 5, 12, 25]: await shoot("comet-death-%d" % frame)
+	run.queue_free()
+	await process_frame
 
 func fresh_run() -> Node:
 	var run: Node = load("res://scenes/run.tscn").instantiate()

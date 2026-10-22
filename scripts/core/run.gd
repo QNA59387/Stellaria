@@ -563,6 +563,7 @@ func _build_ui() -> void:
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
+	ult_gauge.add_to_group("tooltip_spots") # its tooltip shows even under the vitals plate
 	root.add_child(ult_gauge)
 	# Right side: the attribute window (open at the start of a run, E toggles it).
 	attribute_panel = AttributePanel.new()
