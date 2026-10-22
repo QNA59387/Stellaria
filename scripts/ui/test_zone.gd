@@ -72,7 +72,7 @@ func choose(id: String) -> void:
 	state.apply_ship(id)
 	state.spawning = false
 	state.treasure_next = INF
-	state.max_hp = 1.0e6; state.hp = 1.0e6
+	# The ship keeps its real maximum health (철벽 요새 measures its charge against it); it is refilled every tick instead.
 	state.player = CENTRE + Vector2(0, 170)
 	state.target_mode = "ship"
 	state.ult_charge = 100.0
