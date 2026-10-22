@@ -56,6 +56,7 @@ static func attack_factor(s: RefCounted) -> float:
 	return 1.3 if focused(s) else 1.0
 
 static func speed_factor(s: RefCounted) -> float:
+	if float(s.ult_fortress) > 0.0: return 1.3 # 철벽 요새: +30% speed to ram with (2026-10-23)
 	if focused(s): return 1.15
 	return 1.3 if String(s.ship_id) == "titan" and float(s.trait_speed_until) > float(s.elapsed) else 1.0
 

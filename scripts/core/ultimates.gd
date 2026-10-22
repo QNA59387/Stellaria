@@ -228,6 +228,9 @@ static func _fortress_burst(s: RefCounted) -> void:
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 480.0)
 	s.shake.emit(10.0, 0.6)
 	s.ult_absorbed = 0.0
+	# Then the shield comes back full (user request 2026-10-23).
+	s.shield_lock = 0.0
+	s.shield = s.stat("shield")
 
 ## 절대 균열: every tick cuts the maximum health of the enemies inside by 5% of their original, down to -50% (-25% for bosses), and gives
 ## the ship 1 health for each enemy cut.

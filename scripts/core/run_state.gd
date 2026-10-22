@@ -480,7 +480,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	fire_timer -= dt
 	# Manual fire with nothing pointed at: the volley flies straight at the cursor.
 	if fire_mode == "manual" and target.is_empty() and firing: target = {"id": 0, "pos": mouse, "radius": 0.0, "hp": 1.0, "kind": -1}
-	if firing and not dying and ult_rewind <= 0.0 and fire_timer <= 0 and not target.is_empty():
+	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
+	if firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
