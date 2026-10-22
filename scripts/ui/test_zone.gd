@@ -97,8 +97,7 @@ func _physics_process(dt: float) -> void:
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
-	readout.text = "DPS %s
-마우스를 올리고 WASD 이동 · Q 대쉬 · Space 궁극기" % _short(total / 5.0)
+	readout.text = "DPS %s\n(마우스를 올린 동안) WASD · Q 대쉬 · Space 궁극기" % _short(total / 5.0)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if state == null or not get_global_rect().has_point(get_global_mouse_position()): return
