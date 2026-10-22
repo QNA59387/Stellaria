@@ -258,5 +258,18 @@ func verify() -> void:
 	sw.ShipKits.on_kill(sw, {"kind": 0})
 	check(is_equal_approx(sw.stamina, 14.0), "스위프트: a kill gives 4 stamina")
 
+	# --- 2026-10-22: the dash gimmicks hurt a ship that does not dash through them ---
+	for dash_through: bool in [false, true]:
+		var g := fresh()
+		var boss: Dictionary = g.BossFlow.begin(g, 13)
+		g.boss_intro = 0.0
+		g.player = Vector2(640, 400); g.invincible = 0.0; g.shield = 0.0; g.shield_lock = 99.0
+		g.BossMoves._closing_ring(g, boss, 1)
+		var start_hp: float = g.hp
+		for i in 90:
+			if dash_through: g.dash_time = 0.2
+			g.BossMoves._advance_dash_gimmicks(g, 1.0 / 60.0)
+		check((g.hp < start_hp) != dash_through, "수렴 고리: %s" % ("dashing the whole time: untouched" if dash_through else "staying put: hit"))
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

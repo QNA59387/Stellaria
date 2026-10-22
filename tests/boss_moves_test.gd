@@ -33,7 +33,7 @@ func arena(kind: int, phase: int) -> Array:
 
 ## What a pattern leaves on the field right now.
 func traces(s: RefCounted, e: Dictionary) -> int:
-	return s.hostile.size() + s.boss_slashes.size() + s.boss_hazards.size() + s.boss_marks.size() + s.boss_zones.size() + s.boss_fields.size() + s.boss_safe.size() + s.boss_clones.size() + s.corner_sweeps.size() + (1 if float(e.get("dash", 0.0)) > 0.0 else 0) + (1 if float(e.get("weak", 0.0)) > 0.0 else 0) + s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size()
+	return s.hostile.size() + s.boss_slashes.size() + s.boss_hazards.size() + s.boss_marks.size() + s.boss_zones.size() + s.boss_fields.size() + s.boss_safe.size() + s.boss_clones.size() + s.corner_sweeps.size() + s.boss_waves.size() + s.boss_rings.size() + (1 if float(e.get("dash", 0.0)) > 0.0 else 0) + (1 if float(e.get("weak", 0.0)) > 0.0 else 0) + s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size()
 
 func verify() -> void:
 	# --- Every pattern of every phase runs and leaves something ---

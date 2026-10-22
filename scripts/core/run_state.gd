@@ -96,6 +96,9 @@ var perks_enabled := true
 var storm: Dictionary = {}
 ## 절대 균열's afterimages: {pos, radius, life, kind} (Ultimates.on_kill).
 var void_echoes: Array[Dictionary] = []
+## The dash gimmicks (BossMoves #24, #25): sweeping waves and closing rings.
+var boss_waves: Array[Dictionary] = []
+var boss_rings: Array[Dictionary] = []
 var perk_tier := 0
 var rewind_clock := 0.0
 var rewind_path: Array = []

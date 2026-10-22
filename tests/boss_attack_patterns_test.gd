@@ -104,7 +104,10 @@ func verify() -> void:
 	check(rocks.size() == 4 and s.boss_hazards.filter(func(h: Dictionary) -> bool: return h.get("tether", false)).size() == 4, "phase 2: four tethered rocks")
 	s.hostile.clear()
 	for i in 6 * 60 + 2: Moves.advance(s, 1.0 / 60.0)
-	check(s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).is_empty() and s.hostile.size() >= 4 * 10, "after 6 s each rock bursts into shots and is gone (not a kill)")
+	check(s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size() == 4 and s.hostile.size() >= 4 * 10, "after 6 s each rock bursts into shots and stays (2026-10-22: rocks stack)")
+	check(rocks.all(func(x: Dictionary) -> bool: return is_equal_approx(float(x.max_hp), 100.0)), "the rocks have 100 health")
+	for k in 6: Moves.fire(s, e)
+	check(s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer")).size() == Moves.LINK_ROCK_CAP, "more casts stack them up to 20")
 	check(s.kills == 0, "a burst is not a kill")
 
 	# --- Corner sweeps still kill on touch ---

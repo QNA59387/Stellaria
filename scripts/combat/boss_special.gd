@@ -20,7 +20,7 @@ static func clear(s: RefCounted) -> void:
 	s.boss_cores.clear(); s.boss_marks.clear()
 	s.boss_summons.clear(); s.boss_teleports.clear()
 	s.boss_shots.clear(); s.boss_zones.clear(); s.boss_fields.clear(); s.boss_safe.clear(); s.boss_clones.clear()
-	s.boss_slashes.clear(); s.boss_cover.clear()
+	s.boss_slashes.clear(); s.boss_cover.clear(); s.boss_waves.clear(); s.boss_rings.clear()
 	s.boss_arena_radius = 730.0
 
 static func ranged(s: RefCounted, e: Dictionary) -> float:

@@ -84,6 +84,8 @@ static func action_time(e: Dictionary, id: int) -> float:
 		21: return _meteor_gap(n) * float(METEOR_WAVES - 1) + 0.6
 		22: return _curtain_gap(n) * float(_curtain_walls(n)) + 1.2
 		23: return SLASH_GAP * float(Patterns.count(23, n)) + 0.9
+		24: return 2.2 + (1.2 if n >= 3 else 0.0)
+		25: return CLOSE_TIME + 0.6
 	return 0.5
 
 ## Runs while the telegraph counts down.
@@ -122,6 +124,8 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		21: pass
 		22: e.emit_t = 0.0; e.emitted = 0
 		23: pass
+		24: _breach_waves(s, e, n)
+		25: _closing_ring(s, e, n)
 	if Patterns.shake(id, n) > 0.0: s.shake.emit(Patterns.shake(id, n), 0.35 * Patterns.shake_time(n))
 
 ## Runs while the pattern plays out.
@@ -221,6 +225,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		if cover.life <= 0.0: s.boss_cover.erase(cover)
 	_advance_fields(s, dt)
 	_advance_safe(s, dt)
+	_advance_dash_gimmicks(s, dt)
 	_advance_summon_bursts(s, dt)
 	for clone: Dictionary in s.boss_clones.duplicate():
 		clone.life = float(clone.life) - dt
@@ -683,6 +688,76 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 		var angle := PI * 0.5 if side == 0 else (0.0 if side == 1 else PI)
 		shot(s, e, origin, angle, 0.9 + 0.08 * float(n - 1), {"radius": 7.0, "curtain": true})
 	s.event.emit("enemy_shoot")
+
+## --- #24 돌파 파도 and #25 수렴 고리 (user request 2026-10-22): hazards you get past by dashing through them; while the ship dashes
+## (`dash_time` > 0) they cannot touch it. The wave is a wide wall of light that arms for a moment at one edge, then sweeps across
+## the whole field faster than the ship can fly (later phases send a second one from the other side); the ring closes on the place
+## the ship was, too fast to fly out of. Both say "대쉬" on them so a first-time player knows what to do. ---
+const WAVE_WIDTH := 150.0
+const WAVE_SPEED := 560.0
+const WAVE_ARM := 0.9
+const CLOSE_TIME := 1.25
+const RING_START := 250.0
+const RING_WIDTH := 26.0
+
+static func _breach_waves(s: RefCounted, e: Dictionary, n: int) -> void:
+	var area: Rect2 = s.play_rect()
+	var horizontal: bool = s.rng.randf() < 0.5
+	var forward: bool = s.rng.randf() < 0.5
+	for k in (2 if n >= 3 else 1):
+		var flip: bool = forward if k == 0 else not forward
+		var dir := (Vector2.RIGHT if flip else Vector2.LEFT) if horizontal else (Vector2.DOWN if flip else Vector2.UP)
+		var start: float = -WAVE_WIDTH * 0.5
+		s.boss_waves.append({"owner": int(e.id), "area": area, "dir": dir, "along": start, "arm": WAVE_ARM + 1.2 * float(k), "hit": false, "damage": damage(s, e, 1.6), "width": WAVE_WIDTH})
+
+static func _closing_ring(s: RefCounted, e: Dictionary, n: int) -> void:
+	s.boss_rings.append({"owner": int(e.id), "pos": Vector2(s.player), "radius": RING_START * (1.0 + 0.1 * float(n - 1)), "start": RING_START * (1.0 + 0.1 * float(n - 1)), "age": 0.0, "hit": false, "damage": damage(s, e, 1.4)})
+
+## How far along its direction a wave has to travel to leave the field.
+static func wave_length(wave: Dictionary) -> float:
+	var area: Rect2 = wave.area
+	return (area.size.x if absf(Vector2(wave.dir).x) > 0.5 else area.size.y) + float(wave.width)
+
+## The middle line of a wave as two points across the field.
+static func wave_line(wave: Dictionary) -> Array:
+	var area: Rect2 = wave.area
+	var dir: Vector2 = wave.dir
+	var along := float(wave.along)
+	if absf(dir.x) > 0.5:
+		var x := area.position.x + along if dir.x > 0.0 else area.end.x - along
+		return [Vector2(x, area.position.y), Vector2(x, area.end.y)]
+	var y := area.position.y + along if dir.y > 0.0 else area.end.y - along
+	return [Vector2(area.position.x, y), Vector2(area.end.x, y)]
+
+static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
+	var dashing: bool = float(s.dash_time) > 0.0
+	for wave: Dictionary in s.boss_waves.duplicate():
+		if s.BossSpecial.owner(s, int(wave.owner)).is_empty(): s.boss_waves.erase(wave); continue
+		if float(wave.arm) > 0.0:
+			wave.arm = float(wave.arm) - dt
+			continue
+		wave.along = float(wave.along) + WAVE_SPEED * dt
+		if float(wave.along) > wave_length(wave):
+			s.boss_waves.erase(wave)
+			continue
+		if not bool(wave.hit) and not dashing:
+			var line := wave_line(wave)
+			var nearest := Geometry2D.get_closest_point_to_segment(s.player, line[0], line[1])
+			if nearest.distance_to(s.player) < float(wave.width) * 0.5 + 8.5:
+				wave.hit = true
+				s.hurt(float(wave.damage))
+	for ring: Dictionary in s.boss_rings.duplicate():
+		if s.BossSpecial.owner(s, int(ring.owner)).is_empty(): s.boss_rings.erase(ring); continue
+		ring.age = float(ring.age) + dt
+		var u := clampf(float(ring.age) / CLOSE_TIME, 0.0, 1.0)
+		ring.radius = float(ring.start) * (1.0 - u * u)
+		if not bool(ring.hit) and not dashing:
+			var off := absf(Vector2(s.player).distance_to(ring.pos) - float(ring.radius))
+			var inside_at_end := u >= 1.0 and Vector2(s.player).distance_to(ring.pos) < 40.0
+			if off < RING_WIDTH * 0.5 + 8.5 or inside_at_end:
+				ring.hit = true
+				s.hurt(float(ring.damage))
+		if u >= 1.0 and float(ring.age) > CLOSE_TIME + 0.3: s.boss_rings.erase(ring)
 
 ## --- The cover of #13 ---
 const COVER_DISTANCE := 70.0

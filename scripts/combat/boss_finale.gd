@@ -62,7 +62,7 @@ static func begin(s: RefCounted, e: Dictionary) -> void:
 	s.BossFx.play(e, "last_stand", MOVE_TIME + CRYSTAL_LIFE)
 	s.hostile.clear(); s.boss_hazards.clear(); s.pending_boss_volleys.clear(); s.corner_sweeps.clear()
 	s.boss_shots.clear(); s.boss_zones.clear(); s.boss_fields.clear(); s.boss_safe.clear(); s.boss_clones.clear(); s.boss_marks.clear()
-	s.boss_slashes.clear(); s.boss_cover.clear()
+	s.boss_slashes.clear(); s.boss_cover.clear(); s.boss_waves.clear(); s.boss_rings.clear()
 	s.boss_arena_radius = 730.0
 	s.shake.emit(16.0, 1.0)
 	s.event.emit("boss_roar")

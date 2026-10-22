@@ -613,6 +613,52 @@ static func _safe_marker(c: CanvasItem, s: RefCounted, safe: Dictionary) -> void
 ## A healing crystal of the final boss's last stand: a green cut gem that beats with each heal,
 ## tied to the boss by a stream of light flowing toward it, its time left as a ring and its
 ## health as a thin bar.
+## #24 and #25, the dash gimmicks (2026-10-22): the wave as a wide wall of crackling light with arrows on it, faint while it arms at
+## the edge; the ring as a bright closing band with the danger inside; both carry "대쉬로 돌파" so the way through is plain.
+static func dash_gimmicks(c: CanvasItem, s: RefCounted, glows: Array) -> void:
+	var t := float(s.elapsed)
+	var hot := Color(1.0, 0.45, 0.25)
+	var font := Fonts.button()
+	for wave: Dictionary in s.boss_waves:
+		var line: Array = BossMoves.wave_line(wave)
+		var a: Vector2 = line[0]
+		var b: Vector2 = line[1]
+		var dir: Vector2 = wave.dir
+		var half: float = float(wave.width) * 0.5
+		var arming: bool = float(wave.arm) > 0.0
+		var strength := 0.35 + 0.25 * sin(t * 12.0) if arming else 1.0
+		var quad := PackedVector2Array([a - dir * half, b - dir * half, b + dir * half, a + dir * half])
+		c.draw_colored_polygon(quad, Color(hot, 0.22 * strength))
+		_glow_line(c, a + dir * half, b + dir * half, Color(1.0, 0.8, 0.5), 3.0, strength)
+		_glow_line(c, a - dir * half, b - dir * half, hot, 2.0, strength * 0.7)
+		var length := a.distance_to(b)
+		var across := a.direction_to(b)
+		for k in int(length / 90.0):
+			var p := a + across * (45.0 + 90.0 * float(k))
+			var side := across * 14.0
+			c.draw_polyline(PackedVector2Array([p - dir * 6.0 + side, p + dir * 12.0, p - dir * 6.0 - side]), Color(1, 0.95, 0.8, 0.9 * strength), 3.0, true)
+		var label := "대쉬로 돌파!"
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var mid := a.lerp(b, 0.5) - dir * (half + 26.0)
+		c.draw_string_outline(font, mid - Vector2(w * 0.5, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 6, Color(0.15, 0.02, 0.0, 0.9 * strength))
+		c.draw_string(font, mid - Vector2(w * 0.5, 0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1.0, 0.85, 0.6, strength))
+		glows.append([a.lerp(b, 0.5), length * 0.5, Color(hot, 0.18 * strength)])
+	for ring: Dictionary in s.boss_rings:
+		var at: Vector2 = ring.pos
+		var r: float = maxf(2.0, float(ring.radius))
+		c.draw_circle(at, r, Color(hot, 0.10))
+		_glow_ring(c, at, r, Color(1.0, 0.75, 0.45), BossMoves.RING_WIDTH * 0.45, 1.0)
+		c.draw_arc(at, r, 0.0, TAU, 64, Color(1, 1, 1, 0.9), 2.0, true)
+		for k in 8:
+			var d := Vector2.from_angle(float(k) * TAU / 8.0 + t)
+			c.draw_line(at + d * (r + 10.0), at + d * (r + 24.0), Color(1.0, 0.9, 0.7, 0.8), 2.0, true)
+		var label := "대쉬로 탈출!"
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+		var spot := at + Vector2(-w * 0.5, -r - 30.0)
+		c.draw_string_outline(font, spot, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0.15, 0.02, 0.0, 0.9))
+		c.draw_string(font, spot, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.85, 0.6))
+		glows.append([at, r * 1.1, Color(hot, 0.25)])
+
 static func crystal(c: CanvasItem, s: RefCounted, crystal: Dictionary, glows: Array, hit: float) -> void:
 	var at: Vector2 = crystal.pos
 	var r := float(crystal.radius)

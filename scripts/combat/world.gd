@@ -1634,6 +1634,7 @@ func _draw_boss_special() -> void:
 	BossPatternView.arena_wall(self, state, glows)
 	# Hazards include the marks of #5 (drawn by BossPatternView since the 2026-10-20 quality pass).
 	BossPatternView.hazards(self, state, glows)
+	BossPatternView.dash_gimmicks(self, state, glows)
 	# #23: the cutter itself rides the head of every slash, trailing its ribbon.
 	for slash: Dictionary in state.boss_slashes:
 		var p: float = state.BossMoves.slash_progress(slash)

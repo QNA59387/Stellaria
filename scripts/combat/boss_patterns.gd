@@ -41,6 +41,9 @@ const PATTERNS := {
 	22: ["탄막 커튼", Weight.MEDIUM, 1.0, 0.0, 22, 3.0],
 	# The cutter comes in and slices the field lane by lane, then leaves (user request 2026-10-21).
 	23: ["구역 절단", Weight.HEAVY, 1.3, 115.0, 5, 10.0], # wider cut (user request 2026-10-22: harder to dodge)
+	# Dash gimmicks (user request 2026-10-22: patterns you must dash through, not only bullets). A dash passes through them unharmed.
+	24: ["돌파 파도", Weight.HEAVY, 1.2, 150.0, 1, 7.0],
+	25: ["수렴 고리", Weight.MEDIUM, 1.0, 26.0, 1, 4.0],
 }
 
 ## Link pairs (design section 1): after the key, these follow-ups are weighted LINK_WEIGHT.
@@ -59,14 +62,14 @@ const FINAL_BOSS := 14
 const PHASE_PATTERNS := {
 	MID_BOSS: {
 		1: [1, 2, 3, 5, 9],
-		2: [1, 2, 3, 5, 9, 6, 7, 8],
+		2: [1, 2, 3, 5, 9, 6, 7, 8, 24],
 	},
 	FINAL_BOSS: {
 		1: [4, 10, 19, 12, 9],
-		2: [4, 10, 19, 12, 9, 13, 14, 15],
+		2: [4, 10, 19, 12, 9, 13, 14, 15, 25],
 		# The evolved form (2026-10-21): one phase with the best of the former phases 3 and 4 and the
 		# cutter's slicing (#23).
-		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23],
+		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23, 25],
 	},
 }
 ## First pattern of each phase: a readable one. Design gives mid 1 = #1 and final 1 = #4; the others
