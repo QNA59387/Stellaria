@@ -70,6 +70,9 @@ func quick() -> void:
 		await profile(label, r, w, func(_s: RefCounted, _i: int) -> void:
 			if burn:
 				for e: Dictionary in group: e.burn_time = 3.0; e.burn = 1.0)
+		if OS.get_cmdline_user_args().has("still"):
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("validation/20261022-perf-%s.png" % ("burning" if burn else "mixed"))
 		r.queue_free(); await process_frame
 
 ## World drawing split into sections (World.perf), ms per frame over 60 frames.

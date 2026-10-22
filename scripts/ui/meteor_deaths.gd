@@ -112,6 +112,6 @@ static func draw(c: CanvasItem, kind: int, at: Vector2, r: float, u: float, seed
 				var p := at + d * r * (0.5 + 2.2 * u)
 				var spin := u * 6.0 + float(k)
 				var shard := PackedVector2Array([p + Vector2.from_angle(spin) * 7.0 * fade, p + Vector2.from_angle(spin + 2.3) * 4.0 * fade, p + Vector2.from_angle(spin + 4.0) * 5.0 * fade])
-				c.draw_colored_polygon(shard, Color(colour.lerp(Color.WHITE, 0.3), fade))
+				if fade > 0.05: c.draw_colored_polygon(shard, Color(colour.lerp(Color.WHITE, 0.3), fade))
 			c.draw_arc(at, r * (0.8 + 1.6 * u), 0.0, TAU, 40, Color(colour, 0.6 * fade), 2.0, false)
 			glows.append([at, r * 2.4, Color(colour, 0.4 * fade)])

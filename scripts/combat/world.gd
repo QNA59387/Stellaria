@@ -983,6 +983,73 @@ func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
 	_batch_flush()
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
 
+## Body cache (performance O12, 2026-10-22): a meteor's body is drawn into its own child canvas and redrawn only every
+## `_body_every` frames (1 with few enemies, up to 3 in a crowd); between redraws the child just moves with the meteor and its
+## glow is replayed, moved by the same amount. The aimed meteor, a meteor flashing from a hit and one whose coat is refreshed are
+## drawn directly (their shapes are read off the drawing), as are bosses, charging and dashing bodies.
+class BodyNode extends Node2D:
+	var painter: Callable
+	var glow: Dictionary = {}
+	func _draw() -> void:
+		if painter.is_valid(): painter.call(self, glow)
+
+var _bodies: Dictionary = {} # id -> {node, at, frame}
+var _body_every := 1
+var _bodies_seen: Dictionary = {}
+
+func _body_frame_start() -> void:
+	var count := 0
+	if state != null: count = state.enemies.size()
+	_body_every = 1 if count < 15 else (2 if count < 30 else 3)
+	# Gone meteors lose their canvases.
+	for id: int in _bodies.keys():
+		if not _bodies_seen.has(id):
+			(_bodies[id].node as Node).queue_free()
+			_bodies.erase(id)
+	_bodies_seen = {}
+
+## Draws `enemy`'s body through its cached canvas; false when it must be drawn directly this frame (`direct`).
+func _cache_body(enemy: Dictionary, direct: bool, painter: Callable) -> bool:
+	var id := int(enemy.id)
+	_bodies_seen[id] = true
+	var entry: Dictionary = _bodies.get(id, {})
+	if direct or _body_every <= 1:
+		if not entry.is_empty(): (entry.node as Node2D).visible = false; entry.frame = -999
+		return false
+	if entry.is_empty():
+		var node := BodyNode.new()
+		node.show_behind_parent = true
+		add_child(node)
+		entry = {"node": node, "at": Vector2(enemy.pos), "frame": -999}
+		_bodies[id] = entry
+	var node: BodyNode = entry.node
+	node.visible = true
+	var frame := Engine.get_frames_drawn()
+	if frame - int(entry.frame) >= _body_every:
+		entry.frame = frame
+		entry.at = Vector2(enemy.pos)
+		node.position = Vector2.ZERO
+		node.glow = NeonGem.empty_glow()
+		node.painter = painter
+		node.queue_redraw()
+	else:
+		node.position = Vector2(enemy.pos) - Vector2(entry.at)
+		_replay_glow(node.glow, node.position)
+	return true
+
+## Adds a cached body's glow to this frame's, moved by `by`.
+func _replay_glow(glow: Dictionary, by: Vector2) -> void:
+	if glow.is_empty(): return
+	var move := Transform2D(0.0, by)
+	for entry: Array in glow.loops: (neon_lines.loops as Array).append([move * PackedVector2Array(entry[0]), entry[1], entry[2]])
+	for spot: Array in glow.spots: (neon_lines.spots as Array).append([Vector2(spot[0]) + by, spot[1], spot[2]])
+	if not (glow.tris as PackedVector2Array).is_empty():
+		neon_lines.tris = PackedVector2Array(neon_lines.tris) + move * PackedVector2Array(glow.tris)
+		neon_lines.tri_colors = PackedColorArray(neon_lines.tri_colors) + PackedColorArray(glow.tri_colors)
+	if not (glow.back_tris as PackedVector2Array).is_empty():
+		neon_lines.back_tris = PackedVector2Array(neon_lines.back_tris) + move * PackedVector2Array(glow.back_tris)
+		neon_lines.back_colors = PackedColorArray(neon_lines.back_colors) + PackedColorArray(glow.back_colors)
+
 ## The status coats' cache (O1/O2, 2026-10-22): per enemy, its drawn pieces and their merged outline relative to its centre, refreshed
 ## every COAT_REFRESH frames (the body barely turns in that time). With more than COAT_CROWD coated enemies the coats skip their
 ## per-piece detail (see `_coat_crowd`).
@@ -1849,6 +1916,7 @@ func _draw() -> void:
 	if state != null: state.elapsed = real_elapsed
 
 func _draw_world() -> void:
+	_body_frame_start()
 	# Coats: last frame's count decides crowd mode; stale cache entries of gone enemies are dropped now and then.
 	_coat_crowd = _coated_now > COAT_CROWD
 	_coated_now = 0
@@ -1994,12 +2062,18 @@ func _draw_world() -> void:
 				# Boss body animation slot (BossFx.pose): each pattern moves the body its own way.
 				var pose: Dictionary = state.BossFx.pose(enemy)
 				at += pose.offset; drawn *= float(pose.scale); spin += float(pose.spin)
-			NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
+			if kind in state.BossFlow.KINDS or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)):
+				NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
 			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
 		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
 			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
 			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
-			NeonSpecials.dash(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, float(enemy.warning) > 0, float(enemy.get("dash", 0.0)) > 0)
+			var dash_at := Vector2(enemy.pos) + shake
+			var charging := float(enemy.warning) > 0
+			var dashing := float(enemy.get("dash", 0.0)) > 0
+			# Dashing and charging bodies change every frame (afterimages, trembling): those are drawn directly.
+			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false)):
+				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing)
 		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake
@@ -2016,7 +2090,9 @@ func _draw_world() -> void:
 				_draw_summon_rock(enemy, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, hit_part)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
-				NeonGem.draw(self, neon_lines, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])
+				var gem_at := Vector2(enemy.pos) + shake
+				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])):
+					NeonGem.draw(self, neon_lines, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
