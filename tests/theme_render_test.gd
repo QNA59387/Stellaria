@@ -204,7 +204,7 @@ func verify() -> void:
 	s.invincible = 1.0
 	run._update_hud(); await frames(4)
 	check(draws >= 2,"the world drew itself with all 25 ordinary kinds, pickups, crystals and shots (%d draws)" % draws)
-	check(world.rock_layer.show_behind_parent and world.edge_layer.show_behind_parent and world.rock_layer.material is ShaderMaterial and world.rock_mesh.points.size() > 600,"all meteor bodies are one mesh behind the rest of the world")
+	check(world.rock_layer.show_behind_parent and world.edge_layer.show_behind_parent and world.rock_layer.material is ShaderMaterial and world.rock_mesh.points.size() > 600,"all meteor bodies are one mesh behind the rest of the world (%d points)" % world.rock_mesh.points.size())
 	var backdrop: CanvasLayer = world.backdrop_layer
 	check(backdrop.layer < 0 and backdrop.get_node("Base") is ColorRect and (backdrop.get_node_or_null("Picture") == null) == (Visuals.texture(world.BACKGROUND_NAME) == null) and run.get_node("HUD").layer > backdrop.layer,"the backdrop is a fixed layer below the world and the HUD; no procedural backdrop is drawn")
 	var picture: TextureRect = backdrop.get_node_or_null("Picture")

@@ -46,7 +46,7 @@ func verify() -> void:
 	run._show_panel(Info.SOUND)
 	await process_frame
 	run.modal_column.find_child("Less_music", true, false).pressed.emit()
-	check(is_equal_approx(app.volume("music"), 0.9) and is_equal_approx(app.volume("hit"), 1.0), "the minus button lowers a kind by a tenth")
+	check(is_equal_approx(app.volume("music"), 0.95) and is_equal_approx(app.volume("hit"), 1.0), "the minus button lowers a kind by 5% (2026-10-22)")
 	run.modal_column.find_child("More_hit", true, false).pressed.emit()
 	check(is_equal_approx(app.volume("hit"), 1.0), "the plus button stops at 100 %")
 	run.modal_column.find_child("Mute_enemy", true, false).toggled.emit(false)

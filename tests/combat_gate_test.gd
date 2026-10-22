@@ -38,7 +38,7 @@ func verify() -> void:
 		Effects.hostile_step(s,0)
 		check(s.temporal_summons.size() == 5,"%s contacts each reserve despite prevented HP damage" % protection)
 		check(s.hp == s.max_hp and s.hostile.is_empty(),"%s blocks HP damage and all five contacts consume shots" % protection)
-		if protection == "shield": check(s.shield == 40 and s.shield_absorbed == 10,"only first shield contact damages shield")
+		if protection == "shield": check(is_equal_approx(s.shield, 50.0 - 10.0 * Effects.HOSTILE_SCALE) and is_equal_approx(s.shield_absorbed, 10.0 * Effects.HOSTILE_SCALE),"only first shield contact damages shield (meteor shots x1.4 since 2026-10-22)")
 		if protection == "phase": check(s.phase_charges == 0 and s.phase_blocks == 1,"only first phase contact consumes one charge")
 		if protection == "invincible": check(s.hits_taken == 0,"invincibility prevents counted damage, not contact summons")
 

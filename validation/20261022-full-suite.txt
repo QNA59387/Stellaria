@@ -1,0 +1,64 @@
+﻿advanced_special_batch_test.gd: ADVANCED_SPECIAL_BATCH: PASS (44 checks, 0 failures)
+attack_power_test.gd: ATTACK_POWER checks=9 failures=0
+boss_attack_patterns_test.gd: BOSS_ATTACK_PATTERNS: PASS (20 checks, 0 failures)
+boss_codex_music_test.gd: BOSS_CODEX_MUSIC checks=68 failures=0
+boss_finale_test.gd: BOSS_FINALE: PASS (2 checks, 0 failures)
+boss_foundation_test.gd: BOSS_FOUNDATION checks=65 failures=0
+boss_fx_test.gd: BOSS_FX: PASS (23 checks, 0 failures)
+boss_integration_test.gd: BOSS_INTEGRATION checks=100 failures=0
+boss_moves_test.gd: BOSS_MOVES: PASS (179 checks, 0 failures)
+boss_patterns_test.gd: BOSS_PATTERNS: PASS (31 checks, 0 failures)
+boss_rewards_test.gd: BOSS_REWARDS checks=20 failures=0
+boss_special_test.gd: BOSS_SPECIAL checks=95 failures=0
+card_effects_test.gd: CARD_EFFECTS: PASS (87 checks, 0 failures)
+card_lines_test.gd: CARD_LINES checks=83 failures=0
+card_logic_fixes_test.gd: CARD_LOGIC_FIXES checks=60 failures=0
+codex_book_test.gd: CODEX_BOOK checks=34 failures=0
+combat_gate_test.gd: COMBAT_GATE checks=30 failures=1
+combat_parity_test.gd: COMBAT_PARITY checks=194 failures=0
+comet_enemy_test.gd: COMET_ENEMY: PASS (19 checks, 0 failures)
+death_sequence_test.gd: DEATH_SEQUENCE checks=58 failures=0
+display_settings_test.gd: DISPLAY_SETTINGS checks=11 failures=0
+enemy_combat_test.gd: ENEMY_COMBAT: FAIL (76 checks, 2 failures)
+enemy_logic_fixes_test.gd: ENEMY_LOGIC_FIXES checks=88 failures=0
+event_badges_test.gd: EVENT_BADGES checks=36 failures=0
+event_flow_test.gd: EVENT_FLOW checks=54 failures=0
+event_meta_gate_test.gd: SCRIPT ERROR: Invalid access to property or key 'badges' on a base object of type 'Dictionary'.
+explosive_enemy_test.gd: EXPLOSIVE_ENEMY: PASS (23 checks, 0 failures)
+foundation_test.gd: FOUNDATION_CHECKS: PASS (0 failures)
+hatching_enemy_test.gd: HATCHING_ENEMY: PASS (22 checks, 0 failures)
+hit_numbers_test.gd: HIT_NUMBERS checks=17 failures=0
+isolated_script_diagnostics_test.gd: ISOLATED_DIAGNOSTICS checks=5 failures=0
+lethal_rush_test.gd: LETHAL_RUSH checks=8 failures=0
+operational_ui_test.gd: OPERATIONAL_UI checks=85 failures=0
+perk_test.gd: PERK checks=52 failures=0
+phase1_test.gd: PHASE1_CHECKS: PASS (173 checks, 0 failures)
+phase2_end_to_end_test.gd: PHASE2_END_TO_END: PASS (10 checks, 0 failures; time=300.000000000056 kills=3313 level=15 chests=2)
+phase2_followup_test.gd: PHASE2_FOLLOWUP: PASS (51 checks, 0 failures)
+phase2_test.gd: PHASE2_CHECKS: PASS (27 checks, 0 failures)
+progression_scaffold_test.gd: PROGRESSION_SCAFFOLD: PASS (10 checks, 0 failures)
+pulse_core_enemy_test.gd: PULSE_CORE_ENEMY: PASS (26 checks, 0 failures)
+ranged_support_batch_test.gd: RANGED_SUPPORT_BATCH: PASS (55 checks, 0 failures)
+score_store_test.gd: SCORE_STORE checks=40 failures=0
+ship_sim_test.gd: SHIP_SIM checks=20 failures=0
+ship_test.gd: SHIP checks=97 failures=0
+shockwave_enemy_test.gd: SHOCKWAVE_ENEMY: PASS (30 checks, 0 failures)
+sound_death_test.gd: SOUND_DEATH checks=19 failures=1
+special_enemies_test.gd: SPECIAL_ENEMIES: PASS (28 checks, 0 failures)
+special_integration_test.gd: SPECIAL_INTEGRATION checks=68 failures=0
+special_mixed_soak_test.gd: MIXED_SOAK checks=18 failures=0
+stamina_dash_test.gd: STAMINA_DASH checks=12 failures=0
+synergy_test.gd: SYNERGY checks=25 failures=0
+temporal_enemy_test.gd: TEMPORAL_ENEMY: PASS (27 checks, 0 failures)
+theme_render_test.gd: THEME_RENDER checks=60 failures=3
+tutorial_test.gd: TUTORIAL checks=52 failures=0
+ui_input_gate_test.gd: UI_INPUT_GATE checks=119 failures=0
+ultimates_test.gd: ULTIMATES checks=24 failures=0
+user_batch1_test.gd: USER_BATCH1: PASS (27 checks, 0 failures)
+user_batch_1016b_test.gd: USER_BATCH_1016B checks=11 failures=0
+user_batch_1016c_test.gd: USER_BATCH_1016C checks=15 failures=0
+user_batch_1017_test.gd: USER_BATCH_1017 checks=23 failures=0
+user_batch_1018_test.gd: USER_BATCH_1018 checks=18 failures=0
+user_batch_1020_test.gd: USER_BATCH_1020 checks=18 failures=1
+visual_fixes_1020_test.gd: VISUAL_FIXES_1020 checks=107 failures=0
+void_mine_enemy_test.gd: VOID_MINE_ENEMY: PASS (27 checks, 0 failures)

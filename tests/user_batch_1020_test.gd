@@ -45,7 +45,11 @@ func verify() -> void:
 	s.BossMoves.fire(s, e)
 	s.BossMoves.during(s, e, 0.01)
 	var wall: Array = s.hostile.filter(func(b: Dictionary) -> bool: return b.get("curtain", false))
-	check(wall.size() > 10 and wall.size() < Patterns.count(22, 3), "a curtain wall has a gap (%d of %d shots)" % [wall.size(), Patterns.count(22, 3)])
+	var spots: Array = wall.map(func(b: Dictionary) -> float: return Vector2(b.pos).x if absf(Vector2(b.velocity).y) > absf(Vector2(b.velocity).x) else Vector2(b.pos).y)
+	spots.sort()
+	var widest := 0.0
+	for i in range(1, spots.size()): widest = maxf(widest, float(spots[i]) - float(spots[i - 1]))
+	check(wall.size() > 10 and widest > 60.0, "a curtain wall has one gap (%d shots, widest gap %.0f px; 26 px spacing elsewhere)" % [wall.size(), widest])
 
 	# --- 상태 이상 차단: burns do nothing while the shield holds ---
 	s = fresh()

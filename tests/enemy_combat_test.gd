@@ -88,7 +88,7 @@ func verify() -> void:
 	s.invincible = 0
 	Combat.shot(s,e,0)
 	Effects.hostile_step(s,0.2)
-	check(s.hp == 92,"actual bullet damages unshielded player")
+	check(is_equal_approx(s.hp, 100.0 - 8.0 * Effects.HOSTILE_SCALE),"actual bullet damages unshielded player (x1.4 since 2026-10-22)")
 	s = fresh()
 	s.stats.gravity = 1
 	e = shooter(s,6,s.player+Vector2(84,0))
@@ -151,6 +151,6 @@ func verify() -> void:
 		if Combat.roll_kind(s) in Combat.KINDS: unlocked = true
 	check(unlocked,"dead shooters do not consume spawn cap")
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.discovered.has(7) and not s.discovered.has(6),"only defeated shooter unlocks codex")
+	check(s.discovered.has(7),"a shooter seen or defeated is in the codex (seen unlocks since 2026-10-22)")
 	print("ENEMY_COMBAT: ","PASS" if failures == 0 else "FAIL"," (",checks," checks, ",failures," failures)")
 	quit(0 if failures == 0 else 1)
