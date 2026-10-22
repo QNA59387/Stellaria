@@ -122,18 +122,23 @@ func verify() -> void:
 	finder[0].fill(finder[1], Info.METEORS)
 	await process_frame
 	var meteor_book: Control = finder[0].book
-	check(meteor_book.search != null and meteor_book.filter != null and meteor_book.filter.item_count == 4, "the meteor tab has a search box and a filter (전체 / 일반 / 특수 / 보스)")
-	meteor_book.filter.select(3); meteor_book._apply_filter()
+	check(meteor_book.search != null and meteor_book.filter_button != null and meteor_book.grade_checks.size() == 3 and meteor_book.attr_checks.is_empty(), "the meteor tab has a search box and a fold-out filter (일반 / 특수 / 보스)")
+	meteor_book.set_filter(["보스"])
 	check(meteor_book.entries.size() == 2 and meteor_book.entries.all(func(e: Dictionary) -> bool: return int(e.id) in [13, 14]), "the boss filter lists the two bosses")
-	meteor_book.filter.select(0); meteor_book.search.text = "대형"; meteor_book._apply_filter()
+	meteor_book.set_filter([]); meteor_book.search.text = "대형"; meteor_book._apply_filter()
 	check(meteor_book.entries.size() == 1 and String(meteor_book.entries[0].name) == "대형", "the search finds a meteor by name")
 	var card_view := view_of(s, {})
 	card_view[0].fill(card_view[1], Info.CARDS)
 	await process_frame
 	var card_book: Control = card_view[0].book
-	card_book.filter.select(card_book.filter_options.find_custom(func(o: Array) -> bool: return String(o[0]) == "능력 카드")); card_book._apply_filter()
+	card_book.set_filter(["능력 카드"])
 	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return e.has("line")), "the 능력 카드 filter keeps only the card lines")
-	card_book.filter.select(0); card_book.search.text = "화염"; card_book._apply_filter()
+	card_book.set_filter([], ["화염"])
+	var fire_count: int = card_book.entries.size()
+	var some_grade: String = card_book._grade_of(card_book.entries[0])
+	card_book.set_filter([some_grade], ["화염"])
+	check(fire_count > 0 and not card_book.entries.is_empty() and card_book.entries.size() <= fire_count and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._attr_of(e) == "화염" and card_book._grade_of(e) == some_grade), "grades and attributes combine (%s and 화염: %d of %d)" % [some_grade, card_book.entries.size(), fire_count])
+	card_book.set_filter([]); card_book.search.text = "화염"; card_book._apply_filter()
 	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._words(e).contains("화염")), "the search finds cards by attribute")
 	card_book.search.text = "없는카드이름"; card_book._apply_filter()
 	check(card_book.entries.is_empty() and card_book.page_text().contains("찾는 항목이 없습니다"), "no match says so")

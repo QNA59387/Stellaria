@@ -215,5 +215,24 @@ func verify() -> void:
 	gs.tick(1.0 / 60.0, Vector2.ZERO, high.pos, false)
 	check(gs.target_id == int(high.id), "an enemy in the top band, under the score, can be aimed at as soon as it shows")
 
+	# --- 2026-10-22: manual fire with aim assist ---
+	var mf := fresh()
+	mf.player = Vector2(640, 600); mf.fire_mode = "manual"; mf.aim_assist = true
+	var rock: Dictionary = mf.spawn_enemy(Vector2(640, 300), 0)
+	rock.speed = 0.0; rock.velocity = Vector2.ZERO; rock.hp = 1.0e6; rock.max_hp = 1.0e6
+	var near_cursor: Vector2 = Vector2(rock.pos) + Vector2(float(rock.radius) * 1.18 + 50.0, 0)
+	mf.tick(1.0 / 60.0, Vector2.ZERO, near_cursor, false)
+	check(mf.target_id == int(rock.id) and mf.bullets.is_empty(), "manual: the enemy near the cursor is aimed at (assist), nothing fires without the button")
+	mf.tick(1.0 / 60.0, Vector2.ZERO, near_cursor, true)
+	check(not mf.bullets.is_empty(), "holding the button fires")
+	mf.aim_assist = false
+	mf.tick(1.0 / 60.0, Vector2.ZERO, near_cursor, false)
+	check(mf.target_id == 0, "without assist the cursor must be on the enemy")
+	mf.tick(1.0 / 60.0, Vector2.ZERO, Vector2(rock.pos), false)
+	check(mf.target_id == int(rock.id), "on the enemy it is aimed at and outlined")
+	mf.bullets.clear(); mf.fire_timer = 0.0
+	mf.tick(1.0 / 60.0, Vector2.ZERO, Vector2(900, 600), true)
+	check(not mf.bullets.is_empty() and Vector2(mf.bullets[0].velocity).x > 0.0, "with nothing pointed at, the shots fly at the cursor")
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

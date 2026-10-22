@@ -41,6 +41,8 @@ var experience: Control
 var parry_chip: Control
 var pause_button: Button
 var light_pause: Control
+var fire_button: Button
+var assist_button: Button
 var target_button: Button
 var target_icon: Control
 var _xp_fraction := 0.0 # the experience bar as drawn: it climbs, it does not jump
@@ -267,7 +269,7 @@ func _physics_process(dt: float) -> void:
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 	_update_music()
-	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
+	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
 	if tutorial != null:
 		tutorial.update(dt)
 		_update_tutorial()
@@ -410,7 +412,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("reroll_card") and state.stat("perk_parry") > 0:
 		state.try_parry()
 		get_viewport().set_input_as_handled()
-	elif not state.over and not state.paused and event.is_action_pressed("move_to_pointer"):
+	elif not state.over and not state.paused and state.fire_mode != "manual" and event.is_action_pressed("move_to_pointer"):
 		var bounds: Rect2 = state.player_bounds()
 		state.destination = get_global_mouse_position().clamp(bounds.position, bounds.end)
 		get_viewport().set_input_as_handled()
@@ -550,6 +552,14 @@ func _build_ui() -> void:
 	target_button.add_child(target_icon)
 	state.target_mode = App.target_mode
 	_show_target_mode()
+	# Manual fire and, beside it, aim assist (user request 2026-10-22); assist is locked while firing is automatic.
+	fire_button = _mode_button("FireModeButton", Vector2(1134, 640), _toggle_fire_mode)
+	root.add_child(fire_button)
+	assist_button = _mode_button("AssistButton", Vector2(1088, 640), _toggle_assist)
+	root.add_child(assist_button)
+	state.fire_mode = App.fire_mode
+	state.aim_assist = App.aim_assist
+	_show_fire_mode()
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -1162,6 +1172,45 @@ func _confirm_chest_card() -> void:
 	if state.confirm_chest_card() and state.cards.is_empty():
 		overlay.hide()
 		modal_kind = ""
+
+func _mode_button(button_name: String, at: Vector2, action: Callable) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.focus_mode = Control.FOCUS_NONE
+	button.position = at
+	button.size = Vector2(40, 40)
+	button.custom_minimum_size = Vector2(40, 40)
+	button.add_theme_font_override("font", Fonts.button())
+	button.add_theme_font_size_override("font_size", 12)
+	button.pressed.connect(action)
+	return button
+
+func _toggle_fire_mode() -> void:
+	App.fire_mode = "auto" if state.fire_mode == "manual" else "manual"
+	App.remember_setting("fire_mode", App.fire_mode)
+	state.fire_mode = App.fire_mode
+	_show_fire_mode()
+
+func _toggle_assist() -> void:
+	if state.fire_mode != "manual": return
+	App.aim_assist = not state.aim_assist
+	App.remember_setting("aim_assist", App.aim_assist)
+	state.aim_assist = App.aim_assist
+	_show_fire_mode()
+
+func _show_fire_mode() -> void:
+	var manual: bool = state.fire_mode == "manual"
+	fire_button.text = "수동" if manual else "자동"
+	fire_button.tooltip_text = "사격: 수동 (좌클릭으로 발사, 꾹 누르면 연사)" if manual else "사격: 자동 (누르면 수동 사격)"
+	assist_button.text = "보정" if state.aim_assist else "보정끔"
+	assist_button.disabled = not manual
+	assist_button.modulate = Color.WHITE if manual else Color(1, 1, 1, 0.35)
+	assist_button.tooltip_text = ("에임 보정: %s" % ("켜짐 (커서 근처의 적을 노림)" if state.aim_assist else "꺼짐 (커서 아래의 적만, 없으면 커서 방향)")) if manual else "에임 보정: 수동 사격일 때 켤 수 있습니다"
+
+## Whether the gun fires this frame: always in automatic mode; in manual mode while the left button is held on the field.
+func _firing() -> bool:
+	if state.fire_mode != "manual": return true
+	return modal_kind == "" and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and get_viewport().gui_get_hovered_control() == null
 
 func _toggle_target_mode() -> void:
 	App.remember_target_mode("ship" if state.target_mode == "mouse" else "mouse")

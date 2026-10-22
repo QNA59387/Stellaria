@@ -16,6 +16,7 @@ const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const Icons = preload("res://scripts/ui/icons.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const AttrBadge = preload("res://scripts/ui/attr_badge.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
 const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
@@ -32,10 +33,12 @@ var entries: Array[Dictionary] = []
 var all_entries: Array[Dictionary] = []
 var buttons: Array[Button] = []
 var search: LineEdit
-var filter: OptionButton
 var list: VBoxContainer
-## The filter's choices: [caption, test(entry) -> bool].
-var filter_options: Array = []
+var filter_button: Button
+var filter_panel: PanelContainer
+## The filter's check boxes by name.
+var grade_checks: Dictionary = {}
+var attr_checks: Dictionary = {}
 var selected := 0
 var list_scroll: ScrollContainer
 var page: PanelContainer
@@ -66,16 +69,32 @@ func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 		search.add_theme_stylebox_override("focus", _box(Color(0.05, 0.11, 0.18, 0.98), ACCENT, 2, 5, 8))
 		search.text_changed.connect(func(_text: String) -> void: _apply_filter())
 		left.add_child(search)
-		filter = OptionButton.new()
-		filter.name = "CodexFilter"
-		filter.focus_mode = Control.FOCUS_NONE
-		filter.custom_minimum_size = Vector2(LIST_WIDTH, 34)
-		filter.add_theme_font_size_override("font_size", 15)
-		for key in ["normal", "hover", "pressed"]:
-			filter.add_theme_stylebox_override(key, _box(Color(0.03, 0.07, 0.12, 0.95) if key == "normal" else Color(0.06, 0.13, 0.21, 0.98), Color(ACCENT, 0.45 if key == "normal" else 0.85), 1, 5, 8))
-		_fill_filter()
-		filter.item_selected.connect(func(_index: int) -> void: _apply_filter())
-		left.add_child(filter)
+		# The filter folds out like the attribute and perk windows (user request 2026-10-22): grades, then attributes, each a coloured
+		# check box; nothing ticked in a group means all of it.
+		filter_button = Button.new()
+		filter_button.name = "CodexFilter"
+		filter_button.focus_mode = Control.FOCUS_NONE
+		filter_button.toggle_mode = true
+		filter_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		filter_button.custom_minimum_size = Vector2(LIST_WIDTH, 34)
+		filter_button.add_theme_font_override("font", Fonts.button())
+		filter_button.add_theme_font_size_override("font_size", 15)
+		for key in ["normal", "hover", "pressed", "hover_pressed"]:
+			filter_button.add_theme_stylebox_override(key, _box(Color(0.03, 0.07, 0.12, 0.95) if key == "normal" else Color(0.06, 0.13, 0.21, 0.98), Color(ACCENT, 0.45 if key == "normal" else 0.85), 1, 5, 8))
+		filter_button.toggled.connect(func(on: bool) -> void:
+			filter_panel.visible = on
+			_label_filter())
+		left.add_child(filter_button)
+		filter_panel = PanelContainer.new()
+		filter_panel.name = "CodexFilterPanel"
+		filter_panel.visible = false
+		filter_panel.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.10, 0.97), Color(ACCENT, 0.6), 1, 6, 8))
+		left.add_child(filter_panel)
+		var groups := VBoxContainer.new()
+		groups.add_theme_constant_override("separation", 4)
+		filter_panel.add_child(groups)
+		_fill_filter(groups)
+		_label_filter()
 	list_scroll = ScrollContainer.new()
 	list_scroll.name = list_name
 	list_scroll.custom_minimum_size = Vector2(LIST_WIDTH, BODY_HEIGHT - (82.0 if searchable else 0.0))
@@ -116,24 +135,83 @@ func _build_buttons() -> void:
 		list.add_child(button)
 		buttons.append(button)
 
-## The filter's choices for this tab.
-func _fill_filter() -> void:
-	filter_options.clear()
+## The filter's groups for this tab: meteors by kind; cards by grade (the seven rarities, 스페셜, 능력 카드, 특전) and by attribute.
+func _fill_filter(holder: VBoxContainer) -> void:
+	grade_checks.clear(); attr_checks.clear()
+	var grades: Array = []
 	if tab == Info.METEORS:
-		filter_options = [["전체", func(_e: Dictionary) -> bool: return true],
-			["일반 운석", func(e: Dictionary) -> bool: return int(e.id) in [0, 1, 2]],
-			["특수 운석", func(e: Dictionary) -> bool: return not int(e.id) in [0, 1, 2, 13, 14]],
-			["보스", func(e: Dictionary) -> bool: return int(e.id) in [13, 14]]]
+		grades = [["일반 운석", Color(0.75, 0.80, 0.90)], ["특수 운석", Color(0.75, 0.55, 1.0)], ["보스", Color(1.0, 0.40, 0.50)]]
 	else:
-		filter_options.append(["전체 등급", func(_e: Dictionary) -> bool: return true])
 		var rarities: Array = view.catalog.rarities
-		for t in mini(7, rarities.size()):
-			filter_options.append([String(rarities[t]), func(e: Dictionary) -> bool: return e.has("card") and not bool(e.get("special", false)) and int(e.tier) == t])
-		filter_options.append(["스페셜", func(e: Dictionary) -> bool: return bool(e.get("special", false))])
-		filter_options.append(["능력 카드", func(e: Dictionary) -> bool: return e.has("line")])
-		filter_options.append(["특전", func(e: Dictionary) -> bool: return e.has("perk")])
-	for option: Array in filter_options: filter.add_item(String(option[0]))
-	filter.select(0)
+		for i in mini(7, rarities.size()): grades.append([String(rarities[i]), RARITY[i]])
+		grades.append(["스페셜", RARITY[7]]); grades.append(["능력 카드", Color(0.70, 0.80, 0.95)]); grades.append(["특전", PERK_COLOUR])
+	_filter_group(holder, "등급" if tab != Info.METEORS else "종류", grades, grade_checks)
+	if tab != Info.METEORS:
+		var attrs: Array = []
+		for group: String in view.state.CardLines.GROUPS: attrs.append([group, AttrIcons.colour_of(group) if AttrIcons.has_icon(group) else Color(0.78, 0.84, 0.94)])
+		_filter_group(holder, "속성", attrs, attr_checks)
+
+func _filter_group(holder: VBoxContainer, title: String, items: Array, into: Dictionary) -> void:
+	var head := Label.new()
+	head.text = title
+	head.add_theme_font_override("font", Fonts.button())
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", ACCENT.lightened(0.3))
+	holder.add_child(head)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 2)
+	holder.add_child(flow)
+	for item: Array in items:
+		var box := CheckBox.new()
+		box.text = String(item[0])
+		box.focus_mode = Control.FOCUS_NONE
+		var colour: Color = item[1]
+		box.add_theme_font_size_override("font_size", 13)
+		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]: box.add_theme_color_override(key, colour.lightened(0.25) if key != "font_color" else colour)
+		box.add_theme_stylebox_override("normal", _box(Color(colour, 0.08), Color(colour, 0.35), 1, 4, 3))
+		box.add_theme_stylebox_override("hover", _box(Color(colour, 0.16), Color(colour, 0.7), 1, 4, 3))
+		box.add_theme_stylebox_override("pressed", _box(Color(colour, 0.28), colour, 1, 4, 3))
+		box.add_theme_stylebox_override("hover_pressed", _box(Color(colour, 0.32), colour.lightened(0.2), 1, 4, 3))
+		box.toggled.connect(func(_on: bool) -> void:
+			_label_filter()
+			_apply_filter())
+		flow.add_child(box)
+		into[String(item[0])] = box
+
+## Ticks the given grades and attributes (the rest off) and applies them; used by the tests and the code that opens a tab pre-filtered.
+func set_filter(grades: Array, attrs: Array = []) -> void:
+	for key: String in grade_checks: (grade_checks[key] as CheckBox).set_pressed_no_signal(grades.has(key))
+	for key: String in attr_checks: (attr_checks[key] as CheckBox).set_pressed_no_signal(attrs.has(key))
+	_label_filter()
+	_apply_filter()
+
+func _ticked(checks: Dictionary) -> Array:
+	var out: Array = []
+	for key: String in checks:
+		if (checks[key] as CheckBox).button_pressed: out.append(key)
+	return out
+
+func _label_filter() -> void:
+	if filter_button == null: return
+	var count := _ticked(grade_checks).size() + _ticked(attr_checks).size()
+	filter_button.text = ("필터  %s" % ("▴" if filter_button.button_pressed else "▾")) + ("   %d개 선택" % count if count > 0 else "   전체")
+
+## The grade an entry belongs to, by the filter's names.
+func _grade_of(entry: Dictionary) -> String:
+	if tab == Info.METEORS:
+		var id := int(entry.id)
+		return "일반 운석" if id in [0, 1, 2] else ("보스" if id in [13, 14] else "특수 운석")
+	if bool(entry.get("special", false)): return "스페셜"
+	if entry.has("line"): return "능력 카드"
+	if entry.has("perk"): return "특전"
+	var rarities: Array = view.catalog.rarities
+	return String(rarities[clampi(int(entry.tier), 0, rarities.size() - 1)])
+
+func _attr_of(entry: Dictionary) -> String:
+	if entry.has("card"): return String(view.state.CardLines.group_of(entry.card))
+	if entry.has("line"): return String(entry.line.attr)
+	return ""
 
 ## The words an entry is found by: its name and its attribute.
 func _words(entry: Dictionary) -> String:
@@ -146,11 +224,13 @@ func _words(entry: Dictionary) -> String:
 ## Keeps the entries that match the search words and the chosen filter, then rebuilds the list.
 func _apply_filter() -> void:
 	var query := search.text.strip_edges().to_lower() if search != null else ""
-	var test: Callable = filter_options[filter.selected][1] if filter != null and filter.selected >= 0 else Callable()
+	var grades := _ticked(grade_checks)
+	var attrs := _ticked(attr_checks)
 	entries.clear()
 	for entry: Dictionary in all_entries:
 		if query != "" and not _words(entry).contains(query): continue
-		if test.is_valid() and not bool(test.call(entry)): continue
+		if not grades.is_empty() and not grades.has(_grade_of(entry)): continue
+		if not attrs.is_empty() and not attrs.has(_attr_of(entry)): continue
 		entries.append(entry)
 	_build_buttons()
 	select(0)
@@ -263,7 +343,7 @@ func _empty_page() -> void:
 		page_box.remove_child(child)
 		child.queue_free()
 	var note := Label.new()
-	note.text = "찾는 항목이 없습니다." if (search != null and search.text.strip_edges() != "") or (filter != null and filter.selected > 0) else "아직 획득한 카드가 없습니다."
+	note.text = "찾는 항목이 없습니다." if (search != null and search.text.strip_edges() != "") or (not _ticked(grade_checks).is_empty() or not _ticked(attr_checks).is_empty()) else "아직 획득한 카드가 없습니다."
 	note.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

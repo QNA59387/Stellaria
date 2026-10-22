@@ -180,6 +180,12 @@ var boss_slashes: Array[Dictionary] = []
 var boss_cover: Array[Dictionary] = []
 ## "mouse" or "ship": what the target is chosen nearest to (App.target_mode).
 var target_mode := "mouse"
+## Manual fire (user request 2026-10-22): "auto" fires on its own at the chosen target; "manual" fires while the left button is held
+## (the host passes `firing`), at the enemy the mouse points at. With `aim_assist` an enemy within ASSIST_REACH of the cursor counts as
+## pointed at; without it only one whose drawn body is under the cursor, and otherwise the shots fly straight at the cursor.
+var fire_mode := "auto"
+var aim_assist := true
+const ASSIST_REACH := 70.0
 ## 연속 사격: follow-up volleys still to fire, the time to the next one and its target.
 var burst_left := 0
 var burst_timer := 0.0
@@ -449,9 +455,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var reference: Vector2 = player if target_mode == "ship" else mouse
 	# Any enemy whose body shows on screen can be aimed at, also one still entering past the top band or a
 	# side (user report 2026-10-21: the outline only came once a meteor had drifted well into the field).
+	var manual := fire_mode == "manual"
+	if manual: reference = mouse
 	for enemy: Dictionary in enemies+boss_cores:
 		if enemy.hp > 0 and field.has_point(enemy.pos):
 			var distance: float = maxf(0.0, reference.distance_to(enemy.pos) - float(enemy.radius) * 1.18) + reference.distance_to(enemy.pos) * 0.001
+			if manual and distance > (ASSIST_REACH if aim_assist else 0.5): continue # only what the cursor points at
 			if distance < closest:
 				closest = distance
 				target = enemy
@@ -459,6 +468,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# (Guided shots keep the enemy they were fired at: user decision 2026-10-21.)
 	target_id = 0 if target.is_empty() else int(target.id)
 	fire_timer -= dt
+	# Manual fire with nothing pointed at: the volley flies straight at the cursor.
+	if fire_mode == "manual" and target.is_empty() and firing: target = {"id": 0, "pos": mouse, "radius": 0.0, "hp": 1.0, "kind": -1}
 	if firing and not dying and ult_rewind <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0))
 		_volley(target, 1.0)
