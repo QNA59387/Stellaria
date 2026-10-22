@@ -74,6 +74,18 @@ func quick() -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("validation/20261022-perf-%s.png" % ("burning" if burn else "mixed"))
 		r.queue_free(); await process_frame
+	# Shots: the player's guns at full and enemy shots raining (ring texture, multiline glow).
+	var g := await fresh()
+	spawn_mix(g.state, 30, kinds)
+	g.state.stats.shots = 6.0; g.state.stats.rate = 3.0; g.state.stats.drone = 7.0; g.state.stats.orbit = 4.0
+	var rain := func(s: RefCounted, i: int) -> void:
+		for k in 4: s.hostile.append({"pos": Vector2(100 + (i * 37 + k * 211) % 1080, 90), "velocity": Vector2(0, 160), "damage": 0.0, "radius": 5.0, "age": 0.0, "source": 6})
+	await measure("30 mixed + max guns", g, rain)
+	await profile("30 mixed + max guns", g, g.get_node("World"), rain)
+	if OS.get_cmdline_user_args().has("still"):
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("validation/20261022-perf-guns.png")
+	g.queue_free(); await process_frame
 
 ## World drawing split into sections (World.perf), ms per frame over 60 frames.
 func profile(label: String, run: Node, w: Node, setup: Callable) -> void:
