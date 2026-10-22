@@ -84,7 +84,9 @@ static func _rewind_step(s: RefCounted, dt: float) -> void:
 
 static func _rewind_arrive(s: RefCounted) -> void:
 	var back: Dictionary = s.rewind_log[0] if not s.rewind_log.is_empty() else snapshot(s)
-	s.player = Vector2(back.pos)
+	var bounds: Rect2 = s.player_bounds()
+	s.player = Vector2(back.pos).clamp(bounds.position, bounds.end) # the field may have changed since
+	s.BossSpecial.constrain_player(s)
 	s.hp = clampf(maxf(s.hp, float(back.hp)), 0.0, s.max_hp)
 	s.shield = clampf(maxf(s.shield, float(back.shield)), 0.0, s.stat("shield"))
 	s.shield_lock = minf(s.shield_lock, float(back.shield_lock))

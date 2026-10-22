@@ -29,6 +29,7 @@ func level_up(s: RefCounted) -> void:
 	s._check_level()
 
 func verify() -> void:
+	# (Header note: perks no longer come at levels 10/20/30.)
 	# --- Perks come from the perk gauge (2026-10-22), three in a run, two fixed choices each, the same for everyone.
 	var s := fresh(); s.level = 9
 	level_up(s)

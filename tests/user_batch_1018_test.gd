@@ -41,7 +41,7 @@ func verify() -> void:
 	s.player = Vector2(640, 600)
 	var eye: Dictionary = s.BossFlow.begin(s, 14)
 	eye.pos = Vector2(640, 250); eye.velocity = Vector2.ZERO
-	check(eye.plates.size() == 8 and is_equal_approx(float(eye.plates[0]), 5000.0), "the observer starts with eight plates of 5,000 (2026-10-21)")
+	check(eye.plates.size() == 8 and is_equal_approx(float(eye.plates[0]), 1000.0), "the observer starts with eight plates of 1,000 (2026-10-22)")
 	var radii: Vector2 = Special.eye_plate_radii(eye)
 	var arc: Array = Special.eye_plate_arc(float(s.elapsed), 0)
 	var through: Vector2 = Vector2(eye.pos) + Vector2.from_angle(float(arc[0])) * ((radii.x + radii.y) * 0.5)
@@ -49,8 +49,8 @@ func verify() -> void:
 	check(int(hit[1]) == 0 and float(hit[0]) < 1.0, "a shot crossing plate 0 is caught by it")
 	var past: Vector2 = Vector2(eye.pos) + Vector2.from_angle(float(arc[0])) * (radii.y + 30.0)
 	check(float(Special.eye_plate_contact(s, eye, past, past + Vector2(0, 10), 2.0)[0]) == INF, "a shot outside the ring is not caught")
-	Special.hit_eye_plate(s, eye, 0, 4000.0, through)
-	check(is_equal_approx(float(eye.plates[0]), 1000.0) and float(eye.hp) == float(eye.max_hp), "a plate takes the damage, the body none")
+	Special.hit_eye_plate(s, eye, 0, 600.0, through)
+	check(is_equal_approx(float(eye.plates[0]), 400.0) and float(eye.hp) == float(eye.max_hp), "a plate takes the damage, the body none")
 	Special.hit_eye_plate(s, eye, 0, 99999.0, through)
 	check(float(eye.plates[0]) == 0.0 and int(Special.eye_plate_contact(s, eye, through + Vector2.from_angle(float(arc[0])) * 40.0, through - Vector2.from_angle(float(arc[0])) * 40.0, 4.0)[1]) != 0, "a broken plate lets shots through")
 	# --- A comet that dies: since 2026-10-20 (user request) its trail ends where it died, nothing runs on ahead.

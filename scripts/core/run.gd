@@ -562,6 +562,7 @@ func _build_ui() -> void:
 	root.add_child(attribute_panel)
 	perk_panel = PerkPanel.new()
 	perk_panel.visible = tutorial == null
+	state.perks_enabled = tutorial == null # no perk draws in the tutorial
 	root.add_child(perk_panel)
 	# Bottom left: timed skills with their cooldown.
 	skill_plate = _plate(root, Vector2(14, 524), Vector2(330, 58), 12.0)

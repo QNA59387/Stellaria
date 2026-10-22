@@ -60,7 +60,7 @@ const RUSH_WARNING := 1.35
 const RUSH_COOLDOWN := 2.0
 ## The 종말의 관측자 wears eight plates round its eye; each holds this much and only stops shots that pass through it (user request 2026-10-18).
 ## Each of the eight shield plates has its own 5,000 health, separate from the boss (user request 2026-10-21).
-const EYE_PLATE_HEALTH := 5000.0
+const EYE_PLATE_HEALTH := 1000.0 # user request 2026-10-22 (was 5000)
 ## Health of a rock the boss summons and ties to itself (pattern #8, user request 2026-10-21).
 const SUMMON_ROCK_HEALTH := 1000.0
 const EYE_PLATE_COUNT := 8

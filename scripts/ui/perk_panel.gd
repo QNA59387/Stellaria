@@ -126,7 +126,7 @@ func _draw_gauge() -> void:
 
 ## Refreshes the header and every slot from the run: `owned` is the perk dictionary, `level` the ship's level.
 func update_perks(owned: Dictionary, level: int) -> void:
-	var signature := "%d:%s" % [level, ",".join(PackedStringArray(owned.keys().map(func(k: Variant) -> String: return String(k))))]
+	var signature := "%d:%d:%s" % [level, gauge_tier, ",".join(PackedStringArray(owned.keys().map(func(k: Variant) -> String: return String(k))))]
 	if signature == _signature: return
 	_signature = signature
 	var taken := 0

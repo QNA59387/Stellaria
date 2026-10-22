@@ -90,6 +90,7 @@ const PERK_KILL := 0.05
 const PERK_BOSS_SHARE := 40.0
 const PERK_BOSS_DEFEAT := {13: 50.0, 14: 80.0}
 var perk_gauge := 0.0
+var perks_enabled := true
 var perk_tier := 0
 var rewind_clock := 0.0
 var rewind_path: Array = []
@@ -1253,7 +1254,7 @@ func open_chest(tier: int) -> bool:
 
 ## The perk gauge: `amount` points toward the next perk (nothing after the third).
 func add_perk_gauge(amount: float) -> void:
-	if perk_tier >= PERK_COSTS.size() or amount <= 0.0: return
+	if not perks_enabled or perk_tier >= PERK_COSTS.size() or amount <= 0.0: return
 	perk_gauge = minf(float(PERK_COSTS[perk_tier]), perk_gauge + amount)
 
 func perk_ready() -> bool:

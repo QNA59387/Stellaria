@@ -666,7 +666,9 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 	var across := area.size.x if side == 0 else area.size.y
 	var player_at: float = s.player.x - area.position.x if side == 0 else s.player.y - area.position.y
 	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
-	var shots := int(round(float(count) * area.size.x / 1280.0))
+	# A fixed spacing along every wall (user report 2026-10-22: the walls from the top were porous, ~44 px between
+	# shots, so the hull slipped through anywhere): 26 px apart, 12 px clear between 7 px shots, narrower than the hull.
+	var shots := maxi(count, int(across / 26.0))
 	for k in shots:
 		var along := across * (float(k) + 0.5) / float(shots)
 		if absf(along - hole_at) < hole * 0.5: continue

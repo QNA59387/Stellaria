@@ -12,6 +12,8 @@ const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const NeonCut = preload("res://scripts/ui/neon_cut.gd")
 const CRYSTAL_COLOUR := Color(0.35, 1.0, 0.70)
 const WHITE_HOT := Color(1.0, 0.97, 0.92)
+const SAFE_GREEN := Color(0.40, 1.0, 0.60)
+const Fonts = preload("res://scripts/ui/fonts.gd")
 
 ## --- Shared pieces ---
 
@@ -537,6 +539,7 @@ static func safe_overlay(c: CanvasItem, s: RefCounted) -> void:
 			c.draw_polygon(PackedVector2Array([at + d0 * r, at + d0 * (r + 36.0), at + d1 * (r + 36.0), at + d1 * r]), PackedColorArray([Color(dark, 0.0), dark, dark, Color(dark, 0.0)]))
 			c.draw_colored_polygon(PackedVector2Array([at + d0 * (r + 36.0), at + d0 * 2000.0, at + d1 * 2000.0, at + d1 * (r + 36.0)]), dark)
 		c.draw_circle(at, r, Color(1.0, 0.97, 0.9, 0.06))
+		_safe_marker(c, s, safes[0])
 		return
 	var cell := 16.0
 	for y in range(78, 720, int(cell)):
@@ -546,6 +549,66 @@ static func safe_overlay(c: CanvasItem, s: RefCounted) -> void:
 			for safe: Dictionary in safes: nearest = minf(nearest, middle.distance_to(safe.pos) - float(safe.radius))
 			var shade := clampf(nearest / 36.0, 0.0, 1.0)
 			if shade > 0.0: c.draw_rect(Rect2(Vector2(x, y), Vector2(cell, cell)), Color(dark, dark.a * shade))
+	for safe: Dictionary in safes: _safe_marker(c, s, safe)
+
+## What makes the safe circle explain itself to a first-time player (user request 2026-10-22): a bright green rim with "안전 지대" over it,
+## chevrons pulsing inward, the seconds left in big digits and as a ring that drains, red warning stripes sweeping over the dark
+## outside, and, while the ship is outside, a green arrow from the ship to the circle.
+static func _safe_marker(c: CanvasItem, s: RefCounted, safe: Dictionary) -> void:
+	var at: Vector2 = safe.pos
+	var r := float(safe.radius)
+	var left := maxf(0.0, float(safe.delay) - float(safe.age))
+	var total := maxf(0.1, float(safe.delay) - float(safe.start))
+	var part := clampf(left / total, 0.0, 1.0)
+	var t := float(s.elapsed)
+	var urgent := 1.0 - part
+	# The rim and the draining countdown ring.
+	_glow_ring(c, at, r, SAFE_GREEN, 3.0, 0.9 + 0.1 * sin(t * 8.0))
+	_glow_ring(c, at, r + 10.0, SAFE_GREEN.lerp(Color(1.0, 0.45, 0.35), urgent), 4.0, 1.0, -PI * 0.5, -PI * 0.5 + TAU * part)
+	c.draw_circle(at, r, Color(SAFE_GREEN, 0.06 + 0.04 * sin(t * 4.0)))
+	# Chevrons pointing in, pulsing toward the middle.
+	for k in 8:
+		var d := Vector2.from_angle(float(k) * TAU / 8.0 + 0.2)
+		var pull := fposmod(t * 1.4 + float(k) * 0.125, 1.0)
+		var tip := at + d * (r + 46.0 - 26.0 * pull)
+		var side := d.orthogonal() * 9.0
+		c.draw_polyline(PackedVector2Array([tip + d * 9.0 + side, tip, tip + d * 9.0 - side]), Color(SAFE_GREEN, 0.9 * (1.0 - pull)), 3.0, true)
+	# The words over it and the seconds in the middle.
+	var font := Fonts.button()
+	var label := "안전 지대"
+	var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	var label_at := at + Vector2(-lw * 0.5, -r - 22.0)
+	c.draw_string_outline(font, label_at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0.0, 0.1, 0.04, 0.9))
+	c.draw_string(font, label_at, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SAFE_GREEN.lightened(0.3))
+	var digits := "%.1f" % left
+	var number_font: Font = load("res://assets/fonts/Orbitron-Bold.ttf")
+	var size_px := 34 + int(10.0 * urgent)
+	var dw := number_font.get_string_size(digits, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+	var digit_at := at + Vector2(-dw * 0.5, size_px * 0.36)
+	var digit_colour := Color(1.0, 1.0, 1.0, 0.85).lerp(Color(1.0, 0.5, 0.4, 0.95), urgent)
+	c.draw_string_outline(number_font, digit_at, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0, 0, 0, 0.7))
+	c.draw_string(number_font, digit_at, digits, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, digit_colour)
+	# Warning stripes sweeping over the dark outside, faster as time runs out.
+	var sweep := fposmod(t * (0.5 + 1.5 * urgent), 1.0)
+	for k in 3:
+		var radius := r + 60.0 + (float(k) + sweep) * 120.0
+		c.draw_arc(at, radius, 0.0, TAU, 96, Color(1.0, 0.3, 0.25, (0.10 + 0.25 * urgent) * (1.0 - float(k) / 3.0)), 6.0, true)
+	# The way in while the ship is outside.
+	var player: Vector2 = s.player
+	var off := player.distance_to(at) - r
+	if off > 0.0:
+		var dir := player.direction_to(at)
+		var from := player + dir * 34.0
+		var to := at - dir * (r - 6.0)
+		if from.distance_to(to) > 24.0:
+			var dash := 14.0
+			var length := from.distance_to(to)
+			var k := 0.0
+			while k < length - 18.0:
+				c.draw_line(from + dir * k, from + dir * minf(k + dash * 0.6, length - 18.0), Color(SAFE_GREEN, 0.85), 3.0, true)
+				k += dash
+			var side := dir.orthogonal() * 11.0
+			c.draw_colored_polygon(PackedVector2Array([to, to - dir * 20.0 + side, to - dir * 20.0 - side]), Color(SAFE_GREEN, 0.95))
 
 ## A healing crystal of the final boss's last stand: a green cut gem that beats with each heal,
 ## tied to the boss by a stream of light flowing toward it, its time left as a ring and its
