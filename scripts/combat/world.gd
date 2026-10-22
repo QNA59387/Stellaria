@@ -1580,8 +1580,18 @@ func _draw_edges() -> void:
 	if rock_mesh.rim.size() >= 2: edge_layer.draw_multiline_colors(rock_mesh.rim, rock_mesh.rim_colors, 1.4, true)
 
 func _draw_glow() -> void:
+	var perf_t := Time.get_ticks_usec() if perf_on else 0
 	NeonGem.draw_glow(glow_layer, neon_lines)
 	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
+	if perf_on:
+		_perf_add("glow", perf_t)
+		perf["glow_spots"] = float(perf.get("glow_spots", 0.0)) + float(glows.size())
+
+## Profiling (tests/perf_probe.gd): microseconds spent per section, summed while `perf_on`.
+var perf_on := false
+var perf: Dictionary = {}
+func _perf_add(key: String, since: int) -> void:
+	perf[key] = float(perf.get(key, 0.0)) + float(Time.get_ticks_usec() - since)
 
 ## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
@@ -1719,7 +1729,9 @@ func _draw() -> void:
 	else:
 		_frozen_at = -1.0
 		_frozen_looks.clear()
+	var perf_t := Time.get_ticks_usec() if perf_on else 0
 	_draw_world()
+	if perf_on: _perf_add("world", perf_t)
 	if state != null: state.elapsed = real_elapsed
 
 func _draw_world() -> void:
@@ -1789,6 +1801,7 @@ func _draw_world() -> void:
 		for edge: Dictionary in state.prism_waves:
 			NeonKinds.prism_edge(self,neon_lines,edge,prism_centers.get(int(edge.owner),(Vector2(edge.a)+Vector2(edge.b))*0.5),state.elapsed,prism_layer)
 	for enemy: Dictionary in state.enemies:
+		var perf_t := Time.get_ticks_usec() if perf_on else 0
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
 		var buffed: bool = int(enemy.get("buff_stacks", 0)) > 0 and kind != 10
@@ -2045,7 +2058,11 @@ func _draw_world() -> void:
 			draw_circle(shield_pos,10,Color("38495f"))
 			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,true)
 		_draw_enemy_bar(enemy, kind)
+		var status_t := Time.get_ticks_usec() if perf_on else 0
 		_draw_status(enemy)
+		if perf_on:
+			_perf_add("status", status_t)
+			_perf_add("kind_%d" % kind, perf_t)
 	for bullet: Dictionary in state.bullets:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)

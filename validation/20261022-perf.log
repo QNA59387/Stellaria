@@ -1,0 +1,58 @@
+Godot Engine v4.6.3.stable.official.7d41c59c4 - https://godotengine.org
+OpenGL API 3.3.0 NVIDIA 591.74 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070
+
+PERF empty                              sim avg   0.13 ms max   0.29 | frame avg   5.56 ms max  11.89 | process   8.93 ms | enemies 0 bullets 0 hostile 0 draw_calls 383
+PERF 20 ordinary                        sim avg   0.67 ms max   1.48 | frame avg  11.64 ms max  30.07 | process  36.90 ms | enemies 20 bullets 0 hostile 0 draw_calls 950
+PERF 40 mixed special                   sim avg   1.86 ms max   3.98 | frame avg  71.17 ms max 116.19 | process  80.65 ms | enemies 55 bullets 0 hostile 65 draw_calls 8604
+PERF 40 mixed + 절대영도 ice                sim avg   1.08 ms max   1.74 | frame avg  63.16 ms max  83.65 | process  74.16 ms | enemies 40 bullets 0 hostile 0 draw_calls 5828
+PERF 40 mixed burning                   sim avg   3.18 ms max   6.26 | frame avg 137.19 ms max 184.76 | process 155.84 ms | enemies 51 bullets 0 hostile 45 draw_calls 14223
+PERF 30 mixed + max guns                sim avg   2.37 ms max   5.24 | frame avg  72.01 ms max 106.58 | process  91.57 ms | enemies 31 bullets 18 hostile 240 draw_calls 7448
+PERF 6 comets with trails               sim avg   0.25 ms max   0.52 | frame avg   9.73 ms max  14.43 | process  65.02 ms | enemies 6 bullets 0 hostile 0 draw_calls 915
+PERF evolved final boss + 20 mixed      sim avg   0.59 ms max   0.89 | frame avg  28.76 ms max  41.99 | process  37.93 ms | enemies 21 bullets 0 hostile 0 draw_calls 3248
+PROF kind 0 x12                 world 2.23  status 0.04  glow 0.31  enemy loop 1.43  glow spots 9  draw_calls 699
+PROF kind 0 x12 burning         world 7.86  status 2.19  glow 0.30  enemy loop 7.06  glow spots 21  draw_calls 2485
+PROF kind 1 x12                 world 2.23  status 0.04  glow 0.30  enemy loop 1.44  glow spots 9  draw_calls 699
+PROF kind 1 x12 burning         world 8.04  status 2.22  glow 0.31  enemy loop 7.22  glow spots 21  draw_calls 2475
+PROF kind 2 x12                 world 2.21  status 0.04  glow 0.31  enemy loop 1.45  glow spots 10  draw_calls 699
+PROF kind 2 x12 burning         world 7.55  status 2.12  glow 0.28  enemy loop 6.77  glow spots 21  draw_calls 2486
+PROF kind 4 x12                 world 4.09  status 0.04  glow 0.57  enemy loop 3.35  glow spots 8  draw_calls 1251
+PROF kind 4 x12 burning         world 9.44  status 2.49  glow 0.71  enemy loop 8.67  glow spots 20  draw_calls 2649
+PROF kind 6 x12                 world 3.97  status 0.05  glow 0.03  enemy loop 3.12  glow spots 13  draw_calls 881
+PROF kind 6 x12 burning         world 11.02  status 3.75  glow 0.03  enemy loop 10.26  glow spots 25  draw_calls 3109
+PROF kind 8 x12                 world 4.35  status 0.04  glow 0.02  enemy loop 3.57  glow spots 14  draw_calls 1106
+PROF kind 8 x12 burning         world 11.86  status 3.82  glow 0.03  enemy loop 11.13  glow spots 26  draw_calls 3352
+PROF kind 9 x12                 world 3.47  status 0.04  glow 0.02  enemy loop 2.74  glow spots 14  draw_calls 890
+PROF kind 9 x12 burning         world 11.01  status 3.79  glow 0.03  enemy loop 10.25  glow spots 26  draw_calls 3119
+PROF kind 15 x12                world 8.52  status 0.05  glow 0.64  enemy loop 7.75  glow spots 27  draw_calls 920
+PROF kind 15 x12 burning        world 15.77  status 3.07  glow 0.64  enemy loop 14.96  glow spots 39  draw_calls 2696
+PROF kind 16 x12                world 5.35  status 0.04  glow 0.12  enemy loop 4.63  glow spots 22  draw_calls 1258
+PROF kind 16 x12 burning        world 13.63  status 4.17  glow 0.14  enemy loop 12.89  glow spots 34  draw_calls 3018
+PROF kind 17 x12                world 7.98  status 0.05  glow 3.15  enemy loop 7.23  glow spots 31  draw_calls 2563
+PROF kind 17 x12 burning        world 22.11  status 9.68  glow 3.40  enemy loop 21.27  glow spots 43  draw_calls 5565
+PROF kind 18 x12                world 4.71  status 0.05  glow 0.02  enemy loop 3.85  glow spots 9  draw_calls 1180
+PROF kind 18 x12 burning        world 18.00  status 4.55  glow 0.09  enemy loop 17.22  glow spots 34  draw_calls 3334
+PROF kind 19 x12                world 13.28  status 0.06  glow 3.33  enemy loop 12.32  glow spots 13  draw_calls 5766
+PROF kind 19 x12 burning        world 28.69  status 6.02  glow 1.46  enemy loop 18.67  glow spots 26  draw_calls 7970
+PROF kind 20 x12                world 7.10  status 0.04  glow 0.05  enemy loop 3.78  glow spots 14  draw_calls 1042
+PROF kind 20 x12 burning        world 14.47  status 3.23  glow 0.06  enemy loop 11.05  glow spots 26  draw_calls 2755
+PROF kind 21 x12                world 7.59  status 0.05  glow 1.84  enemy loop 6.75  glow spots 9  draw_calls 1744
+PROF kind 21 x12 burning        world 13.24  status 2.24  glow 1.75  enemy loop 12.50  glow spots 21  draw_calls 3589
+PROF kind 22 x12                world 4.63  status 0.05  glow 0.03  enemy loop 3.71  glow spots 13  draw_calls 920
+PROF kind 22 x12 burning        world 11.89  status 3.91  glow 0.03  enemy loop 11.12  glow spots 25  draw_calls 3114
+PROF kind 23 x12                world 6.30  status 0.04  glow 1.56  enemy loop 5.57  glow spots 55  draw_calls 1756
+PROF kind 23 x12 burning        world 20.00  status 8.80  glow 1.72  enemy loop 19.23  glow spots 67  draw_calls 4784
+PROF kind 24 x12                world 6.58  status 0.05  glow 2.84  enemy loop 5.80  glow spots 32  draw_calls 2269
+PROF kind 24 x12 burning        world 20.99  status 10.12  glow 3.10  enemy loop 20.20  glow spots 44  draw_calls 6103
+PROF kind 25 x12                world 2.89  status 0.04  glow 1.43  enemy loop 2.16  glow spots 9  draw_calls 1620
+PROF kind 25 x12 burning        world 8.71  status 2.21  glow 1.41  enemy loop 7.97  glow spots 21  draw_calls 2966
+PROF kind 10 x12                world 6.43  status 0.05  glow 0.82  enemy loop 5.73  glow spots 8  draw_calls 2232
+PROF kind 10 x12 burning        world 13.07  status 2.45  glow 0.92  enemy loop 12.34  glow spots 20  draw_calls 4054
+PROF kind 5 x12                 world 5.17  status 0.04  glow 0.61  enemy loop 4.43  glow spots 8  draw_calls 1627
+PROF kind 5 x12 burning         world 12.16  status 2.58  glow 0.79  enemy loop 11.42  glow spots 20  draw_calls 3444
+PROF kind 7 x12                 world 5.10  status 0.04  glow 0.03  enemy loop 4.36  glow spots 18  draw_calls 1148
+PROF kind 7 x12 burning         world 16.20  status 5.87  glow 0.04  enemy loop 15.39  glow spots 30  draw_calls 3724
+PROF kind 12 x12                world 4.61  status 0.05  glow 3.85  enemy loop 3.82  glow spots 9  draw_calls 2382
+PROF kind 12 x12 burning        world 11.72  status 2.63  glow 4.10  enemy loop 10.88  glow spots 21  draw_calls 4172
+PROF kind 26 x12                world 10.76  status 0.06  glow 3.80  enemy loop 10.01  glow spots 4  draw_calls 4295
+PROF kind 26 x12 burning        world 16.02  status 2.46  glow 3.90  enemy loop 15.24  glow spots 18  draw_calls 6066
+PERF_DONE
