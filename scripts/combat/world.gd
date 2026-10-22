@@ -984,7 +984,7 @@ func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
 
 ## Body cache (performance O12, 2026-10-22): a meteor's body is drawn into its own child canvas and redrawn only every
-## `_body_every` frames (1 with few enemies, up to 3 in a crowd); between redraws the child just moves with the meteor and its
+## `_body_every` frames (1 with few enemies, up to 4 in a thick crowd); between redraws the child just moves with the meteor and its
 ## glow is replayed, moved by the same amount. The aimed meteor, a meteor flashing from a hit and one whose coat is refreshed are
 ## drawn directly (their shapes are read off the drawing), as are bosses, charging and dashing bodies.
 class BodyNode extends Node2D:
@@ -993,6 +993,7 @@ class BodyNode extends Node2D:
 	func _draw() -> void:
 		if painter.is_valid(): painter.call(self, glow)
 
+var _execute_at := 0.0
 var _bodies: Dictionary = {} # id -> {node, at, frame}
 var _body_every := 1
 var _bodies_seen: Dictionary = {}
@@ -1000,7 +1001,7 @@ var _bodies_seen: Dictionary = {}
 func _body_frame_start() -> void:
 	var count := 0
 	if state != null: count = state.enemies.size()
-	_body_every = 1 if count < 15 else (2 if count < 30 else 3)
+	_body_every = 1 if count < 15 else (2 if count < 30 else (3 if count < 45 else 4)) # O6: thicker crowds redraw less often
 	# Gone meteors lose their canvases.
 	for id: int in _bodies.keys():
 		if not _bodies_seen.has(id):
@@ -1382,7 +1383,7 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	# The look is the player's choice (settings, five styles); the divisions are per 10 / 100 / 1000 health.
 	# The player's segmented bar language, scaled down (user request 2026-10-20).
 	EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, float(enemy.get("ult_cut", 0.0)), state.elapsed)
-	var execute_at: float = state.Synergy.execute_threshold(state, state.stat("execute"))
+	var execute_at: float = _execute_at
 	if execute_at > 0.0:
 		var notch: Vector2 = left + Vector2(width * execute_at, 0)
 		draw_line(notch + Vector2(0, -4), notch + Vector2(0, height + 4), Color("ff4466"), 2.0)
@@ -1917,6 +1918,7 @@ func _draw() -> void:
 
 func _draw_world() -> void:
 	_body_frame_start()
+	_execute_at = state.Synergy.execute_threshold(state, state.stat("execute")) # once a frame, not per bar
 	# Coats: last frame's count decides crowd mode; stale cache entries of gone enemies are dropped now and then.
 	_coat_crowd = _coated_now > COAT_CROWD
 	_coated_now = 0
