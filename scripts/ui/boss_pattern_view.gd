@@ -19,16 +19,16 @@ const Fonts = preload("res://scripts/ui/fonts.gd")
 
 ## A line of light: a wide soft band, the colour and a white-hot core.
 static func _glow_line(c: CanvasItem, a: Vector2, b: Vector2, col: Color, width: float, strength: float = 1.0) -> void:
-	c.draw_line(a, b, Color(col, 0.18 * strength), width * 3.0, true)
-	c.draw_line(a, b, Color(col, 0.75 * strength), width, true)
-	c.draw_line(a, b, Color(WHITE_HOT, 0.85 * strength), maxf(1.0, width * 0.3), true)
+	c.draw_line(a, b, Color(col, 0.18 * strength), width * 3.0, false)
+	c.draw_line(a, b, Color(col, 0.75 * strength), width, false)
+	c.draw_line(a, b, Color(WHITE_HOT, 0.85 * strength), maxf(1.0, width * 0.3), false)
 
 ## A ring of light (same three layers as `_glow_line`).
 static func _glow_ring(c: CanvasItem, at: Vector2, r: float, col: Color, width: float, strength: float = 1.0, from: float = 0.0, to: float = TAU) -> void:
 	var steps := maxi(16, int(r * 0.4))
-	c.draw_arc(at, r, from, to, steps, Color(col, 0.18 * strength), width * 3.0, true)
-	c.draw_arc(at, r, from, to, steps, Color(col, 0.8 * strength), width, true)
-	c.draw_arc(at, r, from, to, steps, Color(WHITE_HOT, 0.8 * strength), maxf(1.0, width * 0.3), true)
+	c.draw_arc(at, r, from, to, steps, Color(col, 0.18 * strength), width * 3.0, false)
+	c.draw_arc(at, r, from, to, steps, Color(col, 0.8 * strength), width, false)
+	c.draw_arc(at, r, from, to, steps, Color(WHITE_HOT, 0.8 * strength), maxf(1.0, width * 0.3), false)
 
 ## A disc that is faint in the middle and strong at its edge (a danger area), `alpha` at the edge.
 static func _danger_disc(c: CanvasItem, at: Vector2, r: float, col: Color, alpha: float) -> void:
@@ -55,10 +55,10 @@ static func _rune(c: CanvasItem, at: Vector2, r: float, col: Color, time: float,
 	for k in 16:
 		var a := float(k) * TAU / 16.0 + time * 0.8
 		var long_tick := k % 4 == 0
-		c.draw_line(at + Vector2.from_angle(a) * r * 0.86, at + Vector2.from_angle(a) * r * (0.72 if long_tick else 0.8), Color(col.lightened(0.3), 0.85 * strength), 2.0 if long_tick else 1.2, true)
+		c.draw_line(at + Vector2.from_angle(a) * r * 0.86, at + Vector2.from_angle(a) * r * (0.72 if long_tick else 0.8), Color(col.lightened(0.3), 0.85 * strength), 2.0 if long_tick else 1.2, false)
 	for k in 3:
 		var a0 := -time * 1.3 + float(k) * TAU / 3.0
-		c.draw_arc(at, r * 0.62, a0, a0 + 1.3, 16, Color(col, 0.7 * strength), 2.0, true)
+		c.draw_arc(at, r * 0.62, a0, a0 + 1.3, 16, Color(col, 0.7 * strength), 2.0, false)
 	if ready > 0.0: _glow_ring(c, at, r * 1.12, col.lerp(WHITE_HOT, 0.3), 3.0, strength, -PI * 0.5, -PI * 0.5 + TAU * ready)
 
 ## Motes of light drawn in toward `at` from `reach` away, faster as `ready` rises.
@@ -69,7 +69,7 @@ static func _gather(c: CanvasItem, at: Vector2, reach: float, col: Color, time: 
 		var distance := reach * (1.0 - cycle) + 8.0
 		var mote := at + Vector2.from_angle(angle) * distance
 		var behind := at + Vector2.from_angle(angle - 0.15) * (distance + 14.0)
-		c.draw_line(behind, mote, Color(col.lightened(0.3), 0.6 * cycle), 2.0, true)
+		c.draw_line(behind, mote, Color(col.lightened(0.3), 0.6 * cycle), 2.0, false)
 		c.draw_circle(mote, 1.0 + 2.2 * cycle, Color(WHITE_HOT, 0.9 * cycle))
 
 ## Sparks flung out of `at` (a short burst, `t` 0..1).
@@ -77,7 +77,7 @@ static func _sparks(c: CanvasItem, at: Vector2, reach: float, col: Color, t: flo
 	for k in count:
 		var d := Vector2.from_angle(float(k) * TAU / float(count) + float(seed_value % 7))
 		var from := at + d * reach * t
-		c.draw_line(from, from + d * reach * 0.25 * (1.0 - t), Color(col.lerp(WHITE_HOT, 0.5), 1.0 - t), 2.0, true)
+		c.draw_line(from, from + d * reach * 0.25 * (1.0 - t), Color(col.lerp(WHITE_HOT, 0.5), 1.0 - t), 2.0, false)
 
 ## A crosshair: four brackets closing in on `at` as `ready` rises.
 static func _crosshair(c: CanvasItem, at: Vector2, r: float, col: Color, ready: float) -> void:
@@ -85,8 +85,8 @@ static func _crosshair(c: CanvasItem, at: Vector2, r: float, col: Color, ready: 
 	for k in 4:
 		var d := Vector2.from_angle(float(k) * PI * 0.5 + PI * 0.25)
 		var corner := at + d * gap
-		c.draw_line(corner, corner - d.rotated(PI * 0.25) * r * 0.35, Color(col, 0.9), 2.5, true)
-		c.draw_line(corner, corner - d.rotated(-PI * 0.25) * r * 0.35, Color(col, 0.9), 2.5, true)
+		c.draw_line(corner, corner - d.rotated(PI * 0.25) * r * 0.35, Color(col, 0.9), 2.5, false)
+		c.draw_line(corner, corner - d.rotated(-PI * 0.25) * r * 0.35, Color(col, 0.9), 2.5, false)
 
 ## --- Telegraphs ---
 
@@ -126,7 +126,7 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 			for k in 9:
 				var d: float = fposmod(float(k) * 100.0 + time * (200.0 + 600.0 * ready), 900.0)
 				var tip := at + direction * d
-				c.draw_polyline(PackedVector2Array([tip - direction * 18.0 + side * 0.45, tip, tip - direction * 18.0 - side * 0.45]), Color(col.lerp(WHITE_HOT, 0.4), 0.85), 4.0, true)
+				c.draw_polyline(PackedVector2Array([tip - direction * 18.0 + side * 0.45, tip, tip - direction * 18.0 - side * 0.45]), Color(col.lerp(WHITE_HOT, 0.4), 0.85), 4.0, false)
 			_gather(c, at - direction * r * 1.2, r * 1.2, Color(1.0, 0.6, 0.2), time, ready, 10)
 		3: # stop-turn ring: a rune with the ring's shots already sitting on it
 			var ring_r := r * (1.3 + 0.6 * ready)
@@ -152,7 +152,7 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 				right.reverse()
 				var arm_shape := left + right
 				if not Geometry2D.triangulate_polygon(arm_shape).is_empty(): c.draw_colored_polygon(arm_shape, Color(col, 0.35 + 0.4 * ready))
-				c.draw_polyline(left, Color(WHITE_HOT, 0.6 * ready + 0.2), 1.5, true)
+				c.draw_polyline(left, Color(WHITE_HOT, 0.6 * ready + 0.2), 1.5, false)
 			_rune(c, at, r * 1.4, col, time, ready, 0.6)
 		5: # marks: a sphere of light rises from the body, trailing sparks, ready to scatter
 			var orb := at + Vector2(0, -r * (1.0 + 2.2 * ready))
@@ -172,9 +172,9 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 				for step in 9:
 					var f := float(step) / 8.0
 					path.append(at.lerp(tip, f) + bend * sin(f * PI))
-				c.draw_polyline(path, Color(col, 0.3), 9.0, true)
-				c.draw_polyline(path, Color(col, 0.9), 3.0, true)
-				c.draw_polyline(path, Color(WHITE_HOT, 0.8), 1.0, true)
+				c.draw_polyline(path, Color(col, 0.3), 9.0, false)
+				c.draw_polyline(path, Color(col, 0.9), 3.0, false)
+				c.draw_polyline(path, Color(WHITE_HOT, 0.8), 1.0, false)
 				_rune(c, spot, 30.0, col, time, ready, ready)
 		9: # weak point opening: light splits the shell from inside
 			for k in 8:
@@ -196,7 +196,7 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 			_glow_line(c, at, fan[fan.size() - 1], col, 2.0, 0.5 + 0.4 * ready)
 			for k in 4:
 				var arc_r := fposmod(time * (220.0 + 400.0 * ready) + float(k) * 140.0, reach)
-				c.draw_arc(at, arc_r, a0 - spread * 0.5, a0 + spread * 0.5, 24, Color(col.lerp(WHITE_HOT, 0.4), 0.6 * (1.0 - arc_r / reach)), 2.5, true)
+				c.draw_arc(at, arc_r, a0 - spread * 0.5, a0 + spread * 0.5, 24, Color(col.lerp(WHITE_HOT, 0.4), 0.6 * (1.0 - arc_r / reach)), 2.5, false)
 			if id == 10:
 				var shots := BossMoves.Patterns.count(10, n)
 				for k in shots:
@@ -219,8 +219,8 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 					var reach := size * (1.0 if k != 1 or j % 2 == 0 else 0.45)
 					var turn := float(j) * TAU / float(corners * (2 if k == 1 else 1)) + time * 2.0 + (PI * 0.25 if k == 2 else 0.0)
 					shape.append(centre + Vector2.from_angle(turn) * reach)
-				c.draw_polyline(shape, Color(col, 0.35), 7.0, true)
-				c.draw_polyline(shape, Color(col.lerp(WHITE_HOT, 0.4), 0.95), 2.0, true)
+				c.draw_polyline(shape, Color(col, 0.35), 7.0, false)
+				c.draw_polyline(shape, Color(col.lerp(WHITE_HOT, 0.4), 0.95), 2.0, false)
 				for point: Vector2 in shape: c.draw_circle(point, 3.0, Color(col, 0.9))
 		14: # grid: emitters wake along the bottom and left edges, faint lines across the field
 			var lines := BossMoves.Patterns.count(14, n)
@@ -240,7 +240,7 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 			c.draw_circle(drop, 4.0, WHITE_HOT)
 			for k in 3:
 				var ripple := fposmod(time * 1.5 + float(k) / 3.0, 1.0)
-				c.draw_arc(s.player, 20.0 + 60.0 * ripple * ready, 0.0, TAU, 32, Color(col, 0.7 * (1.0 - ripple) * ready), 2.0, true)
+				c.draw_arc(s.player, 20.0 + 60.0 * ripple * ready, 0.0, TAU, 32, Color(col, 0.7 * (1.0 - ripple) * ready), 2.0, false)
 		19: # shield plates: the plate ring burns brighter, short rays show where each will fire
 			_glow_ring(c, at, r * 1.6, col, 3.0, 0.4 + 0.5 * pulse)
 			var plates: Array = e.get("plates", [])
@@ -267,7 +267,7 @@ static func telegraph(c: CanvasItem, s: RefCounted, e: Dictionary, glows: Array)
 				# The clock: a dial round the boss and a hand of light where the sweep will start.
 				for k in 12:
 					var a := float(k) * TAU / 12.0
-					c.draw_line(at + Vector2.from_angle(a) * r * 2.5, at + Vector2.from_angle(a) * r * 2.9, Color(col.lerp(WHITE_HOT, 0.4), 0.9), 3.0, true)
+					c.draw_line(at + Vector2.from_angle(a) * r * 2.5, at + Vector2.from_angle(a) * r * 2.9, Color(col.lerp(WHITE_HOT, 0.4), 0.9), 3.0, false)
 				var hand := at.angle_to_point(s.player) + PI * 0.5
 				_glow_line(c, at, at + Vector2.from_angle(hand) * r * 2.9, col, 3.0, ready)
 			if id == 16:
@@ -316,7 +316,7 @@ static func hazards(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 			_rune(c, at, r, col, time, 0.0, 0.85)
 			for k in 4:
 				var bubble := fposmod(time * 1.4 + float(k) * 0.25, 1.0)
-				c.draw_arc(at + Vector2.from_angle(float(k) * 1.9 + time * 0.3) * r * 0.45, 3.0 + 9.0 * bubble, 0.0, TAU, 16, Color(WHITE_HOT, 0.6 * (1.0 - bubble)), 1.5, true)
+				c.draw_arc(at + Vector2.from_angle(float(k) * 1.9 + time * 0.3) * r * 0.45, 3.0 + 9.0 * bubble, 0.0, TAU, 16, Color(WHITE_HOT, 0.6 * (1.0 - bubble)), 1.5, false)
 			glows.append([at, r * 1.4, Color(col, 0.35)])
 	for zone: Dictionary in s.boss_zones:
 		if str(zone.shape) == "meteor":
@@ -401,9 +401,9 @@ static func _meteor(c: CanvasItem, s: RefCounted, zone: Dictionary, glows: Array
 	var slant := Vector2(-0.55 + float(zone.get("tilt", 0.0)), -1.0).normalized()
 	var head := at + slant * 700.0 * pow(1.0 - ready, 1.6)
 	var tail := head + slant * (120.0 + 120.0 * ready)
-	c.draw_line(tail, head, Color(col, 0.25), r * 0.7, true)
-	c.draw_line(tail, head, Color(col, 0.8), r * 0.3, true)
-	c.draw_line(tail.lerp(head, 0.5), head, Color(WHITE_HOT, 0.95), r * 0.12, true)
+	c.draw_line(tail, head, Color(col, 0.25), r * 0.7, false)
+	c.draw_line(tail, head, Color(col, 0.8), r * 0.3, false)
+	c.draw_line(tail.lerp(head, 0.5), head, Color(WHITE_HOT, 0.95), r * 0.12, false)
 	c.draw_circle(head, r * 0.22, WHITE_HOT)
 	glows.append([head, r * 1.2, Color(col, 0.7)])
 
@@ -431,14 +431,14 @@ static func _zone_shape(c: CanvasItem, zone: Dictionary, col: Color, ready: floa
 				var side := axis.orthogonal() * w
 				var quad := PackedVector2Array([at - axis * 1600.0 + side, at + axis * 1600.0 + side, at + axis * 1600.0 - side, at - axis * 1600.0 - side])
 				c.draw_polygon(quad, PackedColorArray([Color(tone, fill_alpha * 0.6), Color(tone, fill_alpha * 0.6), Color(tone, fill_alpha * 0.6), Color(tone, fill_alpha * 0.6)]))
-				c.draw_line(at - axis * 1600.0, at + axis * 1600.0, Color(tone, fill_alpha), w * 0.9, true)
+				c.draw_line(at - axis * 1600.0, at + axis * 1600.0, Color(tone, fill_alpha), w * 0.9, false)
 				_glow_line(c, quad[0], quad[1], tone, 2.0, strength)
 				_glow_line(c, quad[3], quad[2], tone, 2.0, strength)
 				if not gone:
 					for k in 10:
 						var along := fposmod(float(k) * 160.0 + time * (150.0 + 300.0 * ready), 1600.0) - 800.0
 						var p := at + axis * along
-						c.draw_line(p + side, p - side, Color(tone, 0.25 + 0.3 * ready), 3.0, true)
+						c.draw_line(p + side, p - side, Color(tone, 0.25 + 0.3 * ready), 3.0, false)
 		"fan", "sector":
 			var reach := float(zone.get("reach", 1500.0))
 			var spread := float(zone.spread)
@@ -453,7 +453,7 @@ static func _zone_shape(c: CanvasItem, zone: Dictionary, col: Color, ready: floa
 			if not gone:
 				for k in 4:
 					var arc_r := fposmod(time * (200.0 + 350.0 * ready) + float(k) * 180.0, minf(reach, 900.0))
-					c.draw_arc(at, arc_r, float(zone.angle) - spread * 0.5, float(zone.angle) + spread * 0.5, 24, Color(tone.lerp(WHITE_HOT, 0.3), 0.5 * ready), 2.5, true)
+					c.draw_arc(at, arc_r, float(zone.angle) - spread * 0.5, float(zone.angle) + spread * 0.5, 24, Color(tone.lerp(WHITE_HOT, 0.3), 0.5 * ready), 2.5, false)
 
 ## A clone of #20: a flickering ghost of the boss — dark body, ring of plates, a glowing eye — with
 ## glitch slices sliding sideways, so it reads as the boss but not quite.
@@ -572,7 +572,7 @@ static func _safe_marker(c: CanvasItem, s: RefCounted, safe: Dictionary) -> void
 		var pull := fposmod(t * 1.4 + float(k) * 0.125, 1.0)
 		var tip := at + d * (r + 46.0 - 26.0 * pull)
 		var side := d.orthogonal() * 9.0
-		c.draw_polyline(PackedVector2Array([tip + d * 9.0 + side, tip, tip + d * 9.0 - side]), Color(SAFE_GREEN, 0.9 * (1.0 - pull)), 3.0, true)
+		c.draw_polyline(PackedVector2Array([tip + d * 9.0 + side, tip, tip + d * 9.0 - side]), Color(SAFE_GREEN, 0.9 * (1.0 - pull)), 3.0, false)
 	# The words over it and the seconds in the middle.
 	var font := Fonts.button()
 	var label := "안전 지대"
@@ -592,7 +592,7 @@ static func _safe_marker(c: CanvasItem, s: RefCounted, safe: Dictionary) -> void
 	var sweep := fposmod(t * (0.5 + 1.5 * urgent), 1.0)
 	for k in 3:
 		var radius := r + 60.0 + (float(k) + sweep) * 120.0
-		c.draw_arc(at, radius, 0.0, TAU, 96, Color(1.0, 0.3, 0.25, (0.10 + 0.25 * urgent) * (1.0 - float(k) / 3.0)), 6.0, true)
+		c.draw_arc(at, radius, 0.0, TAU, 96, Color(1.0, 0.3, 0.25, (0.10 + 0.25 * urgent) * (1.0 - float(k) / 3.0)), 6.0, false)
 	# The way in while the ship is outside.
 	var player: Vector2 = s.player
 	var off := player.distance_to(at) - r
@@ -605,7 +605,7 @@ static func _safe_marker(c: CanvasItem, s: RefCounted, safe: Dictionary) -> void
 			var length := from.distance_to(to)
 			var k := 0.0
 			while k < length - 18.0:
-				c.draw_line(from + dir * k, from + dir * minf(k + dash * 0.6, length - 18.0), Color(SAFE_GREEN, 0.85), 3.0, true)
+				c.draw_line(from + dir * k, from + dir * minf(k + dash * 0.6, length - 18.0), Color(SAFE_GREEN, 0.85), 3.0, false)
 				k += dash
 			var side := dir.orthogonal() * 11.0
 			c.draw_colored_polygon(PackedVector2Array([to, to - dir * 20.0 + side, to - dir * 20.0 - side]), Color(SAFE_GREEN, 0.95))
@@ -636,7 +636,7 @@ static func dash_gimmicks(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		for k in int(length / 90.0):
 			var p := a + across * (45.0 + 90.0 * float(k))
 			var side := across * 14.0
-			c.draw_polyline(PackedVector2Array([p - dir * 6.0 + side, p + dir * 12.0, p - dir * 6.0 - side]), Color(1, 0.95, 0.8, 0.9 * strength), 3.0, true)
+			c.draw_polyline(PackedVector2Array([p - dir * 6.0 + side, p + dir * 12.0, p - dir * 6.0 - side]), Color(1, 0.95, 0.8, 0.9 * strength), 3.0, false)
 		var label := "대쉬로 돌파!"
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 		var mid := a.lerp(b, 0.5) - dir * (half + 26.0)
@@ -648,10 +648,10 @@ static func dash_gimmicks(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		var r: float = maxf(2.0, float(ring.radius))
 		c.draw_circle(at, r, Color(hot, 0.10))
 		_glow_ring(c, at, r, Color(1.0, 0.75, 0.45), BossMoves.RING_WIDTH * 0.45, 1.0)
-		c.draw_arc(at, r, 0.0, TAU, 64, Color(1, 1, 1, 0.9), 2.0, true)
+		c.draw_arc(at, r, 0.0, TAU, 64, Color(1, 1, 1, 0.9), 2.0, false)
 		for k in 8:
 			var d := Vector2.from_angle(float(k) * TAU / 8.0 + t)
-			c.draw_line(at + d * (r + 10.0), at + d * (r + 24.0), Color(1.0, 0.9, 0.7, 0.8), 2.0, true)
+			c.draw_line(at + d * (r + 10.0), at + d * (r + 24.0), Color(1.0, 0.9, 0.7, 0.8), 2.0, false)
 		var label := "대쉬로 탈출!"
 		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 		var spot := at + Vector2(-w * 0.5, -r - 30.0)
@@ -700,17 +700,17 @@ static func slashes(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 			for k in 12:
 				var d := fposmod(float(k) * length / 12.0 + time * (300.0 + 700.0 * ready), length)
 				var tip := a + along * d
-				c.draw_polyline(PackedVector2Array([tip - along * 14.0 + side * 0.4, tip, tip - along * 14.0 - side * 0.4]), Color(col.lerp(WHITE_HOT, 0.4), 0.5 + 0.4 * ready), 3.0, true)
+				c.draw_polyline(PackedVector2Array([tip - along * 14.0 + side * 0.4, tip, tip - along * 14.0 - side * 0.4]), Color(col.lerp(WHITE_HOT, 0.4), 0.5 + 0.4 * ready), 3.0, false)
 			continue
 		var head := a.lerp(b, p)
 		var after := clampf((float(slash.age) - float(slash.at) - BossMoves.SLASH_TIME) / BossMoves.SLASH_LINGER, 0.0, 1.0)
 		var fade := 1.0 - after
-		c.draw_line(a, head, Color(col, 0.35 * fade), float(slash.width) * (0.9 - 0.5 * after), true)
-		c.draw_line(a, head, Color(col.lerp(WHITE_HOT, 0.3), 0.8 * fade), float(slash.width) * 0.25, true)
-		c.draw_line(a, head, Color(WHITE_HOT, fade), 3.0, true)
+		c.draw_line(a, head, Color(col, 0.35 * fade), float(slash.width) * (0.9 - 0.5 * after), false)
+		c.draw_line(a, head, Color(col.lerp(WHITE_HOT, 0.3), 0.8 * fade), float(slash.width) * 0.25, false)
+		c.draw_line(a, head, Color(WHITE_HOT, fade), 3.0, false)
 		for k in 6:
 			var spark := a.lerp(head, fposmod(float(k) * 0.17 + time * 2.0, 1.0))
-			c.draw_line(spark, spark + along.orthogonal().rotated(float(k)) * 18.0 * fade, Color(1.0, 0.8, 0.95, fade), 2.0, true)
+			c.draw_line(spark, spark + along.orthogonal().rotated(float(k)) * 18.0 * fade, Color(1.0, 0.8, 0.95, fade), 2.0, false)
 		glows.append([head, 70.0, Color(col, 0.5 * fade)])
 
 ## The cover #13 raises: a standing crystal shield between the ship and the boss, its life as a ring,

@@ -211,7 +211,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		var catch := maxf(lit[edge[2]], lit[edge[3]])
 		inner.append(flat[edge[0]]); inner.append(flat[edge[1]])
 		inner_colours.append(colour.darkened(0.15).lerp(Color.WHITE, 0.45 * catch))
-	if not inner.is_empty(): canvas.draw_multiline_colors(inner, inner_colours, width * 0.8, true)
+	if not inner.is_empty(): canvas.draw_multiline_colors(inner, inner_colours, width * 0.8, false)
 	# The silhouette as one closed polyline: its joints are mitred in a single strip, so the
 	# corners are no brighter than the sides, in the line and in the glow.
 	var loop := _walk(next_on_rim)
@@ -236,8 +236,8 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 			var hue := fposmod(float(i) / float(count - 1) + float(pose.rainbow) * 0.35, 1.0)
 			bright.append(Color.from_hsv(hue, 0.85, 1.0))
 			hot.append(Color.from_hsv(hue, 0.20, 1.0))
-		canvas.draw_polyline_colors(rim, bright, width * 1.9, true)
-		canvas.draw_polyline_colors(rim, hot, maxf(0.7, width * 0.6), true)
+		canvas.draw_polyline_colors(rim, bright, width * 1.9, false)
+		canvas.draw_polyline_colors(rim, hot, maxf(0.7, width * 0.6), false)
 		if pose.get("halo", true):
 			var chunks := 6
 			for chunk in chunks:
@@ -245,9 +245,9 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 				var to := mini(count - 1, int(float(count - 1) * float(chunk + 1) / float(chunks)) + 1)
 				(glow.loops as Array).append([rim.slice(from, to + 1), Color.from_hsv(fposmod(float(chunk) / float(chunks) + float(pose.rainbow) * 0.35, 1.0), 0.8, 1.0), clampf(radius / 30.0, 0.35, 1.2)])
 	else:
-		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, true)
+		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.25), width * 1.3, false)
 		# Hot core of the neon tube.
-		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), true)
+		canvas.draw_polyline(rim, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.45), false)
 		if pose.get("halo", true): (glow.loops as Array).append([rim, colour, clampf(radius / 30.0, 0.35, 1.2)])
 	# Soft bloom of the crystal's own colour around it.
 	if pose.get("halo", true): (glow.spots as Array).append([center, radius * 1.9, Color(colour, 0.16)])
@@ -281,7 +281,7 @@ static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
 	for spot: Array in glow.spots: Visuals.glow(canvas, spot[0], float(spot[1]), spot[2])
 	for entry: Array in glow.loops:
 		for glow_pass: Array in GLOW_PASSES:
-			canvas.draw_polyline(entry[0], Color(entry[1], float(glow_pass[1])), float(glow_pass[0]) * float(entry[2]), true)
+			canvas.draw_polyline(entry[0], Color(entry[1], float(glow_pass[1])), float(glow_pass[0]) * float(entry[2]), false)
 	var points: PackedVector2Array = glow.tris
 	if points.is_empty(): return
 	var order := PackedInt32Array()
@@ -356,7 +356,7 @@ static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, ax
 		for i in fill.size(): order[i] = i
 		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
 		fill.clear(); fill_colours.clear()
-		canvas.draw_multiline(lines, colour.darkened(0.1).lerp(Color.WHITE, 0.35), 1.0, true)
+		canvas.draw_multiline(lines, colour.darkened(0.1).lerp(Color.WHITE, 0.35), 1.0, false)
 		lines.clear()
 		if capture and hull.size() > 2: captured_barrels.append(PackedVector2Array(hull))
 		if hull.size() > 2:
@@ -364,8 +364,8 @@ static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, ax
 			# Outline like the bodies' neon rim (a coloured tube with a hot core), drawn directly.
 			var closed := PackedVector2Array(hull)
 			closed.append(hull[0])
-			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.2), 2.4, true)
-			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.75), 1.0, true)
+			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.2), 2.4, false)
+			canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.75), 1.0, false)
 		var end3: Vector3 = origin + axis * reach * float(part[1])
 		tip = Vector2(end3.x, end3.y)
 	# The bore(s): dark hexagons in the muzzle face that glow with the charge; `holes` > 1 is a
@@ -389,7 +389,7 @@ static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, ax
 		if holes > 1:
 			var rim_loop := PackedVector2Array(bore_points)
 			rim_loop.append(bore_points[0])
-			canvas.draw_polyline(rim_loop, colour.lerp(Color.WHITE, 0.7), 1.6, true)
+			canvas.draw_polyline(rim_loop, colour.lerp(Color.WHITE, 0.7), 1.6, false)
 	(glow.spots as Array).append([tip, half * (1.0 + 1.0 * bore), Color(colour, 0.10 + 0.35 * bore)])
 	return tip
 

@@ -34,7 +34,7 @@ static func _shard(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vecto
 	var up := at + side * r * 1.25 - dir * length * 0.04
 	var down := at - side * r * 1.25 - dir * length * 0.04
 	var heart := at + dir * length * 0.06
-	canvas.draw_line(tail, tail - dir * length * 1.1, Color(colour, 0.40), r * 1.1, true)
+	canvas.draw_line(tail, tail - dir * length * 1.1, Color(colour, 0.40), r * 1.1, false)
 	canvas.draw_colored_polygon(PackedVector2Array([tip + dir * 3.0, up + side * 3.0, tail - dir * 3.0, down - side * 3.0]), UNDERLAY)
 	var points := PackedVector2Array([tip, up, heart, up, tail, heart, tail, down, heart, down, tip, heart])
 	var colours := PackedColorArray()
@@ -44,8 +44,8 @@ static func _shard(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vecto
 		for i in 3: colours.append(tone)
 	NeonCut.triangles(canvas, points, colours)
 	var outline := PackedVector2Array([tip, up, tail, down, tip])
-	canvas.draw_polyline(outline, colour.lerp(Color.WHITE, 0.6), 1.4, true)
-	canvas.draw_line(tail, tip, Color(1, 1, 1, 0.85), maxf(1.0, r * 0.28), true)
+	canvas.draw_polyline(outline, colour.lerp(Color.WHITE, 0.6), 1.4, false)
+	canvas.draw_line(tail, tip, Color(1, 1, 1, 0.85), maxf(1.0, r * 0.28), false)
 	canvas.draw_circle(heart, r * 0.38 * (0.9 + 0.1 * sin(t * 18.0)), Color.WHITE)
 	(glow.spots as Array).append([at, r * 3.4, Color(colour, 0.30)])
 
@@ -57,19 +57,19 @@ static func _orb(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2
 	canvas.draw_circle(at, r * 1.55, colour.darkened(0.15))
 	canvas.draw_circle(at, r * 1.2, colour.lerp(Color(1.0, 0.7, 0.4), 0.35))
 	var spin := t * 9.0
-	canvas.draw_arc(at, r * 1.38, spin, spin + PI * 1.1, 14, Color(1, 1, 1, 0.9), maxf(1.2, r * 0.32), true)
-	canvas.draw_arc(at, r * 1.38, spin + PI, spin + PI * 1.4, 8, Color(1, 0.85, 0.9, 0.7), maxf(1.0, r * 0.22), true)
+	canvas.draw_arc(at, r * 1.38, spin, spin + PI * 1.1, 14, Color(1, 1, 1, 0.9), maxf(1.2, r * 0.32), false)
+	canvas.draw_arc(at, r * 1.38, spin + PI, spin + PI * 1.4, 8, Color(1, 0.85, 0.9, 0.7), maxf(1.0, r * 0.22), false)
 	canvas.draw_circle(at, r * 0.62 * (0.92 + 0.08 * sin(t * 14.0)), Color.WHITE)
 	(glow.spots as Array).append([at, r * 3.6, Color(colour, 0.34)])
 
 ## 3. A neon ring with a bright dot in its hollow and a faint trail of rings (the one in use).
 static func _ring(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2, r: float, t: float, colour: Color) -> void:
 	for k in 2:
-		canvas.draw_arc(at - dir * r * (1.5 + 1.5 * float(k)), r * (1.25 - 0.3 * float(k)), 0.0, TAU, 20, Color(colour, 0.32 - 0.12 * float(k)), maxf(1.0, r * 0.35), true)
+		canvas.draw_arc(at - dir * r * (1.5 + 1.5 * float(k)), r * (1.25 - 0.3 * float(k)), 0.0, TAU, 20, Color(colour, 0.32 - 0.12 * float(k)), maxf(1.0, r * 0.35), false)
 	canvas.draw_circle(at, r * 2.0, UNDERLAY)
 	var radius := r * 1.45
-	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour, maxf(2.0, r * 0.75), true)
-	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour.lerp(Color.WHITE, 0.75), maxf(1.0, r * 0.28), true)
+	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour, maxf(2.0, r * 0.75), false)
+	canvas.draw_arc(at, radius, 0.0, TAU, 28, colour.lerp(Color.WHITE, 0.75), maxf(1.0, r * 0.28), false)
 	for k in 3:
 		var a := t * 7.0 + float(k) * TAU / 3.0
 		canvas.draw_circle(at + Vector2.from_angle(a) * radius, maxf(1.3, r * 0.34), Color.WHITE)
@@ -78,7 +78,7 @@ static func _ring(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector
 
 ## 4. A four-pointed star that spins, a smaller one turned half a step inside it.
 static func _star(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector2, r: float, t: float, colour: Color) -> void:
-	canvas.draw_line(at - dir * r * 1.6, at - dir * r * 4.2, Color(colour, 0.35), r * 0.9, true)
+	canvas.draw_line(at - dir * r * 1.6, at - dir * r * 4.2, Color(colour, 0.35), r * 0.9, false)
 	canvas.draw_circle(at, r * 2.1, UNDERLAY)
 	for layer in 2:
 		var scale := 1.0 if layer == 0 else 0.62
@@ -90,7 +90,7 @@ static func _star(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector
 		canvas.draw_colored_polygon(pts, colour.lerp(Color.WHITE, 0.0 if layer == 0 else 0.55))
 		var closed := PackedVector2Array(pts)
 		closed.append(pts[0])
-		canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.7), 1.0, true)
+		canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.7), 1.0, false)
 	canvas.draw_circle(at, r * 0.5, Color.WHITE)
 	(glow.spots as Array).append([at, r * 3.4, Color(colour, 0.32)])
 
@@ -108,6 +108,6 @@ static func _dart(canvas: CanvasItem, glow: Dictionary, at: Vector2, dir: Vector
 	canvas.draw_colored_polygon(PackedVector2Array([head[0], head[2], head[3]]), _tone(colour, (dir - side).normalized()))
 	var closed := PackedVector2Array(head)
 	closed.append(head[0])
-	canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.7), 1.3, true)
-	canvas.draw_line(at - dir * r * 0.5, at + dir * r * 2.2, Color.WHITE, maxf(1.2, r * 0.3), true)
+	canvas.draw_polyline(closed, colour.lerp(Color.WHITE, 0.7), 1.3, false)
+	canvas.draw_line(at - dir * r * 0.5, at + dir * r * 2.2, Color.WHITE, maxf(1.2, r * 0.3), false)
 	(glow.spots as Array).append([at, r * 3.4, Color(colour, 0.30)])

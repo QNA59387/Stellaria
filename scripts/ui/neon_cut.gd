@@ -73,7 +73,7 @@ static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: f
 	for i in table.size():
 		lines.append(table[i]); lines.append(table[(i + 1) % table.size()])
 		lines.append(table[i]); lines.append(rim[i])
-	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.42), width * 0.55, true)
+	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.42), width * 0.55, false)
 	# Optional glowing core in the table.
 	var core: float = options.get("core", 0.0)
 	if core > 0.0:
@@ -85,15 +85,15 @@ static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: f
 	# Rim: neon tube with a hot core, a rim light on edges that face the star, and its glow.
 	var loop := PackedVector2Array(rim)
 	loop.append(rim[0])
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.22), width * 1.3, true)
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.78), maxf(0.6, width * 0.42), true)
+	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.22), width * 1.3, false)
+	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.78), maxf(0.6, width * 0.42), false)
 	var lit_edges := PackedVector2Array()
 	for i in rim.size():
 		var j := (i + 1) % rim.size()
 		var out := (((rim[i] + rim[j]) * 0.5) - center).normalized()
 		if out.dot(LIGHT_2D) > 0.35:
 			lit_edges.append(rim[i]); lit_edges.append(rim[j])
-	if not lit_edges.is_empty(): canvas.draw_multiline(lit_edges, Color(1, 1, 1, 0.85), maxf(0.6, width * 0.55), true)
+	if not lit_edges.is_empty(): canvas.draw_multiline(lit_edges, Color(1, 1, 1, 0.85), maxf(0.6, width * 0.55), false)
 	var part: bool = options.get("part", false)
 	(glow.loops as Array).append([loop, colour, 0.35 if part else clampf(radius / 26.0, 0.4, 1.4)])
 	if part: return rim
@@ -127,8 +127,8 @@ static func triangles(canvas: CanvasItem, points: PackedVector2Array, colours: P
 
 ## A closed neon line with a hot core and glow.
 static func neon_loop(canvas: CanvasItem, glow: Dictionary, loop: PackedVector2Array, colour: Color, width: float, glow_scale: float = 0.6) -> void:
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.2), width, true)
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.4), true)
+	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.2), width, false)
+	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.4), false)
 	(glow.loops as Array).append([loop, colour, glow_scale])
 
 static func circle(center: Vector2, radius: float, points: int = 40, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
@@ -140,7 +140,7 @@ static func dotted(canvas: CanvasItem, ring: PackedVector2Array, colour: Color, 
 	var dashes := PackedVector2Array()
 	for i in range(0, ring.size() - 1, 2):
 		dashes.append(ring[i]); dashes.append(ring[i + 1])
-	canvas.draw_multiline(dashes, colour, width, true)
+	canvas.draw_multiline(dashes, colour, width, false)
 
 ## Rising or orbiting motes: small bright dots with a soft glow.
 static func mote(canvas: CanvasItem, glow: Dictionary, at: Vector2, size: float, colour: Color, strength: float) -> void:

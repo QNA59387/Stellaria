@@ -55,6 +55,22 @@ func measure(label: String, run: Node, setup: Callable) -> void:
 		return w
 	print("PERF %-34s sim avg %6.2f ms max %6.2f | frame avg %6.2f ms max %6.2f | process %6.2f ms | enemies %d bullets %d hostile %d draw_calls %d" % [label, avg.call(sim), worst.call(sim), avg.call(frame), worst.call(frame), avg.call(draw_ms), s.enemies.size(), s.bullets.size(), s.hostile.size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 
+## The heavy scenarios only, with the section split and the frame time.
+func quick() -> void:
+	var kinds := [0, 1, 2, 4, 6, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 10]
+	for burn: bool in [false, true]:
+		var r := await fresh()
+		var group := spawn_mix(r.state, 40, kinds)
+		var w: Node = r.get_node("World")
+		var label := "40 mixed" + (" burning" if burn else "")
+		await measure(label, r, func(_s: RefCounted, _i: int) -> void:
+			if burn:
+				for e: Dictionary in group: e.burn_time = 3.0; e.burn = 1.0)
+		await profile(label, r, w, func(_s: RefCounted, _i: int) -> void:
+			if burn:
+				for e: Dictionary in group: e.burn_time = 3.0; e.burn = 1.0)
+		r.queue_free(); await process_frame
+
 ## World drawing split into sections (World.perf), ms per frame over 60 frames.
 func profile(label: String, run: Node, w: Node, setup: Callable) -> void:
 	var s: RefCounted = run.state
@@ -67,7 +83,7 @@ func profile(label: String, run: Node, w: Node, setup: Callable) -> void:
 		await process_frame
 	w.perf_on = false
 	var parts: Array[String] = []
-	for key: String in ["world", "status", "glow"]:
+	for key: String in ["world", "body", "outline_flash", "bars", "status", "glow", "numbers", "contours", "rocks"]:
 		parts.append("%s %.2f" % [key, float(w.perf.get(key, 0.0)) / 60.0 / 1000.0])
 	var kinds_total := 0.0
 	for key: String in w.perf:
@@ -78,6 +94,11 @@ func profile(label: String, run: Node, w: Node, setup: Callable) -> void:
 
 func run() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	if OS.get_cmdline_user_args().has("quick"):
+		await quick()
+		print("PERF_DONE")
+		quit()
+		return
 	var all_kinds := [0, 1, 2, 4, 6, 8, 9, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 10]
 	# 1. Empty field.
 	var r := await fresh()

@@ -84,8 +84,8 @@ static func charge_lane(canvas: CanvasItem, glow: Dictionary, from: Vector2, to:
 	var pulse := 0.5 + 0.5 * sin(elapsed * 9.0)
 	var box := PackedVector2Array([from + across, to + across, to - across, from - across, from + across])
 	canvas.draw_colored_polygon(PackedVector2Array([box[0], box[1], box[2], box[3]]), Color(colour, 0.09 + 0.04 * pulse))
-	canvas.draw_polyline(box, Color(colour, 0.95), 2.0, true)
-	canvas.draw_polyline(box, Color(1, 1, 1, 0.45), 1.0, true)
+	canvas.draw_polyline(box, Color(colour, 0.95), 2.0, false)
+	canvas.draw_polyline(box, Color(1, 1, 1, 0.45), 1.0, false)
 	(glow.loops as Array).append([box, Color(colour, 1.0), 0.6])
 	# Chevrons flowing toward the target.
 	var reach := minf(14.0, lane * 0.28)
@@ -100,15 +100,15 @@ static func charge_lane(canvas: CanvasItem, glow: Dictionary, from: Vector2, to:
 		marks.append(back - along.orthogonal() * reach * 0.7); marks.append(tip)
 		d += step
 	if not marks.is_empty():
-		canvas.draw_multiline(marks, Color(colour, 0.35), 6.0, true)
-		canvas.draw_multiline(marks, Color(colour.lerp(Color.WHITE, 0.4), 0.95), 2.5, true)
+		canvas.draw_multiline(marks, Color(colour, 0.35), 6.0, false)
+		canvas.draw_multiline(marks, Color(colour.lerp(Color.WHITE, 0.4), 0.95), 2.5, false)
 	# Pulsing diamond and ring at the start, like a targeting emblem.
 	var size := lane * 0.21 + 4.0 * pulse
 	var diamond := PackedVector2Array([from + along * size, from + along.orthogonal() * size, from - along * size, from - along.orthogonal() * size])
 	canvas.draw_colored_polygon(diamond, Color(colour, 0.25))
 	diamond.append(diamond[0])
-	canvas.draw_polyline(diamond, Color(colour, 0.95), 2.0, true)
-	canvas.draw_arc(from, lane * 0.45 + 5.0 * pulse, 0.0, TAU, 40, Color(colour, 0.85), 2.0, true)
+	canvas.draw_polyline(diamond, Color(colour, 0.95), 2.0, false)
+	canvas.draw_arc(from, lane * 0.45 + 5.0 * pulse, 0.0, TAU, 40, Color(colour, 0.85), 2.0, false)
 
 ## Face colour for how directly a face looks at the star (`facing`, -1..1), with a white
 ## flare on the face that mirrors it.
@@ -214,7 +214,7 @@ static func _afterimages(canvas: CanvasItem, glow: Dictionary, rim: PackedVector
 		for corner: Vector2 in rim: ghost.append(corner + back * radius * 0.85 * float(k))
 		ghost.append(ghost[0])
 		var fade := 0.55 / float(k)
-		canvas.draw_polyline(ghost, Color(colour, fade), 1.5, true)
+		canvas.draw_polyline(ghost, Color(colour, fade), 1.5, false)
 		(glow.loops as Array).append([ghost, Color(colour * fade, 1.0), 0.5])
 
 ## The dash crystal as one 3D solid: a pointed nose, a hexagonal body whose two flat sides (top
@@ -269,7 +269,7 @@ static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half
 			lines.append(center + Vector2(c0.x, c0.y)); lines.append(center + Vector2(c1.x, c1.y))
 		if chain and face[1] == "flat": engraved.append([corners, normal, middle3])
 	_triangles(canvas, points, colours)
-	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.45), 1.0, true)
+	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.45), 1.0, false)
 	for item: Array in engraved: _engrave(canvas, center, item[0], item[1], item[2], colour, elapsed, dashing, half_length)
 	var hull := Geometry2D.convex_hull(hull_points)
 	if NeonGem.capture and hull.size() > 3:
@@ -278,8 +278,8 @@ static func _crystal(canvas: CanvasItem, glow: Dictionary, center: Vector2, half
 		body.remove_at(body.size() - 1)
 		NeonGem.captured.append(body)
 	if hull.size() > 2:
-		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), maxf(1.2, half_length * 0.06), true)
-		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.80), maxf(0.6, half_length * 0.025), true)
+		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.25), maxf(1.2, half_length * 0.06), false)
+		canvas.draw_polyline(hull, colour.lerp(Color.WHITE, 0.80), maxf(0.6, half_length * 0.025), false)
 		(glow.loops as Array).append([hull, colour, clampf(half_length / 40.0, 0.4, 1.3)])
 
 ## Three sharp arrows cut into one flat face, in that face's own plane: the floor sunk below the
@@ -330,4 +330,4 @@ static func _engrave(canvas: CanvasItem, center: Vector2, corners: Array, normal
 		var rim := PackedVector2Array()
 		for point3: Vector3 in top: rim.append(center + Vector2(point3.x, point3.y))
 		rim.append(rim[0])
-		canvas.draw_polyline(rim, Color(colour.darkened(0.55), 0.9), maxf(0.8, half_length * 0.03), true)
+		canvas.draw_polyline(rim, Color(colour.darkened(0.55), 0.9), maxf(0.8, half_length * 0.03), false)

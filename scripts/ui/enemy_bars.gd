@@ -95,7 +95,7 @@ static func _frame_front(c: CanvasItem, style: int, body: Rect2, slant: float, t
 		3:
 			var loop := PackedVector2Array(edge)
 			loop.append(edge[0])
-			c.draw_polyline(loop, Color(0.7, 0.9, 1.0, 0.95) if not targeted else Color(1.0, 0.95, 0.6, 0.95), 1.6, true)
+			c.draw_polyline(loop, Color(0.7, 0.9, 1.0, 0.95) if not targeted else Color(1.0, 0.95, 0.6, 0.95), 1.6, false)
 			c.draw_line(Vector2(body.position.x + slant + 2.0, body.position.y + 1.5), Vector2(body.end.x + slant - 2.0, body.position.y + 1.5), Color(1, 1, 1, 0.5), 1.0)
 		4:
 			c.draw_rect(body.grow(2.5), Color(0.75, 0.15, 0.2, 0.95) if not targeted else Color(1.0, 0.85, 0.4, 0.95), false, 1.2)
@@ -144,6 +144,10 @@ static func seg_unit(max_hp: float, width: float) -> float:
 ## The enemy bar in the language of the player's health bar (user request 2026-10-20): slanted
 ## segments with a dark track, a lit upper half and a bright top line, the part just lost in white;
 ## the last segment holds only the remainder, so a full bar is full to its end. Gold edge when aimed.
+static func _quad(points: PackedVector2Array, colours: PackedColorArray, a: Vector2, b: Vector2, cc: Vector2, d: Vector2, colour: Color) -> void:
+	points.append_array(PackedVector2Array([a, b, cc, a, cc, d]))
+	for k in 6: colours.append(colour)
+
 static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool, cut: float = 0.0, time: float = 0.0) -> void:
 	if max_hp <= 0.0: return
 	# 절대 균열 took `cut` of the maximum away: the live bar keeps the rest of the width and the lost part
@@ -166,6 +170,10 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 	var colour := fill_colour(0, fraction)
 	# A dark plate behind the whole bar so it reads on any background.
 	c.draw_colored_polygon(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0)]), Color(0.0, 0.0, 0.02, 0.85))
+	# Every segment's quads go into one triangle batch (performance O10, 2026-10-22: a bar drew 4-5 commands per segment, and with
+	# every enemy burning every bar shows).
+	var tri_points := PackedVector2Array()
+	var tri_colours := PackedColorArray()
 	for i in count:
 		if i > 0 and is_zero_approx(fposmod(float(i) * unit, big)): shift += big_gap
 		var capacity := minf(1.0, units - float(i))
@@ -173,23 +181,27 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 		var x1 := x0 + step * capacity - gap
 		var y0 := left.y
 		var y1 := left.y + height
-		var shape := PackedVector2Array([Vector2(x0 + slant, y0), Vector2(x1 + slant, y0), Vector2(x1, y1), Vector2(x0, y1)])
-		c.draw_colored_polygon(shape, Color(0.06, 0.07, 0.11, 0.95))
+		_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(x1 + slant, y0), Vector2(x1, y1), Vector2(x0, y1), Color(0.06, 0.07, 0.11, 0.95))
 		var lost := SegBar.segment_fill(ghost_hp, max_hp, unit, i)
 		var full := SegBar.segment_fill(hp, max_hp, unit, i)
 		if lost > full:
 			var a := x0 + (x1 - x0) * full
 			var b := x0 + (x1 - x0) * lost
-			c.draw_colored_polygon(PackedVector2Array([Vector2(a + slant, y0), Vector2(b + slant, y0), Vector2(b, y1), Vector2(a, y1)]), Color(1, 1, 1, 0.92))
+			_quad(tri_points, tri_colours, Vector2(a + slant, y0), Vector2(b + slant, y0), Vector2(b, y1), Vector2(a, y1), Color(1, 1, 1, 0.92))
 		if full > 0.0:
 			var reach := x0 + (x1 - x0) * full
-			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach, y1), Vector2(x0, y1)]), colour.darkened(0.3))
-			c.draw_colored_polygon(PackedVector2Array([Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant * 0.45, y0 + height * 0.55), Vector2(x0 + slant * 0.45, y0 + height * 0.55)]), colour)
-			c.draw_line(Vector2(x0 + slant, y0 + 0.5), Vector2(reach + slant, y0 + 0.5), Color(1, 1, 1, 0.55), 1.0)
+			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach, y1), Vector2(x0, y1), colour.darkened(0.3))
+			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant * 0.45, y0 + height * 0.55), Vector2(x0 + slant * 0.45, y0 + height * 0.55), colour)
+			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant, y0 + 1.0), Vector2(x0 + slant, y0 + 1.0), Color(1, 1, 1, 0.55))
+	if not tri_points.is_empty():
+		var order := PackedInt32Array()
+		order.resize(tri_points.size())
+		for k in tri_points.size(): order[k] = k
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), order, tri_points, tri_colours)
 	if cut > 0.0: corrupted(c, Rect2(left + Vector2(width, 0), Vector2(full_width - width, height)), time)
 	width = full_width
 	var edge := Color(1.0, 0.86, 0.35, 0.95) if targeted else Color(0.70, 0.78, 0.90, 0.55)
-	c.draw_polyline(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)]), edge, 1.2 if targeted else 1.0, true)
+	c.draw_polyline(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)]), edge, 1.2 if targeted else 1.0, false)
 
 ## Maximum health taken away (user request 2026-10-21, like the anti-heal of Overwatch): a dark violet
 ## stretch with diagonal stripes drifting through it, a hot magenta seam where it meets the live bar
@@ -204,7 +216,7 @@ static func corrupted(c: CanvasItem, rect: Rect2, time: float) -> void:
 	while x < rect.end.x:
 		var a := Vector2(maxf(rect.position.x, x), rect.end.y)
 		var b := Vector2(minf(rect.end.x, x + rect.size.y), rect.position.y)
-		if b.x > a.x: c.draw_line(Vector2(a.x, rect.end.y - (a.x - x)), Vector2(b.x, rect.end.y - (b.x - x)), Color(0.72, 0.18, 0.86, 0.55 + 0.2 * pulse), 1.6, true)
+		if b.x > a.x: c.draw_line(Vector2(a.x, rect.end.y - (a.x - x)), Vector2(b.x, rect.end.y - (b.x - x)), Color(0.72, 0.18, 0.86, 0.55 + 0.2 * pulse), 1.6, false)
 		x += step
 	c.draw_line(rect.position, Vector2(rect.position.x, rect.end.y), Color(1.0, 0.35, 0.95, 0.95), 2.0)
 	c.draw_rect(rect, Color(0.75, 0.25, 0.95, 0.35 + 0.25 * pulse), false, 1.0)
