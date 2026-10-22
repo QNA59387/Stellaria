@@ -84,7 +84,7 @@ func verify() -> void:
 	for time in range(0,900,7):
 		for flags: Array in [[false,false],[true,false],[false,true]]:
 			every_key = every_key and Music.key_for(time,flags[0],flags[1]) in Music.KEYS
-	check(every_key and Music.KEYS.size() == 8 and Music.IDLE_KEY in Music.KEYS,"every selected key is one of the eight source tracks")
+	check(every_key and Music.KEYS.size() == 12 and Music.IDLE_KEY in Music.KEYS,"every selected key is a known track (eight source tracks and four boss phases since 2026-10-22)")
 	for key: String in Music.KEYS:
 		check(FileAccess.file_exists(Music.stream_path(key)),"music file present for %s" % key)
 
@@ -113,6 +113,13 @@ func verify() -> void:
 	s.elapsed = 250
 	e = Boss.begin(s,14)
 	check(not e.is_empty() and Music.key_for_state(s) == "boss2","final boss selects boss2")
+	e.phase = 2
+	check(Music.key_for_state(s) == "boss2_p2","its second phase has its own track key (2026-10-22)")
+	e.evolved = true
+	check(Music.key_for_state(s) == "boss2_p3" and FileAccess.file_exists(Music.stream_path("boss2_p3")),"the evolved form too, falling back to boss2 until its file exists")
+	e.awakened = true
+	check(Music.key_for_state(s) == "boss2_awake","and the awakening")
+	e.evolved = false; e.awakened = false; e.phase = 1
 	s.finish()
 	check(s.over and Music.key_for_state(s) == Music.IDLE_KEY,"result screen returns to early1 even with a boss alive")
 	s = fresh(400); s.spawn_enemy(Vector2(100,100),0); s.spawn_enemy(Vector2(200,100),26)

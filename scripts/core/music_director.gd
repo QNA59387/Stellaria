@@ -2,7 +2,10 @@ extends RefCounted
 ## Music selection only; it never touches an audio device. Port of the selection
 ## in reference/arcade/main.py on_update and of set_music's "same key" guard.
 ## run.gd owns the single AudioStreamPlayer and is silent in headless runs.
-const KEYS := ["early1", "early2", "mid1", "mid2", "late1", "late2", "boss1", "boss2"]
+const KEYS := ["early1", "early2", "mid1", "mid2", "late1", "late2", "boss1", "boss2", "boss1_p2", "boss2_p2", "boss2_p3", "boss2_awake"]
+## A track per boss phase (user request 2026-10-22): mid boss 1 / 2, final boss 1 / 2 / evolved / awakened. A phase whose file is not made
+## yet plays its boss's base track (`stream_path` falls back), so the selection already works before the music exists.
+const BOSS_FALLBACK := {"boss1_p2": "boss1", "boss2_p2": "boss2", "boss2_p3": "boss2", "boss2_awake": "boss2"}
 const IDLE_KEY := "early1"
 const MID_SECTOR_AT := 90.0
 const LATE_SECTOR_AT := 240.0
@@ -21,12 +24,13 @@ static func key_for(elapsed: float, mid_boss: bool, final_boss: bool) -> String:
 static func key_for_state(s: RefCounted) -> String:
 	# Source returns to early1 on the result screen and in the menu.
 	if s.over: return IDLE_KEY
-	var mid_boss := false
-	var final_boss := false
 	for enemy: Dictionary in s.enemies:
-		if int(enemy.kind) == 13: mid_boss = true
-		elif int(enemy.kind) == 14: final_boss = true
-	return key_for(s.elapsed, mid_boss, final_boss)
+		if int(enemy.kind) == 13: return "boss1" if int(enemy.get("phase", 1)) < 2 else "boss1_p2"
+		if int(enemy.kind) == 14:
+			if bool(enemy.get("awakened", false)): return "boss2_awake"
+			if bool(enemy.get("evolved", false)): return "boss2_p3"
+			return "boss2" if int(enemy.get("phase", 1)) < 2 else "boss2_p2"
+	return key_for(s.elapsed, false, false)
 
 func request(next: String) -> bool:
 	# True only when the track really changes, so a caller polling every frame
@@ -37,4 +41,6 @@ func request(next: String) -> bool:
 	return true
 
 static func stream_path(music_key: String) -> String:
-	return "res://assets/audio/music-%s.wav" % music_key
+	var path := "res://assets/audio/music-%s.wav" % music_key
+	if BOSS_FALLBACK.has(music_key) and not ResourceLoader.exists(path): return "res://assets/audio/music-%s.wav" % String(BOSS_FALLBACK[music_key])
+	return path
