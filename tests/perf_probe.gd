@@ -9,6 +9,8 @@ const FRAMES := 180
 
 func _initialize() -> void: call_deferred("run")
 
+var level := 0
+
 func fresh() -> Node:
 	var run: Node = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run)
@@ -18,6 +20,10 @@ func fresh() -> Node:
 	s.max_hp = 1.0e9; s.hp = 1.0e9
 	for i in 3: await process_frame
 	if run.modal_kind != "": run._resume()
+	# A fixed quality level while measuring (`-- quick low1` / `low2` for the low-spec levels).
+	var world: Node = run.get_node("World")
+	world.quality_auto = false
+	world._set_quality(level)
 	return run
 
 func spawn_mix(s: RefCounted, count: int, kinds: Array) -> Array:
@@ -72,7 +78,7 @@ func quick() -> void:
 				for e: Dictionary in group: e.burn_time = 3.0; e.burn = 1.0)
 		if OS.get_cmdline_user_args().has("still"):
 			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("validation/20261022-perf-%s.png" % ("burning" if burn else "mixed"))
+			root.get_texture().get_image().save_png("validation/20261022-perf-%s-q%d.png" % ["burning" if burn else "mixed", level])
 		r.queue_free(); await process_frame
 	# Shots: the player's guns at full and enemy shots raining (ring texture, multiline glow).
 	var g := await fresh()
@@ -84,7 +90,7 @@ func quick() -> void:
 	await profile("30 mixed + max guns", g, g.get_node("World"), rain)
 	if OS.get_cmdline_user_args().has("still"):
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("validation/20261022-perf-guns.png")
+		root.get_texture().get_image().save_png("validation/20261022-perf-guns-q%d.png" % level)
 	g.queue_free(); await process_frame
 
 ## World drawing split into sections (World.perf), ms per frame over 60 frames.
@@ -106,12 +112,16 @@ func profile(label: String, run: Node, w: Node, setup: Callable) -> void:
 		if key.begins_with("kind_"): kinds_total += float(w.perf[key])
 	parts.append("enemy loop %.2f" % (kinds_total / 60.0 / 1000.0))
 	parts.append("glow spots %d" % int(float(w.perf.get("glow_spots", 0.0)) / 60.0))
+	parts.append("bar hit/miss %d/%d fire hit %d every %d" % [int(w.perf.get("bar_hit", 0.0)), int(w.perf.get("bar_miss", 0.0)), int(w.perf.get("fire_hit", 0.0)), int(w._body_every)])
 	print("PROF %-26s %s  draw_calls %d" % [label, "  ".join(parts), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 
 func run() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	if OS.get_cmdline_user_args().has("quick"):
-		await quick()
+		for at_level in ([0, 1, 2] if OS.get_cmdline_user_args().has("levels") else [0]):
+			level = at_level
+			print("QUALITY ", level)
+			await quick()
 		print("PERF_DONE")
 		quit()
 		return

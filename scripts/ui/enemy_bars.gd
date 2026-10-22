@@ -148,13 +148,24 @@ static func _quad(points: PackedVector2Array, colours: PackedColorArray, a: Vect
 	points.append_array(PackedVector2Array([a, b, cc, a, cc, d]))
 	for k in 6: colours.append(colour)
 
-static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool, cut: float = 0.0, time: float = 0.0) -> void:
-	if max_hp <= 0.0: return
-	# 절대 균열 took `cut` of the maximum away: the live bar keeps the rest of the width and the lost part
-	# sits at its end as a corrupted zone (see `corrupted`).
-	var full_width := width
-	cut = clampf(cut, 0.0, 0.95)
-	width = full_width * (1.0 - cut)
+## 0, 1, 2, ... for triangle arrays, sliced instead of filled in a GDScript loop (performance, 2026-10-22).
+static var _order := PackedInt32Array()
+
+static func order(count: int) -> PackedInt32Array:
+	if _order.size() < count:
+		var grown := maxi(count, _order.size() * 2)
+		var from := _order.size()
+		_order.resize(grown)
+		for k in range(from, grown): _order[k] = k
+	return _order.slice(0, count)
+
+## The fixed part of a bar for one maximum, width and height, relative to its left top corner (see draw_segmented).
+static var _shapes := {}
+
+static func _shape(max_hp: float, width: float, height: float) -> Dictionary:
+	var key := Vector3(max_hp, width, height)
+	if _shapes.has(key): return _shapes[key]
+	if _shapes.size() > 256: _shapes.clear()
 	var slant := 3.0
 	var gap := 0.8
 	var unit := seg_unit(max_hp, width)
@@ -166,42 +177,95 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 	var big_gap := 1.6
 	var step := (width - slant - big_gap * float(bigs)) / units
 	var shift := 0.0
-	var fraction := clampf(hp / max_hp, 0.0, 1.0)
-	var colour := fill_colour(0, fraction)
-	# A dark plate behind the whole bar so it reads on any background.
-	# Every segment's quads go into one triangle batch (performance O10, 2026-10-22: a bar drew 4-5 commands per segment, and with
-	# every enemy burning every bar shows); the plate is the batch's first quad (no polygon triangulation per bar).
-	var tri_points := PackedVector2Array()
-	var tri_colours := PackedColorArray()
-	_quad(tri_points, tri_colours, left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), Color(0.0, 0.0, 0.02, 0.85))
+	var track := PackedVector2Array()
+	var track_colours := PackedColorArray()
+	var none := PackedColorArray()
+	var dark := PackedVector2Array()
+	var lit := PackedVector2Array()
+	var shine := PackedVector2Array()
+	var x0s := PackedFloat32Array()
+	var x1s := PackedFloat32Array()
+	_quad(track, track_colours, Vector2(slant - 2.0, -2.0), Vector2(width + 2.0, -2.0), Vector2(width - slant + 2.0, height + 2.0), Vector2(-2.0, height + 2.0), Color(0.0, 0.0, 0.02, 0.85))
 	for i in count:
 		if i > 0 and is_zero_approx(fposmod(float(i) * unit, big)): shift += big_gap
 		var capacity := minf(1.0, units - float(i))
-		var x0 := left.x + step * float(i) + shift
+		var x0 := step * float(i) + shift
 		var x1 := x0 + step * capacity - gap
-		var y0 := left.y
-		var y1 := left.y + height
-		_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(x1 + slant, y0), Vector2(x1, y1), Vector2(x0, y1), Color(0.06, 0.07, 0.11, 0.95))
+		x0s.append(x0); x1s.append(x1)
+		_quad(track, track_colours, Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1, height), Vector2(x0, height), Color(0.06, 0.07, 0.11, 0.95))
+		_quad(dark, none, Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1, height), Vector2(x0, height), Color.WHITE)
+		_quad(lit, none, Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1 + slant * 0.45, height * 0.55), Vector2(x0 + slant * 0.45, height * 0.55), Color.WHITE)
+		_quad(shine, none, Vector2(x0 + slant, 0), Vector2(x1 + slant, 0), Vector2(x1 + slant, 1.0), Vector2(x0 + slant, 1.0), Color.WHITE)
+	var shape := {"unit": unit, "count": count, "track": track, "track_colours": track_colours, "dark": dark, "lit": lit, "shine": shine, "x0s": x0s, "x1s": x1s}
+	_shapes[key] = shape
+	return shape
+
+## `record`, when it has "want", receives the bar's triangles and rim so a caller can replay it moved (world.gd's bar cache).
+static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: float, hp: float, max_hp: float, ghost_hp: float, targeted: bool, cut: float = 0.0, time: float = 0.0, record: Dictionary = {}) -> void:
+	if max_hp <= 0.0: return
+	# 절대 균열 took `cut` of the maximum away: the live bar keeps the rest of the width and the lost part
+	# sits at its end as a corrupted zone (see `corrupted`).
+	var full_width := width
+	cut = clampf(cut, 0.0, 0.95)
+	width = full_width * (1.0 - cut)
+	var slant := 3.0
+	var gap := 0.8
+	var fraction := clampf(hp / max_hp, 0.0, 1.0)
+	var colour := fill_colour(0, fraction)
+	# The bar's fixed geometry (plate, tracks, every segment filled) is built once per maximum and width, relative to `left`
+	# (performance, 2026-10-22: with every enemy burning each bar changed every frame and was rebuilt quad by quad). A frame
+	# then takes slices of it: whole segments natively, only the partial and ghost segments in GDScript.
+	var shape := _shape(max_hp, width, height)
+	var move := Transform2D(0.0, left)
+	var tri_points: PackedVector2Array = move * PackedVector2Array(shape.track)
+	var tri_colours: PackedColorArray = PackedColorArray(shape.track_colours)
+	var unit: float = shape.unit
+	var count: int = shape.count
+	var x0s: PackedFloat32Array = shape.x0s
+	var x1s: PackedFloat32Array = shape.x1s
+	var y0 := left.y
+	var y1 := left.y + height
+	var whole := clampi(int(floor(hp / unit + 0.0001)), 0, count)
+	var lost_to := clampi(int(ceil(ghost_hp / unit - 0.0001)), 0, count)
+	# The part just lost, white: only the segments between the health and the ghost.
+	for i in range(whole, lost_to):
 		var lost := SegBar.segment_fill(ghost_hp, max_hp, unit, i)
 		var full := SegBar.segment_fill(hp, max_hp, unit, i)
-		if lost > full:
-			var a := x0 + (x1 - x0) * full
-			var b := x0 + (x1 - x0) * lost
-			_quad(tri_points, tri_colours, Vector2(a + slant, y0), Vector2(b + slant, y0), Vector2(b, y1), Vector2(a, y1), Color(1, 1, 1, 0.92))
+		if lost <= full: continue
+		var x0 := left.x + x0s[i]
+		var x1 := left.x + x1s[i]
+		var a := x0 + (x1 - x0) * full
+		var b := x0 + (x1 - x0) * lost
+		_quad(tri_points, tri_colours, Vector2(a + slant, y0), Vector2(b + slant, y0), Vector2(b, y1), Vector2(a, y1), Color(1, 1, 1, 0.92))
+	# Whole segments: slices of the prebuilt bands, one colour each.
+	if whole > 0:
+		var bands := [[shape.dark, colour.darkened(0.3)], [shape.lit, colour], [shape.shine, Color(1, 1, 1, 0.55)]]
+		for band: Array in bands:
+			var points: PackedVector2Array = move * (band[0] as PackedVector2Array).slice(0, whole * 6)
+			var colours := PackedColorArray()
+			colours.resize(points.size())
+			colours.fill(band[1])
+			tri_points.append_array(points)
+			tri_colours.append_array(colours)
+	# The partial segment.
+	if whole < count:
+		var full := SegBar.segment_fill(hp, max_hp, unit, whole)
 		if full > 0.0:
+			var x0 := left.x + x0s[whole]
+			var x1 := left.x + x1s[whole]
 			var reach := x0 + (x1 - x0) * full
 			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach, y1), Vector2(x0, y1), colour.darkened(0.3))
 			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant * 0.45, y0 + height * 0.55), Vector2(x0 + slant * 0.45, y0 + height * 0.55), colour)
 			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant, y0 + 1.0), Vector2(x0 + slant, y0 + 1.0), Color(1, 1, 1, 0.55))
 	if not tri_points.is_empty():
-		var order := PackedInt32Array()
-		order.resize(tri_points.size())
-		for k in tri_points.size(): order[k] = k
-		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), order, tri_points, tri_colours)
+		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), order(tri_points.size()), tri_points, tri_colours)
 	if cut > 0.0: corrupted(c, Rect2(left + Vector2(width, 0), Vector2(full_width - width, height)), time)
 	width = full_width
 	var edge := Color(1.0, 0.86, 0.35, 0.95) if targeted else Color(0.70, 0.78, 0.90, 0.55)
-	c.draw_polyline(PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)]), edge, 1.2 if targeted else 1.0, false)
+	var rim := PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)])
+	c.draw_polyline(rim, edge, 1.2 if targeted else 1.0, false)
+	if record.has("want"):
+		record.points = tri_points; record.colours = tri_colours; record.rim = rim; record.edge = edge
 
 ## Maximum health taken away (user request 2026-10-21, like the anti-heal of Overwatch): a dark violet
 ## stretch with diagonal stripes drifting through it, a hot magenta seam where it meets the live bar

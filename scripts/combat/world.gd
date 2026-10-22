@@ -95,7 +95,7 @@ func bind(run_state: RefCounted) -> void:
 	state = run_state
 	# Performance O4 (2026-10-22): lines are drawn without their own antialiasing (it built extra geometry for every line on the
 	# CPU); the viewport smooths all 2D edges with 4x MSAA on the GPU instead.
-	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_4X
+	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
 	for tier: String in ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"]:
 		chest_textures.append(load("res://assets/ui/chests/chest_%s.png" % tier))
 	# Tier 7 uses the source chest_special.png once the editor has imported it;
@@ -165,8 +165,43 @@ func bind(run_state: RefCounted) -> void:
 		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
+## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
+## The frame time is averaged over two seconds; above 20 ms (under ~50 fps) the quality steps down, below 11 ms for eight seconds
+## it steps back up. 0 full; 1 no MSAA, bodies and coats cached from 8 enemies; 2 also one glow pass and the plain coat look.
+var quality := 0
+var quality_auto := true # the perf probe turns it off to measure a fixed level
+var _quality_time := 0.0
+var _quality_frames := 0
+var _quality_calm := 0.0
+const QUALITY_SLOW := 0.020
+const QUALITY_FAST := 0.011
+
+func _watch_quality(dt: float) -> void:
+	_quality_time += dt
+	_quality_frames += 1
+	if _quality_time < 2.0: return
+	var average := _quality_time / float(_quality_frames)
+	_quality_time = 0.0
+	_quality_frames = 0
+	if average > QUALITY_SLOW and quality < 2:
+		_set_quality(quality + 1)
+		_quality_calm = 0.0
+	elif average < QUALITY_FAST and quality > 0:
+		_quality_calm += 2.0
+		if _quality_calm >= 8.0:
+			_set_quality(quality - 1)
+			_quality_calm = 0.0
+	else:
+		_quality_calm = 0.0
+
+func _set_quality(level: int) -> void:
+	quality = clampi(level, 0, 2)
+	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
+	NeonGem.low_glow = quality >= 2
+
 func _process(dt: float) -> void:
 	if state == null: return
+	if quality_auto: _watch_quality(dt)
 	# Screen shake: the whole world jolts (the HUD does not).
 	_shake_left = maxf(0.0, _shake_left - dt)
 	if _shake_left > 0.0:
@@ -922,7 +957,52 @@ func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
 ## Fire on a burning enemy (user request 2026-10-22: the old big red disc looked wrong): like the ice, it follows the drawn body.
 ## Every piece glows from inside, deep red to orange, with molten cracks from its middle; the outline burns orange; flame tongues
 ## lick up from the upper edge of the outline and embers rise off it.
+## Replay caches for the fire coat and the enemy bars (performance, 2026-10-22: with every enemy burning these were the largest
+## costs, all GDScript per piece). In a crowd (`_body_every` > 1) what was drawn is recorded relative to the enemy and replayed,
+## moved, until the body cache's next redraw; a bar is replayed while its look (filled pixels, ghost, maximum) is unchanged.
+class Recording:
+	var points := PackedVector2Array()
+	var colours := PackedColorArray()
+	var lines: Array = [] # [points, colour, width]
+	var spots: Array = []
+	var at := Vector2.ZERO
+	var frame := 0
+var _rec: Recording = null
+var _fire_recs: Dictionary = {}
+var _bar_recs: Dictionary = {}
+
+func _rec_polyline(points: PackedVector2Array, colour: Color, width: float) -> void:
+	draw_polyline(points, colour, width, false)
+	if _rec != null: _rec.lines.append([points, colour, width])
+
+func _replay(rec: Recording, at: Vector2) -> void:
+	var by := at - rec.at
+	var move := Transform2D(0.0, by)
+	if not rec.points.is_empty(): RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(rec.points.size()), move * rec.points, rec.colours)
+	for line: Array in rec.lines: draw_polyline(move * PackedVector2Array(line[0]), line[1], float(line[2]), false)
+	for spot: Array in rec.spots: glows.append([Vector2(spot[0]) + by, spot[1], spot[2]])
+
 func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
+	if _body_every <= 1:
+		_draw_fire_coat_now(enemy, radius, time)
+		return
+	var id := int(enemy.id)
+	var frame := Engine.get_frames_drawn()
+	var old: Recording = _fire_recs.get(id)
+	if old != null and frame >= old.frame and frame - old.frame < _body_every:
+		if perf_on: perf.fire_hit = float(perf.get("fire_hit", 0.0)) + 1.0
+		_replay(old, Vector2(enemy.pos))
+		return
+	_rec = Recording.new()
+	_rec.at = Vector2(enemy.pos)
+	_rec.frame = frame
+	var glow_count := glows.size()
+	_draw_fire_coat_now(enemy, radius, time)
+	_rec.spots = glows.slice(glow_count)
+	_fire_recs[id] = _rec
+	_rec = null
+
+func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 	var polys: Array = _coat_polys(enemy)
 	if polys.is_empty():
 		var blob := PackedVector2Array()
@@ -952,13 +1032,13 @@ func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
 			fire_lines.append([crack, Color(1.0, 0.45, 0.08, 0.9), 2.2])
 			fire_lines.append([crack, Color(1.0, 0.92, 0.6, 0.85 * (0.6 + 0.4 * flicker)), 0.9])
 	_batch_flush()
-	for line: Array in fire_lines: draw_polyline(line[0], line[1], float(line[2]), false)
+	for line: Array in fire_lines: _rec_polyline(line[0], line[1], float(line[2]))
 	var outline: Array = _coat_outline(enemy, polys)
 	for edge_poly: PackedVector2Array in outline:
 		var closed := PackedVector2Array(edge_poly)
 		closed.append(edge_poly[0])
-		draw_polyline(closed, Color(1.0, 0.30, 0.06, 0.45), 4.0, false)
-		draw_polyline(closed, Color(1.0, 0.70, 0.30, 0.9), 1.4, false)
+		_rec_polyline(closed, Color(1.0, 0.30, 0.06, 0.45), 4.0)
+		_rec_polyline(closed, Color(1.0, 0.70, 0.30, 0.9), 1.4)
 		# Flame tongues from the upper part of the outline, swaying.
 		var step := maxi(1, edge_poly.size() / 10)
 		for i in range(0, edge_poly.size(), step):
@@ -1002,11 +1082,19 @@ func _body_frame_start() -> void:
 	var count := 0
 	if state != null: count = state.enemies.size()
 	_body_every = 1 if count < 15 else (2 if count < 30 else (3 if count < 45 else 4)) # O6: thicker crowds redraw less often
+	if quality >= 1: _body_every = 1 if count < 8 else (2 if count < 20 else (3 if count < 35 else 4))
 	# Gone meteors lose their canvases.
 	for id: int in _bodies.keys():
 		if not _bodies_seen.has(id):
 			(_bodies[id].node as Node).queue_free()
 			_bodies.erase(id)
+	# Recordings live while their enemy does (also ones whose body is drawn directly, e.g. a charging dash).
+	var alive := {}
+	if state != null:
+		for enemy: Dictionary in state.enemies: alive[int(enemy.id)] = true
+	for table: Dictionary in [_fire_recs, _bar_recs]:
+		for id: int in table.keys():
+			if not alive.has(id): table.erase(id)
 	_bodies_seen = {}
 
 ## Draws `enemy`'s body through its cached canvas; false when it must be drawn directly this frame (`direct`).
@@ -1114,10 +1202,9 @@ func _batch_tri(a: Vector2, b: Vector2, c: Vector2, colour: Color) -> void:
 
 func _batch_flush() -> void:
 	if _batch_points.is_empty(): return
-	var order := PackedInt32Array()
-	order.resize(_batch_points.size())
-	for k in _batch_points.size(): order[k] = k
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), order, _batch_points, _batch_colours)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(_batch_points.size()), _batch_points, _batch_colours)
+	if _rec != null:
+		_rec.points.append_array(_batch_points); _rec.colours.append_array(_batch_colours)
 	_batch_points = PackedVector2Array()
 	_batch_colours = PackedColorArray()
 
@@ -1382,7 +1469,26 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	var ghost_fraction: float = ghost / max_hp
 	# The look is the player's choice (settings, five styles); the divisions are per 10 / 100 / 1000 health.
 	# The player's segmented bar language, scaled down (user request 2026-10-20).
-	EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, float(enemy.get("ult_cut", 0.0)), state.elapsed)
+	var cut := float(enemy.get("ult_cut", 0.0))
+	if _body_every > 1 and not targeted and cut <= 0.0:
+		var look := Vector3i(roundi(hp / max_hp * width), roundi(ghost / max_hp * width), roundi(max_hp))
+		var old: Array = _bar_recs.get(int(enemy.id), [])
+		if not old.is_empty() and old[0] == look:
+			if perf_on: perf.bar_hit = float(perf.get("bar_hit", 0.0)) + 1.0
+			_replay(old[1], left)
+		else:
+			if perf_on: perf.bar_miss = float(perf.get("bar_miss", 0.0)) + 1.0
+			var record := {"want": true}
+			EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, cut, state.elapsed, record)
+			var rec := Recording.new()
+			rec.at = left
+			if record.has("points"):
+				rec.points = record.points
+				rec.colours = record.colours
+				rec.lines = [[record.rim, record.edge, 1.0]]
+			_bar_recs[int(enemy.id)] = [look, rec]
+	else:
+		EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, cut, state.elapsed)
 	var execute_at: float = _execute_at
 	if execute_at > 0.0:
 		var notch: Vector2 = left + Vector2(width * execute_at, 0)
@@ -1920,7 +2026,7 @@ func _draw_world() -> void:
 	_body_frame_start()
 	_execute_at = state.Synergy.execute_threshold(state, state.stat("execute")) # once a frame, not per bar
 	# Coats: last frame's count decides crowd mode; stale cache entries of gone enemies are dropped now and then.
-	_coat_crowd = _coated_now > COAT_CROWD
+	_coat_crowd = _coated_now > COAT_CROWD or quality >= 2
 	_coated_now = 0
 	if state != null and Engine.get_frames_drawn() % 120 == 0:
 		var alive := {}

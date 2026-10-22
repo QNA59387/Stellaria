@@ -13,7 +13,11 @@ const COLOUR := {"small": Color(0.24, 1.0, 0.76), "medium": Color(1.0, 0.30, 0.4
 ## Direction to the star: upper right on screen (y is down) and toward the viewer.
 const LIGHT := Vector3(0.55, -0.55, 0.63)
 ## Soft glow passes of the front edges in the additive layer: [width in px, opacity].
+const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
 const GLOW_PASSES := [[14.0, 0.07], [7.0, 0.16], [3.5, 0.34]]
+## Low-spec quality (world.gd `quality`): one wider pass carrying about the same light.
+const GLOW_PASSES_LOW := [[8.0, 0.18]]
+static var low_glow := false
 ## Face colours: the side away from the star and the side facing it.
 const FACE_SHADOW := Color(0.20, 0.12, 0.40)
 const FACE_LIT := Color(0.88, 0.82, 1.0)
@@ -295,7 +299,7 @@ static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
 		(group[1] as Array).append([loop.size() - 1, entry[1]])
 	for width: float in groups:
 		var group: Array = groups[width]
-		for glow_pass: Array in GLOW_PASSES:
+		for glow_pass: Array in (GLOW_PASSES_LOW if low_glow else GLOW_PASSES):
 			var colours := PackedColorArray()
 			for run: Array in group[1]:
 				var colour := Color(run[1], float(glow_pass[1]))
@@ -303,20 +307,14 @@ static func draw_glow(canvas: CanvasItem, glow: Dictionary) -> void:
 			canvas.draw_multiline_colors(group[0], colours, float(glow_pass[0]) * width)
 	var points: PackedVector2Array = glow.tris
 	if points.is_empty(): return
-	var order := PackedInt32Array()
-	order.resize(points.size())
-	for i in points.size(): order[i] = i
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.tri_colors)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(points.size()), points, glow.tri_colors)
 
 ## Draws the additive triangles meant to sit behind the crystals (flames) on a canvas that is
 ## drawn behind the world.
 static func draw_glow_back(canvas: CanvasItem, glow: Dictionary) -> void:
 	var points: PackedVector2Array = glow.back_tris
 	if points.is_empty(): return
-	var order := PackedInt32Array()
-	order.resize(points.size())
-	for i in points.size(): order[i] = i
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, glow.back_colors)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(points.size()), points, glow.back_colors)
 
 
 ## A cannon cut like the crystals: three stacked hexagonal prisms (mount ring, tube, muzzle ring) along
