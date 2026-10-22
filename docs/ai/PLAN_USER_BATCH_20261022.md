@@ -141,3 +141,5 @@ Note: the user found G's cap still too loose (10,000+ late in a run) -> moved to
 4. Codex filter: a fold-out like the attribute / perk windows beside the list: grades (일반, 희귀 ...) with checkboxes, and under them attributes with checkboxes, all in their colours.
 5. 신성 from level 1 at 0.1%; the other odds rebalanced to fit.
 6. Sound settings: a - button is missing (only +); off must show 0% (or dim the bar) and come back to the old value when on; the on/off button glows like "on" when off; clicking the number sets it in steps of 1.
+7. Sharpness pass at 1920x1080 (user 2026-10-22): the base stays 1280x720 (canvas_items already draws at the window's size);
+   find small text, 1 px lines and low-resolution pictures in 1920x1080 captures and fix them (minimum font size, line widths, assets).

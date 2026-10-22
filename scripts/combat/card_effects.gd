@@ -7,7 +7,7 @@ const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF
 
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
 	if enemy.hp <= 0 or amount <= 0: return
-	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy) or s.BossFinale.active(enemy)):
+	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy) or s.BossFinale.active(enemy) or bool(enemy.get("awakened",false))):
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return
 	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
@@ -243,6 +243,8 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			elif effect == "nova": amount = s.attack_damage()*2
 			hit(s,effect,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
 
+const HOSTILE_SCALE := 1.4
+
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
@@ -275,7 +277,8 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				s.shield_hit_pos = s.hit_center()+s.hit_center().direction_to(bullet.pos)*s.hit_radius()
 				s.shield_hit = 1.0
 			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
-			s.hurt(bullet.damage)
+			# Meteor shots hit 1.4x harder since 2026-10-22 (user: no tension); boss shots are set in BossFlow.RANGED_DAMAGE.
+			s.hurt(float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE))
 			s.hostile.erase(bullet)
 			continue
 		var count := mini(4,int(s.stat("gravity")))

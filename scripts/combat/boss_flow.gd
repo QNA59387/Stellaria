@@ -17,6 +17,10 @@ const TRANSFORM_TIME := 3.0
 const EVOLVE_TIME := 4.2
 const EVOLVED_HEALTH := 50000.0
 const EVOLVED_SIZE := 1.6
+## Phase 3's time limit (user request 2026-10-22): after AWAKEN_TIME the boss awakens past its evolution and can no longer be hurt,
+## and a closing field (a circle shrinking to nothing over STORM_TIME) kills the ship outside it.
+const AWAKEN_TIME := 300.0
+const STORM_TIME := 40.0
 const BossPatterns = preload("res://scripts/combat/boss_patterns.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const BossFinale = preload("res://scripts/combat/boss_finale.gd")
@@ -34,7 +38,8 @@ const CODEX_PHASES := {
 	14:[["나선 · 예측 조준 부채꼴 · 방패 사격 · 추적 분열구 · 약점 노출"],["앞 패턴 강화 · 시계 레이저 · 레이저 격자 · 따라오는 장판"],
 		["진화 (체력 50,000 · 넓어진 전장) · 조여오는 경기장 · 도형 탄막 · 중력 우물 · 모서리 쓸기 · 유성 낙하 · 탄막 커튼 · 구역 소멸 · 분신 · 구역 절단"]],
 }
-const RANGED_DAMAGE := {13:32.0,14:9.0}
+## Raised 2026-10-22 (user: shots too weak, no tension): mid boss 32 -> 40, final boss 9 -> 28.
+const RANGED_DAMAGE := {13:40.0,14:28.0}
 const BULLET_BASE_SPEED := 330.0
 
 static func current(s: RefCounted) -> Dictionary:
@@ -109,6 +114,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	if int(e.kind) == 14:
 		BossFinale.sample_damage(s,e)
 		if BossFinale.step(s,e,raw_dt): return
+		if bool(e.get("evolved", false)) and float(e.evolve) <= 0.0: _phase_three_clock(s,e,raw_dt)
 	if s.BossFx.transforming(e): return
 	var next: int = int(e.phase)
 	# Halfway down each bar the next phase starts (mid boss 1 -> 2; final boss 1 -> 2 and 3 -> 4).
@@ -157,6 +163,32 @@ static func _step_patterns(s: RefCounted, e: Dictionary, ready: bool, warning_dt
 	if e.attack <= 0 and ready:
 		BossMoves.begin(s,e,BossPatterns.next(s.rng,e,int(e.phase)))
 
+## The evolved form's clock: at AWAKEN_TIME it awakens (no damage gets through any more) and the closing field starts to shrink
+## round the middle of the field; outside it the ship loses a quarter of its health a second, through the shield.
+static func _phase_three_clock(s: RefCounted, e: Dictionary, dt: float) -> void:
+	e.p3_time = float(e.get("p3_time", 0.0)) + dt
+	if float(e.p3_time) < AWAKEN_TIME: return
+	if not bool(e.get("awakened", false)):
+		e.awakened = true
+		s.effect.emit("boss_phase", e.pos, Vector2.ZERO, float(e.radius) * 3.0)
+		s.event.emit("boss_roar")
+		s.shake.emit(10.0, 0.6)
+	var left: float = clampf(1.0 - (float(e.p3_time) - AWAKEN_TIME) / STORM_TIME, 0.0, 1.0)
+	var field: Rect2 = s.field
+	s.storm = {"pos": field.get_center(), "radius": field.size.length() * 0.5 * left}
+	if Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius) and not s.dying and not s.over:
+		# A steady drain, not a hit: no invincibility frames, and the last of it kills.
+		var drain: float = float(s.max_hp) * 0.25 * dt
+		if float(s.hp) > drain: s.hp = float(s.hp) - drain
+		else:
+			s.invincible = 0.0; s.ult_fortress = 0.0; s.phase_charges = 0
+			s.hurt(float(s.hp) + 1.0, true)
+
+## Seconds left before the awakening (-1 when it does not apply).
+static func time_left(e: Dictionary) -> float:
+	if int(e.get("kind", 0)) != 14 or not bool(e.get("evolved", false)): return -1.0
+	return maxf(0.0, AWAKEN_TIME - float(e.get("p3_time", 0.0)))
+
 ## Stops the running pattern (phase change, transformation).
 static func _cancel_move(s: RefCounted, e: Dictionary) -> void:
 	e.move = 0; e.warning = 0.0; e.dash = 0.0; e.special_lock = 0.0
@@ -167,11 +199,8 @@ static func _cancel_move(s: RefCounted, e: Dictionary) -> void:
 ## bar the first time in the last stand with the healing crystals (BossFinale).
 static func intercept_death(s: RefCounted, e: Dictionary) -> bool:
 	if int(e.kind) != 14: return false
-	if int(e.get("bar",1)) >= FINAL_BOSS_BARS:
-		# Second bar empty: the last stand with the healing crystals, once (W7).
-		if bool(e.get("finale_done",false)): return false
-		BossFinale.begin(s,e)
-		return true
+	# The evolved form's bar empty: the fight ends (user request 2026-10-22: no healing-crystal last stand any more).
+	if int(e.get("bar",1)) >= FINAL_BOSS_BARS: return false
 	e.bar = int(e.get("bar",1))+1
 	e.max_hp = float(e.max_hp) * EVOLVED_HEALTH / FINAL_BOSS_HEALTH
 	e.hp = e.max_hp; e.ghost = e.max_hp

@@ -33,15 +33,16 @@ func compare_probs(actual: Array[float], expected: Array, label: String) -> void
 	var matches := true
 	for i in 7: matches = matches and absf(actual[i] - float(expected[i])) < 0.0000001
 	check(matches, label)
+	if not matches: print("PROBS ", label, " ", actual)
 
 func verify() -> void:
 	State.default_base_damage = 10.0   # the source's base shot; the game itself now starts at 7
 	catalog = root.get_node("App").source_catalog
 	var s = fresh()
 	# Golden values computed by running the unmodified Python upgrades.tier_probabilities.
-	compare_probs(s.tier_probabilities(), [0.4639684106614,0.24679170779862,0.14807502467917,0.09279368213228,0.04146100691017,0.00691016781836,0], "level-one probabilities (2026-10-16 weights: 전설 and above x1.4, 신성 0.5%)")
+	compare_probs(s.tier_probabilities(), [0.46561886051081,0.24557956777996,0.14734774066798,0.09233791748527,0.04125736738703,0.00687622789784,0.00098231827112], "level-one probabilities (2026-10-22: 신성 from level 1 at about 0.1%)")
 	s.level = 8
-	compare_probs(s.tier_probabilities(), [0.46168958742633,0.24557956777996,0.14734774066798,0.09233791748527,0.04125736738703,0.00687622789784,0.0049115913556], "divine unlock probabilities (신성 about 0.5%)")
+	compare_probs(s.tier_probabilities(), [0.46561886051081,0.24557956777996,0.14734774066798,0.09233791748527,0.04125736738703,0.00687622789784,0.00098231827112], "level-eight probabilities match level one now (신성 about 0.1%)")
 	s.level = 9
 	s.elapsed = 120
 	s.xp = s.next_xp
@@ -49,7 +50,7 @@ func verify() -> void:
 	check(not s.perk_draw and s.luck_roulette, "tenth level is the luck roulette (perks come from the gauge since 2026-10-22)")
 	s.cards.clear(); s.perk_draw = false; s.chest_choices = false; s.luck_roulette = true
 	s.cards.assign(s.draw_cards(s.available_cards(2), 3))   # the old luck roulette's odds are still checked
-	compare_probs(s.tier_probabilities(), [0.0,0.0,0.3729872335264,0.34490705643327,0.20377839099979,0.042241562301,0.03608575673955], "tenth-level (roulette) probabilities")
+	compare_probs(s.tier_probabilities(), [0.0,0.0,0.38407494145199,0.35516003122561,0.20983606557377,0.04349726775956,0.00743169398907], "tenth-level (roulette) probabilities")
 	for card: Dictionary in s.cards: check(int(card.tier) >= 2, "roulette excludes common and uncommon")
 	s.choose_card(0)
 	check(not s.luck_roulette, "roulette clears after choosing")
@@ -58,7 +59,7 @@ func verify() -> void:
 	s.stats.luck = 1.2
 	for card: Dictionary in s.pool:
 		if int(card.tier) == 0: s.owned[card.id] = int(card.cap)
-	compare_probs(s.tier_probabilities(), [0.0,0.31530036508463,0.27879190175904,0.23086624626618,0.12824427480916,0.02555592432791,0.02124128775307], "exhausted-tier and luck probabilities")
+	compare_probs(s.tier_probabilities(), [0.0,0.32075089472618,0.2836113174421,0.23485718144372,0.13046120602336,0.02599770409886,0.00432169626578], "exhausted-tier and luck probabilities")
 	var tiny: Array[Dictionary] = [{"id":"a","tier":0}, {"id":"b","tier":6}, {"id":"c","tier":6}]
 	compare_probs(Rules.probabilities(tiny), [1.0/3,0,0,0,0,0,2.0/3], "three-card marginal handles depleted tier exactly")
 	s = fresh()
@@ -70,7 +71,7 @@ func verify() -> void:
 			unique = unique and not seen.has(card.id)
 			seen[card.id] = true
 			counts[int(card.tier)] += 1
-	check(unique and counts[6] == 0, "actual draws are unique and divine is locked")
+	check(unique and counts[6] < 60, "actual draws are unique and divine is rare (about 0.1%%: %d of 18000)" % counts[6])
 	var predicted: Array[float] = s.tier_probabilities()
 	for i in 7: check(absf(float(counts[i]) / 18000 - predicted[i]) < 0.015, "observed rarity matches display %d" % i)
 	s = fresh()
@@ -160,9 +161,6 @@ func verify() -> void:
 	check(s.chest_weights()[0] == 25 and s.chest_weights()[2] == 34, "late chest weights and luck")
 	s.chests.append({"pos":s.player,"tier":6})
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.chests.size() == 1 and s.cards.is_empty(), "ineligible chest is not silently deleted")
-	s.level = 8
-	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.chests.is_empty() and s.chest_choices, "divine chest opens after unlock")
+	check(s.chests.is_empty() and s.chest_choices, "a divine chest opens from level 1 (신성 unlocked from the start since 2026-10-22)")
 	print("PHASE2_FOLLOWUP: ", "PASS" if failures == 0 else "FAIL", " (", checks, " checks, ", failures, " failures)")
 	quit(0 if failures == 0 else 1)

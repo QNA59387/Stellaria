@@ -404,17 +404,22 @@ static func _advance_safe(s: RefCounted, dt: float) -> void:
 static func active_safe(s: RefCounted) -> Array:
 	return s.boss_safe.filter(func(safe: Dictionary) -> bool: return float(safe.age) >= float(safe.start) and not safe.hit)
 
-## --- #8 소환체 연결: summoned rocks tied to the boss by lasers; a rock not destroyed within 6 s
-## bursts into shots. More rocks and more burst shots in later phases. ---
+## --- #8 소환체 연결: summoned rocks tied to the boss by lasers. Since 2026-10-22 (user request) a rock has 100 health and stays:
+## every cast adds more, up to LINK_ROCK_CAP alive at once, and each one bursts into shots every 6 s until it is destroyed. ---
+const LINK_ROCK_HEALTH := 100.0
+const LINK_ROCK_CAP := 20
+
 static func _summons(s: RefCounted, e: Dictionary, n: int) -> void:
 	var count := Patterns.count(8, n)
+	var alive: int = s.enemies.filter(func(x: Dictionary) -> bool: return x.has("burst_timer") and x.hp > 0).size()
+	count = mini(count, LINK_ROCK_CAP - alive)
 	for k in count:
 		var angle: float = float(k) * TAU / float(count) + s.rng.randf() * 0.4
 		var at := (Vector2(640, 380) + Vector2.from_angle(angle) * 300.0).clamp(Vector2(80, 130), Vector2(1200, 640))
 		if s.enemies.size() >= 24: break
 		var child: Dictionary = s.spawn_enemy(at, 0)
 		child.speed = 0.0; child.velocity = Vector2.ZERO
-		child.max_hp = s.SpecialEnemies.SUMMON_ROCK_HEALTH; child.hp = child.max_hp; child.boss_summoned = true
+		child.max_hp = LINK_ROCK_HEALTH; child.hp = child.max_hp; child.boss_summoned = true
 		child.burst_timer = 6.0; child.burst_total = 6.0; child.burst_count = 8 + 2 * (n - 1); child.burst_owner = int(e.id)
 		var h: Dictionary = s.BossSpecial.beam(s, e, e.pos, child.pos, 0.4, damage(s, e, 0.6), 14)
 		h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
@@ -429,8 +434,10 @@ static func _advance_summon_bursts(s: RefCounted, dt: float) -> void:
 		if not owner.is_empty():
 			var count := int(child.burst_count)
 			for k in count: shot(s, owner, child.pos, float(k) * TAU / float(count), 1.1, {"radius": 6.0})
-		s.effect.emit("blast", child.pos, Vector2.ZERO, 80.0)
-		s.enemies.erase(child) # a burst is not a kill
+			s.effect.emit("blast", child.pos, Vector2.ZERO, 80.0)
+			child.burst_timer = float(child.burst_total) # it stays and bursts again
+		else:
+			s.enemies.erase(child) # its boss is gone: the rock goes too (not a kill)
 
 ## --- #9 약점 노출: the shell opens (mid boss: the core; final boss: the eye) for 2.5 s; damage
 ## taken is 1.5x. Shorter but with a bigger multiplier in later phases. ---

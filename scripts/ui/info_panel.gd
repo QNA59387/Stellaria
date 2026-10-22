@@ -156,7 +156,7 @@ static func badge_lines(s: RefCounted) -> Array[String]:
 	return lines
 
 static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
-	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.8부터 · 10레벨마다 레어 이상 / 행운 ×10", ""]
+	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.1부터 0.1% · 10레벨마다 레어 이상 / 행운 ×10", ""]
 	var probabilities: Array[float] = s.tier_probabilities()
 	for i in probabilities.size(): lines.append("%s  %.2f%%" % [rarities[i], probabilities[i] * 100])
 	# Which attribute the cards come from (the attribute window changes it; E).

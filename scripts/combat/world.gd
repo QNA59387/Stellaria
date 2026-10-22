@@ -548,7 +548,7 @@ func _draw_evolution() -> void:
 	var gold := Color(1.0, 0.82, 0.40)
 	if t < 0.45:
 		var u: float = t / 0.45
-		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(0.02, 0.0, 0.04, 0.45 * u))
+		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(0.02, 0.0, 0.04, 0.22 * u))
 		for k in 3:
 			var cycle: float = fposmod(u * 2.5 + float(k) / 3.0, 1.0)
 			draw_arc(at, r * (5.0 - 4.2 * cycle), 0.0, TAU, 72, Color(crimson.lerp(gold, cycle), 0.7 * cycle), 4.0, true)
@@ -561,14 +561,14 @@ func _draw_evolution() -> void:
 	elif t < 0.7:
 		var u: float = (t - 0.45) / 0.25
 		var fade: float = 1.0 - u
-		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(1.0, 0.96, 0.9, 0.85 * fade * fade))
+		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(1.0, 0.96, 0.9, 0.30 * fade * fade)) # a short flash, not a white screen (user report 2026-10-22)
 		for k in 3:
 			var ring: float = clampf(u * 1.3 - float(k) * 0.15, 0.0, 1.0)
-			draw_arc(at, r * (1.0 + 14.0 * ring), 0.0, TAU, 120, Color(gold.lerp(crimson, float(k) * 0.4), 0.9 * (1.0 - ring)), 18.0 * (1.0 - ring) + 3.0, true)
+			draw_arc(at, r * (1.0 + 7.0 * ring), 0.0, TAU, 120, Color(gold.lerp(crimson, float(k) * 0.4), 0.9 * (1.0 - ring)), 18.0 * (1.0 - ring) + 3.0, true)
 		for k in 24:
 			var d := Vector2.from_angle(float(k) * TAU / 24.0 + 0.2 * sin(float(k)))
 			var side := d.orthogonal() * r * 0.18 * fade
-			draw_colored_polygon(PackedVector2Array([at + side, at + d * r * (4.0 + 10.0 * u), at - side]), Color(1.0, 0.9, 0.7, 0.6 * fade))
+			draw_colored_polygon(PackedVector2Array([at + side, at + d * r * (2.0 + 4.0 * u), at - side]), Color(1.0, 0.9, 0.7, 0.35 * fade))
 	else:
 		var u: float = (t - 0.7) / 0.3
 		for k in 2:
@@ -598,10 +598,54 @@ func _draw_boss_presentation() -> void:
 	BossPatternView.safe_overlay(self, state)
 	BossPatternView.arena_void(self, state)
 	_draw_evolution()
+	_draw_phase_three_clock()
 	var edge: float = state.BossFx.edge_alpha(state)
 	if edge > 0.005: _draw_vignette(Color(0.0, 0.0, 0.02, edge), 190.0)
 	var flash: float = state.BossFx.flash_strength(state)
-	if flash > 0.0: draw_rect(_view_rect(), Color(1.0, 0.97, 0.92, 0.65 * flash * flash))
+	if flash > 0.0: draw_rect(_view_rect(), Color(1.0, 0.97, 0.92, 0.38 * flash * flash))
+
+## Phase 3's time limit (2026-10-22): the time left at the top of the view (red and pulsing in the last minute); once the boss
+## awakens, a dark crimson aura round it and the closing field - the dark outside a circle edged with crackling violet light.
+func _draw_phase_three_clock() -> void:
+	var boss: Dictionary = state.BossFlow.current(state)
+	if boss.is_empty(): return
+	var left: float = state.BossFlow.time_left(boss)
+	if left < 0.0: return
+	var view := _view_rect()
+	var t: float = real_elapsed
+	if left > 0.0:
+		var text := "%d:%02d" % [int(left) / 60, int(left) % 60]
+		var urgent: float = clampf(1.0 - left / 60.0, 0.0, 1.0)
+		var size_px := int(30.0 * view.size.x / 1280.0)
+		var font: Font = number_font if number_font != null else UI_FONT
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+		var at := Vector2(view.get_center().x - w * 0.5, view.position.y + 100.0 * view.size.x / 1280.0)
+		var colour := Color(1.0, 0.9, 0.85).lerp(Color(1.0, 0.25, 0.3), urgent)
+		colour.a = 0.75 + 0.25 * sin(t * (2.0 + 8.0 * urgent))
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0.05, 0.0, 0.02, 0.85))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
+		return
+	var r := float(boss.radius) * DRAW_SCALE
+	for k in 3: glows.append([boss.pos, r * (2.0 + float(k)), Color(0.6, 0.0, 0.15, 0.30 + 0.1 * sin(t * 3.0 + float(k)))])
+	draw_arc(boss.pos, r * (1.3 + 0.08 * sin(t * 6.0)), 0.0, TAU, 64, Color(0.9, 0.1, 0.3, 0.8), 4.0, true)
+	if state.storm.is_empty(): return
+	var centre: Vector2 = state.storm.pos
+	var radius: float = maxf(1.0, float(state.storm.radius))
+	var steps := 96
+	for i in steps:
+		var a0 := float(i) * TAU / float(steps)
+		var a1 := float(i + 1) * TAU / float(steps)
+		var d0 := Vector2.from_angle(a0)
+		var d1 := Vector2.from_angle(a1)
+		draw_colored_polygon(PackedVector2Array([centre + d0 * radius, centre + d0 * 4000.0, centre + d1 * 4000.0, centre + d1 * radius]), Color(0.12, 0.0, 0.14, 0.55))
+	draw_arc(centre, radius, 0.0, TAU, 128, Color(0.7, 0.3, 1.0, 0.9), 5.0, true)
+	draw_arc(centre, radius, 0.0, TAU, 128, Color(1, 0.9, 1, 0.8), 1.5, true)
+	var tick := int(t / 0.07)
+	for k in 6:
+		var a := float((tick * 7 + k * 17) % 60) / 60.0 * TAU
+		var bolt := PackedVector2Array()
+		for j in 5: bolt.append(centre + Vector2.from_angle(a + float(j) * 0.02) * (radius + 14.0 * sin(float(tick + j * 3 + k))))
+		draw_polyline(bolt, Color(0.95, 0.8, 1.0, 0.9), 2.0, true)
 
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
@@ -1061,7 +1105,7 @@ func _drawn_polys(centre: Vector2, reach: float) -> Array:
 const TARGET_GREEN := Color(0.35, 1.0, 0.45)
 ## How far from the centre (in drawn radii) a drawn piece still belongs to the aimed body: the bosses
 ## carry orbiting shards, shield plates and crystals; the rest only their own crystals and spikes.
-const TARGET_REACH := {13: 1.85, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19: 2.4, 23: 3.2, 24: 2.0, 10: 1.4}
+const TARGET_REACH := {13: 2.15, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19: 2.4, 23: 3.2, 24: 2.0, 10: 1.4}
 
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
 ## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
@@ -1516,7 +1560,7 @@ func _draw_boss_special() -> void:
 			var back: float = maxf(0.0, p - float(k) * 0.025)
 			trail.push_front([from.lerp(to, back), state.elapsed - float(k) * 0.03])
 		var blade := {"kind": 26, "id": int(slash.id), "velocity": from.direction_to(to) * 3000.0, "warning": 0.0, "dash": 1.0, "rush_trail": trail, "pos": head}
-		NeonKinds.draw(self, neon_lines, blade, head, 56.0, 0.0, state.elapsed, head + from.direction_to(to) * 200.0, 0.0)
+		NeonKinds.draw(self, neon_lines, blade, head, maxf(56.0, float(slash.width) * 0.75), 0.0, state.elapsed, head + from.direction_to(to) * 200.0, 0.0)
 	for marker: Dictionary in state.boss_summons:
 		if marker.delay > 0.7: continue
 		draw_arc(marker.pos,36,0,TAU,32,Color("ffb466"),3,true)
@@ -1578,6 +1622,7 @@ func _draw_absorb_core(core: Dictionary) -> void:
 ## for the drawing only and put back at once); the ship and the player's own things use `real_elapsed`.
 var real_elapsed := 0.0
 var _frozen_at := -1.0
+var _frozen_looks: Dictionary = {}
 
 func _draw() -> void:
 	real_elapsed = float(state.elapsed) if state != null else 0.0
@@ -1586,6 +1631,7 @@ func _draw() -> void:
 		state.elapsed = _frozen_at
 	else:
 		_frozen_at = -1.0
+		_frozen_looks.clear()
 	_draw_world()
 	if state != null: state.elapsed = real_elapsed
 
@@ -1710,6 +1756,10 @@ func _draw_world() -> void:
 		elif kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
+			# 절대영도: the cannons stay where they pointed when the freeze began (user report 2026-10-22: they kept turning to the ship).
+			if float(state.ult_freeze) > 0.0:
+				if not _frozen_looks.has(int(enemy.id)): _frozen_looks[int(enemy.id)] = looks_at
+				looks_at = _frozen_looks[int(enemy.id)]
 			var at: Vector2 = Vector2(enemy.pos) + shake
 			var drawn: float = float(enemy.radius) * DRAW_SCALE
 			var spin: float = float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
@@ -1754,6 +1804,14 @@ func _draw_world() -> void:
 			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
 			if not explicit.is_empty(): polys = [explicit]
 			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * float(TARGET_REACH.get(kind, 1.25)))
+			if kind == 13:
+				# The crusher: its shards sit near the edge of the reach and its body swells, so the reach is wide; the drifting
+				# pebbles are kept out by size instead (user report 2026-10-22: a shard lost its outline, a pebble got one).
+				var least: float = float(enemy.radius) * DRAW_SCALE * 0.25
+				polys = polys.filter(func(p: PackedVector2Array) -> bool:
+					var box := Rect2(p[0], Vector2.ZERO)
+					for q: Vector2 in p: box = box.expand(q)
+					return maxf(box.size.x, box.size.y) >= least)
 			if polys.is_empty() and points.size() >= 3: polys = [PackedVector2Array(points)]
 			if chilled: ice_shapes[int(enemy.id)] = polys
 			var flash_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)

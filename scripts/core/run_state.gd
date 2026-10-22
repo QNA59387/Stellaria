@@ -35,7 +35,7 @@ const BOUNDS := Rect2(18, 22, 1244, 674)
 ## The playing field in world units. Normally the screen (1280 x 720); the final boss's evolved form
 ## widens it 1.5x round the same centre and the view zooms out to show it (user request 2026-10-21).
 const SCREEN := Rect2(0, 0, 1280, 720)
-const WIDE_FIELD := Rect2(-320, -180, 1920, 1080)
+const WIDE_FIELD := Rect2(-480, -270, 2240, 1260) # 1.75x (user request 2026-10-22: bigger; was 1.5x)
 const SPECIAL_CHEST_CHANCE := 0.01
 # User request 2026-10-15: one special card per draw (it was three picks per chest).
 const SPECIAL_PICKS := 1
@@ -91,6 +91,8 @@ const PERK_BOSS_SHARE := 40.0
 const PERK_BOSS_DEFEAT := {13: 50.0, 14: 80.0}
 var perk_gauge := 0.0
 var perks_enabled := true
+## The final boss's closing field after phase 3's time limit: {pos, radius}, empty until then (BossFlow._phase_three_clock).
+var storm: Dictionary = {}
 var perk_tier := 0
 var rewind_clock := 0.0
 var rewind_path: Array = []
@@ -490,11 +492,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			continue
 		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/SpecialEnemies.COMET_TRAIL_LIFE))
 		if player.distance_to(trail.pos) < 8.5+current_radius:
-			hurt(30*threat(0.12))
-			if player_burn_ticks == 0:
-				player_burn_ticks = 5
-				player_burn_timer = 1.0
-				feedback.emit("burn",player)
+			hurt(25.0) # plain damage, no burning (user request 2026-10-22: about 20-30)
 	if over: return
 	# Source tick: move the player, resolve comet trails, then expand/hit shockwaves.
 	# Testing waves before movement both steals valid dodges and changes which
@@ -612,8 +610,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
 			heal(2 * stat("leech"))
 			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
-			add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
-			add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
+			# Hatchlings give no ultimate or perk charge (user request 2026-10-22).
+			if not bool(enemy.get("hatchling", false)):
+				add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
+				add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
 			Synergy.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			SpecialEnemies.comet_death(self, enemy)

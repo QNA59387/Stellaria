@@ -37,14 +37,14 @@ func verify() -> void:
 	check(Special.CONTACT_DAMAGE[17] == 18 and Special.COLORS[17] == Color("b373ff"),"prism source contact and color")
 	prism.speed = 0; prism.screen_time = 3; prism.attack = 0
 	Special.step(s,prism,0.01,0.01)
-	check(s.prism_waves.size() == 18 and prism.attack == 10,"prism emits eighteen edges on ten-second cycle")
+	check(s.prism_waves.size() == 6 and prism.attack == 10,"the first prism attack is one hexagon of six edges, ten-second cycle (2026-10-22)")
 	var tiers := [0,0,0]
 	for edge: Dictionary in s.prism_waves: tiers[int(edge.tier)] += 1
-	check(tiers == [6,6,6],"prism creates six edges in each of three tiers")
+	check(tiers == [6,0,0],"one ring first; two on the second attack, three from the third")
 	var edge: Dictionary = s.prism_waves[0]
 	var old_radius: float = edge.radius; var old_a: Vector2 = edge.a
 	Special.step_prisms(s,1.0)
-	check(is_equal_approx(edge.radius,old_radius+19.5) and edge.a != old_a,"prism edge expands and rotates")
+	check(is_equal_approx(edge.radius,old_radius+19.5*2.6*exp(-0.35)) and edge.a != old_a,"prism edge expands, fast at first and slowing, and rotates")
 	var middle: Vector2 = (edge.a+edge.b)*0.5; s.player = middle; s.invincible = 0; s.hp = 100
 	Special.step_prisms(s,0.01)
 	check(s.hp < 100,"prism edge damages touching player")

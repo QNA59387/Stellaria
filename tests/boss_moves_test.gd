@@ -116,7 +116,7 @@ func verify() -> void:
 	e.hp = 0.0
 	s.tick(1.0 / 60.0, Vector2.ZERO, Vector2.ZERO, false)
 	check(s.enemies.has(e) and int(e.bar) == 2 and int(e.phase) == 3 and is_equal_approx(e.hp, e.max_hp) and s.BossFx.transforming(e), "bar 1 empty: it evolves and comes back full on bar 2, phase 3")
-	check(is_equal_approx(e.max_hp, 50000.0) and bool(e.get("evolved", false)) and is_equal_approx(s.field_k(), 1.5), "the evolved form has 50,000 health on a field 1.5x as large")
+	check(is_equal_approx(e.max_hp, 50000.0) and bool(e.get("evolved", false)) and is_equal_approx(s.field_k(), 1.75), "the evolved form has 50,000 health on a field 1.75x as large (2026-10-22)")
 	check(s.final_boss_defeated_at < 0.0, "the transformation is not a defeat")
 	before = e.hp
 	CardEffects.damage(s, e, 500.0)

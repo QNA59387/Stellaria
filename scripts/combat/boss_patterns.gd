@@ -40,7 +40,7 @@ const PATTERNS := {
 	21: ["유성 낙하", Weight.HEAVY, 1.3, 64.0, 5, 9.0],
 	22: ["탄막 커튼", Weight.MEDIUM, 1.0, 0.0, 22, 3.0],
 	# The cutter comes in and slices the field lane by lane, then leaves (user request 2026-10-21).
-	23: ["구역 절단", Weight.HEAVY, 1.3, 70.0, 5, 10.0],
+	23: ["구역 절단", Weight.HEAVY, 1.3, 115.0, 5, 10.0], # wider cut (user request 2026-10-22: harder to dodge)
 }
 
 ## Link pairs (design section 1): after the key, these follow-ups are weighted LINK_WEIGHT.

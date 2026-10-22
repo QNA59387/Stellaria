@@ -311,8 +311,9 @@ func _sound() -> Control:
 		mute.toggle_mode = true
 		mute.button_pressed = not game.is_muted(key)
 		mute.text = "켜짐" if mute.button_pressed else "꺼짐"
+		mute.focus_mode = Control.FOCUS_NONE # with focus it stayed lit after turning off (user report 2026-10-22)
 		row.add_child(mute)
-		var minus := _step_button("−", func() -> void: pass)
+		var minus := _step_button("-", func() -> void: pass) # ASCII: the display font has no U+2212, so the button looked empty
 		minus.name = "Less_%s" % key
 		row.add_child(minus)
 		var bar := VolumeBar.new()
@@ -323,28 +324,48 @@ func _sound() -> Control:
 		var plus := _step_button("+", func() -> void: pass)
 		plus.name = "More_%s" % key
 		row.add_child(plus)
-		var number := _text("%d%%" % roundi(game.volume(key) * 100.0), false)
-		number.size_flags_horizontal = Control.SIZE_FILL
+		# The number: click it and type a value in steps of 1 (user request 2026-10-22).
+		var number := LineEdit.new()
+		number.name = "Number_%s" % key
+		number.text = "%d%%" % roundi(game.volume(key) * 100.0)
 		number.custom_minimum_size = Vector2(76, 0)
-		number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		number.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		number.flat = true
+		number.select_all_on_focus = true
 		number.add_theme_font_override("font", FONT_NUM)
 		number.add_theme_font_size_override("font_size", 18)
 		number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
 		row.add_child(number)
+		# Off shows 0% and a dim bar; on brings the kept value back.
+		var show := func() -> void:
+			var on: bool = not game.is_muted(key)
+			bar.set_value(game.volume(key) if on else 0.0)
+			bar.modulate = Color.WHITE if on else Color(0.45, 0.45, 0.5)
+			number.text = "%d%%" % (roundi(game.volume(key) * 100.0) if on else 0)
+			mute.set_pressed_no_signal(on)
+			mute.text = "켜짐" if on else "꺼짐"
 		var apply := func(value: float) -> void:
-			value = clampf(snappedf(value, 0.05), 0.0, 1.0)
-			bar.set_value(value)
-			number.text = "%d%%" % roundi(value * 100.0)
+			value = clampf(snappedf(value, 0.01), 0.0, 1.0)
 			game.set_volume(key, value)
+			if game.is_muted(key) and value > 0.0: game.set_muted(key, false)
+			show.call()
 			_feedback_sound(String(game.SOUND_BUSES[key]))
+		show.call()
+		var typed := func() -> void:
+			var digits := number.text.replace("%", "").strip_edges()
+			if digits.is_valid_float(): apply.call(clampf(float(digits), 0.0, 100.0) / 100.0)
+			else: show.call()
+			number.release_focus()
+		number.text_submitted.connect(func(_t: String) -> void: typed.call())
+		number.focus_exited.connect(func() -> void: typed.call())
 		for connection in minus.pressed.get_connections(): minus.pressed.disconnect(connection.callable)
 		for connection in plus.pressed.get_connections(): plus.pressed.disconnect(connection.callable)
-		minus.pressed.connect(func() -> void: apply.call(bar.value - 0.1))
-		plus.pressed.connect(func() -> void: apply.call(bar.value + 0.1))
+		minus.pressed.connect(func() -> void: apply.call(game.volume(key) - 0.05))
+		plus.pressed.connect(func() -> void: apply.call(game.volume(key) + 0.05))
 		bar.changed.connect(func(value: float) -> void: apply.call(value))
 		mute.toggled.connect(func(on: bool) -> void:
-			mute.text = "켜짐" if on else "꺼짐"
 			game.set_muted(key, not on)
+			show.call()
 			if on: _feedback_sound(String(game.SOUND_BUSES[key])))
 	return scroll
 
@@ -393,7 +414,7 @@ func _odds(parent: Control) -> void:
 	var head := Rich.label("카드 등급  ·  Lv.%d  ·  행운 ×%.2f" % [state.level, state.luck_multiplier()], 19)
 	head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
 	left.add_child(head)
-	left.add_child(Rich.label("신성은 Lv.8부터 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
+	left.add_child(Rich.label("신성은 Lv.1부터 약 0.1% 확률로 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
 	var probabilities: Array[float] = state.tier_probabilities()
 	var top := 0.0
 	for share in probabilities: top = maxf(top, share)

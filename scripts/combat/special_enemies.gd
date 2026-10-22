@@ -55,6 +55,9 @@ const SHIELD_ARC := deg_to_rad(100.0)
 const HATCH_TOTAL := 5
 const HATCH_INTERVAL := 2.0
 const PRISM_LIFETIME := 6.5
+## Prism rings (user request 2026-10-22): the first attack sends one hexagon, the second two, from the third on three; each ring
+## starts fast and slows down, and it is gone once it has spread PRISM_RANGE px from the prism.
+const PRISM_RANGE := 430.0
 const RUSH_SPEED := 4200.0
 const RUSH_WARNING := 1.35
 const RUSH_COOLDOWN := 2.0
@@ -555,7 +558,8 @@ static func emit_prism(s: RefCounted, e: Dictionary) -> void:
 	for edge: Dictionary in s.prism_waves:
 		if int(edge.owner) == int(e.id): owned += 1
 	if owned >= 18 or s.prism_waves.size() >= 216: return
-	for tier in 3:
+	e.prism_casts = int(e.get("prism_casts", 0)) + 1
+	for tier in mini(3, int(e.prism_casts)):
 		var hp: float = [2.0,3.0,4.5][tier]*maxf(1,float(e.max_hp)/100.0)
 		for side in 6:
 			var edge := {"owner":int(e.id),"tier":tier,"side":side,"radius":float(e.radius)*[0.5,0.75,1.0][tier],"hp":hp,"age":0.0}
@@ -573,7 +577,11 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 			s.prism_waves.erase(edge)
 			continue
 		edge.age = float(edge.age)+dt
-		edge.radius = float(edge.radius)+[19.5,29.25,48.75][int(edge.tier)]*dt
+		# Fast at first, slowing down: 2.6x the old speed at the start, decaying.
+		edge.radius = float(edge.radius)+[19.5,29.25,48.75][int(edge.tier)]*2.6*exp(-0.35*float(edge.age))*dt
+		if float(edge.radius) > PRISM_RANGE:
+			s.prism_waves.erase(edge)
+			continue
 		edge.old_a = edge.a; edge.old_b = edge.b
 		var line := prism_line(owners[int(edge.owner)],edge)
 		edge.a = line[0]; edge.b = line[1]

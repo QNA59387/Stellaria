@@ -1,8 +1,9 @@
 extends RefCounted
 ## Port of reference/arcade/upgrades.py. Counts decide availability, not rarity weight.
 ## 전설 and above 1.4x (30/5 -> 42/7); 신성 is the rarest at about 0.5% (user request 2026-10-16); luck raises the higher tiers.
-const WEIGHTS := [470.0, 250.0, 150.0, 94.0, 42.0, 7.0, 5.0]
-const DIVINE_LEVEL := 8
+## User request 2026-10-22: 신성 from level 1 at about 0.1% (weight 1 of 1018; it was 5 from level 8); the 4 moved to 일반.
+const WEIGHTS := [474.0, 250.0, 150.0, 94.0, 42.0, 7.0, 1.0]
+const DIVINE_LEVEL := 1
 const SPECIAL_STAGES := {
 	"special_reroll": ["선택 재추첨 1회", "선택 재추첨 2회", "선택 재추첨 3회"],
 	"special_score": ["현재 점수 ×1.5", "현재 점수 ×2.25", "현재 점수 ×3.38"],
