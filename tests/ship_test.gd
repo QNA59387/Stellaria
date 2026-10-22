@@ -94,7 +94,7 @@ func verify() -> void:
 	var victim: Dictionary = s.spawn_enemy(Vector2(900, 500), 0)
 	victim.hp = 0.0
 	s.tick(0.0, Vector2.ZERO, s.player, false)
-	check(s.ult_charge >= before + 1.3, "a kill charges it")
+	check(s.ult_charge >= before + 1.3 * s.Ultimates.charge_rate(s.ship_id), "a kill charges it (by the ship's rate since 2026-10-22)")
 	s.add_ult(1000.0)
 	check(s.ult_charge == 100.0 and s.ult_ready(), "it caps at full")
 	var heard := []

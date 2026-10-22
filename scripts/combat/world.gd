@@ -36,6 +36,7 @@ const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
 const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
 const CompanionArt = preload("res://scripts/ui/companion_art.gd")
 const ShipArt = preload("res://scripts/ui/ship_art.gd")
+const ShipShots = preload("res://scripts/ui/ship_shots.gd")
 ## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
 const BULLET_STYLE := 2
 ## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
@@ -2047,7 +2048,7 @@ func _draw_world() -> void:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
 			continue
-		Visuals.player_bullet(self, bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)))
+		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for beam: Dictionary in state.beams:
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)

@@ -87,9 +87,11 @@ static func preview(id: String, catalog: Dictionary) -> RefCounted:
 ## {name, value, text, better} where `better` is 1 when more is better. DPS first: one shot's damage x shots a second x
 ## shots per volley (the base gun, before cards).
 static func stat_values(s: RefCounted) -> Array:
-	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
-	var shots: float = 1.0 + s.stat("shots")
+	# The ship's own gun counts (ShipKits): damage per shot, fire rate and pellets.
+	var kit: Dictionary = load("res://scripts/core/ship_kits.gd").weapon(String(s.ship_id))
+	var damage: float = s.base_damage * (1.0 + s.stat("damage")) * float(kit.damage)
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate)
+	var shots: float = 1.0 + s.stat("shots") + float(kit.pellets)
 	var rows: Array = [
 		{"name": "DPS", "value": damage * rate * shots, "text": "%.1f" % (damage * rate * shots), "better": 1},
 		{"name": "최대 체력", "value": float(s.max_hp), "text": "%d" % int(s.max_hp), "better": 1},

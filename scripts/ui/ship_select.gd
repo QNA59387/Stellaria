@@ -7,6 +7,7 @@ signal launched(ship_id: String)
 signal closed
 
 const Ships = preload("res://scripts/core/ships.gd")
+const ShipKits = preload("res://scripts/core/ship_kits.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
@@ -262,7 +263,8 @@ func _choose(id: String) -> void:
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
-	info_rich.text = "[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
+	info_rich.text = "[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s
+[b][color=#8fd8ff]무기[/color][/b]   %s   [b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected), ShipKits.WEAPON_TEXT.get(selected, ""), ShipKits.TRAITS.get(selected, ["", ""])[0], ShipKits.TRAITS.get(selected, ["", ""])[1]]
 	cards_label.text = ""
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -26,6 +26,7 @@ const Synergy = preload("res://scripts/combat/synergy.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Ultimates = preload("res://scripts/core/ultimates.gd")
+const ShipKits = preload("res://scripts/core/ship_kits.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -184,6 +185,10 @@ var target_mode := "mouse"
 ## (the host passes `firing`), at the enemy the mouse points at. With `aim_assist` an enemy within ASSIST_REACH of the cursor counts as
 ## pointed at; without it only one whose drawn body is under the cursor, and otherwise the shots fly straight at the cursor.
 var fire_mode := "auto"
+## Ship traits' clocks (ShipKits): when the ship was last hit, the 타이탄's speed burst, the 스플리터's volley count.
+var last_hit_at := -99.0
+var trait_speed_until := 0.0
+var volleys := 0
 var aim_assist := true
 const ASSIST_REACH := 70.0
 ## 연속 사격: follow-up volleys still to fire, the time to the next one and its target.
@@ -430,7 +435,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if not dying:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
-	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0)
+	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
 		var decay := exp(-4.5 * dt)
@@ -471,7 +476,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# Manual fire with nothing pointed at: the volley flies straight at the cursor.
 	if fire_mode == "manual" and target.is_empty() and firing: target = {"id": 0, "pos": mouse, "radius": 0.0, "hp": 1.0, "kind": -1}
 	if firing and not dying and ult_rewind <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
@@ -559,8 +564,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if bool(bullet.get("boomerang", false)) and Synergy.boomerang_step(self, bullet, dt): continue
 		Effects.steer(self, bullet, dt)
 		var previous: Vector2 = bullet.pos
+		ShipKits.accelerate(bullet, dt)
 		bullet.pos += bullet.velocity * dt
 		bullet.age += dt
+		if float(bullet.get("life_max", 0.0)) > 0.0 and float(bullet.age) >= float(bullet.life_max):
+			bullets.erase(bullet) # the 타이탄's pellets carry only so far
+			continue
 		if int(bullet.get("bounce_left", 0)) > 0: Synergy.bounce_step(self, bullet)
 		if _shard_block(bullet, previous): continue
 		if SpecialEnemies.intercept_prism(self,bullet,previous):
@@ -629,6 +638,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
 			Synergy.on_kill(self, enemy)
 			Ultimates.on_kill(self, enemy)
+			ShipKits.on_kill(self, enemy)
 			SpecialEnemies.death_explosion(self, enemy)
 			SpecialEnemies.comet_death(self, enemy)
 			if over: return
@@ -790,9 +800,9 @@ func _resolve_enemy_contacts() -> void:
 		var body_hit: bool = player.distance_to(enemy.pos) < reach
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
 		if body_hit or swept_hit:
-			hurt(amount)
+			hurt(amount * ShipKits.contact_taken_factor(self))
 			if int(enemy.kind) not in [4,5,26]:
-				Effects.hit(self,"ram",enemy,25.0,false,false)
+				Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
 
 func note_damage(amount: float) -> void:
 	if amount <= 0.0: return
@@ -912,6 +922,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	if shield > 0 and shield_lock <= 0 and not lethal:
 		shield_absorbed += minf(shield, amount)
 		hits_taken += 1
+		ShipKits.on_hurt(self)
 		shield = maxf(0, shield - amount)
 		invincible = 0.28 + stat("barrier_invuln")
 		shake.emit(2.0, 0.12)
@@ -925,6 +936,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	if lethal: amount = maxf(amount, hp)
 	shake.emit(5.0, 0.25)
 	hp = maxf(0, hp - amount)
+	ShipKits.on_hurt(self)
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
 	hits_taken += 1
@@ -981,18 +993,19 @@ const CONVERGE_MIN := 48.0
 ## both sides; an odd count keeps one shot on the centre line. Shots beyond the middle pair keep the
 ## usual 0.12 rad fan outward from there, so multishot spreads as before (no extra hits are given).
 func _volley(target: Dictionary, factor: float) -> void:
-	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0))
+	var kit: Dictionary = ShipKits.weapon(ship_id)
+	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
 	var side := aim.orthogonal()
 	var centre := player + aim * 20
 	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
 	var near := centre.distance_to(target_at) < CONVERGE_MIN
 	for i in count:
-		var amount := attack_damage() * factor
+		var amount := attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self)
 		var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
 		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
-		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12
+		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)
 		var heading := aim
 		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
 		_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
@@ -1038,6 +1051,14 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 	if bullets.size() >= 180: return
 	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
+	if not drone:
+		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.
+		var kit: Dictionary = ShipKits.weapon(ship_id)
+		bullet.velocity = Vector2(bullet.velocity) * float(kit.speed)
+		bullet.radius = float(kit.radius) + stat("plasma")
+		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
+		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
+		bullet.style = ship_id
 	bullets.append(bullet)
 	shots_fired += 1
 

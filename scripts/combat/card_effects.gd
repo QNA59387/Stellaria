@@ -120,6 +120,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	amount = s.Synergy.target_bonus(s,enemy,amount)
 	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
+	if not bool(bullet.get("drone",false)): s.ShipKits.on_bullet_hit(s,bullet,enemy)
 	s.feedback.emit("hit_enemy",enemy.pos)
 	var rank := float(bullet.get("missile",0))
 	if rank > 0:

@@ -36,6 +36,7 @@ func capture() -> void:
 		"fortress": await fortress_shots()
 		"perkgauge": await perk_gauge_shot()
 		"ultfx": await ult_fx_shots()
+		"shots": await ship_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -378,6 +379,25 @@ func ult_fx_shots() -> void:
 			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
 			await process_frame
 		await shoot("ultfx-" + id)
+		run.queue_free()
+		await process_frame
+
+## Each ship's gun firing at a dummy (2026-10-22).
+func ship_shots() -> void:
+	for id: String in ["orion", "flare", "splitter", "titan", "swift", "piercer"]:
+		var run := await fresh_run()
+		var s: RefCounted = run.state
+		s.ship_id = id
+		s.player = Vector2(640, 600)
+		var dummy: Dictionary = s.spawn_enemy(Vector2(640, 180), 2)
+		dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.hp = 1.0e7; dummy.max_hp = 1.0e7
+		for frame in 40:
+			s.invincible = 1.0; dummy.pos = Vector2(640, 180)
+			if run.modal_kind != "": run._resume()
+			s.paused = false
+			s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 180), true)
+			await process_frame
+		await shoot("shots-" + id)
 		run.queue_free()
 		await process_frame
 

@@ -234,5 +234,29 @@ func verify() -> void:
 	mf.tick(1.0 / 60.0, Vector2.ZERO, Vector2(900, 600), true)
 	check(not mf.bullets.is_empty() and Vector2(mf.bullets[0].velocity).x > 0.0, "with nothing pointed at, the shots fly at the cursor")
 
+	# --- 2026-10-22: each ship's gun and trait (ShipKits) ---
+	var ti := fresh()
+	ti.apply_ship("titan"); ti.player = Vector2(640, 600)
+	var dummy: Dictionary = ti.spawn_enemy(Vector2(640, 300), 0)
+	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.hp = 1.0e6; dummy.max_hp = 1.0e6
+	ti.bullets.clear(); ti.fire_timer = 0.0
+	ti.tick(1.0 / 60.0, Vector2.ZERO, dummy.pos, true)
+	check(ti.bullets.size() >= 5 and is_equal_approx(float(ti.bullets[0].radius), 7.5) and float(ti.bullets[0].get("life_max", 0.0)) > 0.0, "타이탄: a shotgun of 5+ big pellets with a short reach (%d)" % ti.bullets.size())
+	check(is_equal_approx(ti.ShipKits.contact_taken_factor(ti), 0.4) and ti.ShipKits.ram_damage(ti) > 25.0, "타이탄: rams for 6x attack and takes 40% contact damage")
+	var pi := fresh()
+	pi.apply_ship("piercer"); pi.player = Vector2(640, 600)
+	var dummy2: Dictionary = pi.spawn_enemy(Vector2(640, 100), 0)
+	dummy2.speed = 0.0; dummy2.velocity = Vector2.ZERO; dummy2.hp = 1.0e6; dummy2.max_hp = 1.0e6
+	pi.bullets.clear(); pi.fire_timer = 0.0
+	pi.tick(1.0 / 60.0, Vector2.ZERO, dummy2.pos, true)
+	var lance: Dictionary = pi.bullets[0]
+	var slow: float = Vector2(lance.velocity).length()
+	for i in 20: pi.tick(1.0 / 60.0, Vector2.ZERO, dummy2.pos, false)
+	check(Vector2(lance.velocity).length() > slow * 2.0, "피어서: the lance starts slow and speeds up (%.0f -> %.0f)" % [slow, Vector2(lance.velocity).length()])
+	var sw := fresh()
+	sw.apply_ship("swift"); sw.stamina = 10.0
+	sw.ShipKits.on_kill(sw, {"kind": 0})
+	check(is_equal_approx(sw.stamina, 14.0), "스위프트: a kill gives 4 stamina")
+
 	print("VISUAL_FIXES_1020 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

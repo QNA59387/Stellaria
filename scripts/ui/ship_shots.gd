@@ -1,0 +1,56 @@
+extends RefCounted
+## Each ship's shot (user request 2026-10-22: colour, trail and shape per ship; the hitbox follows the drawn size, see ShipKits):
+##   오리온   a cyan needle with a short three-step trail (the old look)
+##   플레어   an orange fireball with a licking flame tail and embers
+##   스플리터 a green diamond with two thin side trails
+##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail
+##   스위프트 a thin yellow dart with a long fine streak
+##   피어서   a violet lance whose light trail grows with its speed, a ring turning round its tip
+
+const Visuals = preload("res://scripts/ui/visuals.gd")
+
+static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vector2, radius: float, time: float, glows: Array) -> void:
+	var dir := velocity.normalized() if velocity.length_squared() > 0.001 else Vector2.RIGHT
+	var side := dir.orthogonal()
+	var r := maxf(radius, 3.0)
+	match style:
+		"flare":
+			for k in 4:
+				var back := at - dir * r * (1.0 + 1.6 * float(k)) + side * sin(time * 30.0 + float(k) * 1.7) * r * 0.35
+				canvas.draw_circle(back, r * (1.0 - 0.2 * float(k)), Color(1.0, 0.45 + 0.1 * float(k), 0.1, 0.55 - 0.12 * float(k)))
+			canvas.draw_circle(at, r * 1.15, Color(1.0, 0.35, 0.08))
+			canvas.draw_circle(at + dir * r * 0.2, r * 0.7, Color(1.0, 0.8, 0.35))
+			canvas.draw_circle(at + dir * r * 0.3, r * 0.35, Color(1.0, 1.0, 0.85))
+			glows.append([at, r * 4.0, Color(1.0, 0.45, 0.1, 0.4)])
+		"splitter":
+			for k in [-1.0, 1.0]:
+				canvas.draw_line(at + side * r * 0.6 * k, at + side * r * 0.6 * k - dir * r * 6.0, Color(0.45, 1.0, 0.6, 0.5), 1.5, true)
+			var diamond := PackedVector2Array([at + dir * r * 2.2, at + side * r, at - dir * r * 1.4, at - side * r])
+			canvas.draw_colored_polygon(diamond, Color(0.35, 0.95, 0.55))
+			canvas.draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color(0.9, 1.0, 0.9), 1.2, true)
+			glows.append([at, r * 3.0, Color(0.4, 1.0, 0.55, 0.3)])
+		"titan":
+			canvas.draw_line(at - dir * r * 1.0, at - dir * r * 3.6, Color(0.35, 0.6, 1.0, 0.45), r * 1.6, true)
+			canvas.draw_line(at - dir * r * 0.6, at + dir * r * 0.6, Color(0.30, 0.55, 1.0), r * 2.0, true)
+			canvas.draw_circle(at + dir * r * 0.6, r, Color(0.30, 0.55, 1.0))
+			canvas.draw_circle(at - dir * r * 0.6, r, Color(0.30, 0.55, 1.0))
+			canvas.draw_line(at - dir * r * 0.5, at + dir * r * 0.7, Color(0.85, 0.95, 1.0), r * 0.9, true)
+			glows.append([at, r * 3.2, Color(0.35, 0.6, 1.0, 0.4)])
+		"swift":
+			canvas.draw_line(at - dir * r * 12.0, at, Color(1.0, 0.9, 0.35, 0.35), 1.2, true)
+			canvas.draw_line(at - dir * r * 4.0, at + dir * r * 1.5, Color(1.0, 0.95, 0.6), r * 0.9, true)
+			canvas.draw_colored_polygon(PackedVector2Array([at + dir * r * 2.6, at + side * r * 0.5, at - side * r * 0.5]), Color(1.0, 1.0, 0.85))
+			glows.append([at, r * 2.6, Color(1.0, 0.85, 0.3, 0.3)])
+		"piercer":
+			var speed := velocity.length()
+			var trail := clampf(speed / 1100.0, 0.1, 1.0)
+			canvas.draw_line(at, at - dir * r * (3.0 + 14.0 * trail), Color(0.75, 0.5, 1.0, 0.45), r * 1.2, true)
+			canvas.draw_line(at, at - dir * r * (2.0 + 8.0 * trail), Color(0.95, 0.85, 1.0, 0.8), r * 0.5, true)
+			var lance := PackedVector2Array([at + dir * r * 3.0, at + side * r * 0.6, at - dir * r * 1.5, at - side * r * 0.6])
+			canvas.draw_colored_polygon(lance, Color(0.72, 0.45, 1.0))
+			canvas.draw_line(at - dir * r * 1.2, at + dir * r * 2.8, Color(1, 1, 1), 1.2, true)
+			var spin := time * 14.0
+			canvas.draw_arc(at + dir * r * 0.5, r * 1.3, spin, spin + 4.0, 12, Color(0.85, 0.7, 1.0, 0.8), 1.2, true)
+			glows.append([at, r * (2.5 + 2.0 * trail), Color(0.65, 0.35, 1.0, 0.35)])
+		_:
+			Visuals.player_bullet(canvas, at, velocity, radius, time)
