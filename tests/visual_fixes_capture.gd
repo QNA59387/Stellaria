@@ -296,7 +296,7 @@ func ship_select_shot() -> void:
 	var picker: Control = load("res://scripts/ui/ship_select.gd").new()
 	root.add_child(picker)
 	picker.setup(root.get_node("App").source_catalog, "titan")
-	for i in 3: await process_frame
+	for i in 90: await physics_frame # the test zone fires at its dummy
 	picker.stat_rows.hovered = 2
 	picker.stat_rows.queue_redraw()
 	for i in 3: await process_frame

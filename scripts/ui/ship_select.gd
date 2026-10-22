@@ -35,10 +35,12 @@ var averages: Dictionary = {}
 var info_label: Label
 var cards_label: Label
 var info_rich: RichTextLabel
+var test_zone: Control
 
 ## Draws the chosen ship large, slowly turning its engines; nothing here touches the run.
 class Preview extends Control:
 	var ship_style: Dictionary = {}
+	var scale_k := 3.3
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _process(_dt: float) -> void:
@@ -46,9 +48,9 @@ class Preview extends Control:
 	func _draw() -> void:
 		var time := Time.get_ticks_msec() * 0.001
 		# Held still (the slow up-and-down read as awkward, user report 2026-10-21); only its engines move.
-		var centre := size * 0.5 + Vector2(0, 34.0)
+		var centre := size * 0.5 + Vector2(0, 34.0 * scale_k / 3.3)
 
-		draw_set_transform(centre, 0.0, Vector2.ONE * 3.3)
+		draw_set_transform(centre, 0.0, Vector2.ONE * scale_k)
 		Visuals.ship(self, Vector2.ZERO, -PI * 0.5, time, false, true, ship_style)
 		draw_set_transform(Vector2.ZERO)
 
@@ -143,21 +145,32 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 		button.pressed.connect(_choose.bind(String(ship.id)))
 		list.add_child(button)
 		list_buttons[ship.id] = button
-	# Centre: the preview and the text under it.
+	# Centre (user sketch 2026-10-22): the preview with name and role on top, the test zone under it.
 	var centre_plate := HudPlate.new()
-	centre_plate.position = Vector2(372, 108)
-	centre_plate.size = Vector2(300, 480)
-	centre_plate.cut = 18.0
+	centre_plate.position = Vector2(366, 100)
+	centre_plate.size = Vector2(312, 188)
+	centre_plate.cut = 14.0
 	add_child(centre_plate)
 	preview_view = Preview.new()
-	preview_view.position = Vector2(372, 118)
-	preview_view.size = Vector2(300, 250)
+	preview_view.position = Vector2(366, 100)
+	preview_view.size = Vector2(170, 188)
+	preview_view.set("scale_k", 1.9)
 	add_child(preview_view)
-	name_label = _label(Vector2(384, 372), Vector2(276, 40), 32, Color.WHITE)
+	name_label = _label(Vector2(530, 150), Vector2(146, 40), 30, Color.WHITE)
 	name_label.add_theme_font_override("font", FONT_TITLE)
-	role_label = _label(Vector2(384, 414), Vector2(276, 28), 20, ACCENT)
-	desc_label = _label(Vector2(384, 450), Vector2(276, 130), 18, Color("c3d3e6"))
-	desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	role_label = _label(Vector2(530, 196), Vector2(146, 28), 17, ACCENT)
+	role_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_label = _label(Vector2(0, 0), Vector2(1, 1), 1, Color(0, 0, 0, 0)) # the description moved into the text on the right
+	desc_label.visible = false
+	var zone_plate := HudPlate.new()
+	zone_plate.position = Vector2(366, 298)
+	zone_plate.size = Vector2(332, 300)
+	zone_plate.cut = 14.0
+	add_child(zone_plate)
+	test_zone = load("res://scripts/ui/test_zone.gd").new()
+	test_zone.position = Vector2(372, 308)
+	add_child(test_zone)
+	test_zone.setup(catalog, selected)
 	# Right: the chart, pros and cons, the start cards.
 	chart = Hex.new()
 	chart.position = Vector2(700, 100)
@@ -262,8 +275,10 @@ func _choose(id: String) -> void:
 	stat_rows.set_rows(Ships.stat_values(state), averages)
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
+	if test_zone != null and test_zone.get("ship_id") != selected: test_zone.choose(selected)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
-	info_rich.text = "[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s
+	info_rich.text = String(ship.desc) + "
+[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s
 [b][color=#8fd8ff]무기[/color][/b]   %s   [b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected), ShipKits.WEAPON_TEXT.get(selected, ""), ShipKits.TRAITS.get(selected, ["", ""])[0], ShipKits.TRAITS.get(selected, ["", ""])[1]]
 	cards_label.text = ""
 
