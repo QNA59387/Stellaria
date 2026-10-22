@@ -91,3 +91,53 @@ attack, no click. Handed to the SFX owner; Claude does not edit assets/audio/ or
 
 Decisions taken as recommended (user: "a 부터 제작"): P + pause button for the light pause, push only on the
 rewind arrival, 100% fortress = max health, perk gauge from kills and boss damage.
+
+## Status 2026-10-22
+Done: A (df3d860), B+C (935c610), D (b232793, 6fa8974), E (75fe3de), F (562c38d), G (7b51bbe), H (4c1daaa), review fixes,
+J1, J2, J3 (curtain spacing), J7 (plates 1,000), J9 (safe circle explains itself) (35903d9).
+Open from K: J5 (phase 3 entry covers the screen), J6 (bigger wide field), J8 (5 min limit in phase 3).
+Note: the user found G's cap still too loose (10,000+ late in a run) -> moved to L-ULT below.
+
+## Batch 3 (user message 2026-10-22, third). To be sorted with the user before building.
+### L-BOSS: bosses and patterns
+1. Final boss: killing it once goes to phase 3; the healing-crystal last stand that still appears then must go. Phase 3's death ends the fight.
+2. Pattern #23 (cutter): the cutter bigger, harder to dodge.
+3. Enemy shot damage too low, no tension: raise it.
+4. More patterns you must dash through; fewer pure bullet patterns; more gimmicks.
+5. Mid boss rock-and-laser pattern (#8): rocks 100 health, stackable up to 20.
+6. Every boss and every phase its own music track.
+7. Shooters and snipers turn to face the ship during 절대영도 (must stay still).
+8. A crusher satellite sometimes loses its outline (J2 again, still happens).
+### L-AIM: manual fire
+1. A manual mode: left click fires (hold = keep firing) at the enemy under the mouse inside an aim-assist radius; that enemy gets the outline.
+2. Turning manual on unlocks the slot beside it: aim assist On/Off (default On). Off: no assist, but the outline stays on an enemy under the cursor.
+3. The aim cursor disappears while picking a grade (codex filter).
+### L-ULT: ultimates
+1. Ultimate charge per ship by its value.
+2. 피어서 (절대 균열): can cut to 100%; at 100% the enemy bursts and dies, with its own colour; a purple swirling burst and another effect.
+3. A meteor that dies with max health stolen leaves an afterimage sized by the meteor, 10 s; a meteor touching it loses 30% max health over 3 s, once per meteor.
+4. 절대영도: everything visibly freezes (an ice effect on all).
+5. 번개 폭풍: richer bolts (branches, detail), not single plain lines.
+6. A sound for every ultimate (SFX owner).
+7. 태양 폭발: attack and move speed buffs while it lasts; its fire deeper red and a current-health burn worth 30% of current health in total.
+8. 철벽 요새: the percentage still reaches 10,000+ late; base the % and cap on something that keeps it in check.
+### L-SHIP: ships
+1. Per ship: shot colour, trail and shape; big ships (타이탄) bigger shots with a bigger hitbox; 타이탄 faster shots.
+2. A trait per ship (e.g. 타이탄 faster when hit, 플레어 longer burns when hitting burning enemies, 스위프트 stamina on kill).
+3. A different weapon per ship (e.g. 타이탄 shotgun, 스위프트 rapid taps, 피어서 a Brawl Stars mage-like shot that starts slow and accelerates).
+4. Ship select: a test zone (sketch: preview top left, test zone below it, stats on the right) with a dummy to shoot, move and try the ultimate.
+5. Contact damage reduction for tanky ships, so 타이탄 can ram on purpose.
+### L-ENEMY: meteors
+1. Every meteor its own death burst with its character.
+2. 공허 지뢰: back to the earlier crystal design, but spikes as triangular pyramids or a different colour layout (the sea-mine version is rejected).
+3. Comet: the glitch at the trail's end happens when a comet dies (still there).
+4. Hatchlings give no ultimate or perk charge.
+5. Comet trail: plain damage about 20-30, not fire.
+6. Prism: shots vanish past a set distance; first attack 1 hexagon, second 2, third on 3 (now 3 from the start); fast at first, slowing down.
+### L-UI
+1. The health/vital bar: move it higher or replace it with particles.
+2. The marker in the first picture (a heart-like badge on the left of the HUD): hovering shows nothing; explain what it is.
+3. The 가속 buff tooltip flickers a lot (may be because the game was running during the build).
+4. Codex filter: a fold-out like the attribute / perk windows beside the list: grades (일반, 희귀 ...) with checkboxes, and under them attributes with checkboxes, all in their colours.
+5. 신성 from level 1 at 0.1%; the other odds rebalanced to fit.
+6. Sound settings: a - button is missing (only +); off must show 0% (or dim the bar) and come back to the old value when on; the on/off button glows like "on" when off; clicking the number sets it in steps of 1.
