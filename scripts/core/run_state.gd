@@ -652,6 +652,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if enemy.kind == 21:
 				SpecialEnemies.hatch(self,enemy,[-0.55,0.55])
 			feedback.emit("kill", enemy.pos)
+			# Its own death burst (MeteorDeaths); the kind and id ride in the `to` vector. Bosses and 절대 균열's bursts have their own.
+			if int(enemy.kind) not in [13, 14] and not bool(enemy.get("void_burst", false)):
+				effect.emit("meteor_death", enemy.pos, Vector2(float(enemy.kind), float(enemy.id)), float(enemy.radius))
 			event.emit("kill")
 		elif int(enemy.kind) not in [13,14,26] and (enemy.pos.y > 820 or enemy.pos.x < -150 or enemy.pos.x > 1430):
 			# Source kill loop: a meteor more than 150 px outside the left or right edge or 100 px

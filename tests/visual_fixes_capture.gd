@@ -38,6 +38,7 @@ func capture() -> void:
 		"ultfx": await ult_fx_shots()
 		"shots": await ship_shots()
 		"cometdeath": await comet_death_shots()
+		"deaths": await death_shots()
 	print("VF_CAPTURE_DONE ", mode)
 	quit()
 
@@ -420,6 +421,29 @@ func comet_death_shots() -> void:
 		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
 		await process_frame
 		if frame in [1, 5, 12, 25]: await shoot("comet-death-%d" % frame)
+	run.queue_free()
+	await process_frame
+
+## Every meteor's death burst at one moment (2026-10-22).
+func death_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	var kinds := [0, 1, 2, 4, 5, 6, 8, 9, 15, 16, 17, 18, 20, 21, 22, 23, 24, 10]
+	var made: Array = []
+	for i in kinds.size():
+		var e: Dictionary = s.spawn_enemy(Vector2(140 + (i % 6) * 200, 190 + (i / 6) * 180), int(kinds[i]))
+		e.speed = 0.0; e.velocity = Vector2.ZERO; e.attack = 99.0
+		e.pos = Vector2(140 + (i % 6) * 200, 190 + (i / 6) * 180)
+		made.append(e)
+	for frame in 3:
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+		await process_frame
+	for e: Dictionary in made: e.hp = 0.0
+	s.invincible = 99.0
+	for frame in 14:
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 100), false)
+		await process_frame
+	await shoot("deaths")
 	run.queue_free()
 	await process_frame
 

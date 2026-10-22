@@ -37,6 +37,7 @@ const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
 const CompanionArt = preload("res://scripts/ui/companion_art.gd")
 const ShipArt = preload("res://scripts/ui/ship_art.gd")
 const ShipShots = preload("res://scripts/ui/ship_shots.gd")
+const MeteorDeaths = preload("res://scripts/ui/meteor_deaths.gd")
 ## Which of the five hostile-bullet looks of neon_bullet.gd the game uses (0 shard, 1 orb, 2 ring, 3 star, 4 dart).
 const BULLET_STYLE := 2
 ## Drawn size of a hostile bullet relative to its hitbox radius (user asked for it a little smaller, 2026-10-15).
@@ -154,8 +155,8 @@ func bind(run_state: RefCounted) -> void:
 			boss_fx.append({"pos": at, "radius": radius, "age": 0.0, "body": body})
 			return
 		for flash: Dictionary in skill_flashes:
-			if flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
+			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 func _process(dt: float) -> void:
@@ -2281,5 +2282,6 @@ func _draw_world() -> void:
 		elif flash.kind == "chain": _draw_chain_arc(flash)
 		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
 		elif flash.kind == "void_burst": _draw_void_burst(flash)
+		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,true)
