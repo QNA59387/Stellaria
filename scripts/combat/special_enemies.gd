@@ -241,7 +241,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 				e.dash_left -= 1
 			e.velocity = e.pos.direction_to(e.aim)*1560.0*float(e.speed_factor)
 			e.dash = duration(int(e.kind))
-			s.event.emit("dash")
+			s.event.emit("enemy_dash") # its own key since 2026-10-22 (the player's dash keeps "dash")
 	elif e.attack <= lead and inside and e.screen_time >= 0.15:
 		e.aim = s.player
 		e.warning = lead

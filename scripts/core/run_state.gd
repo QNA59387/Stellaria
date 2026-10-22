@@ -1378,6 +1378,7 @@ func try_ultimate() -> bool:
 	ult_charge = 0.0
 	ult_uses += 1
 	event.emit("ultimate")
+	event.emit("ultimate_" + (ship_id if ship_id != "" else Ships.DEFAULT)) # a sound per ultimate (SFX owner)
 	Ultimates.activate(self, ship_id if ship_id != "" else Ships.DEFAULT)
 	return true
 
