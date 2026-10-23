@@ -9,6 +9,10 @@ extends SubViewportContainer
 signal upgrade_changed(id: String)
 
 const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const SegBar = preload("res://scripts/ui/seg_bar.gd")
+const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
+const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
+const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const RESPAWN := 3.0
 
 const State = preload("res://scripts/core/run_state.gd")
@@ -31,6 +35,14 @@ var ult_wait := 0.0
 var upgrade := "" # the starting upgrade being tried (F)
 var respawn_left := 0.0 # > 0 while the dummy is dead
 var hud: Control
+## The run's own HUD pieces (user request 2026-10-24: the same as in a run), laid out as there and scaled into the zone.
+var hud_root: Control
+var health_bar: Control
+var shield_bar: Control
+var stamina_bar: Control
+var ult_gauge: Control
+var health_text: Label
+var shield_text: Label
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -83,6 +95,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	hud.size = BOX * OVERSAMPLE
 	hud.draw.connect(_draw_hud)
 	add_child(hud)
+	_build_run_hud()
 	choose(id)
 
 ## Starts the zone over with ship `id`.
@@ -98,7 +111,7 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	state.spawning = false
 	state.treasure_next = INF
 	# The ship keeps its real maximum health (철벽 요새 measures its charge against it); it is refilled every tick instead.
-	state.player = CENTRE + Vector2(0, 120)
+	state.player = CENTRE + Vector2(0, 100)
 	state.target_mode = "ship"
 	state.ult_charge = 100.0
 	state.start_upgrade = upgrade
@@ -146,7 +159,7 @@ func _physics_process(dt: float) -> void:
 	state.xp = 0
 	state.hp = state.max_hp
 	state.advance_frame(dt, move, CENTRE - Vector2(0, 60), true)
-	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 140)) # the ship stays above the bottom bars
+	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 170)) # the ship stays above the bottom HUD
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	ult_wait = maxf(0.0, ult_wait - dt)
 	if ult_wait <= 0.0 and state.ult_charge < 100.0: state.ult_charge = 100.0
@@ -156,32 +169,80 @@ func _physics_process(dt: float) -> void:
 	readout.text = "DPS %s" % _short(total / 5.0)
 	hud.queue_redraw()
 
-## Health, shield, the dash cells and the ultimate along the bottom, and the dummy's return clock (2026-10-24).
+## The run's HUD (run.gd): the ultimate gauge left of a plate holding the health and shield bars and the stamina bar, at the run's
+## sizes, then scaled to fit the zone's bottom edge.
+func _build_run_hud() -> void:
+	hud_root = Control.new()
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud_root)
+	var plate := HudPlate.new()
+	plate.position = Vector2(80, 6)
+	plate.size = Vector2(520, 90)
+	plate.cut = 18.0
+	hud_root.add_child(plate)
+	var vitals := VBoxContainer.new()
+	vitals.position = Vector2(98, 18)
+	vitals.add_theme_constant_override("separation", 6)
+	vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(vitals)
+	health_bar = _vital(vitals, "plus", Color("ff4d6d"), Vector2(458, 22))
+	health_text = health_bar.get_child(0)
+	shield_bar = _vital(vitals, "shield", Color("35c9f5"), Vector2(458, 18))
+	shield_text = shield_bar.get_child(0)
+	stamina_bar = StaminaBar.new()
+	stamina_bar.custom_minimum_size = Vector2(458, 12)
+	vitals.add_child(stamina_bar)
+	ult_gauge = UltimateGauge.new()
+	ult_gauge.position = Vector2(0, 0)
+	hud_root.add_child(ult_gauge)
+	# 600 x 96 at the run's scale, fitted across the zone (drawn at OVERSAMPLE).
+	var fit := (BOX.x - 12.0) * OVERSAMPLE / 600.0
+	hud_root.scale = Vector2(fit, fit)
+	hud_root.position = Vector2(6.0 * OVERSAMPLE, BOX.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
+
+func _vital(parent: Node, glyph: String, colour: Color, bar_size: Vector2) -> Control:
+	var bar: Control = SegBar.new()
+	bar.custom_minimum_size = bar_size
+	bar.set("colour", colour)
+	bar.set("glyph", glyph)
+	parent.add_child(bar)
+	var value := Label.new()
+	value.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	value.offset_left = 24.0
+	value.offset_top = 2.0
+	value.offset_bottom = 2.0
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	value.add_theme_font_override("font", Fonts.button())
+	value.add_theme_font_size_override("font_size", int(bar_size.y) - 7)
+	value.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	value.add_theme_constant_override("outline_size", 4)
+	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(value)
+	return bar
+
+func _update_run_hud() -> void:
+	if hud_root == null or state == null: return
+	health_bar.max_value = state.max_hp
+	health_bar.value = state.hp
+	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
+	shield_bar.max_value = state.stat("shield")
+	shield_bar.value = state.shield
+	shield_text.text = "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
+	stamina_bar.max_value = state.max_stamina()
+	stamina_bar.value = state.stamina
+	ult_gauge.value = state.ult_charge / state.Ultimates.MAX
+	ult_gauge.ship_id = ship_id
+	ult_gauge.locked = state.Ultimates.locked(state)
+	ult_gauge.ready_to_fire = state.ult_ready() and not ult_gauge.locked
+	ult_gauge.title = String(state.Ships.by_id(ship_id).ultimate.name)
+
+## The dummy's return clock (2026-10-24).
 func _draw_hud() -> void:
 	if state == null: return
 	var k := OVERSAMPLE
 	var font: Font = Fonts.ui()
-	var left := 10.0 * k
-	var width := (BOX.x - 20.0) * k
-	var y := (BOX.y - 52.0) * k
-	# Health and shield bars.
-	hud.draw_rect(Rect2(left, y, width, 7.0 * k), Color(0, 0, 0, 0.6))
-	hud.draw_rect(Rect2(left, y, width * clampf(float(state.hp) / maxf(1.0, float(state.max_hp)), 0.0, 1.0), 7.0 * k), Color("3fd95f"))
-	var shield_max: float = state.stat("shield")
-	if shield_max > 0.0:
-		hud.draw_rect(Rect2(left, y + 9.0 * k, width, 4.0 * k), Color(0, 0, 0, 0.6))
-		hud.draw_rect(Rect2(left, y + 9.0 * k, width * clampf(float(state.shield) / shield_max, 0.0, 1.0), 4.0 * k), Color("4d8dff"))
-	# Dash cells, then the ultimate gauge on the right.
-	var cells := int(round(state.max_stamina() / state.DASH_COST))
-	for i in cells:
-		var fill := clampf(float(state.stamina) / state.DASH_COST - float(i), 0.0, 1.0)
-		var cell := Rect2(left + float(i) * 22.0 * k, y + 16.0 * k, 18.0 * k, 5.0 * k)
-		hud.draw_rect(cell, Color(0, 0, 0, 0.6))
-		hud.draw_rect(Rect2(cell.position, Vector2(cell.size.x * fill, cell.size.y)), Color("c4f04a") if fill >= 1.0 else Color("c4f04a", 0.5))
-	var ult := clampf(float(state.ult_charge) / 100.0, 0.0, 1.0)
-	var centre := Vector2(left + width - 9.0 * k, y + 18.0 * k)
-	hud.draw_arc(centre, 7.0 * k, 0.0, TAU, 32, Color(0, 0, 0, 0.6), 3.0 * k)
-	hud.draw_arc(centre, 7.0 * k, -PI * 0.5, -PI * 0.5 + TAU * ult, 32, Color("ffd65c") if ult >= 1.0 else Color("9f7bff"), 3.0 * k)
+	_update_run_hud()
 	# The dummy's return: a dial at its spot whose hand sweeps once round in RESPAWN s, the swept part filled.
 	if respawn_left > 0.0:
 		var spot := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
