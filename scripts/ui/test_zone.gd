@@ -1,6 +1,6 @@
 extends SubViewportContainer
 ## The test zone on the ship selection (user request 2026-10-22, sketch: preview top left, test zone below it, numbers on the right):
-## a small live field with the chosen ship and a dummy in the middle. While the mouse is over the zone, WASD flies the ship, Q dashes
+## a small live field with the chosen ship and a dummy in the middle. Anywhere on the ship screen (2026-10-24), WASD flies the ship, Q dashes
 ## and Space fires the ultimate (it recharges in 3 s here), F tries the ship's starting upgrades in turn; the gun fires on its own at the
 ## dummy. The dummy heals after 3 s without hits; killed, it drops nothing and comes back where it stood 3 s later, a clock hand sweeping
 ## round the spot meanwhile (2026-10-24). Health, shield, dash cells and the ultimate show at the bottom as in a run. The damage of the
@@ -141,9 +141,9 @@ func cycle_upgrade() -> void:
 
 func _physics_process(dt: float) -> void:
 	if state == null: return
-	var hovered := screen_rect().has_point(get_global_mouse_position())
+	# The keys work without the mouse over the zone (user request 2026-10-24).
 	var move := Vector2.ZERO
-	if hovered:
+	if is_visible_in_tree():
 		move = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
 	# The dummy stays put; killed, it comes back after RESPAWN s and drops nothing.
 	var now := Time.get_ticks_msec() * 0.001
@@ -258,7 +258,7 @@ func _draw_hud() -> void:
 
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:
-	if state == null or not screen_rect().has_point(get_global_mouse_position()): return
+	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
 			if state.try_ultimate(): ult_wait = 3.0
