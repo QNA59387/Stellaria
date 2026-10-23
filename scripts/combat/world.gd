@@ -1119,7 +1119,10 @@ class BodyNode extends Node2D:
 	var painter: Callable
 	var glow: Dictionary = {}
 	func _draw() -> void:
+		var world := get_parent()
+		var since := Time.get_ticks_usec() if world.perf_on else 0
 		if painter.is_valid(): painter.call(self, glow)
+		if world.perf_on: world._perf_add("cached_bodies", since)
 
 var _execute_at := 0.0
 var _bodies: Dictionary = {} # id -> {node, at, frame}
