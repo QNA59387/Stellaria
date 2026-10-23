@@ -59,3 +59,9 @@ printed each time and cost CPU — worth guarding.
 - Crowd now 8.4-10.5 ms per frame (96-107 fps, run-to-run spread), from 13.6 ms (74 fps) before pass 1.
 - Remaining work has smaller returns: per-enemy extras in the loop, engine batching (~1,100-1,500 draw calls). The auto quality
   levels still step down on a weak machine. A school-laptop reading would decide whether more is needed.
+
+## GPU (2026-10-23, the school laptop is GPU-bound; tests/gpu_split.gd)
+- Crowd GPU by quality on this PC: q0 3.8 ms, q1 3.2, q2 (720p) 3.0, q3 2.5 -- the resolution saved only ~30%: the cost is the many small
+  faceted shapes and ~1,300 draw calls (vertex/draw-call bound), the meteor bodies most of it.
+- Quality 3 (저사양 and auto's floor) now draws light meteors: a two-tone gem per meteor, all in one triangle batch and one line batch
+  (bosses keep their art). Crowd q3 GPU 2.5 -> 1.3 ms, draw calls ~1,300 -> ~670. Still: validation/lite-meteors.png.

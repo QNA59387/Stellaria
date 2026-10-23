@@ -1132,6 +1132,42 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 	_batch_flush()
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
 
+## Light meteors for integrated graphics (2026-10-23: the school laptop is GPU-bound, and the GPU cost is the many small faceted shapes
+## and ~1,200 draw calls, not the pixel count -- 720p saved only ~30%). On the lowest quality level every meteor but the bosses is a
+## two-tone faceted gem (a lit and a shaded half) with a rim, and all of them go out as one triangle batch and one line batch.
+var _lite_points := PackedVector2Array()
+var _lite_colours := PackedColorArray()
+var _lite_lines := PackedVector2Array()
+var _lite_line_colours := PackedColorArray()
+
+func lite_bodies() -> bool:
+	return quality >= 3
+
+func _lite_body(enemy: Dictionary, kind: int, at: Vector2, hit: float) -> void:
+	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color(0.7, 0.6, 1.0))))
+	var r: float = float(enemy.radius) * DRAW_SCALE
+	var turn: float = float(enemy.get("rotation", 0.0)) + float(int(enemy.id) % 16) * 0.39
+	var sides := 7
+	var lit := colour.lerp(Color.WHITE, 0.35 + 0.5 * hit)
+	var shade := colour.darkened(0.45).lerp(Color.WHITE, 0.4 * hit)
+	var rim := PackedVector2Array()
+	for k in sides: rim.append(at + Vector2.from_angle(turn + float(k) * TAU / float(sides)) * r * (0.86 + 0.14 * absf(sin(float(int(enemy.id) * 7 + k * 13)))))
+	for k in sides:
+		var j := (k + 1) % sides
+		var face_lit: bool = (rim[k] - at).dot(Vector2(-0.55, -0.85)) > 0.0
+		_lite_points.append_array(PackedVector2Array([at, rim[k], rim[j]]))
+		var c := lit if face_lit else shade
+		_lite_colours.append_array(PackedColorArray([c, c, c]))
+		_lite_lines.append_array(PackedVector2Array([rim[k], rim[j]]))
+		_lite_line_colours.append(colour.lerp(Color.WHITE, 0.6))
+
+func _flush_lite_bodies() -> void:
+	if not _lite_points.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(_lite_points.size()), _lite_points, _lite_colours)
+	if not _lite_lines.is_empty(): draw_multiline_colors(_lite_lines, _lite_line_colours, 1.5)
+	_lite_points = PackedVector2Array(); _lite_colours = PackedColorArray()
+	_lite_lines = PackedVector2Array(); _lite_line_colours = PackedColorArray()
+
 ## The starting upgrades' own marks (2026-10-23): 시간 붕괴's seal (a broken teal clock ring, ticking down, never an ice look),
 ## 전방위 화염's ring of flame (drawn where it hits), 완벽주의자's focus halo and 가속 항행's speed streaks.
 func _draw_start_upgrade_marks() -> void:
@@ -2378,7 +2414,9 @@ func _draw_world() -> void:
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
 		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
-		if enemy.get("heal_crystal",false):
+		if lite_bodies() and kind not in state.BossFlow.KINDS and not enemy.get("heal_crystal", false) and not enemy.get("boss_summoned", false):
+			_lite_body(enemy, kind, Vector2(enemy.pos) + shake, hit_part)
+		elif enemy.get("heal_crystal",false):
 			BossPatternView.crystal(self, state, enemy, glows, hit_part)
 		elif kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
@@ -2613,6 +2651,7 @@ func _draw_world() -> void:
 		if perf_on:
 			_perf_add("status", status_t)
 			_perf_add("kind_%d" % kind, perf_t)
+	_flush_lite_bodies()
 	if perf_on: _perf_add("sec_prisms_enemy_loop", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_start_upgrade_marks()
 	for bullet: Dictionary in state.bullets:
