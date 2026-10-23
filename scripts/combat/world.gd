@@ -2705,6 +2705,11 @@ func _draw_world() -> void:
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
 			continue
 		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
+		if bullet.get("split", false):
+			# 굴절 분열's pieces shine (user request 2026-10-23): a white core and a soft white halo on the shot itself.
+			var shine: float = 0.75 + 0.25 * sin((real_elapsed + float(bullet.get("age", 0.0))) * 18.0)
+			draw_circle(bullet.pos, float(bullet.get("radius", 4)) * 0.8, Color(1, 1, 1, 0.95))
+			glows.append([bullet.pos, float(bullet.get("radius", 4)) * 3.2, Color(1.0, 0.97, 1.0, 0.7 * shine)])
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for beam: Dictionary in state.beams:
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)

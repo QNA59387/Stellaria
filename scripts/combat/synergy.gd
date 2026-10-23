@@ -373,7 +373,6 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 		# the pieces do not pierce, and the split flashes.
 		var speed: float = Vector2(bullet.velocity).length()
 		var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity")) * float(up.top_share)
-		s.effect.emit("refract_split", bullet.pos, Vector2(bullet.velocity).normalized(), 22.0)
 		for side in [-1.0, 1.0]:
 			var piece: Dictionary = bullet.duplicate(true)
 			piece.split = true

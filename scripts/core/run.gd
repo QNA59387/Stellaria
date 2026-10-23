@@ -1117,7 +1117,7 @@ func _show_cards() -> void:
 	var shown: Array = range(state.cards.size()) if state.chest_selected < 0 else [state.chest_selected]
 	for i: int in shown:
 		var card: Dictionary = state.cards[i]
-		var description := String(card.description).replace("+", "+ ")
+		var description: String = load("res://scripts/ui/card_text.gd").live(state, card).replace("+", "+ ")
 		var tier := clampi(int(card.tier), 0, tier_names.size() - 1)
 		var face := "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description]
 		if _needs_reveal(i) and not basic: face = "%d   ???\n클릭 또는 %d 키로 공개" % [i + 1, i + 1]

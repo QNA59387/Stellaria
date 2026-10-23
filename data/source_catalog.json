@@ -489,7 +489,7 @@
       "tier": 0,
       "effect": "velocity",
       "value": 0.12,
-      "description": "탄속 +12%",
+      "description": "탄환 속도 +12%",
       "cap": 5
     },
     {
@@ -507,7 +507,7 @@
       "tier": 0,
       "effect": "crit",
       "value": 0.05,
-      "description": "치명타 확률 +5%p",
+      "description": "치명타 확률 +5%",
       "cap": 5,
       "note": "최대 80%"
     },
@@ -599,7 +599,7 @@
       "tier": 1,
       "effect": "velocity",
       "value": 0.18,
-      "description": "탄속 +18%",
+      "description": "탄환 속도 +18%",
       "cap": 5
     },
     {
@@ -617,7 +617,7 @@
       "tier": 1,
       "effect": "crit",
       "value": 0.07,
-      "description": "치명타 확률 +7%p",
+      "description": "치명타 확률 +7%",
       "cap": 5,
       "note": "최대 80%"
     },
@@ -709,7 +709,7 @@
       "tier": 2,
       "effect": "velocity",
       "value": 0.26,
-      "description": "탄속 +26%",
+      "description": "탄환 속도 +26%",
       "cap": 5
     },
     {
@@ -727,7 +727,7 @@
       "tier": 2,
       "effect": "crit",
       "value": 0.12,
-      "description": "치명타 확률 +12%p",
+      "description": "치명타 확률 +12%",
       "cap": 5,
       "note": "최대 80%"
     },
@@ -819,7 +819,7 @@
       "tier": 3,
       "effect": "velocity",
       "value": 0.38,
-      "description": "탄속 +38%",
+      "description": "탄환 속도 +38%",
       "cap": 5
     },
     {
@@ -837,7 +837,7 @@
       "tier": 3,
       "effect": "crit",
       "value": 0.16,
-      "description": "치명타 확률 +16%p",
+      "description": "치명타 확률 +16%",
       "cap": 5,
       "note": "최대 80%"
     },
@@ -929,7 +929,7 @@
       "tier": 4,
       "effect": "velocity",
       "value": 0.54,
-      "description": "탄속 +54%",
+      "description": "탄환 속도 +54%",
       "cap": 5
     },
     {
@@ -947,7 +947,7 @@
       "tier": 4,
       "effect": "crit",
       "value": 0.22,
-      "description": "치명타 확률 +22%p",
+      "description": "치명타 확률 +22%",
       "cap": 5,
       "note": "최대 80%"
     },
@@ -1030,7 +1030,7 @@
       "tier": 1,
       "effect": "crit_dmg",
       "value": 50,
-      "description": "치명타 피해 +50%p",
+      "description": "치명타 피해 +50%",
       "cap": 4
     },
     {
@@ -1039,7 +1039,7 @@
       "tier": 3,
       "effect": "crit_dmg",
       "value": 100,
-      "description": "치명타 피해 +100%p",
+      "description": "치명타 피해 +100%",
       "cap": 3
     },
     {
@@ -1048,7 +1048,7 @@
       "tier": 5,
       "effect": "crit_dmg",
       "value": 200,
-      "description": "치명타 피해 +200%p",
+      "description": "치명타 피해 +200%",
       "cap": 2
     },
     {
@@ -1066,7 +1066,7 @@
       "tier": 3,
       "effect": "freeze",
       "value": 1,
-      "description": "4초마다 냉기 지대 (감속 42%)",
+      "description": "4초마다 적을 {slow} 느리게 하는 냉기 지대 생성",
       "cap": 3
     },
     {
@@ -1075,7 +1075,7 @@
       "tier": 4,
       "effect": "cascade",
       "value": 1,
-      "description": "명중 시 번개 연쇄 (탄 피해 55%)",
+      "description": "명중 시 주변 적에게 번개가 연달아 튐 (탄 피해 55%)",
       "cap": 3,
       "note": "최대 4번"
     },
@@ -1133,7 +1133,7 @@
       "tier": 2,
       "effect": "knockback",
       "value": 1,
-      "description": "명중 시 적 밀쳐내기",
+      "description": "명중한 적을 밀쳐냄, 무거운 적일수록 덜 밀림",
       "cap": 3
     },
     {
@@ -1188,7 +1188,7 @@
       "tier": 2,
       "effect": "chain",
       "value": 1,
-      "description": "명중 시 번개 1명 (탄 피해 35%)",
+      "description": "명중 시 주변 적 1명에게 번개 (탄 피해 35%)",
       "cap": 3
     },
     {
@@ -1308,7 +1308,7 @@
       "tier": 5,
       "effect": "luck",
       "value": 0.6,
-      "description": "카드 등급 운 +60%",
+      "description": "카드 행운 +60%",
       "cap": 3
     },
     {
@@ -1372,7 +1372,7 @@
       "tier": 6,
       "effect": "luck",
       "value": 1.4,
-      "description": "카드 등급 운 +140%",
+      "description": "카드 행운 +140%",
       "cap": 1
     },
     {
@@ -1399,7 +1399,7 @@
       "tier": 1,
       "effect": "luck",
       "value": 0.12,
-      "description": "카드 등급 운 +12%",
+      "description": "카드 행운 +12%",
       "cap": 5
     },
     {
@@ -1565,7 +1565,7 @@
       "tier": 7,
       "effect": "crit",
       "value": 0.12,
-      "description": "치명타 확률 +12%p",
+      "description": "치명타 확률 +12%",
       "cap": 3,
       "note": "최대 80%"
     },
@@ -1684,7 +1684,7 @@
       "tier": 3,
       "effect": "frost_brittle",
       "value": 1,
-      "description": "냉기 지대 안 적 피해 +12%",
+      "description": "냉기 지대 안의 적이 받는 피해 +12%",
       "cap": 3
     },
     {
@@ -1693,7 +1693,7 @@
       "tier": 4,
       "effect": "frost_shatter",
       "value": 1,
-      "description": "냉기 지대 처치 시 폭발 (공격력 300%)",
+      "description": "냉기 지대 안에서 죽은 적이 폭발 (공격력 300%)",
       "cap": 3
     },
     {
@@ -1774,7 +1774,7 @@
       "tier": 2,
       "effect": "frost_shot",
       "value": 1,
-      "description": "명중 시 냉기 지대 생성",
+      "description": "명중 시 적을 {slow} 느리게 하는 냉기 지대 생성",
       "cap": 3
     },
     {
@@ -1783,7 +1783,7 @@
       "tier": 2,
       "effect": "shock_shot",
       "value": 1,
-      "description": "명중 시 번개 2명",
+      "description": "명중 시 주변 적 2명에게 번개",
       "cap": 3
     },
     {

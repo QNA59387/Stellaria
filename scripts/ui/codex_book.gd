@@ -500,7 +500,7 @@ func _card_page(entry: Dictionary) -> void:
 	number.add_theme_font_size_override("font_size", 16)
 	number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
 	stages.add_child(number)
-	page_box.add_child(Rich.label(String(card.description), 24))
+	page_box.add_child(Rich.label(load("res://scripts/ui/card_text.gd").live(null, card), 24))
 	if bool(entry.get("special", false)):
 		page_box.add_child(Rich.label("스페셜 등급: 보스를 쓰러뜨리면 열리는 스페셜 뽑기에서만 나옵니다. 일반 카드 뽑기에는 나오지 않습니다.", 17))
 	if card.has("requires"):

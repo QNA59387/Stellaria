@@ -14,7 +14,7 @@ static var _danger: RegEx
 static func markup(text: String) -> String:
 	if _numbers == null:
 		_numbers = RegEx.new()
-		_numbers.compile(r"([+\-×]?\d[\d,.]*(?:%|초|발|개|칸|배|단계|번|겹|마리|회|분)?)")
+		_numbers.compile(r"([+\-×]?\d[\d,.]*(?:%|/초|초|발|개|칸|배|단계|번|겹|마리|회|분|명|기|°)?)")
 		_accent = RegEx.new()
 		_accent.compile(r"\*([^*]+)\*")
 		_danger = RegEx.new()
@@ -22,7 +22,14 @@ static func markup(text: String) -> String:
 	var out := _numbers.sub(text, "[color=%s]$1[/color]" % GOLD, true)
 	out = _accent.sub(out, "[b][color=%s]$1[/color][/b]" % ACCENT, true)
 	out = _danger.sub(out, "[b][color=%s]$1[/color][/b]" % DANGER, true)
-	return _glue(out)
+	# Key words in their colours (2026-10-23), outside any tag already placed.
+	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
+	var words := out.split(" ")
+	for i in words.size():
+		if words[i].contains("["): continue
+		var keyword: Variant = CardText.keyword_colour(words[i])
+		if keyword != null: words[i] = "[color=#%s]%s[/color]" % [(keyword as Color).to_html(false), words[i]]
+	return _glue(" ".join(words))
 
 ## A rich label breaks a Korean word between syllables; a word joiner between two syllables keeps each word whole (lines break at spaces).
 static func _glue(text: String) -> String:
