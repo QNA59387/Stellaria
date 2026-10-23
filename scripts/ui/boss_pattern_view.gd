@@ -311,8 +311,10 @@ static func hazards(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 				c.draw_circle(at + Vector2(sin(rise * 6.0 + float(k)) * r * 0.5, -r * 1.6 * rise), 2.0 * (1.0 - rise) + 0.5, Color(1.0, 0.8, 0.4, fade * (1.0 - rise)))
 			glows.append([at, r * 1.8, Color(1.0, 0.5, 0.2, 0.3 * fade)])
 		else:
-			# The following pool: a pool of light with a turning rune and bubbles bursting in it.
-			_danger_disc(c, at, r, col, 0.32)
+			# The following orb (2026-10-23): it charges up (a ring closing in, the disc brightening) and bursts every 0.5 s.
+			var charge: float = clampf(float(field.get("charge", 0.0)) / BossMoves.POOL_CHARGE, 0.0, 1.0)
+			_danger_disc(c, at, r, col, 0.18 + 0.30 * charge)
+			c.draw_arc(at, r * (1.6 - 0.6 * charge), 0.0, TAU, 40, Color(WHITE_HOT, 0.4 + 0.5 * charge), 2.0 + 3.0 * charge, false)
 			_rune(c, at, r, col, time, 0.0, 0.85)
 			for k in 4:
 				var bubble := fposmod(time * 1.4 + float(k) * 0.25, 1.0)
@@ -439,6 +441,19 @@ static func _zone_shape(c: CanvasItem, zone: Dictionary, col: Color, ready: floa
 						var along := fposmod(float(k) * 160.0 + time * (150.0 + 300.0 * ready), 1600.0) - 800.0
 						var p := at + axis * along
 						c.draw_line(p + side, p - side, Color(tone, 0.25 + 0.3 * ready), 3.0, false)
+		"collapse":
+			# The whole field cracking red while the boss charges; the shelters' shadows stay clear (cover() draws them).
+			var field: Rect2 = zone.get("field", Rect2(0, 0, 1280, 720))
+			c.draw_rect(field, Color(tone, fill_alpha * 0.55))
+			if not gone:
+				for k in 14:
+					var seed_at := Vector2(fposmod(float(k) * 397.0, field.size.x), fposmod(float(k) * 263.0, field.size.y)) + field.position
+					var reach := 40.0 + 160.0 * ready
+					var crack := PackedVector2Array([seed_at])
+					for step in 4:
+						crack.append(crack[crack.size() - 1] + Vector2.from_angle(float(k) * 1.7 + float(step) * 0.9) * reach * 0.3)
+					c.draw_polyline(crack, Color(tone.lerp(WHITE_HOT, 0.4), 0.3 + 0.6 * ready), 2.0 + 2.0 * ready, false)
+				_glow_ring(c, at, 60.0 + 200.0 * ready, tone, 4.0, 0.6 + 0.4 * ready)
 		"fan", "sector":
 			var reach := float(zone.get("reach", 1500.0))
 			var spread := float(zone.spread)

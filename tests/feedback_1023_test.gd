@@ -51,5 +51,45 @@ func _initialize() -> void:
 	var boss: Dictionary = f.spawn_enemy(Vector2(640, 250), 14)
 	var core: Dictionary = BossSpecial.core(f, boss)
 	check(not core.is_empty() and is_equal_approx(float(core.max_hp), 300.0), "final boss barrier core has 300 health")
+	# D: final boss.
+	var Patterns = load("res://scripts/combat/boss_patterns.gd")
+	var Moves = load("res://scripts/combat/boss_moves.gd")
+	check(not (25 in Patterns.PHASE_PATTERNS[14][2]) and not (25 in Patterns.PHASE_PATTERNS[14][3]), "final boss: no dash-only #25")
+	# The collapse: hit in the open, safe in a shelter's shadow.
+	var zone := {"shape": "collapse", "pos": Vector2(640, 200), "covers": [{"pos": Vector2(640, 400), "radius": 46.0}]}
+	check(Moves.in_zone(zone, Vector2(900, 500)) and not Moves.in_zone(zone, Vector2(640, 520)), "지형 붕괴: open ground is hit, behind a shelter is safe")
+	# The clock laser: no gap, a warned sweep.
+	var g := fresh("orion")
+	var fb: Dictionary = g.spawn_enemy(Vector2(640, 250), 14)
+	Moves._clock_laser(g, fb, 3)
+	var clock: Dictionary = {}
+	for h: Dictionary in g.boss_hazards:
+		if h.get("clock", false): clock = h
+	check(not clock.is_empty() and float(clock.gap_to) <= float(clock.gap_from) and float(clock.delay) > 0.5 and float(clock.arc) < TAU, "clock laser: no gap, a warning first, one arc")
+	# The orb charges and bursts every 0.5 s (no tick damage in between).
+	var o2 := fresh("orion")
+	o2.invincible = 0.0
+	var ob: Dictionary = o2.spawn_enemy(Vector2(640, 150), 14)
+	Moves._following_pool(o2, ob, 1)
+	var orb: Dictionary = o2.boss_fields[0]
+	orb.pos = o2.player
+	var hp0: float = o2.hp + o2.shield # the shield takes the burst first
+	Moves._advance_fields(o2, 0.3)
+	var after_short: float = o2.hp + o2.shield
+	Moves._advance_fields(o2, 0.25)
+	check(is_equal_approx(after_short, hp0) and o2.hp + o2.shield < hp0, "orb: nothing at 0.3 s, a burst at 0.5 s")
+	# Mini cutters: at half health one mini; its dash ends in a blast and two tiny ones.
+	var m := fresh("orion")
+	m.invincible = 99.0
+	var evolved: Dictionary = m.spawn_enemy(Vector2(640, 200), 14)
+	evolved.evolved = true; evolved.evolve = 0.0; evolved.hp = float(evolved.max_hp) * 0.45
+	BossSpecial.step_mini_cutters(m, 0.016)
+	var minis: Array = m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini")
+	check(minis.size() == 1 and is_equal_approx(float(minis[0].max_hp), 5000.0), "a mini 절단자 (5000) at half health")
+	for i in 200: BossSpecial.step_mini_cutters(m, 0.016)
+	var tiny: Array = m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "tiny")
+	var blasts: Array = m.boss_zones.filter(func(z: Dictionary) -> bool: return str(z.shape) == "ring")
+	check(m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini").is_empty() and blasts.size() >= 1, "its dash ends: gone, a blast left")
+	check(tiny.size() >= 1 or blasts.size() >= 3, "it splits into tiny ones (1000)")
 	print("FEEDBACK_1023 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

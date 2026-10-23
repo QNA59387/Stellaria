@@ -356,6 +356,14 @@ static func in_zone(zone: Dictionary, point: Vector2) -> bool:
 			return absf(inside) <= float(zone.spread) * 0.5
 		"meteor":
 			return offset.length() <= float(zone.radius) + 8.5
+		"collapse":
+			# Hit unless a shelter stands between the boss and the point.
+			for cover: Dictionary in zone.get("covers", []):
+				var from: Vector2 = zone.pos
+				var cover_at: Vector2 = cover.pos
+				if from.distance_to(cover_at) >= from.distance_to(point): continue
+				if Geometry2D.get_closest_point_to_segment(cover_at, from, point).distance_to(cover_at) < float(cover.radius): return false
+			return true
 	return false
 
 static func _advance_zones(s: RefCounted, dt: float) -> void:
@@ -508,19 +516,20 @@ static func _splitting_orb(s: RefCounted, e: Dictionary, n: int) -> void:
 static func _clock_speed(n: int) -> float:
 	return 1.3 * (1.0 + 0.15 * float(n - 1))
 
+## 2026-10-23 (user request): no gap and no cover any more. The beam sweeps one arc of CLOCK_ARC, which is shown first as a fan of danger
+## lines (CLOCK_WARN s); the ship gets out of the fan.
+const CLOCK_ARC := 3.7 # about 210 degrees
+const CLOCK_WARN := 1.1
 static func _clock_laser(s: RefCounted, e: Dictionary, n: int) -> void:
-	var h: Dictionary = s.BossSpecial.beam(s, e, e.pos, e.pos, 0.0, damage(s, e, 0.8), Patterns.radius(13, n) * 2.0)
-	h.rotating = true; h.start = Vector2(e.pos).angle_to_point(s.player) + PI * 0.5
-	h.speed = _clock_speed(n) * (1.0 if s.rng.randf() < 0.5 else -1.0); h.hit_cooldown = 0.0
-	h.clock = true; h.until = action_time(e, 13)
-	var gap := 110.0 * pow(0.88, float(n - 1))
-	var middle: float = s.rng.randf_range(160.0, 360.0)
-	h.gap_from = middle - gap * 0.5; h.gap_to = middle + gap * 0.5
+	var h: Dictionary = s.BossSpecial.beam(s, e, e.pos, e.pos, CLOCK_WARN, damage(s, e, 0.8), Patterns.radius(13, n) * 2.0)
+	var turn := 1.0 if s.rng.randf() < 0.5 else -1.0
+	h.rotating = true
+	# The ship stands a third of the way into the sweep, so it has to move.
+	h.start = Vector2(e.pos).angle_to_point(s.player) - turn * CLOCK_ARC * 0.33
+	h.speed = _clock_speed(n) * turn; h.hit_cooldown = 0.0
+	h.clock = true; h.arc = CLOCK_ARC; h.until = CLOCK_WARN + CLOCK_ARC / absf(float(h.speed))
+	h.gap_from = 0.0; h.gap_to = 0.0
 	h.colour = colour(e)
-	# A cover near the ship, between it and the boss (user request 2026-10-21: the sweep could not be
-	# dodged): standing behind it keeps the beam off.
-	var toward: Vector2 = s.player.direction_to(e.pos) if s.player.distance_to(e.pos) > 1.0 else Vector2.UP
-	s.boss_cover.append({"pos": s.player + toward * COVER_DISTANCE, "radius": COVER_RADIUS, "life": action_time(e, 13) + 0.4, "total": action_time(e, 13) + 0.4})
 
 ## True when a cover stands between `from` and `point` (the beam is stopped before it gets there).
 static func covered(s: RefCounted, from: Vector2, point: Vector2) -> bool:
@@ -546,17 +555,25 @@ static func _laser_grid(s: RefCounted, e: Dictionary, n: int) -> void:
 		var h: Dictionary = s.BossSpecial.beam(s, e, Vector2(0, y), Vector2(1280, y), 0.6 + gap + 0.5, hurt, Patterns.radius(14, n) * 2.0)
 		h.colour = colour(e)
 
-## --- #15 따라오는 장판: a pool of light follows the player and burns while they are in it
-## (bigger and faster later). ---
+## --- #15 따라오는 장판: an orb of light follows the player; since 2026-10-23 (user request) it does not burn every tick but charges for
+## POOL_CHARGE s, bursts (hurting whoever is inside), and charges again; 15% faster than before. ---
+const POOL_CHARGE := 0.5
 static func _following_pool(s: RefCounted, e: Dictionary, n: int) -> void:
-	s.boss_fields.append({"owner": int(e.id), "kind": "follow", "pos": Vector2(e.pos), "radius": Patterns.radius(15, n), "speed": 150.0 * (1.0 + 0.15 * float(n - 1)), "life": action_time(e, 15), "total": action_time(e, 15), "tick": 0.6, "damage": damage(s, e, 0.6)})
+	s.boss_fields.append({"owner": int(e.id), "kind": "follow", "pos": Vector2(e.pos), "radius": Patterns.radius(15, n), "speed": 150.0 * 1.15 * (1.0 + 0.15 * float(n - 1)), "life": action_time(e, 15), "total": action_time(e, 15), "tick": 0.6, "charge": 0.0, "damage": damage(s, e, 0.9)})
 
 static func _advance_fields(s: RefCounted, dt: float) -> void:
 	for field: Dictionary in s.boss_fields.duplicate():
 		if s.BossSpecial.owner(s, int(field.owner)).is_empty(): s.boss_fields.erase(field); continue
 		field.life = float(field.life) - dt
 		if field.life <= 0.0: s.boss_fields.erase(field); continue
-		if str(field.kind) == "follow": field.pos = Vector2(field.pos).move_toward(s.player, float(field.speed) * dt)
+		if str(field.kind) == "follow":
+			field.pos = Vector2(field.pos).move_toward(s.player, float(field.speed) * dt)
+			field.charge = float(field.get("charge", 0.0)) + dt
+			if float(field.charge) >= POOL_CHARGE:
+				field.charge = 0.0
+				s.effect.emit("boss_phase", field.pos, Vector2.ZERO, float(field.radius))
+				if Vector2(field.pos).distance_to(s.player) < float(field.radius) + 8.5 and not s.Synergy.status_warded(s): s.hurt(float(field.damage))
+			continue
 		field.tick = maxf(0.0, float(field.tick) - dt)
 		if float(field.tick) <= 0.0 and Vector2(field.pos).distance_to(s.player) < float(field.radius) + 8.5:
 			# Burning ground is a status effect: 상태 이상 차단 (방벽) ignores it while the shield holds.
@@ -574,17 +591,26 @@ static func _well_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void:
 	var base := float(e.move_t) * 1.6
 	for k in 4: shot(s, e, Vector2(e.pos) + Vector2.from_angle(base + float(k) * PI * 0.5) * float(e.radius) * 1.4, base + float(k) * PI * 0.5, 1.0, {"radius": 6.0})
 
-## --- #17 구역 소멸: the arena is cut into six sectors; two (three from the last phase) light up and
-## go off, in turns. ---
+## --- #17 지형 붕괴 (2026-10-23, replaces 구역 소멸 at the user's request): the boss raises COLLAPSE_COVERS shelters and slowly charges a
+## collapse of the whole field; when it goes off, everything not in a shelter's shadow (seen from the boss) is hit. ---
+const COLLAPSE_COVERS := 2
+const COLLAPSE_CHARGE := 2.6
 static func _plan_sectors(s: RefCounted, e: Dictionary, telegraph: float) -> void:
-	var n := phase_of(e)
-	var lit := 2 if n < 4 else 3
-	var turn: int = s.rng.randi_range(0, 5)
-	for round_index in 3:
-		var chosen: Array = []
-		for k in lit: chosen.append((turn + round_index * 2 + k * (6 / lit)) % 6)
-		for sector: int in chosen:
-			s.boss_zones.append({"owner": int(e.id), "shape": "sector", "pos": Vector2(640, 400), "angle": float(sector) * TAU / 6.0 - PI * 0.5 + TAU / 12.0, "spread": TAU / 6.0, "delay": telegraph + 1.0 * float(round_index) * pow(0.88, float(n - 1)), "age": 0.0, "hit": false, "damage": damage(s, e, 1.3)})
+	var covers: Array = []
+	var area: Rect2 = s.play_rect().grow(-90.0)
+	for k in COLLAPSE_COVERS:
+		var at := Vector2.ZERO
+		for attempt in 12:
+			at = Vector2(s.rng.randf_range(area.position.x, area.end.x), s.rng.randf_range(area.position.y, area.end.y))
+			var apart := true
+			for other: Dictionary in covers:
+				if at.distance_to(other.pos) < 260.0: apart = false
+			if at.distance_to(e.pos) > 200.0 and apart: break
+		var life: float = telegraph + COLLAPSE_CHARGE + 0.6
+		var shelter := {"pos": at, "radius": 46.0, "life": life, "total": life}
+		s.boss_cover.append(shelter)
+		covers.append(shelter)
+	s.boss_zones.append({"owner": int(e.id), "shape": "collapse", "pos": Vector2(e.pos), "covers": covers, "field": s.field, "delay": telegraph + COLLAPSE_CHARGE, "age": 0.0, "hit": false, "damage": damage(s, e, 1.6)})
 
 ## --- #19 방패 사격: shield plates leave the eye and fire lasers outward along their arcs. ---
 static func _shield_shots(s: RefCounted, e: Dictionary, n: int) -> void:

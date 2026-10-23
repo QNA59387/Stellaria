@@ -672,6 +672,21 @@ func _draw_evolution() -> void:
 			var ring: float = clampf(u * 1.2 - float(k) * 0.3, 0.0, 1.0)
 			if ring > 0.0 and ring < 1.0: draw_arc(at, r * (1.5 + 10.0 * ring), 0.0, TAU, 96, Color(crimson, 0.6 * (1.0 - ring)), 8.0 * (1.0 - ring) + 2.0, false)
 		glows.append([at, r * 3.0, Color(gold, 0.35 * (1.0 - u))])
+	# The title (2026-10-23): the name slams in large over the field, a subtitle under it, both holding and fading at the end.
+	if t > 0.48:
+		var show: float = clampf((t - 0.48) / 0.12, 0.0, 1.0)
+		var fade_out: float = 1.0 - clampf((t - 0.9) / 0.1, 0.0, 1.0)
+		var slam: float = 1.0 + 0.6 * pow(1.0 - show, 3.0)
+		var title_font: Font = number_font if number_font != null else UI_FONT
+		var centre: Vector2 = state.field.get_center() + Vector2(0, -state.field.size.y * 0.28)
+		var big := int(96.0 * slam)
+		var jolt := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 6.0 * (1.0 - show)
+		var line_w: float = state.field.size.x
+		draw_string_outline(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "종말의 관측자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, 14, Color(0.05, 0.0, 0.03, 0.9 * show * fade_out))
+		draw_string(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "종말의 관측자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, Color(1.0, 0.86, 0.62, show * fade_out))
+		draw_string_outline(title_font, centre + Vector2(-line_w * 0.5, 64), "FINAL FORM", HORIZONTAL_ALIGNMENT_CENTER, line_w, 40, 10, Color(0.05, 0.0, 0.03, 0.9 * show * fade_out))
+		draw_string(title_font, centre + Vector2(-line_w * 0.5, 64), "FINAL FORM", HORIZONTAL_ALIGNMENT_CENTER, line_w, 40, Color(crimson.lerp(Color.WHITE, 0.2), show * fade_out))
+		glows.append([centre + Vector2(0, -30), line_w * 0.25, Color(crimson, 0.25 * show * fade_out)])
 
 ## Light of the boss body animation: a swell of glow and cracks of light across the shell.
 func _draw_boss_pose_light(e: Dictionary, at: Vector2, drawn: float) -> void:
@@ -2346,6 +2361,12 @@ func _draw_world() -> void:
 			elif enemy.get("test_dummy", false):
 				_draw_dummy(Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, hit_part)
 			elif enemy.get("boss_summoned", false):
+				if enemy.has("throw_warn") and not enemy.get("thrown", false):
+					# About to be thrown (2026-10-23): a red line to where it will fly, pulsing faster as it comes.
+					var throw_pulse: float = 0.5 + 0.5 * sin(state.elapsed * 30.0)
+					var throw_end: Vector2 = Vector2(enemy.pos) + Vector2(enemy.pos).direction_to(enemy.get("throw_at", state.player)) * 1600.0
+					draw_line(enemy.pos, throw_end, Color(1.0, 0.2, 0.2, 0.25 + 0.4 * throw_pulse), 10.0, false)
+					draw_line(enemy.pos, throw_end, Color(1.0, 0.85, 0.8, 0.8), 2.0, false)
 				_draw_summon_rock(enemy, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, turn, hit_part)
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
@@ -2575,6 +2596,17 @@ func _draw_world() -> void:
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = hazard.get("colour", state.BossFlow.COLORS[int(hazard.source)])
+		if hazard.get("clock", false) and not active:
+			# The sweep to come (2026-10-23): a fan of danger lines over the whole arc, from the boss outward.
+			var warn: float = clampf(float(hazard.age) / maxf(0.01, float(hazard.delay)), 0.0, 1.0)
+			var arc: float = float(hazard.get("arc", PI))
+			var sweep_dir: float = signf(float(hazard.speed))
+			for k in 13:
+				var a: float = float(hazard.start) + sweep_dir * arc * float(k) / 12.0
+				var tip: Vector2 = Vector2(hazard.from) + Vector2.from_angle(a) * 1500.0
+				draw_line(hazard.from, tip, Color(color, 0.18 + 0.30 * warn), 2.0 if k % 3 else 3.5, false)
+			draw_arc(hazard.from, 120.0, float(hazard.start), float(hazard.start) + sweep_dir * arc * warn, 40, Color(color, 0.85), 5.0, false)
+			continue
 		if hazard.get("clock", false):
 			# The clock laser: two stretches of beam with the gap between them.
 			var along: Vector2 = Vector2(hazard.from).direction_to(hazard.to)

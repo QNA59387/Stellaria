@@ -210,7 +210,11 @@ static func _transform_pose(e: Dictionary) -> Dictionary:
 	var length := maxf(0.01, float(e.get("transform_length", 1.0)))
 	var t := 1.0 - float(e.transform) / length
 	var r := float(e.get("radius", 40.0))
-	return {"scale": 1.0 + 0.25 * sin(t * PI), "offset": Vector2(sin(t * 63.0), cos(t * 71.0)) * r * 0.05 * (1.0 - t), "glow": 1.0 - absf(t * 2.0 - 1.0), "crack": clampf(t * 1.5, 0.0, 1.0)}
+	var grow := 1.0
+	if e.has("evolve_from") and float(e.get("evolve", 0.0)) > 0.0:
+		# The evolution (2026-10-23): the view pulls out first (run.gd), then the body swells into its new size while it bursts.
+		grow = lerpf(float(e.evolve_from), 1.0, smoothstep(0.30, 0.75, t))
+	return {"scale": grow * (1.0 + 0.25 * sin(t * PI)), "offset": Vector2(sin(t * 63.0), cos(t * 71.0)) * r * 0.05 * (1.0 - t), "glow": 1.0 - absf(t * 2.0 - 1.0), "crack": clampf(t * 1.5, 0.0, 1.0)}
 
 ## --- Moments ---
 

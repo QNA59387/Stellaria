@@ -31,8 +31,8 @@ func verify() -> void:
 		for phase: int in Patterns.PHASE_PATTERNS[boss]:
 			for id: int in Patterns.PHASE_PATTERNS[boss][phase]: used[id] = true
 			check(Patterns.patterns_for(boss, phase).has(Patterns.FIRST[boss][phase]), "first pattern of %d/%d belongs to the phase" % [boss, phase])
-	check(used.size() == 25, "every pattern is used by some boss phase")
-	check(Patterns.patterns_for(13, 1) == [1, 2, 3, 5, 9] and Patterns.patterns_for(13, 2).size() == 9 and Patterns.patterns_for(13, 2).has(24), "mid boss phases as designed (#24 돌파 파도 in phase 2)")
+	check(used.size() == 23 and not used.has(24) and not used.has(25), "every pattern but the dash-only #24/#25 is used (removed 2026-10-23)")
+	check(Patterns.patterns_for(13, 1) == [1, 2, 3, 5, 9] and Patterns.patterns_for(13, 2).size() == 8 and not Patterns.patterns_for(13, 2).has(24), "mid boss phases as designed (#24 removed 2026-10-23)")
 	check(Patterns.patterns_for(14, 1).size() == 5 and [17, 20, 21, 22, 23].all(func(id: int) -> bool: return Patterns.patterns_for(14, 3).has(id)) and not Patterns.PHASE_PATTERNS[14].has(4), "final boss phases as designed (the evolved form has one phase, 2026-10-21)")
 	# User request 2026-10-20: the two bosses share only the weak point.
 	var mid_set := {}

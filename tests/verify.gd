@@ -19,7 +19,7 @@ func _init() -> void:
 	catalog = JSON.parse_string(FileAccess.get_file_as_string("res://data/source_catalog.json"))
 	# 1 mid boss
 	ok(not (24 in BossPatterns.PHASE_PATTERNS[13][2]), "중간보스 2페이즈 돌파 파도 제거")
-	ok(25 in BossPatterns.PHASE_PATTERNS[14][3], "최종보스 수렴 고리 유지")
+	ok(not (25 in BossPatterns.PHASE_PATTERNS[14][2]) and not (25 in BossPatterns.PHASE_PATTERNS[14][3]), "최종보스 수렴 고리 제거 (2026-10-23)")
 	# 2 luck roulette
 	var s = fresh()
 	s.level = 9; s.xp = s.next_xp + 1; s._check_level()

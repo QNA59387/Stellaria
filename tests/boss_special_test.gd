@@ -43,7 +43,7 @@ func verify() -> void:
 	check(e.special_lock == 0 and s.kills == 0 and s.gems.is_empty(),"core break releases lock without enemy kill reward")
 	Effects.damage(s,e,10,false); check(is_equal_approx(e.hp,hp-e.max_hp*0.1-10),"shield lifts after break")
 	pair = fresh(14); s = pair[0]; e = pair[1]; c = Special.core(s,e)
-	check(is_equal_approx(c.hp,maxf(50,e.max_hp*0.015)),"final core HP")
+	check(is_equal_approx(c.hp,300.0),"final core HP 300 (2026-10-23)")
 	Special.advance(s,7.99); check(s.boss_cores.size() == 1,"core survives before eight seconds")
 	Special.advance(s,0.011)
 	check(s.boss_cores.is_empty() and e.overdrive_timer == 10 and e.special_lock == 0,"expiry triggers ten-second overdrive")

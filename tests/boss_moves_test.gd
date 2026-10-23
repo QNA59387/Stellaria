@@ -109,8 +109,8 @@ func verify() -> void:
 	s = fresh()
 	e = s.BossFlow.begin(s, 14)
 	s.boss_intro = 0.0
-	check(is_equal_approx(e.max_hp, 15000.0) and int(e.bar) == 1 and s.BossFlow.PHASES[14] == 3, "final boss: bar 1 of 15000, three phases")
-	e.hp = 7400.0
+	check(is_equal_approx(e.max_hp, s.BossFlow.FINAL_BOSS_HEALTH) and int(e.bar) == 1 and s.BossFlow.PHASES[14] == 3, "final boss: bar 1 of FINAL_BOSS_HEALTH (12000 since 2026-10-23), three phases")
+	e.hp = s.BossFlow.FINAL_BOSS_HEALTH * 0.49
 	s.BossFlow.step(s, e, 0.016, 0.016)
 	check(int(e.phase) == 2, "bar 1 below half: phase 2")
 	e.hp = 0.0

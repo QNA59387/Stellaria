@@ -797,7 +797,7 @@ func _bump_enemies() -> void:
 ## bounces off the edge. The treasure meteor and the 절단자 (rush body) are exempt: crossing and leaving the screen is what they do.
 func _contain_enemies() -> void:
 	for e: Dictionary in enemies:
-		if e.hp <= 0 or int(e.kind) in [24, 26]: continue
+		if e.hp <= 0 or int(e.kind) in [24, 26] or bool(e.get("thrown", false)): continue # a thrown rock flies out
 		var reach: float = float(e.radius) * 0.6
 		var area := play_rect()
 		var inside: bool = e.pos.x > area.position.x + reach and e.pos.x < area.end.x - reach and e.pos.y > area.position.y + reach and e.pos.y < area.end.y - reach

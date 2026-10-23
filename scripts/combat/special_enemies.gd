@@ -183,6 +183,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 		return true
 	if int(e.kind) == 26:
+		if e.has("mini_cutter"): return true # the final boss's mini cutters move in BossSpecial.step_mini_cutters
 		step_rush(s,e,raw_dt)
 		return true
 	if int(e.kind) == 19:

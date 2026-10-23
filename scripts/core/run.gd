@@ -298,16 +298,11 @@ func _update_camera(dt: float) -> void:
 	var centre := field.get_center()
 	var boss: Dictionary = State.BossFlow.current(state)
 	if not boss.is_empty() and float(boss.get("evolve", 0.0)) > 0.0:
+		# 2026-10-23 (user request: the boss grew huge and covered the screen): the view pulls out to the wide field first, before
+		# the body grows, and stays out.
 		var t := 1.0 - float(boss.evolve) / State.BossFlow.EVOLVE_TIME
-		var at: Vector2 = boss.get("evolve_at", boss.pos)
-		if t < 0.45:
-			var u := smoothstep(0.0, 1.0, t / 0.45)
-			cam_zoom = lerpf(1.0, 1.7, u); cam_centre = Vector2(640, 360).lerp(at, u)
-		elif t < 0.7:
-			cam_zoom = 1.7; cam_centre = at
-		else:
-			var u := smoothstep(0.0, 1.0, (t - 0.7) / 0.3)
-			cam_zoom = lerpf(1.7, zoom, u); cam_centre = at.lerp(centre, u)
+		var u := smoothstep(0.0, 1.0, t / 0.28)
+		cam_zoom = lerpf(1.0, zoom, u); cam_centre = Vector2(640, 360).lerp(centre, u)
 	else:
 		var follow := 1.0 - exp(-4.0 * dt)
 		cam_zoom = lerpf(cam_zoom, zoom, follow); cam_centre = cam_centre.lerp(centre, follow)

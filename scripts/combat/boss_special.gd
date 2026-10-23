@@ -3,8 +3,8 @@ extends RefCounted
 const CENTER := Vector2(640,360)
 ## Arena radius the final boss closes in to on its second bar, by phase, and how fast (px/s).
 ## (Screen units; the evolved final boss fights in phase 3 only since 2026-10-21.)
-const ARENA_SQUEEZE := {3: 520.0}
-const ARENA_CLOSE_SPEED := 5.0
+const ARENA_SQUEEZE := {3: 420.0} # phase 3 keeps closing in, slowly (user request 2026-10-23; was 520)
+const ARENA_CLOSE_SPEED := 4.0
 
 static func owner(s: RefCounted, id: int) -> Dictionary:
 	for e: Dictionary in s.enemies:
@@ -117,7 +117,96 @@ static func special(s: RefCounted, e: Dictionary, dt: float, ready: bool) -> voi
 				for y: int in [110,260,410,560]: beam(s,e,Vector2(0,720-y),Vector2(1280,720-y),2.15+(y%3)*0.12,damage)
 	s.event.emit("boss_skill")
 
+## A tethered rock left standing is thrown (user request 2026-10-23): after THROW_AFTER s it aims for THROW_WARN s (a red line to where
+## the ship is heading) and flies at THROW_SPEED; it hurts on contact and is gone.
+const THROW_AFTER := 6.0
+const THROW_WARN := 0.7
+const THROW_SPEED := 1150.0
+static func _throw_rocks(s: RefCounted, dt: float) -> void:
+	for rock: Dictionary in s.enemies.duplicate():
+		if not rock.has("throw_owner") or rock.hp <= 0: continue
+		var e := owner(s,int(rock.throw_owner))
+		if e.is_empty(): rock.erase("throw_owner"); continue
+		if bool(rock.get("thrown",false)):
+			rock.pos = Vector2(rock.pos)+Vector2(rock.throw_dir)*THROW_SPEED*dt
+			if s.player.distance_to(rock.pos) < float(rock.radius)+8.5:
+				s.hurt(ranged(s,e)*1.6)
+				s.effect.emit("boss_phase",rock.pos,Vector2.ZERO,float(rock.radius)+30.0)
+				s.enemies.erase(rock)
+			elif not s.cull_rect().has_point(rock.pos):
+				s.enemies.erase(rock)
+			continue
+		rock.throw_age = float(rock.throw_age)+dt
+		if float(rock.throw_age) >= THROW_AFTER and not rock.has("throw_warn"):
+			rock.throw_warn = THROW_WARN
+		if rock.has("throw_warn"):
+			# Aimed where the ship will be when the rock arrives: hard to dodge by drifting, a dash or a sharp turn does it.
+			var travel: float = Vector2(rock.pos).distance_to(s.player)/THROW_SPEED
+			rock.throw_at = s.player+Vector2(s.velocity)*travel
+			rock.throw_warn = float(rock.throw_warn)-dt
+			if float(rock.throw_warn) <= 0.0:
+				rock.thrown = true
+				rock.throw_dir = Vector2(rock.pos).direction_to(rock.throw_at)
+				s.event.emit("boss_skill")
+
+## The final boss's mini cutters (user request 2026-10-23): when the evolved form falls to half health it calls one mini 절단자
+## (5000 health). It aims, dashes at the ship, and at the end of the dash it is gone: an explosion stays where it ended and it splits
+## into two tiny ones (1000 health) that do the same, without splitting again. Dash reach and explosion size go with the size.
+const MINI_CUTTER := {"mini": {"health": 5000.0, "radius": 34.0, "reach": 620.0, "blast": 150.0, "aim": 0.85},
+	"tiny": {"health": 1000.0, "radius": 22.0, "reach": 430.0, "blast": 100.0, "aim": 0.65}}
+const MINI_DASH_SPEED := 1300.0
+const MINI_BLAST_DELAY := 0.5
+
+static func _spawn_mini_cutter(s: RefCounted, boss: Dictionary, size: String, at: Vector2) -> void:
+	var spec: Dictionary = MINI_CUTTER[size]
+	var cutter: Dictionary = s.spawn_enemy(at, 26)
+	cutter.mini_cutter = size; cutter.mini_owner = int(boss.id)
+	cutter.max_hp = float(spec.health); cutter.hp = cutter.max_hp; cutter.radius = float(spec.radius)
+	cutter.speed = 0.0; cutter.velocity = Vector2.ZERO; cutter.boss_summoned = true; cutter.entered = true
+	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.player; cutter.dash = 0.0
+
+static func step_mini_cutters(s: RefCounted, dt: float) -> void:
+	for boss: Dictionary in s.enemies:
+		if int(boss.kind) == 14 and bool(boss.get("evolved", false)) and float(boss.get("evolve", 0.0)) <= 0.0 and boss.hp > 0 and not boss.get("mini_cutter_called", false) and float(boss.hp) <= float(boss.max_hp) * 0.5:
+			boss.mini_cutter_called = true
+			_spawn_mini_cutter(s, boss, "mini", Vector2(boss.pos) + Vector2(0, float(boss.radius) + 40.0))
+			s.event.emit("boss_skill")
+	for cutter: Dictionary in s.enemies.duplicate():
+		if not cutter.has("mini_cutter") or cutter.hp <= 0: continue
+		var spec: Dictionary = MINI_CUTTER[String(cutter.mini_cutter)]
+		if String(cutter.mc_stage) == "aim":
+			cutter.aim = s.player
+			cutter.warning = maxf(0.0, float(cutter.warning) - dt)
+			if float(cutter.warning) <= 0.0:
+				cutter.mc_stage = "dash"; cutter.mc_left = float(spec.reach); cutter.mc_hit = false
+				cutter.velocity = Vector2(cutter.pos).direction_to(s.player) * MINI_DASH_SPEED
+				cutter.dash = 1.0
+				s.event.emit("enemy_dash")
+			continue
+		var step: float = minf(MINI_DASH_SPEED * dt, float(cutter.mc_left))
+		var old: Vector2 = cutter.pos
+		cutter.pos = Vector2(cutter.pos) + Vector2(cutter.velocity).normalized() * step
+		cutter.mc_left = float(cutter.mc_left) - step
+		if not bool(cutter.mc_hit) and Geometry2D.get_closest_point_to_segment(s.player, old, cutter.pos).distance_to(s.player) < float(cutter.radius) + 8.5:
+			cutter.mc_hit = true
+			var owner_boss := owner(s, int(cutter.mini_owner))
+			s.hurt(ranged(s, owner_boss) * 1.3 if not owner_boss.is_empty() else 40.0)
+		var out: bool = not s.field.grow(-float(cutter.radius)).has_point(cutter.pos)
+		if float(cutter.mc_left) <= 0.0 or out:
+			cutter.pos = Vector2(cutter.pos).clamp(s.field.position + Vector2(30, 30), s.field.end - Vector2(30, 30))
+			var hurt: float = 40.0
+			var owner_boss := owner(s, int(cutter.mini_owner))
+			if not owner_boss.is_empty(): hurt = ranged(s, owner_boss) * 1.5
+			s.boss_zones.append({"owner": int(cutter.mini_owner), "shape": "ring", "pos": Vector2(cutter.pos), "inner": 0.0, "outer": float(spec.blast), "delay": MINI_BLAST_DELAY, "age": 0.0, "hit": false, "damage": hurt})
+			if String(cutter.mini_cutter) == "mini" and not owner_boss.is_empty():
+				var side: Vector2 = Vector2(cutter.velocity).normalized().orthogonal() * 46.0
+				_spawn_mini_cutter(s, owner_boss, "tiny", Vector2(cutter.pos) + side)
+				_spawn_mini_cutter(s, owner_boss, "tiny", Vector2(cutter.pos) - side)
+			s.enemies.erase(cutter)
+
 static func advance(s: RefCounted, dt: float) -> void:
+	_throw_rocks(s,dt)
+	step_mini_cutters(s,dt)
 	for target: Dictionary in s.boss_cores.duplicate():
 		var e := owner(s,int(target.owner))
 		if e.is_empty(): s.boss_cores.erase(target); continue
@@ -137,6 +226,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 			var child: Dictionary = s.spawn_enemy(marker.pos,0)
 			child.speed = 0.0; child.velocity = Vector2.ZERO
 			child.max_hp = s.SpecialEnemies.SUMMON_ROCK_HEALTH; child.hp = child.max_hp; child.boss_summoned = true
+			child.throw_owner = int(e.id); child.throw_age = 0.0
 			var h := beam(s,e,e.pos,child.pos,0.4,ranged(s,e)*0.8,14)
 			h.tether = true; h.child_uid = int(child.id); h.hit_cooldown = 0.0
 		s.boss_summons.erase(marker)

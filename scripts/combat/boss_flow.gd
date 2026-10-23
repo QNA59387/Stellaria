@@ -207,6 +207,7 @@ static func intercept_death(s: RefCounted, e: Dictionary) -> bool:
 	e.erase("ult_origin"); e.erase("ult_cut") # a new body: earlier cuts of its maximum do not carry over
 	e.radius = float(e.radius) * EVOLVED_SIZE
 	e.evolved = true; e.evolve = EVOLVE_TIME; e.evolve_at = e.pos
+	e.evolve_from = 1.0 / EVOLVED_SIZE # the body grows into its new size during the evolution (BossFx._transform_pose)
 	e.phase = 3; e.attack = EVOLVE_TIME+0.8
 	_cancel_move(s,e)
 	s.field = s.WIDE_FIELD

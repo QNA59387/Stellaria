@@ -32,7 +32,7 @@ const PATTERNS := {
 	14: ["레이저 격자", Weight.MEDIUM, 1.0, 10.0, 6, 4.0],
 	15: ["따라오는 장판", Weight.MEDIUM, 0.9, 80.0, 1, 2.0],
 	16: ["중력 우물", Weight.HEAVY, 1.3, 260.0, 12, 6.0],
-	17: ["구역 소멸", Weight.HEAVY, 1.4, 0.0, 2, 8.0],
+	17: ["지형 붕괴", Weight.HEAVY, 1.4, 0.0, 2, 8.0],
 	18: ["모서리 쓸기", Weight.HEAVY, 1.4, 330.0, 2, 12.0],
 	19: ["방패 사격", Weight.MEDIUM, 1.0, 12.0, 2, 4.0],
 	20: ["분신", Weight.HEAVY, 1.4, 0.0, 3, 6.0],
@@ -66,10 +66,10 @@ const PHASE_PATTERNS := {
 	},
 	FINAL_BOSS: {
 		1: [4, 10, 19, 12, 9],
-		2: [4, 10, 19, 12, 9, 13, 14, 15, 25],
+		2: [4, 10, 19, 12, 9, 13, 14, 15], # #25 수렴 고리 removed (user request 2026-10-23: it practically needed a dash)
 		# The evolved form (2026-10-21): one phase with the best of the former phases 3 and 4 and the
 		# cutter's slicing (#23).
-		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23, 25],
+		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23],
 	},
 }
 ## First pattern of each phase: a readable one. Design gives mid 1 = #1 and final 1 = #4; the others
