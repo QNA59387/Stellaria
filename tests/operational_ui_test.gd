@@ -89,8 +89,8 @@ func verify() -> void:
 	check(badges.has("보스 격파  [미획득]  현재 미격파") and badges.has("    동 중간 보스 격파 · 은 최종 보스 격파 · 금 최종 보스를 120초 안에 격파") and badges.has("    동 180초 이상 · 은 450초 이상 · 금 600초 이상"),"the boss badge and the time badge state their conditions")
 	var odds := Info.odds_lines(s,catalog.rarities)
 	var total := 0.0
-	for i in 7: total += float(odds[3+i].get_slice("  ",1).trim_suffix("%"))
-	check(odds.size() == 13 and odds[10] == "" and odds[11].begins_with("속성별 확률") and odds[3].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
+	for i in 7: total += float(odds[2+i].get_slice("  ",1).trim_suffix("%"))
+	check(odds.size() == 12 and odds[9] == "" and odds[10].begins_with("속성별 확률") and odds[2].begins_with("일반  ") and absf(total-100.0) < 0.1,"odds list seven rarities that add up to 100%")
 
 	# --- Pause panel on the run screen, driven by real keys.
 	var run := new_run(); await process_frame

@@ -17,13 +17,13 @@ const SPECIAL := Color("fff1a0")
 
 const PHRASES := {
 	"최대 체력": HEALTH, "초당 체력": HEALTH, "최대 보호막": SHIELD, "보호막 재충전": SHIELD, "이동 속도": SPEED, "공격 속도": SPEED,
-	"탄환 속도": SPEED, "경험치 획득량": GROWTH, "경험치 흡수": GROWTH, "카드 행운": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT,
+	"탄환 속도": SPEED, "탄환 수": ATTACK, "초당 수리": HEALTH, "쉴드 충전": SHIELD, "경험치 획득량": GROWTH, "경험치 흡수": GROWTH, "카드 행운": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT,
 	"치명타 피해": CRIT, "발사 탄": ATTACK, "탄 크기": ATTACK, "탄 피해": ATTACK, "보스 피해": ATTACK, "연쇄 피해": SHOCK, "소환체 피해": SUMMON,
 	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON,
 }
 const WORDS := {
 	"공격력": ATTACK, "피해": ATTACK, "관통": Color("7dffb0"), "관통마다": Color("7dffb0"), "도탄": Color("7dffb0"), "폭발": Color("ffb35c"),
-	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "보호막": SHIELD, "체력": HEALTH, "회복": HEALTH,
+	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "보호막": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "수리": HEALTH, "흡혈": HEALTH, "관통력": Color("7dffb0"), "회복": HEALTH,
 	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "부활": SPECIAL, "무적": SPECIAL, "보스": Color("ff8c8c"),
 	"유성": FIRE, "광선": SPECIAL, "충격파": SPECIAL, "파편": ATTACK, "크기": ATTACK, "냉기": ICE, "감속": ICE, "느리게": ICE, "밀쳐냄": SPECIAL,
 	"유도탄": SPECIAL, "따라감": SPECIAL,

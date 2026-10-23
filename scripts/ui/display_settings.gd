@@ -30,11 +30,26 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 		game.remember_setting("graphics", game.graphics)
 		refresh.call())
 	graphics.name = "Graphics"
-	var fps := _button(column, "FPS 표시  %s" % ("켜짐" if game.show_fps else "꺼짐"), width, func() -> void:
-		game.show_fps = not game.show_fps
-		game.remember_setting("show_fps", game.show_fps)
+	# FPS 표시: 꺼짐 -> 켜짐 -> 고급 (2026-10-24).
+	var modes := ["off", "on", "advanced"]
+	var pair := HBoxContainer.new() # the counter and the frame cap side by side, so the list keeps its height
+	pair.add_theme_constant_override("separation", 8)
+	column.add_child(pair)
+	var fps := _button(pair, "FPS 표시  %s" % game.FPS_MODE_NAMES[game.fps_mode], width, func() -> void:
+		game.fps_mode = modes[(modes.find(game.fps_mode) + 1) % modes.size()]
+		game.remember_setting("fps_mode", game.fps_mode)
 		refresh.call())
 	fps.name = "ShowFps"
+	fps.custom_minimum_size.x = (width - 8.0) * 0.5
+	# The frame cap: 30 / 60 / 75 / 120 / 144 / 165 / 240 / 무제한 (2026-10-24).
+	var caps: Array = game.MAX_FPS_CHOICES
+	var cap := _button(pair, "최대 프레임  %s" % ("무제한" if game.max_fps == 0 else "%d Hz" % game.max_fps), width, func() -> void:
+		game.max_fps = caps[(caps.find(game.max_fps) + 1) % caps.size()]
+		game.remember_setting("max_fps", game.max_fps)
+		game.apply_max_fps()
+		refresh.call())
+	cap.name = "MaxFps"
+	cap.custom_minimum_size.x = (width - 8.0) * 0.5
 
 static func _button(parent: Control, text: String, width: float, action: Callable) -> Button:
 	var button: Button = PlateButton.new()

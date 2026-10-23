@@ -206,6 +206,14 @@ func panel_shots() -> void:
 	book.search.text = "화염"; book._apply_filter()
 	for i in 4: await process_frame
 	await shoot("panel-search")
+	# 2026-10-24: the odds tab, the stats tab and the 고급 frame counter.
+	root.get_node("App").fps_mode = "advanced"
+	run._show_panel(6)
+	for i in 40: await process_frame
+	await shoot("panel-odds")
+	run._show_panel(1)
+	for i in 4: await process_frame
+	await shoot("panel-stats")
 	run._show_panel(4)
 	for i in 3: await process_frame
 	run.panel.book.filter.select(2); run.panel.book._apply_filter()

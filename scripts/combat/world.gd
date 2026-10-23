@@ -214,12 +214,15 @@ func _exit_tree() -> void:
 ## The diagnosis under the FPS counter (2026-10-23): while it is on, the world times its drawing and publishes a summary twice a second.
 var _diag_wait := 0.0
 var _diag_frames := 0
+var _diag_logic := 0.0 # ms of game logic summed over the frames of one report
 func _publish_diagnosis(dt: float) -> void:
-	perf_on = App.show_fps
+	perf_on = App.show_fps or App.fps_mode == "advanced"
 	if not perf_on:
 		App.perf_text = ""
+		App.perf_info = {}
 		return
 	_diag_frames += 1
+	_diag_logic += (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
 	_diag_wait -= dt
 	if _diag_wait > 0.0: return
 	var n := float(maxi(1, _diag_frames))
@@ -227,6 +230,31 @@ func _publish_diagnosis(dt: float) -> void:
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
 	App.perf_text = "품질 %d (%s)  적 %d  탄 %d\n그리기 %.1fms  운석 %.1f  빛 %.1f  보스 %.1f\nGPU %.1fms  드로우콜 %d" % [quality, App.GRAPHICS_NAMES.get(App.graphics, "자동"), state.enemies.size(), state.hostile.size(), ms.call("world"), ms.call("body"), ms.call("glow"), ms.call("boss_hazards") + ms.call("boss_overlay"), gpu, int(draws)]
+	# The frame budget (2026-10-24): 1 s / the frame cap (or the screen's rate), split into game logic, the drawing passes, the time the
+	# GPU needs beyond the CPU's work, and what is left over. CPU and GPU work side by side, so the GPU counts only where it is longer.
+	var rate: float = float(Engine.max_fps) if Engine.max_fps > 0 else maxf(30.0, DisplayServer.screen_get_refresh_rate())
+	var budget := 1000.0 / rate
+	var logic := _diag_logic / n
+	_diag_logic = 0.0
+	var body: float = ms.call("body")
+	var glow: float = ms.call("glow")
+	var boss: float = ms.call("boss_hazards") + ms.call("boss_overlay")
+	var other_draw: float = maxf(0.0, ms.call("world") - body - glow - boss)
+	var cpu: float = logic + body + glow + boss + other_draw
+	var parts: Array = [
+		["게임 계산", logic, Color(0.35, 0.65, 1.0)], ["운석 그리기", body, Color(0.75, 0.5, 1.0)], ["빛 효과", glow, Color(1.0, 0.85, 0.35)],
+		["보스 그리기", boss, Color(1.0, 0.45, 0.5)], ["기타 그리기", other_draw, Color(0.45, 0.85, 0.8)], ["GPU 대기", maxf(0.0, gpu - cpu), Color(1.0, 0.55, 0.2)]]
+	var used := 0.0
+	for part: Array in parts:
+		part[1] = 100.0 * float(part[1]) / budget
+		used += float(part[1])
+	# Over budget: the parts are shown as shares of the whole frame (they add up to 100) and nothing is left over.
+	if used > 100.0:
+		for part: Array in parts: part[1] = float(part[1]) * 100.0 / used
+	parts = parts.filter(func(part: Array) -> bool: return float(part[1]) >= 0.5)
+	parts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
+	parts.append(["여유", maxf(0.0, 100.0 - used), Color(0.32, 0.36, 0.42)])
+	App.perf_info = {"quality": quality, "enemies": state.enemies.size(), "shots": state.hostile.size(), "draws": int(draws), "gpu": gpu, "parts": parts}
 	perf = {}
 	_diag_frames = 0
 	_diag_wait = 0.5

@@ -249,7 +249,16 @@ func _stat_row(line: String, stripe: bool) -> Control:
 	row.add_theme_stylebox_override("panel", style)
 	var inner := HBoxContainer.new()
 	row.add_child(inner)
-	inner.add_child(_text(line.substr(0, at), false))
+	# The stat's name in its colour (2026-10-24), the same colours as the cards' words.
+	var stat_name := line.substr(0, at)
+	var name_label := _text(stat_name, false)
+	var tints: Array = load("res://scripts/ui/card_text.gd").colours(stat_name.strip_edges().split(" ", false))
+	for tint: Variant in tints:
+		if tint != null:
+			name_label.add_theme_color_override("font_color", (tint as Color).lightened(0.15))
+			style.border_color = tint
+			break
+	inner.add_child(name_label)
 	var value := _text(line.substr(at).strip_edges(), false)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.add_theme_font_override("font", FONT_NUM)
@@ -406,26 +415,86 @@ func _odds(parent: Control) -> void:
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 6)
 	sides.add_child(right)
-	var head := Rich.label("카드 등급  ·  Lv.%d  ·  행운 ×%.2f" % [state.level, state.luck_multiplier()], 19)
-	head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
-	left.add_child(head)
-	left.add_child(Rich.label("신성은 Lv.1부터 약 0.1% 확률로 나옵니다.", 15))
+	# 2026-10-24: a header with the level and luck on the right, one strip showing the whole 100%, then a row per rarity with a whole
+	# percent (decimals only under 1%; the rounding is settled on the rarest row of 1% or more so the column adds up to 100).
+	left.add_child(_odds_head("카드 등급", "Lv.%d  ·  행운 ×%s" % [state.level, _short(state.luck_multiplier())]))
 	var probabilities: Array[float] = state.tier_probabilities()
-	var top := 0.0
-	for share in probabilities: top = maxf(top, share)
+	var shares: Array[float] = []
+	var colours: Array[Color] = []
 	for i in probabilities.size():
-		_odds_row(left, String(catalog.rarities[i]), Book.RARITY[mini(i, Book.RARITY.size() - 1)], probabilities[i] * 100.0, probabilities[i] / maxf(0.0001, top), false)
-	var title := Rich.label("속성  ·  현재 선택 *%s*" % state.attribute, 19)
-	title.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
-	right.add_child(title)
+		shares.append(probabilities[i] * 100.0)
+		colours.append(Book.RARITY[mini(i, Book.RARITY.size() - 1)])
+	left.add_child(_odds_strip(shares, colours))
+	var shown := tidy_percents(shares)
+	for i in probabilities.size():
+		_odds_row(left, String(catalog.rarities[i]), colours[i], shown[i], shares[i] / 100.0, false)
+	right.add_child(_odds_head("속성", "선택: " + state.attribute))
 	var odds: Dictionary = state.attribute_odds()
-	var best := 0.0
-	for group: String in state.CardLines.GROUPS: best = maxf(best, float(odds[group]))
+	var group_shares: Array[float] = []
+	var group_colours: Array[Color] = []
 	for group: String in state.CardLines.GROUPS:
-		var colour: Color = AttrIcons.colour_of(group) if AttrIcons.has_icon(group) else Color(0.7, 0.76, 0.86)
-		_odds_row(right, group, colour, float(odds[group]), float(odds[group]) / maxf(0.0001, best), group == state.attribute)
+		group_shares.append(float(odds[group]))
+		group_colours.append(AttrIcons.colour_of(group) if AttrIcons.has_icon(group) else Color(0.7, 0.76, 0.86))
+	right.add_child(_odds_strip(group_shares, group_colours))
+	var group_shown := tidy_percents(group_shares)
+	var k := 0
+	for group: String in state.CardLines.GROUPS:
+		_odds_row(right, group, group_colours[k], group_shown[k], group_shares[k] / 100.0, group == state.attribute)
+		k += 1
 
-func _odds_row(parent: Control, caption: String, colour: Color, percent: float, share: float, chosen: bool) -> void:
+## Percent texts that add up to 100: whole numbers, one or two decimals only under 1%; the rounding goes to the last row of 1% or more.
+static func tidy_percents(values: Array[float]) -> Array[String]:
+	var out: Array[String] = []
+	var numbers: Array[float] = []
+	var total := 0.0
+	for v in values:
+		var n: float = (snappedf(v, 0.01) if v < 0.1 else snappedf(v, 0.1)) if v < 1.0 else roundf(v)
+		numbers.append(n)
+		total += n
+	var last := -1
+	for i in values.size():
+		if numbers[i] >= 1.0: last = i
+	if last >= 0: numbers[last] = snappedf(numbers[last] + (100.0 - total), 0.01)
+	for n in numbers:
+		out.append(("%d%%" % roundi(n)) if is_equal_approx(n, roundf(n)) else (_short(n) + "%"))
+	return out
+
+static func _short(n: float) -> String:
+	var text := "%.2f" % n
+	while text.ends_with("0"): text = text.left(text.length() - 1)
+	if text.ends_with("."): text = text.left(text.length() - 1)
+	return text
+
+func _odds_head(caption: String, detail: String) -> Control:
+	var row := HBoxContainer.new()
+	var title := _text(caption, false)
+	title.add_theme_font_override("font", Fonts.ui_bold())
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", ACCENT.lightened(0.3))
+	row.add_child(title)
+	var right_text := _text(detail, false)
+	right_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right_text.add_theme_font_size_override("font_size", 15)
+	right_text.add_theme_color_override("font_color", MUTED.lightened(0.2))
+	row.add_child(right_text)
+	return row
+
+## One bar for the whole 100%, each part in its colour.
+func _odds_strip(shares: Array[float], colours: Array[Color]) -> Control:
+	var strip := Control.new()
+	strip.custom_minimum_size = Vector2(0, 14)
+	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.draw.connect(func() -> void:
+		var x := 0.0
+		strip.draw_rect(Rect2(Vector2.ZERO, strip.size), Color(0, 0, 0, 0.45))
+		for i in shares.size():
+			var w: float = strip.size.x * shares[i] / 100.0
+			strip.draw_rect(Rect2(x, 0, w, strip.size.y), colours[i])
+			x += w
+		strip.draw_rect(Rect2(Vector2.ZERO, strip.size), Color(1, 1, 1, 0.25), false, 1.0))
+	return strip
+
+func _odds_row(parent: Control, caption: String, colour: Color, percent: String, share: float, chosen: bool) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
@@ -439,7 +508,7 @@ func _odds_row(parent: Control, caption: String, colour: Color, percent: float, 
 	bar.share = share
 	bar.colour = colour
 	row.add_child(bar)
-	var number := _text("%.2f%%" % percent, false)
+	var number := _text(percent, false)
 	number.size_flags_horizontal = Control.SIZE_FILL
 	number.custom_minimum_size = Vector2(84, 0)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

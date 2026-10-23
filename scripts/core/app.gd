@@ -34,7 +34,15 @@ var aim_assist := true
 var graphics := "auto"
 const GRAPHICS_NAMES := {"auto": "자동", "high": "고사양", "low": "저사양"}
 ## The frame-rate counter in the top-left corner (settings.json "show_fps", user request 2026-10-23), above every screen.
-var show_fps := false
+var show_fps := false # tools turn the world's timers on with it
+## The counter (settings.json "fps_mode", 2026-10-24): "off", "on" (the frame rate) or "advanced" (counts and the frame budget split).
+var fps_mode := "off"
+const FPS_MODE_NAMES := {"off": "꺼짐", "on": "켜짐", "advanced": "고급"}
+## The frame cap (settings.json "max_fps"; 0 = none), chosen in the settings (2026-10-24).
+var max_fps := 60
+const MAX_FPS_CHOICES := [30, 60, 75, 120, 144, 165, 240, 0]
+## Filled by the world while the counter is on 고급: counts and the frame budget parts [[name, percent, colour], ...].
+var perf_info: Dictionary = {}
 ## The starting upgrade chosen for the next sortie (StartUpgrades id); never written to settings.json.
 var start_upgrade := ""
 ## Set by the ship screen's 출격: the run opens with the starting-upgrade choice (runs started any other way, tests, do not).
@@ -42,30 +50,28 @@ var ask_start_upgrade := false
 ## The world's drawing diagnosis shown under the FPS (2026-10-23); empty outside a run.
 var perf_text := ""
 var _fps_layer: CanvasLayer
-var _fps_label: Label
+var _fps_label: Control
 var _fps_wait := 0.0
 
 func _process(dt: float) -> void:
 	if _fps_label == null: return
-	_fps_layer.visible = show_fps
-	if not show_fps: return
+	_fps_layer.visible = fps_mode != "off"
+	if fps_mode == "off": return
 	_fps_wait -= dt
 	if _fps_wait > 0.0: return
 	_fps_wait = 0.25
-	_fps_label.text = "%d FPS" % roundi(Engine.get_frames_per_second()) + ("\n" + perf_text if perf_text != "" else "")
+	_fps_label.queue_redraw()
 
 func _make_fps_counter() -> void:
 	_fps_layer = CanvasLayer.new()
 	_fps_layer.layer = 128
-	_fps_label = Label.new()
-	_fps_label.position = Vector2(8, 4)
-	_fps_label.add_theme_font_size_override("font_size", 16)
-	_fps_label.add_theme_color_override("font_color", Color(0.6, 1.0, 0.7))
-	_fps_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	_fps_label.add_theme_constant_override("outline_size", 5)
-	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_label = load("res://scripts/ui/fps_overlay.gd").new()
+	_fps_label.app = self
 	_fps_layer.add_child(_fps_label)
 	add_child(_fps_layer)
+
+func apply_max_fps() -> void:
+	Engine.max_fps = max_fps
 # True while a discovery is only in memory (a write failed); the next call tries again.
 var discovered_unsaved := false
 # Window sizes the player can pick (settings.json "resolution" = index); the game always draws 1280 x 720 and scales it, keeping the aspect.
@@ -84,7 +90,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
 	_make_fps_counter()
-	Engine.max_fps = 60 # 2026-10-23: never draw more than 60 a second (a laptop that races ahead heats up and slows down)
+	apply_max_fps() # 60 unless the player chose another cap (a laptop that races ahead heats up and slows down)
 	_ensure_buses()
 	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
 	# No text anywhere may fall back to the engine's own font (user rule, 2026-10-22: tooltips and chips used it):
@@ -140,6 +146,12 @@ func load_settings() -> void:
 	graphics = String(_read_settings().get("graphics", "auto"))
 	if not GRAPHICS_NAMES.has(graphics): graphics = "auto"
 	show_fps = bool(_read_settings().get("show_fps", false))
+	fps_mode = String(_read_settings().get("fps_mode", "on" if show_fps else "off"))
+	if not FPS_MODE_NAMES.has(fps_mode): fps_mode = "off"
+	show_fps = false
+	max_fps = int(_read_settings().get("max_fps", 60))
+	if max_fps not in MAX_FPS_CHOICES: max_fps = 60
+	apply_max_fps()
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	var saved_volumes: Variant = _read_settings().get("volumes", {})
