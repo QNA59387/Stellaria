@@ -1132,6 +1132,51 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 	_batch_flush()
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
 
+## The flamethrower's area, drawn exactly where it burns (user request 2026-10-23: the fire did not show its range): the 60-degree
+## cone (or the full circle with 전방위 화염) out to state.flame_reach() -- the same function the hit test uses, so range cards widen
+## the picture too. A hot-to-red fill, flame bands rolling outward and a bright rim at the reach; it eases in and out with the trigger.
+var _flame_show := 0.0
+func _draw_flame_area() -> void:
+	if state == null or String(state.ship_id) != "flare": return
+	_flame_show = move_toward(_flame_show, 1.0 if state.flame_on else 0.0, get_process_delta_time() * (8.0 if state.flame_on else 4.0))
+	if _flame_show <= 0.01: return
+	var at: Vector2 = state.player
+	var reach: float = state.flame_reach()
+	var ring: bool = state.StartUpgrades.active(state, "su_flare_ring")
+	var facing: float = Vector2(state.aim).angle() if Vector2(state.aim).length_squared() > 0.0 else -PI * 0.5
+	var half: float = PI if ring else float(state.FLAME_HALF_ANGLE)
+	var steps := 40 if ring else 14
+	var a0 := facing - half
+	var a1 := facing + half
+	var t: float = float(state.elapsed)
+	var show := _flame_show
+	# Fill: bright near the nozzle, deep red at the reach.
+	var fill := PackedVector2Array([at])
+	var fill_colours := PackedColorArray([Color(1.0, 0.9, 0.55, 0.45 * show)])
+	for k in steps + 1:
+		fill.append(at + Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps))) * reach)
+		fill_colours.append(Color(1.0, 0.3, 0.08, 0.16 * show))
+	draw_polygon(fill, fill_colours)
+	# Flame bands rolling outward through the area.
+	for k in 4:
+		var u := fposmod(t * 2.6 + float(k) * 0.25, 1.0)
+		var r := reach * (0.15 + 0.85 * u)
+		var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u)
+		draw_arc(at, r, a0, a1, steps, Color(tone, 0.55 * (1.0 - u) * show), 6.0 + 10.0 * u, false)
+	# Flickering tongues along the rim, and the rim itself.
+	var tongues := 16 if ring else 6
+	for k in tongues:
+		var a := lerpf(a0, a1, (float(k) + 0.5) / float(tongues))
+		var flick := 0.6 + 0.4 * sin(t * 23.0 + float(k) * 1.7)
+		var base := at + Vector2.from_angle(a) * reach * 0.82
+		var tip := at + Vector2.from_angle(a) * reach * (1.0 + 0.06 * flick)
+		draw_line(base, tip, Color(1.0, 0.6, 0.2, 0.6 * show), 6.0 * flick, false)
+	draw_arc(at, reach, a0, a1, steps, Color(1.0, 0.75, 0.35, 0.9 * show), 2.5, false)
+	if not ring:
+		draw_line(at, at + Vector2.from_angle(a0) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
+		draw_line(at, at + Vector2.from_angle(a1) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
+	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(1.0, 0.45, 0.12, 0.30 * show)])
+
 ## Light meteors for integrated graphics (2026-10-23: the school laptop is GPU-bound, and the GPU cost is the many small faceted shapes
 ## and ~1,200 draw calls, not the pixel count -- 720p saved only ~30%). On the lowest quality level every meteor but the bosses is a
 ## two-tone faceted gem (a lit and a shaded half) with a rim, and all of them go out as one triangle batch and one line batch.
@@ -1184,6 +1229,7 @@ func _draw_start_upgrade_marks() -> void:
 		draw_arc(enemy.pos, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * share, 32, Color(teal, 0.6 * fade), 2.0, false)
 		var hand: float = float(state.elapsed) * -3.0
 		draw_line(enemy.pos, Vector2(enemy.pos) + Vector2.from_angle(hand) * r * 0.6, Color(teal, 0.7 * fade), 2.0, false)
+	_draw_flame_area()
 	# 플레어's flamethrower (2026-10-23): each puff swells as it flies, white-hot at the nozzle, then orange, red, and a smoky edge.
 	# The puffs are a small pool (state.flame_puffs); on the low graphics levels every other one is drawn.
 	var step_puffs := 1 if quality < 2 else 2

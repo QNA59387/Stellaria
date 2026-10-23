@@ -106,6 +106,13 @@ func _initialize() -> void:
 	for i in 30: fl._flamethrower(1.0 / 60.0)
 	check(ahead.hp < ahead.max_hp and is_equal_approx(aside.hp, aside.max_hp) and is_equal_approx(past.hp, past.max_hp), "the flamethrower burns what is in the cone and reach, nothing beside or beyond")
 	check(not fl.flame_puffs.is_empty() and fl.flame_puffs.size() <= 36 and fl.bullets.is_empty(), "it is a stream of flame (a small pool of puffs), no bullets")
+	var rg := fresh("flare")
+	var reach0: float = rg.flame_reach()
+	var v0: float = rg.stat("velocity")
+	rg.stats["velocity"] = v0 + 0.24
+	rg.aim = Vector2.UP
+	var plain_flame := fresh("flare"); plain_flame.aim = Vector2.UP
+	check(is_equal_approx(rg.flame_reach(), reach0 * (1.0 + v0 + 0.24) / (1.0 + v0)) and rg.flame_covers(rg.player + Vector2(0, -reach0 * 1.15), 0.0) and not plain_flame.flame_covers(plain_flame.player + Vector2(0, -reach0 * 1.15), 0.0), "탄속 cards lengthen the flame's reach, and its hit area with it")
 	var ring := fresh("flare", "su_flare_ring")
 	var hits := []
 	for d: Vector2 in [Vector2(150, 0), Vector2(-150, 0), Vector2(0, 150), Vector2(0, -150)]: hits.append(foe(ring, ring.player + d))
