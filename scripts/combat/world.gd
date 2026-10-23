@@ -276,7 +276,9 @@ func _process(dt: float) -> void:
 	if float(state.dash_time) > _dash_seen + 0.001:
 		dash_bursts.append({"pos": Vector2(state.player) - Vector2(state.dash_dir) * 6.0, "dir": Vector2(state.dash_dir), "life": 0.45})
 	_dash_seen = float(state.dash_time)
-	if not state.paused and state.cards.is_empty() and not state.over:
+	# Explosions, flashes and damage numbers finish playing while the game is paused or a card is picked (user request 2026-10-23:
+	# a big number stood frozen over the cards).
+	if true:
 		for flash: Dictionary in flashes.duplicate():
 			flash.life -= dt
 			if flash.life <= 0: flashes.erase(flash)
@@ -289,7 +291,7 @@ func _process(dt: float) -> void:
 		for id: int in hit_glow.keys():
 			hit_glow[id] -= dt
 			if hit_glow[id] <= 0: hit_glow.erase(id)
-	if not state.paused and state.cards.is_empty() and not state.over: hit_numbers.step(dt)
+	hit_numbers.step(dt)
 	queue_redraw()
 	if number_layer != null: number_layer.queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()

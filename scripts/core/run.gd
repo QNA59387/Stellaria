@@ -84,6 +84,7 @@ var shield_note: Label
 var attribute_panel: Control
 var perk_panel: Control
 var perk_picker: Control
+var _perk_paused := false # the pause the open perk picker holds
 ## The card advice of the open draw (CardValue.recommend): {best, results}; the card faces read it (2026-10-23).
 var card_advice: Dictionary = {}
 var skill_plate: Control
@@ -318,7 +319,12 @@ func _update_camera(dt: float) -> void:
 ## right behind each other get the short version. Without the loop (tests) the cards come at once.
 func _on_cards_requested() -> void:
 	var level_draw: bool = not state.chest_choices
-	if level_draw and is_physics_processing() and not state.over and (modal_kind == "" or modal_kind == "cards"):
+	# Another level-up right behind a pick (the cards panel is still up): the next cards come at once, no celebration and no
+	# moment of live game in between (user request 2026-10-23: the gap drew the eye to the field).
+	if level_draw and modal_kind == "cards":
+		_show_cards()
+		return
+	if level_draw and is_physics_processing() and not state.over and modal_kind == "":
 		overlay.hide()
 		modal_kind = "levelup"
 		var quick: bool = Time.get_ticks_msec() * 0.001 - levelup_last_end < LevelUpFx.CHAIN
@@ -895,8 +901,15 @@ func _update_hud() -> void:
 	perk_panel.update_gauge(state.perk_part(), state.perk_tier)
 	perk_panel.update_perks(state.perks, state.perk_tier)
 	if perk_picker != null:
-		var offer: Array = state.perk_choices() if tutorial == null and modal_kind == "" and state.cards.is_empty() and not state.paused else []
+		var offer: Array = state.perk_choices() if tutorial == null and modal_kind == "" and state.cards.is_empty() and (not state.paused or _perk_paused) else []
 		perk_picker.refresh(offer, state.perk_tier, get_process_delta_time())
+		# The game stands still while the perk picker is open (user request 2026-10-23).
+		if perk_picker.open and not _perk_paused and not state.paused:
+			state.paused = true
+			_perk_paused = true
+		elif not perk_picker.open and _perk_paused:
+			_perk_paused = false
+			if modal_kind == "": state.paused = false
 	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
 	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)

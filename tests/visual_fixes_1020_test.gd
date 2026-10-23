@@ -241,7 +241,7 @@ func verify() -> void:
 	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.hp = 1.0e6; dummy.max_hp = 1.0e6
 	ti.bullets.clear(); ti.fire_timer = 0.0
 	ti.tick(1.0 / 60.0, Vector2.ZERO, dummy.pos, true)
-	check(ti.bullets.size() >= 5 and is_equal_approx(float(ti.bullets[0].radius), 7.5) and float(ti.bullets[0].get("life_max", 0.0)) > 0.0, "타이탄: a shotgun of 5+ big pellets with a short reach (%d)" % ti.bullets.size())
+	check(ti.bullets.size() >= 5 and is_equal_approx(float(ti.bullets[0].radius), 7.5) and not (ti.bullets[0].get("falloff", []) as Array).is_empty(), "타이탄: a shotgun of 5+ big pellets whose damage falls with distance (no range limit since 2026-10-23) (%d)" % ti.bullets.size())
 	check(is_equal_approx(ti.ShipKits.contact_taken_factor(ti), 0.4) and ti.ShipKits.ram_damage(ti) > 25.0, "타이탄: rams for 6x attack and takes 40% contact damage")
 	var pi := fresh()
 	pi.apply_ship("piercer"); pi.player = Vector2(640, 600)
