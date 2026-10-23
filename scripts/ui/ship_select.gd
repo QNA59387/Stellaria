@@ -36,6 +36,7 @@ var info_label: Label
 var cards_label: Label
 var info_rich: RichTextLabel
 var test_zone: Control
+var upgrade_slots: Control
 
 ## Draws the chosen ship large, slowly turning its engines; nothing here touches the run.
 class Preview extends Control:
@@ -172,6 +173,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	test_zone.position = Vector2(372, 308)
 	add_child(test_zone)
 	test_zone.setup(catalog, selected)
+	test_zone.upgrade_changed.connect(func(id: String) -> void: if upgrade_slots != null: upgrade_slots.show_ship(selected, id))
 	# Right: the chart, pros and cons, the start cards.
 	chart = Hex.new()
 	chart.position = Vector2(700, 100)
@@ -206,7 +208,11 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	add_child(info_plate)
 	info_rich = RichTextLabel.new()
 	info_rich.position = Vector2(714, 424)
-	info_rich.size = Vector2(534, 176)
+	info_rich.size = Vector2(262, 176) # the right half holds the starting upgrades (2026-10-24)
+	upgrade_slots = load("res://scripts/ui/start_upgrade_slots.gd").new()
+	upgrade_slots.position = Vector2(988, 424)
+	upgrade_slots.size = Vector2(262, 176)
+	add_child(upgrade_slots)
 	info_rich.bbcode_enabled = true
 	info_rich.scroll_active = false
 	info_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -304,6 +310,7 @@ func _choose(id: String) -> void:
 	role_label.text = "%s  -  속성 %s" % [ship.role, ship.attr]
 	desc_label.text = String(ship.desc)
 	if test_zone != null and test_zone.get("ship_id") != selected: test_zone.choose(selected)
+	if upgrade_slots != null: upgrade_slots.show_ship(selected, String(test_zone.upgrade) if test_zone != null else "")
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	# Short lines only (user request 2026-10-23: no pros/cons, the ultimate and the rest in a few words).
 	var short: Dictionary = SHORT.get(selected, {})

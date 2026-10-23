@@ -375,7 +375,11 @@ func render() -> void:
 	footer.add_theme_constant_override("separation", 14)
 	column.add_child(footer)
 	if shared != null and shared.is_enabled():
-		_button("전체 랭킹" if not show_shared else "이 PC 기록", toggle_source, footer, 190.0)
+		# Two tabs, the shown one lit (2026-10-24: one button named after the other list read as the current one).
+		for pair: Array in [["전체 기록", true], ["이 PC 기록", false]]:
+			var tab_button := _button(String(pair[0]), (func() -> void: pass) if show_shared == bool(pair[1]) else toggle_source, footer, 150.0)
+			tab_button.toggle_mode = true
+			tab_button.button_pressed = show_shared == bool(pair[1])
 		_button("새로고침", refresh_shared, footer, 150.0)
 	_button("메인 메뉴 / ESC", close, footer, 270.0)
 	if admin_state == "": _button("관리자 / Shift+E", request_admin, footer, 270.0)

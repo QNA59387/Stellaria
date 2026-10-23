@@ -1,8 +1,15 @@
 extends SubViewportContainer
 ## The test zone on the ship selection (user request 2026-10-22, sketch: preview top left, test zone below it, numbers on the right):
 ## a small live field with the chosen ship and a dummy in the middle. While the mouse is over the zone, WASD flies the ship, Q dashes
-## and Space fires the ultimate (it recharges in 3 s here); the gun fires on its own at the dummy. The dummy cannot die and heals after
-## 3 s without hits; the damage of the last 5 s shows as DPS. It runs its own RunState and World, nothing touches a real run.
+## and Space fires the ultimate (it recharges in 3 s here), F tries the ship's starting upgrades in turn; the gun fires on its own at the
+## dummy. The dummy heals after 3 s without hits; killed, it drops nothing and comes back where it stood 3 s later, a clock hand sweeping
+## round the spot meanwhile (2026-10-24). Health, shield, dash cells and the ultimate show at the bottom as in a run. The damage of the
+## last 5 s shows as DPS. It runs its own RunState and World, nothing touches a real run.
+
+signal upgrade_changed(id: String)
+
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const RESPAWN := 3.0
 
 const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
@@ -21,6 +28,9 @@ var ship_id := "orion"
 var hits: Array = [] # [time, amount]
 var readout: Label
 var ult_wait := 0.0
+var upgrade := "" # the starting upgrade being tried (F)
+var respawn_left := 0.0 # > 0 while the dummy is dead
+var hud: Control
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -59,7 +69,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(readout)
 	var keys := Label.new()
-	keys.text = "WASD · Q 대쉬 · Space 궁극기"
+	keys.text = "WASD · Q 대쉬 · Space 궁극기 · F 업그레이드"
 	keys.position = Vector2(8, BOX.y - 24.0) * OVERSAMPLE
 	keys.size = Vector2(BOX.x - 16.0, 20.0) * OVERSAMPLE
 	keys.add_theme_font_size_override("font_size", int(13 * OVERSAMPLE))
@@ -68,10 +78,16 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	keys.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
 	keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(keys)
+	hud = Control.new()
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.size = BOX * OVERSAMPLE
+	hud.draw.connect(_draw_hud)
+	add_child(hud)
 	choose(id)
 
 ## Starts the zone over with ship `id`.
-func choose(id: String) -> void:
+func choose(id: String, keep_upgrade: bool = false) -> void:
+	if not keep_upgrade: upgrade = ""
 	ship_id = id
 	if world != null:
 		view.remove_child(world)
@@ -82,14 +98,14 @@ func choose(id: String) -> void:
 	state.spawning = false
 	state.treasure_next = INF
 	# The ship keeps its real maximum health (철벽 요새 measures its charge against it); it is refilled every tick instead.
-	state.player = CENTRE + Vector2(0, 170)
+	state.player = CENTRE + Vector2(0, 120)
 	state.target_mode = "ship"
 	state.ult_charge = 100.0
-	dummy = state.spawn_enemy(CENTRE - Vector2(0, 60), 2)
-	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.max_hp = DUMMY_HP; dummy.hp = DUMMY_HP; dummy.attack = 999.0
-	dummy.test_dummy = true
+	state.start_upgrade = upgrade
+	_spawn_dummy()
 	state.damaged.connect(func(_at: Vector2, amount: float, _tag: String, id_hit: int, _lethal: bool) -> void:
 		if amount > 0.0 and int(id_hit) == int(dummy.id): hits.append([Time.get_ticks_msec() * 0.001, amount]))
+	upgrade_changed.emit(upgrade)
 	world = World.new()
 	world.name = "World"
 	view.add_child(world)
@@ -97,29 +113,87 @@ func choose(id: String) -> void:
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE, 0.0, -(CENTRE - VIEW * 0.5))
 	hits.clear()
 
+func _spawn_dummy() -> void:
+	dummy = state.spawn_enemy(CENTRE - Vector2(0, 60), 2)
+	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.max_hp = DUMMY_HP; dummy.hp = DUMMY_HP; dummy.attack = 999.0
+	dummy.test_dummy = true
+	respawn_left = 0.0
+
+## F: no upgrade -> the first -> the second -> the third -> none; the zone starts over with it.
+func cycle_upgrade() -> void:
+	var ids: Array = [""]
+	for entry: Dictionary in StartUpgrades.of(ship_id): ids.append(String(entry.id))
+	upgrade = ids[(ids.find(upgrade) + 1) % ids.size()]
+	choose(ship_id, true)
+
 func _physics_process(dt: float) -> void:
 	if state == null: return
 	var hovered := screen_rect().has_point(get_global_mouse_position())
 	var move := Vector2.ZERO
 	if hovered:
 		move = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
-	# The dummy stays put and whole, never dies; nothing else spawns.
-	dummy.pos = CENTRE - Vector2(0, 60); dummy.velocity = Vector2.ZERO; dummy.attack = 999.0
+	# The dummy stays put; killed, it comes back after RESPAWN s and drops nothing.
 	var now := Time.get_ticks_msec() * 0.001
-	if not hits.is_empty() and now - float(hits[hits.size() - 1][0]) > 3.0: dummy.hp = dummy.max_hp
-	dummy.hp = maxf(float(dummy.hp), 1.0)
+	if respawn_left > 0.0:
+		respawn_left -= dt
+		if respawn_left <= 0.0: _spawn_dummy()
+	elif not state.enemies.has(dummy) or float(dummy.hp) <= 0.0:
+		respawn_left = RESPAWN
+	else:
+		dummy.pos = CENTRE - Vector2(0, 60); dummy.velocity = Vector2.ZERO; dummy.attack = 999.0
+		if not hits.is_empty() and now - float(hits[hits.size() - 1][0]) > 3.0: dummy.hp = dummy.max_hp
+	state.gems.clear(); state.chests.clear() # no experience or chests here
+	state.xp = 0
 	state.hp = state.max_hp
-	state.advance_frame(dt, move, dummy.pos, true)
-	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 60))
+	state.advance_frame(dt, move, CENTRE - Vector2(0, 60), true)
+	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 140)) # the ship stays above the bottom bars
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	ult_wait = maxf(0.0, ult_wait - dt)
 	if ult_wait <= 0.0 and state.ult_charge < 100.0: state.ult_charge = 100.0
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
-	# The ultimate's state (user report 2026-10-23: some ultimates seemed not to fire; 역행 and 태양 폭발 show little on a lone dummy).
-	var ult_line := "궁극기 준비 · Space" if state.ult_ready() else ("궁극기 사용! 재충전 %.0f초" % ult_wait if ult_wait > 0.0 else "")
-	readout.text = "DPS %s\n%s" % [_short(total / 5.0), ult_line]
+	readout.text = "DPS %s" % _short(total / 5.0)
+	hud.queue_redraw()
+
+## Health, shield, the dash cells and the ultimate along the bottom, and the dummy's return clock (2026-10-24).
+func _draw_hud() -> void:
+	if state == null: return
+	var k := OVERSAMPLE
+	var font: Font = Fonts.ui()
+	var left := 10.0 * k
+	var width := (BOX.x - 20.0) * k
+	var y := (BOX.y - 52.0) * k
+	# Health and shield bars.
+	hud.draw_rect(Rect2(left, y, width, 7.0 * k), Color(0, 0, 0, 0.6))
+	hud.draw_rect(Rect2(left, y, width * clampf(float(state.hp) / maxf(1.0, float(state.max_hp)), 0.0, 1.0), 7.0 * k), Color("3fd95f"))
+	var shield_max: float = state.stat("shield")
+	if shield_max > 0.0:
+		hud.draw_rect(Rect2(left, y + 9.0 * k, width, 4.0 * k), Color(0, 0, 0, 0.6))
+		hud.draw_rect(Rect2(left, y + 9.0 * k, width * clampf(float(state.shield) / shield_max, 0.0, 1.0), 4.0 * k), Color("4d8dff"))
+	# Dash cells, then the ultimate gauge on the right.
+	var cells := int(round(state.max_stamina() / state.DASH_COST))
+	for i in cells:
+		var fill := clampf(float(state.stamina) / state.DASH_COST - float(i), 0.0, 1.0)
+		var cell := Rect2(left + float(i) * 22.0 * k, y + 16.0 * k, 18.0 * k, 5.0 * k)
+		hud.draw_rect(cell, Color(0, 0, 0, 0.6))
+		hud.draw_rect(Rect2(cell.position, Vector2(cell.size.x * fill, cell.size.y)), Color("c4f04a") if fill >= 1.0 else Color("c4f04a", 0.5))
+	var ult := clampf(float(state.ult_charge) / 100.0, 0.0, 1.0)
+	var centre := Vector2(left + width - 9.0 * k, y + 18.0 * k)
+	hud.draw_arc(centre, 7.0 * k, 0.0, TAU, 32, Color(0, 0, 0, 0.6), 3.0 * k)
+	hud.draw_arc(centre, 7.0 * k, -PI * 0.5, -PI * 0.5 + TAU * ult, 32, Color("ffd65c") if ult >= 1.0 else Color("9f7bff"), 3.0 * k)
+	# The dummy's return: a dial at its spot whose hand sweeps once round in RESPAWN s, the swept part filled.
+	if respawn_left > 0.0:
+		var spot := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
+		var r := 26.0 * k
+		var done := 1.0 - respawn_left / RESPAWN
+		var pie := PackedVector2Array([spot])
+		for i in 33: pie.append(spot + Vector2.from_angle(-PI * 0.5 + TAU * done * float(i) / 32.0) * r)
+		hud.draw_circle(spot, r, Color(0.05, 0.1, 0.2, 0.55))
+		if done > 0.0: hud.draw_colored_polygon(pie, Color(0.5, 0.85, 1.0, 0.35))
+		hud.draw_arc(spot, r, 0.0, TAU, 48, Color(0.6, 0.9, 1.0, 0.9), 2.0 * k)
+		hud.draw_line(spot, spot + Vector2.from_angle(-PI * 0.5 + TAU * done) * r, Color(1, 1, 1), 2.0 * k)
+		hud.draw_string(font, spot + Vector2(-r, r + 18.0 * k), "%.1f" % respawn_left, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(13 * k), Color(0.85, 0.92, 1.0))
 
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:
@@ -127,6 +201,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
 			if state.try_ultimate(): ult_wait = 3.0
+			get_viewport().set_input_as_handled()
+		elif (event as InputEventKey).physical_keycode == KEY_F:
+			cycle_upgrade()
 			get_viewport().set_input_as_handled()
 		elif (event as InputEventKey).physical_keycode == KEY_Q:
 			var move := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
