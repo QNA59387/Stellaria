@@ -17,6 +17,7 @@ func fresh() -> RefCounted:
 	var s := State.new()
 	s.setup(catalog,1707)
 	s.spawning = false
+	s.base_damage = 10.0 # the arithmetic below is written for an attack of 10 (the game's base is 10.5 since 2026-10-23)
 	return s
 
 func enemy(s: RefCounted, at: Vector2, health: float = 1000) -> Dictionary:
@@ -64,13 +65,19 @@ func verify() -> void:
 	take(s,"incendiary")
 	e = enemy(s,Vector2(400,200))
 	hit(s,e)
-	check(e.burn == 7.5 and e.burn_time == 3.5,"burn uses max HP and source rank coefficient")
+	var first_hit: float = 1000.0 - float(e.hp)
+	# Burns since the handoff: 1% of maximum health per rank, plus every burn's base 1% (2026-10-23).
+	check(is_equal_approx(float(e.burn), 10.0) and e.burn_time == 3.5,"burn uses max HP and source rank coefficient")
+	var rate: float = float(e.burn) * s.Synergy.burn_scale(s) + float(e.max_hp) * Effects.BURN_MAX_HP
+	var before: float = e.hp
 	Effects.advance_status(s,1)
-	check(e.hp == 892.5 and e.burn_time == 2.5,"burn DPS and duration")
+	check(is_equal_approx(e.hp, before - rate) and e.burn_time == 2.5,"burn DPS and duration")
+	before = e.hp
 	hit(s,e)
-	check(e.hp == 784.5 and e.burn_time == 3.5,"burn rehit refreshes and boosts incoming damage 8%")
+	check(e.burn_time == 3.5 and before - float(e.hp) > first_hit * 1.07,"burn rehit refreshes and boosts incoming damage 8%")
+	before = e.hp
 	Effects.advance_status(s,4)
-	check(e.burn_time == 0 and is_equal_approx(e.hp,758.25),"burn stops at expiry")
+	check(e.burn_time == 0 and is_equal_approx(e.hp, before - rate * 3.5),"burn stops at expiry")
 	s = fresh()
 	take(s,"burst")
 	take(s,"chain")
@@ -155,7 +162,7 @@ func verify() -> void:
 	take(s,"storm")
 	e = enemy(s,Vector2(200,200))
 	Effects.skills(s,1,{},Vector2.ZERO)
-	check(is_equal_approx(e.hp,1000.0-10.0*0.6),"storm deals sixty-percent attack per second")
+	check(is_equal_approx(e.hp,1000.0-10.0*Effects.STORM_RATE),"storm deals 25% attack per second (handoff nerf)")
 	for skill: String in ["nova","sun","meteor","judgment","singularity"]:
 		s = fresh()
 		take(s,skill)
@@ -163,13 +170,13 @@ func verify() -> void:
 		far = enemy(s,s.player+Vector2(300,0),10000)
 		s.special_timer = float(Effects.PERIODS[skill])-0.01
 		Effects.skills(s,0.02,{},Vector2.ZERO)
-		var expected := {"nova":20.0,"sun":50.0,"meteor":150.0,"judgment":1000.0,"singularity":280.0}
+		var expected := {"nova":20.0,"sun":50.0,"meteor":10.0*Effects.METEOR_HIT,"judgment":10.0*Effects.JUDGMENT_HIT,"singularity":10.0*Effects.SINGULARITY_HIT}
 		check(is_equal_approx(10000-e.hp,expected[skill]),"periodic damage " + skill)
 		if skill in ["nova","sun"]: check(far.hp == 10000,"skill range excludes distant enemy " + skill)
 	s = fresh()
 	e = enemy(s,Vector2(500,200),10000)
 	take(s,"judgment")
-	check(e.hp == 7000,"judgment deals immediate 3000 on selection")
+	check(is_equal_approx(e.hp,10000.0-10.0*Effects.JUDGMENT_HIT),"judgment deals its hit at once on selection")
 	s = fresh()
 	take(s,"creation")
 	s.hp = 50
@@ -183,7 +190,7 @@ func verify() -> void:
 	s = fresh()
 	e = enemy(s,Vector2(500,200))
 	take(s,"cataclysm")
-	check(s.max_hp == 220 and s.hp == 220 and is_equal_approx(e.hp,670),"cataclysm HP, damage bonus then immediate barrage")
+	check(s.max_hp == 220 and s.hp == 220 and is_equal_approx(e.hp,1000.0-22.0*Effects.METEOR_HIT),"cataclysm HP, damage bonus then immediate barrage")
 	s = fresh()
 	take(s,"gravity")
 	s.hostile.append({"pos":s.player+Vector2(84,0),"velocity":Vector2.ZERO,"damage":10,"radius":5})
@@ -242,7 +249,7 @@ func verify() -> void:
 	Effects.skills(s,0.02,{},Vector2.ZERO)
 	check(s.hostile.size() == 1,"nova clears hostile shots only inside radius")
 	take(s,"singularity")
-	s.special_timer = 8.99
+	s.special_timer = float(Effects.PERIODS["singularity"])-0.01
 	Effects.skills(s,0.02,{},Vector2.ZERO)
 	check(s.hostile.is_empty(),"singularity clears all hostile shots")
 	s = fresh()

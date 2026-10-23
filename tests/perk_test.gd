@@ -17,6 +17,7 @@ func fresh() -> RefCounted:
 	var s := State.new()
 	s.setup(root.get_node("App").source_catalog, 16102027)
 	s.spawning = false; s.treasure_next = INF; s.player = Vector2(600, 400); s.hp = 100000; s.max_hp = 100000
+	s.auto_perk_draw = true # this suite checks the perk rules through the draw path (players use the ALT picker since 2026-10-23)
 	return s
 
 func target(s: RefCounted, at: Vector2) -> Dictionary:
@@ -67,7 +68,7 @@ func verify() -> void:
 	s.hostile.append({"pos": Vector2(660, 400), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
 	s.hostile.append({"pos": Vector2(1100, 100), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
 	check(s.try_parry() and s.hostile.size() == 1 and s.bullets.size() == 1, "parry reflects the near shot and leaves the far one")
-	check(s.invincible >= 0.34 and not s.try_parry(), "a moment of invulnerability, then a cooldown")
+	check(s.parry_time > 0.0 and s.parry_landed and not s.try_parry(), "a parry window (it blocks hits since 2026-10-23), then a cooldown")
 	s.parry_cd = 0.0
 	check(s.try_parry(), "ready again once the cooldown is over")
 	s = fresh()
@@ -78,8 +79,11 @@ func verify() -> void:
 	s.fire_bullet(Vector2(620, 400), Vector2.RIGHT, 100.0)
 	var bullet: Dictionary = s.bullets[0]
 	check(bool(bullet.boomerang), "the bullet is a boomerang")
-	for i in 20: s.tick(0.05, Vector2.ZERO, s.player, false)
-	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), 40.0), "it turns back at 40% damage")
+	var sent: float = float(bullet.damage)
+	for i in 60:
+		s.tick(0.05, Vector2.ZERO, s.player, false)
+		if bool(bullet.get("returning", false)): break
+	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), sent * 0.6), "it turns back at 60% damage (2026-10-23)")
 	for i in 80: s.tick(0.05, Vector2.ZERO, s.player, false)
 	check(not s.bullets.has(bullet), "and is gone once it is back at the ship")
 	# --- 벽 반사탄.
@@ -105,18 +109,18 @@ func verify() -> void:
 	s = fresh(); s.stats["perk_laser"] = 1.0
 	var guard_foe := target(s, Vector2(900, 400))
 	Synergy.fire_beam(s, Vector2(620, 400), Vector2.RIGHT, 100.0)
-	check(is_equal_approx(guard_foe.max_hp - guard_foe.hp, 70.0 + 105.0), "the beam does 70% of the shot, and its reflection comes back for 70% x 1.5")
+	check(is_equal_approx(guard_foe.max_hp - guard_foe.hp, 130.0 + 195.0), "the beam does 130% of the shot (2026-10-23), and its reflection 130% x 1.5")
 	s = fresh(); s.stats["perk_laser"] = 1.0
 	var reflected_foe := target(s, Vector2(1100, 560))
 	Synergy.fire_beam(s, Vector2(620, 400), Vector2(1, 1).normalized(), 100.0)
-	check(is_equal_approx(reflected_foe.max_hp - reflected_foe.hp, 105.0), "an enemy only on the reflected segment takes the +50% hit")
+	check(is_equal_approx(reflected_foe.max_hp - reflected_foe.hp, 195.0), "an enemy only on the reflected segment takes the +50% hit")
 	check(s.beams.size() == 2, "a beam is drawn as two segments")
 	# --- 최후의 반격.
 	s = fresh(); s.stats["perk_lastword"] = 1.0; s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0
 	foe = target(s, Vector2(800, 400))
 	s.hostile.append({"pos": Vector2(900, 100), "velocity": Vector2.ZERO, "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
 	s.hurt(50.0)
-	check(not s.dying and is_equal_approx(s.hp, 20.0) and s.hostile.is_empty() and foe.hp < foe.max_hp and s.invincible >= 2.9, "the fatal hit is held off: 20% health, shots gone, a blast")
+	check(not s.dying and is_equal_approx(s.hp, 50.0) and s.hostile.is_empty() and foe.hp < foe.max_hp and s.invincible >= 2.9, "the fatal hit is held off: 50% health (2026-10-23), shots gone, a blast")
 	s.invincible = 0.0; s.hp = 5.0
 	s.hurt(50.0)
 	check(s.dying or s.hp <= 0.0, "only once per run")
@@ -193,7 +197,7 @@ func verify() -> void:
 	s.enemies.erase(big)
 	s = fresh(); s.max_hp = 100.0; s.hp = 50.0; s.stats["blood_price"] = 40.0
 	plain = s.base_damage * (1 + s.stat("damage"))
-	check(is_equal_approx(s.attack_damage(), plain * 1.2), "피의 대가: +40% x (1 - hp)")
+	check(is_equal_approx(s.attack_damage(), plain * (1.0 + 0.4 * Synergy.missing_part(s))), "피의 대가: +40% x the missing part (full at 30% health since the handoff)")
 	# --- The new lines are offered only after their source.
 	s = fresh()
 	check(not CardLines.available(CardLines.line_by_id("seeker_life"), s.stats, s.owned, 5), "seeker lines wait for a summon source")
