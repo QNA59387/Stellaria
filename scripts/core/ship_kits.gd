@@ -20,7 +20,7 @@ const WEAPONS := {
 	"splitter": {"rate": 1.0, "damage": 0.9, "pellets": 0, "spread": 1.8, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"titan": {"rate": 0.6, "damage": 10.0 / 7.0, "pellets": 4, "spread": 1.1, "speed": 1.45, "radius": 7.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "falloff": [110.0, 245.0, 0.5]},
 	"swift": {"rate": 2.0, "damage": 0.55, "pellets": 0, "spread": 0.7, "speed": 1.3, "radius": 3.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	"piercer": {"rate": 0.8, "damage": 1.3, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0},
+	"piercer": {"rate": 0.8, "damage": 1.3, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
 }
 
 ## The text shown on the selection screen.
@@ -34,7 +34,7 @@ const TRAITS := {
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염구", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
-	"swift": "연사 (두 배 빠르고 가벼운 탄)", "piercer": "가속 창 (느리게 나가 점점 빨라짐)",
+	"swift": "연사 (두 배 빠르고 가벼운 탄)", "piercer": "가속 창 (점점 빨라지고 벽에 한 번 튕김)",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

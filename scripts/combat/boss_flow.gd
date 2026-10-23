@@ -8,7 +8,7 @@ const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 3000.0
 ## The final boss has two bars of 15000 (user decision 2026-10-20): the first runs phases 1-2,
 ## then it transforms and the second, full again, runs phases 3-4.
-const FINAL_BOSS_HEALTH := 15000.0
+const FINAL_BOSS_HEALTH := 12000.0 # 15000 -> 12000 per bar (user 2026-10-23: "too much health")
 const FINAL_BOSS_BARS := 2
 const TRANSFORM_TIME := 3.0
 ## The evolution (user request 2026-10-21): when the first bar empties the final boss bursts, the view

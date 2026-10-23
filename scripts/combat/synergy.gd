@@ -332,7 +332,7 @@ const PERK_PAIRS := {
 		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 가까운 적 탄을 적에게 되받아치고 잠깐 무적이 됩니다. (재사용 4초)"},
 	],
 	20: [
-		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 40%)"},
+		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 60%)"},
 		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 한 번 튕기고, 튕긴 뒤에는 피해가 50% 늘어납니다. 관통이 +3 됩니다."},
 	],
 	30: [
@@ -431,7 +431,7 @@ static func boomerang_turn(bullet: Dictionary) -> void:
 	if bool(bullet.get("returning", false)): return
 	bullet.returning = true
 	bullet.hit = {}
-	bullet.damage = float(bullet.damage) * 0.4
+	bullet.damage = float(bullet.damage) * 0.6 # 40% -> 60% on the way back (user request 2026-10-23)
 	bullet.pierce = 99
 	bullet.target_id = 0
 

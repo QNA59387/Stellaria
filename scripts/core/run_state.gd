@@ -1105,6 +1105,8 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
 		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
+		# 피어서's lance bounces off the field's walls (user request 2026-10-23).
+		if int(kit.get("bounce", 0)) > 0: bullet.bounce_left = maxi(int(bullet.bounce_left), int(kit.bounce))
 		bullet.style = ship_id
 	bullets.append(bullet)
 	shots_fired += 1
@@ -1315,6 +1317,8 @@ func apply_ship(id: Variant) -> bool:
 	return true
 
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
+	# 타이탄 is never offered homing (user report 2026-10-23: its five pellets converged on one point and hit as one).
+	if ship_id == "titan": available = available.filter(func(card: Dictionary) -> bool: return String(card.get("effect", "")) != "homing")
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
 		return CardLines.draw(available, stats, owned, level, attribute, luck_multiplier(false), count, rng)

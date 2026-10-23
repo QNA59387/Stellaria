@@ -1,0 +1,38 @@
+# Plan for the 2026-10-23 feedback (see USER_FEEDBACK_20261023.md)
+
+Order: small rule fixes first (each verified by headless tests), then flow, readability, the final boss, perks, looks.
+Not in this plan until discussed with the user: per-ship starting upgrades, 플레어 Ember rework, the global damage buff's size.
+
+## Batch A — rule fixes (start now)
+1. 타이탄 never offered homing (its 5 pellets converged into one hit).
+2. 피어서: shots bounce off the field walls (once at first).
+3. Returning shot (돌아오는 탄) perk: damage up to +60% on the way back.
+4. Final boss barrier (방벽) health 300.
+5. Final boss health lower: 15000 -> 12000 (the user said "too much"; the exact number to confirm).
+
+## Batch B — level-up / perk flow
+1. Perk picker pauses the game while open.
+2. Several level-ups in a row: the next cards show at once (no live gap).
+3. Damage numbers and explosion effects keep animating while paused (no huge number stuck during a pick).
+
+## Batch C — readability
+1. HUD panels fade when the ship or an enemy is under them.
+2. Card and ship-select texts: short, key numbers coloured, no overlap.
+3. Spread upgrades use the ship's own bullet look.
+
+## Batch D — final boss
+1. Phase 3 entry: zoom the view out first; a stronger entry motion and title.
+2. Rotating laser: no gap; danger lines mark every sweep direction.
+3. Remove the pattern that practically needs a dash.
+4. Phase 3: the usable area shrinks slowly.
+5. "Move to a zone" -> the boss places cover; hide behind it while it charges a terrain collapse.
+6. Rock tether laser: an unbroken tether ends with the rock thrown at the player (hard to dodge).
+7. Chasing orb: charge 0.5 s, explode, repeat; speed +15%.
+8. New phase-3 pattern at half health: mini 절단자 (5000) dashes, splits into two tiny ones (1000), which dash and explode.
+
+## Batch E — perks
+1. 패링 perk reworked (nobody picks it).
+2. One-more-life and laser perks raised to tier-2 level; the laser must never hurt the player's damage.
+
+## Later (discuss first)
+- Per-ship starting upgrades (3 choices each), 플레어 as Ember, 피어서 and others' signature traits, the global damage buff.

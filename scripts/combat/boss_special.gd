@@ -33,7 +33,8 @@ static func core(s: RefCounted, e: Dictionary) -> Dictionary:
 	at = at.clamp(Vector2(100,150),Vector2(1180,580))
 	if int(e.kind) == 14 and int(e.phase) == 3 and s.boss_arena_radius < 700:
 		at = Vector2(640,370)+(at-Vector2(640,370)).limit_length(s.boss_arena_radius-58)
-	var hp := maxf(50,float(e.max_hp)*(0.015 if int(e.kind) == 14 else 0.035))
+	# The final boss's barrier core has a fixed 300 health (user request 2026-10-23); the mid boss keeps 3.5% of its maximum.
+	var hp := 300.0 if int(e.kind) == 14 else maxf(50,float(e.max_hp)*0.035)
 	var result := {"id":-s.uid,"owner":int(e.id),"kind":int(e.kind),"pos":at,
 		"hp":hp,"max_hp":hp,"life":8.0,"radius":36.0}
 	s.boss_cores.append(result); e.special_lock = 8.0
