@@ -328,16 +328,16 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 # --- Perks (specialties chosen at level 10, 20, 30; the same for every ship) -------------------------------
 const PERK_PAIRS := {
 	10: [
-		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬하는 동안 무적이 됩니다."},
-		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 0.3초 동안 탄·레이저·장판 등 거의 모든 공격을 막고, 가까운 적 탄은 공격력 5배로 되받아칩니다. 막으면 3초간 공격력 +30%. 재사용 2초, 아무것도 못 막으면 대기 없음."},
+		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
+		{"id": "perk_parry", "name": "패링", "description": "우클릭: 0.3초간 거의 모든 공격 막기, 적 탄 반사 (공격력 5배). 성공 시 3초간 공격력 +30%", "note": "재사용 2초 · 실패 시 대기 없음"},
 	],
 	20: [
-		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 60%)"},
-		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 한 번 튕기고, 튕긴 뒤에는 피해가 50% 늘어납니다. 관통이 +3 됩니다."},
+		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적 관통 (피해 60%)"},
+		{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%), 관통 +3"},
 	],
 	30: [
-		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통 무한, 벽에 한 번 튕기면 피해 +50%. 레이저 피해 130%. (돌아오는 탄·벽 반사탄은 적용되지 않음)"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 막고 체력 50%로 일어섭니다. 적 탄이 모두 사라지고 공격력 40배 폭발. 120초마다 다시 충전됩니다."},
+		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저 (피해 130%, 무한 관통), 벽 반사 시 피해 +50%", "note": "돌아오는 탄·벽 반사탄 미적용"},
+		{"id": "perk_lastword", "name": "최후의 반격", "description": "치명 피해를 막고 체력 50%로 부활, 적 탄 제거 + 공격력 40배 폭발", "note": "120초마다 충전"},
 	],
 }
 
@@ -346,7 +346,7 @@ static func perk_pair(level: int, owned: Dictionary) -> Array[Dictionary]:
 	if not PERK_PAIRS.has(level): return pair
 	for perk: Dictionary in PERK_PAIRS[level]:
 		if int(owned.get(perk.id, 0)) > 0: return []
-		pair.append({"id": perk.id, "name": perk.name, "tier": 7, "effect": perk.id, "value": 1.0, "description": perk.description, "cap": 1, "perk": true})
+		pair.append({"id": perk.id, "name": perk.name, "tier": 7, "effect": perk.id, "value": 1.0, "description": perk.description, "note": perk.get("note", ""), "cap": 1, "perk": true})
 	return pair
 
 ## Per-tick perk upkeep: the laser flashes fade.
@@ -369,11 +369,11 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
 	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)):
 		var up: Dictionary = s.StartUpgrades.find("su_piercer_refract")
-		# 2026-10-23: slower at first (25%), and the top speed is the lance's own top speed with every speed card counted;
+		# 2026-10-23: slower at first (10%), topping out at 60% of the lance's own top speed with every speed card counted;
 		# the pieces do not pierce, and the split flashes.
 		var speed: float = Vector2(bullet.velocity).length()
-		var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity"))
-		s.effect.emit("refract_split", bullet.pos, Vector2(bullet.velocity).normalized(), 46.0)
+		var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity")) * float(up.top_share)
+		s.effect.emit("refract_split", bullet.pos, Vector2(bullet.velocity).normalized(), 22.0)
 		for side in [-1.0, 1.0]:
 			var piece: Dictionary = bullet.duplicate(true)
 			piece.split = true

@@ -160,6 +160,7 @@ func _draw_card(i: int) -> void:
 	card.draw_line(Vector2(40, 142), Vector2(s.x - 40, 142), Color(ORANGE, 0.35), 1.0)
 	var body_font := Fonts.ui()
 	card.draw_multiline_string(body_font, Vector2(18, 164), String(perk.description), HORIZONTAL_ALIGNMENT_CENTER, s.x - 36, 14, 5, Color(DIM.lerp(TEXT, 0.5 if hot else 0.0)))
+	if String(perk.get("note", "")) != "": card.draw_string(body_font, Vector2(18, s.y - 18), String(perk.note), HORIZONTAL_ALIGNMENT_CENTER, s.x - 36, 12, Color(0.62, 0.66, 0.74))
 
 ## The "a perk can be chosen" prompt, pulsing, while the picker is closed.
 func _draw_prompt() -> void:

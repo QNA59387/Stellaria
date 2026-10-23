@@ -2984,12 +2984,14 @@ func _draw_world() -> void:
 			var split_u: float = 1.0 - clampf(float(flash.life) / 0.4, 0.0, 1.0)
 			var fade := 1.0 - split_u
 			var r: float = float(flash.radius)
-			draw_circle(flash.pos, r * (0.25 + 0.5 * split_u), Color(1.0, 1.0, 1.0, 0.7 * fade * fade))
-			draw_arc(flash.pos, r * (0.4 + 0.8 * split_u), 0.0, TAU, 32, Color(0.85, 0.7, 1.0, 0.9 * fade), 3.0, false)
-			for side in [-0.45, 0.45]:
-				var ray: Vector2 = Vector2(flash.to).rotated(side) * r * (0.6 + 1.4 * split_u)
-				draw_line(flash.pos, Vector2(flash.pos) + ray, Color(0.95, 0.85, 1.0, 0.85 * fade), 3.0)
-			glows.append([flash.pos, r * 1.6, Color(0.8, 0.6, 1.0, 0.55 * fade)])
+			# A small white flare (2026-10-23: the violet ring did not read): a bright core, a soft halo, a four-point glint.
+			draw_circle(flash.pos, r * 1.1, Color(0.9, 0.85, 1.0, 0.25 * fade))
+			draw_circle(flash.pos, r * 0.6, Color(1.0, 1.0, 1.0, 0.6 * fade))
+			draw_circle(flash.pos, r * 0.3, Color(1.0, 1.0, 1.0, fade))
+			for k in 4:
+				var arm := Vector2.from_angle(PI * 0.25 + float(k) * PI * 0.5) * r * (1.2 + 0.8 * split_u)
+				draw_line(Vector2(flash.pos) - arm * 0.15, Vector2(flash.pos) + arm, Color(1.0, 1.0, 1.0, 0.9 * fade), 2.0)
+			glows.append([flash.pos, r * 2.2, Color(1.0, 0.95, 1.0, 0.8 * fade)])
 		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
 		elif flash.kind == "void_burst": _draw_void_burst(flash)
 		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)

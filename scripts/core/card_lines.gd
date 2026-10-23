@@ -125,10 +125,13 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var value := minf(float(line.values[index]), float(line.limit) - current)
 	var after := current + value
 	var unit := String(line.unit)
-	var description := "%s +%s%s  (현재 +%s → +%s  ·  한도 %s%s)" % [
-		line.text, number_text(value), unit, number_text(current), number_text(after), number_text(float(line.limit)), unit]
+	# Short effect; the stacking and the cap go in the grey note (user request 2026-10-23).
+	var text := String(line.text)
+	if text.contains(" ("): text = text.substr(0, text.find(" ("))
+	var description := "%s +%s%s" % [text, number_text(value), unit]
+	var note := "현재 +%s → +%s  ·  최대 %s%s" % [number_text(current), number_text(after), number_text(float(line.limit)), unit]
 	return {"id": "line:" + String(line.id), "name": line.name, "tier": index if String(line.kind) == "rarity" else mini(3, index),
-		"effect": line.get("effect", line.id), "value": value, "description": description, "cap": MAX_PICKS, "line": true, "attr": line.attr}
+		"effect": line.get("effect", line.id), "value": value, "description": description, "note": note, "cap": MAX_PICKS, "line": true, "attr": line.attr}
 
 ## The attribute group of a catalog card: its first family mark, or neutral.
 static func group_of(card: Dictionary) -> String:
