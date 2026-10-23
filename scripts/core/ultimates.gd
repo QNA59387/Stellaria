@@ -56,6 +56,15 @@ const ZONE_RADIUS := 300.0
 const ZONE_TICK := 0.25
 const ZONE_CUT := 0.08 # 13 cuts reach 100% within the 4 s field (2026-10-22)
 const ZONE_CAP := 0.5
+const BOSS_CUT_PER_CAST := 0.25
+const BOSS_CASTS := 2 # 절대 균열 locks after this many casts on a living boss
+
+## Whether the ship's ultimate is locked now (피어서 after BOSS_CASTS casts on a boss that still lives; user decision 2026-10-23).
+static func locked(s: RefCounted) -> bool:
+	if String(s.ship_id) != "piercer": return false
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0 and int(enemy.kind) in [13, 14] and int(enemy.get("ult_casts", 0)) >= BOSS_CASTS: return true
+	return false
 
 static func activate(s: RefCounted, ship_id: String) -> void:
 	match ship_id:
@@ -258,8 +267,16 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 		if enemy.hp <= 0: continue
 		if enemy.pos.distance_to(zone.pos) > float(zone.radius) + float(enemy.radius): continue
 		var boss: bool = int(enemy.kind) in [13, 14]
-		# Meteors can be cut all the way (2026-10-22): at 100% they burst; bosses stop at 25%.
-		var cap: float = ZONE_CAP * 0.5 if boss else 1.0
+		# Meteors can be cut all the way (2026-10-22): at 100% they burst. A boss loses up to 25% per cast, and each cast adds another 25%
+		# (user decision 2026-10-23); after the second cast on a boss the ultimate locks while that boss lives (boss_locks_ultimate).
+		var cap: float = 1.0
+		if boss:
+			var casts: Dictionary = zone.get("bosses", {})
+			if not casts.has(int(enemy.id)):
+				casts[int(enemy.id)] = true
+				zone.bosses = casts
+				enemy.ult_casts = int(enemy.get("ult_casts", 0)) + 1
+			cap = minf(0.95, BOSS_CUT_PER_CAST * float(enemy.ult_casts))
 		var origin: float = float(enemy.get("ult_origin", enemy.max_hp))
 		enemy.ult_origin = origin
 		var cut: float = float(enemy.get("ult_cut", 0.0))

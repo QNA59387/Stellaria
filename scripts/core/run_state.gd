@@ -1483,7 +1483,7 @@ func ult_ready() -> bool:
 
 ## Fires the ultimate when it is charged: the charge is spent and the ship's ultimate runs (see ultimates.gd).
 func try_ultimate() -> bool:
-	if over or dying or paused or not ult_ready(): return false
+	if over or dying or paused or not ult_ready() or Ultimates.locked(self): return false
 	ult_charge = 0.0
 	ult_uses += 1
 	event.emit("ultimate")

@@ -9,6 +9,8 @@ const GAP := 1.6
 const THICK := 6.0
 var value := 0.0 # 0..1
 var ready_to_fire := false
+## Locked (Overwatch's "cannot use" look, user request 2026-10-23): grey ring, a red slash over the emblem and LOCK on the tag.
+var locked := false
 var title := "ULT"
 var ship_id := "orion"
 ## The moment it fills (user request 2026-10-21, as when an Overwatch ultimate is ready): a burst that
@@ -94,9 +96,14 @@ func _draw() -> void:
 		for k in 2:
 			var spread := clampf((1.0 - _burst) * 1.3 - float(k) * 0.25, 0.0, 1.0)
 			if spread > 0.0 and spread < 1.0: draw_arc(c, r + 4.0 + 30.0 * spread, 0.0, TAU, 48, Color(colour.lightened(0.4), 1.0 - spread), 3.0 * (1.0 - spread) + 1.0, true)
+	if locked:
+		draw_circle(c, r + THICK * 0.5 + 1.0, Color(0.05, 0.05, 0.08, 0.72), true, -1.0, true)
+		draw_arc(c, r - 6.0, 0.0, TAU, 40, Color(1.0, 0.25, 0.28), 3.0, true)
+		var d := Vector2.from_angle(-PI * 0.25) * (r - 6.0)
+		draw_line(c - d, c + d, Color(1.0, 0.25, 0.28), 3.5, true)
 	var tag := Rect2(Vector2(c.x - 27.0, 72.0), Vector2(54, 19))
 	draw_rect(tag, Color(0.02, 0.03, 0.07, 0.95))
 	if ready_to_fire: draw_rect(tag.grow(2.0 + 1.5 * pulse), Color(colour, 0.35 * pulse), false, 3.0)
-	draw_rect(tag, colour, false, 1.5)
-	var text := "SPACE" if ready_to_fire else "%d%%" % int(value * 100.0)
+	draw_rect(tag, Color(1.0, 0.25, 0.28) if locked else colour, false, 1.5)
+	var text := "LOCK" if locked else ("SPACE" if ready_to_fire else "%d%%" % int(value * 100.0))
 	draw_string(TAG_FONT, Vector2(tag.position.x, tag.position.y + 15.0), text, HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 12 if ready_to_fire else 14, Color(1, 1, 1))

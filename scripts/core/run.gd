@@ -902,7 +902,8 @@ func _update_hud() -> void:
 	parry_chip.set("remaining", state.parry_cd)
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
-	ult_gauge.ready_to_fire = state.ult_ready()
+	ult_gauge.locked = state.Ultimates.locked(state)
+	ult_gauge.ready_to_fire = state.ult_ready() and not ult_gauge.locked
 	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate
 	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%  ·  %s" % [ship_ult.name, ship_ult.desc, int(state.ult_charge / State.Ultimates.MAX * 100.0), "스페이스바로 발동" if state.ult_ready() else "처치와 시간으로 충전"]
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)

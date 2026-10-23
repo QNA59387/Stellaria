@@ -105,6 +105,22 @@ func verify() -> void:
 	for i in 45: s.tick(0.1, Vector2.ZERO, s.player, false)
 	check(s.ult_freeze <= 0.0, "and it lets go after five seconds")
 	s.enemies.erase(boss)
+	# --- 피어서 on a boss (user decision 2026-10-23): 25% per cast, locked after two casts while the pboss lives.
+	var pb := fresh("piercer")
+	var pboss: Dictionary = pb.spawn_enemy(pb.player, 13)
+	pboss.speed = 0.0; pboss.velocity = Vector2.ZERO; pboss.pos = pb.player
+	var full: float = float(pboss.max_hp)
+	for cast in 2:
+		fire(pb)
+		for i in 300:
+			pboss.pos = pb.player
+			pb.invincible = 99.0; pb.hp = pb.max_hp # the boss's body would kill the ship over 10 s
+			pb.tick(1.0 / 60.0, Vector2.ZERO, pb.player, false)
+		check(is_equal_approx(float(pboss.get("ult_cut", 0.0)), 0.25 * float(cast + 1)), "cast %d cuts the boss to -%d%% (got %.2f)" % [cast + 1, 25 * (cast + 1), float(pboss.get("ult_cut", 0.0))])
+	pb.add_ult(1000.0)
+	check(Ultimates.locked(pb) and not pb.try_ultimate(), "after two casts on a living boss the ultimate is locked")
+	pboss.hp = 0.0
+	check(not Ultimates.locked(pb), "and unlocks when that boss is gone (max %.0f)" % full)
 	# --- 피어서
 	s = fresh("piercer")
 	s.hp = 50.0
