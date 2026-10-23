@@ -48,7 +48,7 @@ const LINES := [
 	{"id": "full_atk", "attr": "체력", "name": "풀피 공격", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [4, 6, 9, 12, 16, 21, 28], "text": "체력이 가득일 때 공격력"},
 	{"id": "crisis_guard", "attr": "체력", "name": "위기 방어", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력 30% 미만일 때 받는 피해 감소"},
 	{"id": "hurt_invuln", "attr": "체력", "name": "피격 무적", "kind": "rarity", "unit": "초", "limit": 1.5, "values": [0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.8], "text": "체력을 잃은 뒤 무적 시간"},
-	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [3, 4, 6, 9, 12, 15, 21], "text": "최대 체력이 100을 넘는 50마다 공격력 (예: 체력 200이면 이 값 × 2)"},
+	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [3, 4, 6, 9, 12, 15, 21], "text": "최대 체력 50당 공격력"},
 	{"id": "summon_count", "effect": "drone", "stat": "drone", "attr": "소환", "name": "드론 수", "kind": "steps", "unit": "기", "limit": 7.0, "values": [1, 2, 3, 4], "text": "호위 드론"},
 	{"id": "summon_dmg", "attr": "소환", "name": "소환체 피해", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "소환체 피해"},
 	{"id": "summon_rate", "attr": "소환", "name": "소환체 발사 속도", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 17, 23, 30, 40, 55], "text": "드론 발사 속도"},
@@ -67,7 +67,7 @@ const LINES := [
 	{"id": "target_hp", "attr": "무속성", "name": "체력 비례 타격", "kind": "rarity", "unit": "%", "limit": 12.0, "values": [1, 2, 2, 3, 4, 5, 6], "text": "탄이 적의 현재 체력의 이 비율만큼 추가 피해 (일반 적 공격력 25배, 보스 3배까지)"},
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "적의 최대 체력 300마다 이 값만큼 피해 증가 (최대 체력 900 이상에서 이 값 × 3)"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [4, 6, 8, 12, 16, 22, 30], "text": "최대 체력 + 최대 보호막 100마다 공격력 (예: 합 250이면 이 값 × 2.5)"},
-	{"id": "shield_scale", "attr": "방벽", "name": "보호막 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [4, 6, 8, 12, 16, 22, 30], "text": "최대 보호막이 25를 넘는 25마다 공격력 (예: 보호막 100이면 이 값 × 3)"},
+	{"id": "shield_scale", "attr": "방벽", "name": "보호막 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [4, 6, 8, 12, 16, 22, 30], "text": "최대 보호막 25당 공격력"},
 	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.
 	{"id": "barrier_ward", "attr": "방벽", "name": "상태 이상 차단", "kind": "steps", "unit": "", "limit": 1.0, "values": [1], "text": "보호막이 있는 동안 화상·장판 같은 상태 이상 피해 무효"},
 	{"id": "double_tap", "attr": "무속성", "name": "연속 사격", "kind": "steps", "unit": "발", "limit": 2.0, "values": [1], "text": "한 번 쏠 때 0.08초 뒤 같은 사격을 한 번 더 (이어진 탄 피해 70%)"},

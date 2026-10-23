@@ -2825,6 +2825,7 @@ func _draw_world() -> void:
 		draw_line(warning.pos-Vector2(12,0),warning.pos+Vector2(12,0),Color("e8d2ff"),2)
 		draw_line(warning.pos-Vector2(0,12),warning.pos+Vector2(0,12),Color("e8d2ff"),2)
 	# Companions (user request 2026-10-20): models in the ships' language, see CompanionArt.
+	if state.stat("orbit") > 0: draw_arc(state.player, 90.0, 0.0, TAU, 64, Color(0.7, 0.9, 1.0, 0.28), 1.5, true) # the satellites' path
 	for i in int(state.stat("orbit")):
 		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*3+i*TAU/maxf(1,state.stat("orbit")))*90
 		CompanionArt.satellite(self, at, state.elapsed + float(i), glows)

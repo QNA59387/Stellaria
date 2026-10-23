@@ -103,10 +103,16 @@ func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 	list_scroll.add_theme_stylebox_override("panel", _box(Color(0.02, 0.05, 0.09, 0.82), Color(ACCENT, 0.4), 1, 6, 6))
 	_style_scrollbar(list_scroll)
 	left.add_child(list_scroll)
+	# The rows stop short of the scroll bar (2026-10-23: a hovered row and its rarity tag poked out beside it).
+	var list_room := MarginContainer.new()
+	list_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_room.add_theme_constant_override("margin_right", 16)
+	list_room.clip_contents = true
+	list_scroll.add_child(list_room)
 	list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
-	list_scroll.add_child(list)
+	list_room.add_child(list)
 	entries = all_entries.duplicate()
 	_build_buttons()
 	page = PanelContainer.new()
@@ -294,10 +300,11 @@ func _entry_button(i: int) -> Button:
 	var thick := 4 + maxi(0, tier)
 	button.add_theme_stylebox_override("normal", _row(Color(0.04, 0.08, 0.13, 0.7), bar, thick))
 	button.add_theme_stylebox_override("hover", _row(Color(0.07, 0.14, 0.22, 0.95), bar.lightened(0.2), thick))
-	var chosen := _row(Color(colour, 0.2), bar.lightened(0.3), thick + 2)
-	if tier >= 2:
-		chosen.shadow_color = Color(colour, 0.4)
-		chosen.shadow_size = 6
+	# Chosen: a dark tinted row and a brighter bar, the name in white (2026-10-23: a pale fill washed the name out).
+	var chosen := _row(Color(0.05, 0.10, 0.17, 0.98).lerp(colour, 0.14), bar.lightened(0.3), thick + 2)
+	button.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_hover_pressed_color", Color(1, 1, 1))
+	button.add_theme_color_override("font_focus_color", Color(1, 1, 1))
 	button.add_theme_stylebox_override("pressed", chosen)
 	button.add_theme_stylebox_override("hover_pressed", chosen)
 	button.add_theme_stylebox_override("focus", chosen)
@@ -319,6 +326,7 @@ func _entry_button(i: int) -> Button:
 		button.add_theme_constant_override("h_separation", 0)
 	button.pressed.connect(select.bind(i))
 	button.focus_entered.connect(select.bind(i))
+	button.mouse_entered.connect(func() -> void: if not button.button_pressed: select(i)) # the page opens under the mouse, no click needed
 	return button
 
 func select(index: int) -> void:

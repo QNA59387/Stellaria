@@ -1206,7 +1206,7 @@
       "tier": 3,
       "effect": "orbit",
       "value": 1,
-      "description": "회전 위성 +1 (초당 공격력 350%)",
+      "description": "회전 위성 +1 (부딪힐 때 공격력 250%)",
       "cap": 3
     },
     {
@@ -1765,7 +1765,7 @@
       "tier": 3,
       "effect": "vital_power",
       "value": 1,
-      "description": "체력 100 초과 50당 공격력 +8%",
+      "description": "최대 체력 50당 공격력 +8%",
       "cap": 3
     },
     {

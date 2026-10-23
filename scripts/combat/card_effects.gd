@@ -209,13 +209,20 @@ static func meteor(s: RefCounted, count: int, source: String = "meteor") -> void
 		hit(s,source,enemy,s.attack_damage()*METEOR_HIT,true,true,"blast")
 		visual(s,"meteor",enemy.pos,52)
 
+const ORBIT_HIT := 2.5
+const ORBIT_GAP := 0.6
+
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
 		if s.stat("storm") > 0: hit(s,"storm",enemy,s.attack_damage()*STORM_RATE*s.stat("storm")*dt,true,true,"shock")
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			if at.distance_to(enemy.pos) < enemy.radius+16: hit(s,"orbit",enemy,s.attack_damage()*3.5*dt*s.Synergy.summon_scale(s),true,true,"summon")
+			# 2026-10-23: a satellite hits once as it strikes (ORBIT_HIT x attack), then that enemy is safe from it for ORBIT_GAP s.
+			var key := "orbit_%d" % i
+			if at.distance_to(enemy.pos) < enemy.radius+16 and float(s.elapsed) >= float(enemy.get(key, -99.0)):
+				enemy[key] = float(s.elapsed) + ORBIT_GAP
+				hit(s,"orbit",enemy,s.attack_damage()*ORBIT_HIT*s.Synergy.summon_scale(s),true,true,"summon")
 	s.drone_timer -= dt
 	if s.stat("drone") > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)

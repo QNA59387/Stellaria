@@ -155,16 +155,16 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("barrier_power") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.15 * s.stat("barrier_power")
 	var summons := mini(7, int(s.stat("drone"))) + int(s.stat("orbit"))
 	if s.stat("summon_link") > 0 and summons > 0: factor *= 1.0 + 0.06 * s.stat("summon_link") * summons
-	if s.stat("vital_power") > 0: factor *= 1.0 + 0.08 * s.stat("vital_power") * maxf(0.0, s.max_hp - 100.0) / 50.0 # 2026-10-23: 8% (was 4%)
+	if s.stat("vital_power") > 0: factor *= 1.0 + 0.08 * s.stat("vital_power") * maxf(0.0, s.max_hp) / 50.0 # 2026-10-23: 8% per 50 max health, no 100 floor
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
 	if s.stat("body_scale") > 0: factor *= 1.0 + 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 100.0
-	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield") - 25.0) / 25.0
+	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield")) / 25.0
 	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * missing_part(s)
 	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * missing_part(s)
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
-	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp - 100.0) / 50.0
+	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 50.0
 	return factor
 
 ## How much of the low-health bonus applies: 0 at full health, rising evenly to 1 at 30% health and below

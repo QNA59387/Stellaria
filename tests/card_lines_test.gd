@@ -207,7 +207,7 @@ func verify() -> void:
 	s.hp = 90.0
 	check(is_equal_approx(s.attack_damage(), plain_attack), "and not below")
 	s.max_hp = 200.0; s.hp = 150.0; s.stats["giant"] = 2.0
-	check(is_equal_approx(s.attack_damage(), plain_attack * 1.04), "거목: +2% per 50 over 100")
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.08), "거목: +2% per 50 max health")
 	# --- The treasure meteor is back, with a trail, and pays experience.
 	s = fresh(); s.spawning = true; s.treasure_next = 0.0; s.spawn_timer = INF
 	s.tick(0.1, Vector2.ZERO, s.player, false)
@@ -267,7 +267,7 @@ func verify() -> void:
 	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.1 * 2.05)), "강철 환산: +10% per 100 of max health plus shield")
 	s = fresh(); s.stats["shield"] = 75.0; s.stats["shield_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
-	check(is_equal_approx(s.attack_damage(), plain_attack * 1.2), "보호막 환산: +10% per 25 of shield above 25")
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.3), "보호막 환산: +10% per 25 of shield")
 	s = fresh()
 	check(CardLines.available(CardLines.line_by_id("body_scale"), s.stats, s.owned, 3) and CardLines.available(CardLines.line_by_id("shield_scale"), s.stats, s.owned, 3), "both lines are offered from the start (neutral and 방벽)")
 	# --- Attribute choice on the state.
