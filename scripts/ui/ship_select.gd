@@ -232,6 +232,16 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	_choose(selected)
 	launch_button.grab_focus()
 
+## The selection screen's short lines per ship.
+const SHORT := {
+	"orion": {"desc": "균형 잡힌 기본 기체.", "ult": "5초 전 위치로 되감기, 출발·도착에 충격파", "weapon": "쌍열 기본탄", "trait": "3초 안 맞으면 공격·체력 +30%"},
+	"flare": {"desc": "가까이서 불태우는 화염 기체.", "ult": "화면 전체 큰 피해 + 8초 화상", "weapon": "화염 방사 (근거리 부채꼴)", "trait": "닿으면 불붙임, 화상 연장"},
+	"splitter": {"desc": "여러 발로 넓게 쏘는 연사 기체.", "ult": "3초간 번개 연타 + 스턴", "weapon": "넓은 산개탄 2발", "trait": "5번째 사격마다 +2발"},
+	"titan": {"desc": "단단하게 들이받는 방어 기체.", "ult": "6초 무적 돌진, 끝에 충격파 (최대 1000%)", "weapon": "산탄 5발 (가까울수록 강함)", "trait": "충돌 피해 -60%, 들이받기 6배"},
+	"swift": {"desc": "빠르게 움직이며 얼리는 기체.", "ult": "5초간 모든 적과 탄 정지", "weapon": "빠른 연사", "trait": "처치 시 스테미나 +4, 언 적 피해 +30%"},
+	"piercer": {"desc": "한 발로 꿰뚫는 관통 기체.", "ult": "영역 안 적 최대 체력 감소 + 회복", "weapon": "가속 창 (벽 반사)", "trait": "관통마다 피해 +15%"},
+}
+
 var upgrade_picker: Control
 func _ask_upgrade() -> void:
 	if upgrade_picker == null:
@@ -295,9 +305,9 @@ func _choose(id: String) -> void:
 	desc_label.text = String(ship.desc)
 	if test_zone != null and test_zone.get("ship_id") != selected: test_zone.choose(selected)
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
-	info_rich.text = String(ship.desc) + "
-[b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s
-[b][color=#8fd8ff]무기[/color][/b]   %s   [b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [_hl(ship.pros), _hl(ship.cons), _hl(Ships.ultimate_text(selected)), _hl(ShipKits.WEAPON_TEXT.get(selected, "")), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(ShipKits.TRAITS.get(selected, ["", ""])[1])]
+	# Short lines only (user request 2026-10-23: no pros/cons, the ultimate and the rest in a few words).
+	var short: Dictionary = SHORT.get(selected, {})
+	info_rich.text = "%s\n[b][color=#ffd15c]궁극기 %s[/color][/b]   %s\n[b][color=#8fd8ff]무기[/color][/b]   %s\n[b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [String(short.get("desc", ship.desc)), String(ship.ultimate.name), _hl(String(short.get("ult", ""))), _hl(String(short.get("weapon", ""))), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(String(short.get("trait", "")))]
 	# The text shrinks until it fits its plate (user report 2026-10-23: long ultimates ran past it).
 	var length := info_rich.get_parsed_text().length()
 	var size := 15 if length < 260 else (14 if length < 320 else 13)

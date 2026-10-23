@@ -34,7 +34,7 @@ const TRAITS := {
 	"flare": ["불씨", "불꽃이 닿으면 2.5초 불붙임, 불타는 적을 맞히면 화상 시간 +0.3초 (최대 8초)"],
 	"splitter": ["분열", "5번째 사격마다 탄 2발 추가"],
 	"titan": ["장갑", "충돌 피해 60% 감소, 들이받으면 공격력 6배 피해 (닿을 때 한 번), 맞으면 2초간 이동 속도 +30%"],
-	"swift": ["질주", "적 처치 시 스테미나 +4"],
+	"swift": ["질주", "처치 시 스테미나 +4, 얼어 있는 적에게 피해 +30%"],
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%"],
 }
 const WEAPON_TEXT := {
@@ -174,6 +174,13 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 		var bonus: float = minf(float(up.focus_max), float(up.focus_step) * float(enemy.get("flare_focus", 0)))
 		enemy.flare_focus = int(enemy.get("flare_focus", 0)) + 1
 		if bonus > 0.0: s.Effects.hit(s, "main", enemy, float(bullet.damage) * bonus, false, true, "burn")
+
+## 스위프트 (2026-10-23): frozen or chilled enemies (in a cold zone, frozen, or under 절대영도) take FROZEN_BONUS more from its hits.
+const FROZEN_BONUS := 1.3
+static func frozen_factor(s: RefCounted, enemy: Dictionary) -> float:
+	if String(s.ship_id) != "swift": return 1.0
+	var cold: bool = float(enemy.get("frozen", 0.0)) > 0.0 or float(s.ult_freeze) > 0.0 or s.Synergy.in_frost(s, enemy.pos)
+	return FROZEN_BONUS if cold else 1.0
 
 ## 피어서's growth per enemy passed (+15% since 2026-10-23, was +12%).
 const PIERCE_GROWTH := 1.15

@@ -133,6 +133,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.18 * close
 	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
+	amount *= s.ShipKits.frozen_factor(s,enemy) # 스위프트: +30% on frozen or chilled enemies
 	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
 	if not bool(bullet.get("drone",false)): s.ShipKits.on_bullet_hit(s,bullet,enemy)

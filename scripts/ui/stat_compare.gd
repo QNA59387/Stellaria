@@ -5,7 +5,7 @@ extends Control
 
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
-const ROW_H := 24.0
+const ROW_H := 20.5 # 13 rows and the header fit the 300 px plate (user report 2026-10-23: the last row was cut off)
 const GOOD := Color(0.35, 1.0, 0.5)
 const BAD := Color(1.0, 0.36, 0.38)
 const EVEN := Color(0.62, 0.66, 0.74)
