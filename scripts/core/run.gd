@@ -21,6 +21,8 @@ const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
 const PerkPanel = preload("res://scripts/ui/perk_panel.gd")
+const PerkPicker = preload("res://scripts/ui/perk_picker.gd")
+const CardValue = preload("res://scripts/core/card_value.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
@@ -81,6 +83,9 @@ var health_note: Label
 var shield_note: Label
 var attribute_panel: Control
 var perk_panel: Control
+var perk_picker: Control
+## The card advice of the open draw (CardValue.recommend): {best, results}; the card faces read it (2026-10-23).
+var card_advice: Dictionary = {}
 var skill_plate: Control
 var edge_alert: Control
 var paused_before_panel := false
@@ -386,6 +391,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("perk_panel") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
 		perk_panel.toggle()
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("perk_select") and not event.is_echo() and modal_kind == "" and not state.over and tutorial == null:
+		perk_picker.toggle()
+		get_viewport().set_input_as_handled()
+	elif perk_picker != null and perk_picker.open and modal_kind == "" and (event.is_action_pressed("select_card_1") or event.is_action_pressed("select_card_2")) and not event.is_echo():
+		perk_picker.take_key(0 if event.is_action_pressed("select_card_1") else 1)
+		get_viewport().set_input_as_handled()
 	elif PanelView.is_panel(modal_kind):
 		return
 	elif not state.cards.is_empty() and modal_kind == "cards":
@@ -566,6 +577,11 @@ func _build_ui() -> void:
 	perk_panel.visible = tutorial == null
 	state.perks_enabled = tutorial == null # no perk draws in the tutorial
 	root.add_child(perk_panel)
+	# The Overwatch-style perk picker (ALT), above the HUD in the lower middle (2026-10-23).
+	perk_picker = PerkPicker.new()
+	perk_picker.visible = tutorial == null
+	perk_picker.picked.connect(func(index: int) -> void: state.take_perk(index))
+	root.add_child(perk_picker)
 	# Bottom left: timed skills with their cooldown.
 	skill_plate = _plate(root, Vector2(14, 524), Vector2(330, 58), 12.0)
 	skill_plate.hide()
@@ -878,6 +894,9 @@ func _update_hud() -> void:
 	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
 	perk_panel.update_gauge(state.perk_part(), state.perk_tier)
 	perk_panel.update_perks(state.perks, state.perk_tier)
+	if perk_picker != null:
+		var offer: Array = state.perk_choices() if tutorial == null and modal_kind == "" and state.cards.is_empty() and not state.paused else []
+		perk_picker.refresh(offer, state.perk_tier, get_process_delta_time())
 	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
 	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)
@@ -1012,6 +1031,7 @@ func _show_cards() -> void:
 		card_hold_from_open = _choice_input_held()
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
+		card_advice = CardValue.recommend(state, state.cards) if not state.chest_choices else {}
 	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
 	var tag := "PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP")
 	ReportStyle.heading(modal_column, title, "%s  ·  LV.%d" % [tag, state.level])

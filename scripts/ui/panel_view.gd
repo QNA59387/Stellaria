@@ -409,7 +409,7 @@ func _odds(parent: Control) -> void:
 	var head := Rich.label("카드 등급  ·  Lv.%d  ·  행운 ×%.2f" % [state.level, state.luck_multiplier()], 19)
 	head.add_theme_stylebox_override("normal", _bar(Color(ACCENT, 0.12), ACCENT))
 	left.add_child(head)
-	left.add_child(Rich.label("신성은 Lv.1부터 약 0.1% 확률로 나오고, 10레벨마다 레어 이상 확률과 행운이 크게 오릅니다.", 15))
+	left.add_child(Rich.label("신성은 Lv.1부터 약 0.1% 확률로 나옵니다.", 15))
 	var probabilities: Array[float] = state.tier_probabilities()
 	var top := 0.0
 	for share in probabilities: top = maxf(top, share)

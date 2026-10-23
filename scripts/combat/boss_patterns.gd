@@ -62,7 +62,7 @@ const FINAL_BOSS := 14
 const PHASE_PATTERNS := {
 	MID_BOSS: {
 		1: [1, 2, 3, 5, 9],
-		2: [1, 2, 3, 5, 9, 6, 7, 8, 24],
+		2: [1, 2, 3, 5, 9, 6, 7, 8], # #24 돌파 파도 removed (user request 2026-10-23)
 	},
 	FINAL_BOSS: {
 		1: [4, 10, 19, 12, 9],

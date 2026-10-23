@@ -61,7 +61,7 @@ func verify() -> void:
 	s = fresh("splitter")
 	check(s.stat("shots") == 1.0 and s.stat("rate") > 0.3, "스플리터: fires two bullets from the start and fast")
 	s = fresh("titan")
-	check(is_equal_approx(s.max_hp, 240.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 160 health, two dash cells, barrier, a bigger shield")
+	check(is_equal_approx(s.max_hp, 200.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 200 health (2026-10-23 handoff), two dash cells, barrier, a bigger shield")
 	s = fresh("swift")
 	check(is_equal_approx(s.max_stamina(), 80.0) and s.stat("speed") > 0.4, "스위프트: four dash cells and fast")
 	s = fresh("piercer")
@@ -89,12 +89,12 @@ func verify() -> void:
 	s = fresh("titan")
 	check(s.ult_charge == 0.0 and not s.ult_ready() and not s.try_ultimate(), "an ultimate starts empty and cannot fire")
 	s.tick(10.0, Vector2.ZERO, s.player, false)
-	check(s.ult_charge > 5.0 and s.ult_charge < 10.0, "it charges while flying (%.1f)" % s.ult_charge)
+	check(s.ult_charge > 10.0 and s.ult_charge < 15.0, "it charges while flying, 1.4/s by the ship's rate since the handoff (%.1f)" % s.ult_charge)
 	var before: float = s.ult_charge
 	var victim: Dictionary = s.spawn_enemy(Vector2(900, 500), 0)
 	victim.hp = 0.0
 	s.tick(0.0, Vector2.ZERO, s.player, false)
-	check(s.ult_charge >= before + 1.3 * s.Ultimates.charge_rate(s.ship_id), "a kill charges it (by the ship's rate since 2026-10-22)")
+	check(s.ult_charge >= before + 0.4 * s.Ultimates.charge_rate(s.ship_id), "a kill charges it (0.42 by the ship's rate since the handoff)")
 	s.add_ult(1000.0)
 	check(s.ult_charge == 100.0 and s.ult_ready(), "it caps at full")
 	var heard := []

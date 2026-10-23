@@ -18,7 +18,7 @@ const SPECIAL_STAGES := {
 	"xp": ["경험치 +21%", "경험치 +42%", "경험치 +63%"],
 	"magnet": ["수집 반경 +60%", "수집 반경 +120%"],
 	"slow": ["적 속도 -8%", "적 속도 -16%", "적 속도 -24%"],
-	"shield_regen": ["보호막 재생 +0.25", "보호막 재생 +0.5", "보호막 재생 +0.75"],
+	"shield_regen": ["보호막 충전 초당 +0.5", "보호막 충전 초당 +1", "보호막 충전 초당 +1.5"],
 }
 
 static func available(pool: Array[Dictionary], owned: Dictionary, level: int, min_tier: int = 0) -> Array[Dictionary]:

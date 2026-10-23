@@ -746,6 +746,7 @@ static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
 	# User rule (2026-10-12): hatchlings are short-lived minions outside the ordinary ceiling.
 	if s.BossFlow.fighting(s): return
 	for offset: float in offsets:
+		if not s.has_minion_slot(): return # at most MINION_CAP minions at once (2026-10-23)
 		var child: Dictionary = s.spawn_enemy(e.pos+Vector2(offset*float(e.radius),0),1)
 		child.hatchling = true
 
@@ -754,7 +755,7 @@ static func hatch_orbit_position(e: Dictionary, index: int) -> Vector2:
 	return e.pos+Vector2.from_angle(float(e.age)*0.9+index*TAU/HATCH_TOTAL)*float(e.radius)*2.0
 
 static func hatch_at(s: RefCounted, e: Dictionary, position: Vector2) -> void:
-	if s.BossFlow.fighting(s): return
+	if s.BossFlow.fighting(s) or not s.has_minion_slot(): return
 	var child: Dictionary = s.spawn_enemy(position,1)
 	child.hatchling = true
 

@@ -1,5 +1,6 @@
 extends RefCounted
-## Ultimates (user request 2026-10-16). Charge: 0.7 per second flying, 1.4 per kill, 25 per boss; fired with Space.
+## Ultimates (user request 2026-10-16). Charge: 1.4 per second flying, 0.42 per kill, 25 per boss; fired with Space.
+## (2026-10-23: time charge x2 (was 0.7), kill charge to 30% (was 1.4), the boss kill unchanged.)
 ##   오리온  역행        : (2026-10-22, was 재정비) the ship flies back along its last 5 s in 0.6 s, like Tracer's Recall, and
 ##                         comes back with the health, shield, stamina and parry cooldown it had then (never worse than now);
 ##                         on arrival 1 s invincible, enemies close by pushed away and enemy shots close by wiped.
@@ -12,8 +13,8 @@ extends RefCounted
 ## All timers live on the run state (`ult_*`) and are advanced by `step`.
 
 const MAX := 100.0
-const PASSIVE_RATE := 0.7
-const KILL_CHARGE := 1.4
+const PASSIVE_RATE := 1.4
+const KILL_CHARGE := 0.42
 const BOSS_CHARGE := 25.0
 
 const GUARD_TIME := 4.0
@@ -41,6 +42,11 @@ const REWIND_TIME := 0.6
 const REWIND_SPAN := 5.0
 const REWIND_STEP := 0.05
 const REWIND_PUSH := 260.0
+## 역행's shockwaves (user request 2026-10-23): one where the ship leaves and one where it lands. Each deals 100 at the base
+## attack (7) and grows with attack upgrades, pushes ordinary enemies away and slows them by half for REWIND_SLOW_TIME s.
+const REWIND_WAVE_DAMAGE := 100.0
+const REWIND_SLOW := 0.5
+const REWIND_SLOW_TIME := 2.0
 const FIRE_TIME := 8.0
 const STORM_TIME := 3.0
 const FORTRESS_TIME := 6.0
@@ -80,6 +86,8 @@ static func _orion(s: RefCounted) -> void:
 	var path: Array = [Vector2(s.player)]
 	for i in range(s.rewind_log.size() - 1, -1, -1): path.append(Vector2(s.rewind_log[i].pos))
 	s.rewind_path = path
+	_rewind_wave(s, Vector2(s.player)) # the shockwave where the ship leaves
+	s.effect.emit("rewind_arrive", s.player, Vector2.ZERO, REWIND_PUSH)
 	s.ult_rewind = REWIND_TIME
 	s.invincible = maxf(s.invincible, REWIND_TIME + 0.05)
 	s.dash_time = 0.0
@@ -110,20 +118,30 @@ static func _rewind_arrive(s: RefCounted) -> void:
 	s.stamina = clampf(maxf(s.stamina, float(back.stamina)), 0.0, s.max_stamina())
 	s.parry_cd = minf(s.parry_cd, float(back.parry_cd))
 	s.invincible = maxf(s.invincible, 1.0)
-	# Enemies close by are pushed out of the way (bosses stand), enemy shots close by are gone.
-	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or int(enemy.kind) in [13, 14]: continue
-		var offset: Vector2 = Vector2(enemy.pos) - Vector2(s.player)
-		var distance: float = offset.length()
-		if distance > REWIND_PUSH + float(enemy.radius): continue
-		var away := offset.normalized() if distance > 0.01 else Vector2.UP
-		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
-		enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) + away * 260.0
+	# The landing shockwave: damage, push (bosses stand) and slow; enemy shots close by are gone.
+	_rewind_wave(s, Vector2(s.player))
 	for bullet: Dictionary in s.hostile.duplicate():
 		if s.player.distance_to(bullet.pos) < REWIND_PUSH * 0.85: s.hostile.erase(bullet)
 	s.rewind_log.clear()
 	s.rewind_path = []
 	s.effect.emit("rewind_arrive", s.player, Vector2.ZERO, REWIND_PUSH)
+	s.shake.emit(5.0, 0.3)
+
+## One 역행 shockwave at `at`: REWIND_WAVE_DAMAGE at the base attack (scaled by the current attack), ordinary enemies pushed
+## out to REWIND_PUSH, everything in it (bosses too) slowed by REWIND_SLOW for REWIND_SLOW_TIME s.
+static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
+	var amount: float = s.attack_damage() * REWIND_WAVE_DAMAGE / s.default_base_damage
+	for enemy: Dictionary in s.enemies.duplicate():
+		if enemy.hp <= 0: continue
+		var offset: Vector2 = Vector2(enemy.pos) - at
+		var distance: float = offset.length()
+		if distance > REWIND_PUSH + float(enemy.radius): continue
+		s.Effects.hit(s, "ult", enemy, amount, true, true, "")
+		enemy.rewind_slow_until = float(s.elapsed) + REWIND_SLOW_TIME
+		if int(enemy.kind) in [13, 14]: continue
+		var away := offset.normalized() if distance > 0.01 else Vector2.UP
+		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
+		enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) + away * 260.0
 	s.shake.emit(5.0, 0.3)
 
 static func _flare(s: RefCounted) -> void:

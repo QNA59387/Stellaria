@@ -433,6 +433,18 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		for k in cells:
 			var cell := Rect2(start_x + float(k) * cell_w + 1.0, foot_y, cell_w - 2.0, 5.0)
 			draw_rect(cell, colour.lerp(Color.WHITE, 0.25) if k < owned else Color(1, 1, 1, 0.10))
+	# Card advice (2026-10-23): what this card does for the ship now, and a ribbon on the best one.
+	var advice: Dictionary = run.card_advice if run.card_advice is Dictionary else {}
+	var results: Array = advice.get("results", [])
+	if index < results.size():
+		var reason := String(results[index].get("reason", ""))
+		if reason != "":
+			draw_string(FONT_NUM, Vector2(rect.position.x, foot_y - 10.0), reason, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color(0.55, 1.0, 0.75) if int(advice.get("best", -1)) == index else Color(0.75, 0.82, 0.95, 0.8))
+	if int(advice.get("best", -1)) == index:
+		var ribbon := Rect2(rect.get_center().x - 46.0, rect.position.y - 16.0, 92.0, 26.0)
+		draw_rect(ribbon, Color(0.20, 0.85, 0.50, 0.95))
+		draw_rect(ribbon, Color(1, 1, 1, 0.8), false, 1.5)
+		draw_string(FONT_TITLE, Vector2(ribbon.position.x, ribbon.position.y + 20.0), "추천", HORIZONTAL_ALIGNMENT_CENTER, ribbon.size.x, 18, Color(0.02, 0.10, 0.05))
 	var foot := "%d / %d" % [owned, cap]
 	if since >= FLIP_TIME and _art_rect().has_point(get_local_mouse_position()): foot += "    SELECT"
 	draw_string(FONT_NUM, Vector2(rect.position.x, rect.end.y - 14.0), foot, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color(0.80, 0.88, 1.0))

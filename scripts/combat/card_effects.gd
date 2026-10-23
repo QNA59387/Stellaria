@@ -1,6 +1,17 @@
 extends RefCounted
 ## Source: reference/arcade/engine.py shot, tick, apply and collect_buff.
-const PERIODS := {"nova":8.0, "sun":3.0, "judgment":5.0, "meteor":7.0, "singularity":9.0}
+const PERIODS := {"nova":8.0, "sun":3.0, "judgment":8.0, "meteor":7.0, "singularity":12.0}
+## Screen-wide damage was far too strong (user request 2026-10-23). It now scales with attack instead of fixed numbers:
+## 천상의 심판 every 8 s (was 5 s, 1000 / boss 400 fixed): attack x12, bosses x4. 사건의 지평선 every 12 s (was 9 s): attack x12 (was x28).
+## 우주 폭풍: 25% of attack a second per stack (was 60%).
+const JUDGMENT_HIT := 12.0
+const JUDGMENT_BOSS := 4.0
+const SINGULARITY_HIT := 12.0
+const STORM_RATE := 0.25
+## Burns go by maximum health; a boss (3000 / 15000) takes a tenth of the rate (balance 2026-10-23: 1%/s was 150 a second on the final boss).
+const BOSS_BURN := 0.1
+## 유성우: each meteor's hit in attacks (was 15; far above every other 신화 card in the card-value report, 2026-10-23).
+const METEOR_HIT := 8.0
 const BUFFS := {"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.0,"triple":12.0,"pierce":14.0,"overcharge":10.0,"absorb":0.0}
 const BUFF_NAMES := {"explosion":"폭발","repair":"수리","phase":"무적","rapid":"가속","triple":"다중 사격","pierce":"관통","overcharge":"강화 사격","absorb":"흡수"}
 const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF,2.0,1.45,1.6,2.8,1.3,1.25,2.25,1.35,4.8,0.9,2.15,7.2]
@@ -138,12 +149,12 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		source = other
 	rank = float(bullet.get("incendiary",0))
 	if rank > 0:
-		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*(0.005+0.0025*rank))
+		enemy.burn = maxf(float(enemy.get("burn",0)),enemy.max_hp*0.01*rank*(BOSS_BURN if int(enemy.kind) in [13,14] else 1.0))
 		enemy.burn_time = s.Synergy.burn_time(s)
 		var spread := float(s.stat("ignite_area"))
 		if spread > 0:
 			for other: Dictionary in nearby(s,enemy.pos,spread,enemy.id):
-				other.burn = maxf(float(other.get("burn",0)),other.max_hp*(0.005+0.0025*rank))
+				other.burn = maxf(float(other.get("burn",0)),other.max_hp*0.01*rank*(BOSS_BURN if int(other.kind) in [13,14] else 1.0))
 				other.burn_time = s.Synergy.burn_time(s)
 			visual(s,"blast",enemy.pos,spread)
 	var execution := float(bullet.get("execute",0))
@@ -190,12 +201,12 @@ static func meteor(s: RefCounted, count: int, source: String = "meteor") -> void
 		var index: int = s.rng.randi_range(0,targets.size()-1)
 		var enemy: Dictionary = targets[index]
 		targets.remove_at(index)
-		hit(s,source,enemy,s.attack_damage()*15,true,true,"blast")
+		hit(s,source,enemy,s.attack_damage()*METEOR_HIT,true,true,"blast")
 		visual(s,"meteor",enemy.pos,52)
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
-		if s.stat("storm") > 0: hit(s,"storm",enemy,s.attack_damage()*0.6*s.stat("storm")*dt,true,true,"shock")
+		if s.stat("storm") > 0: hit(s,"storm",enemy,s.attack_damage()*STORM_RATE*s.stat("storm")*dt,true,true,"shock")
 		var count := int(s.stat("orbit"))
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
@@ -239,8 +250,8 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			if effect == "sun" and absf(enemy.pos.x-s.player.x) >= 56.25+enemy.radius: continue
 			if effect == "nova" and s.player.distance_to(enemy.pos) > 250+enemy.radius: continue
 			var amount: float = s.attack_damage()*5*s.stat(effect)
-			if effect == "judgment": amount = 400.0 if int(enemy.kind) in [13,14] else 1000.0
-			elif effect == "singularity": amount = s.attack_damage()*28
+			if effect == "judgment": amount = s.attack_damage()*(JUDGMENT_BOSS if int(enemy.kind) in [13,14] else JUDGMENT_HIT)
+			elif effect == "singularity": amount = s.attack_damage()*SINGULARITY_HIT
 			elif effect == "nova": amount = s.attack_damage()*2
 			hit(s,effect,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
 

@@ -155,21 +155,28 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("barrier_power") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.15 * s.stat("barrier_power")
 	var summons := mini(7, int(s.stat("drone"))) + int(s.stat("orbit"))
 	if s.stat("summon_link") > 0 and summons > 0: factor *= 1.0 + 0.06 * s.stat("summon_link") * summons
-	if s.stat("vital_power") > 0: factor *= 1.0 + 0.04 * s.stat("vital_power") * maxf(0.0, s.max_hp - 100.0) / 50.0
+	if s.stat("vital_power") > 0: factor *= 1.0 + 0.08 * s.stat("vital_power") * maxf(0.0, s.max_hp - 100.0) / 50.0 # 2026-10-23: 8% (was 4%)
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
 	if s.stat("body_scale") > 0: factor *= 1.0 + 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 100.0
 	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield") - 25.0) / 25.0
-	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
-	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
+	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * missing_part(s)
+	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * missing_part(s)
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
 	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp - 100.0) / 50.0
 	return factor
 
+## How much of the low-health bonus applies: 0 at full health, rising evenly to 1 at 30% health and below
+## (2026-10-23: it used to reach the full bonus only at 0% health, so it hardly ever did anything).
+const CRISIS_FULL_AT := 0.3
+static func missing_part(s: RefCounted) -> float:
+	var part := clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0)
+	return clampf((1.0 - part) / (1.0 - CRISIS_FULL_AT), 0.0, 1.0)
+
 ## 위기의 속도: the fire rate factor at the current health (1.0 at full health).
 static func crisis_rate(s: RefCounted) -> float:
-	return 1.0 + 0.01 * s.stat("crisis_rate") * (1.0 - clampf(s.hp / maxf(1.0, s.max_hp), 0.0, 1.0))
+	return 1.0 + 0.01 * s.stat("crisis_rate") * missing_part(s)
 
 ## Extra damage a hit does to `enemy`: 거물 사냥 scales the hit up with the target's maximum health, 체력 비례 타격 adds a share of its
 ## current health (capped: 25 shots on ordinary enemies, 3 on bosses).
@@ -325,12 +332,12 @@ const PERK_PAIRS := {
 		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 가까운 적 탄을 적에게 되받아치고 잠깐 무적이 됩니다. (재사용 4초)"},
 	],
 	20: [
-		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 일정 거리 뒤 되돌아와 다시 적을 꿰뚫습니다. (돌아올 때 피해 40%)"},
+		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 40%)"},
 		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 한 번 튕기고, 튕긴 뒤에는 피해가 50% 늘어납니다. 관통이 +3 됩니다."},
 	],
 	30: [
 		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통·탄속이 무한이고 벽에 한 번 튕기며, 튕긴 광선은 피해가 50% 늘어납니다. (레이저 피해 70%, 돌아오는 탄·벽 반사탄은 적용되지 않음)"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "치명타를 한 번 막고 체력 20%로 버팁니다. 화면의 적 탄이 모두 사라지고 주변에 큰 폭발이 일어납니다. (판당 1회)"},
+		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 한 번 막고 체력 20%로 버팁니다. 화면의 적 탄이 모두 사라지고 주변에 큰 폭발이 일어납니다. (판당 1회)"},
 	],
 }
 
@@ -417,15 +424,20 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 		else:
 			s.Effects.damage(s, enemy, damage)
 
-## 돌아오는 탄: after 0.65 s the bullet turns round and pierces everything on the way back for 40% damage.
+## 돌아오는 탄: the bullet flies on to the edge of the field (or until its pierce runs out, see RunState) and then turns round,
+## piercing everything on the way back for 40% damage (2026-10-23: it used to turn after only 0.65 s).
 ## Returns true when the bullet reached the ship and was removed.
+static func boomerang_turn(bullet: Dictionary) -> void:
+	if bool(bullet.get("returning", false)): return
+	bullet.returning = true
+	bullet.hit = {}
+	bullet.damage = float(bullet.damage) * 0.4
+	bullet.pierce = 99
+	bullet.target_id = 0
+
 static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
-	if not bool(bullet.get("returning", false)) and float(bullet.age) >= 0.65:
-		bullet.returning = true
-		bullet.hit = {}
-		bullet.damage = float(bullet.damage) * 0.4
-		bullet.pierce = 99
-		bullet.target_id = 0
+	if not bool(bullet.get("returning", false)) and (not s.field.grow(-4.0).has_point(bullet.pos) or float(bullet.age) >= 5.0):
+		boomerang_turn(bullet)
 	if not bool(bullet.get("returning", false)): return false
 	var speed: float = maxf(bullet.velocity.length(), 300.0) * 1.15
 	bullet.velocity = bullet.velocity.lerp(bullet.pos.direction_to(s.player) * speed, minf(1.0, dt * 7.0))

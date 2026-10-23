@@ -61,13 +61,15 @@ func add(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> Dict
 		for n: Dictionary in numbers:
 			if int(n.id) == id and n.tag == tag and float(n.age) < MERGE_WINDOW + (0.25 if tag == "burn" else 0.0):
 				n.amount = float(n.amount) + amount
+				n.pos = at + Vector2(n.get("offset", Vector2.ZERO)) # follows a moving target (a burning boss), 2026-10-23 fix
 				n.age = minf(float(n.age), 0.04) # the number jumps again instead of a new one appearing
 				n.bump = 0.45
 				n.lethal = bool(n.lethal) or lethal
 				return n
 	var look: Dictionary = LOOK[tag]
 	var size: float = clampf(15.0 + 5.0 * log(1.0 + amount / 7.0) / log(2.0), 15.0, 46.0) * float(look.scale)
-	var record := {"pos": at + Vector2((_noise() - 0.5) * 22.0, -4.0 - _noise() * 6.0), "amount": amount, "tag": tag, "id": id, "age": 0.0,
+	var offset := Vector2((_noise() - 0.5) * 22.0, -4.0 - _noise() * 6.0)
+	var record := {"pos": at + offset, "offset": offset, "amount": amount, "tag": tag, "id": id, "age": 0.0,
 		"life": float(look.life), "size": size, "drift": (_noise() - 0.5) * 38.0, "bump": 0.0, "lethal": lethal, "seed": _seed}
 	numbers.append(record)
 	if numbers.size() > MAX: numbers.pop_front()

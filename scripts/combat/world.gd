@@ -95,7 +95,7 @@ func bind(run_state: RefCounted) -> void:
 	state = run_state
 	# Performance O4 (2026-10-22): lines are drawn without their own antialiasing (it built extra geometry for every line on the
 	# CPU); the viewport smooths all 2D edges with 4x MSAA on the GPU instead.
-	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
+	if is_inside_tree(): get_viewport().msaa_2d = Viewport.MSAA_DISABLED # 2D MSAA does nothing in the Compatibility renderer (Godot warns); removed 2026-10-23
 	for tier: String in ["common", "uncommon", "rare", "epic", "legendary", "mythic", "divine"]:
 		chest_textures.append(load("res://assets/ui/chests/chest_%s.png" % tier))
 	# Tier 7 uses the source chest_special.png once the editor has imported it;
@@ -103,6 +103,7 @@ func bind(run_state: RefCounted) -> void:
 	var special_path := "res://assets/ui/chests/chest_special.png"
 	chest_textures.append(load(special_path) if ResourceLoader.exists(special_path) else chest_textures[6])
 	_build_backdrop()
+	if is_inside_tree(): RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	rock_layer = _shader_layer("Rocks", "res://shaders/rocklight.gdshader", _draw_rocks)
 	edge_layer = _shader_layer("Edges", "", _draw_edges)
 	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
@@ -174,22 +175,24 @@ var quality_auto := true # the perf probe turns it off to measure a fixed level
 var _quality_time := 0.0
 var _quality_frames := 0
 var _quality_calm := 0.0
-const QUALITY_SLOW := 0.020
+const QUALITY_SLOW := 0.0185 # just over a 60 Hz frame (16.7 ms)
 const QUALITY_FAST := 0.011
 
 func _watch_quality(dt: float) -> void:
 	_quality_time += dt
 	_quality_frames += 1
-	if _quality_time < 2.0: return
+	# 2026-10-23 (20 fps on a school laptop in the late game): judged every second instead of every two, and a very slow second
+	# (under ~33 fps) drops two levels at once, so a heavy boss fight reaches the light levels in 1-2 s instead of 8.
+	if _quality_time < 1.0: return
 	var average := _quality_time / float(_quality_frames)
 	_quality_time = 0.0
 	_quality_frames = 0
 	if average > QUALITY_SLOW and quality < 3:
-		_set_quality(quality + 1)
+		_set_quality(quality + (2 if average > 0.030 else 1))
 		_quality_calm = 0.0
 	elif average < QUALITY_FAST and quality > 0:
-		_quality_calm += 2.0
-		if _quality_calm >= 8.0:
+		_quality_calm += 1.0
+		if _quality_calm >= 10.0:
 			_set_quality(quality - 1)
 			_quality_calm = 0.0
 	else:
@@ -198,17 +201,39 @@ func _watch_quality(dt: float) -> void:
 func _set_quality(level: int) -> void:
 	quality = clampi(level, 0, 3)
 	if is_inside_tree():
-		get_viewport().msaa_2d = Viewport.MSAA_4X if quality == 0 else Viewport.MSAA_DISABLED
-		# Level 3: the whole game is drawn at its 1280 x 720 design size and scaled up (the surest saving on integrated graphics).
-		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if quality >= 3 else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+		get_viewport().msaa_2d = Viewport.MSAA_DISABLED # 2D MSAA does nothing in the Compatibility renderer (Godot warns); removed 2026-10-23
+		# From level 2 (was 3): the whole game is drawn at its 1280 x 720 design size and scaled up -- the surest saving on integrated
+		# graphics (a 1920 x 1080 window has 2.25x the pixels to fill).
+		get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if quality >= 2 else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	NeonGem.low_glow = quality >= 2
 
 ## Leaving the run: menus are drawn sharp again.
 func _exit_tree() -> void:
-	if quality >= 3: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if quality >= 2: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+
+## The diagnosis under the FPS counter (2026-10-23): while it is on, the world times its drawing and publishes a summary twice a second.
+var _diag_wait := 0.0
+var _diag_frames := 0
+func _publish_diagnosis(dt: float) -> void:
+	perf_on = App.show_fps
+	if not perf_on:
+		App.perf_text = ""
+		return
+	_diag_frames += 1
+	_diag_wait -= dt
+	if _diag_wait > 0.0: return
+	var n := float(maxi(1, _diag_frames))
+	var ms := func(key: String) -> float: return float(perf.get(key, 0.0)) / 1000.0 / n
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	App.perf_text = "품질 %d (%s)  적 %d  탄 %d\n그리기 %.1fms  운석 %.1f  빛 %.1f  보스 %.1f\nGPU %.1fms  드로우콜 %d" % [quality, App.GRAPHICS_NAMES.get(App.graphics, "자동"), state.enemies.size(), state.hostile.size(), ms.call("world"), ms.call("body"), ms.call("glow"), ms.call("boss_hazards") + ms.call("boss_overlay"), gpu, int(draws)]
+	perf = {}
+	_diag_frames = 0
+	_diag_wait = 0.5
 
 func _process(dt: float) -> void:
 	if state == null: return
+	_publish_diagnosis(dt)
 	# The player's graphics setting: fixed high or low, or automatic.
 	match App.graphics:
 		"high": if quality_auto and quality != 0: _set_quality(0)
@@ -1866,6 +1891,36 @@ func _add_impact(at: Vector2) -> void:
 		hit_glow[int(enemy.id)] = FLASH_TIME
 		return
 
+static var _baked_backdrop: Texture2D
+func _bake_backdrop(picture: Texture2D, target: TextureRect) -> void:
+	if _baked_backdrop != null:
+		target.texture = _baked_backdrop
+		return
+	var grade := ShaderMaterial.new()
+	grade.shader = preload("res://shaders/background_grade.gdshader")
+	if DisplayServer.get_name() == "headless":
+		target.material = grade # nothing is drawn headless; keep the old path
+		return
+	var port := SubViewport.new()
+	port.size = Vector2i(picture.get_size())
+	port.transparent_bg = false
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rect := TextureRect.new()
+	rect.texture = picture
+	rect.material = grade
+	rect.size = picture.get_size()
+	port.add_child(rect)
+	add_child(port)
+	target.material = grade # graded live until the baked copy is ready (one or two frames)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(port) or not is_instance_valid(target): return
+	var baked := ImageTexture.create_from_image(port.get_texture().get_image())
+	_baked_backdrop = baked
+	target.texture = baked
+	target.material = null
+	port.queue_free()
+
 ## A child drawn behind this node with its own shader.
 func _shader_layer(layer_name: String, shader_path: String, painter: Callable) -> Node2D:
 	var layer := Node2D.new()
@@ -1897,10 +1952,10 @@ func _build_backdrop() -> void:
 	var image := TextureRect.new()
 	image.name = "Picture"
 	image.texture = picture
-	var grade := ShaderMaterial.new()
-	grade.shader = preload("res://shaders/background_grade.gdshader")
-	image.material = grade
 	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# 2026-10-23: the colour grade used to run on every pixel of the full-screen picture every frame (five texture reads each); the
+	# picture never changes, so it is graded once into a texture of its own and that is shown instead.
+	_bake_backdrop(picture, image)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1928,7 +1983,11 @@ func _draw_edges() -> void:
 func _draw_glow() -> void:
 	var perf_t := Time.get_ticks_usec() if perf_on else 0
 	NeonGem.draw_glow(glow_layer, neon_lines)
-	for spot: Array in glows: Visuals.glow(glow_layer, spot[0], float(spot[1]), spot[2])
+	# Additive glow sprites overlap a lot (heavy for integrated graphics): level 2 draws them smaller, level 3 only the strong ones.
+	var glow_size := 1.0 if quality < 2 else 0.7
+	for spot: Array in glows:
+		if quality >= 3 and Color(spot[2]).a < 0.5: continue
+		Visuals.glow(glow_layer, spot[0], float(spot[1]) * glow_size, spot[2])
 	if perf_on:
 		_perf_add("glow", perf_t)
 		perf["glow_spots"] = float(perf.get("glow_spots", 0.0)) + float(glows.size())
@@ -2097,7 +2156,9 @@ func _draw_world() -> void:
 	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
+	var boss_t := Time.get_ticks_usec() if perf_on else 0
 	if not preview: _draw_boss_special()
+	if perf_on: _perf_add("boss_hazards", boss_t)
 	for field: Dictionary in state.fields: _draw_frost_field(field)
 	for echo: Dictionary in state.void_echoes: _draw_void_echo(echo)
 	if not preview and not state.over: _draw_dash()
@@ -2554,8 +2615,10 @@ func _draw_world() -> void:
 		CompanionArt.drone(self, at, facing, state.elapsed + float(i) * 0.37, glows)
 	if not preview:
 		_draw_ultimate_fx()
+		var menace_t := Time.get_ticks_usec() if perf_on else 0
 		_draw_boss_menace()
 		_draw_boss_presentation()
+		if perf_on: _perf_add("boss_overlay", menace_t)
 	if state.parry_time > 0.0:
 		var spread: float = 1.0 - state.parry_time / 0.35
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, false)

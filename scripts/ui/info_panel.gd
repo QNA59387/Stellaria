@@ -70,7 +70,7 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 		"공격력  %.1f" % s.attack_damage(),
 		"공격 속도  %.1f/초" % (2 * minf(4, 1 + s.stat("rate"))),
 		"탄환 수  %d" % (1 + int(s.stat("shots"))),
-		"치명타  %.1f%%" % minf(80, 5 + s.stat("crit") * 100),
+		"치명타  %d%%  (피해 %d%%)" % [roundi(minf(80, 5 + s.stat("crit") * 100)), roundi(200 + s.stat("crit_dmg"))],
 		"이동 속도  %.0f" % (210 * minf(2.2, 1 + s.stat("speed"))),
 		"최대 체력  %.0f" % s.max_hp,
 		"초당 수리  %.1f" % s.stat("regen"),
@@ -156,7 +156,7 @@ static func badge_lines(s: RefCounted) -> Array[String]:
 	return lines
 
 static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
-	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.1부터 0.1% · 10레벨마다 레어 이상 / 행운 ×10", ""]
+	var lines: Array[String] = ["3장 중 각 등급의 평균 비율 · 현재 Lv.%d · 행운 ×%.2f" % [s.level, s.luck_multiplier()], "신성은 Lv.1부터 0.1%", ""]
 	var probabilities: Array[float] = s.tier_probabilities()
 	for i in probabilities.size(): lines.append("%s  %.2f%%" % [rarities[i], probabilities[i] * 100])
 	# Which attribute the cards come from (the attribute window changes it; E).
@@ -170,7 +170,7 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 
 ## The 특전 (perk) tab: every perk pair from the start, so the choice at levels 10 / 20 / 30 can be planned (user request 2026-10-16).
 static func perk_lines(s: RefCounted) -> Array[String]:
-	var lines: Array[String] = ["레벨 10 · 20 · 30 에서 두 특전 중 하나를 고릅니다. 미리 보고 계획하세요.", ""]
+	var lines: Array[String] = ["특전 게이지가 가득 차면 ALT로 선택 창을 열어 두 특전 중 하나를 고릅니다 (판당 3번). 미리 보고 계획하세요.", ""]
 	var levels: Array = s.Synergy.PERK_PAIRS.keys()
 	levels.sort()
 	for level: int in levels:

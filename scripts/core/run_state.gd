@@ -217,7 +217,12 @@ var hostile: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
 # User rule (2026-10-12): hatchlings and summoned temporal meteors ("minions") lose
 # max_hp/MINION_LIFETIME per second, do not use ordinary spawn slots and have no count limit.
-const MINION_LIFETIME := 10.0
+const MINION_LIFETIME := 3.0 # was 10 s; summons must not pile up (user request 2026-10-23)
+## Ceilings (user request 2026-10-23): ordinary meteors on the field (was 20) and, separately, summoned/hatched minions.
+const ORDINARY_CAP := 10
+const MINION_CAP := 10
+## Half as many meteors give the same experience per minute: each ordinary meteor's orb is worth this much more (2026-10-23).
+const ORDINARY_XP_BONUS := 1.5 # measured: cap 10 gave ~64% of the 200-480 s experience of cap 20
 const SUMMON_HEALTH := 0.4
 const SUMMON_SIZE := 0.7
 var mine_zones: Array[Dictionary] = []
@@ -423,7 +428,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	frost_cd = maxf(0.0, frost_cd - dt)
 	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt)
 	if not dying and not over and boss_intro <= 0.0: add_perk_gauge(PERK_PASSIVE * dt)
-	if perk_ready() and cards.is_empty() and not dying and not over and special_delay <= 0.0: _open_perk_draw()
+	# (2026-10-23) A full perk gauge no longer stops the fight with a draw: the player opens the picker with ALT (run.gd, PerkPicker).
+	if auto_perk_draw and perk_ready() and cards.is_empty() and not dying and not over and special_delay <= 0.0: _open_perk_draw()
 	Ultimates.step(self, dt)
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
@@ -531,6 +537,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		enemy.previous_pos = enemy.pos
 		enemy.swept_contact = float(enemy.get("dash",0)) > 0
 		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos)
+		if float(enemy.get("rewind_slow_until", -1.0)) > elapsed: enemy_dt *= 1.0 - Ultimates.REWIND_SLOW # 역행 shockwave slow
 		if float(enemy.get("stun_time", 0.0)) > 0.0:
 			# 감전 스턴: the enemy neither moves nor fires while stunned.
 			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
@@ -623,9 +630,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullet.damage = full
 			else: Effects.impact(self, bullet, victim)
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
+				if bool(bullet.get("boomerang", false)) and not bool(bullet.get("returning", false)):
+					Synergy.boomerang_turn(bullet) # 돌아오는 탄: out of pierce, it comes back instead of vanishing
+					break
 				bullets.erase(bullet)
 				break
-		if bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) or not cull_rect().has_point(bullet.pos): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
+		var returning := bool(bullet.get("returning", false))
+		if (bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) and (not returning or bullet.age >= 12.0)) or (not returning and not cull_rect().has_point(bullet.pos)): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
 	if ult_freeze <= 0.0: Effects.hostile_step(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
@@ -731,7 +742,7 @@ func drop_boss_experience(at: Vector2, levels: float) -> void:
 ## Summoned meteors give no experience (hatchlings, time summons, the boss's pattern summons; user request 2026-10-17).
 func _drop_gem(enemy: Dictionary) -> void:
 	if is_minion(enemy) or bool(enemy.get("boss_summoned", false)): return
-	var gem_base := 180 if int(enemy.kind) in BossFlow.KINDS else (12 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6)
+	var gem_base := 180.0 if int(enemy.kind) in BossFlow.KINDS else (12.0 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6.0) * ORDINARY_XP_BONUS
 	gems.append({"pos":enemy.pos,"value":int(gem_base*pow(1+elapsed/180,1.25)),
 		"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(70,150)+enemy.velocity*0.12,"attract":0.0})
 
@@ -927,11 +938,15 @@ func minion_count() -> int:
 
 func has_spawn_slot() -> bool:
 	# Minions do not use ordinary slots.
-	return not BossFlow.fighting(self) and enemies.size()-minion_count() < 20
+	return not BossFlow.fighting(self) and enemies.size()-minion_count() < ORDINARY_CAP
+
+## Room for one more summoned or hatched minion (warnings about to become one count too).
+func has_minion_slot() -> bool:
+	return minion_count() + temporal_summons.size() < MINION_CAP
 
 func queue_temporal_summon(at: Vector2) -> void:
 	# User rule (2026-10-12): every hit summons; the 10 s lifetime bounds the crowd.
-	if BossFlow.fighting(self): return
+	if BossFlow.fighting(self) or not has_minion_slot(): return
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
@@ -1065,7 +1080,8 @@ func cull_rect() -> Rect2:
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
-	return base_damage * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
+	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:
@@ -1180,7 +1196,7 @@ func _check_level() -> void:
 	next_xp = int(2.4 * (36 + level * 9 + pow(maxi(0, level - 8), 1.6) * 3)) # 1.2x slower levelling (user request 2026-10-16)
 	draw_count += 1
 	# The perks come from the perk gauge now (2026-10-22), not from levels 10/20/30; the special cards come from the bosses.
-	luck_roulette = level % 10 == 0
+	luck_roulette = false # the every-10-levels x10 draw is gone (user request 2026-10-23: it had no animation)
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
 	_apply_wish()
 	if not cards.is_empty(): cards_requested.emit()
@@ -1267,7 +1283,7 @@ func _apply_card_effects(card: Dictionary) -> void:
 			hp = minf(max_hp, hp + 120)
 			Effects.meteor(self, 10, "cataclysm")
 		"judgment":
-			for enemy: Dictionary in enemies: Effects.hit(self, "judgment", enemy, 800 if int(enemy.kind) in [13, 14] else 3000, true, true, "execute")
+			for enemy: Dictionary in enemies: Effects.hit(self, "judgment", enemy, attack_damage() * (Effects.JUDGMENT_BOSS if int(enemy.kind) in [13, 14] else Effects.JUDGMENT_HIT), true, true, "execute")
 			Effects.visual(self, "judgment", player, 500)
 
 ## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.
@@ -1377,6 +1393,33 @@ func perk_level_key() -> int:
 	var keys: Array = Synergy.PERK_PAIRS.keys()
 	keys.sort()
 	return int(keys[mini(perk_tier, keys.size() - 1)])
+
+## Old behaviour for headless bots and tests: open the perk choice as a draw by itself.
+var auto_perk_draw := false
+
+## The pair on offer now for the ALT picker (empty while the gauge is not full). A pair already taken moves the tier on.
+func perk_choices() -> Array[Dictionary]:
+	if over or dying or not perk_ready(): return []
+	var pair := Synergy.perk_pair(perk_level_key(), owned)
+	if pair.is_empty():
+		perk_tier += 1
+		perk_gauge = 0.0
+	return pair
+
+## Takes perk `index` of the pair on offer without any draw window (the ALT picker; the fight keeps going).
+func take_perk(index: int) -> bool:
+	var pair := perk_choices()
+	if index < 0 or index >= pair.size(): return false
+	var perk: Dictionary = pair[index]
+	owned[perk.id] = 1
+	perks[perk.id] = true
+	perk_gauge = 0.0
+	perk_tier += 1
+	stats[perk.effect] = 1.0
+	high_cards += 1
+	event.emit("divine")
+	feedback.emit("revive", player)
+	return true
 
 func _open_perk_draw() -> bool:
 	if not perk_ready(): return false

@@ -31,6 +31,8 @@ var graphics := "auto"
 const GRAPHICS_NAMES := {"auto": "자동", "high": "고사양", "low": "저사양"}
 ## The frame-rate counter in the top-left corner (settings.json "show_fps", user request 2026-10-23), above every screen.
 var show_fps := false
+## The world's drawing diagnosis shown under the FPS (2026-10-23); empty outside a run.
+var perf_text := ""
 var _fps_layer: CanvasLayer
 var _fps_label: Label
 var _fps_wait := 0.0
@@ -42,7 +44,7 @@ func _process(dt: float) -> void:
 	_fps_wait -= dt
 	if _fps_wait > 0.0: return
 	_fps_wait = 0.25
-	_fps_label.text = "%d FPS" % roundi(Engine.get_frames_per_second())
+	_fps_label.text = "%d FPS" % roundi(Engine.get_frames_per_second()) + ("\n" + perf_text if perf_text != "" else "")
 
 func _make_fps_counter() -> void:
 	_fps_layer = CanvasLayer.new()
@@ -74,6 +76,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
 	_make_fps_counter()
+	Engine.max_fps = 60 # 2026-10-23: never draw more than 60 a second (a laptop that races ahead heats up and slows down)
 	_ensure_buses()
 	# Hover text for every control and for buffs lying on the field, above every window (the engine tooltip is off, see project.godot).
 	# No text anywhere may fall back to the engine's own font (user rule, 2026-10-22: tooltips and chips used it):
@@ -274,7 +277,7 @@ func _register_inputs() -> void:
 		"probability": [KEY_P], "help": [KEY_H], "mute_audio": [KEY_M],
 		"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
 		"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
-		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "ultimate": [KEY_SPACE], "light_pause": [KEY_PAUSE],
+		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE], "light_pause": [KEY_PAUSE],
 	}
 	for action: String in bindings:
 		if not InputMap.has_action(action):
