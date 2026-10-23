@@ -552,7 +552,8 @@ static func prism_edge(canvas: CanvasItem, glow: Dictionary, edge: Dictionary, c
 		var s0_in := a_in.lerp(b_in, from_c)
 		var s1_in := a_in.lerp(b_in, to_c)
 		var shine := PackedVector2Array([s0.lerp(s0_in, 0.15), s1.lerp(s1_in, 0.15), s1.lerp(s1_in, 0.95), s0.lerp(s0_in, 0.95)])
-		canvas.draw_colored_polygon(shine, Color(1, 1, 1, 0.65 * sin(spot * PI) * fade))
+		# A sliver too thin to triangulate printed an error every frame in a crowd (CPU pass 2026-10-23).
+		if to_c - from_c > 0.01 and Geometry2D.triangulate_polygon(shine).size() >= 3: canvas.draw_colored_polygon(shine, Color(1, 1, 1, 0.65 * sin(spot * PI) * fade))
 	# Rim light: bright top edge, thinner lines on the inner edge and the wall's lower edge.
 	canvas.draw_line(a, b, Color(Color.WHITE, 0.95 * fade), 1.8, false)
 	canvas.draw_line(a_in, b_in, Color(ice, 0.55 * fade), 1.0, false)

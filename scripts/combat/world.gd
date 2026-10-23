@@ -1149,7 +1149,10 @@ func _body_frame_start() -> void:
 	_bodies_seen = {}
 
 ## Draws `enemy`'s body through its cached canvas; false when it must be drawn directly this frame (`direct`).
-func _cache_body(enemy: Dictionary, direct: bool, painter: Callable) -> bool:
+## Between redraws the cached picture is moved and turned with the meteor (2026-10-23 CPU pass: the painters were the largest CPU cost,
+## 2.6 ms in a crowd), so it is redrawn only every `_body_every * 2` frames (meteors entering at different times keep their redraws apart).
+## `turn` is the body's turn now; the picture turns by the difference since its redraw (its facet light lags a few frames).
+func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float = 0.0) -> bool:
 	var id := int(enemy.id)
 	_bodies_seen[id] = true
 	var entry: Dictionary = _bodies.get(id, {})
@@ -1160,35 +1163,50 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable) -> bool:
 		var node := BodyNode.new()
 		node.show_behind_parent = true
 		add_child(node)
-		entry = {"node": node, "at": Vector2(enemy.pos), "frame": -999}
+		entry = {"node": node, "at": Vector2(enemy.pos), "frame": -999, "turn": turn}
 		_bodies[id] = entry
 	var node: BodyNode = entry.node
 	node.visible = true
 	var frame := Engine.get_frames_drawn()
-	if frame - int(entry.frame) >= _body_every:
+	var every := _body_every * 2
+	if frame - int(entry.frame) >= every:
 		entry.frame = frame
 		entry.at = Vector2(enemy.pos)
-		node.position = Vector2.ZERO
+		entry.turn = turn
+		node.transform = Transform2D.IDENTITY
 		node.glow = NeonGem.empty_glow()
 		node.painter = painter
 		node.queue_redraw()
 	else:
-		node.position = Vector2(enemy.pos) - Vector2(entry.at)
-		_replay_glow(node.glow, node.position)
+		node.transform = Transform2D(turn - float(entry.turn), Vector2(enemy.pos)) * Transform2D(0.0, -Vector2(entry.at))
+		_replay_glow(node.glow, node.transform)
 	return true
 
 ## Adds a cached body's glow to this frame's, moved by `by`.
-func _replay_glow(glow: Dictionary, by: Vector2) -> void:
+func _replay_glow(glow: Dictionary, move: Transform2D) -> void:
 	if glow.is_empty(): return
-	var move := Transform2D(0.0, by)
 	for entry: Array in glow.loops: (neon_lines.loops as Array).append([move * PackedVector2Array(entry[0]), entry[1], entry[2]])
-	for spot: Array in glow.spots: (neon_lines.spots as Array).append([Vector2(spot[0]) + by, spot[1], spot[2]])
+	for spot: Array in glow.spots: (neon_lines.spots as Array).append([move * Vector2(spot[0]), spot[1], spot[2]])
 	if not (glow.tris as PackedVector2Array).is_empty():
-		neon_lines.tris = PackedVector2Array(neon_lines.tris) + move * PackedVector2Array(glow.tris)
-		neon_lines.tri_colors = PackedColorArray(neon_lines.tri_colors) + PackedColorArray(glow.tri_colors)
+		_grow(neon_lines, "tris", move * PackedVector2Array(glow.tris))
+		_grow_colours(neon_lines, "tri_colors", glow.tri_colors)
 	if not (glow.back_tris as PackedVector2Array).is_empty():
-		neon_lines.back_tris = PackedVector2Array(neon_lines.back_tris) + move * PackedVector2Array(glow.back_tris)
-		neon_lines.back_colors = PackedColorArray(neon_lines.back_colors) + PackedColorArray(glow.back_colors)
+		_grow(neon_lines, "back_tris", move * PackedVector2Array(glow.back_tris))
+		_grow_colours(neon_lines, "back_colors", glow.back_colors)
+
+## Appends to a packed array held in a dictionary without copying the whole array each time (the dictionary's reference is dropped
+## first, so the append does not trigger copy-on-write; `a + b` built a new array per meteor, quadratic in a crowd).
+static func _grow(table: Dictionary, key: String, more: PackedVector2Array) -> void:
+	var held: PackedVector2Array = table[key]
+	table[key] = PackedVector2Array()
+	held.append_array(more)
+	table[key] = held
+
+static func _grow_colours(table: Dictionary, key: String, more: PackedColorArray) -> void:
+	var held: PackedColorArray = table[key]
+	table[key] = PackedColorArray()
+	held.append_array(more)
+	table[key] = held
 
 ## The status coats' cache (O1/O2, 2026-10-22): per enemy, its drawn pieces and their merged outline relative to its centre, refreshed
 ## every COAT_REFRESH frames (the body barely turns in that time). With more than COAT_CROWD coated enemies the coats skip their
@@ -2162,6 +2180,7 @@ func _draw_world() -> void:
 	var boss_t := Time.get_ticks_usec() if perf_on else 0
 	if not preview: _draw_boss_special()
 	if perf_on: _perf_add("boss_hazards", boss_t)
+	var sec_t := Time.get_ticks_usec() if perf_on else 0 # section timers (CPU pass 2026-10-23)
 	for field: Dictionary in state.fields: _draw_frost_field(field)
 	for echo: Dictionary in state.void_echoes: _draw_void_echo(echo)
 	if not preview and not state.over: _draw_dash()
@@ -2198,6 +2217,7 @@ func _draw_world() -> void:
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
 		Icons.draw_pickup(self, UI_FONT, String(pickup.kind), pickup.pos, state.elapsed)
+	if perf_on: _perf_add("sec_fields_trails_zones", sec_t); sec_t = Time.get_ticks_usec()
 	for gem: Dictionary in state.gems:
 		var gem_tier: int = Visuals.xp_tier(int(gem.value))
 		Visuals.xp_gem(self, gem.pos, gem_tier, state.elapsed)
@@ -2213,6 +2233,7 @@ func _draw_world() -> void:
 		var fitted := size * (48.0 / maxf(size.x, size.y))
 		var tint := Color(1.0, 0.2, 0.62) if chest_index == 7 and texture == chest_textures[6] else Color.WHITE
 		draw_texture_rect(texture, Rect2(chest.pos - fitted / 2, fitted), false, tint)
+	if perf_on: _perf_add("sec_gems_chests", sec_t); sec_t = Time.get_ticks_usec()
 	var prism_centers := {}
 	for prism_owner: Dictionary in state.enemies:
 		if int(prism_owner.kind) == 17: prism_centers[int(prism_owner.id)] = Vector2(prism_owner.pos)
@@ -2292,7 +2313,7 @@ func _draw_world() -> void:
 				# Boss body animation slot (BossFx.pose): each pattern moves the body its own way.
 				var pose: Dictionary = state.BossFx.pose(enemy)
 				at += pose.offset; drawn *= float(pose.scale); spin += float(pose.spin)
-			if kind in state.BossFlow.KINDS or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)):
+			if kind in state.BossFlow.KINDS or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part), spin):
 				NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
 			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
 		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
@@ -2302,7 +2323,7 @@ func _draw_world() -> void:
 			var charging := float(enemy.warning) > 0
 			var dashing := float(enemy.get("dash", 0.0)) > 0
 			# Dashing and charging bodies change every frame (afterimages, trembling): those are drawn directly.
-			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false)):
+			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false), heading):
 				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing)
 		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
@@ -2323,7 +2344,7 @@ func _draw_world() -> void:
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
 				var gem_at := Vector2(enemy.pos) + shake
-				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])):
+				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else []), turn):
 					NeonGem.draw(self, neon_lines, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
@@ -2502,6 +2523,7 @@ func _draw_world() -> void:
 		if perf_on:
 			_perf_add("status", status_t)
 			_perf_add("kind_%d" % kind, perf_t)
+	if perf_on: _perf_add("sec_prisms_enemy_loop", sec_t); sec_t = Time.get_ticks_usec()
 	for bullet: Dictionary in state.bullets:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
@@ -2522,6 +2544,7 @@ func _draw_world() -> void:
 		draw_colored_polygon(PackedVector2Array([seeker.pos + heading * 9.0, seeker.pos + side * 5.0, seeker.pos - heading * 6.0, seeker.pos - side * 5.0]), Color(0.78, 0.6, 1.0))
 		glows.append([seeker.pos, 16.0, Color(0.6, 0.4, 1.0, 0.5)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
+	if perf_on: _perf_add("sec_my_shots_impacts", sec_t); sec_t = Time.get_ticks_usec()
 	for bullet: Dictionary in state.hostile:
 		var boss_source := int(bullet.get("source", 0))
 		if boss_source == 22:
@@ -2539,6 +2562,7 @@ func _draw_world() -> void:
 			glows.append([tip - travel * 40.0, 22.0, Color(1.0, 0.4, 0.7, 0.35)])
 		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
 		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)),bullet.get("colour",NeonBullet.PINK))
+	if perf_on: _perf_add("sec_hostile_shots", sec_t); sec_t = Time.get_ticks_usec()
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = hazard.get("colour", state.BossFlow.COLORS[int(hazard.source)])
@@ -2592,6 +2616,7 @@ func _draw_world() -> void:
 				var tip: Vector2 = Vector2(hazard.from) + chevron_dir * distance
 				draw_polyline(PackedVector2Array([tip - chevron_dir * 10.0 + chevron_side * 8.0, tip, tip - chevron_dir * 10.0 - chevron_side * 8.0]), Color(1, 0.86, 0.72, 0.5 + 0.4 * ready), 2.5, false)
 			draw_arc(hazard.from, 14.0 + 22.0 * (1.0 - ready), 0.0, TAU, 28, Color(color, 0.9), 3.0, false)
+	if perf_on: _perf_add("sec_boss_hazards", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_corner_sweeps()
 	for warning: Dictionary in state.temporal_summons:
 		var progress: float = 1.0-float(warning.life)/float(warning.duration)
@@ -2626,6 +2651,7 @@ func _draw_world() -> void:
 		var spread: float = 1.0 - state.parry_time / 0.35
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, false)
 		draw_arc(state.player, 30.0 + 80.0 * spread, 0, TAU, 48, Color(1, 1, 1, 0.7 * (1.0 - spread)), 2, false)
+	if perf_on: _perf_add("sec_sweeps_summons_drones", sec_t); sec_t = Time.get_ticks_usec()
 	var pos: Vector2 = state.player
 	if state.destination != Vector2.INF and not state.over:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
@@ -2647,6 +2673,7 @@ func _draw_world() -> void:
 		if _shield_break > 0.0: _draw_shield_break()
 		if state.player_burn_ticks > 0:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,false)
+	if perf_on: _perf_add("sec_ship", sec_t); sec_t = Time.get_ticks_usec()
 	for flash: Dictionary in flashes:
 		var color := Color("70f5c2")
 		if flash.kind == "hurt" or flash.kind == "death": color = Color("ff6b80")

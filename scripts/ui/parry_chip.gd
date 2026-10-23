@@ -16,7 +16,7 @@ func _init() -> void:
 	tooltip_text = "패링"
 
 func _process(_dt: float) -> void:
-	if is_visible_in_tree(): queue_redraw()
+	if is_visible_in_tree() and (remaining > 0.0 or Engine.get_process_frames() % 2 == 0): queue_redraw() # the ready pulse at half rate (CPU pass 2026-10-23)
 
 func _draw() -> void:
 	var c := size * 0.5

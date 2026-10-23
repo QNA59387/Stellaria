@@ -8,6 +8,8 @@ extends Control
 
 var run # the run scene (scripts/core/run.gd)
 var _flash := 0.0
+var _drawn_key := Vector3i(-1, -1, -1)
+var _was_busy := false
 var _low_hp := false
 var _low_shield := false
 
@@ -39,7 +41,13 @@ func _process(dt: float) -> void:
 		chip.pos += chip.velocity * dt
 		chip.turn = float(chip.turn) + dt * 9.0
 		if chip.age >= chip.life: _chips.erase(chip)
-	queue_redraw()
+	# Redraw only while something shows or changes (CPU pass 2026-10-23).
+	var state: RefCounted = run.state
+	var key := Vector3i(int(state.hp / maxf(1.0, state.max_hp) * 100.0), int(state.shield), int(state.shield_lock > 0.0))
+	if _flash > 0.0 or not _chips.is_empty() or key != _drawn_key or _was_busy:
+		_drawn_key = key
+		queue_redraw()
+	_was_busy = _flash > 0.0 or not _chips.is_empty()
 
 func _band(colour: Color, strength: float, depth: float) -> void:
 	if strength <= 0.003: return

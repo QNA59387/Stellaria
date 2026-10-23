@@ -14,6 +14,7 @@ var _shown := 60.0
 var _flash := 0.0
 var _spent_from := 0.0
 var _spent := 0.0
+var _drawn_look := Vector4(-1, -1, -1, -1)
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -27,7 +28,11 @@ func _process(dt: float) -> void:
 	_shown = move_toward(_shown, value, dt * 220.0)
 	_flash = move_toward(_flash, 0.0, dt * 2.2)
 	_spent = move_toward(_spent, 0.0, dt * 2.0)
-	queue_redraw()
+	# Redraw only while it changes (CPU pass 2026-10-23).
+	var look := Vector4(_shown, _flash, _spent, max_value)
+	if look != _drawn_look:
+		_drawn_look = look
+		queue_redraw()
 
 func _draw() -> void:
 	var cells := maxi(1, roundi(max_value / CELL_VALUE))

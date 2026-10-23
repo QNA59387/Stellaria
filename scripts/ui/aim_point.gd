@@ -22,8 +22,7 @@ func _exit_tree() -> void:
 func _process(_dt: float) -> void:
 	# Every state of the run shows it; keep the system pointer hidden (a panel or focus change must not bring it back).
 	if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	position = get_viewport().get_mouse_position()
-	queue_redraw()
+	position = get_viewport().get_mouse_position() # the picture never changes: moving the node is enough (no redraw, 2026-10-23)
 
 func _draw() -> void:
 	for stroke: Array in STROKES:

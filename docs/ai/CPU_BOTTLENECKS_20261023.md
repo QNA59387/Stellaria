@@ -42,3 +42,13 @@ Glow layers: switching them off saved only ~0.8-1 ms (wall), so they are not the
 
 Also seen: an "Invalid polygon data, triangulation failed" error from `NeonKinds.prism_edge` (neon_kinds.gd:555) in crowds; errors are
 printed each time and cost CPU — worth guarding.
+
+## Pass 1 done (2026-10-23)
+- Cached meteor pictures turn and move with the meteor and are redrawn every `_body_every * 2` frames (was every `_body_every`):
+  cached_bodies 2.62 -> 1.38 ms.
+- Glow replay appends in place (the `a + b` copies were quadratic in a crowd).
+- HUD: the aim point no longer redraws (it only moves); the stamina bar, edge alert and parry chip redraw only when they change.
+- The prism shine sliver no longer prints triangulation errors.
+- Results: crowd 74 -> 97 fps (13.6 -> 10.4 ms); old probe 40 mixed 20.8 -> 15.4 ms, all burning 31.8 -> 21.1 ms.
+- Section timers in `_draw_world` (sec_*): the enemy loop 1.6 ms, the player ship 0.7 ms are the next targets. Tests 0 failures
+  (verify 28, combat_gate 30, combat_parity 194, ultimates 29, display_settings 11, death_sequence 58).
