@@ -1,4 +1,5 @@
 extends Control
+const TextFit = preload("res://scripts/ui/text_fit.gd")
 ## One card of the basic level-up draw (user request 2026-10-15): the three cards lie side by side
 ## face down with a soft, steady light in each card's rarity colour behind them; holding the mouse
 ## over a card flips it fast with a rarity reveal: a flash, shockwave rings in the rarity gradient,
@@ -419,13 +420,14 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	else:
 		var gem := PackedVector2Array([Vector2(rect.get_center().x, divider_y - 5.0), Vector2(rect.get_center().x + 6.0, divider_y), Vector2(rect.get_center().x, divider_y + 5.0), Vector2(rect.get_center().x - 6.0, divider_y)])
 		draw_colored_polygon(gem, colour.lerp(Color.WHITE, 0.6))
-	var description := String(card.description).replace("+", "+ ")
-	var description_size := (21 if description.length() < 44 else (18 if description.length() < 78 else 16)) - (3 if attributed and description.length() >= 30 else 0)
-	draw_multiline_string(get_theme_default_font(), rect.position + Vector2(16, 188 if attributed else 170), description, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 32.0, description_size, 6, Color(0.90, 0.94, 1.0), TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 	# The foot: the owned count as a little bar of cells (filled for each copy held), then the figures.
 	var owned := int(run.state.owned.get(card.id, 0))
 	var cap := int(card.cap)
 	var foot_y := rect.end.y - 40.0
+	# The description fits the space above the advice line (user report 2026-10-23: long texts ran into it) and its numbers stand
+	# out in gold so the effect reads at a glance.
+	var text_top := rect.position.y + (166.0 if attributed else 150.0)
+	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, foot_y - 26.0 - text_top), String(card.description), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36))
 	var cells := mini(cap, 10)
 	if cells > 0:
 		var cell_w := minf(16.0, (rect.size.x - 60.0) / float(cells))
@@ -441,7 +443,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		if reason != "":
 			draw_string(FONT_NUM, Vector2(rect.position.x, foot_y - 10.0), reason, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color(0.55, 1.0, 0.75) if int(advice.get("best", -1)) == index else Color(0.75, 0.82, 0.95, 0.8))
 	if int(advice.get("best", -1)) == index:
-		var ribbon := Rect2(rect.get_center().x - 46.0, rect.position.y - 16.0, 92.0, 26.0)
+		var ribbon := Rect2(rect.get_center().x - 46.0, rect.position.y - 30.0, 92.0, 26.0) # above the rarity band, not over it
 		draw_rect(ribbon, Color(0.20, 0.85, 0.50, 0.95))
 		draw_rect(ribbon, Color(1, 1, 1, 0.8), false, 1.5)
 		draw_string(FONT_TITLE, Vector2(ribbon.position.x, ribbon.position.y + 20.0), "추천", HORIZONTAL_ALIGNMENT_CENTER, ribbon.size.x, 18, Color(0.02, 0.10, 0.05))

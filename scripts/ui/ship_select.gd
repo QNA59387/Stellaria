@@ -279,8 +279,21 @@ func _choose(id: String) -> void:
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	info_rich.text = String(ship.desc) + "
 [b][color=#7dff9c]장점[/color][/b]   %s\n[b][color=#ff8a9a]단점[/color][/b]   %s\n[b][color=#ffd15c]궁극기[/color][/b]   %s
-[b][color=#8fd8ff]무기[/color][/b]   %s   [b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected), ShipKits.WEAPON_TEXT.get(selected, ""), ShipKits.TRAITS.get(selected, ["", ""])[0], ShipKits.TRAITS.get(selected, ["", ""])[1]]
+[b][color=#8fd8ff]무기[/color][/b]   %s   [b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [_hl(ship.pros), _hl(ship.cons), _hl(Ships.ultimate_text(selected)), _hl(ShipKits.WEAPON_TEXT.get(selected, "")), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(ShipKits.TRAITS.get(selected, ["", ""])[1])]
+	# The text shrinks until it fits its plate (user report 2026-10-23: long ultimates ran past it).
+	var length := info_rich.get_parsed_text().length()
+	var size := 15 if length < 260 else (14 if length < 320 else 13)
+	info_rich.add_theme_font_size_override("normal_font_size", size)
+	info_rich.add_theme_font_size_override("bold_font_size", size)
 	cards_label.text = ""
+
+## Numbers in gold (user request 2026-10-23: plain white text read poorly).
+static var _number_word: RegEx
+static func _hl(text: String) -> String:
+	if _number_word == null:
+		_number_word = RegEx.new()
+		_number_word.compile("[^ ,()]*[0-9][^ ,()]*")
+	return _number_word.sub(text, "[color=#ffd15c]$0[/color]", true)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return

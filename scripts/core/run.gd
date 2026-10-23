@@ -665,6 +665,29 @@ func _build_ui() -> void:
 	modal_column.add_theme_constant_override("separation", 20)
 	center.add_child(modal_column)
 	overlay.hide()
+	hud_root = root
+
+## HUD panels see-through over the action (user report 2026-10-23: the bars hid enemies, and the ship under a panel was lost):
+## a panel with the ship or an enemy under it fades to 30%.
+var hud_root: Control
+func _fade_hud(dt: float) -> void:
+	if hud_root == null or state == null: return
+	var world_node: Node2D = get_node_or_null("World")
+	if world_node == null: return
+	var to_screen := world_node.get_global_transform_with_canvas()
+	var spots: Array[Vector2] = [to_screen * Vector2(state.player)]
+	for enemy: Dictionary in state.enemies:
+		if enemy.hp > 0: spots.append(to_screen * Vector2(enemy.pos))
+	for child in hud_root.get_children():
+		if not (child is Control) or child in [edge_alert, overlay, perk_picker, hud] or not (child as Control).visible: continue
+		var panel := child as Control
+		var area := panel.get_global_rect()
+		if area.size.x <= 1.0 or area.size.x > 900.0: continue
+		area = area.grow(14.0)
+		var covered := false
+		for spot in spots:
+			if area.has_point(spot): covered = true; break
+		panel.modulate.a = move_toward(panel.modulate.a, 0.3 if covered and modal_kind == "" else 1.0, dt * 4.0)
 
 ## A chamfered backing plate at a fixed place (the HUD layout of 2026-10-15).
 func _plate(parent: Node, at: Vector2, plate_size: Vector2, cut: float) -> Control:
@@ -861,6 +884,7 @@ func _step_xp(dt: float) -> void:
 	elif state.level < _xp_level_seen: _xp_level_seen = state.level
 
 func _update_hud() -> void:
+	_fade_hud(get_process_delta_time())
 	hud.text = "%02d:%02d   점수 %d   Lv.%d   처치 %d   콤보 %d   체력 %d/%d   보호막 %s" % [int(state.elapsed / 60), int(state.elapsed) % 60, state.score, state.level, state.kills, state.combo, ceili(state.hp), int(state.max_hp), ("%.1f초" % state.shield_lock) if state.shield_lock > 0 else ("%d" % ceili(state.shield))]
 	health.max_value = state.max_hp
 	health.value = state.hp

@@ -118,7 +118,8 @@ static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
 static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: float, rebound: int = 0, source: String = "main") -> void:
 	if s.bullets.size() >= 180: return
 	# Secondary fragments do not inherit the parent's proc stats (no recursive explosion).
-	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound,"src":source})
+	# Fragments wear the ship's own bullet look, smaller (user request 2026-10-23).
+	s.bullets.append({"pos":at,"velocity":velocity,"damage":amount,"radius":3.0,"age":0.0,"hit":{},"pierce":0,"rebound":rebound,"src":source,"style":String(s.ship_id)})
 
 static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
 	var amount: float = float(bullet.damage)*(1+s.stat("boss") if int(enemy.kind) in [13,14] else 1.0)

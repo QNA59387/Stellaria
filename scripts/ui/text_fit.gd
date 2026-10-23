@@ -1,0 +1,41 @@
+extends RefCounted
+## Text that fits its box and shows its numbers in an accent colour (user report 2026-10-23: card and ship texts were long, plain white,
+## sometimes running into each other). The text is wrapped by words, centred line by line, and the font shrinks from `largest` toward
+## `smallest` until it fits the box's height. Words that carry a digit (+30%, 5초, x2) are drawn in `accent`.
+
+static func _is_key(word: String) -> bool:
+	for c in word:
+		if c >= "0" and c <= "9": return true
+	return false
+
+## Wraps `text` into lines that fit `width` at `size`.
+static func lines(font: Font, text: String, width: float, size: int) -> Array[String]:
+	var out: Array[String] = []
+	for paragraph in text.split("\n"):
+		var line := ""
+		for word in paragraph.split(" ", false):
+			var trial := word if line == "" else line + " " + word
+			if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+				out.append(line)
+				line = word
+			else:
+				line = trial
+		out.append(line)
+	return out
+
+static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, largest: int, smallest: int, colour: Color, accent: Color) -> void:
+	var size := largest
+	var wrapped := lines(font, text, box.size.x, size)
+	while size > smallest and float(wrapped.size()) * float(size) * 1.32 > box.size.y:
+		size -= 1
+		wrapped = lines(font, text, box.size.x, size)
+	var step := float(size) * 1.32
+	var y := box.position.y + float(size)
+	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	for line in wrapped:
+		var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var x := box.position.x + (box.size.x - width) * 0.5
+		for word in line.split(" ", false):
+			canvas.draw_string(font, Vector2(x, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent if _is_key(word) else colour)
+			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
+		y += step
