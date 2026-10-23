@@ -9,3 +9,4 @@ validation/2026101[78]*.png
 
 # Boss pattern GIFs and their frames (BOSS_DESIGN.md section 8: not kept in git)
 validation/boss_gifs/
+leaderboard.json

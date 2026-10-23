@@ -70,7 +70,9 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	badge_orders = Badges.gold_orders(run_badges, rows, participant)
 	var tiers := {}
 	for card: Dictionary in catalog.upgrades: tiers[card.id] = int(card.tier)
-	var result: Dictionary = store.save(participant, int(s.score), s.elapsed, s.run_id, Badges.record_meta(s, run_badges, badge_orders, tiers))
+	var meta := Badges.record_meta(s, run_badges, badge_orders, tiers)
+	meta.merge(preload("res://scripts/meta/shared_run_report.gd").build(s, catalog, run_badges))
+	var result: Dictionary = store.save(participant, int(s.score), s.elapsed, s.run_id, meta)
 	rows = result.rows
 	if not result.ok:
 		# The record stays unsaved and the entered ID and name are kept; ENTER tries again.
@@ -79,7 +81,20 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	rank = 0
 	for i in rows.size():
 		if String(rows[i].get("id", "")) == s.run_id: rank = i + 1
-	message = "기록 저장 완료 · 현재 %d위" % rank
+	var queued := false
+	var shared_note := ""
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		var app := tree.root.get_node_or_null("App")
+		if app != null and app.has_method("queue_shared_score"):
+			for row: Dictionary in rows:
+				if String(row.get("id", "")) == s.run_id:
+					queued = bool(app.call("queue_shared_score", row))
+					break
+			var client: Variant = app.get("shared_leaderboard")
+			if client != null and client.is_enabled():
+				shared_note = " · 공유 전송 대기" if queued else " · 공유 전송 보류 (랭킹에서 상태 확인)"
+	message = "기록 저장 완료 · 현재 %d위%s" % [rank, shared_note]
 	saved = true
 	page = "stats"
 	return true

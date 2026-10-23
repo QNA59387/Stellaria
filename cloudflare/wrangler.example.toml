@@ -1,0 +1,10 @@
+name = "stellaria-leaderboard"
+main = "worker.mjs"
+compatibility_date = "2026-10-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stellaria-leaderboard"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+# Store EVENT_TOKENS and ADMIN_TOKEN with `wrangler secret put`; never commit them.

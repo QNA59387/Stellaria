@@ -132,7 +132,7 @@ func open_ranking() -> void:
 	ranking = Ranking.new()
 	ranking.name = "Ranking"
 	add_child(ranking)
-	ranking.setup(App.score_store_path, App.source_catalog)
+	ranking.setup(App.score_store_path, App.source_catalog, App.shared_leaderboard)
 	ranking.closed.connect(close_ranking)
 
 func close_ranking() -> void:

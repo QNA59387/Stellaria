@@ -22,6 +22,9 @@ const MUTED := Color(0.55, 0.65, 0.76)
 const TEXT := Color(0.86, 0.92, 0.98)
 
 var store: RefCounted
+var shared
+var show_shared := true
+var local_row_ids: Dictionary = {}
 var catalog: Dictionary
 var rows: Array = []
 var tab := 0
@@ -34,10 +37,14 @@ var column: VBoxContainer
 var field: LineEdit
 var row_buttons: Array[Button] = []
 
-func setup(score_path: String, source_catalog: Dictionary) -> void:
+func setup(score_path: String, source_catalog: Dictionary, shared_client: Node = null) -> void:
 	store = Store.new(score_path)
+	shared = shared_client
 	catalog = source_catalog
-	rows = store.load_rows()
+	_reload_rows()
+	if shared != null:
+		if not shared.is_connected("rows_changed", _on_shared_rows_changed): shared.connect("rows_changed", _on_shared_rows_changed)
+		if not shared.is_connected("status_changed", _on_shared_status_changed): shared.connect("status_changed", _on_shared_status_changed)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Fonts.make_theme(22)
 	var background := ColorRect.new()
@@ -54,6 +61,31 @@ func setup(score_path: String, source_catalog: Dictionary) -> void:
 	column.add_theme_constant_override("separation", 12)
 	margin.add_child(column)
 	render()
+
+func _reload_rows() -> void:
+	var local: Array = store.load_rows()
+	local_row_ids.clear()
+	for row: Dictionary in local:
+		if String(row.get("id", "")) != "": local_row_ids[String(row.id)] = true
+	rows = shared.merged_rows(local) if show_shared and shared != null and shared.is_enabled() else local
+
+func _on_shared_rows_changed() -> void:
+	_reload_rows()
+	if admin_state in ["pin", "edit", "delete"]: return
+	if is_inside_tree(): render()
+
+func _on_shared_status_changed(_text: String) -> void:
+	if admin_state in ["pin", "edit", "delete"]: return
+	if is_inside_tree(): render()
+
+func toggle_source() -> void:
+	if admin_state != "": return
+	show_shared = not show_shared
+	_reload_rows()
+	render()
+
+func refresh_shared() -> void:
+	if shared != null: shared.refresh()
 
 func ranked() -> Array:
 	return Report.event_ranking_rows(rows, tab)
@@ -77,6 +109,9 @@ func close_detail() -> void:
 
 func request_admin() -> void:
 	if admin_state != "": return
+	if shared != null and shared.is_enabled():
+		show_shared = false
+		_reload_rows()
 	admin_state = "pin"
 	message = ""
 	render()
@@ -108,10 +143,10 @@ func confirm_admin(text: String = "") -> void:
 	var id := String(admin_row.get("id", ""))
 	var result: Dictionary = store.admin_rename(id, text) if admin_state == "edit" else store.admin_delete(id)
 	if result.ok:
-		rows = store.load_rows()
+		_reload_rows()
 		admin_state = "active"
 		admin_row = null
-		message = ""
+		message = "이 PC 기록만 수정했습니다." if shared != null and shared.is_enabled() else ""
 	else: message = String(result.error)
 	render()
 
@@ -253,6 +288,10 @@ func render() -> void:
 		_render_detail()
 		return
 	_title("랭킹", 40, "LEADERBOARD")
+	if shared != null:
+		var sync_note := _label(String(shared.status), 15)
+		sync_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sync_note.add_theme_color_override("font_color", Color(0.52, 0.83, 0.92))
 	if store.warning != "":
 		var warning := _label(store.warning, 17)
 		warning.add_theme_color_override("font_color", Color(1.0, 0.7, 0.45))
@@ -309,13 +348,18 @@ func render() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(button)
 		row_buttons.append(button)
-		if admin_state == "active":
-			_button("이름 수정", begin_edit.bind(row), line, 130.0)
-			_button("삭제", begin_delete.bind(row), line, 100.0)
+		if admin_state == "active" and local_row_ids.has(String(row.get("id", ""))):
+			var edit := _button("이름 수정", begin_edit.bind(row), line, 130.0)
+			edit.tooltip_text = "이 PC에 저장된 기록만 수정합니다."
+			var remove := _button("삭제", begin_delete.bind(row), line, 100.0)
+			remove.tooltip_text = "이 PC에 저장된 기록만 삭제합니다."
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 14)
 	column.add_child(footer)
+	if shared != null and shared.is_enabled():
+		_button("전체 랭킹" if not show_shared else "이 PC 기록", toggle_source, footer, 190.0)
+		_button("새로고침", refresh_shared, footer, 150.0)
 	_button("메인 메뉴 / ESC", close, footer, 270.0)
 	if admin_state == "": _button("관리자 / Shift+E", request_admin, footer, 270.0)
 	elif admin_state == "active": _button("관리자 종료", cancel_admin, footer, 270.0)
@@ -450,6 +494,9 @@ func _badge_rows(body: Control) -> void:
 
 ## The statistic groups: a heading with a bar and two-column rows under it.
 func _stat_rows(body: Control) -> void:
+	if not detail_row.has("report_groups"):
+		var legacy := _label("이전 기록: 저장 당시 없던 상세 항목은 복원할 수 없습니다.", 16, body)
+		legacy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for group: Array in Report.ranking_detail_groups(detail_row):
 		var heading := _label(String(group[0]), 20, body)
 		heading.add_theme_font_override("font", Fonts.ui_bold())
@@ -465,7 +512,12 @@ func _stat_rows(body: Control) -> void:
 			row.add_child(line)
 			var name_label := _label(String(pair[0]), 19, line)
 			name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_label.size_flags_stretch_ratio = 1.0
 			var value := _label(String(pair[1]), 19, line)
+			value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			value.size_flags_stretch_ratio = 1.5
+			value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			var text := String(pair[1])
 			value.add_theme_font_override("font", FONT_NUM if text != "" and text.unicode_at(0) < 128 else Fonts.ui_bold())

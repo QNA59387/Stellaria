@@ -6,6 +6,10 @@ const PLAY_RECT := Rect2(18, 22, 1244, 674)
 var source_catalog: Dictionary = {}
 # Local score records (scripts/meta/score_store.gd). Tests point this at a temporary folder.
 var score_store_path := "user://scores.json"
+## Optional shared leaderboard. A missing user://leaderboard.json keeps the exact
+## local-only behavior; tests stay isolated by leaving this path empty headlessly.
+var leaderboard_config_path := "" if DisplayServer.get_name() == "headless" else "user://leaderboard.json"
+var shared_leaderboard
 # Meteor kinds discovered in any run (source settings.json 'discovered'). Headless runs keep
 # it in memory only unless a test points settings_path at a temporary file.
 # User decision (2026-10-13): the event build has no way to leave the report without a
@@ -103,9 +107,23 @@ func _ready() -> void:
 		source_catalog = parsed
 	else:
 		push_error("Source catalog failed to load")
+	if leaderboard_config_path != "":
+		# A tournament build may include res://leaderboard.json; mutable queue/cache
+		# files still live under user://. A user-data config overrides the build one.
+		var bundled_config := "res://leaderboard.json"
+		if not FileAccess.file_exists(leaderboard_config_path) and FileAccess.file_exists(bundled_config):
+			leaderboard_config_path = bundled_config
+		shared_leaderboard = load("res://scripts/meta/shared_leaderboard_client.gd").new()
+		shared_leaderboard.name = "SharedLeaderboard"
+		add_child(shared_leaderboard)
+		shared_leaderboard.setup(leaderboard_config_path, "user://")
 	load_settings()
 	apply_volumes()
 	apply_display.call_deferred()
+
+## Called only after ScoreStore has durably written the local record.
+func queue_shared_score(row: Dictionary) -> bool:
+	return shared_leaderboard != null and shared_leaderboard.queue_score(row)
 
 func _read_settings() -> Dictionary:
 	if settings_path == "" or not FileAccess.file_exists(settings_path): return {}

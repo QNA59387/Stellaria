@@ -121,6 +121,12 @@ static func perk_text(s: RefCounted) -> String:
 	return " / ".join(names) if not names.is_empty() else "-"
 
 static func ranking_detail_groups(row: Dictionary) -> Array:
+	if load("res://scripts/meta/shared_run_report.gd").valid_groups(row.get("report_groups")):
+		var groups: Array = row.report_groups.duplicate(true)
+		groups.push_front(["참가 기록", [["학번 · 이름", String(row.get("name", "참가자"))],
+			["기체", String(Ships.by_id(row.get("ship", "orion")).name)],
+			["시작", String(row.get("started_at", "기록 없음"))], ["종료", String(row.get("ended_at", "기록 없음"))]]])
+		return groups
 	var n := func(key: String) -> String: return Badges.with_commas(int(row.get(key, 0)))
 	return [
 		["전투 기록", [["점수", n.call("score")], ["생존 시간", Badges.fixed1(float(row.get("time", 0))) + "초"], ["레벨", str(int(row.get("level", 0)))],

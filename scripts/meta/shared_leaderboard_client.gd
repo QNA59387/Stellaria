@@ -1,0 +1,155 @@
+extends Node
+## Optional non-blocking shared leaderboard transport. It never blocks or replaces
+## local score saving and never owns a remote administrator credential.
+
+signal rows_changed
+signal status_changed(text: String)
+
+const Outbox = preload("res://scripts/meta/leaderboard_outbox.gd")
+const RETRY_SECONDS := [2.0, 5.0, 15.0, 30.0, 60.0]
+
+var state
+var status := "이 컴퓨터 기록 · 공유 서버 미설정"
+var busy := false
+var retry_attempt := 0
+var next_retry_msec := 0
+var refresh_after_upload := false
+var _request_kind := ""
+var _request_id := ""
+var _http: HTTPRequest
+var _retry_rng := RandomNumberGenerator.new()
+
+func setup(config_path: String = "user://leaderboard.json", state_folder: String = "") -> void:
+	_retry_rng.randomize()
+	state = Outbox.new(config_path, state_folder)
+	if not state.enabled:
+		_set_status(state.warning if state.warning != "" else "이 컴퓨터 기록 · 공유 서버 미설정")
+		set_process(false)
+		return
+	_http = HTTPRequest.new()
+	_http.timeout = 8.0
+	_http.max_redirects = 0 # Never forward the event token to a redirected host.
+	_http.body_size_limit = 8 * 1024 * 1024
+	_http.request_completed.connect(_on_request_completed)
+	add_child(_http)
+	set_process(true)
+	_set_status("기록 보관 완료 · 공유 연결 확인 중" if not state.pending.is_empty() else "공유 서버 연결 중")
+	if state.warning != "": _set_status(state.warning)
+	call_deferred("refresh")
+
+func queue_score(row: Dictionary) -> bool:
+	if state == null or not state.enabled: return false
+	if not state.enqueue(Outbox.upload_row(row)):
+		_set_status("기록은 저장했지만 공유 전송 대기 파일을 쓰지 못했습니다.")
+		return false
+	_set_status("기록 보관 완료 · 공유 전송 대기")
+	retry_attempt = 0
+	next_retry_msec = 0
+	call_deferred("_pump")
+	rows_changed.emit()
+	return true
+
+func merged_rows(local_rows: Array) -> Array:
+	return state.merged(local_rows) if state != null and state.enabled else local_rows
+
+func is_enabled() -> bool:
+	return state != null and state.enabled
+
+func pending_count() -> int:
+	return state.pending.size() if state != null and state.enabled else 0
+
+func refresh() -> void:
+	if not is_enabled(): return
+	retry_attempt = 0
+	next_retry_msec = 0
+	refresh_after_upload = true
+	_pump()
+
+func _process(_delta: float) -> void:
+	if not busy and next_retry_msec > 0 and Time.get_ticks_msec() >= next_retry_msec:
+		next_retry_msec = 0
+		_pump()
+
+func _pump() -> void:
+	if not is_enabled() or busy or (next_retry_msec > 0 and Time.get_ticks_msec() < next_retry_msec): return
+	if not state.pending.is_empty():
+		var row: Dictionary = state.first_pending()
+		_request_kind = "post"
+		_request_id = String(row.get("id", ""))
+		_send(HTTPClient.METHOD_POST, "/scores", JSON.stringify(row))
+	elif refresh_after_upload:
+		refresh_after_upload = false
+		_request_kind = "get"
+		_request_id = ""
+		_send(HTTPClient.METHOD_GET, "/scores")
+
+func _send(method: int, route: String, body: String = "") -> void:
+	busy = true
+	var headers := ["Accept: application/json", "Authorization: Bearer " + state.token, "X-Event-ID: " + state.event_id]
+	if body != "": headers.append("Content-Type: application/json")
+	var error := _http.request(state.url + route, headers, method, body)
+	if error != OK:
+		busy = false
+		_retry("공유 서버에 연결할 수 없습니다.")
+
+func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	busy = false
+	if result == HTTPRequest.RESULT_SUCCESS and _request_kind == "post" and response_code in [400, 413, 422]:
+		if not state.quarantine(_request_id, response_code):
+			_retry("거부된 기록을 별도 보관하지 못했습니다 · 다시 확인합니다")
+			return
+		refresh_after_upload = true
+		retry_attempt = 0
+		_set_status("서버가 거부한 기록은 별도 보관했습니다")
+		rows_changed.emit()
+		_pump()
+		return
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		var message := "공유 인증을 확인해주세요." if response_code in [401, 403] else "공유 연결 끊김 · 자동 재시도 중"
+		_retry(message)
+		return
+	var json := JSON.new()
+	if json.parse(body.get_string_from_utf8()) != OK or not json.data is Dictionary:
+		_retry("공유 서버 응답이 올바르지 않습니다 · 자동 재시도 중")
+		return
+	if _request_kind == "post":
+		if not json.data.get("id") is String or json.data.id != _request_id or not json.data.get("saved") is bool or not json.data.saved:
+			_retry("공유 서버 저장 확인 응답이 올바르지 않습니다 · 자동 재시도 중")
+			return
+		if not state.acknowledge(_request_id):
+			_retry("공유 저장 확인을 기록하지 못했습니다 · 다시 확인합니다")
+			return
+		refresh_after_upload = true
+		retry_attempt = 0
+		_set_status("공유 전송 완료" if state.pending.is_empty() else "공유 전송 중 · %d개 남음" % state.pending.size())
+		rows_changed.emit()
+		_pump()
+	else:
+		var received: Variant = json.data.get("rows")
+		if not received is Array:
+			_retry("공유 서버 응답이 올바르지 않습니다 · 자동 재시도 중")
+			return
+		if not state.replace_cache(received):
+			_retry("공유 기록이 올바르지 않거나 저장할 수 없습니다 · 다시 확인합니다")
+			return
+		retry_attempt = 0
+		next_retry_msec = 0
+		_set_status("공유 연결됨")
+		rows_changed.emit()
+		_pump() # A new score may have been queued while GET was in flight.
+
+func _retry(message: String) -> void:
+	if _request_kind == "get": refresh_after_upload = true
+	_set_status(message)
+	var delay: float = RETRY_SECONDS[mini(retry_attempt, RETRY_SECONDS.size() - 1)]
+	# Private RNG: clients in the same event do not retry in lockstep.
+	delay *= _retry_rng.randf_range(0.9, 1.1)
+	next_retry_msec = Time.get_ticks_msec() + roundi(delay * 1000.0)
+	retry_attempt = mini(retry_attempt + 1, RETRY_SECONDS.size() - 1)
+
+func _set_status(value: String) -> void:
+	if state != null and not state.rejected.is_empty():
+		value += " · 전송 거부 %d개 별도 보관" % state.rejected.size()
+	if status == value: return
+	status = value
+	status_changed.emit(status)
