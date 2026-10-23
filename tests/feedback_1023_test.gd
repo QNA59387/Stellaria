@@ -91,5 +91,19 @@ func _initialize() -> void:
 	var blasts: Array = m.boss_zones.filter(func(z: Dictionary) -> bool: return str(z.shape) == "ring")
 	check(m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini").is_empty() and blasts.size() >= 1, "its dash ends: gone, a blast left")
 	check(tiny.size() >= 1 or blasts.size() >= 3, "it splits into tiny ones (1000)")
+	# 패링 (revised 2026-10-23): blocks any hit in its window, 2 s wait, a failed parry gives the wait back.
+	var pr := fresh("orion")
+	pr.stats["perk_parry"] = 1.0
+	pr.invincible = 0.0
+	var before: float = pr.hp + pr.shield
+	check(Synergy.parry(pr) and is_equal_approx(pr.parry_cd, 2.0), "parry: a 2 s wait")
+	pr.hurt(50.0)
+	check(is_equal_approx(pr.hp + pr.shield, before) and pr.parry_landed, "a laser/zone hit in the window is blocked")
+	var pf := fresh("orion")
+	pf.stats["perk_parry"] = 1.0
+	Synergy.parry(pf)
+	for i in 30: pf.tick(1.0 / 60.0, Vector2.ZERO, pf.player, false)
+	check(pf.parry_cd <= 0.5, "a parry that blocked nothing gives the wait back (%.2f)" % pf.parry_cd)
+	check(is_equal_approx(pf.LAST_WORD_RECHARGE, 120.0), "최후의 반격 recharges in 120 s")
 	print("FEEDBACK_1023 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

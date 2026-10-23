@@ -123,7 +123,8 @@ var parry_cd := 0.0
 var parry_time := 0.0
 var last_word_used := false
 var last_word_ready_at := 0.0
-const LAST_WORD_RECHARGE := 90.0
+const LAST_WORD_RECHARGE := 120.0 # 90 -> 120 s (user 2026-10-23)
+var parry_landed := false
 var parry_power_until := -1.0 # 패링 that returned a shot: attack +30% until then
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
@@ -436,7 +437,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	Ultimates.step(self, dt)
 	special_delay = maxf(0.0, special_delay - dt)
 	parry_cd = maxf(0.0, parry_cd - dt)
-	parry_time = maxf(0.0, parry_time - dt)
+	if parry_time > 0.0:
+		parry_time = maxf(0.0, parry_time - dt)
+		# A parry that blocked nothing gives its wait back (user request 2026-10-23).
+		if parry_time <= 0.0 and not parry_landed: parry_cd = minf(parry_cd, Synergy.PARRY_FAIL_GAP)
 	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
 	Synergy.step_perks(self, dt)
 	Synergy.step_seekers(self, dt)
@@ -957,6 +961,12 @@ func queue_temporal_summon(at: Vector2) -> void:
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
+	if parry_time > 0.0:
+		# 패링's window blocks almost any hit (lasers, zones, bodies too; only shots are returned).
+		if not parry_landed: parry_power_until = elapsed + 3.0
+		parry_landed = true
+		feedback.emit("phase", player)
+		return
 	if ult_fortress > 0.0:
 		ult_absorbed += amount # 철벽 요새: stored, not taken
 		return

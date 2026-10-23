@@ -329,7 +329,7 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 const PERK_PAIRS := {
 	10: [
 		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬하는 동안 무적이 됩니다."},
-		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 넓은 범위의 적 탄을 공격력 5배로 되받아치고 0.5초 무적. 하나라도 튕기면 3초간 공격력 +30%. (재사용 2.5초)"},
+		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 0.3초 동안 탄·레이저·장판 등 거의 모든 공격을 막고, 가까운 적 탄은 공격력 5배로 되받아칩니다. 막으면 3초간 공격력 +30%. 재사용 2초, 아무것도 못 막으면 대기 없음."},
 	],
 	20: [
 		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 60%)"},
@@ -337,7 +337,7 @@ const PERK_PAIRS := {
 	],
 	30: [
 		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통 무한, 벽에 한 번 튕기면 피해 +50%. 레이저 피해 130%. (돌아오는 탄·벽 반사탄은 적용되지 않음)"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 막고 체력 50%로 일어섭니다. 적 탄이 모두 사라지고 공격력 40배 폭발. 90초마다 다시 충전됩니다."},
+		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 막고 체력 50%로 일어섭니다. 적 탄이 모두 사라지고 공격력 40배 폭발. 120초마다 다시 충전됩니다."},
 	],
 }
 
@@ -447,12 +447,16 @@ static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool
 	return false
 
 ## 패링: reflects every enemy shot near the ship back at the nearest enemy and gives a moment of invulnerability.
+const PARRY_WINDOW := 0.3
+const PARRY_COOLDOWN := 2.0
+const PARRY_FAIL_GAP := 0.5 # after a failed parry: a short gap instead of the wait, so it cannot be held down
 static func parry(s: RefCounted) -> bool:
 	if s.stat("perk_parry") <= 0 or s.parry_cd > 0.0 or s.over or s.dying or s.paused: return false
-	# Raised 2026-10-23 (nobody took it): a shorter wait, a wider reach, stronger returns and a damage boost when it lands.
-	s.parry_cd = 2.5
-	s.parry_time = 0.5
-	s.invincible = maxf(s.invincible, 0.5)
+	# Raised 2026-10-23 (nobody took it), revised the same day: a PARRY_WINDOW s window that blocks almost any hit (shots, lasers, zones,
+	# bodies; only shots are returned), a 2 s wait, and a failed parry (nothing blocked or returned) gives the wait back.
+	s.parry_cd = PARRY_COOLDOWN
+	s.parry_time = PARRY_WINDOW
+	s.parry_landed = false
 	var reflected := 0
 	for shot: Dictionary in s.hostile.duplicate():
 		if s.player.distance_to(shot.pos) > 200.0: continue
@@ -461,7 +465,9 @@ static func parry(s: RefCounted) -> bool:
 		var direction: Vector2 = shot.pos.direction_to(target[0].pos) if not target.is_empty() else shot.velocity.normalized() * -1.0
 		s.fire_bullet(shot.pos, direction, s.attack_damage() * 5.0)
 		reflected += 1
-	if reflected > 0: s.parry_power_until = float(s.elapsed) + 3.0
+	if reflected > 0:
+		s.parry_power_until = float(s.elapsed) + 3.0
+		s.parry_landed = true
 	s.event.emit("parry")
 	s.feedback.emit("phase", s.player)
 	return true
