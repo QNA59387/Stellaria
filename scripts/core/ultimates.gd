@@ -139,7 +139,7 @@ static func _rewind_arrive(s: RefCounted) -> void:
 ## One 역행 shockwave at `at`: REWIND_WAVE_DAMAGE at the base attack (scaled by the current attack), ordinary enemies pushed
 ## out to REWIND_PUSH, everything in it (bosses too) slowed by REWIND_SLOW for REWIND_SLOW_TIME s.
 static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
-	var amount: float = s.attack_damage() * REWIND_WAVE_DAMAGE / s.default_base_damage
+	var amount: float = s.attack_damage() * REWIND_WAVE_DAMAGE / 7.0 # 14.3x attack (the ratio set at base attack 7; it grows with the 2026-10-23 buff)
 	for enemy: Dictionary in s.enemies.duplicate():
 		if enemy.hp <= 0: continue
 		var offset: Vector2 = Vector2(enemy.pos) - at

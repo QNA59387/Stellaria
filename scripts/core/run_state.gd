@@ -67,7 +67,7 @@ var shield_hit_pos := Vector2.ZERO
 ## cell, with no cooldown; it refills 5 per second while moving and 12.5 per second while standing still.
 ## The base shot. The source's 10 is kept as a test override (card maths is checked against it); the game
 ## runs at 7 (user request 2026-10-15).
-static var default_base_damage := 7.0
+static var default_base_damage := 10.5 # 7 -> 10.5 (x1.5): the dopamine pass, every ship deals more, health unchanged (user 2026-10-23)
 var base_damage := default_base_damage
 const STAMINA_MAX := 60.0
 const CELL := 20.0
@@ -1121,6 +1121,7 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
 		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
+		if kit.has("pierce"): bullet.pierce = maxi(int(bullet.pierce), int(kit.pierce)) # 플레어's flame passes through
 		# 피어서's lance bounces off the field's walls (user request 2026-10-23).
 		if int(kit.get("bounce", 0)) > 0: bullet.bounce_left = maxi(int(bullet.bounce_left), int(kit.bounce))
 		bullet.style = ship_id

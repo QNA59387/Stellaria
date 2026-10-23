@@ -16,9 +16,12 @@ extends RefCounted
 ## max_speed: the cap for an accelerating shot.
 const WEAPONS := {
 	"orion": {"rate": 1.0, "damage": 1.0, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	"flare": {"rate": 0.9, "damage": 1.15, "pellets": 0, "spread": 1.0, "speed": 0.9, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	# 플레어 as Brawl Stars' Ember (user request 2026-10-23): a short cone of flame, five tongues that pass through every enemy and set it
+	# alight; short reach, so it has to come close.
+	"flare": {"rate": 1.1, "damage": 0.6, "pellets": 4, "spread": 2.2, "speed": 1.5, "radius": 10.0, "life": 0.6, "accel": 0.0, "max_speed": 0.0, "pierce": 99, "ignite": 2.5},
 	"splitter": {"rate": 1.0, "damage": 0.9, "pellets": 0, "spread": 1.8, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	"titan": {"rate": 0.6, "damage": 10.0 / 7.0, "pellets": 4, "spread": 1.1, "speed": 1.45, "radius": 7.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "falloff": [110.0, 245.0, 0.5]},
+	"titan": {"rate": 0.6, "damage": 10.0 / 10.5, # the user's 10 -> 5 per pellet stays at the new base attack 10.5
+		 "pellets": 4, "spread": 1.1, "speed": 1.45, "radius": 7.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "falloff": [110.0, 245.0, 0.5]},
 	"swift": {"rate": 2.0, "damage": 0.55, "pellets": 0, "spread": 0.7, "speed": 1.3, "radius": 3.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"piercer": {"rate": 0.8, "damage": 1.3, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
 }
@@ -26,14 +29,14 @@ const WEAPONS := {
 ## The text shown on the selection screen.
 const TRAITS := {
 	"orion": ["집중", "3초 동안 맞지 않으면 공격력 +30%, 최대 체력 +30%, 이동 속도 +15% (맞을 때까지)"],
-	"flare": ["불씨", "불타는 적을 맞히면 화상 시간 +0.3초 (최대 8초)"],
+	"flare": ["불씨", "불꽃이 닿으면 2.5초 불붙임, 불타는 적을 맞히면 화상 시간 +0.3초 (최대 8초)"],
 	"splitter": ["분열", "5번째 사격마다 탄 2발 추가"],
 	"titan": ["장갑", "충돌 피해 60% 감소, 들이받으면 공격력 6배 피해 (닿을 때 한 번), 맞으면 2초간 이동 속도 +30%"],
 	"swift": ["질주", "적 처치 시 스테미나 +4"],
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%"],
 }
 const WEAPON_TEXT := {
-	"orion": "쌍열 기본탄", "flare": "화염구", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
+	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
 	"swift": "연사 (두 배 빠르고 가벼운 탄)", "piercer": "가속 창 (점점 빨라지고 벽에 한 번 튕김)",
 }
 
@@ -95,6 +98,9 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
 	match String(s.ship_id):
 		"flare":
+			# The flame sets what it touches alight (최대 체력 비례 base burn, card_effects BURN_MAX_HP).
+			enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), float(weapon("flare").get("ignite", 0.0)))
+			enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
 			if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
 		"piercer":
 			bullet.damage = float(bullet.damage) * 1.12

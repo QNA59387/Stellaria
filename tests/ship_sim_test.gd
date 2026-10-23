@@ -14,6 +14,7 @@ func play(id: String, seconds: float) -> Dictionary:
 	var s := State.new()
 	s.setup(root.get_node("App").source_catalog, 20261016)
 	s.apply_ship(id)
+	s.auto_perk_draw = true # perks are an ALT picker for players since 2026-10-23; the bot takes them as draws
 	var perks_seen := 0
 	var first_perk := -1.0
 	var special_seen := 0
@@ -45,6 +46,7 @@ func verify() -> void:
 	strong.setup(root.get_node("App").source_catalog, 7)
 	strong.apply_ship("flare")
 	strong.hp = 1e9; strong.max_hp = 1e9
+	strong.auto_perk_draw = true # the bot takes perks as draws (players use the ALT picker)
 	# Strong in fact, not by the luck of the draws (the draws shift whenever card lines are added).
 	strong.stats.damage = strong.stat("damage") + 2.0; strong.stats.rate = strong.stat("rate") + 1.0
 	var seen := {"perk": 0, "special": 0}

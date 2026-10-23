@@ -86,7 +86,7 @@ func _init() -> void:
 	s = fresh("orion")
 	var a0: float = s.attack_damage()
 	s.stats.flat_damage = 2.0
-	ok(absf(s.attack_damage() / a0 - 9.0 / 7.0) < 0.01, "탄두 강화: 기본 공격력 +2")
+	ok(absf(s.attack_damage() / a0 - (s.default_base_damage + 2.0) / s.default_base_damage) < 0.01, "탄두 강화: 기본 공격력 +2")
 	var ids := {}
 	for c in catalog.upgrades: ids[c.id] = c
 	ok(ids.has("lethal_1") and ids.lethal_1.effect == "crit_dmg", "치명 강화 카드 존재")

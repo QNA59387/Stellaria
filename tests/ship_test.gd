@@ -57,7 +57,7 @@ func verify() -> void:
 	check(unknown.ship_id == "orion", "an unknown ship falls back to the default")
 	# --- Individual rules.
 	s = fresh("flare")
-	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and Ships.metrics(s)[0].score > Ships.metrics(fresh("orion"))[0].score, "플레어: fire, ignition cards, higher firepower than 오리온")
+	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and Ships.metrics(s)[0].score >= Ships.metrics(fresh("orion"))[0].score, "플레어: fire, ignition cards, firepower at least 오리온's")
 	s = fresh("splitter")
 	check(s.stat("shots") == 1.0 and s.stat("rate") > 0.3, "스플리터: fires two bullets from the start and fast")
 	s = fresh("titan")

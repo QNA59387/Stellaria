@@ -1,7 +1,7 @@
 extends RefCounted
 ## Each ship's shot (user request 2026-10-22: colour, trail and shape per ship; the hitbox follows the drawn size, see ShipKits):
 ##   오리온   a cyan needle with a short three-step trail (the old look)
-##   플레어   an orange fireball with a licking flame tail and embers
+##   플레어   tongues of flame in a short cone (the Ember rework, 2026-10-23)
 ##   스플리터 a green diamond with two thin side trails
 ##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail
 ##   스위프트 a thin yellow dart with a long fine streak
@@ -15,13 +15,14 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 	var r := maxf(radius, 3.0)
 	match style:
 		"flare":
-			for k in 4:
-				var back := at - dir * r * (1.0 + 1.6 * float(k)) + side * sin(time * 30.0 + float(k) * 1.7) * r * 0.35
-				canvas.draw_circle(back, r * (1.0 - 0.2 * float(k)), Color(1.0, 0.45 + 0.1 * float(k), 0.1, 0.55 - 0.12 * float(k)))
-			canvas.draw_circle(at, r * 1.15, Color(1.0, 0.35, 0.08))
-			canvas.draw_circle(at + dir * r * 0.2, r * 0.7, Color(1.0, 0.8, 0.35))
-			canvas.draw_circle(at + dir * r * 0.3, r * 0.35, Color(1.0, 1.0, 0.85))
-			glows.append([at, r * 4.0, Color(1.0, 0.45, 0.1, 0.4)])
+			# A tongue of flame (2026-10-23, the Ember cone): it swells and fades as it flies, white-hot at the root, red at the edge.
+			var grow := 1.0
+			for k in 3:
+				var back := at - dir * r * (0.5 + 0.9 * float(k)) + side * sin(time * 40.0 + float(k) * 2.1) * r * 0.25
+				canvas.draw_circle(back, r * grow * (0.9 - 0.2 * float(k)), Color(1.0, 0.35 + 0.15 * float(k), 0.08, 0.45 - 0.12 * float(k)))
+			canvas.draw_circle(at, r * 0.8, Color(1.0, 0.5, 0.12, 0.85))
+			canvas.draw_circle(at + dir * r * 0.15, r * 0.45, Color(1.0, 0.88, 0.5, 0.95))
+			glows.append([at, r * 2.6, Color(1.0, 0.45, 0.1, 0.35)])
 		"splitter":
 			for k in [-1.0, 1.0]:
 				canvas.draw_line(at + side * r * 0.6 * k, at + side * r * 0.6 * k - dir * r * 6.0, Color(0.45, 1.0, 0.6, 0.5), 1.5, false)
