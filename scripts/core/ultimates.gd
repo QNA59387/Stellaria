@@ -26,7 +26,7 @@ const FORTRESS_CAP := 10.0 # 1000% (user request 2026-10-23)
 const FORTRESS_RAM_GAP := 0.2
 const FORTRESS_RAM_CHARGE := 0.40
 ## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
-const CHARGE_RATE := {"orion": 1.0, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
+const CHARGE_RATE := {"orion": 1.15, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
 ## 태양 폭발's buffs while it burns (user request 2026-10-22).
 const FIRE_RATE_BONUS := 0.3
 const FIRE_SPEED_BONUS := 0.25
@@ -44,7 +44,7 @@ const REWIND_STEP := 0.05
 const REWIND_PUSH := 260.0
 ## 역행's shockwaves (user request 2026-10-23): one where the ship leaves and one where it lands. Each deals 100 at the base
 ## attack (7) and grows with attack upgrades, pushes ordinary enemies away and slows them by half for REWIND_SLOW_TIME s.
-const REWIND_WAVE_DAMAGE := 100.0
+const REWIND_WAVE_DAMAGE := 150.0 # 100 -> 150 at base attack 7 (2026-10-23 balance: 오리온's ultimate was the weakest)
 const REWIND_SLOW := 0.5
 const REWIND_SLOW_TIME := 2.0
 const FIRE_TIME := 8.0

@@ -20,13 +20,13 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 6.0, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
 		"desc": "공격과 방어가 고른 입문용 기체.", "pros": "약점이 없어 어떤 카드와도 어울림", "cons": "특출난 강점도 없음",
 		"mods": {"crit": 0.05, "damage": 0.22, "hp": 50.0, "regen": 1.2, "shield": 50.0, "shield_regen": 0.6, "velocity": 0.0}, "cards": [],
-		"ultimate": {"name": "역행", "desc": "5초 전 자리로 돌아가 그때의 체력·보호막·스테미나를 되찾습니다. 출발·도착 지점에 충격파(공격력 14배, 밀침, 2초 감속), 도착 후 1초 무적."},
+		"ultimate": {"name": "역행", "desc": "5초 전 자리로 돌아가 그때의 체력·보호막·스테미나를 되찾습니다. 출발·도착 지점에 충격파(공격력 21배, 밀침, 2초 감속), 도착 후 1초 무적."},
 		"style": {}},
 	{"id": "flare", "name": "플레어", "role": "화염형", "attr": "화염",
 		"desc": "탄이 적을 불태우는 화력형. 화염 속성으로 시작합니다.", "pros": "지속 피해와 높은 화력, 화염 카드가 처음부터 열림", "cons": "내구력과 보호막이 낮음",

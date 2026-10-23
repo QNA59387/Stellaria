@@ -16,7 +16,8 @@ const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 ## radius: hitbox radius (drawn to match); life: seconds before it fades (0 = normal); accel: speed gained per second (px/s^2);
 ## max_speed: the cap for an accelerating shot.
 const WEAPONS := {
-	"orion": {"rate": 1.0, "damage": 1.0, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	# 오리온 raised 2026-10-23 (the user: plain, the lowest damage, a weak ultimate): +35% damage, +10% rate.
+	"orion": {"rate": 1.1, "damage": 1.35, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	# 플레어 as Brawl Stars' Ember (user request 2026-10-23): a short cone of flame, five tongues that pass through every enemy and set it
 	# alight; short reach, so it has to come close.
 	"flare": {"rate": 1.1, "damage": 0.6, "pellets": 4, "spread": 2.2, "speed": 1.5, "radius": 10.0, "life": 0.6, "accel": 0.0, "max_speed": 0.0, "pierce": 99, "ignite": 2.5},

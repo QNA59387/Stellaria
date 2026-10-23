@@ -42,7 +42,7 @@ func _init() -> void:
 	ok(Ultimates.PASSIVE_RATE == 1.4 and is_equal_approx(Ultimates.KILL_CHARGE, 0.42) and Ultimates.BOSS_CHARGE == 25.0, "궁극기 충전 시간x2 / 처치30% / 보스100%")
 	s = fresh(); s.ult_charge = 0; s.spawning = false
 	for i in 600: s.tick(1.0 / 60, Vector2.ZERO, Vector2(640, 100), false); s.invincible = 99
-	ok(absf(s.ult_charge - 14.0) < 0.5, "10초 시간 충전 = 14 (적 없음)", "%.1f kills=%d" % [s.ult_charge, s.kills])
+	ok(absf(s.ult_charge - 14.0 * s.Ultimates.charge_rate(s.ship_id)) < 0.5, "10초 시간 충전 = 14 (적 없음)", "%.1f kills=%d" % [s.ult_charge, s.kills])
 	# 5 ships
 	var want := {"orion": [150, 75, 10], "titan": [200, 100, 7], "flare": [85, 20, 8], "splitter": [70, 20, 5], "swift": [85, 25, 8], "piercer": [100, 25, 20]}
 	for id in want:
@@ -55,7 +55,7 @@ func _init() -> void:
 	var e = s.spawn_enemy(s.player + Vector2(60, 0), 2); e.hp = 5000; e.max_hp = 5000
 	var start: Vector2 = s.player
 	s.ult_charge = 100; s.try_ultimate()
-	var expect: float = s.attack_damage() * 100.0 / 7.0
+	var expect: float = s.attack_damage() * s.Ultimates.REWIND_WAVE_DAMAGE / 7.0
 	ok(absf((5000 - e.hp) - expect) < 2.0 and Vector2(e.pos).distance_to(start) > 200 and float(e.rewind_slow_until) > s.elapsed, "역행 출발 충격파 피해/밀치기/감속", "%.0f dmg" % (5000 - e.hp))
 	var b = s.spawn_enemy(s.rewind_log[0].pos + Vector2(0, 40), 2)
 	for i in 45: s.tick(1.0 / 60, Vector2.ZERO, Vector2(640, 100), false)

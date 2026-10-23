@@ -54,7 +54,7 @@ func verify() -> void:
 	var parallel: bool = absf(Vector2(close[0].bullets[0].velocity).angle_to(close[0].bullets[1].velocity)) < 0.001
 	check(parallel, "a target almost on the ship: the shots fly straight along the aim")
 	var damage_one: float = float(volley(1, 0.0, 300.0)[0].bullets[0].damage)
-	check(is_equal_approx(damage_one, float(fresh().attack_damage()) * (1.0 + 0.35 * fresh().stat("plasma"))) or volley(1, 0.0, 300.0)[0].bullets[0].crit, "converging adds no damage")
+	check(is_equal_approx(damage_one, float(fresh().attack_damage()) * float(fresh().ShipKits.weapon("orion").damage) * fresh().ShipKits.attack_factor(fresh()) * (1.0 + 0.35 * fresh().stat("plasma"))) or volley(1, 0.0, 300.0)[0].bullets[0].crit, "converging adds no damage")
 
 	# --- 1b. A full health bar fills every segment ---
 	for case: Array in [[70.0, 70.0, 20.0], [4.0, 4.0, 1.0], [100.0, 100.0, 20.0], [133.0, 133.0, 20.0], [150.0, 133.0, 20.0], [250.0, 260.0, 20.0]]:
