@@ -36,3 +36,9 @@ Not in this plan until discussed with the user: per-ship starting upgrades, 플�
 
 ## Later (discuss first)
 - Per-ship starting upgrades (3 choices each), 플레어 as Ember, 피어서 and others' signature traits, the global damage buff.
+
+## Status (2026-10-23)
+- A done (edeaca7), B done (335acc6), C done (13426ae), D done (5983e3a), E done (b8f3eae). Tests: feedback_1023 14/0 and the suites
+  touched pass. Not seen on screen yet: the phase-3 title and zoom, the clock fan, 지형 붕괴, thrown rocks, mini cutters, HUD fade.
+- Old tests left failing (from the zip's own changes, not these batches): perk_test (old perk-card flow, now the ALT picker) and
+  card_effects_test 11 checks (the zip's balance numbers). They need rewriting to the new rules.
