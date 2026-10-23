@@ -22,17 +22,26 @@ var hits: Array = [] # [time, amount]
 var readout: Label
 var ult_wait := 0.0
 
+## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
+## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
+const OVERSAMPLE := 2.0
+
 func _init() -> void:
 	name = "TestZone"
 	stretch = true
 	stretch_shrink = 1
-	custom_minimum_size = BOX
+	custom_minimum_size = BOX * OVERSAMPLE
+	scale = Vector2.ONE / OVERSAMPLE
 	mouse_filter = Control.MOUSE_FILTER_STOP
+
+## The zone's rectangle on screen (the scale is not part of get_global_rect).
+func screen_rect() -> Rect2:
+	return Rect2(global_position, BOX)
 
 func setup(source_catalog: Dictionary, id: String) -> void:
 	catalog = source_catalog
 	view = SubViewport.new()
-	view.size = Vector2i(BOX)
+	view.size = Vector2i(BOX * OVERSAMPLE)
 	# Drawn as if it were VIEW large, then shrunk into the box.
 	view.size_2d_override = Vector2i(VIEW)
 	view.size_2d_override_stretch = true
@@ -40,23 +49,23 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	view.handle_input_locally = false
 	add_child(view)
 	readout = Label.new()
-	readout.position = Vector2(8, 6)
+	readout.position = Vector2(8, 6) * OVERSAMPLE
 	readout.add_theme_font_override("font", Fonts.button())
-	readout.add_theme_font_size_override("font_size", 15)
-	readout.size = Vector2(BOX.x - 16.0, 22.0)
+	readout.add_theme_font_size_override("font_size", int(15 * OVERSAMPLE))
+	readout.size = Vector2(BOX.x - 16.0, 46.0) * OVERSAMPLE
 	readout.add_theme_color_override("font_color", Color(0.45, 1.0, 0.85)) # DPS in its own colour (user request 2026-10-23)
 	readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	readout.add_theme_constant_override("outline_size", 4)
+	readout.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(readout)
 	var keys := Label.new()
 	keys.text = "WASD · Q 대쉬 · Space 궁극기"
-	keys.position = Vector2(8, BOX.y - 24.0)
-	keys.size = Vector2(BOX.x - 16.0, 20.0)
-	keys.add_theme_font_size_override("font_size", 13)
+	keys.position = Vector2(8, BOX.y - 24.0) * OVERSAMPLE
+	keys.size = Vector2(BOX.x - 16.0, 20.0) * OVERSAMPLE
+	keys.add_theme_font_size_override("font_size", int(13 * OVERSAMPLE))
 	keys.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 0.85))
 	keys.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	keys.add_theme_constant_override("outline_size", 4)
+	keys.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
 	keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(keys)
 	choose(id)
@@ -90,7 +99,7 @@ func choose(id: String) -> void:
 
 func _physics_process(dt: float) -> void:
 	if state == null: return
-	var hovered := get_global_rect().has_point(get_global_mouse_position())
+	var hovered := screen_rect().has_point(get_global_mouse_position())
 	var move := Vector2.ZERO
 	if hovered:
 		move = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
@@ -108,11 +117,13 @@ func _physics_process(dt: float) -> void:
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
-	readout.text = "DPS %s" % _short(total / 5.0)
+	# The ultimate's state (user report 2026-10-23: some ultimates seemed not to fire; 역행 and 태양 폭발 show little on a lone dummy).
+	var ult_line := "궁극기 준비 · Space" if state.ult_ready() else ("궁극기 사용! 재충전 %.0f초" % ult_wait if ult_wait > 0.0 else "")
+	readout.text = "DPS %s\n%s" % [_short(total / 5.0), ult_line]
 
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:
-	if state == null or not get_global_rect().has_point(get_global_mouse_position()): return
+	if state == null or not screen_rect().has_point(get_global_mouse_position()): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
 			if state.try_ultimate(): ult_wait = 3.0

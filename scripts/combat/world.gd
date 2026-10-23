@@ -1148,6 +1148,24 @@ func _draw_start_upgrade_marks() -> void:
 		draw_arc(enemy.pos, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * share, 32, Color(teal, 0.6 * fade), 2.0, false)
 		var hand: float = float(state.elapsed) * -3.0
 		draw_line(enemy.pos, Vector2(enemy.pos) + Vector2.from_angle(hand) * r * 0.6, Color(teal, 0.7 * fade), 2.0, false)
+	# 플레어's flamethrower (2026-10-23): each puff swells as it flies, white-hot at the nozzle, then orange, red, and a smoky edge.
+	# The puffs are a small pool (state.flame_puffs); on the low graphics levels every other one is drawn.
+	var step_puffs := 1 if quality < 2 else 2
+	for k in range(0, state.flame_puffs.size(), step_puffs):
+		var puff: Dictionary = state.flame_puffs[k]
+		var u: float = clampf(float(puff.age) / float(state.FLAME_PUFF_LIFE), 0.0, 1.0)
+		var size: float = 7.0 + 26.0 * u
+		var core := Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.55, 0.12), clampf(u * 2.5, 0.0, 1.0)).lerp(Color(0.75, 0.12, 0.05), clampf(u * 2.0 - 1.0, 0.0, 1.0))
+		var wobble := Vector2(sin(float(state.elapsed) * 30.0 + float(puff.seed) * 20.0), cos(float(state.elapsed) * 27.0 + float(puff.seed) * 13.0)) * 3.0 * u
+		# A tongue, not a ball: a streak along its flight, thick and hot, with a rounded head.
+		var head: Vector2 = Vector2(puff.pos) + wobble
+		var tail: Vector2 = head - Vector2(puff.vel) * 0.05 * (1.0 + u)
+		draw_line(tail, head, Color(core, 0.5 * (1.0 - u * u)), size * 1.1, false)
+		draw_circle(head, size * 0.55, Color(core, 0.55 * (1.0 - u * u)))
+		if u < 0.55: draw_line(tail.lerp(head, 0.4), head, Color(1.0, 0.95, 0.75, 0.7 * (1.0 - u / 0.55)), size * 0.4, false)
+		if k % 3 == 0 and u < 0.7: glows.append([head, size * 2.2, Color(1.0, 0.5, 0.12, 0.35 * (1.0 - u))])
+	if state.flame_on:
+		glows.append([Vector2(state.player) + Vector2(state.aim) * 60.0, 90.0, Color(1.0, 0.5, 0.15, 0.35)])
 	for ring: Dictionary in state.flame_rings:
 		var u: float = clampf(float(ring.age) / float(ring.time), 0.0, 1.0)
 		var at: Vector2 = state.player

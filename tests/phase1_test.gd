@@ -158,11 +158,11 @@ func run_checks() -> void:
 	await process_frame
 	current_scene.ship_select.launch_button.pressed.emit()
 	await process_frame
-	check(current_scene.ship_select.upgrade_picker.visible, "Launch first asks for a starting upgrade (2026-10-23)")
-	current_scene.ship_select.upgrade_picker._pick(0)
-	await process_frame
 	await process_frame
 	check(current_scene.name == "Run", "menu button and Launch enter Run")
+	check(current_scene.start_picker != null and current_scene.state.paused, "the run opens with the starting-upgrade choice, paused (2026-10-23)")
+	current_scene.start_picker._pick(0)
+	check(not current_scene.state.paused and current_scene.state.start_upgrade != "", "a pick starts the run with it")
 	current_scene.state.score = 9999
 	root.get_node("App").allow_skip_record = true # test/trial option, off in the event build
 	current_scene.state.finish()

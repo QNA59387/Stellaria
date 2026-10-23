@@ -224,7 +224,10 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	# Below: Back and Launch.
 	back_button = _bottom_button("뒤로 가기  /  ESC", Vector2(372, 628), func() -> void: closed.emit())
 	# 출격 first asks for the ship's starting upgrade (user design 2026-10-23); the sortie leaves only after a pick.
-	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void: _ask_upgrade())
+	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void:
+		# The starting upgrade is chosen once the run is on screen (user request 2026-10-23).
+		get_tree().root.get_node("App").ask_start_upgrade = true
+		launched.emit(selected))
 	launch_button.set("primary", true)
 	_choose(selected)
 	launch_button.grab_focus()

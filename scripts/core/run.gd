@@ -190,6 +190,30 @@ func _ready() -> void:
 	state.finished.connect(_show_result)
 	_build_audio()
 	_update_hud()
+	if tutorial == null and App.ask_start_upgrade:
+		App.ask_start_upgrade = false
+		_open_start_upgrades()
+
+## The starting upgrade, chosen on the run screen before the first moment of play (user request 2026-10-23): the run waits paused.
+var start_picker: Control
+func _open_start_upgrades() -> void:
+	if StartUpgrades.of(state.ship_id).is_empty(): return
+	state.paused = true
+	start_picker = load("res://scripts/ui/start_upgrade_picker.gd").new()
+	start_picker.name = "StartUpgradePicker"
+	start_picker.allow_back = false
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	layer.add_child(start_picker)
+	start_picker.chosen.connect(func(id: String) -> void:
+		state.start_upgrade = id
+		App.start_upgrade = id
+		state.paused = false
+		layer.queue_free()
+		start_picker = null)
+	var ship: Dictionary = State.Ships.by_id(state.ship_id)
+	start_picker.open(state.ship_id, String(ship.get("name", state.ship_id)))
 
 ## Title cards for the boss fights: arrival, phase change, defeat.
 func _extra_rush_bar(index: int) -> BossBar:

@@ -220,7 +220,6 @@ func verify() -> void:
 	menu.start_game(); await frames()
 	app.tutorial_mode = true
 	menu.ship_select.launch_button.pressed.emit(); await frames()
-	menu.ship_select.upgrade_picker._pick(0); await frames() # the starting upgrade (2026-10-23)
 	check(current_scene.name == "Run" and current_scene.tutorial == null and not app.tutorial_mode,"the start entry clears the tutorial flag")
 	current_scene.queue_free(); current_scene = null; await frames()
 

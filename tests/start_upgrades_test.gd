@@ -98,14 +98,21 @@ func _initialize() -> void:
 	# --- 플레어
 	var fl := fresh("flare")
 	var kit: Dictionary = ShipKits.weapon("flare")
-	var cone: float = rad_to_deg(0.12 * float(kit.spread) * 4.0)
-	check(absf(cone - 60.0) < 2.5, "the flame cone is 60 degrees (%.1f)" % cone)
+	var cone: float = rad_to_deg(State.FLAME_HALF_ANGLE * 2.0)
+	check(absf(cone - 60.0) < 0.5, "the flame cone is 60 degrees (%.1f)" % cone)
+	fl.aim = Vector2.UP
+	var ahead := foe(fl, fl.player + Vector2(0, -150)); var aside := foe(fl, fl.player + Vector2(150, 0)); var past := foe(fl, fl.player + Vector2(0, -fl.flame_reach() - 60.0))
+	fl.flame_on = true
+	for i in 30: fl._flamethrower(1.0 / 60.0)
+	check(ahead.hp < ahead.max_hp and is_equal_approx(aside.hp, aside.max_hp) and is_equal_approx(past.hp, past.max_hp), "the flamethrower burns what is in the cone and reach, nothing beside or beyond")
+	check(not fl.flame_puffs.is_empty() and fl.flame_puffs.size() <= 36 and fl.bullets.is_empty(), "it is a stream of flame (a small pool of puffs), no bullets")
 	var ring := fresh("flare", "su_flare_ring")
 	var hits := []
 	for d: Vector2 in [Vector2(150, 0), Vector2(-150, 0), Vector2(0, 150), Vector2(0, -150)]: hits.append(foe(ring, ring.player + d))
-	ring._volley({"id": 0, "pos": ring.player + Vector2.UP * 100.0}, 1.0)
-	step(ring, 0.5)
-	check(hits.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp) and is_equal_approx(hits[0].hp, hits[2].hp), "전방위 화염 hits front, back and sides alike")
+	ring.aim = Vector2.UP
+	ring.flame_on = true
+	for i in 30: ring._flamethrower(1.0 / 60.0)
+	check(hits.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "전방위 화염 burns front, back and sides (critical rolls differ)")
 	var focus := fresh("flare", "su_flare_focus")
 	var burner := foe(focus, Vector2(640, 300))
 	for i in 20:
@@ -260,6 +267,7 @@ func _initialize() -> void:
 	check(got[0] == "su_titan_emergency" and not picker.visible, "Enter picks the marked card")
 	picker.open("swift", "스위프트")
 	var click := InputEventMouseButton.new(); click.button_index = MOUSE_BUTTON_LEFT; click.pressed = true; click.position = picker._rect(2).get_center()
+	picker._t = 5.0 # the cards have risen (clicks before that are ignored)
 	picker._gui_input(click)
 	check(got[0] == "su_swift_combo", "a click on a card picks it")
 	picker.queue_free()

@@ -18,6 +18,8 @@ var marked := -1 # chosen by key, waiting for Enter (never by the mouse alone)
 var hovered := -1
 var ship_name := ""
 var _t := 0.0
+var _grow := {} # per card: 0..1 toward the hover size
+var allow_back := true # Esc goes back (on the ship screen); not inside a run
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -34,9 +36,13 @@ func open(ship_id: String, display_name: String) -> void:
 func _process(dt: float) -> void:
 	if not visible: return
 	_t += dt
-	var was := hovered
-	hovered = _card_at(get_local_mouse_position())
-	if was != hovered or _t < 0.4: queue_redraw()
+	hovered = _card_at(get_local_mouse_position()) if _t > _arrive(choices.size() - 1) else -1
+	for k in choices.size(): _grow[k] = move_toward(float(_grow.get(k, 0.0)), 1.0 if k == hovered else 0.0, dt * 8.0)
+	queue_redraw()
+
+## Cards rise one after another from the left (2026-10-23): when card `i` has fully arrived.
+func _arrive(i: int) -> float:
+	return 0.25 + 0.22 * float(i) + 0.28
 
 func _rect(i: int) -> Rect2:
 	var total := CARD.x * 3.0 + GAP * 2.0
@@ -50,7 +56,7 @@ func _card_at(point: Vector2) -> int:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var i := _card_at(event.position)
-		if i >= 0: _pick(i)
+		if i >= 0 and _t > _arrive(choices.size() - 1): _pick(i)
 		accept_event()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,7 +68,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif key in [KEY_LEFT, KEY_A]: marked = posmod(marked - 1, 3) if marked >= 0 else 0; queue_redraw()
 	elif key in [KEY_RIGHT, KEY_D]: marked = posmod(marked + 1, 3) if marked >= 0 else 0; queue_redraw()
 	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and marked >= 0: _pick(marked)
-	elif key == KEY_ESCAPE:
+	elif key == KEY_ESCAPE and allow_back:
 		visible = false
 		cancelled.emit()
 	else: return
@@ -78,10 +84,20 @@ func _draw() -> void:
 	var title_font: Font = FONT_TITLE
 	draw_string(title_font, Vector2(0, 190), "시작 업그레이드", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1, 1, 1))
 	draw_string(Fonts.ui(), Vector2(0, 228), "%s  ·  하나를 골라 출격합니다" % ship_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(0.7, 0.85, 1.0))
-	var appear := clampf(_t / 0.3, 0.0, 1.0)
 	for i in choices.size():
 		var r := _rect(i)
-		r.position.y += (1.0 - appear) * 30.0
+		# Rise: each card comes up from below with a small overshoot, left to right, one after another.
+		var u := clampf((_t - (_arrive(i) - 0.28)) / 0.28, 0.0, 1.0)
+		if u <= 0.0: continue
+		var ease := 1.0 + 2.70158 * pow(u - 1.0, 3.0) + 1.70158 * pow(u - 1.0, 2.0)
+		var appear := clampf(u * 1.6, 0.0, 1.0)
+		var grow: float = float(_grow.get(i, 0.0))
+		# The hovered card grows, the others dim.
+		if hovered >= 0 and i != hovered: appear *= 0.45
+		var centre := r.get_center() + Vector2(0, (1.0 - ease) * 120.0)
+		var s := 1.0 + 0.08 * grow
+		draw_set_transform(centre, 0.0, Vector2(s, s))
+		r = Rect2(-r.size * 0.5, r.size)
 		var lit := i == hovered or i == marked
 		var c := 14.0
 		var outline := PackedVector2Array([r.position + Vector2(c, 0), r.position + Vector2(r.size.x, 0), r.end - Vector2(0, c), r.end - Vector2(c, 0), r.position + Vector2(0, r.size.y), r.position + Vector2(0, c)])
@@ -94,4 +110,5 @@ func _draw() -> void:
 		draw_line(r.position + Vector2(40, 90), r.position + Vector2(r.size.x - 40, 90), Color(edge, 0.7 * appear), 2.0)
 		# The one-line effect with its numbers in gold (TextFit).
 		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear))
-	draw_string(Fonts.ui(), Vector2(0, 520), "클릭으로 선택  ·  1 2 3 표시 후 Enter  ·  Esc 뒤로", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.6, 0.7, 0.85, 0.8))
+		draw_set_transform(Vector2.ZERO)
+	draw_string(Fonts.ui(), Vector2(0, 520), "클릭으로 선택  ·  1 2 3 표시 후 Enter" + ("  ·  Esc 뒤로" if allow_back else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.6, 0.7, 0.85, 0.8))

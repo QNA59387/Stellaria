@@ -33,6 +33,8 @@ const GRAPHICS_NAMES := {"auto": "자동", "high": "고사양", "low": "저사�
 var show_fps := false
 ## The starting upgrade chosen for the next sortie (StartUpgrades id); never written to settings.json.
 var start_upgrade := ""
+## Set by the ship screen's 출격: the run opens with the starting-upgrade choice (runs started any other way, tests, do not).
+var ask_start_upgrade := false
 ## The world's drawing diagnosis shown under the FPS (2026-10-23); empty outside a run.
 var perf_text := ""
 var _fps_layer: CanvasLayer
