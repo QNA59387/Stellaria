@@ -674,7 +674,11 @@ func _fade_hud(dt: float) -> void:
 	for enemy: Dictionary in state.enemies:
 		if enemy.hp > 0: spots.append(to_screen * Vector2(enemy.pos))
 	for child in hud_root.get_children():
-		if not (child is Control) or child in [edge_alert, overlay, perk_picker, hud] or not (child as Control).visible: continue
+		if not (child is Control) or child in [edge_alert, overlay, perk_picker, hud, boss_banner] or not (child as Control).visible: continue
+		# The boss bar never fades, whatever is under it (user rule 2026-10-23).
+		if boss_health != null and (child == boss_health or child.is_ancestor_of(boss_health)):
+			(child as Control).modulate.a = 1.0
+			continue
 		var panel := child as Control
 		var area := panel.get_global_rect()
 		if area.size.x <= 1.0 or area.size.x > 900.0: continue
