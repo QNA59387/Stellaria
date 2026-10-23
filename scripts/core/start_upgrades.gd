@@ -47,7 +47,7 @@ const UPGRADES := {
 	"piercer": [
 		{"id": "su_piercer_refract", "name": "굴절 분열", "desc": "반사 시 피해 75%의 고속 분열탄 2발로 분리",
 			"split_share": 0.75, "split_angle": 0.45, "start_speed": 0.1, "top_share": 0.6},
-		{"id": "su_piercer_infinite", "name": "무한 관통", "desc": "관통마다 피해 +30%, 크기 +5% — 최대 +300% / +50%",
+		{"id": "su_piercer_infinite", "name": "무한 관통", "desc": "관통마다 피해 +30%, 크기 +5%", "note": "최대 피해 +300% · 크기 +50%",
 			"pierce_damage": 0.3, "pierce_damage_max": 3.0, "pierce_size": 0.05, "pierce_size_max": 0.5},
 		{"id": "su_piercer_rift", "name": "이동 균열", "desc": "균열이 기체를 추적하고 회복량 150%, 충전 요구량 절반",
 			"rift_heal": 1.5, "rift_charge": 2.0, "rift_cut": 0.75},

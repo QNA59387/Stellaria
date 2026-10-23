@@ -30,7 +30,7 @@ func enemy(s: RefCounted, at: Vector2, health: float = 1000) -> Dictionary:
 
 func take(s: RefCounted, id: String) -> void:
 	s.cards.clear()
-	for card: Dictionary in s.pool:
+	for card: Dictionary in s.pool + catalog.upgrades.filter(func(c: Dictionary) -> bool: return c.get("removed", false)): # cut cards keep their effects
 		if String(card.id) == id:
 			s.cards.append(card)
 			check(s.choose_card(0), "select " + id)
@@ -104,7 +104,7 @@ func verify() -> void:
 	take(s,"knockback")
 	e = enemy(s,Vector2(800,380))
 	hit(s,e,1)
-	check(is_equal_approx(e.velocity.x,68.75) and e.velocity.y == 0,"knockback respects normal meteor mass 0.8")
+	check(is_equal_approx(e.velocity.x,68.75*150.0/55.0) and e.velocity.y == 0,"knockback (150, 2026-10-23) respects normal meteor mass 0.8")
 	e.kind = 13
 	e.velocity = Vector2.ZERO
 	hit(s,e,1)
@@ -128,7 +128,7 @@ func verify() -> void:
 	check(is_equal_approx(s.bullets[0].velocity.angle(),deg_to_rad(30)),"homing capped at thirty degrees from launch")
 	take(s,"hunter")
 	Effects.steer(s,s.bullets[0],1)
-	check(is_equal_approx(s.bullets[0].velocity.angle(),deg_to_rad(45)),"hunter extends homing cap")
+	check(is_equal_approx(s.bullets[0].velocity.angle(),deg_to_rad(30)),"유도탄 stays at a fixed thirty degrees (2026-10-23)")
 	e.hp = 0
 	near = enemy(s,Vector2(600,100))
 	var velocity: Vector2 = s.bullets[0].velocity

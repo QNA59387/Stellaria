@@ -325,6 +325,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 	started_at = Time.get_datetime_string_from_system(false)
 	run_id = "%s-%08x%08x" % [started_at.replace("-","").replace(":",""),randi(),randi()]
 	for card: Dictionary in catalog.upgrades:
+		if card.get("removed", false): continue # cut from the game (2026-10-23); the data stays for old saves
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
 
@@ -1465,6 +1466,7 @@ func apply_ship(id: Variant) -> bool:
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
 	# 타이탄 is never offered homing (user report 2026-10-23: its five pellets converged on one point and hit as one).
 	if ship_id == "titan": available = available.filter(func(card: Dictionary) -> bool: return String(card.get("effect", "")) != "homing")
+	available = available.filter(func(card: Dictionary) -> bool: return not ShipKits.excluded(ship_id, card))
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
 		return CardLines.draw(available, stats, owned, level, attribute, luck_multiplier(false), count, rng)

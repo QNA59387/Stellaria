@@ -82,7 +82,7 @@ static func fire_vulnerability(s: RefCounted, enemy: Dictionary) -> float:
 ## Damage an enemy that is on fire deals to the player (contact and shots): -15% per rank of 그을린 장갑.
 static func enemy_damage_factor(s: RefCounted, enemy: Dictionary) -> float:
 	var factor := 1.0
-	if float(enemy.get("burn_time", 0.0)) > 0.0: factor *= maxf(0.3, 1.0 - 0.15 * s.stat("fire_weaken"))
+	if float(enemy.get("burn_time", 0.0)) > 0.0: factor *= maxf(0.3, 1.0 - 0.30 * s.stat("fire_weaken")) # 2026-10-23: 15% -> 30%
 	# 한파: an enemy inside a cold zone deals less.
 	if s.stat("frost_chill") > 0 and in_frost(s, enemy.pos): factor *= maxf(0.3, 1.0 - 0.01 * s.stat("frost_chill"))
 	return factor

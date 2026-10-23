@@ -37,8 +37,11 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 	for line in wrapped:
 		var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var x := box.position.x + (box.size.x - width) * 0.5
-		for word in line.split(" ", false):
-			var keyword: Variant = CardText.keyword_colour(word)
-			canvas.draw_string(font, Vector2(x, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent if _is_key(word) else (keyword if keyword != null else colour))
+		var words := line.split(" ", false)
+		var tints: Array = CardText.colours(words)
+		for k in words.size():
+			var word := words[k]
+			var tint: Color = accent if _is_key(word) else (tints[k] if tints[k] != null else colour)
+			canvas.draw_string(font, Vector2(x, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(tint, colour.a))
 			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
 		y += step

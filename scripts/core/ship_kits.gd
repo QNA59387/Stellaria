@@ -45,6 +45,16 @@ const WEAPON_TEXT := {
 static func weapon(ship_id: String) -> Dictionary:
 	return WEAPONS.get(ship_id, WEAPONS.orion)
 
+## Cards a ship is never offered (2026-10-23: they do nothing for it); the codex lists them under 사용 불가능 for that ship.
+const EXCLUDED := {
+	"flare": ["seek", "rebound", "arc", "pierce", "plasma", "knockback"],
+	"titan": ["seek"],
+	"piercer": ["pierce"],
+}
+
+static func excluded(ship_id: String, card: Dictionary) -> bool:
+	return String(card.get("id", "")) in EXCLUDED.get(ship_id, [])
+
 ## Moves an accelerating shot's speed on (the piercer's lance).
 static func accelerate(bullet: Dictionary, dt: float) -> void:
 	var accel := float(bullet.get("accel", 0.0))

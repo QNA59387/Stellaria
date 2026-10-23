@@ -136,7 +136,10 @@ func _build_buttons() -> void:
 		list.remove_child(button)
 		button.queue_free()
 	buttons.clear()
+	for child in list.get_children():
+		if child.name.begins_with("Unusable"): list.remove_child(child); child.queue_free()
 	for i in entries.size():
+		if entries[i].get("unusable", false) and (i == 0 or not entries[i - 1].get("unusable", false)): list.add_child(_unusable_divider())
 		var button := _entry_button(i)
 		list.add_child(button)
 		buttons.append(button)
@@ -274,9 +277,42 @@ func _collect() -> void:
 					var taken := int(s.owned.get(perk.id, 0))
 					if tab == Info.OWNED and taken == 0: continue
 					all_entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "level": level, "count": taken, "tier": -1, "dim": taken == 0})
+			# Cards this ship is never offered go last, in grey, under 사용 불가능 (user request 2026-10-23).
+			var ship: String = String(s.ship_id) if String(s.ship_id) != "" else String(Engine.get_main_loop().root.get_node("App").selected_ship) if Engine.get_main_loop().root.has_node("App") else "orion"
+			var usable: Array[Dictionary] = []
+			var unusable: Array[Dictionary] = []
+			for entry: Dictionary in all_entries:
+				if entry.has("card") and load("res://scripts/core/ship_kits.gd").excluded(ship, entry.card):
+					entry.unusable = true
+					entry.colour = Color(0.5, 0.53, 0.58)
+					unusable.append(entry)
+				else: usable.append(entry)
+			all_entries = usable + unusable
 		Info.BUFFS:
 			for kind: String in Effects.BUFF_NAMES:
 				all_entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
+
+## The line that opens the 사용 불가능 part of the list: a rule, the words, a rule.
+func _unusable_divider() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "UnusableDivider"
+	row.custom_minimum_size = Vector2(0, 40)
+	row.add_theme_constant_override("separation", 10)
+	for k in 3:
+		if k == 1:
+			var words := Label.new()
+			words.text = "사용 불가능"
+			words.add_theme_font_size_override("font_size", 16)
+			words.add_theme_color_override("font_color", Color(0.62, 0.66, 0.72))
+			row.add_child(words)
+		else:
+			var rule := ColorRect.new()
+			rule.color = Color(0.5, 0.53, 0.58, 0.7)
+			rule.custom_minimum_size = Vector2(0, 2)
+			rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(rule)
+	return row
 
 func _entry_button(i: int) -> Button:
 	var entry: Dictionary = entries[i]

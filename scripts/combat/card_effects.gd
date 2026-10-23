@@ -24,7 +24,7 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		return
 	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
-	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.12*s.stat("frost_brittle")
+	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
 	var shields: Array = enemy.get("ally_shields",[])
 	if not shields.is_empty():
 		shields.remove_at(0)
@@ -109,7 +109,7 @@ static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
 	for enemy: Dictionary in s.enemies+s.boss_cores:
 		if enemy.hp <= 0 or int(enemy.id) != int(bullet.target_id): continue
 		var desired: float = bullet.pos.angle_to_point(enemy.pos)
-		var cap := deg_to_rad(minf(60,30+15*(s.stat("homing")-1)))
+		var cap := deg_to_rad(30.0) # 유도탄: a fixed 30 degrees (2026-10-23, the angle card is gone)
 		var delta := wrapf(desired-float(bullet.launch_angle),-PI,PI)
 		var aimed := float(bullet.launch_angle)+clampf(delta,-cap,cap)
 		bullet.velocity = bullet.velocity.lerp(Vector2.from_angle(aimed)*bullet.velocity.length(),minf(1,dt*5))
@@ -130,7 +130,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		if float(enemy.get("exposed_until",0.0)) > s.elapsed: amount *= 1.0 + 0.12 * weak
 		enemy.exposed_until = s.elapsed + 3.0
 	var close := float(s.stat("closeshot"))
-	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.18 * close
+	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.30 * close # 2026-10-23: 18% -> 30%
 	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
 	amount *= s.ShipKits.frozen_factor(s,enemy) # 스위프트: +30% on frozen or chilled enemies
@@ -145,7 +145,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		visual(s,"blast",enemy.pos,radius)
 	var source: Dictionary = enemy
 	var shock: float = s.Synergy.shock_scale(s)
-	for i in mini(4,int(bullet.get("cascade",0))+(int(s.stat("arc_reach")) if float(bullet.get("cascade",0)) > 0 else 0)):
+	for i in (int(bullet.get("cascade",0))+(int(s.stat("arc_reach")) if float(bullet.get("cascade",0)) > 0 else 0)):
 		var options := nearby(s,source.pos,145,source.id)
 		if options.is_empty(): break
 		var other: Dictionary = options[0]
@@ -171,7 +171,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		visual(s,"execute",enemy.pos,enemy.radius*2)
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
-	if rank > 0 and is_finite(mass): enemy.velocity += s.player.direction_to(enemy.pos)*55*rank/maxf(0.25,mass)
+	if rank > 0 and is_finite(mass): enemy.velocity += s.player.direction_to(enemy.pos)*150*rank/maxf(0.25,mass) # 2026-10-23: a much harder push (was 55)
 	var rebounds := int(bullet.get("rebound",0))
 	if rebounds > 0:
 		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):

@@ -25,10 +25,10 @@ static func markup(text: String) -> String:
 	# Key words in their colours (2026-10-23), outside any tag already placed.
 	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
 	var words := out.split(" ")
+	var tints: Array = CardText.colours(words)
 	for i in words.size():
-		if words[i].contains("["): continue
-		var keyword: Variant = CardText.keyword_colour(words[i])
-		if keyword != null: words[i] = "[color=#%s]%s[/color]" % [(keyword as Color).to_html(false), words[i]]
+		if words[i].contains("[") or tints[i] == null: continue
+		words[i] = "[color=#%s]%s[/color]" % [(tints[i] as Color).to_html(false), words[i]]
 	return _glue(" ".join(words))
 
 ## A rich label breaks a Korean word between syllables; a word joiner between two syllables keeps each word whole (lines break at spaces).

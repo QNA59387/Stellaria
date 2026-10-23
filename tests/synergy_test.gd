@@ -22,7 +22,7 @@ func target(s: RefCounted, at: Vector2) -> Dictionary:
 	return e
 
 func give(s: RefCounted, id: String, count: int = 1) -> void:
-	for card: Dictionary in s.pool:
+	for card: Dictionary in s.pool + root.get_node("App").source_catalog.upgrades.filter(func(c: Dictionary) -> bool: return c.get("removed", false)):
 		if card.id == id:
 			s.owned[id] = count
 			s.stats[card.effect] = s.stat(card.effect) + float(card.value) * count
@@ -47,13 +47,13 @@ func verify() -> void:
 	var foe := target(s, Vector2(900, 400))
 	check(is_equal_approx(Synergy.enemy_damage_factor(s, foe), 1.0), "a cold enemy deals full damage")
 	foe.burn_time = 2.0
-	check(is_equal_approx(Synergy.enemy_damage_factor(s, foe), 0.55), "a burning enemy deals 15% less per rank (3 ranks)")
+	check(is_equal_approx(Synergy.enemy_damage_factor(s, foe), 0.3), "a burning enemy deals 30% less per rank (3 ranks, floor 30%)")
 	# Frost: brittle only inside a field.
 	s = fresh(); give(s, "frost_brittle", 2)
 	var a := target(s, Vector2(900, 300)); var b := target(s, Vector2(100, 100))
 	s.fields.append({"pos": Vector2(900, 300), "radius": 80.0, "power": 0.3, "life": 3.0})
 	var before: float = a.hp; Effects.damage(s, a, 100.0)
-	check(is_equal_approx(before - a.hp, 124.0), "frost brittle +12% per rank inside a field")
+	check(is_equal_approx(before - a.hp, 150.0), "frost brittle +25% per rank inside a field")
 	before = b.hp; Effects.damage(s, b, 100.0)
 	check(is_equal_approx(before - b.hp, 100.0), "no bonus outside")
 	# Frost shatter on a kill inside the field.
@@ -87,7 +87,7 @@ func verify() -> void:
 	s = fresh(); give(s, "summon_link", 2); s.stats["drone"] = 2.0
 	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * 1.24), "summon link +6% per rank per summon")
 	s = fresh(); give(s, "vital_power", 2); s.max_hp = 200.0
-	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * 1.16), "vital power per 50 hp over 100")
+	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * 1.64), "vital power 8% per 50 max health")
 	s = fresh(); give(s, "life_kill", 2); s.hp = 50.0
 	Synergy.on_kill(s, target(s, Vector2(800, 400)))
 	check(is_equal_approx(s.hp, 51.2), "life kill heals 0.6 per rank")

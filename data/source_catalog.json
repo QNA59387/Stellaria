@@ -525,8 +525,8 @@
       "name": "중력 수집기",
       "tier": 0,
       "effect": "magnet",
-      "value": 0.1,
-      "description": "경험치 흡수 범위 +10%",
+      "value": 0.15,
+      "description": "경험치 흡수 범위 +15%",
       "cap": 5
     },
     {
@@ -635,8 +635,8 @@
       "name": "중력 수집기",
       "tier": 1,
       "effect": "magnet",
-      "value": 0.15,
-      "description": "경험치 흡수 범위 +15%",
+      "value": 0.22,
+      "description": "경험치 흡수 범위 +22%",
       "cap": 5
     },
     {
@@ -745,8 +745,8 @@
       "name": "중력 수집기",
       "tier": 2,
       "effect": "magnet",
-      "value": 0.25,
-      "description": "경험치 흡수 범위 +25%",
+      "value": 0.35,
+      "description": "경험치 흡수 범위 +35%",
       "cap": 5
     },
     {
@@ -855,8 +855,8 @@
       "name": "중력 수집기",
       "tier": 3,
       "effect": "magnet",
-      "value": 0.35,
-      "description": "경험치 흡수 범위 +35%",
+      "value": 0.5,
+      "description": "경험치 흡수 범위 +50%",
       "cap": 5
     },
     {
@@ -967,7 +967,8 @@
       "effect": "magnet",
       "value": 0.5,
       "description": "경험치 흡수 범위 +50%",
-      "cap": 5
+      "cap": 5,
+      "removed": true
     },
     {
       "id": "shield_4",
@@ -1004,7 +1005,8 @@
       "effect": "flat_damage",
       "value": 1,
       "description": "공격력 +1",
-      "cap": 5
+      "cap": 5,
+      "removed": true
     },
     {
       "id": "core_2",
@@ -1013,7 +1015,8 @@
       "effect": "flat_damage",
       "value": 2,
       "description": "공격력 +2",
-      "cap": 5
+      "cap": 5,
+      "removed": true
     },
     {
       "id": "core_4",
@@ -1022,7 +1025,8 @@
       "effect": "flat_damage",
       "value": 4,
       "description": "공격력 +4",
-      "cap": 4
+      "cap": 4,
+      "removed": true
     },
     {
       "id": "lethal_1",
@@ -1067,7 +1071,7 @@
       "effect": "freeze",
       "value": 1,
       "description": "4초마다 적을 {slow} 느리게 하는 냉기 지대 생성",
-      "cap": 3
+      "cap": 1
     },
     {
       "id": "cascade",
@@ -1076,8 +1080,7 @@
       "effect": "cascade",
       "value": 1,
       "description": "명중 시 주변 적에게 번개가 연달아 튐 (탄 피해 55%)",
-      "cap": 3,
-      "note": "최대 4번"
+      "cap": 3
     },
     {
       "id": "incendiary",
@@ -1133,8 +1136,8 @@
       "tier": 2,
       "effect": "knockback",
       "value": 1,
-      "description": "명중한 적을 밀쳐냄, 무거운 적일수록 덜 밀림",
-      "cap": 3
+      "description": "명중한 적을 세게 밀쳐냄, 무거운 적일수록 덜 밀림",
+      "cap": 1
     },
     {
       "id": "rebound",
@@ -1170,17 +1173,17 @@
       "effect": "blast",
       "value": 30,
       "description": "명중 시 주변 폭발 (탄 피해 35%)",
-      "cap": 3
+      "cap": 3,
+      "removed": true
     },
     {
       "id": "seek",
-      "name": "추적 프로세서",
+      "name": "유도탄",
       "tier": 2,
       "effect": "homing",
       "value": 1,
-      "description": "탄이 적을 추적",
-      "cap": 1,
-      "note": "최대 30°"
+      "description": "탄이 조준한 적을 따라감",
+      "cap": 1
     },
     {
       "id": "chain",
@@ -1189,7 +1192,8 @@
       "effect": "chain",
       "value": 1,
       "description": "명중 시 주변 적 1명에게 번개 (탄 피해 35%)",
-      "cap": 3
+      "cap": 3,
+      "removed": true
     },
     {
       "id": "drone",
@@ -1430,7 +1434,8 @@
       "value": 1,
       "description": "추적 각도 +15°",
       "cap": 2,
-      "note": "최대 60°"
+      "note": "최대 60°",
+      "removed": true
     },
     {
       "id": "arc",
@@ -1648,7 +1653,7 @@
       "tier": 4,
       "effect": "closeshot",
       "value": 1,
-      "description": "근거리 적 피해 +18%",
+      "description": "가까운 적에게 주는 피해 +30%",
       "cap": 3
     },
     {
@@ -1666,7 +1671,7 @@
       "tier": 3,
       "effect": "fire_weaken",
       "value": 1,
-      "description": "불타는 적에게 받는 피해 -15%",
+      "description": "불타는 적에게 받는 피해 -30%",
       "cap": 3
     },
     {
@@ -1684,7 +1689,7 @@
       "tier": 3,
       "effect": "frost_brittle",
       "value": 1,
-      "description": "냉기 지대 안의 적이 받는 피해 +12%",
+      "description": "냉기 지대 안의 적이 받는 피해 +25%",
       "cap": 3
     },
     {
@@ -1757,7 +1762,8 @@
       "effect": "life_kill",
       "value": 1,
       "description": "처치 시 체력 +0.6",
-      "cap": 3
+      "cap": 3,
+      "removed": true
     },
     {
       "id": "vital_power",
@@ -1775,7 +1781,7 @@
       "effect": "frost_shot",
       "value": 1,
       "description": "명중 시 적을 {slow} 느리게 하는 냉기 지대 생성",
-      "cap": 3
+      "cap": 1
     },
     {
       "id": "shock_shot",
@@ -1793,7 +1799,7 @@
       "effect": "seeker",
       "value": 1,
       "description": "처치 시 추적 소환수 생성",
-      "cap": 3
+      "cap": 1
     }
   ],
   "badges": [

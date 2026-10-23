@@ -32,14 +32,14 @@ func verify() -> void:
 	for group: String in CardLines.GROUPS: sum += float(odds[group])
 	check(is_equal_approx(sum, 100.0), "odds add up to 100")
 	# --- Limits shrink the offer (user example: limit 60, 58 left -> only the smallest; 51 -> up to 12).
-	var slow := {"id": "t", "kind": "rarity", "limit": 60.0, "values": [5, 8, 12, 16, 20, 26, 35], "unit": "%", "text": "감속", "name": "감속", "attr": "빙결"}
+	var slow := {"id": "frost_slow", "kind": "rarity", "limit": 60.0, "values": [5, 8, 12, 16, 20, 26, 35], "unit": "%", "text": "감속", "name": "감속", "attr": "빙결"}
 	check(CardLines.allowed(slow, 58.0, 20) == [0], "58 of 60 offers only the smallest")
 	check(CardLines.allowed(slow, 51.0, 20) == [0, 1, 2], "51 of 60 offers up to the first that reaches the limit (12)")
 	check(CardLines.allowed(slow, 0.0, 20).size() == 7 and CardLines.allowed(slow, 60.0, 20).is_empty(), "empty line offers all, a full line none")
 	check(CardLines.allowed(slow, 0.0, 3).size() == 7, "신성 is open from level 1 (2026-10-22)")
 	var card := CardLines.make_card(slow, 2, 51.0)
 	check(is_equal_approx(card.value, 9.0) and String(card.note).contains("현재 +51 → +60"), "the value is clamped to the limit and the description shows the stacking")
-	var steps := {"id": "c", "kind": "steps", "limit": 8.0, "values": [1, 2, 3, 4], "unit": "", "text": "연쇄 적 수", "name": "연쇄", "attr": "전기"}
+	var steps := {"id": "frost_count", "kind": "steps", "limit": 8.0, "values": [1, 2, 3, 4], "unit": "", "text": "연쇄 적 수", "name": "연쇄", "attr": "전기"}
 	check(CardLines.allowed(steps, 7.0, 1) == [0] and CardLines.allowed(steps, 0.0, 1).size() == 4, "step lines shrink the same way")
 	# --- Drawing: the chosen attribute leads, neutral leads when chosen.
 	var s := fresh()

@@ -109,6 +109,7 @@ func _draw() -> void:
 		draw_string(title_font, r.position + Vector2(0, 70), String(entry.name), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 30, Color(1, 1, 1, appear))
 		draw_line(r.position + Vector2(40, 90), r.position + Vector2(r.size.x - 40, 90), Color(edge, 0.7 * appear), 2.0)
 		# The one-line effect with its numbers in gold (TextFit).
-		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear))
+		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 56 if entry.has("note") else 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear))
+		if entry.has("note"): draw_string(Fonts.ui(), r.position + Vector2(0, 176), String(entry.note), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, Color(0.62, 0.66, 0.74, appear))
 		draw_set_transform(Vector2.ZERO)
 	draw_string(Fonts.ui(), Vector2(0, 520), "클릭으로 선택  ·  1 2 3 표시 후 Enter" + ("  ·  Esc 뒤로" if allow_back else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.6, 0.7, 0.85, 0.8))

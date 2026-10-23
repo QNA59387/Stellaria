@@ -88,7 +88,7 @@ static func number_text(value: float) -> String:
 ## Rarity indexes (steps for step lines) the line may offer, given the total it already has.
 static func allowed(line: Dictionary, current: float, level: int) -> Array[int]:
 	var result: Array[int] = []
-	var room := float(line.limit) - current
+	var room := limit_of(line) - current
 	if room <= 0.0001: return result
 	var values: Array = line.values
 	for i in values.size():
@@ -120,16 +120,25 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 		if pick <= 0.0: return options[i]
 	return options[options.size() - 1]
 
+## Lines that keep their cap (2026-10-23: the rest have none -- hard to reach and harmless): damage taken, slows, invulnerability,
+## execution, lifesteal and per-enemy percentages, and counts that cost frame time.
+const KEEP_LIMIT := ["frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
+	"exec_pct", "lifesteal", "shock_hp", "target_hp", "focus_rate", "focus_fire", "double_tap", "barrier_ward", "frost_count", "seeker_max", "summon_count"]
+
+static func limit_of(line: Dictionary) -> float:
+	return float(line.limit) if String(line.id) in KEEP_LIMIT else INF
+
 ## The card (a Dictionary like the catalog's) for `line` at rarity/step `index`.
 static func make_card(line: Dictionary, index: int, current: float) -> Dictionary:
-	var value := minf(float(line.values[index]), float(line.limit) - current)
+	var value := minf(float(line.values[index]), limit_of(line) - current)
 	var after := current + value
 	var unit := String(line.unit)
 	# Short effect; the stacking and the cap go in the grey note (user request 2026-10-23).
 	var text := String(line.text)
 	if text.contains(" ("): text = text.substr(0, text.find(" ("))
 	var description := "%s +%s%s" % [text, number_text(value), unit]
-	var note := "현재 +%s → +%s  ·  최대 %s%s" % [number_text(current), number_text(after), number_text(float(line.limit)), unit]
+	var note := "현재 +%s → +%s" % [number_text(current), number_text(after)]
+	if String(line.id) in KEEP_LIMIT: note += "  ·  최대 %s%s" % [number_text(float(line.limit)), unit]
 	return {"id": "line:" + String(line.id), "name": line.name, "tier": index if String(line.kind) == "rarity" else mini(3, index),
 		"effect": line.get("effect", line.id), "value": value, "description": description, "note": note, "cap": MAX_PICKS, "line": true, "attr": line.attr}
 
