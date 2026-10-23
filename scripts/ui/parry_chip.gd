@@ -6,7 +6,7 @@ const Fonts = preload("res://scripts/ui/fonts.gd")
 const COLOUR := Color(0.55, 1.0, 0.92)
 
 var remaining := 0.0
-var period := 4.0
+var period := 2.5 # 패링 waits 2.5 s since 2026-10-23
 
 func _init() -> void:
 	name = "ParryChip"

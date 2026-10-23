@@ -122,6 +122,9 @@ var seekers: Array[Dictionary] = []
 var parry_cd := 0.0
 var parry_time := 0.0
 var last_word_used := false
+var last_word_ready_at := 0.0
+const LAST_WORD_RECHARGE := 90.0
+var parry_power_until := -1.0 # 패링 that returned a shot: attack +30% until then
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
@@ -446,6 +449,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
 	ShipKits.step(self)
+	if last_word_used and elapsed >= last_word_ready_at: last_word_used = false # 최후의 반격 recharged
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
@@ -997,13 +1001,15 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	event.emit("hit")
 	if hp <= 0:
 		if stat("perk_lastword") > 0 and not last_word_used:
-			# 최후의 반격: the fatal hit is held off once, the shots vanish and a big blast goes off.
+			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health,
+			# a 40x blast, and it charges again after LAST_WORD_RECHARGE s (it was once a run).
 			last_word_used = true
-			hp = maxf(1.0, max_hp * 0.2)
+			last_word_ready_at = elapsed + LAST_WORD_RECHARGE
+			hp = maxf(1.0, max_hp * 0.5)
 			invincible = 3.0
 			hostile.clear()
 			for enemy: Dictionary in enemies:
-				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.hit(self, "perk_lastword", enemy, attack_damage() * 20.0, true, true, "blast")
+				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.hit(self, "perk_lastword", enemy, attack_damage() * 40.0, true, true, "blast")
 			Effects.visual(self, "judgment", player, 500)
 			feedback.emit("revive", player)
 			return
@@ -1081,7 +1087,7 @@ func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
-	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * Synergy.attack_factor(self)
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * Synergy.attack_factor(self)
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:

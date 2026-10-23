@@ -329,15 +329,15 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 const PERK_PAIRS := {
 	10: [
 		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬하는 동안 무적이 됩니다."},
-		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 가까운 적 탄을 적에게 되받아치고 잠깐 무적이 됩니다. (재사용 4초)"},
+		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 패링: 넓은 범위의 적 탄을 공격력 5배로 되받아치고 0.5초 무적. 하나라도 튕기면 3초간 공격력 +30%. (재사용 2.5초)"},
 	],
 	20: [
 		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 화면 끝에 닿거나 관통 횟수를 다 쓰면 우주선으로 되돌아오며, 오는 길의 적을 모두 꿰뚫습니다. (돌아올 때 피해 60%)"},
 		{"id": "perk_bounce", "name": "벽 반사탄", "description": "탄이 화면 가장자리에서 한 번 튕기고, 튕긴 뒤에는 피해가 50% 늘어납니다. 관통이 +3 됩니다."},
 	],
 	30: [
-		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통·탄속이 무한이고 벽에 한 번 튕기며, 튕긴 광선은 피해가 50% 늘어납니다. (레이저 피해 70%, 돌아오는 탄·벽 반사탄은 적용되지 않음)"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 한 번 막고 체력 20%로 버팁니다. 화면의 적 탄이 모두 사라지고 주변에 큰 폭발이 일어납니다. (판당 1회)"},
+		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저를 쏩니다. 사거리·관통 무한, 벽에 한 번 튕기면 피해 +50%. 레이저 피해 130%. (돌아오는 탄·벽 반사탄은 적용되지 않음)"},
+		{"id": "perk_lastword", "name": "최후의 반격", "description": "죽을 만큼의 피해를 막고 체력 50%로 일어섭니다. 적 탄이 모두 사라지고 공격력 40배 폭발. 90초마다 다시 충전됩니다."},
 	],
 }
 
@@ -388,7 +388,7 @@ static func ray_exit(from: Vector2, direction: Vector2) -> Array:
 static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float, crit: bool = false) -> void:
 	var shot := {"crit": crit, "damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
-	var base: float = amount * 0.7 * (1.0 + 0.35 * s.stat("plasma"))
+	var base: float = amount * 1.3 * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]
 	var first := ray_exit(from, direction)
 	var length: float = first[0]
@@ -449,17 +449,19 @@ static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool
 ## 패링: reflects every enemy shot near the ship back at the nearest enemy and gives a moment of invulnerability.
 static func parry(s: RefCounted) -> bool:
 	if s.stat("perk_parry") <= 0 or s.parry_cd > 0.0 or s.over or s.dying or s.paused: return false
-	s.parry_cd = 4.0
-	s.parry_time = 0.35
-	s.invincible = maxf(s.invincible, 0.35)
+	# Raised 2026-10-23 (nobody took it): a shorter wait, a wider reach, stronger returns and a damage boost when it lands.
+	s.parry_cd = 2.5
+	s.parry_time = 0.5
+	s.invincible = maxf(s.invincible, 0.5)
 	var reflected := 0
 	for shot: Dictionary in s.hostile.duplicate():
-		if s.player.distance_to(shot.pos) > 140.0: continue
+		if s.player.distance_to(shot.pos) > 200.0: continue
 		s.hostile.erase(shot)
 		var target: Array[Dictionary] = s.Effects.nearby(s, shot.pos, INF)
 		var direction: Vector2 = shot.pos.direction_to(target[0].pos) if not target.is_empty() else shot.velocity.normalized() * -1.0
-		s.fire_bullet(shot.pos, direction, s.attack_damage() * 2.5)
+		s.fire_bullet(shot.pos, direction, s.attack_damage() * 5.0)
 		reflected += 1
+	if reflected > 0: s.parry_power_until = float(s.elapsed) + 3.0
 	s.event.emit("parry")
 	s.feedback.emit("phase", s.player)
 	return true

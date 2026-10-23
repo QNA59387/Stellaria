@@ -27,7 +27,7 @@ func verify() -> void:
 	# --- Final boss health and the rush-body cap.
 	s = fresh()
 	var boss: Dictionary = s.BossFlow.begin(s, 14)
-	check(is_equal_approx(boss.max_hp, 15000.0) and s.BossFlow.FINAL_BOSS_BARS == 2, "the final boss has two bars of 15000 (boss redesign v2)")
+	check(is_equal_approx(boss.max_hp, s.BossFlow.FINAL_BOSS_HEALTH) and s.BossFlow.FINAL_BOSS_BARS == 2, "the final boss has two bars of FINAL_BOSS_HEALTH (12000 since 2026-10-23)")
 	s = fresh()
 	s.final_boss_defeated_at = 100.0; s.elapsed = 500.0; s.rush_next = 0.0
 	for i in 3: s.spawn_enemy(Vector2(640, 300), 26)
