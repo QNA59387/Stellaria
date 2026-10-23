@@ -46,6 +46,8 @@ func play_to(s: RefCounted, t: RefCounted, target: int, limit: int = 6000) -> in
 				if not s.gems.is_empty(): movement = s.player.direction_to(s.gems[0].pos)
 			Tutorial.CARD:
 				if not s.cards.is_empty(): s.choose_card(0)
+			Tutorial.DASH: s.try_dash(Vector2.RIGHT, s.player)
+			Tutorial.ULT: s.try_ultimate()
 			Tutorial.DODGE:
 				# Step aside while the dasher warns or dashes.
 				if s.enemies.has(t.dasher) and (float(t.dasher.warning) > 0 or float(t.dasher.dash) > 0):
@@ -68,7 +70,7 @@ func verify() -> void:
 
 	# --- Step logic on the bare state.
 	var pair := lesson(); var s: RefCounted = pair[0]; var t: RefCounted = pair[1]
-	check(t.step == Tutorial.MOVE and not t.done and t.goal().contains("WASD") and t.progress() == "튜토리얼 1 / 6","starts with the move step")
+	check(t.step == Tutorial.MOVE and not t.done and t.goal().contains("WASD") and t.progress() == "튜토리얼 1 / %d" % Tutorial.STEP_COUNT,"starts with the move step")
 	check(not s.spawning and s.treasure_next == INF and s.enemies.is_empty() and ",".join(t.highlights()) == "player","nothing appears by itself; the ship is lit")
 	for i in 120: step(s,t)
 	check(t.step == Tutorial.MOVE and s.enemies.is_empty() and s.elapsed > 1.9,"standing still does not end the move step")
@@ -106,6 +108,8 @@ func verify() -> void:
 	for i in int(Tutorial.READ_TIME*60)-5: step(s,t)
 	check(t.step == Tutorial.VITALS,"it waits the whole reading time")
 	for i in 10: step(s,t)
+	check(t.step == Tutorial.PERK and t.goal().contains("ALT"),"then one line about perks (2026-10-23)")
+	play_to(s,t,Tutorial.BOSS)
 	check(t.step == Tutorial.BOSS and s.enemies.size() == 1 and int(t.boss.kind) == 13 and t.boss.max_hp == Tutorial.BOSS_HEALTH and s.encounter_stage == "mid_boss","then the practice boss enters with reduced health")
 	check(",".join(t.highlights()) == "enemy,boss_bar" and t.focus_enemy() == t.boss,"boss and boss bar are lit")
 	var kills_before: int = s.kills
@@ -157,7 +161,7 @@ func verify() -> void:
 	run.set_physics_process(false); await frames()
 	check(run.tutorial != null and run.spotlight != null and run.tutorial_box != null and not run.state.spawning,"a tutorial run has its goal line and spotlight")
 	run._physics_process(1.0/60); await frames()
-	check(run.tutorial_step.text == "튜토리얼 1 / 6" and run.tutorial_goal.text.contains("WASD") and run.spotlight.visible and run.spotlight.holes.size() == 1 and run.spotlight.holes[0].has_point(run.state.player),"the first goal is shown and the ship is lit")
+	check(run.tutorial_step.text == "튜토리얼 1 / %d" % Tutorial.STEP_COUNT and run.tutorial_goal.text.contains("WASD") and run.spotlight.visible and run.spotlight.holes.size() == 1 and run.spotlight.holes[0].has_point(run.state.player),"the first goal is shown and the ship is lit")
 	check(run.spotlight.mouse_filter == Control.MOUSE_FILTER_IGNORE and run.spotlight.get_index() < run.overlay.get_index() and Rect2(0,0,1280,720).encloses(run.tutorial_box.get_global_rect()),"the shade ignores the mouse, sits below the modal layer, and the goal line is on screen")
 	var skip: Button = run.tutorial_box.find_child("SkipTutorial",true,false)
 	check(skip != null and skip.focus_mode == Control.FOCUS_NONE and Rect2(0,0,1280,720).encloses(skip.get_global_rect()),"a skip button is on screen and takes no keyboard focus")

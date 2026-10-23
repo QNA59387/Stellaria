@@ -6,13 +6,18 @@ extends RefCounted
 
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
+## 2026-10-23 (user request: the game has many systems; each gets one short line, nothing deep): dash, ultimate and perks added.
 const MOVE := 0
 const SHOOT := 1
 const CARD := 2
-const DODGE := 3
-const VITALS := 4
-const BOSS := 5
-const STEP_COUNT := 6
+const DASH := 3
+const DODGE := 4
+const ULT := 5
+const VITALS := 6
+const PERK := 7
+const BOSS := 8
+const STEP_COUNT := 9
+const PERK_READ := 4.0
 const MOVE_DISTANCE := 300.0
 const TARGETS := 3
 const TARGET_HEALTH := 15.0
@@ -22,8 +27,11 @@ const GOALS := [
 	"WASD 또는 방향키로 움직여 보세요. 마우스 클릭으로도 이동합니다.",
 	"사격은 자동입니다. 운석 3개를 부수고 떨어진 구슬을 주우세요.",
 	"레벨이 올랐습니다! 카드 3장 중 하나를 고르세요. (1 · 2 · 3 또는 클릭)",
+	"Q로 대쉬합니다. 한 번 써 보세요.",
 	"돌진 운석입니다. 경고선이 보이면 옆으로 피하세요.",
+	"궁극기 게이지가 찼습니다. Space로 궁극기를 써 보세요.",
 	"맞으면 보호막이 먼저 깎이고, 그다음 체력이 줄어듭니다. 체력이 0이 되면 끝입니다.",
+	"특전 게이지가 차면 ALT로 특전 창을 열어 고릅니다. 고르는 동안 게임이 멈춥니다.",
 	"보스입니다! 위쪽 체력 바를 보면서 공격을 피하고 격파하세요.",
 ]
 const DONE_TEXT := "튜토리얼 완료! ENTER를 누르면 실제 출격을 시작합니다."
@@ -44,6 +52,7 @@ var dash_hits := 0
 var hit_seen := false
 var read_left := 0.0
 var boss: Dictionary = {}
+var ult_before := 0
 
 func start(run_state: RefCounted) -> void:
 	state = run_state
@@ -70,6 +79,7 @@ func highlights() -> Array[String]:
 		MOVE: return ["player"]
 		SHOOT: return ["player", "experience"]
 		DODGE: return ["player", "enemy"]
+		DASH, ULT: return ["player"]
 		VITALS: return ["player", "vitals"]
 		BOSS: return ["enemy", "boss_bar"]
 	return []
@@ -94,8 +104,15 @@ func update(dt: float) -> void:
 		CARD:
 			if state.cards.is_empty() and state.owned.size() > owned_before:
 				state.next_xp = 1000000000
-				_enter(DODGE)
+				_enter(DASH)
+		DASH:
+			if float(state.dash_time) > 0.0: _enter(DODGE)
 		DODGE: _update_dodge()
+		ULT:
+			if int(state.ult_uses) > ult_before: _enter(VITALS)
+		PERK:
+			read_left -= dt
+			if read_left <= 0: _enter(BOSS)
 		VITALS:
 			if not hit_seen and state.hits_taken > hits_before:
 				hit_seen = true
@@ -103,7 +120,7 @@ func update(dt: float) -> void:
 				_clear_enemies()
 			elif hit_seen:
 				read_left -= dt
-				if read_left <= 0: _enter(BOSS)
+				if read_left <= 0: _enter(PERK)
 		BOSS:
 			if state.mid_boss_defeated_at >= 0:
 				# The practice boss leaves no reward: the run is discarded.
@@ -133,7 +150,13 @@ func _enter(next: int) -> void:
 			state.next_xp = 1
 			state.xp = 1.0
 			state._check_level()
+		DASH: state.stamina = state.max_stamina()
 		DODGE: _spawn_dasher()
+		ULT:
+			ult_before = int(state.ult_uses)
+			state.add_ult(1000.0)
+		PERK:
+			read_left = PERK_READ
 		VITALS:
 			hits_before = state.hits_taken
 			hit_seen = false
@@ -171,7 +194,7 @@ func _update_dodge() -> void:
 		dashing = false
 		if state.hits_taken == dash_hits:
 			_clear_enemies()
-			_enter(VITALS)
+			_enter(ULT)
 		else: note = RETRY_TEXT
 
 func _clear_enemies() -> void:
