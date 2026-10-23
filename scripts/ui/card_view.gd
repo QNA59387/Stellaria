@@ -267,6 +267,28 @@ func _draw_glow() -> void:
 			var tint: Color = colour if k % 2 == 0 else second
 			Visuals.glow(glow_layer, ember, 8.0, Color(tint.lerp(Color.WHITE, 0.4), sin(cycle * PI) * 0.7))
 
+## Underlined terms on the face ([Rect2 in card space, term]) and the face's transform, for the hover explanation (2026-10-24).
+var _terms: Array = []
+var _xform := Transform2D()
+
+func _draw_term_help() -> void:
+	if _terms.is_empty(): return
+	var at: Vector2 = _xform.affine_inverse() * get_local_mouse_position()
+	for hit: Array in _terms:
+		if not (hit[0] as Rect2).has_point(at): continue
+		var CardText: GDScript = load("res://scripts/ui/card_text.gd")
+		var text: String = CardText.explain(run.state, String(hit[1]))
+		if text == "": return
+		var font := get_theme_default_font()
+		var width := 260.0
+		var lines := TextFit.lines(font, text, width - 24.0, 15)
+		var box := Rect2(get_local_mouse_position() + Vector2(-width * 0.5, -40.0 - 22.0 * float(lines.size()) - 30.0), Vector2(width, 38.0 + 22.0 * float(lines.size())))
+		draw_rect(box, Color(0.02, 0.05, 0.10, 0.96))
+		draw_rect(box, Color(0.5, 0.8, 1.0, 0.8), false, 1.5)
+		draw_string(font, box.position + Vector2(12, 24), String(hit[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
+		TextFit.draw(self, font, Rect2(box.position + Vector2(12, 32), Vector2(width - 24.0, 22.0 * float(lines.size()))), text, 15, 12, Color(0.86, 0.92, 0.98), Color(1.0, 0.84, 0.36))
+		return
+
 func _draw() -> void:
 	if run == null or index >= run.state.cards.size(): return
 	var phase := _phase()
@@ -291,12 +313,15 @@ func _draw() -> void:
 	var tilt := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI) * 0.03 * (1.0 if index % 2 == 0 else -1.0)
 	if charge > 0.0: tilt += 0.012 * sin(since * 57.0) * charge
 	draw_set_transform(centre, tilt, Vector2(maxf(0.02, squeeze) * grow, grow))
+	_xform = Transform2D(tilt, Vector2(maxf(0.02, squeeze) * grow, grow), 0.0, centre)
+	_terms.clear()
 	var rect := Rect2(-CARD * 0.5, CARD)
 	if flip < 0.5:
 		_draw_back(rect, tier, hovered, dealt, charge, beat)
 	else:
 		_draw_front(rect, card, tier, since)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_draw_term_help()
 
 ## The outline of a chamfered plate, clockwise from the top edge.
 func _cut_points(rect: Rect2, inset: float = 0.0) -> PackedVector2Array:
@@ -430,7 +455,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	# A cap or condition goes under it, small and grey (user request 2026-10-23: no brackets inside the effect).
 	var note: String = load("res://scripts/ui/card_text.gd").note(run.state, card)
 	var text_bottom := foot_y - 26.0 - (22.0 if note != "" else 0.0)
-	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), load("res://scripts/ui/card_text.gd").live(run.state, card), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36))
+	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), load("res://scripts/ui/card_text.gd").live(run.state, card), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36), _terms)
 	if note != "": draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0), note, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))
 	var cells := mini(cap, 10)
 	if cells > 0:

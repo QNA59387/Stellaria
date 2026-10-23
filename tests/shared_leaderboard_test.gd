@@ -122,7 +122,7 @@ func verify() -> void:
 	transport.status_changed.emit("공유 연결됨")
 	transport.rows_changed.emit()
 	check(ranking.field == input and input.text == "12", "network updates cannot destroy partially entered admin PIN")
-	check(not ranking.show_shared, "local admin explicitly switches to local records")
+	check(ranking.show_shared, "admin stays on the shared list: edits there apply to every computer (2026-10-24)")
 	ranking.free()
 	transport.free()
 

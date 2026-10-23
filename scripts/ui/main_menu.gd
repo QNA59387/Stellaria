@@ -149,7 +149,7 @@ func start_game() -> void:
 	ship_select = ShipSelect.new()
 	ship_select.name = "ShipSelect"
 	add_child(ship_select)
-	ship_select.setup(App.source_catalog, App.selected_ship)
+	ship_select.setup(App.source_catalog, "orion") # 플레이 always opens on 오리온 (user request 2026-10-24)
 	ship_select.launched.connect(launch_run)
 	ship_select.closed.connect(close_ship_select)
 

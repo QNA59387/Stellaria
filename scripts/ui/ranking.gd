@@ -42,7 +42,10 @@ func setup(score_path: String, source_catalog: Dictionary, shared_client: Node =
 	shared = shared_client
 	catalog = source_catalog
 	_reload_rows()
+	show_shared = true # the ranking always opens on the shared (전체) list (2026-10-24)
 	if shared != null:
+		shared.watching = true # fresh rows every few seconds while this screen is open
+		if not shared.is_connected("admin_finished", _on_admin_finished): shared.connect("admin_finished", _on_admin_finished)
 		if not shared.is_connected("rows_changed", _on_shared_rows_changed): shared.connect("rows_changed", _on_shared_rows_changed)
 		if not shared.is_connected("status_changed", _on_shared_status_changed): shared.connect("status_changed", _on_shared_status_changed)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -109,9 +112,6 @@ func close_detail() -> void:
 
 func request_admin() -> void:
 	if admin_state != "": return
-	if shared != null and shared.is_enabled():
-		show_shared = false
-		_reload_rows()
 	admin_state = "pin"
 	message = ""
 	render()
@@ -141,14 +141,26 @@ func confirm_admin(text: String = "") -> void:
 	# ENTER in the edit or delete step (source: admin_update, then back to 'active').
 	if admin_row == null or admin_state not in ["edit", "delete"]: return
 	var id := String(admin_row.get("id", ""))
-	var result: Dictionary = store.admin_rename(id, text) if admin_state == "edit" else store.admin_delete(id)
+	# A shared row changes on the server for every computer (2026-10-24); this PC's own copy follows.
+	var remote: bool = show_shared and shared != null and shared.can_admin()
+	if admin_state == "edit" and text.strip_edges() == "":
+		message = "이름을 입력하세요."
+		render()
+		return
+	var result: Dictionary = {"ok": true}
+	if local_row_ids.has(id): result = store.admin_rename(id, text) if admin_state == "edit" else store.admin_delete(id)
+	if remote: shared.admin_change(id, text if admin_state == "edit" else "")
 	if result.ok:
 		_reload_rows()
 		admin_state = "active"
 		admin_row = null
-		message = "이 PC 기록만 수정했습니다." if shared != null and shared.is_enabled() else ""
+		message = "서버에 반영 중..." if remote else ("이 PC 기록만 수정했습니다." if shared != null and shared.is_enabled() else "")
 	else: message = String(result.error)
 	render()
+
+func _on_admin_finished(_ok: bool, text: String) -> void:
+	message = text
+	if is_inside_tree() and admin_state not in ["pin", "edit", "delete"]: render()
 
 func cancel_admin() -> void:
 	# ESC leaves the whole admin mode, as in the source.
@@ -158,7 +170,11 @@ func cancel_admin() -> void:
 	render()
 
 func close() -> void:
+	if shared != null: shared.watching = false
 	closed.emit()
+
+func _exit_tree() -> void:
+	if shared != null: shared.watching = false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not event is InputEventKey or not event.pressed or event.is_echo(): return
@@ -348,11 +364,12 @@ func render() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(button)
 		row_buttons.append(button)
-		if admin_state == "active" and local_row_ids.has(String(row.get("id", ""))):
+		var everywhere: bool = show_shared and shared != null and shared.can_admin()
+		if admin_state == "active" and (everywhere or local_row_ids.has(String(row.get("id", "")))):
 			var edit := _button("이름 수정", begin_edit.bind(row), line, 130.0)
-			edit.tooltip_text = "이 PC에 저장된 기록만 수정합니다."
+			edit.tooltip_text = "모든 컴퓨터에 반영됩니다." if everywhere else "이 PC에 저장된 기록만 수정합니다."
 			var remove := _button("삭제", begin_delete.bind(row), line, 100.0)
-			remove.tooltip_text = "이 PC에 저장된 기록만 삭제합니다."
+			remove.tooltip_text = "모든 컴퓨터에 반영됩니다." if everywhere else "이 PC에 저장된 기록만 삭제합니다."
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 14)

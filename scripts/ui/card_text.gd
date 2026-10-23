@@ -75,6 +75,41 @@ static func split_marks(word: String) -> Array[String]:
 static func keyword_colour(word: String) -> Variant:
 	return _word_colour(word)
 
+## Status words that get an underline and a hover explanation (user request 2026-10-24): the word's first token and how many
+## words it spans.
+const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1, "관통": 1, "처치": 0}
+
+## [term, span] when the word at `k` starts a term, else [].
+static func term_at(words: PackedStringArray, k: int) -> Array:
+	var bare := _strip(words[k])
+	if bare.begins_with("화상"): return ["화상", 1]
+	if bare == "냉기" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("지대"): return ["냉기 지대", 2]
+	if bare == "번개" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("연쇄"): return ["번개 연쇄", 2]
+	if bare.begins_with("도탄"): return ["도탄", 1]
+	if bare.begins_with("파편"): return ["파편", 1]
+	if bare.begins_with("관통"): return ["관통", 1]
+	return []
+
+## What a term does, with the numbers as they stand now (`s` may be null: the base numbers).
+static func explain(s: RefCounted, term: String) -> String:
+	match term:
+		"화상":
+			var scale: float = s.Synergy.burn_scale(s) if s != null else 1.0
+			var per := 1.0 * scale
+			return "불이 붙은 운석은 초당 최대 체력의 %s%% 피해를 받습니다.\n보스는 1/10만 받습니다." % ("%.1f" % per).trim_suffix(".0")
+		"냉기 지대":
+			var slow: float = s.Synergy.zone_power(s, 0.25) if s != null else 0.25
+			return "안에 들어온 운석이 %d%% 이상 느려집니다." % roundi(slow * 100.0)
+		"번개 연쇄":
+			return "맞은 운석에서 가까운 운석으로 번개가 이어집니다.\n+1마다 한 번 더 이어집니다."
+		"도탄":
+			return "맞은 뒤 가까운 다른 운석으로 튕겨 나갑니다.\n+1마다 한 번 더 튕깁니다."
+		"파편":
+			return "맞은 자리에서 사방으로 파편이 튑니다."
+		"관통":
+			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다."
+	return ""
+
 ## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
 static func note(s: RefCounted, card: Dictionary) -> String:
 	if String(card.get("note", "")) != "": return String(card.note)
