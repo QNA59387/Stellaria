@@ -37,6 +37,7 @@ var column: VBoxContainer
 var field: LineEdit
 var row_buttons: Array[Button] = []
 
+## Only the shared (전체) list is shown when a server is set up (user decision 2026-10-24: no 이 PC 기록 button); without one, this PC's records.
 func setup(score_path: String, source_catalog: Dictionary, shared_client: Node = null) -> void:
 	store = Store.new(score_path)
 	shared = shared_client
@@ -375,7 +376,6 @@ func render() -> void:
 	footer.add_theme_constant_override("separation", 14)
 	column.add_child(footer)
 	if shared != null and shared.is_enabled():
-		_button("전체 랭킹" if not show_shared else "이 PC 기록", toggle_source, footer, 190.0)
 		_button("새로고침", refresh_shared, footer, 150.0)
 	_button("메인 메뉴 / ESC", close, footer, 270.0)
 	if admin_state == "": _button("관리자 / Shift+E", request_admin, footer, 270.0)
