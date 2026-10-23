@@ -108,6 +108,7 @@ class Hex extends Control:
 func setup(source_catalog: Dictionary, current: String) -> void:
 	catalog = source_catalog
 	selected = Ships.safe_id(current)
+	if get_tree() != null and get_tree().root.has_node("App"): get_tree().root.get_node("App").start_upgrade = "" # a new sortie chooses again
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Fonts.make_theme(20)
 	var shade := ColorRect.new()
@@ -222,10 +223,24 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	cards_label.visible = false
 	# Below: Back and Launch.
 	back_button = _bottom_button("뒤로 가기  /  ESC", Vector2(372, 628), func() -> void: closed.emit())
-	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void: launched.emit(selected))
+	# 출격 first asks for the ship's starting upgrade (user design 2026-10-23); the sortie leaves only after a pick.
+	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void: _ask_upgrade())
 	launch_button.set("primary", true)
 	_choose(selected)
 	launch_button.grab_focus()
+
+var upgrade_picker: Control
+func _ask_upgrade() -> void:
+	if upgrade_picker == null:
+		upgrade_picker = load("res://scripts/ui/start_upgrade_picker.gd").new()
+		upgrade_picker.name = "StartUpgradePicker"
+		add_child(upgrade_picker)
+		upgrade_picker.chosen.connect(func(id: String) -> void:
+			get_tree().root.get_node("App").start_upgrade = id
+			launched.emit(selected))
+		upgrade_picker.cancelled.connect(func() -> void: launch_button.grab_focus())
+	var ship: Dictionary = Ships.by_id(selected)
+	upgrade_picker.open(selected, String(ship.get("name", selected)))
 
 func _label(at: Vector2, label_size: Vector2, font_size: int, colour: Color) -> Label:
 	var label := Label.new()

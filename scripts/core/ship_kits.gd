@@ -1,4 +1,5 @@
 extends RefCounted
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 ## Each ship's own gun and trait (user request 2026-10-22: different attack styles and a trait per ship, the examples were not meant
 ## literally). RunState asks this table when it fires, moves shots, takes a hit or kills; the world draws each ship's shots its own way.
 ##
@@ -56,11 +57,30 @@ static func focused(s: RefCounted) -> bool:
 	return String(s.ship_id) == "orion" and float(s.elapsed) - float(s.last_hit_at) >= 3.0
 
 static func attack_factor(s: RefCounted) -> float:
-	return 1.3 if focused(s) else 1.0
+	# 완벽주의자 makes the focus +50% in all (not +30% and +50% on top).
+	return StartUpgrades.value(s, "su_orion_perfect", "focus_attack", 1.3) if focused(s) else 1.0
+
+## The fire-rate factor of the trait and the starting upgrade (완벽주의자 in focus, 광속 콤보 by the combo).
+static func rate_factor(s: RefCounted) -> float:
+	var factor := 1.0
+	if focused(s): factor *= StartUpgrades.value(s, "su_orion_perfect", "focus_rate", 1.0)
+	if StartUpgrades.active(s, "su_swift_combo"):
+		var up: Dictionary = StartUpgrades.find("su_swift_combo")
+		var steps := mini(int(up.combo_max), int(s.combo) / int(up.combo_step))
+		factor *= 1.0 + float(up.combo_rate) * float(steps)
+	return factor
+
+## 완벽주의자: the first hit taken in focus is halved (the hit then ends the focus as usual).
+static func focus_guard(s: RefCounted, amount: float) -> float:
+	if focused(s): return amount * StartUpgrades.value(s, "su_orion_perfect", "focus_guard", 1.0)
+	return amount
 
 static func speed_factor(s: RefCounted) -> float:
 	if float(s.ult_fortress) > 0.0: return 1.3 # 철벽 요새: +30% speed to ram with (2026-10-23)
 	if focused(s): return 1.15
+	if StartUpgrades.active(s, "su_swift_cruise"):
+		var up: Dictionary = StartUpgrades.find("su_swift_cruise")
+		return 1.0 + float(up.ramp_speed) * clampf(float(s.cruise_time) / float(up.ramp_time), 0.0, 1.0)
 	return 1.3 if String(s.ship_id) == "titan" and float(s.trait_speed_until) > float(s.elapsed) else 1.0
 
 ## Each tick: 오리온's 집중 adds 30% maximum health while it holds (regeneration fills it) and takes it back when hit.
@@ -82,17 +102,39 @@ static func range_factor(bullet: Dictionary) -> float:
 	return lerpf(1.0, float(falloff[2]), u)
 
 static func contact_taken_factor(s: RefCounted) -> float:
-	return 0.4 if String(s.ship_id) == "titan" else 1.0
+	return StartUpgrades.value(s, "su_titan_heavy", "contact_taken", 0.4) if String(s.ship_id) == "titan" else 1.0
 
 static func ram_damage(s: RefCounted) -> float:
-	return s.attack_damage() * 6.0 if String(s.ship_id) == "titan" else 25.0
+	if String(s.ship_id) != "titan": return 25.0
+	# 초중 장갑: x2 while the shield holds at least 1.
+	var bonus: float = StartUpgrades.value(s, "su_titan_heavy", "ram_bonus", 1.0) if float(s.shield) >= 1.0 else 1.0
+	return s.attack_damage() * 6.0 * bonus
 
 static func on_hurt(s: RefCounted) -> void:
 	s.last_hit_at = s.elapsed
 	if String(s.ship_id) == "titan": s.trait_speed_until = s.elapsed + 2.0
 
 static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
-	if String(s.ship_id) == "swift" and not bool(enemy.get("hatchling", false)): s.stamina = minf(s.max_stamina(), s.stamina + 4.0)
+	if String(s.ship_id) == "swift" and not bool(enemy.get("hatchling", false)):
+		s.stamina = minf(s.max_stamina(), s.stamina + 4.0 + StartUpgrades.value(s, "su_swift_cruise", "kill_stamina", 0.0))
+	# 전투 충전: a kill while the shield holds refills 5 (never past the maximum, not while broken).
+	if StartUpgrades.active(s, "su_titan_charge") and float(s.shield) >= 1.0 and float(s.shield_lock) <= 0.0:
+		s.shield = minf(s.stat("shield"), float(s.shield) + StartUpgrades.value(s, "su_titan_charge", "kill_shield", 0.0))
+	# 연쇄 발화: a burning enemy that dies bursts; enemies it kills burst again (each death is its own call).
+	if StartUpgrades.active(s, "su_flare_chain") and float(enemy.get("burn_time", 0.0)) > 0.0: _chain_blast(s, enemy)
+
+static func _chain_blast(s: RefCounted, dead: Dictionary) -> void:
+	var up: Dictionary = StartUpgrades.find("su_flare_chain")
+	var radius: float = float(up.chain_radius)
+	s.Effects.visual(s, "chain_blast", dead.pos, radius)
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or int(enemy.id) == int(dead.id): continue
+		if Vector2(enemy.pos).distance_to(dead.pos) > radius + float(enemy.radius): continue
+		var boss: bool = int(enemy.kind) in [13, 14]
+		var amount: float = s.attack_damage() * float(up.chain_boss_attack) if boss else float(enemy.max_hp) * float(up.chain_share)
+		s.Effects.hit(s, "chain", enemy, amount, false, true, "blast")
+		enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), float(up.chain_burn))
+		enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
 
 ## A hit by one of the ship's own shots: the flare's ember and the piercer's growing lance.
 static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
@@ -103,10 +145,65 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 			enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
 			if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
 		"piercer":
-			bullet.damage = float(bullet.damage) * 1.12
+			if StartUpgrades.active(s, "su_piercer_infinite"):
+				# 무한 관통: +30% of the shot's first damage per enemy passed, up to +300%; the shot grows 5% a pierce, up to +50%.
+				var up: Dictionary = StartUpgrades.find("su_piercer_infinite")
+				if not bullet.has("base_damage"): bullet.base_damage = float(bullet.damage); bullet.base_radius = float(bullet.radius)
+				bullet.pierced = int(bullet.get("pierced", 0)) + 1
+				bullet.damage = float(bullet.base_damage) * (1.0 + minf(float(up.pierce_damage_max), float(up.pierce_damage) * float(bullet.pierced)))
+				bullet.radius = float(bullet.base_radius) * (1.0 + minf(float(up.pierce_size_max), float(up.pierce_size) * float(bullet.pierced)))
+			else:
+				bullet.damage = float(bullet.damage) * PIERCE_GROWTH
+	# 쌍성 포격: a shot that hits sends a half-damage shot at the nearest other enemy (never from such a shot).
+	if StartUpgrades.active(s, "su_orion_twin") and String(bullet.get("src", "main")) != "twin":
+		var near: Dictionary = {}
+		var best := INF
+		for other: Dictionary in s.enemies:
+			if other.hp <= 0 or int(other.id) == int(enemy.id): continue
+			var d: float = Vector2(other.pos).distance_squared_to(enemy.pos)
+			if d < best: best = d; near = other
+		if near.is_empty(): near = enemy
+		var toward: Vector2 = Vector2(enemy.pos).direction_to(near.pos) if near != enemy else Vector2(bullet.velocity).normalized()
+		s.Effects.secondary(s, Vector2(enemy.pos) + toward * (float(enemy.radius) + 6.0), toward * 520.0, float(bullet.damage) * StartUpgrades.value(s, "su_orion_twin", "twin_share", 0.0), 0, "twin")
+	# 집중 연소: the same enemy burned again and again takes up to +80% (a gap or another target starts over).
+	if StartUpgrades.active(s, "su_flare_focus"):
+		var up: Dictionary = StartUpgrades.find("su_flare_focus")
+		if float(s.elapsed) - float(enemy.get("flare_focus_at", -9.0)) > float(up.focus_window): enemy.flare_focus = 0
+		enemy.flare_focus_at = s.elapsed
+		var bonus: float = minf(float(up.focus_max), float(up.focus_step) * float(enemy.get("flare_focus", 0)))
+		enemy.flare_focus = int(enemy.get("flare_focus", 0)) + 1
+		if bonus > 0.0: s.Effects.hit(s, "main", enemy, float(bullet.damage) * bonus, false, true, "burn")
 
-## Extra shots this volley (스플리터's every fifth).
+## 피어서's growth per enemy passed (+15% since 2026-10-23, was +12%).
+const PIERCE_GROWTH := 1.15
+
+## Extra shots this volley (스플리터's every fifth; 삼중 분열 makes every volley one more and drops the fifth's bonus).
 static func extra_shots(s: RefCounted) -> int:
 	if String(s.ship_id) != "splitter": return 0
 	s.volleys = int(s.volleys) + 1
+	if StartUpgrades.active(s, "su_splitter_triple"): return int(StartUpgrades.find("su_splitter_triple").shots) - 2
 	return 2 if int(s.volleys) % 5 == 0 else 0
+
+## 녹뢰 광선: every fifth attack (volley, not bullet) a green beam through every enemy on the aim line. It is a sure critical whose
+## final damage is 250% of the shot with the base critical multiplier; critical-damage cards raise it further (the base multiplier is
+## divided out once, never counted twice).
+static func splitter_beam(s: RefCounted, shot_damage: float) -> void:
+	if not StartUpgrades.active(s, "su_splitter_beam"): return
+	var up: Dictionary = StartUpgrades.find("su_splitter_beam")
+	if int(s.volleys) % int(up.beam_every) != 0: return
+	var amount: float = beam_damage(s, shot_damage)
+	var from: Vector2 = s.player
+	var direction: Vector2 = Vector2(s.aim).normalized() if Vector2(s.aim).length_squared() > 0.0 else Vector2.UP
+	var reach := 2200.0
+	for enemy: Dictionary in s.enemies + s.boss_cores:
+		if enemy.hp <= 0: continue
+		var offset: Vector2 = Vector2(enemy.pos) - from
+		var along: float = offset.dot(direction)
+		if along <= 0.0 or absf(offset.cross(direction)) >= float(enemy.radius) + 10.0: continue
+		s.Effects.hit(s, "main", enemy, amount, true, true, "crit")
+	s.beams.append({"from": from, "to": from + direction * reach, "life": 0.22, "max": 0.22, "colour": Color(0.35, 1.0, 0.45)})
+
+static func beam_damage(s: RefCounted, shot_damage: float) -> float:
+	var up: Dictionary = StartUpgrades.find("su_splitter_beam")
+	const BASE_CRIT := 2.0
+	return shot_damage * (float(up.beam_final) / BASE_CRIT) * (BASE_CRIT + 0.01 * s.stat("crit_dmg"))

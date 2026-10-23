@@ -158,6 +158,9 @@ func run_checks() -> void:
 	await process_frame
 	current_scene.ship_select.launch_button.pressed.emit()
 	await process_frame
+	check(current_scene.ship_select.upgrade_picker.visible, "Launch first asks for a starting upgrade (2026-10-23)")
+	current_scene.ship_select.upgrade_picker._pick(0)
+	await process_frame
 	await process_frame
 	check(current_scene.name == "Run", "menu button and Launch enter Run")
 	current_scene.state.score = 9999

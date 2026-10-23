@@ -356,18 +356,36 @@ static func step_perks(s: RefCounted, dt: float) -> void:
 		if beam.life <= 0.0: s.beams.erase(beam)
 
 ## 벽 반사탄: the bullet bounces off the edge of the field once, +50% damage afterwards and free to hit again.
-static func bounce_step(s: RefCounted, bullet: Dictionary) -> void:
+static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	var edge := Rect2(0.0, 78.0, 1280.0, 642.0)
 	var bounced := false
 	if bullet.pos.x < edge.position.x: bullet.pos.x = edge.position.x; bullet.velocity.x = absf(bullet.velocity.x); bounced = true
 	elif bullet.pos.x > edge.end.x: bullet.pos.x = edge.end.x; bullet.velocity.x = -absf(bullet.velocity.x); bounced = true
 	if bullet.pos.y < edge.position.y: bullet.pos.y = edge.position.y; bullet.velocity.y = absf(bullet.velocity.y); bounced = true
 	elif bullet.pos.y > edge.end.y: bullet.pos.y = edge.end.y; bullet.velocity.y = -absf(bullet.velocity.y); bounced = true
-	if not bounced: return
+	if not bounced: return false
 	bullet.bounce_left = int(bullet.bounce_left) - 1
+	# 굴절 분열 (피어서): the shot that bounces is replaced by two shots of 75% each, splitting apart, starting at half speed and
+	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
+	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)):
+		var up: Dictionary = s.StartUpgrades.find("su_piercer_refract")
+		var speed: float = Vector2(bullet.velocity).length()
+		var top: float = float(bullet.get("max_speed", speed)) * float(up.top_speed)
+		for side in [-1.0, 1.0]:
+			var piece: Dictionary = bullet.duplicate(true)
+			piece.split = true
+			piece.damage = float(bullet.damage) * float(up.split_share)
+			piece.velocity = Vector2(bullet.velocity).rotated(float(up.split_angle) * side).normalized() * speed * float(up.start_speed)
+			piece.accel = maxf(600.0, float(bullet.get("accel", 0.0)))
+			piece.max_speed = top
+			piece.bounce_left = 1
+			piece.hit = {}
+			s.bullets.append(piece)
+		return true
 	bullet.damage = float(bullet.damage) * 1.5
 	bullet.hit = {}
 	bullet.target_id = 0
+	return false
 
 ## The field the beams and bouncing bullets live in.
 const FIELD := Rect2(0.0, 78.0, 1280.0, 642.0)

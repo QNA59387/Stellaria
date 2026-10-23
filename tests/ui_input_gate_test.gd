@@ -186,6 +186,7 @@ func verify() -> void:
 	check(menu.ship_select == null and menu.entries.visible and menu.open_button.has_focus(),"Back returns to the menu")
 	key(KEY_ENTER,true); await frames(); key(KEY_ENTER,false); await frames()
 	click(menu.ship_select.launch_button); await frames()
+	menu.ship_select.upgrade_picker._pick(0); await frames() # the starting upgrade (2026-10-23)
 	check(started_scene() == "Run" and not is_instance_valid(menu),"Launch starts the game")
 	drop_scene(); await frames()
 	menu = new_menu(); await frames()
@@ -193,6 +194,7 @@ func verify() -> void:
 	click(menu.open_button); await frames()
 	check(started_scene() == "MainMenu" and menu.ship_select != null,"the play entry answers a mouse click by opening the ship selection")
 	click(menu.ship_select.launch_button); await frames()
+	menu.ship_select.upgrade_picker._pick(0); await frames() # the starting upgrade (2026-10-23)
 	check(started_scene() == "Run","Launch answers a mouse click")
 	drop_scene(); await frames()
 	# Without a focused entry ENTER starts the game from _unhandled_input, which must not use
@@ -203,6 +205,7 @@ func verify() -> void:
 	key(KEY_KP_ENTER,true); await frames(); key(KEY_KP_ENTER,false); await frames()
 	check(started_scene() == "MainMenu" and menu.ship_select != null,"ENTER opens the ship selection when no entry has focus")
 	click(menu.ship_select.launch_button); await frames()
+	menu.ship_select.upgrade_picker._pick(0); await frames() # the starting upgrade (2026-10-23)
 	check(started_scene() == "Run","and Launch starts the game")
 	drop_scene(); await frames()
 	DirAccess.remove_absolute(app.score_store_path)

@@ -1,0 +1,97 @@
+extends Control
+## The starting-upgrade choice before a sortie (user design 2026-10-23): three cards for the chosen ship. Nothing is picked by where the
+## mouse rests: a click on a card, or 1/2/3 to mark one and Enter/Space to confirm, picks it; Esc goes back. The sortie waits until a pick.
+
+signal chosen(id: String)
+signal cancelled
+
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
+const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
+const CARD := Vector2(330, 190)
+const GAP := 26.0
+const ACCENT := Color("40dfe8")
+const GOLD := Color(1.0, 0.84, 0.36)
+
+var choices: Array = []
+var marked := -1 # chosen by key, waiting for Enter (never by the mouse alone)
+var hovered := -1
+var ship_name := ""
+var _t := 0.0
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+
+func open(ship_id: String, display_name: String) -> void:
+	choices = StartUpgrades.of(ship_id)
+	ship_name = display_name
+	marked = -1; hovered = -1; _t = 0.0
+	visible = true
+	queue_redraw()
+
+func _process(dt: float) -> void:
+	if not visible: return
+	_t += dt
+	var was := hovered
+	hovered = _card_at(get_local_mouse_position())
+	if was != hovered or _t < 0.4: queue_redraw()
+
+func _rect(i: int) -> Rect2:
+	var total := CARD.x * 3.0 + GAP * 2.0
+	return Rect2(Vector2(640.0 - total * 0.5 + float(i) * (CARD.x + GAP), 270.0), CARD)
+
+func _card_at(point: Vector2) -> int:
+	for i in choices.size():
+		if _rect(i).has_point(point): return i
+	return -1
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var i := _card_at(event.position)
+		if i >= 0: _pick(i)
+		accept_event()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey) or not event.pressed or event.echo: return
+	var key: int = (event as InputEventKey).keycode
+	if key in [KEY_1, KEY_2, KEY_3, KEY_KP_1, KEY_KP_2, KEY_KP_3]:
+		marked = {KEY_1: 0, KEY_2: 1, KEY_3: 2, KEY_KP_1: 0, KEY_KP_2: 1, KEY_KP_3: 2}[key]
+		queue_redraw()
+	elif key in [KEY_LEFT, KEY_A]: marked = posmod(marked - 1, 3) if marked >= 0 else 0; queue_redraw()
+	elif key in [KEY_RIGHT, KEY_D]: marked = posmod(marked + 1, 3) if marked >= 0 else 0; queue_redraw()
+	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and marked >= 0: _pick(marked)
+	elif key == KEY_ESCAPE:
+		visible = false
+		cancelled.emit()
+	else: return
+	get_viewport().set_input_as_handled()
+
+func _pick(i: int) -> void:
+	if i < 0 or i >= choices.size(): return
+	visible = false
+	chosen.emit(String(choices[i].id))
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.01, 0.04, 0.82))
+	var title_font: Font = FONT_TITLE
+	draw_string(title_font, Vector2(0, 190), "시작 업그레이드", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1, 1, 1))
+	draw_string(Fonts.ui(), Vector2(0, 228), "%s  ·  하나를 골라 출격합니다" % ship_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(0.7, 0.85, 1.0))
+	var appear := clampf(_t / 0.3, 0.0, 1.0)
+	for i in choices.size():
+		var r := _rect(i)
+		r.position.y += (1.0 - appear) * 30.0
+		var lit := i == hovered or i == marked
+		var c := 14.0
+		var outline := PackedVector2Array([r.position + Vector2(c, 0), r.position + Vector2(r.size.x, 0), r.end - Vector2(0, c), r.end - Vector2(c, 0), r.position + Vector2(0, r.size.y), r.position + Vector2(0, c)])
+		draw_colored_polygon(outline, Color(0.03, 0.07, 0.16, 0.95 * appear))
+		var edge := GOLD if i == marked else (ACCENT.lerp(Color.WHITE, 0.3) if lit else ACCENT)
+		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(edge, appear), 3.0 if lit else 2.0, true)
+		draw_string(Fonts.button(), r.position + Vector2(16, 30), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(edge, 0.9 * appear))
+		var entry: Dictionary = choices[i]
+		draw_string(title_font, r.position + Vector2(0, 70), String(entry.name), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 30, Color(1, 1, 1, appear))
+		draw_line(r.position + Vector2(40, 90), r.position + Vector2(r.size.x - 40, 90), Color(edge, 0.7 * appear), 2.0)
+		# The one-line effect with its numbers in gold (TextFit).
+		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear))
+	draw_string(Fonts.ui(), Vector2(0, 520), "클릭으로 선택  ·  1 2 3 표시 후 Enter  ·  Esc 뒤로", HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.6, 0.7, 0.85, 0.8))

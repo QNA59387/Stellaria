@@ -31,6 +31,8 @@ var graphics := "auto"
 const GRAPHICS_NAMES := {"auto": "자동", "high": "고사양", "low": "저사양"}
 ## The frame-rate counter in the top-left corner (settings.json "show_fps", user request 2026-10-23), above every screen.
 var show_fps := false
+## The starting upgrade chosen for the next sortie (StartUpgrades id); never written to settings.json.
+var start_upgrade := ""
 ## The world's drawing diagnosis shown under the FPS (2026-10-23); empty outside a run.
 var perf_text := ""
 var _fps_layer: CanvasLayer

@@ -21,6 +21,7 @@ const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const AttributePanel = preload("res://scripts/ui/attribute_panel.gd")
 const PerkPanel = preload("res://scripts/ui/perk_panel.gd")
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const PerkPicker = preload("res://scripts/ui/perk_picker.gd")
 const CardValue = preload("res://scripts/core/card_value.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
@@ -146,7 +147,10 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
-	if tutorial == null: state.apply_ship(App.selected_ship)
+	if tutorial == null:
+		state.apply_ship(App.selected_ship)
+		# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
+		if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)

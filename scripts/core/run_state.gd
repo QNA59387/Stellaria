@@ -26,6 +26,7 @@ const Synergy = preload("res://scripts/combat/synergy.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Ultimates = preload("res://scripts/core/ultimates.gd")
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const ShipKits = preload("res://scripts/core/ship_kits.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
@@ -195,6 +196,14 @@ var fire_mode := "auto"
 ## Ship traits' clocks (ShipKits): when the ship was last hit, the 타이탄's speed burst, the 스플리터's volley count.
 var last_hit_at := -99.0
 var trait_speed_until := 0.0
+## The run's starting upgrade (StartUpgrades id, "" for none): picked before the sortie, this run only, never saved.
+var start_upgrade := ""
+var cruise_time := 0.0 # 가속 항행: seconds of unbroken flight
+var cruise_idle := 0.0
+var swift_attacks := 0 # 쌍열 가속탄: the attack count (odd = plain, even = two accelerating shots)
+var storm_kills: Dictionary = {} # 폭풍 회수: enemies killed by this storm
+var fortress_half := false # 비상 요새: the short fortress (its burst at half, no shield refill)
+var flame_rings: Array[Dictionary] = [] # 전방위 화염: expanding rings of flame
 var focus_hp_bonus := 0.0 # 오리온's 집중: the maximum health it adds right now (ShipKits.step)
 var volleys := 0
 var aim_assist := true
@@ -451,7 +460,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: movement = player.direction_to(destination)
 	if not dying:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
-		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5))
+		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5) * StartUpgrades.value(self, "su_swift_cruise", "stamina_regen", 1.0))
+		# 가속 항행: unbroken flight builds speed; a stop longer than the grace starts over.
+		if moving: cruise_time += dt; cruise_idle = 0.0
+		else:
+			cruise_idle += dt
+			if cruise_idle > StartUpgrades.value(self, "su_swift_cruise", "grace", 0.25): cruise_time = 0.0
 	ShipKits.step(self)
 	if last_word_used and elapsed >= last_word_ready_at: last_word_used = false # 최후의 반격 recharged
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0) * ShipKits.speed_factor(self)
@@ -496,7 +510,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if fire_mode == "manual" and target.is_empty() and firing: target = {"id": 0, "pos": mouse, "radius": 0.0, "hp": 1.0, "kind": -1}
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
@@ -539,6 +553,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp <= 0 or ult_freeze > 0.0: continue # 절대영도: everything stands still
+		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
+		if float(enemy.get("seal_until", -1.0)) > elapsed:
+			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
+			if float(enemy.get("dash", 0.0)) <= 0.0 and String(enemy.get("rush_stage", "")) != "dash": enemy.warning = 0.0
 		# Include enemies spawned during this tick; existing enemies are already
 		# scaled before burn. The stored scale makes this second call idempotent.
 		_scale_enemy_health(enemy)
@@ -579,6 +597,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	_resolve_enemy_contacts()
 	if over: return
 	Effects.skills(self, dt, target, mouse)
+	_step_flame_rings(dt)
 	SpecialEnemies.step_prisms(self,dt)
 	if over: return
 	_grid_build()
@@ -593,7 +612,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if float(bullet.get("life_max", 0.0)) > 0.0 and float(bullet.age) >= float(bullet.life_max):
 			bullets.erase(bullet) # the 타이탄's pellets carry only so far
 			continue
-		if int(bullet.get("bounce_left", 0)) > 0: Synergy.bounce_step(self, bullet)
+		if int(bullet.get("bounce_left", 0)) > 0 and Synergy.bounce_step(self, bullet): # 굴절 분열: the shot became two
+			bullets.erase(bullet)
+			continue
 		if _shard_block(bullet, previous): continue
 		if SpecialEnemies.intercept_prism(self,bullet,previous):
 			bullets.erase(bullet)
@@ -884,7 +905,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	if direction.length_squared() < 0.0001: return false
 	stamina -= DASH_COST
 	dash_dir = direction.normalized()
-	dash_time = DASH_TIME
+	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
 	event.emit("dash")
 	return true
@@ -971,6 +992,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		ult_absorbed += amount # 철벽 요새: stored, not taken
 		return
 	if invincible > 0: return
+	amount = ShipKits.focus_guard(self, amount) # 완벽주의자: the first hit in focus is halved
 	if ult_guard > 0.0: amount *= 0.5 # 재정비
 	if phase_charges > 0:
 		phase_charges -= 1
@@ -989,6 +1011,12 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			shield_lock = Synergy.shield_lock_time(self)
 			event.emit("shield_break")
 			Synergy.on_shield_break(self)
+			# 비상 요새: the shield breaking from 1+ to 0 starts a 1.5 s fortress (once per break).
+			if StartUpgrades.active(self, "su_titan_emergency") and ult_fortress <= 0.0:
+				ult_fortress = StartUpgrades.value(self, "su_titan_emergency", "fortress_time", 0.0)
+				ult_absorbed = 0.0
+				fortress_half = true
+				event.emit("ultimate_titan")
 		feedback.emit("shield_break" if shield <= 0 else "shield", player)
 		return
 	amount *= Synergy.hp_hit_factor(self)
@@ -1053,9 +1081,34 @@ const CONVERGE_MIN := 48.0
 ## aimed at the target's position at the moment of firing, so they meet on it instead of passing on
 ## both sides; an odd count keeps one shot on the centre line. Shots beyond the middle pair keep the
 ## usual 0.12 rad fan outward from there, so multishot spreads as before (no extra hits are given).
+## 전방위 화염: each ring grows from the ship to the cone's reach over its time and burns every enemy it passes, once.
+func _step_flame_rings(dt: float) -> void:
+	for ring: Dictionary in flame_rings.duplicate():
+		var before: float = float(ring.r)
+		ring.age = float(ring.age) + dt
+		ring.r = float(ring.reach) * clampf(float(ring.age) / float(ring.time), 0.0, 1.0)
+		for enemy: Dictionary in enemies + boss_cores:
+			if enemy.hp <= 0 or (ring.hit as Dictionary).has(enemy.id): continue
+			var d: float = player.distance_to(enemy.pos)
+			if d - float(enemy.radius) <= float(ring.r) and d + float(enemy.radius) >= before - 30.0:
+				ring.hit[enemy.id] = true
+				var flame := {"damage": float(ring.damage), "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0}
+				if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, float(ring.damage))
+				else: Effects.impact(self, flame, enemy)
+		if float(ring.age) >= float(ring.time): flame_rings.erase(ring)
+
 func _volley(target: Dictionary, factor: float) -> void:
 	var kit: Dictionary = ShipKits.weapon(ship_id)
 	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
+	swift_attacks += 1
+	var accel_pair: bool = StartUpgrades.active(self, "su_swift_twin") and swift_attacks % 2 == 0
+	if StartUpgrades.active(self, "su_flare_ring"):
+		# 전방위 화염: the cone becomes a ring of flame round the ship, same reach, same damage per enemy.
+		var reach: float = 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life)
+		flame_rings.append({"r": 0.0, "reach": reach, "time": StartUpgrades.value(self, "su_flare_ring", "ring_time", 0.4), "age": 0.0, "hit": {}, "damage": attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self) * float(count) * 0.5})
+		event.emit("shoot")
+		return
+	var shot_base := attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self)
 	var side := aim.orthogonal()
 	var centre := player + aim * 20
 	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
@@ -1069,10 +1122,22 @@ func _volley(target: Dictionary, factor: float) -> void:
 		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)
 		var heading := aim
 		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
-		_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
+		if accel_pair:
+			# 쌍열 가속탄: on even attacks two shots in a line that start slow and speed up (no plain shot left behind).
+			var up: Dictionary = StartUpgrades.find("su_swift_twin")
+			for k in 2:
+				fire_bullet(origin - heading * 16.0 * float(k), heading.rotated(fan), amount, int(target.id), false, crit)
+				var shot: Dictionary = bullets[bullets.size() - 1]
+				var top: float = Vector2(shot.velocity).length() * float(up.top_speed)
+				shot.velocity = Vector2(shot.velocity) * float(up.start_speed)
+				shot.accel = (top - Vector2(shot.velocity).length()) / float(up.ramp); shot.max_speed = top
+				shot.accel_shot = true
+		else:
+			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
 		if stat("perk_mirror") > 0:
 			var ghost := mirror_position()
 			_fire_main(ghost, ghost.direction_to(target_at).rotated(fan), amount * 0.7, int(target.id), crit)
+	ShipKits.splitter_beam(self, shot_base)
 	event.emit("shoot")
 
 ## How much bigger the field is than the screen (1, or 1.5 for the evolved final boss).
@@ -1497,7 +1562,7 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount * Ultimates.charge_rate(ship_id if ship_id != "" else "orion"))
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * Ultimates.charge_rate(ship_id if ship_id != "" else "orion") * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
 
 func ult_ready() -> bool:
 	return ult_charge >= Ultimates.MAX - 0.0001

@@ -163,7 +163,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -1131,6 +1131,48 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 		glows.append([enemy.pos, radius * 1.8, Color(0.85, 0.02, 0.06, 0.35)])
 	_batch_flush()
 	glows.append([enemy.pos, radius * 1.6, Color(1.0, 0.3, 0.06, 0.22 + 0.08 * flicker)])
+
+## The starting upgrades' own marks (2026-10-23): 시간 붕괴's seal (a broken teal clock ring, ticking down, never an ice look),
+## 전방위 화염's ring of flame (drawn where it hits), 완벽주의자's focus halo and 가속 항행's speed streaks.
+func _draw_start_upgrade_marks() -> void:
+	for enemy: Dictionary in state.enemies:
+		var seal_left: float = float(enemy.get("seal_until", -1.0)) - float(state.elapsed)
+		if seal_left <= 0.0 or enemy.hp <= 0: continue
+		var share: float = clampf(seal_left / maxf(0.1, float(enemy.get("seal_length", 5.0))), 0.0, 1.0)
+		var fade: float = clampf(seal_left / 0.4, 0.0, 1.0)
+		var r: float = float(enemy.radius) * DRAW_SCALE + 10.0
+		var teal := Color(0.35, 1.0, 0.9, 0.85 * fade)
+		for k in 6: # a clock face cut in pieces
+			var a0: float = float(k) * TAU / 6.0 + 0.12
+			draw_arc(enemy.pos, r, a0, a0 + TAU / 6.0 - 0.3, 6, teal, 2.0, false)
+		draw_arc(enemy.pos, r + 5.0, -PI * 0.5, -PI * 0.5 + TAU * share, 32, Color(teal, 0.6 * fade), 2.0, false)
+		var hand: float = float(state.elapsed) * -3.0
+		draw_line(enemy.pos, Vector2(enemy.pos) + Vector2.from_angle(hand) * r * 0.6, Color(teal, 0.7 * fade), 2.0, false)
+	for ring: Dictionary in state.flame_rings:
+		var u: float = clampf(float(ring.age) / float(ring.time), 0.0, 1.0)
+		var at: Vector2 = state.player
+		draw_arc(at, float(ring.r), 0.0, TAU, 72 if quality < 2 else 36, Color(1.0, 0.45, 0.1, 0.55 * (1.0 - u) + 0.2), 14.0 * (1.0 - u) + 3.0, false)
+		draw_arc(at, float(ring.r), 0.0, TAU, 72 if quality < 2 else 36, Color(1.0, 0.85, 0.5, 0.8 * (1.0 - u)), 3.0, false)
+	if state.ShipKits.focused(state) and state.StartUpgrades.active(state, "su_orion_perfect"):
+		var pulse: float = 0.5 + 0.5 * sin(float(state.elapsed) * 5.0)
+		for k in 4:
+			var a: float = float(state.elapsed) * 1.5 + float(k) * TAU / 4.0
+			draw_arc(state.player, 40.0 + 3.0 * pulse, a, a + 0.9, 10, Color(1.0, 0.85, 0.35, 0.8), 3.0, false)
+		glows.append([state.player, 70.0, Color(1.0, 0.8, 0.3, 0.25 + 0.15 * pulse)])
+	if state.StartUpgrades.active(state, "su_swift_cruise"):
+		var up: Dictionary = state.StartUpgrades.find("su_swift_cruise")
+		var level: float = clampf(float(state.cruise_time) / float(up.ramp_time), 0.0, 1.0)
+		var moving_dir: Vector2 = Vector2(state.velocity).normalized() if Vector2(state.velocity).length_squared() > 100.0 else Vector2.ZERO
+		if level > 0.05 and moving_dir != Vector2.ZERO:
+			var tail: float = 30.0 + 90.0 * level
+			for side in ([-1.0, 1.0] if level >= 0.999 else [0.0]):
+				var off: Vector2 = moving_dir.orthogonal() * 9.0 * side
+				draw_line(Vector2(state.player) + off, Vector2(state.player) + off - moving_dir * tail, Color(1.0, 0.92, 0.45, 0.25 + 0.5 * level), 2.0 + 2.0 * level, false)
+			if level >= 0.999:
+				for k in 4:
+					var phase: float = fposmod(float(state.elapsed) * 3.0 + float(k) * 0.25, 1.0)
+					var p: Vector2 = Vector2(state.player) - moving_dir * (40.0 + 120.0 * phase) + moving_dir.orthogonal() * (float(k) - 1.5) * 16.0
+					draw_line(p, p - moving_dir * 18.0, Color(1, 1, 1, 0.5 * (1.0 - phase)), 1.5, false)
 
 ## Body cache (performance O12, 2026-10-22): a meteor's body is drawn into its own child canvas and redrawn only every
 ## `_body_every` frames (1 with few enemies, up to 4 in a thick crowd); between redraws the child just moves with the meteor and its
@@ -2554,6 +2596,7 @@ func _draw_world() -> void:
 			_perf_add("status", status_t)
 			_perf_add("kind_%d" % kind, perf_t)
 	if perf_on: _perf_add("sec_prisms_enemy_loop", sec_t); sec_t = Time.get_ticks_usec()
+	_draw_start_upgrade_marks()
 	for bullet: Dictionary in state.bullets:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
@@ -2562,8 +2605,14 @@ func _draw_world() -> void:
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	for beam: Dictionary in state.beams:
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
-		draw_line(beam.from, beam.to, Color(0.3, 0.85, 1.0, 0.22 * fade), 16.0 * fade + 4.0, false)
-		draw_line(beam.from, beam.to, Color(0.6, 0.95, 1.0, 0.7 * fade), 6.0 * fade + 2.0, false)
+		var beam_tone: Color = beam.get("colour", Color(0.3, 0.85, 1.0)) # 녹뢰 광선 is green, with a jagged edge so it differs by shape too
+		draw_line(beam.from, beam.to, Color(beam_tone, 0.22 * fade), 16.0 * fade + 4.0, false)
+		draw_line(beam.from, beam.to, Color(beam_tone.lerp(Color.WHITE, 0.4), 0.7 * fade), 6.0 * fade + 2.0, false)
+		if beam.has("colour"):
+			var along_beam: Vector2 = Vector2(beam.from).direction_to(beam.to)
+			var zig := PackedVector2Array()
+			for k in 40: zig.append(Vector2(beam.from) + along_beam * float(k) * 55.0 + along_beam.orthogonal() * (7.0 if k % 2 == 0 else -7.0) * fade)
+			draw_polyline(zig, Color(0.7, 1.0, 0.75, 0.8 * fade), 1.6, false)
 		draw_line(beam.from, beam.to, Color(1, 1, 1, 0.95 * fade), 2.5, false)
 	for seeker: Dictionary in state.seekers:
 		var heading: Vector2 = seeker.velocity.normalized() if seeker.velocity.length_squared() > 1.0 else Vector2.RIGHT
@@ -2812,6 +2861,21 @@ func _draw_world() -> void:
 				draw_polyline(PackedVector2Array([tip + Vector2(-9, 8), tip, tip + Vector2(9, 8)]), Color(1.0, 0.8, 0.6, 0.9 * (1.0 - rise)), 3.0, false)
 			glows.append([flash.pos, float(flash.radius) * 2.4, Color(BUFFED, 0.5 * fading)])
 		elif flash.kind == "chain": _draw_chain_arc(flash)
+		elif flash.kind == "chain_blast":
+			# 연쇄 발화: the burst exactly as wide as its hit range, a ring of flame and a hot core.
+			var burst_u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			draw_circle(flash.pos, float(flash.radius) * (0.4 + 0.6 * burst_u), Color(1.0, 0.45, 0.1, 0.30 * (1.0 - burst_u)))
+			draw_arc(flash.pos, float(flash.radius), 0.0, TAU, 40, Color(1.0, 0.7, 0.3, 0.9 * (1.0 - burst_u)), 3.0, false)
+			glows.append([flash.pos, float(flash.radius) * 1.3, Color(1.0, 0.45, 0.1, 0.4 * (1.0 - burst_u))])
+		elif flash.kind == "rewind_wave":
+			var wave_u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			draw_arc(flash.pos, float(flash.radius) * (0.3 + 0.7 * wave_u), 0.0, TAU, 56, Color(0.4, 1.0, 0.95, 0.85 * (1.0 - wave_u)), 4.0, false)
+		elif flash.kind == "ult_refund":
+			# 폭풍 회수: the gauge given back, rising over the ship.
+			var refund_u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
+			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
+			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
 		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
 		elif flash.kind == "void_burst": _draw_void_burst(flash)
 		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)

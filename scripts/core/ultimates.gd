@@ -69,7 +69,7 @@ static func locked(s: RefCounted) -> bool:
 static func activate(s: RefCounted, ship_id: String) -> void:
 	match ship_id:
 		"flare": _flare(s)
-		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0
+		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0; s.storm_kills = {}
 		"titan": s.ult_fortress = FORTRESS_TIME; s.ult_absorbed = 0.0
 		"swift": s.ult_freeze = FREEZE_TIME
 		"piercer": s.ult_zone = {"pos": s.player, "radius": ZONE_RADIUS, "life": ZONE_TIME, "tick": 0.0}
@@ -140,13 +140,21 @@ static func _rewind_arrive(s: RefCounted) -> void:
 ## out to REWIND_PUSH, everything in it (bosses too) slowed by REWIND_SLOW for REWIND_SLOW_TIME s.
 static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 	var amount: float = s.attack_damage() * REWIND_WAVE_DAMAGE / 7.0 # 14.3x attack (the ratio set at base attack 7; it grows with the 2026-10-23 buff)
+	# 시간 붕괴: a 30% wider, twice as strong wave that seals the attacks of what it hits.
+	amount *= s.StartUpgrades.value(s, "su_orion_collapse", "wave_damage", 1.0)
+	var reach: float = REWIND_PUSH * s.StartUpgrades.value(s, "su_orion_collapse", "wave_radius", 1.0)
+	s.effect.emit("rewind_wave", at, Vector2.ZERO, reach)
 	for enemy: Dictionary in s.enemies.duplicate():
 		if enemy.hp <= 0: continue
 		var offset: Vector2 = Vector2(enemy.pos) - at
 		var distance: float = offset.length()
-		if distance > REWIND_PUSH + float(enemy.radius): continue
+		if distance > reach + float(enemy.radius): continue
 		s.Effects.hit(s, "ult", enemy, amount, true, true, "")
 		enemy.rewind_slow_until = float(s.elapsed) + REWIND_SLOW_TIME
+		if s.StartUpgrades.active(s, "su_orion_collapse"):
+			var boss_hit: bool = int(enemy.kind) in [13, 14]
+			enemy.seal_until = float(s.elapsed) + s.StartUpgrades.value(s, "su_orion_collapse", "seal_boss" if boss_hit else "seal", 0.0)
+			enemy.seal_length = enemy.seal_until - float(s.elapsed)
 		if int(enemy.kind) in [13, 14]: continue
 		var away := offset.normalized() if distance > 0.01 else Vector2.UP
 		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
@@ -179,17 +187,28 @@ static func step(s: RefCounted, dt: float) -> void:
 		if s.ult_storm_tick <= 0.0:
 			s.ult_storm_tick = 0.15
 			_strike(s)
+		if s.ult_storm <= 0.0: _storm_refund(s)
 	if s.ult_fortress > 0.0:
 		s.ult_fortress -= dt
 		if s.ult_fortress <= 0.0: _fortress_burst(s)
 	if not s.ult_zone.is_empty():
 		var zone: Dictionary = s.ult_zone
+		if s.StartUpgrades.active(s, "su_piercer_rift"): zone.pos = s.player # 이동 균열: the rift moves with the ship
 		zone.life = float(zone.life) - dt
 		zone.tick = float(zone.tick) - dt
 		if zone.tick <= 0.0:
 			zone.tick = ZONE_TICK
 			_cut(s, zone)
 		if zone.life <= 0.0: s.ult_zone = {}
+
+## 폭풍 회수: when the storm ends, 5% of the gauge back per enemy it killed, at most 10 (50%).
+static func _storm_refund(s: RefCounted) -> void:
+	if s.StartUpgrades.active(s, "su_splitter_refund") and not s.storm_kills.is_empty():
+		var up: Dictionary = s.StartUpgrades.find("su_splitter_refund")
+		var back: float = float(up.refund_per_kill) * float(mini(int(up.refund_kills), s.storm_kills.size()))
+		s.ult_charge = minf(MAX, float(s.ult_charge) + back)
+		s.effect.emit("ult_refund", s.player, Vector2(back, 0.0), 0.0)
+	s.storm_kills = {}
 
 ## 번개 폭풍: three random enemies on screen are struck.
 static func _strike(s: RefCounted) -> void:
@@ -202,6 +221,7 @@ static func _strike(s: RefCounted) -> void:
 		targets.remove_at(pick)
 		var boss: bool = int(enemy.kind) in [13, 14]
 		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (2.0 if boss else 4.5), true, true, "shock")
+		if enemy.hp <= 0: s.storm_kills[int(enemy.id)] = true # 폭풍 회수 counts each enemy the storm itself killed, once
 		if not boss: enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), 0.7)
 		s.effect.emit("ult_bolt", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), float(enemy.pos.y) - 520.0), enemy.pos, 0.0)
 	if not targets.is_empty() or s.ult_storm_tick > 0.0: s.shake.emit(2.5, 0.12)
@@ -248,6 +268,8 @@ static func fortress_power(s: RefCounted) -> float:
 ## 철벽 요새 ends: the damage it held off goes out as a shockwave.
 static func _fortress_burst(s: RefCounted) -> void:
 	var power: float = fortress_power(s)
+	var short: bool = bool(s.fortress_half)
+	if short: power *= s.StartUpgrades.value(s, "su_titan_emergency", "fortress_burst", 1.0) # 비상 요새: half the burst
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and s.player.distance_to(enemy.pos) < 480.0 + float(enemy.radius):
 			s.Effects.hit(s, "ult", enemy, power * (0.3 if int(enemy.kind) in [13, 14] else 1.0), true, true, "blast")
@@ -255,6 +277,8 @@ static func _fortress_burst(s: RefCounted) -> void:
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 480.0)
 	s.shake.emit(10.0, 0.6)
 	s.ult_absorbed = 0.0
+	s.fortress_half = false
+	if short: return # 비상 요새 does not bring the shield back
 	# Then the shield comes back full (user request 2026-10-23).
 	s.shield_lock = 0.0
 	s.shield = s.stat("shield")
@@ -281,7 +305,7 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 		enemy.ult_origin = origin
 		var cut: float = float(enemy.get("ult_cut", 0.0))
 		if cut >= cap - 0.0001: continue
-		var step: float = minf(ZONE_CUT, cap - cut)
+		var step: float = minf(ZONE_CUT * s.StartUpgrades.value(s, "su_piercer_rift", "rift_cut", 1.0), cap - cut)
 		var amount: float = origin * step
 		enemy.ult_cut = cut + step
 		enemy.max_hp = maxf(1.0, float(enemy.max_hp) - amount)
@@ -292,4 +316,4 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 			enemy.void_burst = true
 		s.damaged.emit(enemy.pos, amount, "drain", int(enemy.id), enemy.hp <= 0)
 		healed += 1
-	if healed > 0: s.heal(float(healed))
+	if healed > 0: s.heal(float(healed) * s.StartUpgrades.value(s, "su_piercer_rift", "rift_heal", 1.0))
