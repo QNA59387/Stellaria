@@ -16,7 +16,11 @@ const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter"
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
 
-const AXES := ["화력", "연사", "다수 대응", "기동력", "내구력", "보호막"]
+## The chart (redrawn 2026-10-23 at the user's request): six axes that tell the ships apart, each scored against the other ships
+## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
+const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
+## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
+const ULT_RATING := {"orion": 6.0, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -137,22 +141,57 @@ static func stat_lines(s: RefCounted) -> Array:
 
 ## The six raw numbers behind the chart, their scores and the text shown in each tooltip, in AXES order.
 static func metrics(s: RefCounted) -> Array[Dictionary]:
-	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
-	var bullets: float = 1.0 + s.stat("shots")
-	var pierce: float = 1.0 + s.stat("pierce")
-	var burn: float = 1.5 if s.stat("incendiary") > 0 else 1.0
-	var cover: float = bullets * pierce * burn
+	var raw := raw_metrics(s)
+	var span := _span_raw()
+	var rows: Array[Dictionary] = []
+	for k in AXES.size():
+		var low: float = float(span[k][0]) if k < span.size() else 0.0
+		var high: float = float(span[k][1]) if k < span.size() else float(raw[k].value)
+		var u: float = clampf((float(raw[k].value) - low) / maxf(0.001, high - low), 0.0, 1.0)
+		rows.append({"score": 3.0 + 7.0 * u, "text": String(raw[k].text)})
+	return rows
+
+## The raw numbers behind each axis, before scaling against the other ships.
+static func raw_metrics(s: RefCounted) -> Array[Dictionary]:
+	var kit: Dictionary = load("res://scripts/core/ship_kits.gd").weapon(String(s.ship_id))
+	var damage: float = s.base_damage * (1.0 + s.stat("damage")) * float(kit.damage)
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate)
+	var shots: float = 1.0 + s.stat("shots") + float(kit.pellets)
+	var crit: float = 1.0 + minf(0.8, 0.05 + s.stat("crit"))
+	# On one target: a shotgun lands all its pellets up close, a flame cone about half of its tongues.
+	var on_one: float = shots * (0.6 if String(s.ship_id) == "flare" else 1.0)
+	var single: float = damage * rate * on_one * crit
+	var pierce: float = minf(4.0, 1.0 + s.stat("pierce") + float(kit.get("pierce", 0)))
+	var spread: float = 1.0 + 0.25 * float(kit.spread) * (shots - 1.0)
+	var burn: float = 1.5 if s.stat("incendiary") > 0 or kit.has("ignite") else 1.0
+	# Many targets: every shot can find its own enemy, passes through some and spreads; the root keeps one big number from flattening the rest.
+	var crowd: float = sqrt(damage * rate * crit * shots * pierce * spread * burn)
+	var reach: float = 700.0 if float(kit.life) <= 0.0 else 304.75 * float(kit.speed) * float(kit.life)
+	if kit.has("falloff"): reach = 520.0 # no range limit, but it weakens with distance
 	var cells: float = s.max_stamina() / 20.0
 	var move: float = minf(2.2, 1.0 + s.stat("speed")) * (1.0 + 0.15 * (cells - 3.0))
-	var tough: float = s.max_hp / 100.0 * (1.0 + 0.1 * s.stat("regen"))
-	var shield: float = s.stat("shield") / 25.0 * sqrt((0.5 + s.stat("shield_regen")) / 0.5)
-	var rows: Array[Dictionary] = []
-	rows.append({"score": 6.0 * damage / 7.0, "text": "한 발 피해 %.1f (기준 7 = 6점)" % damage})
-	rows.append({"score": 6.0 * rate / 2.0, "text": "초당 %.1f회 사격 (기준 2.0 = 6점, 한 번에 나가는 탄 수와 별개)" % rate})
-	rows.append({"score": 6.0 + 2.0 * log(cover) / log(2.0), "text": "탄 %d발 × 관통 %d%s = 동시 대응 %.1f (1.0 = 6점, 두 배마다 +2점)" % [int(bullets), int(pierce) , " × 화상 1.5" if burn > 1.0 else "", cover]})
-	rows.append({"score": 6.0 * move, "text": "이동 ×%.2f, 대쉬 %d칸 → 기동 %.2f (1.0 = 6점)" % [minf(2.2, 1.0 + s.stat("speed")), int(cells), move]})
-	rows.append({"score": 6.0 * tough, "text": "최대 체력 %d, 재생 %.1f/초 → 내구 %.2f (100 = 6점)" % [int(s.max_hp), s.stat("regen"), tough]})
-	rows.append({"score": 6.0 * shield, "text": "보호막 %d, 재충전 %.2f/초 → %.2f (25 = 6점)" % [int(s.stat("shield")), 0.5 + s.stat("shield_regen"), shield]})
-	for row: Dictionary in rows: row["score"] = clampf(float(row.score), 0.0, 10.0)
-	return rows
+	var survive: float = s.max_hp + s.stat("shield") * 1.2 + s.stat("regen") * 30.0
+	var ult: float = float(ULT_RATING.get(String(s.ship_id), 6.0)) * load("res://scripts/core/ultimates.gd").charge_rate(String(s.ship_id))
+	return [
+		{"value": single, "text": "한 대상 초당 피해 %.0f (탄 피해 %.1f × 초당 %.1f회 × 적중 %.1f발, 치명 포함)" % [single, damage, rate, on_one]},
+		{"value": crowd, "text": "여러 적 처리: 관통 %d, 퍼짐, %s" % [int(pierce), "화상" if burn > 1.0 else "화상 없음"]},
+		{"value": reach, "text": "유효 사거리 약 %d" % int(reach)},
+		{"value": move, "text": "이동 ×%.2f, 대쉬 %d칸" % [minf(2.2, 1.0 + s.stat("speed")), int(cells)]},
+		{"value": survive, "text": "체력 %d + 보호막 %d, 재생 %.1f/초" % [int(s.max_hp), int(s.stat("shield")), s.stat("regen")]},
+		{"value": ult, "text": "궁극기 위력 %.0f × 충전 속도 %.2f" % [float(ULT_RATING.get(String(s.ship_id), 6.0)), load("res://scripts/core/ultimates.gd").charge_rate(String(s.ship_id))]},
+	]
+
+static var _span_cache: Array = []
+## The lowest and highest raw value on each axis among the six ships (computed once from fresh ships).
+static func _span_raw() -> Array:
+	if not _span_cache.is_empty(): return _span_cache
+	var loop := Engine.get_main_loop()
+	if not (loop is SceneTree) or not (loop as SceneTree).root.has_node("App"): return []
+	var catalog: Dictionary = (loop as SceneTree).root.get_node("App").source_catalog
+	var span: Array = []
+	for k in AXES.size(): span.append([INF, -INF])
+	for id: String in ids():
+		var raw := raw_metrics(preview(id, catalog))
+		for k in span.size(): span[k] = [minf(float(span[k][0]), float(raw[k].value)), maxf(float(span[k][1]), float(raw[k].value))]
+	_span_cache = span
+	return span
