@@ -153,7 +153,7 @@ func _fill_filter(holder: VBoxContainer) -> void:
 	else:
 		var rarities: Array = view.catalog.rarities
 		for i in mini(7, rarities.size()): grades.append([String(rarities[i]), RARITY[i]])
-		grades.append(["스페셜", RARITY[7]]); grades.append(["능력 카드", Color(0.70, 0.80, 0.95)]); grades.append(["특전", PERK_COLOUR])
+		grades.append(["스페셜", RARITY[7]]); grades.append(["특전", PERK_COLOUR])
 	_filter_group(holder, "등급" if tab != Info.METEORS else "종류", grades, grade_checks)
 	if tab != Info.METEORS:
 		var attrs: Array = []
@@ -212,7 +212,7 @@ func _grade_of(entry: Dictionary) -> String:
 		var id := int(entry.id)
 		return "일반 운석" if id in [0, 1, 2] else ("보스" if id in [13, 14] else "특수 운석")
 	if bool(entry.get("special", false)): return "스페셜"
-	if entry.has("line"): return "능력 카드"
+	if entry.has("line"): return "*" # an attribute card has every rarity: it matches any rarity in the filter
 	if entry.has("perk"): return "특전"
 	var rarities: Array = view.catalog.rarities
 	return String(rarities[clampi(int(entry.tier), 0, rarities.size() - 1)])
@@ -238,7 +238,7 @@ func _apply_filter() -> void:
 	entries.clear()
 	for entry: Dictionary in all_entries:
 		if query != "" and not _words(entry).contains(query): continue
-		if not grades.is_empty() and not grades.has(_grade_of(entry)): continue
+		if not grades.is_empty() and not grades.has(_grade_of(entry)) and not (_grade_of(entry) == "*" and grades.any(func(g: String) -> bool: return g in view.catalog.rarities)): continue
 		if not attrs.is_empty() and not attrs.has(_attr_of(entry)): continue
 		entries.append(entry)
 	_build_buttons()
@@ -545,6 +545,12 @@ func _card_page(entry: Dictionary) -> void:
 	number.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55))
 	stages.add_child(number)
 	page_box.add_child(Rich.label(load("res://scripts/ui/card_text.gd").live(null, card), 24))
+	if String(card.get("note", "")) != "": # the card's cap or condition, small and grey as on the card
+		var card_note := Label.new()
+		card_note.text = String(card.note)
+		card_note.add_theme_font_size_override("font_size", 16)
+		card_note.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
+		page_box.add_child(card_note)
 	if bool(entry.get("special", false)):
 		page_box.add_child(Rich.label("스페셜 등급: 보스를 쓰러뜨리면 열리는 스페셜 뽑기에서만 나옵니다. 일반 카드 뽑기에는 나오지 않습니다.", 17))
 	if card.has("requires"):
@@ -562,21 +568,37 @@ func _line_page(entry: Dictionary) -> void:
 	tags.add_theme_constant_override("separation", 8)
 	page_box.add_child(tags)
 	tags.add_child(AttrBadge.new().setup(String(line.attr)))
-	tags.add_child(_chip("능력 카드", Color(0.7, 0.8, 0.95)))
 	page_box.add_child(_title(String(line.name), colour, 34))
 	page_box.add_child(_rule(colour))
-	page_box.add_child(Rich.label(String(line.text), 24))
+	page_box.add_child(Rich.label(lines_script.short_text(line), 24))
+	# A table (2026-10-24): each rarity in its colour, its value, and how many of that rarity are held of the most allowed.
 	var values: Array = line.values
 	var unit := String(line.unit)
-	var shown: Array[String] = []
-	if String(line.kind) == "steps":
-		for v in values: shown.append("+%s%s" % [lines_script.number_text(float(v)), unit])
-		page_box.add_child(Rich.label("한 번에 %s  ·  한도 %s%s" % [" / ".join(shown), lines_script.number_text(float(line.limit)), unit], 18))
-	else:
-		for i in values.size(): shown.append("%s +%s%s" % [String(view.catalog.rarities[i]), lines_script.number_text(float(values[i])), unit])
-		page_box.add_child(Rich.label("등급별 수치: %s" % "  ·  ".join(shown), 17))
-		page_box.add_child(Rich.label("한도 %s%s  ·  최대 %d번 고를 수 있습니다." % [lines_script.number_text(float(line.limit)), unit, lines_script.MAX_PICKS], 17))
-	page_box.add_child(Rich.label("고른 횟수 %d" % int(entry.count), 17))
+	var table := GridContainer.new()
+	table.columns = 3
+	table.add_theme_constant_override("h_separation", 36)
+	table.add_theme_constant_override("v_separation", 6)
+	page_box.add_child(table)
+	var owned: Dictionary = view.state.owned
+	for i in values.size():
+		var steps := String(line.kind) == "steps"
+		var name := Label.new()
+		name.text = ("%d단계" % (i + 1)) if steps else String(view.catalog.rarities[i])
+		name.add_theme_font_size_override("font_size", 20)
+		name.add_theme_color_override("font_color", Color(0.86, 0.92, 0.98) if steps else RARITY[mini(i, RARITY.size() - 1)].lightened(0.3))
+		table.add_child(name)
+		table.add_child(Rich.label("+%s%s" % [lines_script.number_text(float(values[i])), unit], 20))
+		var held := Label.new()
+		held.text = "보유 %d / %d" % [int(view.state.line_picks.get(lines_script.tier_key(String(line.id), i), 0)), int(lines_script.PER_TIER[i])]
+		held.add_theme_font_size_override("font_size", 16)
+		held.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
+		table.add_child(held)
+	if String(line.id) in lines_script.KEEP_LIMIT:
+		var cap := Label.new()
+		cap.text = "최대 %s%s" % [lines_script.number_text(float(line.limit)), unit]
+		cap.add_theme_font_size_override("font_size", 15)
+		cap.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
+		page_box.add_child(cap)
 
 ## A perk: chosen once per run as one of a pair at its level; the same for every ship.
 func _perk_page(entry: Dictionary) -> void:

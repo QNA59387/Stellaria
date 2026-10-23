@@ -90,7 +90,8 @@ func run_checks() -> void:
 		check(b.owned.get(card.id) == 1 and b.stat(card.effect) > 0, "basic card effect " + card.id)
 	a = fresh()
 	for card: Dictionary in a.pool: a.owned[card.id] = int(card.cap)
-	for line: Dictionary in a.CardLines.LINES: a.owned["line:" + String(line.id)] = a.CardLines.MAX_PICKS
+	for line: Dictionary in a.CardLines.LINES:
+		for i in a.CardLines.PER_TIER.size(): a.line_picks[a.CardLines.tier_key(String(line.id), i)] = a.CardLines.PER_TIER[i]
 	a.xp = 108
 	a.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
 	check(a.level == 2 and a.cards.is_empty(), "exhausted pool cannot soft-lock run")

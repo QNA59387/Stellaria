@@ -161,6 +161,8 @@ var card_rerolls := 0
 var wish_tokens := 0
 var combo_guards := 0
 var owned: Dictionary = {}
+## Line cards held per rarity ("line:<id>@<index>"), for CardLines.PER_TIER (2026-10-24); kept apart from `owned`.
+var line_picks: Dictionary = {}
 var discovered: Dictionary = {}
 var elapsed := 0.0
 var score := 0
@@ -1383,6 +1385,9 @@ func _apply_card(index: int) -> bool:
 	var card: Dictionary = cards[index]
 	if int(owned.get(card.id, 0)) >= int(card.cap): return false
 	owned[card.id] = int(owned.get(card.id, 0)) + 1
+	if card.has("line_id"): # a line card also counts toward its rarity's cap (CardLines.PER_TIER)
+		var key := CardLines.tier_key(String(card.line_id), int(card.line_index))
+		line_picks[key] = int(line_picks.get(key, 0)) + 1
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	_apply_card_effects(card)
@@ -1469,7 +1474,7 @@ func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) 
 	available = available.filter(func(card: Dictionary) -> bool: return not ShipKits.excluded(ship_id, card))
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
-		return CardLines.draw(available, stats, owned, level, attribute, luck_multiplier(false), count, rng)
+		return CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng)
 	return CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
 
 func set_attribute(group: String) -> bool:

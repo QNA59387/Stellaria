@@ -1,33 +1,37 @@
 extends RefCounted
-## Card text as the player reads it (user requests 2026-10-23): `{slow}` becomes the cold zone's slow with the cards held now, and the
-## stat a card raises and its key words get their own colours next to the gold numbers. Two-word stats (최대 체력, 이동 속도, ...) are one
-## unit: both words share the colour.
+## Card text as the player reads it (user requests 2026-10-23/24): `{slow}` becomes the cold zone's slow with the cards held now, and the
+## stat a card raises and its key words get their own colours. Gold is for numbers only, so no key word is yellow; the hues are kept far
+## apart (speeds, health and shield in particular). Two-word stats (최대 체력, 이동 속도, ...) are one unit in one colour.
 
-const HEALTH := Color("7dff9c")
-const SHIELD := Color("6fc8ff")
-const ATTACK := Color("ff9f7a")
-const SPEED := Color("ffe17a")
-const GROWTH := Color("c9f27a")
-const ICE := Color("8fe3ff")
-const SHOCK := Color("c9a6ff")
-const FIRE := Color("ff9a48")
-const CRIT := Color("ff7a7a")
-const SUMMON := Color("b8d4ff")
-const SPECIAL := Color("fff1a0")
+const ATTACK := Color("ff9447")   # orange
+const RATE := Color("ff8fd0")     # pink
+const VELOCITY := Color("2fe0b8") # teal
+const MOVE := Color("c4f04a")     # lime
+const HEALTH := Color("3fd95f")   # green
+const SHIELD := Color("4d8dff")   # blue
+const CRIT := Color("ff4fd8")     # magenta
+const FIRE := Color("ff4a3d")     # red
+const ICE := Color("bfefff")      # pale ice
+const SHOCK := Color("9f7bff")    # violet
+const SUMMON := Color("36b6ff")   # azure
+const GROWTH := Color("a6b8ff")   # periwinkle: experience, luck, drops
+const SPECIAL := Color("ffffff")  # white bold-ish words (부활, 무적)
 
 const PHRASES := {
-	"최대 체력": HEALTH, "초당 체력": HEALTH, "최대 보호막": SHIELD, "보호막 재충전": SHIELD, "이동 속도": SPEED, "공격 속도": SPEED,
-	"탄환 속도": SPEED, "탄환 수": ATTACK, "초당 수리": HEALTH, "쉴드 충전": SHIELD, "경험치 획득량": GROWTH, "경험치 흡수": GROWTH, "카드 행운": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT,
-	"치명타 피해": CRIT, "발사 탄": ATTACK, "탄 크기": ATTACK, "탄 피해": ATTACK, "보스 피해": ATTACK, "연쇄 피해": SHOCK, "소환체 피해": SUMMON,
-	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON,
+	"최대 체력": HEALTH, "초당 체력": HEALTH, "초당 수리": HEALTH, "체력 회복": HEALTH, "최대 보호막": SHIELD, "보호막 재충전": SHIELD,
+	"쉴드 충전": SHIELD, "이동 속도": MOVE, "공격 속도": RATE, "탄환 속도": VELOCITY, "탄환 수": ATTACK, "발사 탄": ATTACK,
+	"탄 크기": ATTACK, "탄 피해": ATTACK, "보스 피해": ATTACK, "경험치 획득량": GROWTH, "경험치 흡수": GROWTH, "카드 행운": GROWTH,
+	"버프 드롭": GROWTH, "카드 다시": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT, "치명타 피해": CRIT, "번개 연쇄": SHOCK,
+	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON, "소환체 피해": SUMMON, "적 탄": SHIELD,
 }
 const WORDS := {
-	"공격력": ATTACK, "피해": ATTACK, "관통": Color("7dffb0"), "관통마다": Color("7dffb0"), "도탄": Color("7dffb0"), "폭발": Color("ffb35c"),
-	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "보호막": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "수리": HEALTH, "흡혈": HEALTH, "관통력": Color("7dffb0"), "회복": HEALTH,
-	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "부활": SPECIAL, "무적": SPECIAL, "보스": Color("ff8c8c"),
-	"유성": FIRE, "광선": SPECIAL, "충격파": SPECIAL, "파편": ATTACK, "크기": ATTACK, "냉기": ICE, "감속": ICE, "느리게": ICE, "밀쳐냄": SPECIAL,
-	"유도탄": SPECIAL, "따라감": SPECIAL,
+	"공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
+	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "유성": FIRE,
+	"보호막": SHIELD, "보호막이": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "회복": HEALTH, "수리": HEALTH, "흡혈": HEALTH,
+	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "냉기": ICE, "느리게": ICE, "감속": ICE,
+	"부활": SPECIAL, "무적": SPECIAL, "충격파": SPECIAL, "광선": SPECIAL, "유도탄": SPECIAL, "밀쳐냄": SPECIAL, "경험치": GROWTH,
 }
+const PUNCTUATION := ",.():·+"
 
 static func _strip(word: String) -> String:
 	var out := word
@@ -38,7 +42,7 @@ static func _word_colour(word: String) -> Variant:
 	var bare := _strip(word)
 	if WORDS.has(bare): return WORDS[bare]
 	for key: String in WORDS:
-		if bare.begins_with(key) and bare.length() <= key.length() + 2: return WORDS[key] # 체력이, 보호막이, 번개가 ...
+		if bare.begins_with(key) and bare.length() <= key.length() + 2: return WORDS[key] # 체력이, 운석에 ...
 	return null
 
 ## One colour (or null) per word: phrases first, then single words.
@@ -59,6 +63,14 @@ static func colours(words: PackedStringArray) -> Array:
 		out[i] = _word_colour(words[i])
 		i += 1
 	return out
+
+## A word split into its leading marks, its body and its trailing marks, so brackets and commas keep the plain colour.
+static func split_marks(word: String) -> Array[String]:
+	var start := 0
+	while start < word.length() and "(·,".contains(word[start]): start += 1
+	var end := word.length()
+	while end > start and "),.·:".contains(word[end - 1]): end -= 1
+	return [word.substr(0, start), word.substr(start, end - start), word.substr(end)]
 
 static func keyword_colour(word: String) -> Variant:
 	return _word_colour(word)

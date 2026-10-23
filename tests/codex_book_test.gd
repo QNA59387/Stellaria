@@ -131,13 +131,13 @@ func verify() -> void:
 	card_view[0].fill(card_view[1], Info.CARDS)
 	await process_frame
 	var card_book: Control = card_view[0].book
-	card_book.set_filter(["능력 카드"])
-	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return e.has("line")), "the 능력 카드 filter keeps only the card lines")
+	card_book.set_filter(["레어"])
+	check(card_book.entries.any(func(e: Dictionary) -> bool: return e.has("line")), "attribute cards are ordinary cards: any rarity filter keeps them (2026-10-24)")
 	card_book.set_filter([], ["화염"])
 	var fire_count: int = card_book.entries.size()
 	var some_grade: String = card_book._grade_of(card_book.entries[0])
 	card_book.set_filter([some_grade], ["화염"])
-	check(fire_count > 0 and not card_book.entries.is_empty() and card_book.entries.size() <= fire_count and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._attr_of(e) == "화염" and card_book._grade_of(e) == some_grade), "grades and attributes combine (%s and 화염: %d of %d)" % [some_grade, card_book.entries.size(), fire_count])
+	check(fire_count > 0 and not card_book.entries.is_empty() and card_book.entries.size() <= fire_count and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._attr_of(e) == "화염" and card_book._grade_of(e) in [some_grade, "*"]), "grades and attributes combine (%s and 화염: %d of %d)" % [some_grade, card_book.entries.size(), fire_count])
 	card_book.set_filter([]); card_book.search.text = "화염"; card_book._apply_filter()
 	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._words(e).contains("화염")), "the search finds cards by attribute")
 	card_book.search.text = "없는카드이름"; card_book._apply_filter()

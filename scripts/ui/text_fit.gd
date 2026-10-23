@@ -42,6 +42,12 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 		for k in words.size():
 			var word := words[k]
 			var tint: Color = accent if _is_key(word) else (tints[k] if tints[k] != null else colour)
-			canvas.draw_string(font, Vector2(x, y), word, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(tint, colour.a))
+			# Brackets, commas and dots stay in the plain colour (2026-10-24: a bracket took the number's gold).
+			var piece_x := x
+			var parts: Array[String] = CardText.split_marks(word)
+			for p in 3:
+				if parts[p] == "": continue
+				canvas.draw_string(font, Vector2(piece_x, y), parts[p], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(tint if p == 1 else colour, colour.a))
+				piece_x += font.get_string_size(parts[p], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
 		y += step

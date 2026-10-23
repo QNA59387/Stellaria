@@ -13,7 +13,12 @@ const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "�
 const BASE_WEIGHT := 2.0
 const NEUTRAL_WEIGHT := 63.0
 const CHOSEN_BONUS := 23.0
-const MAX_PICKS := 5
+const MAX_PICKS := 99 # no cap on the line as a whole any more (2026-10-24); see PER_TIER
+## How many cards of each rarity one line may give (user decision 2026-10-24): 일반 5, 희귀 4, 레어 3, 에픽 2, 전설 2, 신화 1, 신성 1.
+const PER_TIER := [5, 4, 3, 2, 2, 1, 1]
+
+static func tier_key(line_id: String, index: int) -> String:
+	return "line:%s@%d" % [line_id, index]
 ## Step lines (counts) offer +1..+4 with these weights instead of a rarity.
 const STEP_WEIGHTS := [50.0, 30.0, 15.0, 5.0]
 
@@ -86,25 +91,27 @@ static func number_text(value: float) -> String:
 	return "%d" % int(value) if is_equal_approx(value, roundf(value)) else "%.1f" % value
 
 ## Rarity indexes (steps for step lines) the line may offer, given the total it already has.
-static func allowed(line: Dictionary, current: float, level: int) -> Array[int]:
+static func allowed(line: Dictionary, current: float, level: int, owned: Dictionary = {}) -> Array[int]:
 	var result: Array[int] = []
 	var room := limit_of(line) - current
 	if room <= 0.0001: return result
 	var values: Array = line.values
 	for i in values.size():
 		if String(line.kind) == "rarity" and i == 6 and level < CardRules.DIVINE_LEVEL: break
+		if int(owned.get(tier_key(String(line.id), i), 0)) >= int(PER_TIER[i]): # steps lines use the same counts by step
+			if float(values[i]) >= room: break
+			continue
 		result.append(i)
 		if float(values[i]) >= room: break
 	return result
 
 static func available(line: Dictionary, stats: Dictionary, owned: Dictionary, level: int) -> bool:
-	if int(owned.get("line:" + String(line.id), 0)) >= MAX_PICKS: return false
 	if not Synergy.active(stats, String(line.attr)): return false
-	return not allowed(line, float(stats.get(String(line.get("stat", line.id)), 0.0)), level).is_empty()
+	return not allowed(line, float(stats.get(String(line.get("stat", line.id)), 0.0)), level, owned).is_empty()
 
 ## Rolls the rarity (or step) of `line`; `lucky` is the usual luck multiplier of the draw.
-static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator) -> int:
-	var options := allowed(line, current, level)
+static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator, owned: Dictionary = {}) -> int:
+	var options := allowed(line, current, level, owned)
 	if options.is_empty(): return -1
 	var weights: Array[float] = []
 	var total := 0.0
@@ -125,6 +132,11 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 const KEEP_LIMIT := ["fire_burn", "frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
 	"exec_pct", "lifesteal", "shock_hp", "target_hp", "focus_rate", "focus_fire", "double_tap", "barrier_ward", "frost_count", "seeker_max", "summon_count"]
 
+static func short_text(line: Dictionary) -> String:
+	var text := String(line.text)
+	if text.contains(" ("): text = text.substr(0, text.find(" ("))
+	return text.replace("적", "운석").replace("운석 탄", "적 탄")
+
 static func limit_of(line: Dictionary) -> float:
 	return float(line.limit) if String(line.id) in KEEP_LIMIT else INF
 
@@ -134,13 +146,12 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var after := current + value
 	var unit := String(line.unit)
 	# Short effect; the stacking and the cap go in the grey note (user request 2026-10-23).
-	var text := String(line.text)
-	if text.contains(" ("): text = text.substr(0, text.find(" ("))
+	var text := short_text(line)
 	var description := "%s +%s%s" % [text, number_text(value), unit]
 	var note := "현재 +%s → +%s" % [number_text(current), number_text(after)]
 	if String(line.id) in KEEP_LIMIT: note += "  ·  최대 %s%s" % [number_text(float(line.limit)), unit]
 	return {"id": "line:" + String(line.id), "name": line.name, "tier": index if String(line.kind) == "rarity" else mini(3, index),
-		"effect": line.get("effect", line.id), "value": value, "description": description, "note": note, "cap": MAX_PICKS, "line": true, "attr": line.attr}
+		"effect": line.get("effect", line.id), "value": value, "description": description, "note": note, "cap": MAX_PICKS, "line": true, "attr": line.attr, "line_id": line.id, "line_index": index}
 
 ## The attribute group of a catalog card: its first family mark, or neutral.
 static func group_of(card: Dictionary) -> String:
@@ -216,7 +227,7 @@ static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, 
 		else:
 			var line: Dictionary = chosen_entry.line
 			var current := float(stats.get(String(line.get("stat", line.id)), 0.0))
-			var index := roll(line, current, level, lucky, rng)
+			var index := roll(line, current, level, lucky, rng, owned)
 			taken["line:" + String(line.id)] = true
 			if index < 0: continue
 			result.append(make_card(line, index, current))
