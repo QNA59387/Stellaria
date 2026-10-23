@@ -369,8 +369,11 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
 	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)):
 		var up: Dictionary = s.StartUpgrades.find("su_piercer_refract")
+		# 2026-10-23: slower at first (25%), and the top speed is the lance's own top speed with every speed card counted;
+		# the pieces do not pierce, and the split flashes.
 		var speed: float = Vector2(bullet.velocity).length()
-		var top: float = float(bullet.get("max_speed", speed)) * float(up.top_speed)
+		var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity"))
+		s.effect.emit("refract_split", bullet.pos, Vector2(bullet.velocity).normalized(), 46.0)
 		for side in [-1.0, 1.0]:
 			var piece: Dictionary = bullet.duplicate(true)
 			piece.split = true
@@ -379,6 +382,8 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 			piece.accel = maxf(600.0, float(bullet.get("accel", 0.0)))
 			piece.max_speed = top
 			piece.bounce_left = 1
+			piece.pierce = 0
+			piece.boomerang = false
 			piece.hit = {}
 			s.bullets.append(piece)
 		return true

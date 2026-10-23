@@ -163,7 +163,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -2979,6 +2979,17 @@ func _draw_world() -> void:
 			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
 			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
 			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
+		elif flash.kind == "refract_split":
+			# 굴절 분열: a white-violet burst where the lance splits, with two short rays along the pieces.
+			var split_u: float = 1.0 - clampf(float(flash.life) / 0.4, 0.0, 1.0)
+			var fade := 1.0 - split_u
+			var r: float = float(flash.radius)
+			draw_circle(flash.pos, r * (0.25 + 0.5 * split_u), Color(1.0, 1.0, 1.0, 0.7 * fade * fade))
+			draw_arc(flash.pos, r * (0.4 + 0.8 * split_u), 0.0, TAU, 32, Color(0.85, 0.7, 1.0, 0.9 * fade), 3.0, false)
+			for side in [-0.45, 0.45]:
+				var ray: Vector2 = Vector2(flash.to).rotated(side) * r * (0.6 + 1.4 * split_u)
+				draw_line(flash.pos, Vector2(flash.pos) + ray, Color(0.95, 0.85, 1.0, 0.85 * fade), 3.0)
+			glows.append([flash.pos, r * 1.6, Color(0.8, 0.6, 1.0, 0.55 * fade)])
 		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
 		elif flash.kind == "void_burst": _draw_void_burst(flash)
 		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)
