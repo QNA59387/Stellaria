@@ -20,7 +20,7 @@ const STEP_WEIGHTS := [50.0, 30.0, 15.0, 5.0]
 ## kind "rarity": `values` are the seven rarities (일반 .. 신성). kind "steps": `values` are the offered steps.
 ## `unit` is printed after the number; `limit` is the most the line may reach in total.
 const LINES := [
-	{"id": "fire_burn", "attr": "화염", "name": "화상 피해", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [20, 30, 45, 60, 80, 100, 140], "text": "화상 피해"},
+	{"id": "fire_burn", "attr": "화염", "name": "화상 피해", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [5, 8, 11, 15, 20, 26, 35], "text": "화상 피해"},
 	{"id": "fire_time", "attr": "화염", "name": "화상 지속", "kind": "rarity", "unit": "초", "limit": 6.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.5, 3.5], "text": "화상 지속 시간"},
 	{"id": "ignite_area", "attr": "화염", "name": "점화 범위", "kind": "rarity", "unit": "px", "limit": 200.0, "values": [20, 30, 40, 55, 70, 90, 120], "text": "맞은 적 주변 점화 범위"},
 	{"id": "fire_chain", "attr": "화염", "name": "화상 전이 범위", "kind": "rarity", "unit": "px", "limit": 300.0, "values": [20, 30, 45, 60, 80, 100, 140], "text": "불타던 적이 죽을 때 번지는 범위"},
@@ -122,7 +122,7 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 
 ## Lines that keep their cap (2026-10-23: the rest have none -- hard to reach and harmless): damage taken, slows, invulnerability,
 ## execution, lifesteal and per-enemy percentages, and counts that cost frame time.
-const KEEP_LIMIT := ["frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
+const KEEP_LIMIT := ["fire_burn", "frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
 	"exec_pct", "lifesteal", "shock_hp", "target_hp", "focus_rate", "focus_fire", "double_tap", "barrier_ward", "frost_count", "seeker_max", "summon_count"]
 
 static func limit_of(line: Dictionary) -> float:

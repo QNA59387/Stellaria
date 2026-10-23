@@ -428,7 +428,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	# out in gold so the effect reads at a glance.
 	var text_top := rect.position.y + (166.0 if attributed else 150.0)
 	# A cap or condition goes under it, small and grey (user request 2026-10-23: no brackets inside the effect).
-	var note := String(card.get("note", ""))
+	var note: String = load("res://scripts/ui/card_text.gd").note(run.state, card)
 	var text_bottom := foot_y - 26.0 - (22.0 if note != "" else 0.0)
 	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), load("res://scripts/ui/card_text.gd").live(run.state, card), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36))
 	if note != "": draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0), note, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))

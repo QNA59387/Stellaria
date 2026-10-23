@@ -69,7 +69,8 @@ static func level(s: RefCounted, family: String) -> int:
 
 # --- Fire -----------------------------------------------------------------------------------------------
 static func burn_scale(s: RefCounted) -> float:
-	return 1.0 + 0.4 * s.stat("fire_power") + 0.4 * level(s, "화염") + 0.01 * s.stat("fire_burn")
+	# 2026-10-24: these scale the whole burn, the max-health base included, so each step is small (was 40% / 40% per card / level).
+	return 1.0 + 0.15 * s.stat("fire_power") + 0.15 * level(s, "화염") + 0.01 * s.stat("fire_burn")
 
 static func burn_time(s: RefCounted) -> float:
 	return 3.5 + 1.5 * level(s, "화염") + s.stat("fire_time")

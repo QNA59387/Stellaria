@@ -42,7 +42,7 @@ func verify() -> void:
 	check(Synergy.count(s, "화염") == 3 and Synergy.level(s, "화염") == 1, "three ranks switch on level one")
 	give(s, "fire_weaken", 3)
 	check(Synergy.level(s, "화염") == 2, "six ranks switch on level two")
-	check(is_equal_approx(Synergy.burn_scale(s), 1.0 + 0.4 * 3 + 0.4 * 2) and is_equal_approx(Synergy.burn_time(s), 6.5), "fire: burn damage and time")
+	check(is_equal_approx(Synergy.burn_scale(s), 1.0 + 0.15 * 3 + 0.15 * 2) and is_equal_approx(Synergy.burn_time(s), 6.5), "fire: burn damage (15% steps, 2026-10-24) and time")
 	# Burning enemies deal less.
 	var foe := target(s, Vector2(900, 400))
 	check(is_equal_approx(Synergy.enemy_damage_factor(s, foe), 1.0), "a cold enemy deals full damage")

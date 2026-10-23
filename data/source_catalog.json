@@ -1662,7 +1662,7 @@
       "tier": 3,
       "effect": "fire_power",
       "value": 1,
-      "description": "화상 피해 +40%",
+      "description": "화상 피해 +15%",
       "cap": 3
     },
     {

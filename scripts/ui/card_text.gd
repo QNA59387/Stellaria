@@ -63,6 +63,27 @@ static func colours(words: PackedStringArray) -> Array:
 static func keyword_colour(word: String) -> Variant:
 	return _word_colour(word)
 
+## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
+static func note(s: RefCounted, card: Dictionary) -> String:
+	if String(card.get("note", "")) != "": return String(card.note)
+	if s == null: return ""
+	var pct := func(v: float) -> String: return "현재 +%d%%" % roundi(v * 100.0)
+	match String(card.get("effect", "")):
+		"damage": return pct.call(s.stat("damage"))
+		"rate": return pct.call(s.stat("rate"))
+		"speed": return pct.call(s.stat("speed"))
+		"velocity": return pct.call(s.stat("velocity"))
+		"xp": return pct.call(s.stat("xp"))
+		"magnet": return pct.call(s.stat("magnet"))
+		"crit": return "현재 %d%%" % roundi(minf(0.8, 0.05 + s.stat("crit")) * 100.0)
+		"crit_dmg": return "현재 %d%%" % roundi(200.0 + s.stat("crit_dmg"))
+		"fire_power": return "현재 화상 +%d%%" % roundi((s.Synergy.burn_scale(s) - 1.0) * 100.0)
+		"hp": return "현재 %d" % roundi(float(s.max_hp))
+		"shield": return "현재 %d" % roundi(s.stat("shield"))
+		"regen": return "현재 초당 %s" % ("%.1f" % s.hp_regen_rate())
+		"buff_drop": return "현재 %s%%" % ("%.1f" % ((0.01 + s.stat("buff_drop")) * 100.0))
+	return ""
+
 ## The description with its live numbers filled in. `s` may be null (the codex outside a run): then the first pick is shown.
 static func live(s: RefCounted, card: Dictionary) -> String:
 	var text := String(card.get("description", ""))

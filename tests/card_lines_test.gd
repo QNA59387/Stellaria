@@ -65,7 +65,7 @@ func verify() -> void:
 	for i in 5:
 		s.cards.clear(); s.cards.append(CardLines.make_card(line, 0, float(s.stat("fire_burn"))))
 		check(s.choose_card(0), "pick %d of the line" % (i + 1))
-	check(is_equal_approx(s.stat("fire_burn"), 100.0) and int(s.owned["line:fire_burn"]) == 5, "five picks add 20 each")
+	check(is_equal_approx(s.stat("fire_burn"), 25.0) and int(s.owned["line:fire_burn"]) == 5, "five picks add 5 each (2026-10-24 values)")
 	check(not CardLines.available(line, s.stats, s.owned, 20), "the line leaves the pool after five picks")
 	# --- The fire effects.
 	s = fresh(); s.stats["fire_burn"] = 100.0
