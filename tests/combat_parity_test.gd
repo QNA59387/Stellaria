@@ -61,7 +61,7 @@ func verify() -> void:
 	e.speed = 0; e.hp = 100; e.max_hp = 100; e.burn = 10; e.burn_time = 1
 	s.elapsed = 360-0.1; advance(s,0.1)
 	var late_growth := (1.0 + 360.0 / 60.0 * 0.18) / (1.0 + 300.0 / 60.0 * 0.18)
-	check(is_equal_approx(e.hp,100.0 * late_growth - 1.0),"time growth precedes raw burn damage")
+	check(is_equal_approx(e.hp,100.0 * late_growth - 1.0 - float(e.max_hp) * 0.01 * 0.1),"time growth precedes raw burn damage (plus the 1%/s max-health base burn since 2026-10-23)")
 	for kind: int in [0,1,2,3,6,7,8]:
 		s = fresh(300); e = s.spawn_enemy(Vector2(200,200),kind)
 		s.player = Vector2(1000,200); e.speed = 100; e.velocity = Vector2(20,0)
