@@ -52,3 +52,10 @@ printed each time and cost CPU — worth guarding.
 - Results: crowd 74 -> 97 fps (13.6 -> 10.4 ms); old probe 40 mixed 20.8 -> 15.4 ms, all burning 31.8 -> 21.1 ms.
 - Section timers in `_draw_world` (sec_*): the enemy loop 1.6 ms, the player ship 0.7 ms are the next targets. Tests 0 failures
   (verify 28, combat_gate 30, combat_parity 194, ultimates 29, display_settings 11, death_sequence 58).
+
+## Pass 2 (2026-10-23)
+- Engine trail triangles in one batch; timers for names (0.13 ms), ship trail (0.36), shield (0.19).
+- HUD after pass 1 costs under 1 ms; enemy loop 1.2 ms; render CPU ~2.5 ms; cached bodies ~1.4 ms.
+- Crowd now 8.4-10.5 ms per frame (96-107 fps, run-to-run spread), from 13.6 ms (74 fps) before pass 1.
+- Remaining work has smaller returns: per-enemy extras in the loop, engine batching (~1,100-1,500 draw calls). The auto quality
+  levels still step down on a weak machine. A school-laptop reading would decide whether more is needed.

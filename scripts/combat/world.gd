@@ -525,6 +525,9 @@ func _draw_engine_trail() -> void:
 	var style: Dictionary = state.Ships.style_of(state.ship_id)
 	var flame: Color = style.get("flame", Color(0.35, 0.85, 1.0))
 	var k: float = DRAW_SCALE * 1.3
+	# All trail triangles go out as one batch (CPU pass 2026-10-23: two draw commands per segment, layer and nozzle).
+	var tri_points := PackedVector2Array()
+	var tri_colours := PackedColorArray()
 	for nozzle: Array in ShipArt.nozzles(String(style.get("design", "orion")), App.ship_scale):
 		var size: float = float(nozzle[2])
 		var points := PackedVector2Array()
@@ -547,14 +550,15 @@ func _draw_engine_trail() -> void:
 				var ca := Color(colour, colour.a * fades[i] * fades[i])
 				var cb := Color(colour, colour.a * fades[i + 1] * fades[i + 1])
 				# Two plain triangles (a fast move, like the rewind, can make a quad too thin to triangulate).
-				draw_primitive(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb]), PackedColorArray([ca, cb, cb]), PackedVector2Array())
-				draw_primitive(PackedVector2Array([a + side * wa, b - side * wb, a - side * wa]), PackedColorArray([ca, cb, ca]), PackedVector2Array())
+				tri_points.append_array(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb, a + side * wa, b - side * wb, a - side * wa]))
+				tri_colours.append_array(PackedColorArray([ca, cb, cb, ca, cb, ca]))
 		# Embers shed along it.
 		for i in range(0, points.size(), 3):
 			var fade: float = fades[i]
 			var drift := Vector2(sin(float(i) * 12.9 + float(nozzle[1])), cos(float(i) * 7.3)) * (1.0 - fade) * 9.0
 			draw_circle(points[i] + drift, 1.4 * fade + 0.4, Color(flame.lerp(Color.WHITE, 0.5), 0.8 * fade))
 		glows.append([points[points.size() - 1], 16.0 * size * App.ship_scale, Color(flame, 0.35)])
+	if not tri_points.is_empty(): RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(tri_points.size()), tri_points, tri_colours)
 
 ## The dash (redesigned 2026-10-21, user request): a burst where it starts (a squashed shock ring and a chevron pointing the way),
 ## a bright streak along the path, speed lines alongside and afterimages of the ship fading behind it.
@@ -2385,7 +2389,10 @@ func _draw_world() -> void:
 		if int(enemy.id) == int(state.focus_id) and enemy.hp > 0 and state.Synergy.focus_active(state): _draw_focus_mark(enemy)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		# Every kind but the bosses (their bar names them) and hatchlings gets its name, the ordinary ones too.
-		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not enemy.get("test_dummy",false) and not preview: _draw_name(enemy, kind)
+		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not enemy.get("test_dummy",false) and not preview:
+			var name_t := Time.get_ticks_usec() if perf_on else 0
+			_draw_name(enemy, kind)
+			if perf_on: _perf_add("names", name_t)
 		# Each boss pattern's own telegraph (BossPatternView).
 		if kind in state.BossFlow.KINDS: BossPatternView.telegraph(self, state, enemy, glows)
 		if kind == 12 and float(enemy.get("warning",0)) > 0:
@@ -2657,7 +2664,9 @@ func _draw_world() -> void:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
 	if state.dying: _draw_ship_death()
+	var trail_t := Time.get_ticks_usec() if perf_on else 0
 	if not preview and not state.over and not state.dying: _draw_engine_trail()
+	if perf_on: _perf_add("ship_trail", trail_t)
 	if not preview and not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
@@ -2669,7 +2678,9 @@ func _draw_world() -> void:
 			draw_set_transform(Vector2.ZERO)
 			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, false)
 		# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
+		var shield_t := Time.get_ticks_usec() if perf_on else 0
 		if state.shield_up(): _draw_shield(state.hit_center(), state.hit_radius())
+		if perf_on: _perf_add("ship_shield", shield_t)
 		if _shield_break > 0.0: _draw_shield_break()
 		if state.player_burn_ticks > 0:
 			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,false)
