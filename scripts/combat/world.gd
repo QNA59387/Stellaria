@@ -2604,7 +2604,8 @@ func _draw_world() -> void:
 			for k in 13:
 				var a: float = float(hazard.start) + sweep_dir * arc * float(k) / 12.0
 				var tip: Vector2 = Vector2(hazard.from) + Vector2.from_angle(a) * 1500.0
-				draw_line(hazard.from, tip, Color(color, 0.18 + 0.30 * warn), 2.0 if k % 3 else 3.5, false)
+				draw_line(hazard.from, tip, Color(color, 0.12 + 0.18 * warn), 14.0, false)
+				draw_line(hazard.from, tip, Color(color.lerp(Color.WHITE, 0.35), 0.45 + 0.45 * warn), 3.0 if k % 3 else 5.0, false)
 			draw_arc(hazard.from, 120.0, float(hazard.start), float(hazard.start) + sweep_dir * arc * warn, 40, Color(color, 0.85), 5.0, false)
 			continue
 		if hazard.get("clock", false):
