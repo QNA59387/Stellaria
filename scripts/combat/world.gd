@@ -2479,9 +2479,9 @@ func _draw_world() -> void:
 		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
-		# The last 3 s (2026-10-24): it blinks, faster as the end nears, so it reads "pick me up now".
+		# The last 3 s (2026-10-24): a slow blink -- long on, long off (0.8 s a beat, 0.5 s at the very end) -- "pick me up now".
 		var left: float = 12.0 - float(pickup.age)
-		if left < 3.0 and fposmod(float(pickup.age) * lerpf(10.0, 3.0, left / 3.0), 1.0) < 0.35: continue
+		if left < 3.0 and fposmod(float(pickup.age) / lerpf(0.5, 0.8, left / 3.0), 1.0) < 0.4: continue
 		Icons.draw_pickup(self, UI_FONT, String(pickup.kind), pickup.pos, state.elapsed)
 	if perf_on: _perf_add("sec_fields_trails_zones", sec_t); sec_t = Time.get_ticks_usec()
 	# Experience crystals (2026-10-24): the baked images by grade, bobbing a little.

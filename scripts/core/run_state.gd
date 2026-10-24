@@ -810,21 +810,27 @@ func _drop_gem(enemy: Dictionary) -> void:
 func xp_unit() -> float:
 	return maxf(1.0, 6.0 * ORDINARY_XP_BONUS * pow(1 + elapsed / 180, 1.25))
 
-## Experience left lying about (2026-10-24): once 30 gems wait on the field or one has lain 20 s, a kill may drop an 흡수 pickup, more
-## likely the more is waiting, certain at 120 gems or 40 s. Only one at a time: none while one lies on the field.
+## Experience left lying about (2026-10-24, made rarer the same day): once 60 gems wait on the field or one has lain 45 s, a kill may
+## drop an 흡수 pickup, more likely the more is waiting, certain at 200 gems or 90 s. Only one at a time, and at least ABSORB_GAP s
+## between two.
+const ABSORB_GAP := 40.0
+var absorb_dropped_at := -999.0
 func _maybe_drop_absorb(at: Vector2) -> void:
-	if gems.size() < 30:
+	if elapsed - absorb_dropped_at < ABSORB_GAP: return
+	if gems.size() < 60:
 		var oldest := 0.0
 		for gem: Dictionary in gems: oldest = maxf(oldest, float(gem.get("age", 0.0)))
-		if oldest < 20.0: return
-		absorb_chance_from(0.03 + (oldest - 20.0) / 20.0 * 0.97, at)
+		if oldest < 45.0: return
+		absorb_chance_from(0.01 + (oldest - 45.0) / 45.0 * 0.99, at)
 		return
-	absorb_chance_from(0.03 + float(gems.size() - 30) / 90.0 * 0.97, at)
+	absorb_chance_from(0.01 + float(gems.size() - 60) / 140.0 * 0.99, at)
 
 func absorb_chance_from(chance: float, at: Vector2) -> void:
 	for pickup: Dictionary in buff_pickups:
 		if String(pickup.kind) == "absorb": return
-	if rng.randf() < clampf(chance, 0.0, 1.0): buff_pickups.append({"pos": at, "kind": "absorb", "age": 0.0})
+	if rng.randf() < clampf(chance, 0.0, 1.0):
+		buff_pickups.append({"pos": at, "kind": "absorb", "age": 0.0})
+		absorb_dropped_at = elapsed
 
 func _scale_enemy_health(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return
