@@ -114,8 +114,7 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	state.player = CENTRE + Vector2(0, 100)
 	state.target_mode = "ship"
 	# Walls at the edge of what the zone shows (2026-10-24: bouncing shots flew to the far field walls and came back late).
-	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW)
-	state.field = state.bounce_box
+	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW) # only the shots' walls: the field itself stays the screen (its bounds scale with it)
 	state.ult_charge = 100.0
 	state.start_upgrade = upgrade
 	_spawn_dummy()

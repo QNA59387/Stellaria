@@ -460,7 +460,7 @@ static func boomerang_turn(bullet: Dictionary) -> void:
 
 static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
 	# A shot that still has a wall bounce bounces first (굴절 분열 splits there), then returns (2026-10-24: both apply together).
-	if not bool(bullet.get("returning", false)) and ((not s.field.grow(-4.0).has_point(bullet.pos) and int(bullet.get("bounce_left", 0)) <= 0) or float(bullet.age) >= 5.0):
+	if not bool(bullet.get("returning", false)) and ((not (s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)).grow(-4.0).has_point(bullet.pos) and int(bullet.get("bounce_left", 0)) <= 0) or float(bullet.age) >= 5.0):
 		boomerang_turn(bullet)
 	if not bool(bullet.get("returning", false)): return false
 	var speed: float = maxf(bullet.velocity.length(), 300.0) * 1.15
