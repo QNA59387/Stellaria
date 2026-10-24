@@ -125,8 +125,63 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
 	return ""
 
+## Line cards whose stat sits on a base the game already has (2026-10-24: 탄 감속 read "현재 0%" while cold zones already slow
+## shots): what the player really has now, the base included, in [label unit, function]. The value with the card is read by adding
+## the card to the stat for a moment.
+static func _zone_base(s: RefCounted) -> float:
+	if s.stat("freeze") > 0: return minf(0.9, (0.30 + 0.12 * mini(3, int(s.stat("freeze")))) * 1.30)
+	return 0.25 if s.stat("frost_shot") > 0 else 0.0
+
+const LIVE := ["fire_burn", "fire_time", "frost_slow", "frost_area", "frost_time", "frost_rate", "frost_count", "frost_bullet", "shock_count",
+	"shock_range", "shock_dmg", "barrier_charge", "barrier_wait", "hp_pct", "summon_dmg", "kill_heal", "regen"]
+
+static func _live_value(s: RefCounted, id: String) -> Array:
+	var Syn: GDScript = s.Synergy
+	match id:
+		"fire_burn": return [Syn.burn_scale(s) * 100.0, "%"]
+		"fire_time": return [Syn.burn_time(s), "초"]
+		"frost_slow": return [Syn.zone_power(s, _zone_base(s)) * 100.0, "%"]
+		"frost_area": return [Syn.field_scale(s) * 100.0, "%"]
+		"frost_time": return [Syn.zone_life(s, 3.4), "초"]
+		"frost_rate": return [maxi(1, 4 - mini(3, int(s.stat("freeze")))) * Syn.zone_rate(s), "초마다"]
+		"frost_count": return [float(Syn.zone_limit(s)), "개"]
+		"frost_bullet": return [minf(0.9, Syn.zone_power(s, _zone_base(s)) + 0.01 * s.stat("frost_bullet")) * 100.0, "%"]
+		"shock_count": return [float(Syn.chain_targets(s)), "명"]
+		"shock_range": return [100.0 + s.stat("shock_range"), "%"]
+		"shock_dmg": return [Syn.shock_scale(s) * 100.0, "%"]
+		"barrier_charge": return [s.shield_regen_rate(), "/초"]
+		"barrier_wait": return [Syn.shield_lock_time(s), "초"]
+		"hp_pct": return [float(s.max_hp), ""]
+		"summon_dmg": return [Syn.summon_scale(s) * 100.0, "%"]
+		"kill_heal": return [s.stat("kill_heal"), ""]
+		"regen": return [s.hp_regen_rate(), "/초"]
+	return []
+
+static func _num(v: float) -> String:
+	return ("%d" % roundi(v)) if absf(v - roundf(v)) < 0.05 or absf(v) >= 20.0 else ("%.1f" % v)
+
+static func line_note(s: RefCounted, card: Dictionary) -> String:
+	var id := String(card.get("line_id", ""))
+	if s == null or id not in LIVE: return String(card.get("note", ""))
+	var stat_key := String(card.get("effect", id))
+	var now: Array = _live_value(s, id)
+	var before: float = float(s.stats.get(stat_key, 0.0))
+	s.stats[stat_key] = before + float(card.value)
+	var hp_gain: float = float(s.max_hp) * float(card.value) / 100.0
+	if id == "hp_pct": s.max_hp = float(s.max_hp) + hp_gain
+	var after: Array = _live_value(s, id)
+	if id == "hp_pct": s.max_hp = float(s.max_hp) - hp_gain
+	s.stats[stat_key] = before
+	var text := "현재 %s%s → %s%s" % [_num(float(now[0])), now[1], _num(float(after[0])), after[1]]
+	var old := String(card.get("note", ""))
+	if old.contains("
+"): text += old.substr(old.find("
+")) # keep the cap line
+	return text
+
 ## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
 static func note(s: RefCounted, card: Dictionary) -> String:
+	if card.has("line_id"): return line_note(s, card)
 	if String(card.get("note", "")) != "": return String(card.note)
 	if s == null: return ""
 	# 2026-10-24: totals from 100% (no plus sign), the ship's kit and its starting upgrade included, then what this card makes it.

@@ -274,5 +274,12 @@ func verify() -> void:
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")
 	check(is_equal_approx(s.attribute_odds()["화염"], 25.0), "state odds follow the choice")
+	# --- The grey "현재" line counts the base the game already has (2026-10-24: 탄 감속 read 0% with cold zones slowing shots).
+	s = fresh(); s.stats["freeze"] = 1.0
+	var note: String = load("res://scripts/ui/card_text.gd").note(s, CardLines.make_card(CardLines.line_by_id("frost_bullet"), 0, 0.0))
+	check(note.begins_with("현재 55%"), "탄 감속 starts from the zone's own slow (%s)" % note)
+	s = fresh(); s.max_hp = 200.0
+	s.cards.clear(); s.cards.append(CardLines.make_card(CardLines.line_by_id("hp_pct"), 0, 0.0))
+	check(s.choose_card(0) and is_equal_approx(s.max_hp, 208.0), "최대 체력 +4% of 200 is 8, a real percentage")
 	print("CARD_LINES checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

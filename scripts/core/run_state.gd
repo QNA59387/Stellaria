@@ -1475,8 +1475,10 @@ func _apply_card_effects(card: Dictionary) -> void:
 		match String(card.effect):
 			"shield": if shield_lock <= 0: shield = stat("shield")
 			"hp_pct":
-				max_hp += float(card.value)
-				hp = minf(max_hp, hp + float(card.value))
+				# A percentage of the maximum, as the card says (2026-10-24: it added the number as flat health).
+				var gain := float(max_hp) * float(card.value) / 100.0
+				max_hp += gain
+				hp = minf(max_hp, hp + gain)
 		return
 	if card.effect == "hp":
 		max_hp += float(card.value)
