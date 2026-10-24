@@ -38,6 +38,7 @@ func capture() -> void:
 		"ultfx": await ult_fx_shots()
 		"shots": await ship_shots()
 		"split": await split_shots()
+		"stars": await star_shots()
 		"cometdeath": await comet_death_shots()
 		"deaths": await death_shots()
 	print("VF_CAPTURE_DONE ", mode)
@@ -794,3 +795,20 @@ func split_shots() -> void:
 	run.state.paused = true
 	for i in 4: await process_frame
 	await shoot("split")
+
+## 유성우 falling on a crowd (2026-10-24), mid-fall and at the strike.
+func star_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	for i in 10:
+		var e: Dictionary = s.spawn_enemy(Vector2(700 + (i % 4) * 45, 260 + (i / 4) * 50), 0)
+		e.speed = 0.0; e.hp = 1.0e9; e.max_hp = 1.0e9
+	s.Effects.meteor(s, 6)
+	for i in 22:
+		s.Effects.step_falling_stars(s, 1.0 / 60.0); s.elapsed += 1.0 / 60.0
+		await process_frame
+	await shoot("stars-fall")
+	for i in 22:
+		s.Effects.step_falling_stars(s, 1.0 / 60.0); s.elapsed += 1.0 / 60.0
+		await process_frame
+	await shoot("stars-hit")

@@ -133,6 +133,7 @@ const LAST_WORD_RECHARGE := 120.0 # 90 -> 120 s (user 2026-10-23)
 var parry_landed := false
 var parry_power_until := -1.0 # 패링 that returned a shot: attack +30% until then
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
+var falling_stars: Array[Dictionary] = [] # 유성우 / 별의 종언 stars on their way down (Effects.step_falling_stars)
 var beam_echoes: Array[Dictionary] = [] # 녹뢰 광선's lingering lines (ShipKits.step_echoes)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
@@ -535,6 +536,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	flame_on = ship_id == "flare" and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
 	_flamethrower(dt)
 	ShipKits.step_echoes(self, dt)
+	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
@@ -1547,6 +1549,12 @@ func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) 
 	# 타이탄 is never offered homing (user report 2026-10-23: its five pellets converged on one point and hit as one).
 	if ship_id == "titan": available = available.filter(func(card: Dictionary) -> bool: return String(card.get("effect", "")) != "homing")
 	available = available.filter(func(card: Dictionary) -> bool: return not ShipKits.excluded(ship_id, card))
+	# A one-of card is not offered when the ship already has its effect (2026-10-24: 스위프트 starts with 빙결탄 and was offered the
+	# cold-zone cards); the two cold-zone makers count as one.
+	available = available.filter(func(card: Dictionary) -> bool:
+		if int(card.get("cap", 0)) == 1 and stat(String(card.effect)) > 0: return false
+		if String(card.effect) in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
+		return true)
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
 		return CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng)

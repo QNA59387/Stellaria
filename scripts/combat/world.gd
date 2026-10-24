@@ -163,7 +163,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -2830,6 +2830,29 @@ func _draw_world() -> void:
 			continue
 		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
+	# Falling stars (2026-10-24): a white-hot head with a long burning tail, sparks shed behind it, growing as it nears the ground,
+	# and a shadow mark where it will land.
+	for star: Dictionary in state.falling_stars:
+		var u: float = clampf(float(star.age) / float(star.time), 0.0, 1.0)
+		if float(star.age) < 0.0: continue
+		var fall: float = pow(u, 1.5)
+		var head: Vector2 = Vector2(star.from).lerp(star.to, fall)
+		var dir: Vector2 = Vector2(star.from).direction_to(star.to)
+		# The marked circle where it lands, as large as its blast, closing in as it nears.
+		var mark: float = state.Effects.STAR_RADIUS
+		draw_circle(star.to, mark, Color(1.0, 0.35, 0.1, 0.10 + 0.12 * u))
+		draw_arc(star.to, mark, 0.0, TAU, 48, Color(1.0, 0.6, 0.3, 0.75), 2.0, true)
+		draw_arc(star.to, mark * (1.0 - 0.85 * u), 0.0, TAU, 40, Color(1.0, 0.8, 0.45, 0.8), 2.5, true)
+		var tail := PackedVector2Array([head, head - dir * (90.0 + 140.0 * u)])
+		draw_polyline_colors(tail, PackedColorArray([Color(1.0, 0.85, 0.5, 0.95), Color(1.0, 0.3, 0.05, 0.0)]), 14.0 * (0.6 + 0.6 * u), true)
+		draw_polyline_colors(tail, PackedColorArray([Color(1, 1, 1, 1), Color(1.0, 0.7, 0.3, 0.0)]), 4.0 * (0.6 + 0.6 * u), true)
+		for k in 5:
+			var back: float = fposmod(real_elapsed * 3.0 + float(k) * 0.2, 1.0)
+			var spark: Vector2 = head - dir * (40.0 + 160.0 * back) + dir.orthogonal() * sin(float(k) * 2.3 + real_elapsed * 9.0) * 12.0 * back
+			draw_circle(spark, 2.2 * (1.0 - back), Color(1.0, 0.75, 0.35, 0.9 * (1.0 - back)))
+		draw_circle(head, 7.0 + 6.0 * u, Color(1.0, 0.9, 0.6))
+		draw_circle(head, 4.0 + 3.0 * u, Color(1, 1, 1))
+		glows.append([head, 40.0 + 30.0 * u, Color(1.0, 0.55, 0.15, 0.6)])
 	# 녹뢰 광선's echo: a thin green line that flickers and fades over its second.
 	for echo: Dictionary in state.beam_echoes:
 		var left: float = clampf(float(echo.life), 0.0, 1.0)
@@ -3131,6 +3154,20 @@ func _draw_world() -> void:
 			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
 			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
 			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
+		elif flash.kind == "star_impact":
+			# A star lands: a white flash, a fire ball, two rings and flying rock.
+			var hit_u: float = 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0)
+			var r: float = float(flash.radius)
+			if hit_u < 0.3: draw_circle(flash.pos, r * (0.6 + hit_u * 2.0), Color(1, 1, 1, 0.8 * (1.0 - hit_u / 0.3)))
+			draw_circle(flash.pos, r * (0.4 + 0.8 * hit_u), Color(1.0, 0.45, 0.1, 0.55 * (1.0 - hit_u)))
+			for ring in 2:
+				var ring_u: float = clampf(hit_u * 1.4 - float(ring) * 0.2, 0.0, 1.0)
+				draw_arc(flash.pos, r * (0.5 + 1.6 * ring_u), 0.0, TAU, 40, Color(1.0, 0.75 - 0.2 * float(ring), 0.35, 0.9 * (1.0 - ring_u)), 4.0 * (1.0 - ring_u) + 1.0, true)
+			for k in 10:
+				var debris_dir := Vector2.from_angle(float(k) * TAU / 10.0 + 0.4 * float(k % 3))
+				var start: Vector2 = Vector2(flash.pos) + debris_dir * r * (0.3 + 1.4 * hit_u)
+				draw_line(start, start + debris_dir * 10.0 * (1.0 - hit_u), Color(1.0, 0.8, 0.5, 1.0 - hit_u), 2.5, true)
+			glows.append([flash.pos, r * 2.2, Color(1.0, 0.5, 0.15, 0.6 * (1.0 - hit_u))])
 		elif flash.kind == "pickup_pop" or flash.kind == "gem_merge":
 			# A buff left too long goes with a small pop; merging gems flash where they meet (2026-10-24).
 			var pop_u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)

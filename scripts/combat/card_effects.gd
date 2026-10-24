@@ -204,15 +204,41 @@ static func drone_position(s: RefCounted, i: int, count: int) -> Vector2:
 	return s.player+Vector2.from_angle(s.elapsed*0.72+i*TAU/maxi(1,count))*(54+4*sin(s.elapsed*1.1+i))
 
 static func meteor(s: RefCounted, count: int, source: String = "meteor") -> void:
-	var targets: Array[Dictionary] = []
+	# 2026-10-24 (user: like a boss pattern): stars rain at random spots in the thickest crowds -- each picks a crowded meteor, lands near
+	# it with a marked circle, and hurts everything in STAR_RADIUS when it hits.
+	var alive: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp > 0 and s.field.has_point(enemy.pos): targets.append(enemy)
-	for i in mini(count,targets.size()):
-		var index: int = s.rng.randi_range(0,targets.size()-1)
-		var enemy: Dictionary = targets[index]
-		targets.remove_at(index)
-		hit(s,source,enemy,s.attack_damage()*METEOR_HIT,true,true,"blast")
-		visual(s,"meteor",enemy.pos,52)
+		if enemy.hp > 0 and s.field.has_point(enemy.pos): alive.append(enemy)
+	if alive.is_empty(): return
+	var crowd: Array = []
+	for enemy: Dictionary in alive:
+		var near := 0
+		for other: Dictionary in alive:
+			if Vector2(other.pos).distance_squared_to(enemy.pos) < 160.0 * 160.0: near += 1
+		crowd.append([near, enemy])
+	crowd.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	var pool := crowd.slice(0, maxi(3, crowd.size() / 2))
+	for i in count:
+		var centre: Dictionary = pool[s.rng.randi_range(0, pool.size() - 1)][1]
+		var land: Vector2 = Vector2(centre.pos) + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, 70.0)
+		var from: Vector2 = land + Vector2(-190, -430).rotated(s.rng.randf_range(-0.25, 0.25))
+		s.falling_stars.append({"target": -1, "from": from, "to": land, "age": -float(i) * 0.12, "time": STAR_FALL + s.rng.randf_range(0.0, 0.15),
+			"damage": s.attack_damage() * METEOR_HIT, "source": source})
+
+const STAR_RADIUS := 85.0
+const STAR_FALL := 0.5
+
+## Moves the falling stars; on landing each hits its target (if it still lives) and leaves a burst.
+static func step_falling_stars(s: RefCounted, dt: float) -> void:
+	for star: Dictionary in s.falling_stars.duplicate():
+		star.age = float(star.age) + dt
+		if float(star.age) < float(star.time): continue
+		s.falling_stars.erase(star)
+		for enemy: Dictionary in s.enemies.duplicate():
+			if enemy.hp > 0 and Vector2(enemy.pos).distance_to(star.to) < STAR_RADIUS + float(enemy.radius) * 0.5:
+				hit(s, String(star.source), enemy, float(star.damage), true, true, "blast")
+		visual(s, "star_impact", star.to, STAR_RADIUS)
+		s.shake.emit(2.5, 0.12)
 
 const ORBIT_HIT := 2.5
 ## 근접 사격's "close": within this distance of the ship (drawn as a blue ring while the card is held).

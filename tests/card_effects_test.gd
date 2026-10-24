@@ -171,6 +171,7 @@ func verify() -> void:
 		far = enemy(s,s.player+Vector2(300,0),10000)
 		s.special_timer = float(Effects.PERIODS[skill])-0.01
 		Effects.skills(s,0.02,{},Vector2.ZERO)
+		for k in 20: Effects.step_falling_stars(s,0.05) # the stars land after their fall (2026-10-24)
 		var expected := {"nova":20.0,"sun":50.0,"meteor":10.0*Effects.METEOR_HIT,"judgment":10.0*Effects.JUDGMENT_HIT,"singularity":10.0*Effects.SINGULARITY_HIT}
 		check(is_equal_approx(10000-e.hp,expected[skill]),"periodic damage " + skill)
 		if skill in ["nova","sun"]: check(far.hp == 10000,"skill range excludes distant enemy " + skill)
@@ -191,7 +192,8 @@ func verify() -> void:
 	s = fresh()
 	e = enemy(s,Vector2(500,200))
 	take(s,"cataclysm")
-	check(s.max_hp == 220 and s.hp == 220 and is_equal_approx(e.hp,1000.0-22.0*Effects.METEOR_HIT),"cataclysm HP, damage bonus then immediate barrage")
+	for k in 20: Effects.step_falling_stars(s,0.05) # the barrage lands after its fall (2026-10-24)
+	check(s.max_hp == 220 and s.hp == 220 and e.hp <= 1000.0-22.0*Effects.METEOR_HIT + 0.01,"cataclysm HP, damage bonus then a barrage onto the crowd (stars may stack on a lone target since 2026-10-24)")
 	s = fresh()
 	take(s,"gravity")
 	s.hostile.append({"pos":s.player+Vector2(84,0),"velocity":Vector2.ZERO,"damage":10,"radius":5})
