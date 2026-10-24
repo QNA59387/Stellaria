@@ -102,7 +102,7 @@ func _initialize() -> void:
 	var pf := fresh("orion")
 	pf.stats["perk_parry"] = 1.0
 	Synergy.parry(pf)
-	for i in 30: pf.tick(1.0 / 60.0, Vector2.ZERO, pf.player, false)
+	for i in 40: pf.tick(1.0 / 60.0, Vector2.ZERO, pf.player, false) # past the 0.5 s window (2026-10-24)
 	check(pf.parry_cd <= 0.5, "a parry that blocked nothing gives the wait back (%.2f)" % pf.parry_cd)
 	check(is_equal_approx(pf.LAST_WORD_RECHARGE, 120.0), "최후의 반격 recharges in 120 s")
 	print("FEEDBACK_1023 checks=%d failures=%d" % [checks, failures])

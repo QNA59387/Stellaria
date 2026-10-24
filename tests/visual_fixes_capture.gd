@@ -37,6 +37,7 @@ func capture() -> void:
 		"perkgauge": await perk_gauge_shot()
 		"ultfx": await ult_fx_shots()
 		"shots": await ship_shots()
+		"split": await split_shots()
 		"cometdeath": await comet_death_shots()
 		"deaths": await death_shots()
 	print("VF_CAPTURE_DONE ", mode)
@@ -773,3 +774,23 @@ func b1021() -> void:
 	run.queue_free()
 	await process_frame
 
+
+## 굴절 분열's pieces beside the lance (2026-10-24), frozen mid-flight.
+func split_shots() -> void:
+	var run := await fresh_run()
+	var s: RefCounted = run.state
+	s.apply_ship("piercer")
+	s.start_upgrade = "su_piercer_refract"
+	s.fire_bullet(Vector2(560, 420), Vector2.RIGHT, 10.0)
+	var lance: Dictionary = s.bullets[s.bullets.size() - 1]
+	lance.velocity = Vector2(600, 0)
+	for k in 2:
+		var piece: Dictionary = lance.duplicate(true)
+		piece.split = true
+		piece.radius = float(lance.radius) * 0.55
+		piece.pos = Vector2(700, 380 + 80 * k)
+		piece.velocity = Vector2(500, -120 + 240 * k)
+		s.bullets.append(piece)
+	run.state.paused = true
+	for i in 4: await process_frame
+	await shoot("split")

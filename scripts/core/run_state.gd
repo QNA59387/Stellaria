@@ -76,6 +76,9 @@ const DASH_COST := 20.0
 const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
+var player_knock := Vector2.ZERO
+## Where bouncing shots turn; empty = the field. The tutorial's practice box sets its own walls (2026-10-24).
+var bounce_box := Rect2() # the bounce from a collision (2026-10-24)
 var dash_time := 0.0
 var ult_charge := 0.0 # 0..Ultimates.MAX
 var ult_uses := 0
@@ -128,6 +131,7 @@ const LAST_WORD_RECHARGE := 120.0 # 90 -> 120 s (user 2026-10-23)
 var parry_landed := false
 var parry_power_until := -1.0 # 패링 that returned a shot: attack +30% until then
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
+var beam_echoes: Array[Dictionary] = [] # 녹뢰 광선's lingering lines (ShipKits.step_echoes)
 var frost_cd := 0.0 # seconds until the next 빙결탄 zone may open
 ## The attribute the player leans on (HUD attribute window); it sets the level-up draw odds.
 var attribute := "무속성"
@@ -492,6 +496,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			velocity = dash_dir * DASH_SPEED * 0.25
 			dash_time = maxf(0.0, dash_time - dt)
 			dash_trail.append({"pos": player, "life": DASH_TRAIL_LIFE, "aim": aim}) # each afterimage keeps the heading it had
+		player += player_knock * dt
+		player_knock = player_knock.move_toward(Vector2.ZERO, 1600.0 * dt)
 		var bounds := player_bounds()
 		player = player.clamp(bounds.position, bounds.end)
 		BossSpecial.constrain_player(self)
@@ -523,6 +529,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 플레어 is a flamethrower (user request 2026-10-23: not bullets, not one wave): a steady stream, see _flamethrower.
 	flame_on = ship_id == "flare" and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
 	_flamethrower(dt)
+	ShipKits.step_echoes(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
@@ -872,22 +879,39 @@ func _resolve_enemy_contacts() -> void:
 		var body_hit: bool = player.distance_to(enemy.pos) < reach
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
 		if body_hit or swept_hit:
-			# During 철벽 요새 the body contact itself is not stored every tick: only the rams below fill the charge, so the
-			# damage dealt and the percentage rise together (user report 2026-10-23: one hit showed while the % kept climbing).
-			if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
-			# Ramming hurts once per contact (user request 2026-10-23: it hit every tick while touching).
-			# 철벽 요새 (user request 2026-10-23): during it the ram repeats while touching and each fills the charge toward 1000%.
-			if ult_fortress > 0.0 and int(enemy.kind) not in [4,5,26]:
-				if elapsed >= float(enemy.get("ram_next", -1.0)):
-					enemy.ram_next = elapsed + Ultimates.FORTRESS_RAM_GAP
-					enemy.rammed = true
+			var solid: bool = int(enemy.kind) not in [4,5,26] and dash_time <= 0.0
+			# Solid bodies (user decision 2026-10-24): one exchange per contact -- the ship takes the body hit, the meteor the ram --
+			# then both are pushed apart by their masses; the pair cannot exchange again for COLLIDE_GAP s. A dash passes through.
+			if elapsed >= float(enemy.get("collide_next", -1.0)) or not solid:
+				if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
+				if int(enemy.kind) not in [4,5,26]:
+					enemy.collide_next = elapsed + (Ultimates.FORTRESS_RAM_GAP if ult_fortress > 0.0 else collide_gap)
 					Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
-					ult_absorbed += Ultimates.FORTRESS_RAM_CHARGE * max_hp
-			elif int(enemy.kind) not in [4,5,26] and not enemy.get("rammed", false):
-				enemy.rammed = true
-				Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
-		else:
-			enemy.rammed = false
+					if ult_fortress > 0.0: ult_absorbed += Ultimates.FORTRESS_RAM_CHARGE * max_hp
+			if solid and body_hit: _push_apart(enemy, reach)
+
+## How long a ship-meteor pair waits before another exchange (tuned 2026-10-24 by tests/collision_tune.gd).
+const COLLIDE_GAP := 0.15
+var collide_gap := COLLIDE_GAP # tools try other values
+const SHIP_MASS := 1.0
+const PUSH_SPEED := 260.0 # the bounce each body gets, divided by its mass share
+
+## Moves the ship and a meteor out of each other and sends them apart; the heavier moves less, a boss not at all.
+## During 철벽 요새 the ship does not give way.
+func _push_apart(enemy: Dictionary, reach: float) -> void:
+	var gap: Vector2 = player - Vector2(enemy.pos)
+	var dist := gap.length()
+	var normal := gap / dist if dist > 0.001 else Vector2.UP
+	var mass: float = Effects.MASSES[clampi(int(enemy.kind), 0, Effects.MASSES.size() - 1)]
+	var ship_share := 0.0 if ult_fortress > 0.0 else (1.0 if not is_finite(mass) else mass / (mass + SHIP_MASS))
+	if not is_finite(mass) and ult_fortress > 0.0: ship_share = 1.0
+	var enemy_share := 1.0 - ship_share
+	var overlap := reach - dist
+	if overlap > 0.0:
+		player += normal * overlap * ship_share
+		if not _keeps_path(enemy): enemy.pos = Vector2(enemy.pos) - normal * overlap * enemy_share
+	player_knock = normal * PUSH_SPEED * ship_share
+	if not _keeps_path(enemy) and enemy_share > 0.0: enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) - normal * PUSH_SPEED * enemy_share * 1.5
 
 func note_damage(amount: float) -> void:
 	if amount <= 0.0: return
@@ -1166,6 +1190,11 @@ func _step_flame_rings(dt: float) -> void:
 func _volley(target: Dictionary, factor: float) -> void:
 	var kit: Dictionary = ShipKits.weapon(ship_id)
 	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
+	if ShipKits.beam_volley(self):
+		# 녹뢰 광선 (2026-10-24): this volley is the laser alone, not its shots.
+		ShipKits.splitter_beam(self, attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self))
+		event.emit("shoot")
+		return
 	swift_attacks += 1
 	var accel_pair: bool = StartUpgrades.active(self, "su_swift_twin") and swift_attacks % 2 == 0
 	if StartUpgrades.active(self, "su_flare_ring"):

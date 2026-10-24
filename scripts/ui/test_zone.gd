@@ -33,6 +33,7 @@ var hits: Array = [] # [time, amount]
 var readout: Label
 var upgrade := "" # the starting upgrade being tried (F)
 var respawn_left := 0.0 # > 0 while the dummy is dead
+var spawn_flash := 0.0 # the arrival burst
 var hud: Control
 ## The run's own HUD pieces (user request 2026-10-24: the same as in a run), laid out as there and scaled into the zone.
 var hud_root: Control
@@ -112,6 +113,9 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	# The ship keeps its real maximum health (철벽 요새 measures its charge against it); it is refilled every tick instead.
 	state.player = CENTRE + Vector2(0, 100)
 	state.target_mode = "ship"
+	# Walls at the edge of what the zone shows (2026-10-24: bouncing shots flew to the far field walls and came back late).
+	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW)
+	state.field = state.bounce_box
 	state.ult_charge = 100.0
 	state.start_upgrade = upgrade
 	_spawn_dummy()
@@ -153,12 +157,15 @@ func _physics_process(dt: float) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if respawn_left > 0.0:
 		respawn_left -= dt
-		if respawn_left <= 0.0: _spawn_dummy()
+		if respawn_left <= 0.0:
+			_spawn_dummy()
+			spawn_flash = 0.4
 	elif not state.enemies.has(dummy) or float(dummy.hp) <= 0.0:
 		respawn_left = RESPAWN
 	else:
 		dummy.pos = CENTRE - Vector2(0, 60); dummy.velocity = Vector2.ZERO; dummy.attack = 999.0
 		if not hits.is_empty() and now - float(hits[hits.size() - 1][0]) > 3.0: dummy.hp = dummy.max_hp
+	spawn_flash = maxf(0.0, spawn_flash - dt)
 	state.gems.clear(); state.chests.clear() # no experience or chests here
 	state.xp = 0
 	state.hp = state.max_hp
@@ -233,6 +240,16 @@ func _update_run_hud() -> void:
 	shield_bar.max_value = state.stat("shield")
 	shield_bar.value = state.shield
 	shield_text.text = "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
+	shield_text.add_theme_font_override("font", Fonts.button())
+	if state.shield_lock > 0:
+		# Broken: as in a run, the bar refills over the recharge time and says how long is left (2026-10-24).
+		var recharge: float = 1.0 - state.shield_lock / state.Synergy.shield_lock_time(state)
+		shield_bar.value = state.stat("shield") * recharge
+		shield_bar.modulate = Color(0.45, 0.55, 0.70).lerp(Color(0.75, 1.0, 1.0), recharge)
+		shield_text.text = "재충전 %.1f초" % state.shield_lock
+		shield_text.add_theme_font_override("font", Fonts.ui_bold())
+	else:
+		shield_bar.modulate = Color.WHITE
 	stamina_bar.max_value = state.max_stamina()
 	stamina_bar.value = state.stamina
 	ult_gauge.value = state.ult_charge / state.Ultimates.MAX
@@ -259,6 +276,19 @@ func _draw_hud() -> void:
 		hud.draw_arc(spot, r, 0.0, TAU, 48, Color(0.6, 0.9, 1.0, 0.9), 2.0 * k)
 		hud.draw_line(spot, spot + Vector2.from_angle(-PI * 0.5 + TAU * done) * r, Color(1, 1, 1), 2.0 * k)
 		hud.draw_string(font, spot + Vector2(-r, r + 18.0 * k), "%.1f" % respawn_left, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(13 * k), Color(0.85, 0.92, 1.0))
+		# Matter gathering (2026-10-24: the plain dial was too simple): sparks spiral in from outside and a second ring tightens.
+		for i in 14:
+			var phase := fposmod(done * 2.0 + float(i) / 14.0, 1.0)
+			var reach := r * (2.6 - 2.2 * phase)
+			var spark := spot + Vector2.from_angle(float(i) * 2.4 + done * 9.0 + phase * 2.0) * reach
+			hud.draw_circle(spark, (1.2 + 1.6 * phase) * k, Color(0.6, 0.9, 1.0, 0.85 * sin(phase * PI)))
+		hud.draw_arc(spot, r * (2.2 - 1.2 * done), 0.0, TAU, 48, Color(0.5, 0.85, 1.0, 0.35 * done), 1.5 * k)
+	if spawn_flash > 0.0:
+		# The arrival: a white burst and a ring that opens out.
+		var spot2 := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
+		var u := 1.0 - spawn_flash / 0.4
+		hud.draw_circle(spot2, 30.0 * k * (0.4 + 0.6 * u), Color(1, 1, 1, 0.7 * (1.0 - u)))
+		hud.draw_arc(spot2, 30.0 * k * (0.6 + 1.4 * u), 0.0, TAU, 48, Color(0.7, 0.95, 1.0, 0.9 * (1.0 - u)), 3.0 * k)
 
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:

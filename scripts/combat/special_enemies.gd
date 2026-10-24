@@ -598,6 +598,10 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 			edge.hp = 0.0
 			s.total_damage += dealt
 			s.feedback.emit("hit_enemy",(edge.a+edge.b)*0.5)
+			# A piercing shot breaks the ring and flies on, using one pierce per ring (user request 2026-10-24).
+			if int(bullet.get("prism_passes", 0)) < int(bullet.get("pierce", 0)):
+				bullet.prism_passes = int(bullet.get("prism_passes", 0)) + 1
+				continue
 			return true
 	return false
 

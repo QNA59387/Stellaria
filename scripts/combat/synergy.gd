@@ -358,7 +358,7 @@ static func step_perks(s: RefCounted, dt: float) -> void:
 
 ## 벽 반사탄: the bullet bounces off the edge of the field once, +50% damage afterwards and free to hit again.
 static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
-	var edge := Rect2(0.0, 78.0, 1280.0, 642.0)
+	var edge: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
 	var bounced := false
 	if bullet.pos.x < edge.position.x: bullet.pos.x = edge.position.x; bullet.velocity.x = absf(bullet.velocity.x); bounced = true
 	elif bullet.pos.x > edge.end.x: bullet.pos.x = edge.end.x; bullet.velocity.x = -absf(bullet.velocity.x); bounced = true
@@ -382,8 +382,8 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 			piece.accel = maxf(600.0, float(bullet.get("accel", 0.0)))
 			piece.max_speed = top
 			piece.bounce_left = 1
+			piece.radius = float(bullet.get("radius", 5.0)) * 0.55 # small (2026-10-24)
 			piece.pierce = 0
-			piece.boomerang = false
 			piece.hit = {}
 			s.bullets.append(piece)
 		return true
@@ -459,7 +459,8 @@ static func boomerang_turn(bullet: Dictionary) -> void:
 	bullet.target_id = 0
 
 static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
-	if not bool(bullet.get("returning", false)) and (not s.field.grow(-4.0).has_point(bullet.pos) or float(bullet.age) >= 5.0):
+	# A shot that still has a wall bounce bounces first (굴절 분열 splits there), then returns (2026-10-24: both apply together).
+	if not bool(bullet.get("returning", false)) and ((not s.field.grow(-4.0).has_point(bullet.pos) and int(bullet.get("bounce_left", 0)) <= 0) or float(bullet.age) >= 5.0):
 		boomerang_turn(bullet)
 	if not bool(bullet.get("returning", false)): return false
 	var speed: float = maxf(bullet.velocity.length(), 300.0) * 1.15

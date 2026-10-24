@@ -220,6 +220,32 @@ static func splitter_beam(s: RefCounted, shot_damage: float) -> void:
 		if along <= 0.0 or absf(offset.cross(direction)) >= float(enemy.radius) + 10.0: continue
 		s.Effects.hit(s, "main", enemy, amount, true, true, "crit")
 	s.beams.append({"from": from, "to": from + direction * reach, "life": 0.22, "max": 0.22, "colour": Color(0.35, 1.0, 0.45)})
+	# The echo (2026-10-24): the line glows on for ECHO_TIME s and hurts what crosses it every ECHO_TICK s.
+	s.beam_echoes.append({"from": from, "to": from + direction * reach, "life": ECHO_TIME, "tick": 0.0, "damage": amount * ECHO_SHARE})
+
+const ECHO_TIME := 1.0
+const ECHO_TICK := 0.2
+const ECHO_SHARE := 0.12 # of the beam per tick: five ticks make 60%
+
+## Whether this volley is 녹뢰 광선's (it then fires the beam instead of its shots).
+static func beam_volley(s: RefCounted) -> bool:
+	return StartUpgrades.active(s, "su_splitter_beam") and int(s.volleys) % int(StartUpgrades.find("su_splitter_beam").beam_every) == 0
+
+static func step_echoes(s: RefCounted, dt: float) -> void:
+	for echo: Dictionary in s.beam_echoes.duplicate():
+		echo.life = float(echo.life) - dt
+		if float(echo.life) <= 0.0:
+			s.beam_echoes.erase(echo)
+			continue
+		echo.tick = float(echo.tick) - dt
+		if float(echo.tick) > 0.0: continue
+		echo.tick = ECHO_TICK
+		var direction: Vector2 = Vector2(echo.from).direction_to(echo.to)
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0: continue
+			var offset: Vector2 = Vector2(enemy.pos) - Vector2(echo.from)
+			if offset.dot(direction) <= 0.0 or absf(offset.cross(direction)) >= float(enemy.radius) + 8.0: continue
+			s.Effects.hit(s, "main", enemy, float(echo.damage), true, true, "shock")
 
 static func beam_damage(s: RefCounted, shot_damage: float) -> float:
 	var up: Dictionary = StartUpgrades.find("su_splitter_beam")

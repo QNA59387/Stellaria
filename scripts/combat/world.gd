@@ -2732,13 +2732,31 @@ func _draw_world() -> void:
 		if bullet.get("drone", false):
 			CompanionArt.drone_shot(self, bullet.pos, bullet.velocity, glows)
 			continue
-		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		if bullet.get("split", false):
-			# 굴절 분열's pieces shine (user request 2026-10-23): a white core and a soft white halo on the shot itself.
-			var shine: float = 0.75 + 0.25 * sin((real_elapsed + float(bullet.get("age", 0.0))) * 18.0)
-			draw_circle(bullet.pos, float(bullet.get("radius", 4)) * 0.8, Color(1, 1, 1, 0.95))
-			glows.append([bullet.pos, float(bullet.get("radius", 4)) * 3.2, Color(1.0, 0.97, 1.0, 0.7 * shine)])
+			# 굴절 분열's pieces (2026-10-24): not the lance at all -- a small spark of light, a white-hot core in a thin violet rim,
+			# a four-point glint that turns, and a short white streak behind it.
+			var spark_t: float = real_elapsed + float(bullet.get("age", 0.0))
+			var r: float = float(bullet.get("radius", 4))
+			var back: Vector2 = -Vector2(bullet.velocity).normalized()
+			var streak := PackedVector2Array([bullet.pos, Vector2(bullet.pos) + back * r * 7.0])
+			draw_polyline_colors(streak, PackedColorArray([Color(1, 1, 1, 0.9), Color(0.85, 0.7, 1.0, 0.0)]), r * 1.1, true)
+			draw_circle(bullet.pos, r * 1.9, Color(0.62, 0.35, 1.0, 0.45))
+			draw_arc(bullet.pos, r * 1.9, 0.0, TAU, 20, Color(0.78, 0.55, 1.0, 0.95), 1.4, true)
+			draw_circle(bullet.pos, r * 1.15, Color(0.72, 0.45, 1.0, 0.95))
+			draw_circle(bullet.pos, r * 0.75, Color(1, 1, 1, 1))
+			for k in 4:
+				var arm := Vector2.from_angle(spark_t * 6.0 + float(k) * PI * 0.5) * r * 3.4
+				draw_line(Vector2(bullet.pos) - arm * 0.2, Vector2(bullet.pos) + arm, Color(1, 1, 1, 0.9), 1.4, true)
+			glows.append([bullet.pos, r * 4.0, Color(0.95, 0.85, 1.0, 0.8 * (0.8 + 0.2 * sin(spark_t * 20.0)))])
+			continue
+		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
+	# 녹뢰 광선's echo: a thin green line that flickers and fades over its second.
+	for echo: Dictionary in state.beam_echoes:
+		var left: float = clampf(float(echo.life), 0.0, 1.0)
+		var flicker: float = 0.75 + 0.25 * sin(real_elapsed * 40.0 + float(echo.from.x))
+		draw_line(echo.from, echo.to, Color(0.3, 1.0, 0.45, 0.16 * left * flicker), 10.0, false)
+		draw_line(echo.from, echo.to, Color(0.7, 1.0, 0.75, 0.55 * left * flicker), 2.0, false)
 	for beam: Dictionary in state.beams:
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
 		var beam_tone: Color = beam.get("colour", Color(0.3, 0.85, 1.0)) # 녹뢰 광선 is green, with a jagged edge so it differs by shape too
