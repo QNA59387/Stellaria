@@ -170,7 +170,7 @@ func _physics_process(dt: float) -> void:
 	state.xp = 0
 	state.hp = state.max_hp
 	state.advance_frame(dt, move, CENTRE - Vector2(0, 60), true)
-	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 170)) # the ship stays above the bottom HUD
+	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 60)) # the whole zone (2026-10-24: it could not go below the HUD line)
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
 	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt)
