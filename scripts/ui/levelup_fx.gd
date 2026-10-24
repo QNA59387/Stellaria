@@ -7,7 +7,7 @@ extends Node2D
 ## shortened to SHORT, and any press skips to its end (which never chooses a card, see run.gd's gate).
 
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const FULL := 0.9
+const FULL := 1.15 # 2026-10-24: longer, for the richer show
 const SHORT := 0.35
 const CHAIN := 1.5
 const GOLD := Color(1.0, 0.86, 0.38)
@@ -46,6 +46,29 @@ func _draw() -> void:
 	var t := 1.0 - left / total
 	var pop := minf(1.0, t / 0.25)
 	var fade := 1.0 - smoothstep(0.75, 1.0, t)
+	# 2026-10-24 (user: "flashier"): turning rays of light behind the ship, a full shockwave and a second one, and a burst of
+	# sparks flying out, all before the ring and the column below.
+	var rays := 12
+	for k in rays:
+		var a := float(k) * TAU / float(rays) + t * 1.4
+		var reach := 150.0 * smoothstep(0.0, 0.3, t) * (0.75 + 0.25 * sin(float(k) * 1.7))
+		var spread := 0.09
+		var ray_colour := GOLD.lerp(Color.WHITE, 0.6)
+		draw_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - spread) * reach, at + Vector2.from_angle(a + spread) * reach]),
+			PackedColorArray([Color(ray_colour, 0.55 * fade), Color(ray_colour, 0.0), Color(ray_colour, 0.0)]))
+	for k in 2:
+		var wave := clampf(t * 2.2 - float(k) * 0.25, 0.0, 1.0)
+		if wave > 0.0 and wave < 1.0:
+			draw_arc(at, 30.0 + 220.0 * wave, 0.0, TAU, 72, Color(CYAN.lerp(Color.WHITE, 0.4), 0.85 * (1.0 - wave)), 6.0 * (1.0 - wave) + 1.5, true)
+	var burst := smoothstep(0.0, 0.5, t)
+	for k in 28:
+		var dir := Vector2.from_angle(float(k) * 2.399)
+		var dist := (60.0 + 140.0 * fposmod(float(k) * 0.618, 1.0)) * burst
+		var p := at + dir * dist
+		var colour := (GOLD if k % 2 == 0 else CYAN).lerp(Color.WHITE, 0.3)
+		draw_line(p - dir * 10.0 * (1.0 - burst), p, Color(colour, fade * (1.0 - burst * 0.6)), 2.5, true)
+		draw_circle(p, 2.4 * (1.0 - burst * 0.5), Color(colour, fade))
+	if t < 0.12: draw_circle(at, 60.0 * (1.0 - t / 0.12) + 20.0, Color(1, 1, 1, 0.55 * (1.0 - t / 0.12))) # the first flash
 	# The ring at the feet, flattened like a floor.
 	for k in 2:
 		var ring := clampf(t * 1.5 - float(k) * 0.2, 0.0, 1.0)
@@ -68,10 +91,14 @@ func _draw() -> void:
 		var s := 3.0 * (1.0 - rise) * fade
 		draw_line(p - Vector2(s, 0), p + Vector2(s, 0), Color(GOLD.lerp(Color.WHITE, 0.4), fade), 1.5, true)
 		draw_line(p - Vector2(0, s), p + Vector2(0, s), Color(GOLD.lerp(Color.WHITE, 0.4), fade), 1.5, true)
-	# The words.
+	# The words, on a band of light that sweeps out from the middle, with a glow and a short swing.
 	var font := Fonts.title()
-	var size := int(round(34.0 * (0.6 + 0.4 * pop + 0.12 * sin(pop * PI))))
+	var size := int(round(40.0 * (0.6 + 0.4 * pop + 0.18 * sin(pop * PI))))
 	var y := at.y - 64.0 - 18.0 * t
+	var band := 200.0 * smoothstep(0.0, 0.3, t)
+	draw_polygon(PackedVector2Array([Vector2(at.x - band, y - 16.0), Vector2(at.x, y - 22.0), Vector2(at.x + band, y - 16.0), Vector2(at.x + band, y + 4.0), Vector2(at.x, y + 10.0), Vector2(at.x - band, y + 4.0)]),
+		PackedColorArray([Color(GOLD, 0.0), Color(GOLD, 0.45 * fade), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD, 0.45 * fade), Color(GOLD, 0.0)]))
+	for g in 3: draw_string_outline(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, 14 + 6 * g, Color(GOLD, 0.12 * fade))
 	draw_string_outline(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, 8, Color(0.02, 0.03, 0.08, 0.9 * fade))
 	draw_string(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, Color(GOLD, fade))
 	var number := Fonts.number()

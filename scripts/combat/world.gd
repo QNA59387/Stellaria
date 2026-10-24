@@ -1366,20 +1366,6 @@ func _draw_start_upgrade_marks() -> void:
 			var a: float = float(state.elapsed) * 1.5 + float(k) * TAU / 4.0
 			draw_arc(state.player, 40.0 + 3.0 * pulse, a, a + 0.9, 10, Color(1.0, 0.85, 0.35, 0.8), 3.0, false)
 		glows.append([state.player, 70.0, Color(1.0, 0.8, 0.3, 0.25 + 0.15 * pulse)])
-	if state.StartUpgrades.active(state, "su_swift_cruise"):
-		var up: Dictionary = state.StartUpgrades.find("su_swift_cruise")
-		var level: float = clampf(float(state.cruise_time) / float(up.ramp_time), 0.0, 1.0)
-		var moving_dir: Vector2 = Vector2(state.velocity).normalized() if Vector2(state.velocity).length_squared() > 100.0 else Vector2.ZERO
-		if level > 0.05 and moving_dir != Vector2.ZERO:
-			var tail: float = 30.0 + 90.0 * level
-			for side in ([-1.0, 1.0] if level >= 0.999 else [0.0]):
-				var off: Vector2 = moving_dir.orthogonal() * 9.0 * side
-				draw_line(Vector2(state.player) + off, Vector2(state.player) + off - moving_dir * tail, Color(1.0, 0.92, 0.45, 0.25 + 0.5 * level), 2.0 + 2.0 * level, false)
-			if level >= 0.999:
-				for k in 4:
-					var phase: float = fposmod(float(state.elapsed) * 3.0 + float(k) * 0.25, 1.0)
-					var p: Vector2 = Vector2(state.player) - moving_dir * (40.0 + 120.0 * phase) + moving_dir.orthogonal() * (float(k) - 1.5) * 16.0
-					draw_line(p, p - moving_dir * 18.0, Color(1, 1, 1, 0.5 * (1.0 - phase)), 1.5, false)
 
 ## Body cache (performance O12, 2026-10-22): a meteor's body is drawn into its own child canvas and redrawn only every
 ## `_body_every` frames (1 with few enemies, up to 4 in a thick crowd); between redraws the child just moves with the meteor and its
@@ -2501,7 +2487,7 @@ func _draw_world() -> void:
 	# Experience crystals (2026-10-24): the baked images by grade, bobbing a little.
 	for gem: Dictionary in state.gems:
 		var grade: int = XpArt.grade_of(float(gem.get("units", 1.0)))
-		var px: float = 20.0 + 5.0 * float(grade)
+		var px: float = 30.0 + 6.0 * float(grade) # bigger, as in the original (2026-10-24)
 		var bob: float = sin(state.elapsed * 3.0 + float(gem.pos.x) * 0.05) * 1.5
 		draw_texture_rect(xp_textures[grade], Rect2(Vector2(gem.pos) - Vector2(px, px) * 0.5 + Vector2(0, bob), Vector2(px, px)), false)
 		if grade >= 2: glows.append([gem.pos, px * 0.6, Color(XpArt.COLOURS[grade], 0.3)])

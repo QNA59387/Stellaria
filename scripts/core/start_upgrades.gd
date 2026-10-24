@@ -23,7 +23,7 @@ const UPGRADES := {
 	"splitter": [
 		{"id": "su_splitter_triple", "name": "삼중 분열", "desc": "특성 분열 대신\n모든 공격이 3발로 나감",
 			"shots": 3},
-		{"id": "su_splitter_beam", "name": "녹뢰 광선", "desc": "5번째 공격마다 레이저 발사\n모든 운석 관통 · 확정 치명타\n지나간 자리에 1초간 피해 잔향",
+		{"id": "su_splitter_beam", "name": "녹뢰 광선", "desc": "5번째 공격마다 관통 레이저 · 확정 치명타\n지나간 자리에 1초간 피해 잔향",
 			"beam_every": 5, "beam_final": 2.5},
 		{"id": "su_splitter_refund", "name": "폭풍 회수", "desc": "궁극기로 운석을 부술 때마다\n궁극기 게이지 5% 환급", "note": "궁극기 한 번에 최대 50%",
 			"refund_per_kill": 5.0, "refund_kills": 10},
@@ -37,7 +37,7 @@ const UPGRADES := {
 			"kill_shield": 5.0},
 	],
 	"swift": [
-		{"id": "su_swift_cruise", "name": "가속 항행", "desc": "멈추지 않고 이동하면 5초에 걸쳐 이동 속도 최대 +30%\n스테미나 칸 +1 · 스테미나 회복 +30%\n처치 시 스테미나 +1 추가 · 대쉬 거리 +33%",
+		{"id": "su_swift_cruise", "name": "가속 항행", "desc": "계속 이동하면 이동 속도 최대 +30%\n스테미나 칸 +1 · 회복 +30% · 대쉬 거리 +33%",
 			"ramp_time": 5.0, "ramp_speed": 0.3, "stamina_regen": 1.3, "kill_stamina": 1.0, "dash_reach": 4.0 / 3.0, "grace": 0.25},
 		{"id": "su_swift_twin", "name": "쌍열 가속탄", "desc": "2번째 공격마다 양옆으로 가속탄 2발 추가\n느리게 출발해 일반 탄의 2배 속도까지 가속",
 			"start_speed": 0.5, "top_speed": 2.0, "ramp": 0.6},
@@ -45,8 +45,8 @@ const UPGRADES := {
 			"combo_step": 5, "combo_rate": 0.05, "combo_max": 20},
 	],
 	"piercer": [
-		{"id": "su_piercer_refract", "name": "굴절 분열", "desc": "벽에 반사될 때 피해 75%의 분열탄 2발로 갈라짐\n분열탄은 관통하지 않음",
-			"split_share": 0.75, "split_angle": 0.45, "start_speed": 0.05, "top_share": 0.18},
+		{"id": "su_piercer_refract", "name": "굴절 분열", "desc": "반사될 때 피해 150%의 분열탄 2발로 갈라짐\n분열탄은 관통하지 않음",
+			"split_share": 1.5, "split_angle": 0.45, "start_speed": 0.05, "top_share": 0.18},
 		{"id": "su_piercer_infinite", "name": "무한 관통", "desc": "운석을 관통할 때마다 탄 피해 +30%, 크기 +5%", "note": "최대 피해 +300% · 크기 +50%",
 			"pierce_damage": 0.3, "pierce_damage_max": 3.0, "pierce_size": 0.05, "pierce_size_max": 0.5},
 		{"id": "su_piercer_rift", "name": "이동 균열", "desc": "궁극기 절대 균열의 영역이 기체를 따라다님\n영역 회복량 +50% · 궁극기 충전 2배 빠름",
