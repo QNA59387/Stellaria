@@ -114,7 +114,7 @@ func verify() -> void:
 	e = enemy(s,Vector2(400,200))
 	near = enemy(s,Vector2(500,200))
 	hit(s,e)
-	check(s.bullets.size() == 2 and s.bullets[1].damage == 45 and s.bullets[1].rebound == 0 and s.bullets[1].velocity == Vector2(235,0),"rebound has reduced damage, speed and remaining bounces")
+	check(s.bullets.size() == 2 and s.bullets[1].damage == 45 and s.bullets[1].rebound == 0 and s.bullets[1].velocity.x >= 420.0 and is_zero_approx(s.bullets[1].velocity.y),"rebound has reduced damage and bounces, and flies fast (420 px/s or more, 2026-10-24)")
 	s = fresh()
 	take(s,"shrapnel")
 	e = enemy(s,Vector2(400,200))

@@ -179,7 +179,9 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if rebounds > 0:
 		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
 			if bullet.hit.has(other.id): continue
-			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*235,bullet.damage*0.45*shock,rebounds-1,"rebound")
+			# 2026-10-24 (it crawled at 235 px/s): a bounce flies faster than the ship's own shots, whatever the shot it came from.
+			var bounce_speed: float = maxf(420.0, 304.75 * (1.0 + s.stat("velocity")) * float(s.ShipKits.weapon(String(s.ship_id)).speed) * 1.2)
+			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*bounce_speed,bullet.damage*0.45*shock,rebounds-1,"rebound")
 			break
 	var fragments := int(bullet.get("shrapnel",0))
 	if fragments > 0:
