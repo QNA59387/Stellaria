@@ -13,13 +13,13 @@ static func _variation(path: String, top: int, bottom: int) -> Font:
 	_cache[path] = variation
 	return variation
 
-## Body and HUD text: IBM Plex Sans KR (user request 2026-10-18: a family with a technical look instead of the plain gothic).
+## Body and HUD text: 에이투지체 (2026-10-24, user: "too plain" -- IBM Plex Sans KR before), at its own line height.
 static func ui() -> Font:
-	return _variation("res://assets/fonts/IBMPlexSansKR-Medium.otf", 0, 0)
+	return _variation("res://assets/fonts/A2Z-Medium.otf", 0, 0)
 
 ## Labels on the field and strong HUD text.
 static func ui_bold() -> Font:
-	return _variation("res://assets/fonts/IBMPlexSansKR-Bold.otf", 0, 0)
+	return _variation("res://assets/fonts/A2Z-Bold.otf", 0, 0)
 
 ## Titles: Black Han Sans.
 static func title() -> Font:

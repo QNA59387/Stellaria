@@ -315,7 +315,7 @@ func _choose(id: String) -> void:
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	# Short lines only (user request 2026-10-23: no pros/cons, the ultimate and the rest in a few words).
 	var short: Dictionary = SHORT.get(selected, {})
-	info_rich.text = "%s\n[b][color=#ffd15c]궁극기 %s[/color][/b]   %s\n[b][color=#8fd8ff]무기[/color][/b]   %s\n[b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [String(short.get("desc", ship.desc)), String(ship.ultimate.name), _hl(String(short.get("ult", ""))), _hl(String(short.get("weapon", ""))), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(String(short.get("trait", "")))]
+	info_rich.text = load("res://scripts/ui/rich.gd")._glue("%s\n[b][color=#ffd15c]궁극기 %s[/color][/b]   %s\n[b][color=#8fd8ff]무기[/color][/b]   %s\n[b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [String(short.get("desc", ship.desc)), String(ship.ultimate.name), _hl(String(short.get("ult", ""))), _hl(String(short.get("weapon", ""))), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(String(short.get("trait", "")))])
 	# The text shrinks until it fits its plate (user report 2026-10-23: long ultimates ran past it).
 	var length := info_rich.get_parsed_text().length()
 	var size := 15 if length < 260 else (14 if length < 320 else 13)
@@ -329,7 +329,16 @@ static func _hl(text: String) -> String:
 	if _number_word == null:
 		_number_word = RegEx.new()
 		_number_word.compile("[^ ,()]*[0-9][^ ,()]*")
-	return _number_word.sub(text, "[color=#ffd15c]$0[/color]", true)
+	# A number never parts from its unit or from the word before it (2026-10-24: "6" and "배" split over two lines): word joiners
+	# inside it and a no-break space before it.
+	var out := ""
+	var at := 0
+	for found: RegExMatch in _number_word.search_all(text):
+		var before := text.substr(at, found.get_start() - at)
+		if before.ends_with(" "): before = before.left(before.length() - 1) + " "
+		out += before + "[color=#ffd15c]" + char(0x2060).join(found.get_string().split("")) + "[/color]"
+		at = found.get_end()
+	return out + text.substr(at)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return
