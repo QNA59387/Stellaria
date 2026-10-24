@@ -37,6 +37,7 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	# Source skill_damage / bullet hit: the damage statistic takes the full hit, overkill included.
 	if count_health_damage: s.total_damage += amount
 	# Souls-style health: the bar does not drop at once. The lost part stays white (`ghost`) and collapses when the hits stop.
+	if float(enemy.get("ghost", enemy.hp)) <= float(enemy.hp): enemy.ghost_since = s.elapsed
 	enemy.ghost = maxf(float(enemy.get("ghost", enemy.hp)), float(enemy.hp))
 	enemy.ghost_wait = 0.55
 	s.note_damage(minf(amount,maxf(0.0,float(enemy.hp)))) # what the pause panel's damage record counts (the health really taken)
@@ -88,7 +89,9 @@ static func step_ghosts(s: RefCounted, dt: float) -> void:
 			continue
 		var wait := float(enemy.get("ghost_wait", 0.0)) - dt
 		enemy.ghost_wait = wait
-		if wait > 0.0: continue
+		# 2026-10-24: it does not wait for the hits to stop once it has grown to 5% of the bar or 0.6 s have passed.
+		var big: bool = ghost - float(enemy.hp) >= 0.05 * float(enemy.max_hp) or float(s.elapsed) - float(enemy.get("ghost_since", s.elapsed)) >= 0.6
+		if wait > 0.0 and not big: continue
 		var fallen := lerpf(ghost, float(enemy.hp), minf(1.0, dt * 9.0))
 		enemy.ghost = float(enemy.hp) if fallen - float(enemy.hp) < 0.4 else fallen
 

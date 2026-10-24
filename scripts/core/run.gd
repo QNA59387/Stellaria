@@ -236,6 +236,8 @@ func _boss_cards(kind: String) -> void:
 		var boss: Dictionary = State.BossFlow.current(state)
 		if boss.is_empty(): return
 		boss_banner.play_phase(String(App.source_catalog.meteors[int(boss.kind)].name), "PHASE %s" % ["I", "II", "III", "IV"][clampi(int(boss.phase) - 1, 0, 3)], State.BossFlow.COLORS[int(boss.kind)])
+	elif kind == "rush_arrive":
+		boss_banner.play_intro("절단자", "", Color(1.0, 0.30, 0.78)) # arrives like a boss (2026-10-24)
 	elif kind == "boss_defeated" and state.last_boss_kind >= 0:
 		boss_banner.play_felled(String(App.source_catalog.meteors[state.last_boss_kind].name), State.BossFlow.COLORS[state.last_boss_kind])
 
@@ -325,7 +327,13 @@ func _update_camera(dt: float) -> void:
 	var zoom := State.SCREEN.size.x / field.size.x
 	var centre := field.get_center()
 	var boss: Dictionary = State.BossFlow.current(state)
-	if not boss.is_empty() and float(boss.get("evolve", 0.0)) > 0.0:
+	if not state.boss_dying.is_empty():
+		# The death (2026-10-24): the view closes in on the body as it whitens, and lets go when it bursts.
+		var u_die: float = clampf(float(state.boss_dying.t) / State.BossFlow.DEATH_BODY, 0.0, 1.0)
+		var follow_die := 1.0 - exp(-3.0 * dt)
+		cam_zoom = lerpf(cam_zoom, zoom * (1.0 + 0.35 * smoothstep(0.0, 1.0, u_die)), follow_die)
+		cam_centre = cam_centre.lerp(centre.lerp(Vector2(state.boss_dying.pos), 0.6 * u_die), follow_die)
+	elif not boss.is_empty() and float(boss.get("evolve", 0.0)) > 0.0:
 		# 2026-10-23 (user request: the boss grew huge and covered the screen): the view pulls out to the wide field first, before
 		# the body grows, and stays out.
 		var t := 1.0 - float(boss.evolve) / State.BossFlow.EVOLVE_TIME
@@ -996,8 +1004,10 @@ func _update_hud() -> void:
 		rush_bar.visible = true
 		rush_bar.max_value = one.max_hp
 		rush_bar.value = maxf(0, one.hp)
-		rush_bar.self_modulate = Color(1.0, 0.30, 0.78)
-		rush_bar.boss_name = "절단자" if rush_list.size() == 1 else "절단자 %d" % (i + 1)
+		rush_bar.self_modulate = Color.WHITE # the bar colours itself by `accent`; a tint turned its white loss pink (2026-10-24)
+		rush_bar.boss_name = "절단자"
+		rush_bar.cut = float(one.get("ult_cut", 0.0)) # it shared the boss's bar and kept the boss's cut (2026-10-24)
+		rush_bar.origin = float(one.get("ult_origin", 0.0))
 		rush_bar.epithet = ""
 		rush_bar.style = "rush"
 		rush_bar.phase = 1
@@ -1020,13 +1030,14 @@ func _update_hud() -> void:
 		bar.ghost_value = float(boss.get("ghost", boss.hp))
 		bar.bar_index = int(boss.get("bar", 1))
 		bar.cut = float(boss.get("ult_cut", 0.0))
+		bar.origin = float(boss.get("ult_origin", 0.0))
 		bar.bars = State.BossFlow.FINAL_BOSS_BARS if int(boss.kind) == 14 else 1
 		bar.transform = 1.0 - float(boss.get("transform", 0.0)) / maxf(0.01, float(boss.get("transform_length", State.BossFlow.TRANSFORM_TIME))) if float(boss.get("transform", 0.0)) > 0.0 else 0.0
 		bar.crystals = State.BossFinale.crystals(state, boss).size() if State.BossFinale.active(boss) and bool(boss.get("crystals_out", false)) else -1
 		bar.heal_flash = clampf(float(boss.get("heal_flash", 0.0)) / 0.4, 0.0, 1.0)
 		# self_modulate tints the bar only. `modulate` would also tint the child phase
 		# markers with the fill colour and hide them on the filled part of the bar.
-		boss_health.self_modulate = State.BossFlow.COLORS[int(boss.kind)]
+		boss_health.self_modulate = Color.WHITE # the bar colours itself by `accent`; the tint turned its white loss pink (2026-10-24)
 	var thresholds: Array = [] if boss.is_empty() else State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)]
 	for i in boss_markers.size():
 		boss_markers[i].visible = i < thresholds.size()

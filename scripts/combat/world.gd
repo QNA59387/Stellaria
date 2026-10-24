@@ -285,7 +285,7 @@ func _process(dt: float) -> void:
 			state.shake.emit(3.5, 0.25)
 	for fx: Dictionary in boss_fx.duplicate():
 		fx.age = float(fx.age) + dt
-		if fx.age > 3.2: boss_fx.erase(fx)
+		if fx.age > state.BossFlow.DEATH_BODY + 1.8: boss_fx.erase(fx)
 	state.ship_scale = App.ship_scale # the shield bubble the rules use is the one drawn
 	# The shield's look follows what is left over about 0.3 s; the moment it breaks starts the falling-apart look.
 	var shield_part: float = clampf(float(state.shield) / maxf(1.0, float(state.stat("shield"))), 0.0, 1.0)
@@ -751,27 +751,49 @@ func _draw_boss_presentation() -> void:
 ## Phase 3's time limit (2026-10-22): the time left at the top of the view (red and pulsing in the last minute); once the boss
 ## awakens, a dark crimson aura round it and the closing field - the dark outside a circle edged with crackling violet light.
 func _draw_phase_three_clock() -> void:
+	_draw_rush_countdown()
+	_draw_boss_waiting()
 	var boss: Dictionary = state.BossFlow.current(state)
 	if boss.is_empty(): return
 	var left: float = state.BossFlow.time_left(boss)
 	if left < 0.0: return
 	var view := _view_rect()
 	var t: float = real_elapsed
+	_draw_storm(t)
 	if left > 0.0:
-		var text := "%d:%02d" % [int(left) / 60, int(left) % 60]
-		var urgent: float = clampf(1.0 - left / 60.0, 0.0, 1.0)
-		var size_px := int(30.0 * view.size.x / 1280.0)
-		var font: Font = number_font if number_font != null else UI_FONT
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-		var at := Vector2(view.get_center().x - w * 0.5, view.position.y + 100.0 * view.size.x / 1280.0)
-		var colour := Color(1.0, 0.9, 0.85).lerp(Color(1.0, 0.25, 0.3), urgent)
-		colour.a = 0.75 + 0.25 * sin(t * (2.0 + 8.0 * urgent))
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0.05, 0.0, 0.02, 0.85))
-		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, colour)
+		_draw_time_limit(left, view, t)
 		return
 	var r := float(boss.radius) * DRAW_SCALE
 	for k in 3: glows.append([boss.pos, r * (2.0 + float(k)), Color(0.6, 0.0, 0.15, 0.30 + 0.1 * sin(t * 3.0 + float(k)))])
 	draw_arc(boss.pos, r * (1.3 + 0.08 * sin(t * 6.0)), 0.0, TAU, 64, Color(0.9, 0.1, 0.3, 0.8), 4.0, false)
+
+## Phase 3's limit (2026-10-24, "not cheap"): a framed plate under the boss bar -- a caption, the time in large numbers and a bar
+## that empties with the closing field; red and pulsing in the last minute.
+func _draw_time_limit(left: float, view: Rect2, t: float) -> void:
+	var k: float = view.size.x / 1280.0
+	var urgent: float = clampf(1.0 - left / 60.0, 0.0, 1.0)
+	var centre := Vector2(view.get_center().x, view.position.y + 128.0 * k)
+	var plate := Rect2(centre - Vector2(120, 30) * k, Vector2(240, 64) * k)
+	var cut := 12.0 * k
+	var outline := PackedVector2Array([plate.position + Vector2(cut, 0), Vector2(plate.end.x - cut, plate.position.y), Vector2(plate.end.x, plate.position.y + cut),
+		Vector2(plate.end.x, plate.end.y - cut), Vector2(plate.end.x - cut, plate.end.y), Vector2(plate.position.x + cut, plate.end.y), Vector2(plate.position.x, plate.end.y - cut), Vector2(plate.position.x, plate.position.y + cut)])
+	draw_colored_polygon(outline, Color(0.06, 0.0, 0.05, 0.82))
+	var edge := Color(0.85, 0.45, 1.0).lerp(Color(1.0, 0.25, 0.3), urgent)
+	draw_polyline(outline + PackedVector2Array([outline[0]]), Color(edge, 0.9), 2.0 * k, true)
+	draw_string(UI_FONT, plate.position + Vector2(0, 17) * k, "섬멸 제한 시간", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, int(13 * k), Color(1, 0.85, 0.95, 0.85))
+	var text := "%d:%02d" % [int(left) / 60, int(left) % 60]
+	var font: Font = number_font if number_font != null else UI_FONT
+	var size_px := int(26.0 * k)
+	var colour := Color(1.0, 0.92, 0.95).lerp(Color(1.0, 0.3, 0.35), urgent)
+	colour.a = 0.85 + 0.15 * sin(t * (2.0 + 8.0 * urgent))
+	draw_string_outline(font, plate.position + Vector2(0, 44) * k, text, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, size_px, 6, Color(0.05, 0.0, 0.02, 0.85))
+	draw_string(font, plate.position + Vector2(0, 44) * k, text, HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, size_px, colour)
+	var bar := Rect2(plate.position + Vector2(18, 52) * k, Vector2(plate.size.x - 36.0 * k, 4.0 * k))
+	draw_rect(bar, Color(0, 0, 0, 0.6))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * left / state.BossFlow.AWAKEN_TIME, bar.size.y)), edge)
+
+## The closing field: the dark outside a circle edged with crackling violet light.
+func _draw_storm(t: float) -> void:
 	if state.storm.is_empty(): return
 	var centre: Vector2 = state.storm.pos
 	var radius: float = maxf(1.0, float(state.storm.radius))
@@ -790,6 +812,34 @@ func _draw_phase_three_clock() -> void:
 		var bolt := PackedVector2Array()
 		for j in 5: bolt.append(centre + Vector2.from_angle(a + float(j) * 0.02) * (radius + 14.0 * sin(float(tick + j * 3 + k))))
 		draw_polyline(bolt, Color(0.95, 0.8, 1.0, 0.9), 2.0, false)
+
+## A boss is due but meteors remain (2026-10-24): a quiet line at the top until they are destroyed.
+func _draw_boss_waiting() -> void:
+	if int(state.boss_waiting) == 0: return
+	var view := _view_rect()
+	var k: float = view.size.x / 1280.0
+	var text := "보스 접근 중 · 남은 운석을 모두 부수면 등장 (%d)" % state.enemies.size()
+	var at := Vector2(view.position.x, view.position.y + 96.0 * k)
+	var pulse := 0.75 + 0.25 * sin(real_elapsed * 4.0)
+	draw_string_outline(UI_FONT, at, text, HORIZONTAL_ALIGNMENT_CENTER, view.size.x, int(18 * k), 5, Color(0, 0, 0, 0.85))
+	draw_string(UI_FONT, at, text, HORIZONTAL_ALIGNMENT_CENTER, view.size.x, int(18 * k), Color(1.0, 0.6, 0.75, pulse))
+
+## The next 절단자's last five seconds (2026-10-24: counted down like a boss): the number large at the top, with a ring that closes.
+func _draw_rush_countdown() -> void:
+	if state.final_boss_defeated_at < 0 or not state.BossFlow.current(state).is_empty(): return
+	if state.BossFlow.rusher_count(state) >= state.BossFlow.MAX_RUSHERS or not state.spawning: return
+	var left: float = float(state.rush_next) - float(state.elapsed)
+	if left <= 0.0 or left > 5.0: return
+	var view := _view_rect()
+	var k: float = view.size.x / 1280.0
+	var centre := Vector2(view.get_center().x, view.position.y + 150.0 * k)
+	var frac := left - floorf(left)
+	draw_arc(centre, 34.0 * k, -PI * 0.5, -PI * 0.5 + TAU * frac, 48, Color(1.0, 0.3, 0.78, 0.9), 4.0 * k, true)
+	var font: Font = number_font if number_font != null else UI_FONT
+	draw_string_outline(font, centre + Vector2(-60, 12) * k, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, 120.0 * k, int(34 * k), 6, Color(0.1, 0.0, 0.06, 0.9))
+	draw_string(font, centre + Vector2(-60, 12) * k, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, 120.0 * k, int(34 * k), Color(1.0, 0.75, 0.9))
+	draw_string_outline(UI_FONT, centre + Vector2(-120, 58) * k, "절단자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), 5, Color(0, 0, 0, 0.85))
+	draw_string(UI_FONT, centre + Vector2(-120, 58) * k, "절단자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), Color(1.0, 0.45, 0.8))
 
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
@@ -1722,7 +1772,7 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	var max_hp: float = float(enemy.max_hp)
 	var hp: float = clampf(float(enemy.hp), 0.0, max_hp)
 	var ghost: float = clampf(float(enemy.get("ghost", hp)), 0.0, max_hp)
-	var hit: bool = hp < max_hp or ghost > hp
+	var hit: bool = hp < max_hp or ghost > hp or float(enemy.get("ult_cut", 0.0)) > 0.0 # 절대 균열 shows too (2026-10-24)
 	var targeted: bool = int(enemy.id) == state.target_id
 	if kind in state.BossFlow.KINDS or (not hit and not targeted) or enemy.hp <= 0: return
 	# One fixed width for every enemy (user request 2026-10-21: big enemies had huge bars).
@@ -2040,10 +2090,11 @@ func _draw_boss_death(fx: Dictionary) -> void:
 	var r: float = fx.radius
 	var pos: Vector2 = fx.pos
 	var body: Dictionary = fx.get("body", {})
-	if not body.is_empty() and t < 1.55:
-		# The body's last moments: trembling harder and harder, light breaking out through cracks that
-		# spread, flashing whiter, swelling just before it bursts.
-		var u: float = t / 1.55
+	var body_time: float = state.BossFlow.DEATH_BODY
+	if not body.is_empty() and t < body_time:
+		# The body's last moments (2026-10-24, slower): trembling harder and harder, light breaking out through cracks that
+		# spread, turning white all over, swelling just before it bursts.
+		var u: float = t / body_time
 		var tremble := Vector2(sin(t * 97.0), cos(t * 83.0)) * r * 0.08 * u
 		var swell: float = 1.0 + 0.12 * pow(u, 4.0)
 		var drawn: float = r * DRAW_SCALE * swell
@@ -2055,9 +2106,10 @@ func _draw_boss_death(fx: Dictionary) -> void:
 			var crack := PackedVector2Array([pos + tremble])
 			for step in 4: crack.append(pos + tremble + d.rotated(0.4 * sin(float(k * 3 + step))) * reach * float(step + 1) / 4.0)
 			draw_polyline(crack, Color(1.0, 0.9, 0.75, 0.9 * u), 2.0 + 3.0 * u, false)
-		glows.append([pos, drawn * (1.5 + 2.0 * u), Color(1.0, 0.85, 0.6, 0.5 * u)])
+		draw_circle(pos + tremble, drawn * 1.05, Color(1, 1, 1, pow(u, 1.6))) # whitening
+		glows.append([pos, drawn * (1.5 + 2.0 * u), Color(1.0, 0.95, 0.9, 0.6 * u)])
 	for k in 15:
-		var local: float = t - 0.10 * float(k)
+		var local: float = t - (body_time - 1.5) - 0.10 * float(k)
 		if local < 0.0 or local > 0.7 or 0.10 * float(k) > 1.45: continue
 		var angle: float = float(k) * 2.399
 		var at: Vector2 = pos + Vector2.from_angle(angle) * r * (0.15 + 0.85 * fposmod(float(k) * 0.618, 1.0))
@@ -2067,7 +2119,7 @@ func _draw_boss_death(fx: Dictionary) -> void:
 		draw_circle(at, r * 0.13 * (0.4 + progress), Color(1.0, 0.95, 0.7, 0.85 * fade))
 		draw_arc(at, r * (0.1 + 0.38 * progress), 0.0, TAU, 32, Color(1.0, 0.7, 0.4, fade), 3.0 * fade + 1.0, false)
 		glows.append([at, r * 1.0, Color(1.0, 0.45, 0.2, 0.38 * fade)])
-	var finale: float = t - 1.5
+	var finale: float = t - body_time
 	if finale > 0.0:
 		var f: float = clampf(finale / 1.6, 0.0, 1.0)
 		var fade: float = (1.0 - f) * (1.0 - f)
@@ -2812,6 +2864,13 @@ func _draw_world() -> void:
 		# One look for every hostile shot (user request 2026-10-15), see NeonBullet.
 		NeonBullet.draw(self,neon_lines,BULLET_STYLE,bullet.pos,bullet.velocity,maxf(float(bullet.get("radius",5)),5.0)*BULLET_SCALE,state.elapsed+float(bullet.get("age",0.0)),bullet.get("colour",NeonBullet.PINK))
 	if perf_on: _perf_add("sec_hostile_shots", sec_t); sec_t = Time.get_ticks_usec()
+	# The order lasers fire in (2026-10-24): the next one bright and numbered 1, the rest dimmer with their numbers.
+	var waiting: Array = []
+	for hazard: Dictionary in state.boss_hazards:
+		if not hazard.get("clock", false) and float(hazard.age) < float(hazard.delay): waiting.append(hazard)
+	waiting.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.delay) - float(a.age) < float(b.delay) - float(b.age))
+	var order := {}
+	for k in waiting.size(): order[waiting[k]] = k
 	for hazard: Dictionary in state.boss_hazards:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = hazard.get("colour", state.BossFlow.COLORS[int(hazard.source)])
@@ -2867,6 +2926,14 @@ func _draw_world() -> void:
 				draw_line(spark_at, spark_at + spark_dir * 12.0, Color(1, 0.9, 0.7, 0.8), 2.0, false)
 		else:
 			var ready: float = clampf(float(hazard.age) / maxf(0.01, float(hazard.delay)), 0.0, 1.0)
+			var rank: int = int(order.get(hazard, 0))
+			if waiting.size() > 1:
+				var next_up := rank == 0
+				var badge_at: Vector2 = Vector2(hazard.from).lerp(hazard.to, 0.08) + Vector2(hazard.from).direction_to(hazard.to) * 40.0
+				draw_circle(badge_at, 13.0, Color(0.05, 0.02, 0.06, 0.9))
+				draw_arc(badge_at, 13.0, 0.0, TAU, 24, Color(1, 1, 1, 0.95) if next_up else Color(color, 0.6), 2.5 if next_up else 1.5, true)
+				draw_string(UI_FONT, badge_at + Vector2(-13, 6), str(rank + 1), HORIZONTAL_ALIGNMENT_CENTER, 26, 17, Color(1, 1, 1) if next_up else Color(1, 1, 1, 0.55))
+				if not next_up: ready *= 0.45 # the later ones stay faint
 			draw_line(hazard.from,hazard.to,Color(color,0.20 + 0.30 * ready),3.0 + 5.0 * ready,false)
 			draw_line(hazard.from,hazard.to,Color(1,0.9,0.8,0.35 + 0.4 * ready),1.5,false)
 			# Chevrons march down the warning line and speed up as it nears firing.

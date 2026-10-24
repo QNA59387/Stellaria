@@ -241,10 +241,7 @@ static func _aimed_lasers(s: RefCounted, e: Dictionary, n: int) -> void:
 		var spread := (float(index) - float(count - 1) * 0.5) * 0.16
 		var h: Dictionary = s.BossSpecial.beam(s, e, e.pos, Vector2(e.pos) + Vector2.from_angle(base + spread) * 1600.0, 0.10 + 0.45 * float(index), damage(s, e, 0.9), width)
 		h.colour = colour(e)
-		if int(e.kind) == FINAL_BOSS:
-			h.follow = true
-			h.spread = spread
-			h.lock = 0.3 if n < 3 else 0.2
+		# 2026-10-24: they fire exactly where they were shown (they used to follow the ship after the warning).
 	s.event.emit("boss_laser")
 
 ## Called for every boss laser before it is checked: following lasers re-aim until locked.
@@ -546,13 +543,14 @@ static func _laser_grid(s: RefCounted, e: Dictionary, n: int) -> void:
 	var hurt := damage(s, e, 1.1)
 	var shift: float = s.rng.randf_range(-60.0, 60.0)
 	var gap := 0.5 * pow(0.88, float(n - 1))
+	var area: Rect2 = s.attack_rect()
 	for k in lines:
-		var x := 1280.0 * (float(k) + 0.5) / float(lines) + shift
-		var h: Dictionary = s.BossSpecial.beam(s, e, Vector2(x, 720), Vector2(x, 78), 0.6, hurt, Patterns.radius(14, n) * 2.0)
+		var x := area.position.x + area.size.x * (float(k) + 0.5) / float(lines) + shift
+		var h: Dictionary = s.BossSpecial.beam(s, e, Vector2(x, area.end.y), Vector2(x, area.position.y), 0.6, hurt, Patterns.radius(14, n) * 2.0)
 		h.colour = colour(e)
 	for k in maxi(2, lines - 2):
-		var y := 78.0 + 642.0 * (float(k) + 0.5) / float(maxi(2, lines - 2))
-		var h: Dictionary = s.BossSpecial.beam(s, e, Vector2(0, y), Vector2(1280, y), 0.6 + gap + 0.5, hurt, Patterns.radius(14, n) * 2.0)
+		var y := area.position.y + area.size.y * (float(k) + 0.5) / float(maxi(2, lines - 2))
+		var h: Dictionary = s.BossSpecial.beam(s, e, Vector2(area.position.x, y), Vector2(area.end.x, y), 0.6 + gap + 0.5, hurt, Patterns.radius(14, n) * 2.0)
 		h.colour = colour(e)
 
 ## --- #15 따라오는 장판: an orb of light follows the player; since 2026-10-23 (user request) it does not burn every tick but charges for
@@ -597,7 +595,7 @@ const COLLAPSE_COVERS := 2
 const COLLAPSE_CHARGE := 2.6
 static func _plan_sectors(s: RefCounted, e: Dictionary, telegraph: float) -> void:
 	var covers: Array = []
-	var area: Rect2 = s.play_rect().grow(-90.0)
+	var area: Rect2 = s.attack_rect().grow(-90.0)
 	for k in COLLAPSE_COVERS:
 		var at := Vector2.ZERO
 		for attempt in 12:
@@ -676,7 +674,7 @@ static func _plan_meteors(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 	var room: float = maxf(120.0, float(s.boss_arena_radius) * s.field_k() - radius - 30.0)
 	for wave in METEOR_WAVES:
 		for k in count:
-			var area: Rect2 = s.play_rect().grow(-60.0)
+			var area: Rect2 = s.attack_rect().grow(-60.0)
 			var at: Vector2 = s.player if k == 0 else Vector2(s.rng.randf_range(area.position.x, area.end.x), s.rng.randf_range(area.position.y, area.end.y))
 			at = s.BossSpecial.CENTER + (at - s.BossSpecial.CENTER).limit_length(room)
 			at = at.clamp(area.position, area.end)
@@ -700,7 +698,7 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 	var side: int = [0, 1, 2, 0][index % 4] # 0 from the top, 1 from the left, 2 from the right
 	var count := Patterns.count(22, n)
 	var hole := 150.0 * pow(0.9, float(n - 1))
-	var area: Rect2 = s.play_rect()
+	var area: Rect2 = s.attack_rect()
 	var across := area.size.x if side == 0 else area.size.y
 	var player_at: float = s.player.x - area.position.x if side == 0 else s.player.y - area.position.y
 	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
@@ -727,7 +725,7 @@ const RING_START := 250.0
 const RING_WIDTH := 26.0
 
 static func _breach_waves(s: RefCounted, e: Dictionary, n: int) -> void:
-	var area: Rect2 = s.play_rect()
+	var area: Rect2 = s.attack_rect()
 	var horizontal: bool = s.rng.randf() < 0.5
 	var forward: bool = s.rng.randf() < 0.5
 	for k in (2 if n >= 3 else 1):
@@ -800,7 +798,7 @@ static func _plan_slashes(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 	var n := phase_of(e)
 	var count := Patterns.count(23, n)
 	var width := Patterns.radius(23, n)
-	var area: Rect2 = s.play_rect()
+	var area: Rect2 = s.attack_rect()
 	var margin := 160.0
 	for k in count:
 		var kind_of := k % 4

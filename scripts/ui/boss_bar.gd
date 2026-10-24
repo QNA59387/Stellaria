@@ -33,6 +33,9 @@ var _last_phase := 1
 var _burst := 0.0
 const PHASE_BURST := 1.4
 var _flash := 0.0
+var _tremble := 0.0
+## The health the boss had before 절대 균열 cut it (0: no cut); the bar is measured against it so the cut part and the lost part add up.
+var origin := 0.0
 var _intro := 0.0
 const NAME_FONT = preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const NUMBER_FONT = preload("res://assets/fonts/Orbitron-Bold.ttf")
@@ -52,6 +55,8 @@ func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	_intro = minf(1.4, _intro + dt)
 	if _last_value >= 0.0 and value < _last_value - 0.01: _flash = 1.0
+	if _last_value >= 0.0 and _last_value - value >= max_value * 0.01: _tremble = 1.0 # a big hit shakes the bar a little
+	_tremble = maxf(0.0, _tremble - dt * 4.0)
 	_last_value = value
 	_flash = maxf(0.0, _flash - dt * 3.2)
 	if phase > _last_phase: _burst = PHASE_BURST
@@ -181,6 +186,7 @@ func _draw() -> void:
 	var cy := 46.0
 	var time := Time.get_ticks_msec() * 0.001
 	if half < 40.0: return
+	if _tremble > 0.0: draw_set_transform(Vector2(sin(time * 90.0), cos(time * 77.0)) * 3.0 * _tremble)
 	var groove := Rect2(cx - half + 56.0, cy - 8.0, (half - 56.0) * 2.0, 16.0)
 	var steel := Rect2(groove.position.x - 7.0, groove.position.y - 6.0, groove.size.x + 14.0, groove.size.y + 12.0)
 	_aura(steel, cx, cy, time)
@@ -191,15 +197,18 @@ func _draw() -> void:
 	draw_line(steel.position + Vector2(0, 2.5), steel.position + Vector2(steel.size.x, 2.5), Color(1, 1, 1, 0.18), 1.0)
 	draw_rect(groove, Color(0.03, 0.0, 0.02, 0.97))
 	if open < 0.98: return
-	var fraction := clampf(value / maxf(1.0, max_value), 0.0, 1.0)
+	var whole := origin if origin > max_value else max_value
+	var fraction := clampf(value / maxf(1.0, whole), 0.0, 1.0)
 	# On arrival the health fills the groove from empty to full (design section 7).
 	fraction = minf(fraction, clampf((_intro - 0.9) / 0.5, 0.0, 1.0))
-	var ghost := clampf(ghost_value / maxf(1.0, max_value), 0.0, 1.0)
+	var ghost := clampf(ghost_value / maxf(1.0, whole), 0.0, 1.0)
 	var live_width := groove.size.x * (1.0 - clampf(cut, 0.0, 0.95))
+	var full_width := groove.size.x if whole > max_value else live_width
 	if ghost > fraction:
-		draw_rect(Rect2(groove.position.x + live_width * fraction, groove.position.y, live_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.92))
+		# Pure white (2026-10-24): drawn with the bar's tint undone.
+		draw_rect(Rect2(groove.position.x + full_width * fraction, groove.position.y, full_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.95))
 	if cut > 0.0: EnemyBars.corrupted(self, Rect2(groove.position + Vector2(live_width, 0), Vector2(groove.size.x - live_width, groove.size.y)), time)
-	var fill := Rect2(groove.position, Vector2(live_width * fraction, groove.size.y))
+	var fill := Rect2(groove.position, Vector2(full_width * fraction, groove.size.y))
 	if fill.size.x > 0.5:
 		var hot := accent.lerp(Color(1.0, 0.15, 0.15), clampf((0.35 - fraction) / 0.35, 0.0, 1.0))
 		draw_rect(fill, hot.darkened(0.35))

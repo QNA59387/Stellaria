@@ -296,6 +296,8 @@ var final_due := -1.0
 var rush_next := INF
 var rush_spawned := 0
 var boss_intro := 0.0
+var boss_waiting := 0 # a boss is due and waits for the meteors on the field (BossFlow.advance)
+var boss_dying: Dictionary = {} # the staged boss death (BossFlow._step_dying)
 # Boss presentation (BossFx, W2): time effect (scale for `boss_time_left` real seconds), white
 # flash, and the charge darkening (seconds left and the 0..1 level that follows it).
 var boss_time_scale := 1.0
@@ -787,11 +789,11 @@ func _record_defeat(enemy: Dictionary) -> void:
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
 ## User request 2026-10-15 (no chests): a fallen boss showers experience, worth `levels` level-ups in all.
-func drop_boss_experience(at: Vector2, levels: float) -> void:
+func drop_boss_experience(at: Vector2, levels: float, spread: float = 1.0) -> void:
 	var pieces := 18
 	var each := int(maxf(1.0, float(next_xp) * levels / float(pieces)))
 	for i in pieces:
-		gems.append({"pos": at, "value": each, "units": float(each) / xp_unit(), "age": 0.0, "velocity": Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(90, 220), "attract": 0.35})
+		gems.append({"pos": at, "value": each, "units": float(each) / xp_unit(), "age": 0.0, "velocity": Vector2.RIGHT.rotated(float(i) * TAU / float(pieces) + rng.randf_range(-0.2, 0.2)) * rng.randf_range(90, 220) * spread, "attract": 0.35 if spread <= 1.0 else 0.0})
 
 ## Summoned meteors give no experience (hatchlings, time summons, the boss's pattern summons; user request 2026-10-17).
 func _drop_gem(enemy: Dictionary) -> void:
@@ -1031,7 +1033,7 @@ func minion_count() -> int:
 
 func has_spawn_slot() -> bool:
 	# Minions do not use ordinary slots.
-	return not BossFlow.fighting(self) and enemies.size()-minion_count() < ORDINARY_CAP
+	return not BossFlow.fighting(self) and boss_waiting == 0 and enemies.size()-minion_count() < ORDINARY_CAP
 
 ## Room for one more summoned or hatched minion (warnings about to become one count too).
 func has_minion_slot() -> bool:
@@ -1271,6 +1273,10 @@ func play_rect() -> Rect2:
 	return Rect2(field.position + Vector2(0, 78.0 * k), field.size - Vector2(0, 78.0 * k))
 
 ## Where the ship may go (BOUNDS scaled to the field).
+## Where boss patterns aim (2026-10-24: they stopped at the old HUD strip, 78 px down, while the ship can fly to the top).
+func attack_rect() -> Rect2:
+	return player_bounds().grow(12.0)
+
 func player_bounds() -> Rect2:
 	var k := field_k()
 	return Rect2(field.position + BOUNDS.position * k, BOUNDS.size * k)

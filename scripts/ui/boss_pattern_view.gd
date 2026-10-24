@@ -446,14 +446,12 @@ static func _zone_shape(c: CanvasItem, zone: Dictionary, col: Color, ready: floa
 			var field: Rect2 = zone.get("field", Rect2(0, 0, 1280, 720))
 			c.draw_rect(field, Color(tone, fill_alpha * 0.55))
 			if not gone:
-				for k in 14:
-					var seed_at := Vector2(fposmod(float(k) * 397.0, field.size.x), fposmod(float(k) * 263.0, field.size.y)) + field.position
-					var reach := 40.0 + 160.0 * ready
-					var crack := PackedVector2Array([seed_at])
-					for step in 4:
-						crack.append(crack[crack.size() - 1] + Vector2.from_angle(float(k) * 1.7 + float(step) * 0.9) * reach * 0.3)
-					c.draw_polyline(crack, Color(tone.lerp(WHITE_HOT, 0.4), 0.3 + 0.6 * ready), 2.0 + 2.0 * ready, false)
-				_glow_ring(c, at, 60.0 + 200.0 * ready, tone, 4.0, 0.6 + 0.4 * ready)
+				# 2026-10-24 (the cracks read as "worms"): rings of force roll out from the boss, faster as the strike nears, and
+				# the light gathers on the boss -- the danger plainly comes from it; the shelters' shadows are the way out.
+				for k in 4:
+					var wave := fposmod(time * (0.6 + 1.4 * ready) + float(k) * 0.25, 1.0)
+					_glow_ring(c, at, 40.0 + 900.0 * wave, tone, 3.0 + 3.0 * ready, (1.0 - wave) * (0.35 + 0.5 * ready))
+				_glow_ring(c, at, 70.0 * (1.0 - 0.6 * ready), tone.lerp(WHITE_HOT, 0.5), 5.0, 0.6 + 0.4 * ready)
 		"fan", "sector":
 			var reach := float(zone.get("reach", 1500.0))
 			var spread := float(zone.spread)
@@ -739,7 +737,19 @@ static func cover(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		var appear := clampf((float(item.total) - float(item.life)) / 0.25, 0.0, 1.0)
 		var away := at.direction_to(boss.pos).rotated(PI) if not boss.is_empty() else Vector2.DOWN
 		var shelter := PackedVector2Array([at + away.orthogonal() * r, at + away.orthogonal() * r * 1.6 + away * 160.0, at - away.orthogonal() * r * 1.6 + away * 160.0, at - away.orthogonal() * r])
-		c.draw_polygon(shelter, PackedColorArray([Color(0.4, 0.9, 1.0, 0.16 * appear), Color(0.4, 0.9, 1.0, 0.0), Color(0.4, 0.9, 1.0, 0.0), Color(0.4, 0.9, 1.0, 0.16 * appear)]))
+		c.draw_polygon(shelter, PackedColorArray([Color(0.4, 0.9, 1.0, 0.30 * appear), Color(0.4, 0.9, 1.0, 0.04), Color(0.4, 0.9, 1.0, 0.04), Color(0.4, 0.9, 1.0, 0.30 * appear)]))
+		# The safe shadow's edges and light running down it (2026-10-24: the shelter looked flat).
+		var time: float = float(s.elapsed)
+		c.draw_line(shelter[0], shelter[1], Color(0.55, 0.95, 1.0, 0.7 * appear), 2.0, true)
+		c.draw_line(shelter[3], shelter[2], Color(0.55, 0.95, 1.0, 0.7 * appear), 2.0, true)
+		for k in 3:
+			var down := fposmod(time * 0.8 + float(k) / 3.0, 1.0)
+			c.draw_line(shelter[0].lerp(shelter[1], down), shelter[3].lerp(shelter[2], down), Color(0.6, 0.95, 1.0, 0.35 * (1.0 - down) * appear), 2.0, true)
+		# A dome of light over the hexagon, its rim turning.
+		c.draw_circle(at, r * 1.6 * appear, Color(0.35, 0.8, 1.0, 0.10))
+		for k in 3:
+			var turn := time * 1.5 + float(k) * TAU / 3.0
+			c.draw_arc(at, r * 1.6 * appear, turn, turn + 1.2, 16, Color(0.6, 0.95, 1.0, 0.8), 2.5, true)
 		var hexagon := PackedVector2Array()
 		for k in 6: hexagon.append(at + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * r * appear)
 		c.draw_colored_polygon(hexagon, Color(0.10, 0.22, 0.34, 0.95))

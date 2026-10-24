@@ -25,7 +25,7 @@ const BossPatterns = preload("res://scripts/combat/boss_patterns.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const BossFinale = preload("res://scripts/combat/boss_finale.gd")
 ## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
-const MAX_RUSHERS := 3
+const MAX_RUSHERS := 5 # 2026-10-24: up to five, each with its bar
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
 # HP ratios (of the current bar) at which the next phase starts. The phase logic, the HUD markers
@@ -77,6 +77,7 @@ static func begin(s: RefCounted, kind: int) -> Dictionary:
 	s.trails.clear(); s.mine_zones.clear(); s.waves.clear(); s.prism_waves.clear()
 	s.boss_hazards.clear(); s.pending_boss_volleys.clear(); s.corner_sweeps.clear()
 	s.BossSpecial.clear(s)
+	s.boss_waiting = 0
 	s.encounter_stage = "mid_boss" if kind == 13 else "final_boss"
 	if kind == 13:
 		s.mid_boss_spawned = true; s.mid_boss_started_at = s.elapsed
@@ -92,17 +93,43 @@ static func begin(s: RefCounted, kind: int) -> Dictionary:
 
 static func advance(s: RefCounted, dt: float) -> void:
 	s.boss_intro = maxf(0,s.boss_intro-dt)
+	_step_dying(s, dt)
 	if not s.spawning or fighting(s): return
-	if not s.mid_boss_spawned and s.elapsed >= MID_BOSS_TIME and s.has_spawn_slot():
-		begin(s,13)
+	# 2026-10-24: when a boss is due, no new meteors come and the boss appears once the ones on the field are destroyed.
+	if s.boss_waiting != 0:
+		if s.enemies.is_empty(): begin(s, s.boss_waiting)
+		return
+	if not s.mid_boss_spawned and s.elapsed >= MID_BOSS_TIME:
+		_call(s, 13)
 	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
-		begin(s,14)
+		_call(s, 14)
 	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot() and rusher_count(s) < MAX_RUSHERS:
 		s.spawn_enemy(Vector2.INF,26)
 		# User request 2026-10-15: the first comes 30 s after the final boss falls, then the gap shrinks by
 		# 5 s each time (30, 25, 20, 15, 10, 5) and stays at 5 s.
 		s.rush_spawned += 1
 		s.rush_next = s.elapsed+maxf(5.0,35.0-5.0*float(s.rush_spawned))
+		s.event.emit("rush_arrive")
+
+static func _call(s: RefCounted, kind: int) -> void:
+	if s.enemies.is_empty(): begin(s, kind)
+	else: s.boss_waiting = kind
+
+## The staged death (2026-10-24): for DEATH_BODY s the body whitens and trembles while the camera closes in; then it bursts, the
+## experience scatters all round and the 격파 card shows.
+const DEATH_BODY := 3.2
+static func _step_dying(s: RefCounted, dt: float) -> void:
+	if s.boss_dying.is_empty(): return
+	s.boss_dying.t = float(s.boss_dying.t) + dt
+	var u: float = clampf(float(s.boss_dying.t) / DEATH_BODY, 0.0, 1.0)
+	s.shake.emit(2.0 + 9.0 * u * u, 0.1)
+	if float(s.boss_dying.t) < DEATH_BODY: return
+	var at: Vector2 = s.boss_dying.pos
+	s.drop_boss_experience(at, float(s.boss_dying.levels), 2.6)
+	s.effect.emit("boss_burst", at, Vector2.ZERO, float(s.boss_dying.radius))
+	s.shake.emit(16.0, 0.9)
+	s.event.emit("boss_defeated")
+	s.boss_dying = {}
 
 static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void:
 	e.phase_flash = maxf(0,float(e.phase_flash)-raw_dt)
@@ -167,13 +194,14 @@ static func _step_patterns(s: RefCounted, e: Dictionary, ready: bool, warning_dt
 ## round the middle of the field; outside it the ship loses a quarter of its health a second, through the shield.
 static func _phase_three_clock(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.p3_time = float(e.get("p3_time", 0.0)) + dt
-	if float(e.p3_time) < AWAKEN_TIME: return
-	if not bool(e.get("awakened", false)):
+	if float(e.p3_time) >= AWAKEN_TIME and not bool(e.get("awakened", false)):
 		e.awakened = true
 		s.effect.emit("boss_phase", e.pos, Vector2.ZERO, float(e.radius) * 3.0)
 		s.event.emit("boss_roar")
 		s.shake.emit(10.0, 0.6)
-	var left: float = clampf(1.0 - (float(e.p3_time) - AWAKEN_TIME) / STORM_TIME, 0.0, 1.0)
+	# 2026-10-24: like a closing ring, from the start of phase 3 the usable field shrinks toward the middle and is gone when the
+	# clock reaches 0 (the clock itself kills nobody; the field does).
+	var left: float = clampf(1.0 - float(e.p3_time) / AWAKEN_TIME, 0.0, 1.0)
 	var field: Rect2 = s.field
 	s.storm = {"pos": field.get_center(), "radius": field.size.length() * 0.5 * left}
 	if Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius) and not s.dying and not s.over:
@@ -257,7 +285,7 @@ static func corner_points(corner: int, area: Rect2 = Rect2(0, 78, 1280, 642)) ->
 static func start_corner_sweeps(s: RefCounted, count: int) -> void:
 	var order := [2, 3, 0, 1]
 	for i in mini(count, 4):
-		var points := corner_points(order[i], s.play_rect())
+		var points := corner_points(order[i], s.attack_rect())
 		var a: Vector2 = points[1]
 		var b: Vector2 = points[2]
 		var direction := (b - a).normalized()
@@ -340,9 +368,11 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.hostile.clear()
 	s.boss_hazards.clear(); s.pending_boss_volleys.clear(); s.corner_sweeps.clear()
 	s.BossSpecial.clear(s)
+	# The boss's mini 절단자 go with it (they are its summons, not the survival 절단자).
+	s.enemies = s.enemies.filter(func(other: Dictionary) -> bool: return not other.has("mini_cutter"))
 	# User request 2026-10-15: the treasure/special chest is gone. A fallen boss showers experience instead:
 	# the mid boss is worth 1.5 level-ups, the final boss 3.
-	s.drop_boss_experience(e.pos, 2.5 if int(e.kind) == 13 else 5.0)
+	s.boss_dying = {"pos": Vector2(e.pos), "radius": float(e.radius), "levels": 2.5 if int(e.kind) == 13 else 5.0, "t": 0.0}
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.last_boss_kind = int(e.kind)
@@ -350,9 +380,8 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.effect.emit("boss_death", e.pos, Vector2.ZERO, float(e.radius))
 	s.shake.emit(14.0, 1.3)
 	s.BossFx.death(s)
-	s.event.emit("boss_defeated")
 	# User request 2026-10-16: the special cards come from the bosses now.
-	s.queue_special_draw(3.3) # after the death sequence and the felled card
+	s.queue_special_draw(DEATH_BODY + 3.0) # after the death sequence and the felled card
 
 static func codex_lines(kind: int) -> Array[String]:
 	# Boss pattern description without the name line; percentages come from PHASE_THRESHOLDS.

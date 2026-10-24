@@ -46,6 +46,7 @@ static func hit_core(s: RefCounted, target: Dictionary, amount: float) -> void:
 	s.total_damage += amount # Source core hit: full shot damage, overkill included.
 	s.note_damage(minf(amount,maxf(0.0,float(target.hp))))
 	target.hp -= amount
+	s.damaged.emit(target.pos, amount, "block", int(target.get("id", -1)), target.hp <= 0) # grey numbers on the shield (2026-10-24)
 	if target.hp > 0: return
 	s.boss_cores.erase(target)
 	var e := owner(s,int(target.owner))
@@ -152,8 +153,9 @@ static func _throw_rocks(s: RefCounted, dt: float) -> void:
 ## The final boss's mini cutters (user request 2026-10-23): when the evolved form falls to half health it calls one mini 절단자
 ## (5000 health). It aims, dashes at the ship, and at the end of the dash it is gone: an explosion stays where it ended and it splits
 ## into two tiny ones (1000 health) that do the same, without splitting again. Dash reach and explosion size go with the size.
-const MINI_CUTTER := {"mini": {"health": 5000.0, "radius": 34.0, "reach": 620.0, "blast": 150.0, "aim": 0.85},
-	"tiny": {"health": 1000.0, "radius": 22.0, "reach": 430.0, "blast": 100.0, "aim": 0.65}}
+# 2026-10-24: 0.85 of a 절단자, then two of 0.5 (they were far too small).
+const MINI_CUTTER := {"mini": {"health": 5000.0, "radius": 85.0, "reach": 620.0, "blast": 190.0, "aim": 0.85},
+	"tiny": {"health": 1000.0, "radius": 50.0, "reach": 430.0, "blast": 130.0, "aim": 0.65}}
 const MINI_DASH_SPEED := 1300.0
 const MINI_BLAST_DELAY := 0.5
 
