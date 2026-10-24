@@ -77,6 +77,7 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var player_knock := Vector2.ZERO
+var xp_pops := 0 # gems picked up, counted for the pop effect
 ## Where bouncing shots turn; empty = the field. The tutorial's practice box sets its own walls (2026-10-24).
 var bounce_box := Rect2() # the bounce from a collision (2026-10-24)
 var dash_time := 0.0
@@ -741,6 +742,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	Effects.pickups(self, dt)
 	Progression.tick_merges(self, dt)
 	for gem: Dictionary in gems.duplicate():
+		gem.age = float(gem.get("age", 0.0)) + dt
 		var previous: Vector2 = gem.pos
 		if player.distance_to(gem.pos) < 100 * (1 + stat("magnet")) or gem.attract > 0:
 			gem.attract += dt
@@ -755,6 +757,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			orbs_collected += 1
 			gems.erase(gem)
 			event.emit("xp")
+			xp_pops += 1 # the ship's small pickup pop (world.gd)
 	for chest: Dictionary in chests.duplicate():
 		# Not during the death sequence: the source opens a draw there and the run
 		# then never ends (P4-02 finding). The chest simply stays on the ground.
@@ -788,14 +791,36 @@ func drop_boss_experience(at: Vector2, levels: float) -> void:
 	var pieces := 18
 	var each := int(maxf(1.0, float(next_xp) * levels / float(pieces)))
 	for i in pieces:
-		gems.append({"pos": at, "value": each, "velocity": Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(90, 220), "attract": 0.35})
+		gems.append({"pos": at, "value": each, "units": float(each) / xp_unit(), "age": 0.0, "velocity": Vector2.RIGHT.rotated(rng.randf() * TAU) * rng.randf_range(90, 220), "attract": 0.35})
 
 ## Summoned meteors give no experience (hatchlings, time summons, the boss's pattern summons; user request 2026-10-17).
 func _drop_gem(enemy: Dictionary) -> void:
 	if is_minion(enemy) or bool(enemy.get("boss_summoned", false)): return
 	var gem_base := 180.0 if int(enemy.kind) in BossFlow.KINDS else (12.0 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6.0) * ORDINARY_XP_BONUS
-	gems.append({"pos":enemy.pos,"value":int(gem_base*pow(1+elapsed/180,1.25)),
+	var value := int(gem_base*pow(1+elapsed/180,1.25))
+	gems.append({"pos":enemy.pos,"value":value,"units":float(value)/xp_unit(),"age":0.0,
 		"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(70,150)+enemy.velocity*0.12,"attract":0.0})
+	_maybe_drop_absorb(enemy.pos)
+
+## One ordinary meteor's experience right now: the unit the gem grades count in (2026-10-24).
+func xp_unit() -> float:
+	return maxf(1.0, 6.0 * ORDINARY_XP_BONUS * pow(1 + elapsed / 180, 1.25))
+
+## Experience left lying about (2026-10-24): once 30 gems wait on the field or one has lain 20 s, a kill may drop an 흡수 pickup, more
+## likely the more is waiting, certain at 120 gems or 40 s. Only one at a time: none while one lies on the field.
+func _maybe_drop_absorb(at: Vector2) -> void:
+	if gems.size() < 30:
+		var oldest := 0.0
+		for gem: Dictionary in gems: oldest = maxf(oldest, float(gem.get("age", 0.0)))
+		if oldest < 20.0: return
+		absorb_chance_from(0.03 + (oldest - 20.0) / 20.0 * 0.97, at)
+		return
+	absorb_chance_from(0.03 + float(gems.size() - 30) / 90.0 * 0.97, at)
+
+func absorb_chance_from(chance: float, at: Vector2) -> void:
+	for pickup: Dictionary in buff_pickups:
+		if String(pickup.kind) == "absorb": return
+	if rng.randf() < clampf(chance, 0.0, 1.0): buff_pickups.append({"pos": at, "kind": "absorb", "age": 0.0})
 
 func _scale_enemy_health(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return

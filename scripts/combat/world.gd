@@ -262,6 +262,10 @@ func _publish_diagnosis(dt: float) -> void:
 func _process(dt: float) -> void:
 	if state == null: return
 	_publish_diagnosis(dt)
+	if state.xp_pops > _xp_pops_seen:
+		_xp_pops_seen = state.xp_pops
+		xp_pop_life = 0.22
+	xp_pop_life = maxf(0.0, xp_pop_life - dt)
 	# The player's graphics setting: fixed high or low, or automatic.
 	match App.graphics:
 		"high": if quality_auto and quality != 0: _set_quality(0)
@@ -2204,6 +2208,11 @@ func _draw_glow() -> void:
 		_perf_add("glow", perf_t)
 		perf["glow_spots"] = float(perf.get("glow_spots", 0.0)) + float(glows.size())
 
+const XpArt = preload("res://scripts/ui/xp_art.gd")
+var xp_textures: Array[Texture2D] = [preload("res://assets/xp/xp_0.png"), preload("res://assets/xp/xp_1.png"), preload("res://assets/xp/xp_2.png"), preload("res://assets/xp/xp_3.png"), preload("res://assets/xp/xp_4.png")]
+var _xp_pops_seen := 0
+var xp_pop_life := 0.0
+
 ## Profiling (tests/perf_probe.gd): microseconds spent per section, summed while `perf_on`.
 var perf_on := false
 var perf: Dictionary = {}
@@ -2407,16 +2416,23 @@ func _draw_world() -> void:
 		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
+		# The last 3 s (2026-10-24): it blinks, faster as the end nears, so it reads "pick me up now".
+		var left: float = 12.0 - float(pickup.age)
+		if left < 3.0 and fposmod(float(pickup.age) * lerpf(10.0, 3.0, left / 3.0), 1.0) < 0.35: continue
 		Icons.draw_pickup(self, UI_FONT, String(pickup.kind), pickup.pos, state.elapsed)
 	if perf_on: _perf_add("sec_fields_trails_zones", sec_t); sec_t = Time.get_ticks_usec()
+	# Experience crystals (2026-10-24): the baked images by grade, bobbing a little.
 	for gem: Dictionary in state.gems:
-		var gem_tier: int = Visuals.xp_tier(int(gem.value))
-		Visuals.xp_gem(self, gem.pos, gem_tier, state.elapsed)
-		glows.append([gem.pos, (5.0 + 0.7 * float(gem_tier)) * 2.2, Color(Visuals.XP_COLOURS[gem_tier], 0.35)])
+		var grade: int = XpArt.grade_of(float(gem.get("units", 1.0)))
+		var px: float = 20.0 + 5.0 * float(grade)
+		var bob: float = sin(state.elapsed * 3.0 + float(gem.pos.x) * 0.05) * 1.5
+		draw_texture_rect(xp_textures[grade], Rect2(Vector2(gem.pos) - Vector2(px, px) * 0.5 + Vector2(0, bob), Vector2(px, px)), false)
+		if grade >= 2: glows.append([gem.pos, px * 0.6, Color(XpArt.COLOURS[grade], 0.3)])
 	for merge: Dictionary in state.gem_merges:
+		var mgrade: int = XpArt.grade_of(float(merge.get("units", 1.0)))
 		for orb: Dictionary in merge.orbs:
-			draw_circle(orb.pos,3,Color("70f5c2"))
-		draw_circle(merge.pos,7,Color(0.3,1,0.8,0.15))
+			draw_texture_rect(xp_textures[XpArt.grade_of(float(orb.get("units", 1.0)))], Rect2(Vector2(orb.pos) - Vector2(10, 10), Vector2(20, 20)), false)
+		draw_circle(merge.pos, 10.0 + 4.0 * float(mgrade), Color(XpArt.COLOURS[mgrade], 0.18))
 	for chest: Dictionary in state.chests:
 		var chest_index := clampi(int(chest.tier), 0, 7)
 		var texture := chest_textures[chest_index]
@@ -2871,6 +2887,10 @@ func _draw_world() -> void:
 		draw_line(warning.pos-Vector2(12,0),warning.pos+Vector2(12,0),Color("e8d2ff"),2)
 		draw_line(warning.pos-Vector2(0,12),warning.pos+Vector2(0,12),Color("e8d2ff"),2)
 	# Companions (user request 2026-10-20): models in the ships' language, see CompanionArt.
+	# Picking up experience: a small quick pop round the ship (2026-10-24).
+	if xp_pop_life > 0.0:
+		var xp_u: float = 1.0 - xp_pop_life / 0.22
+		draw_arc(state.player, 16.0 + 14.0 * xp_u, 0.0, TAU, 32, Color(0.6, 1.0, 0.85, 0.75 * (1.0 - xp_u)), 2.0, true)
 	# 근접 사격's reach (2026-10-24): a faint blue ring at the distance that counts as close.
 	if state.stat("closeshot") > 0: draw_arc(state.player, state.Effects.CLOSE_RANGE, 0.0, TAU, 96, Color(0.35, 0.65, 1.0, 0.22), 2.0, true)
 	if state.stat("orbit") > 0: draw_arc(state.player, 90.0, 0.0, TAU, 64, Color(0.7, 0.9, 1.0, 0.28), 1.5, true) # the satellites' path
@@ -3033,6 +3053,15 @@ func _draw_world() -> void:
 			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
 			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
 			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
+		elif flash.kind == "pickup_pop" or flash.kind == "gem_merge":
+			# A buff left too long goes with a small pop; merging gems flash where they meet (2026-10-24).
+			var pop_u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			var pop_colour := Color(1, 1, 1) if flash.kind == "pickup_pop" else Color(0.6, 1.0, 0.85)
+			draw_circle(flash.pos, float(flash.radius) * (0.3 + 0.5 * pop_u), Color(pop_colour, 0.55 * (1.0 - pop_u)))
+			draw_arc(flash.pos, float(flash.radius) * (0.5 + 1.2 * pop_u), 0.0, TAU, 32, Color(pop_colour, 0.9 * (1.0 - pop_u)), 2.0, true)
+			for k in 6:
+				var spark_dir := Vector2.from_angle(float(k) * TAU / 6.0 + 0.3)
+				draw_line(Vector2(flash.pos) + spark_dir * float(flash.radius) * (0.6 + pop_u), Vector2(flash.pos) + spark_dir * float(flash.radius) * (0.9 + 1.3 * pop_u), Color(pop_colour, 0.8 * (1.0 - pop_u)), 1.5, true)
 		elif flash.kind == "refract_split":
 			# 굴절 분열: a white-violet burst where the lance splits, with two short rays along the pieces.
 			var split_u: float = 1.0 - clampf(float(flash.life) / 0.4, 0.0, 1.0)

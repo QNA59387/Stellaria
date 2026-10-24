@@ -1,6 +1,7 @@
 extends SceneTree
 ## 2026-10-18: the ESC panel's codex pages. Seven tabs; list on the left, page on the right; meteor pictures from the game's own world drawing;
 ## buffs and cards with their colours; the odds as bars; coloured numbers in the text.
+const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const State = preload("res://scripts/core/run_state.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
@@ -42,7 +43,7 @@ func verify() -> void:
 	for id in order:
 		if CodexData.text_of(id) == "": all_described = false
 	check(all_described, "every listed meteor has a description")
-	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), 3000.0) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), 30000.0) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0 * 0.271), "health as the game spawns it")
+	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), BossFlow.MID_BOSS_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), BossFlow.FINAL_BOSS_HEALTH * BossFlow.FINAL_BOSS_BARS) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0 * 0.271), "health as the game spawns it")
 	# --- Meteor codex: names only, ??? until discovered, the page of a known one.
 	var made := view_of(s, {0: true, 20: true})
 	var panel: RefCounted = made[0]

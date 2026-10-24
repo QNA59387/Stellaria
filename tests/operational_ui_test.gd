@@ -49,7 +49,7 @@ func verify() -> void:
 	var s := State.new(); s.setup(catalog,6001)
 	check(Info.TABS.size() == 9 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.SETTINGS] == "화면 설정" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"nine tabs: the combo, badge and perk tabs are gone, the display and sound settings are in")
 	var stats := Info.stat_lines(s)
-	check(stats[0] == "공격력  7.0" and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5.0%" and stats[4] == "이동 속도  210","base ship statistics use the source formulas")
+	check(stats[0] == "공격력  %.1f" % s.attack_damage() and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5%  (피해 200%)" and stats[4] == "이동 속도  210","base ship statistics use the current formulas (attack 10.5 base since 2026-10-23)")
 	check(stats.has("버프 드롭  1.0%") and stats.has("특수 효과  없음") and stats[-1] == "없음","base ship has the base buff drop chance and nothing running")
 	s.active_buffs["rapid"] = 7.25; s.phase_charges = 2
 	var freeze_card: Dictionary = s.pool.filter(func(card: Dictionary) -> bool: return String(card.effect) == "freeze")[0]

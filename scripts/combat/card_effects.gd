@@ -362,4 +362,6 @@ static func pickups(s: RefCounted, dt: float) -> void:
 		if pickup.pos.distance_to(s.player) < 22.5:
 			collect(s,pickup.kind)
 			s.buff_pickups.erase(pickup)
-		elif pickup.age > 12: s.buff_pickups.erase(pickup)
+		elif pickup.age > 12:
+			s.buff_pickups.erase(pickup)
+			s.effect.emit("pickup_pop", pickup.pos, Vector2.ZERO, 22.0) # gone with a small pop (2026-10-24)
