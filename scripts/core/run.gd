@@ -295,6 +295,7 @@ func _physics_process(dt: float) -> void:
 	elif not state.cards.is_empty() and modal_kind == "cards":
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
+		_auto_pick_clock()
 	_update_music()
 	var logic_from := Time.get_ticks_usec()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
@@ -1239,6 +1240,38 @@ func _choice_input_held() -> bool:
 	for action: String in CARD_GATE_KEYS:
 		if InputMap.has_action(action) and Input.is_action_pressed(action): return true
 	return false
+
+## Cards left unchosen for AUTO_PICK s are chosen for the player (user request 2026-10-24): the recommended card (CardValue), else the
+## first; the last AUTO_WARN s are counted down under the cards.
+const AUTO_PICK := 20.0
+const AUTO_WARN := 10.0
+func _auto_pick_clock() -> void:
+	if card_hint != null and is_instance_valid(card_hint):
+		var left := AUTO_PICK - card_age
+		if left <= AUTO_WARN: card_hint.text = "%d초 후 추천 카드 자동 선택" % ceili(maxf(0.0, left))
+	if card_age < AUTO_PICK or state.cards.is_empty(): return
+	var best := int(card_advice.get("best", -1)) if card_advice is Dictionary else -1
+	if best < 0 or best >= state.cards.size():
+		best = 0
+		var results: Array = CardValue.recommend(state, state.cards).get("results", [])
+		var top := -INF
+		for i in results.size():
+			if float(results[i].get("score", 0.0)) > top: top = float(results[i].score); best = i
+	if _real_chest():
+		if state.chest_selected < 0: state.select_chest_card(best)
+		state.chest_reveal_timer = 99.0
+		if state.confirm_chest_card() and state.cards.is_empty():
+			overlay.hide()
+			modal_kind = ""
+		else: _show_cards()
+		return
+	if state.choose_card(best) and state.cards.is_empty():
+		card_key = ""
+		overlay.hide()
+		modal_kind = ""
+	elif not state.cards.is_empty():
+		card_key = ""
+		_show_cards()
 
 func _select_card(index: int) -> void:
 	if modal_kind != "cards": return # nothing is chosen while the level-up moment plays or a panel covers the cards

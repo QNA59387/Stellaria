@@ -182,8 +182,14 @@ static func line_note(s: RefCounted, card: Dictionary) -> String:
 ## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
 static func note(s: RefCounted, card: Dictionary) -> String:
 	if card.has("line_id"): return line_note(s, card)
-	if String(card.get("note", "")) != "": return String(card.note)
-	if s == null: return ""
+	var own := String(card.get("note", ""))
+	if s == null: return own
+	var live := _catalog_live(s, card)
+	if live == "": return own
+	return live + ("\n" + own if own != "" else "")
+
+## Where a catalog card's stat stands now and with the card (2026-10-24: 버프 드롭 확률 showed only its cap).
+static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
 	# 2026-10-24: totals from 100% (no plus sign), the ship's kit and its starting upgrade included, then what this card makes it.
 	var value := float(card.get("value", 0.0))
 	var kits: GDScript = s.ShipKits
@@ -197,11 +203,11 @@ static func note(s: RefCounted, card: Dictionary) -> String:
 		"magnet": return pct.call(1.0 + s.stat("magnet"), 1.0 + s.stat("magnet") + value)
 		"crit": return pct.call(minf(0.8, 0.05 + s.stat("crit")), minf(0.8, 0.05 + s.stat("crit") + value))
 		"crit_dmg": return "현재 %d%% → %d%%" % [roundi(200.0 + s.stat("crit_dmg")), roundi(200.0 + s.stat("crit_dmg") + value)]
-		"fire_power": return "현재 화상 %d%%" % roundi(s.Synergy.burn_scale(s) * 100.0)
+		"fire_power": return "현재 화상 %d%% → %d%%" % [roundi(s.Synergy.burn_scale(s) * 100.0), roundi((s.Synergy.burn_scale(s) + 0.15 * value) * 100.0)]
 		"hp": return "현재 %d → %d" % [roundi(float(s.max_hp)), roundi(float(s.max_hp) + value)]
 		"shield": return "현재 %d → %d" % [roundi(s.stat("shield")), roundi(s.stat("shield") + value)]
-		"regen": return "현재 초당 %s" % ("%.1f" % s.hp_regen_rate())
-		"buff_drop": return "현재 %s%%" % ("%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop")) * 100.0))
+		"regen": return "현재 초당 %s → %s" % ["%.1f" % s.hp_regen_rate(), "%.1f" % (s.hp_regen_rate() + value)]
+		"buff_drop": return "현재 %s%% → %s%%" % ["%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop")) * 100.0), "%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop") + value) * 100.0)]
 	return ""
 
 ## The description with its live numbers filled in. `s` may be null (the codex outside a run): then the first pick is shown.
