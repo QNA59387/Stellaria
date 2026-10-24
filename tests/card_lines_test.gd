@@ -38,7 +38,7 @@ func verify() -> void:
 	check(CardLines.allowed(slow, 0.0, 20).size() == 7 and CardLines.allowed(slow, 60.0, 20).is_empty(), "empty line offers all, a full line none")
 	check(CardLines.allowed(slow, 0.0, 3).size() == 7, "신성 is open from level 1 (2026-10-22)")
 	var card := CardLines.make_card(slow, 2, 51.0)
-	check(is_equal_approx(card.value, 9.0) and String(card.note).contains("현재 +51 → +60"), "the value is clamped to the limit and the description shows the stacking")
+	check(is_equal_approx(card.value, 9.0) and String(card.note).contains("현재 51% → 60%"), "the value is clamped to the limit and the description shows the stacking")
 	var steps := {"id": "frost_count", "kind": "steps", "limit": 8.0, "values": [1, 2, 3, 4], "unit": "", "text": "연쇄 적 수", "name": "연쇄", "attr": "전기"}
 	check(CardLines.allowed(steps, 7.0, 1) == [0] and CardLines.allowed(steps, 0.0, 1).size() == 4, "step lines shrink the same way")
 	# --- Drawing: the chosen attribute leads, neutral leads when chosen.
@@ -232,9 +232,9 @@ func verify() -> void:
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
 	check(is_equal_approx(s.attack_damage(), plain_attack), "위기의 힘: nothing at full health")
 	s.hp = 40.0
-	check(is_equal_approx(s.attack_damage(), plain_attack * 1.3), "위기의 힘: +50% x (1 - hp) at 40% health")
+	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.5 * 0.6 / 0.7)), "위기의 힘: +50% x the missing part, full at 30% health")
 	s = fresh(); s.max_hp = 100.0; s.hp = 50.0; s.stats["crisis_rate"] = 60.0
-	check(is_equal_approx(Synergy.crisis_rate(s), 1.3), "위기의 속도: +60% x (1 - hp) at half health")
+	check(is_equal_approx(Synergy.crisis_rate(s), 1.0 + 0.6 * 0.5 / 0.7), "위기의 속도: +60% x the missing part, full at 30% health")
 	s.fire_timer = 0.0
 	s = fresh(); s.max_hp = 100.0; s.hp = 10.0; s.stats["crisis_rate"] = 100.0
 	s.hp = 10.0

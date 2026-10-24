@@ -454,10 +454,11 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	var text_top := rect.position.y + (166.0 if attributed else 150.0)
 	# A cap or condition goes under it, small and grey (user request 2026-10-23: no brackets inside the effect).
 	var note: String = load("res://scripts/ui/card_text.gd").note(run.state, card)
-	var text_bottom := foot_y - 26.0 - (22.0 if note != "" else 0.0)
+	var note_lines: PackedStringArray = note.split("\n") if note != "" else PackedStringArray()
+	var text_bottom := foot_y - 26.0 - 18.0 * float(note_lines.size())
 	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), load("res://scripts/ui/card_text.gd").live(run.state, card), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36), _terms)
-	if note != "": draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0), note, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))
-	var cells := mini(cap, 10)
+	for n in note_lines.size(): draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0 + 18.0 * float(n)), note_lines[n], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))
+	var cells := mini(cap, 10) if cap < 99 else 0 # no cap: no cells and no count (2026-10-24)
 	if cells > 0:
 		var cell_w := minf(16.0, (rect.size.x - 60.0) / float(cells))
 		var start_x := rect.get_center().x - cell_w * float(cells) * 0.5
@@ -476,7 +477,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		draw_rect(ribbon, Color(0.20, 0.85, 0.50, 0.95))
 		draw_rect(ribbon, Color(1, 1, 1, 0.8), false, 1.5)
 		draw_string(FONT_TITLE, Vector2(ribbon.position.x, ribbon.position.y + 20.0), "추천", HORIZONTAL_ALIGNMENT_CENTER, ribbon.size.x, 18, Color(0.02, 0.10, 0.05))
-	var foot := "%d / %d" % [owned, cap]
+	var foot := "%d / %d" % [owned, cap] if cap < 99 else ""
 	if since >= FLIP_TIME and _art_rect().has_point(get_local_mouse_position()): foot += "    SELECT"
 	draw_string(FONT_NUM, Vector2(rect.position.x, rect.end.y - 14.0), foot, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 15, Color(0.80, 0.88, 1.0))
 	# The rim: a gradient between the two colours around the whole plate, plus bright corner marks.

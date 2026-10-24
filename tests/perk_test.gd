@@ -67,8 +67,9 @@ func verify() -> void:
 	var foe := target(s, Vector2(900, 400))
 	s.hostile.append({"pos": Vector2(660, 400), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
 	s.hostile.append({"pos": Vector2(1100, 100), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
-	check(s.try_parry() and s.hostile.size() == 1 and s.bullets.size() == 1, "parry reflects the near shot and leaves the far one")
-	check(s.parry_time > 0.0 and s.parry_landed and not s.try_parry(), "a parry window (it blocks hits since 2026-10-23), then a cooldown")
+	check(s.try_parry() and s.hostile.size() == 2 and s.bullets.is_empty(), "parry returns nothing (2026-10-24)")
+	s.hurt(10.0)
+	check(s.parry_time > 0.0 and is_equal_approx(s.parry_time, Synergy.PARRY_WINDOW) and s.parry_landed and not s.try_parry(), "a 0.5 s window that blocks a hit, then a cooldown")
 	s.parry_cd = 0.0
 	check(s.try_parry(), "ready again once the cooldown is over")
 	s = fresh()
@@ -203,8 +204,8 @@ func verify() -> void:
 	check(not CardLines.available(CardLines.line_by_id("seeker_life"), s.stats, s.owned, 5), "seeker lines wait for a summon source")
 	s.stats["seeker"] = 1.0
 	check(CardLines.available(CardLines.line_by_id("seeker_life"), s.stats, s.owned, 5), "and appear once a seeker card is owned")
-	check(not CardLines.available(CardLines.line_by_id("lifesteal"), s.stats, s.owned, 5), "absorb lines wait for 흡수 sources")
+	check(not CardLines.available(CardLines.line_by_id("kill_heal"), s.stats, s.owned, 5), "absorb lines wait for 흡수 sources")
 	s.stats["leech"] = 1.0
-	check(CardLines.available(CardLines.line_by_id("lifesteal"), s.stats, s.owned, 5), "leech switches absorb on")
+	check(CardLines.available(CardLines.line_by_id("kill_heal"), s.stats, s.owned, 5), "leech switches absorb on")
 	print("PERK checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

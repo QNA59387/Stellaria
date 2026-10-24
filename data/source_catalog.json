@@ -553,7 +553,7 @@
       "tier": 0,
       "effect": "buff_drop",
       "value": 0.004,
-      "description": "버프 드롭 확률 +40%",
+      "description": "버프 드롭 확률 +0.4%",
       "cap": 5,
       "note": "최대 8%"
     },
@@ -663,7 +663,7 @@
       "tier": 1,
       "effect": "buff_drop",
       "value": 0.006,
-      "description": "버프 드롭 확률 +60%",
+      "description": "버프 드롭 확률 +0.6%",
       "cap": 5,
       "note": "최대 8%"
     },
@@ -773,7 +773,7 @@
       "tier": 2,
       "effect": "buff_drop",
       "value": 0.009,
-      "description": "버프 드롭 확률 +90%",
+      "description": "버프 드롭 확률 +0.9%",
       "cap": 5,
       "note": "최대 8%"
     },
@@ -883,7 +883,7 @@
       "tier": 3,
       "effect": "buff_drop",
       "value": 0.013,
-      "description": "버프 드롭 확률 +130%",
+      "description": "버프 드롭 확률 +1.3%",
       "cap": 5,
       "note": "최대 8%"
     },
@@ -994,7 +994,7 @@
       "tier": 4,
       "effect": "buff_drop",
       "value": 0.018,
-      "description": "버프 드롭 확률 +180%",
+      "description": "버프 드롭 확률 +1.8%",
       "cap": 5,
       "note": "최대 8%"
     },
@@ -1641,7 +1641,7 @@
       "tier": 4,
       "effect": "weakpoint",
       "value": 1,
-      "description": "명중한 운석이 받는 피해 +12%",
+      "description": "명중한 운석이 받는 피해 +25%",
       "cap": 3,
       "note": "3초 동안"
     },
@@ -1651,7 +1651,7 @@
       "tier": 4,
       "effect": "closeshot",
       "value": 1,
-      "description": "가까운 운석에게 주는 피해 +30%",
+      "description": "가까운 운석에게 주는 피해 +70%",
       "cap": 3
     },
     {

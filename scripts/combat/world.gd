@@ -2853,6 +2853,8 @@ func _draw_world() -> void:
 		draw_line(warning.pos-Vector2(12,0),warning.pos+Vector2(12,0),Color("e8d2ff"),2)
 		draw_line(warning.pos-Vector2(0,12),warning.pos+Vector2(0,12),Color("e8d2ff"),2)
 	# Companions (user request 2026-10-20): models in the ships' language, see CompanionArt.
+	# 근접 사격's reach (2026-10-24): a faint blue ring at the distance that counts as close.
+	if state.stat("closeshot") > 0: draw_arc(state.player, state.Effects.CLOSE_RANGE, 0.0, TAU, 96, Color(0.35, 0.65, 1.0, 0.22), 2.0, true)
 	if state.stat("orbit") > 0: draw_arc(state.player, 90.0, 0.0, TAU, 64, Color(0.7, 0.9, 1.0, 0.28), 1.5, true) # the satellites' path
 	for i in int(state.stat("orbit")):
 		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*3+i*TAU/maxf(1,state.stat("orbit")))*90
@@ -2876,7 +2878,7 @@ func _draw_world() -> void:
 		_draw_boss_presentation()
 		if perf_on: _perf_add("boss_overlay", menace_t)
 	if state.parry_time > 0.0:
-		var spread: float = 1.0 - state.parry_time / 0.35
+		var spread: float = 1.0 - state.parry_time / 0.55
 		draw_arc(state.player, 40.0 + 110.0 * spread, 0, TAU, 48, Color(0.7, 1.0, 0.95, 0.9 * (1.0 - spread)), 4, false)
 		draw_arc(state.player, 30.0 + 80.0 * spread, 0, TAU, 48, Color(1, 1, 1, 0.7 * (1.0 - spread)), 2, false)
 	if perf_on: _perf_add("sec_sweeps_summons_drones", sec_t); sec_t = Time.get_ticks_usec()

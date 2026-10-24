@@ -185,7 +185,7 @@ func _initialize() -> void:
 	check(is_equal_approx(em.ult_fortress, 1.5) and em.fortress_half, "비상 요새: a broken shield starts 1.5 s of fortress")
 	var near_e := foe(em, em.player + Vector2(100, 0))
 	em.ult_absorbed = 0.0
-	var half_power: float = Ultimates.fortress_power(em) * 0.5
+	var half_power: float = Ultimates.fortress_power(em) * 0.25 # 2026-10-24: 25%
 	step(em, 1.6)
 	check(absf((near_e.max_hp - near_e.hp) - half_power) < 1.0 and em.shield < 1.0, "it ends in a half burst and the shield stays broken")
 	em.invincible = 0.0; em.ult_fortress = 0.0
@@ -239,7 +239,7 @@ func _initialize() -> void:
 	var pieces: Array = pr.bullets.filter(func(x: Dictionary) -> bool: return x.get("split", false))
 	check(removed and pieces.size() == 2 and pieces.all(func(x: Dictionary) -> bool: return is_equal_approx(float(x.damage), float(lance.damage) * 0.75)), "굴절 분열: the shot becomes two of 75%")
 	check(Vector2(pieces[0].velocity).normalized().dot(Vector2(pieces[1].velocity).normalized()) < 0.95, "they split apart")
-	check(is_equal_approx(float(pieces[0].max_speed), float(ShipKits.weapon("piercer").max_speed) * (1.0 + pr.stat("velocity")) * 0.6), "they speed up to 60% of the lance's top speed with speed cards")
+	check(is_equal_approx(float(pieces[0].max_speed), float(ShipKits.weapon("piercer").max_speed) * (1.0 + pr.stat("velocity")) * 0.18), "they speed up to 18% of the lance's top speed with speed cards (2026-10-24)")
 	check(pieces.all(func(x: Dictionary) -> bool: return int(x.pierce) == 0), "split shots do not pierce")
 	pieces[0].pos = Vector2(-20, 400)
 	check(not Synergy.bounce_step(pr, pieces[0]), "a split shot bounces but does not split again")

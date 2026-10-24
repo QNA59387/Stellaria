@@ -5,14 +5,15 @@ extends Control
 
 const BUFF_NAMES := {"explosion": "폭발", "repair": "수리", "phase": "무적", "rapid": "가속", "triple": "다중 사격", "pierce": "관통", "overcharge": "강화 사격", "absorb": "흡수"}
 const BUFF_DETAILS := {
-	"explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해", "repair": "획득 즉시 최대 체력의 50% 수리", "phase": "다음 피해 완전 차단 · 최대 3회",
+	"explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해", "repair": "획득 즉시 최대 체력의 50% 수리", "phase": "다음 피해를 완전히 막음\n최대 3회",
 	"rapid": "12초 동안 이동 속도 +40%", "triple": "12초 동안 발사 탄환 +2", "pierce": "14초 동안 관통 +3", "overcharge": "10초 동안 공격력 +100%",
 	"absorb": "화면의 모든 경험치 구슬을 즉시 끌어당김"}
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const REACH := 36.0
 
 var _panel: PanelContainer
-var _label: Label
+var _label: RichTextLabel
+const Rich = preload("res://scripts/ui/rich.gd")
 
 func _init() -> void:
 	name = "HoverTip"
@@ -34,11 +35,18 @@ func _init() -> void:
 	style.shadow_size = 6
 	_panel.add_theme_stylebox_override("panel", style)
 	add_child(_panel)
-	_label = Label.new()
+	# Coloured like the cards (2026-10-24): numbers gold, key words in their colours, the first line a white title.
+	_label = RichTextLabel.new()
+	_label.bbcode_enabled = true
+	_label.fit_content = true
+	_label.scroll_active = false
 	_label.custom_minimum_size.x = 0.0
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_font_override("font", Fonts.ui())
-	_label.add_theme_font_size_override("font_size", 16)
+	_label.add_theme_font_override("normal_font", Fonts.ui())
+	_label.add_theme_font_override("bold_font", Fonts.ui_bold())
+	_label.add_theme_font_size_override("normal_font_size", 16)
+	_label.add_theme_font_size_override("bold_font_size", 17)
+	_label.add_theme_color_override("default_color", Color(0.88, 0.93, 1.0))
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_label)
 
@@ -68,20 +76,25 @@ func text_at(at: Vector2) -> String:
 					return "%s\n%s\n사라지기까지 %.0f초" % [BUFF_NAMES.get(kind, kind), BUFF_DETAILS.get(kind, ""), maxf(0.0, 12.0 - float(pickup.age))]
 	return ""
 
+var _shown := ""
+
 func _process(_dt: float) -> void:
 	var at := get_viewport().get_mouse_position()
 	var text := text_at(at)
 	if text == "":
 		_panel.visible = false
 		return
-	if _label.text != text:
+	if _shown != text:
 		# A text that only ticks (a buff's seconds left) keeps the panel's size: resizing every frame made it flicker (2026-10-22).
 		var font: Font = Fonts.ui()
 		var widest := 0.0
 		for line in text.split("\n"): widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 		var width := minf(widest + 4.0, 380.0)
-		var same_shape: bool = _panel.visible and text.count("\n") == _label.text.count("\n") and absf(width - _label.custom_minimum_size.x) < 24.0
-		_label.text = text
+		var same_shape: bool = _panel.visible and text.count("\n") == _shown.count("\n") and absf(width - _label.custom_minimum_size.x) < 24.0
+		_shown = text
+		var first := text.get_slice("\n", 0)
+		var rest := text.substr(first.length() + 1) if text.contains("\n") else ""
+		_label.text = "[b][color=#ffffff]%s[/color][/b]%s" % [first, ("\n" + Rich.markup(rest)) if rest != "" else ""]
 		if not same_shape:
 			# Wrap long text at a readable width.
 			_label.custom_minimum_size.x = 0.0

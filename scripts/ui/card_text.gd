@@ -72,6 +72,13 @@ static func split_marks(word: String) -> Array[String]:
 	while end > start and "),.·:".contains(word[end - 1]): end -= 1
 	return [word.substr(0, start), word.substr(start, end - start), word.substr(end)]
 
+## How much of `word` takes the key word's colour: the key itself when the word is the key plus a particle (체력의, 운석에).
+static func key_length(word: String) -> int:
+	if WORDS.has(word): return word.length()
+	for key: String in WORDS:
+		if word.begins_with(key) and word.length() <= key.length() + 2: return key.length()
+	return word.length()
+
 static func keyword_colour(word: String) -> Variant:
 	return _word_colour(word)
 
@@ -88,6 +95,7 @@ static func term_at(words: PackedStringArray, k: int) -> Array:
 	if bare.begins_with("도탄"): return ["도탄", 1]
 	if bare.begins_with("파편"): return ["파편", 1]
 	if bare.begins_with("관통"): return ["관통", 1]
+	if bare == "가까운": return ["가까운", 1]
 	return []
 
 ## What a term does, with the numbers as they stand now (`s` may be null: the base numbers).
@@ -108,27 +116,32 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "맞은 자리에서 사방으로 파편이 튑니다."
 		"관통":
 			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다."
+		"가까운":
+			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
 	return ""
 
 ## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
 static func note(s: RefCounted, card: Dictionary) -> String:
 	if String(card.get("note", "")) != "": return String(card.note)
 	if s == null: return ""
-	var pct := func(v: float) -> String: return "현재 +%d%%" % roundi(v * 100.0)
+	# 2026-10-24: totals from 100% (no plus sign), the ship's kit and its starting upgrade included, then what this card makes it.
+	var value := float(card.get("value", 0.0))
+	var kits: GDScript = s.ShipKits
+	var pct := func(now: float, after: float) -> String: return "현재 %d%% → %d%%" % [roundi(now * 100.0), roundi(after * 100.0)]
 	match String(card.get("effect", "")):
-		"damage": return pct.call(s.stat("damage"))
-		"rate": return pct.call(s.stat("rate"))
-		"speed": return pct.call(s.stat("speed"))
-		"velocity": return pct.call(s.stat("velocity"))
-		"xp": return pct.call(s.stat("xp"))
-		"magnet": return pct.call(s.stat("magnet"))
-		"crit": return "현재 %d%%" % roundi(minf(0.8, 0.05 + s.stat("crit")) * 100.0)
-		"crit_dmg": return "현재 %d%%" % roundi(200.0 + s.stat("crit_dmg"))
-		"fire_power": return "현재 화상 +%d%%" % roundi((s.Synergy.burn_scale(s) - 1.0) * 100.0)
-		"hp": return "현재 %d" % roundi(float(s.max_hp))
-		"shield": return "현재 %d" % roundi(s.stat("shield"))
+		"damage": return pct.call((1.0 + s.stat("damage")) * kits.attack_factor(s), (1.0 + s.stat("damage") + value) * kits.attack_factor(s))
+		"rate": return pct.call((1.0 + s.stat("rate")) * kits.rate_factor(s), (1.0 + s.stat("rate") + value) * kits.rate_factor(s))
+		"speed": return pct.call((1.0 + s.stat("speed")) * kits.speed_factor(s), (1.0 + s.stat("speed") + value) * kits.speed_factor(s))
+		"velocity": return pct.call(1.0 + s.stat("velocity"), 1.0 + s.stat("velocity") + value)
+		"xp": return pct.call(1.0 + s.stat("xp"), 1.0 + s.stat("xp") + value)
+		"magnet": return pct.call(1.0 + s.stat("magnet"), 1.0 + s.stat("magnet") + value)
+		"crit": return pct.call(minf(0.8, 0.05 + s.stat("crit")), minf(0.8, 0.05 + s.stat("crit") + value))
+		"crit_dmg": return "현재 %d%% → %d%%" % [roundi(200.0 + s.stat("crit_dmg")), roundi(200.0 + s.stat("crit_dmg") + value)]
+		"fire_power": return "현재 화상 %d%%" % roundi(s.Synergy.burn_scale(s) * 100.0)
+		"hp": return "현재 %d → %d" % [roundi(float(s.max_hp)), roundi(float(s.max_hp) + value)]
+		"shield": return "현재 %d → %d" % [roundi(s.stat("shield")), roundi(s.stat("shield") + value)]
 		"regen": return "현재 초당 %s" % ("%.1f" % s.hp_regen_rate())
-		"buff_drop": return "현재 %s%%" % ("%.1f" % ((0.01 + s.stat("buff_drop")) * 100.0))
+		"buff_drop": return "현재 %s%%" % ("%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop")) * 100.0))
 	return ""
 
 ## The description with its live numbers filled in. `s` may be null (the codex outside a run): then the first pick is shown.

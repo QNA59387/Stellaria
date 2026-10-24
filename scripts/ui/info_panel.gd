@@ -22,7 +22,7 @@ const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singular
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {
 	"explosion": "획득 즉시 화면 전체 적에게 공격력 500% 피해",
-	"repair": "획득 즉시 최대 체력의 50% 수리", "phase": "다음 피해 완전 차단 · 콤보 유지 · 최대 3회",
+	"repair": "획득 즉시 최대 체력의 50% 수리", "phase": "다음 피해를 완전히 막음 · 콤보 유지 · 최대 3회",
 	"rapid": "12초 동안 이동 속도 +40%", "triple": "12초 동안 발사 탄환 +2",
 	"pierce": "14초 동안 관통 +3", "overcharge": "10초 동안 공격력 +100%",
 	"absorb": "화면의 모든 경험치 구슬을 즉시 끌어당김"}

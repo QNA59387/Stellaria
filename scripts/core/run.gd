@@ -588,9 +588,12 @@ func _build_ui() -> void:
 	root.add_child(fire_button)
 	assist_button = _mode_button("AssistButton", Vector2(1088, 640), _toggle_assist)
 	root.add_child(assist_button)
-	state.fire_mode = App.fire_mode
-	state.aim_assist = App.aim_assist
+	# Removed from play (user request 2026-10-24): the gun always fires on its own; the buttons stay hidden.
+	state.fire_mode = "auto"
+	state.aim_assist = true
 	_show_fire_mode()
+	fire_button.hide()
+	assist_button.hide()
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -969,7 +972,7 @@ func _update_hud() -> void:
 	ult_gauge.locked = state.Ultimates.locked(state)
 	ult_gauge.ready_to_fire = state.ult_ready() and not ult_gauge.locked
 	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate
-	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%  ·  %s" % [ship_ult.name, ship_ult.desc, int(state.ult_charge / State.Ultimates.MAX * 100.0), "스페이스바로 발동" if state.ult_ready() else "처치와 시간으로 충전"]
+	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%" % [ship_ult.name, String(load("res://scripts/ui/ship_select.gd").SHORT.get(state.ship_id, {}).get("ult", ship_ult.desc)), int(state.ult_charge / State.Ultimates.MAX * 100.0)] # short (2026-10-24)
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
 	var boss: Dictionary = State.BossFlow.current(state)

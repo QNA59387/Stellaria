@@ -213,6 +213,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	upgrade_slots.position = Vector2(988, 424)
 	upgrade_slots.size = Vector2(262, 176)
 	add_child(upgrade_slots)
+	upgrade_slots.picked.connect(func(id: String) -> void: if test_zone != null: test_zone.set_upgrade(id))
 	info_rich.bbcode_enabled = true
 	info_rich.scroll_active = false
 	info_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE

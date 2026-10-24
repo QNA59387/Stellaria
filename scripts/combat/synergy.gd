@@ -330,7 +330,7 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 const PERK_PAIRS := {
 	10: [
 		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
-		{"id": "perk_parry", "name": "패링", "description": "우클릭: 0.3초간 거의 모든 공격 막기, 적 탄 반사 (공격력 5배). 성공 시 3초간 공격력 +30%", "note": "재사용 2초 · 실패 시 대기 없음"},
+		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 0.5초 동안 모든 공격을 막음", "note": "재사용 2초 · 아무것도 못 막으면 바로 다시 사용"},
 	],
 	20: [
 		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적 관통 (피해 60%)"},
@@ -470,7 +470,7 @@ static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool
 	return false
 
 ## 패링: reflects every enemy shot near the ship back at the nearest enemy and gives a moment of invulnerability.
-const PARRY_WINDOW := 0.3
+const PARRY_WINDOW := 0.5 # 2026-10-24: 0.5 s, blocks every attack, returns nothing
 const PARRY_COOLDOWN := 2.0
 const PARRY_FAIL_GAP := 0.5 # after a failed parry: a short gap instead of the wait, so it cannot be held down
 static func parry(s: RefCounted) -> bool:
@@ -480,17 +480,6 @@ static func parry(s: RefCounted) -> bool:
 	s.parry_cd = PARRY_COOLDOWN
 	s.parry_time = PARRY_WINDOW
 	s.parry_landed = false
-	var reflected := 0
-	for shot: Dictionary in s.hostile.duplicate():
-		if s.player.distance_to(shot.pos) > 200.0: continue
-		s.hostile.erase(shot)
-		var target: Array[Dictionary] = s.Effects.nearby(s, shot.pos, INF)
-		var direction: Vector2 = shot.pos.direction_to(target[0].pos) if not target.is_empty() else shot.velocity.normalized() * -1.0
-		s.fire_bullet(shot.pos, direction, s.attack_damage() * 5.0)
-		reflected += 1
-	if reflected > 0:
-		s.parry_power_until = float(s.elapsed) + 3.0
-		s.parry_landed = true
 	s.event.emit("parry")
 	s.feedback.emit("phase", s.player)
 	return true

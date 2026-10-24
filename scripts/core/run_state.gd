@@ -907,7 +907,7 @@ func hit_radius() -> float:
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:
-	return STAMINA_MAX + CELL * stat("special_dash")
+	return STAMINA_MAX + CELL * stat("special_dash") + (CELL if StartUpgrades.active(self, "su_swift_cruise") else 0.0) # 가속 항행: +1 cell
 
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
@@ -999,7 +999,6 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
 	if parry_time > 0.0:
 		# 패링's window blocks almost any hit (lasers, zones, bodies too; only shots are returned).
-		if not parry_landed: parry_power_until = elapsed + 3.0
 		parry_landed = true
 		feedback.emit("phase", player)
 		return
@@ -1190,10 +1189,11 @@ func _volley(target: Dictionary, factor: float) -> void:
 		var heading := aim
 		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
 		if accel_pair:
-			# 쌍열 가속탄: on even attacks two shots in a line that start slow and speed up (no plain shot left behind).
+			# 쌍열 가속탄 (2026-10-24): the plain shot down the middle plus two shots from the sides that start slow and speed up.
+			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
 			var up: Dictionary = StartUpgrades.find("su_swift_twin")
 			for k in 2:
-				fire_bullet(origin - heading * 16.0 * float(k), heading.rotated(fan), amount, int(target.id), false, crit)
+				fire_bullet(origin + side * (16.0 if k == 0 else -16.0), heading.rotated(fan), amount, int(target.id), false, crit)
 				var shot: Dictionary = bullets[bullets.size() - 1]
 				var top: float = Vector2(shot.velocity).length() * float(up.top_speed)
 				shot.velocity = Vector2(shot.velocity) * float(up.start_speed)

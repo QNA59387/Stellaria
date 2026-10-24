@@ -125,8 +125,8 @@ static func evaluate(s: RefCounted, card: Dictionary) -> Dictionary:
 	var reason := ""
 	var top: float = maxf(maxf(crowd, single), ehp)
 	if utility > top and utility > 0.5: reason = "편의 효과"
-	elif top == crowd and crowd > 0.5: reason = "여러 적 피해 +%d%%" % roundi(crowd)
-	elif top == single and single > 0.5: reason = "단일 피해 +%d%%" % roundi(single)
+	elif top == crowd and crowd > 0.5: reason = "DPS +%d%%" % roundi(crowd)
+	elif top == single and single > 0.5: reason = "보스 DPS +%d%%" % roundi(single)
 	elif ehp > 0.5: reason = "생존력 +%d%%" % roundi(ehp)
 	return {"score": score, "single": single, "crowd": crowd, "ehp": ehp, "reason": reason}
 

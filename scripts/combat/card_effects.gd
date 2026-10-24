@@ -127,10 +127,10 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	# 근접 사격 - a target within 260 px takes +18% per rank.
 	var weak := float(s.stat("weakpoint"))
 	if weak > 0:
-		if float(enemy.get("exposed_until",0.0)) > s.elapsed: amount *= 1.0 + 0.12 * weak
+		if float(enemy.get("exposed_until",0.0)) > s.elapsed: amount *= 1.0 + 0.25 * weak
 		enemy.exposed_until = s.elapsed + 3.0
 	var close := float(s.stat("closeshot"))
-	if close > 0 and s.player.distance_to(enemy.pos) < 260.0: amount *= 1.0 + 0.30 * close # 2026-10-23: 18% -> 30%
+	if close > 0 and s.player.distance_to(enemy.pos) < CLOSE_RANGE: amount *= 1.0 + 0.70 * close # 2026-10-24: 70% (a narrow card beats the plain ones)
 	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
 	amount *= s.ShipKits.frozen_factor(s,enemy) # 스위프트: +30% on frozen or chilled enemies
@@ -210,6 +210,8 @@ static func meteor(s: RefCounted, count: int, source: String = "meteor") -> void
 		visual(s,"meteor",enemy.pos,52)
 
 const ORBIT_HIT := 2.5
+## 근접 사격's "close": within this distance of the ship (drawn as a blue ring while the card is held).
+const CLOSE_RANGE := 260.0
 const ORBIT_GAP := 0.6
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:

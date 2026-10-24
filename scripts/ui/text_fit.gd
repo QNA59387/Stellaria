@@ -10,19 +10,44 @@ static func _is_key(word: String) -> bool:
 		if c >= "0" and c <= "9": return true
 	return false
 
+const GLUE := "\u00a0" # joins a stat name to its number so a line never breaks between them (2026-10-24, rule A)
+
+## The words of a paragraph with each number glued to up to three words before it (stopping at a comma), as long as the unit fits.
+static func _glued(font: Font, paragraph: String, width: float, size: int) -> PackedStringArray:
+	var words := paragraph.split(" ", false)
+	var out := PackedStringArray()
+	for word in words:
+		var numeric := word.length() > 0 and ("+-×".contains(word[0]) or (word[0] >= "0" and word[0] <= "9"))
+		if numeric and not out.is_empty():
+			var take := 0
+			for back in range(1, 4):
+				if out.size() - back < 0: break
+				var piece := out[out.size() - back]
+				if piece.ends_with(",") or piece.ends_with("·") or piece == "·": break
+				var unit := GLUE.join(out.slice(out.size() - back)) + GLUE + word
+				if font.get_string_size(unit.replace(GLUE, " "), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width: break
+				take = back
+			if take > 0:
+				var joined := GLUE.join(out.slice(out.size() - take)) + GLUE + word
+				out.resize(out.size() - take)
+				out.append(joined)
+				continue
+		out.append(word)
+	return out
+
 ## Wraps `text` into lines that fit `width` at `size`.
 static func lines(font: Font, text: String, width: float, size: int) -> Array[String]:
 	var out: Array[String] = []
 	for paragraph in text.split("\n"):
 		var line := ""
-		for word in paragraph.split(" ", false):
+		for word in _glued(font, paragraph, width, size):
 			var trial := word if line == "" else line + " " + word
-			if line != "" and font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			if line != "" and font.get_string_size(trial.replace(GLUE, " "), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
 				out.append(line)
 				line = word
 			else:
 				line = trial
-		out.append(line)
+		out.append(line.replace(GLUE, " "))
 	return out
 
 ## `hits` (optional) collects [Rect2, term] for the underlined terms (CardText.TERMS) so the caller can explain them on hover.
@@ -52,10 +77,13 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 			# Brackets, commas and dots stay in the plain colour (2026-10-24: a bracket took the number's gold).
 			var piece_x := x
 			var parts: Array[String] = CardText.split_marks(word)
-			for p in 3:
-				if parts[p] == "": continue
-				canvas.draw_string(font, Vector2(piece_x, y), parts[p], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(tint if p == 1 else colour, colour.a))
-				piece_x += font.get_string_size(parts[p], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			# A key word keeps its colour only on the key itself: 체력의 -> 체력 green, 의 plain (2026-10-24).
+			var keep := parts[1].length() if _is_key(word) or tints[k] == null else CardText.key_length(parts[1])
+			var pieces: Array = [[parts[0], colour], [parts[1].substr(0, keep), tint], [parts[1].substr(keep), colour], [parts[2], colour]]
+			for piece: Array in pieces:
+				if String(piece[0]) == "": continue
+				canvas.draw_string(font, Vector2(piece_x, y), String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(piece[1], colour.a))
+				piece_x += font.get_string_size(String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var word_end := x + font.get_string_size(CardText.split_marks(word)[0] + CardText.split_marks(word)[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
 			if under_left > 0:

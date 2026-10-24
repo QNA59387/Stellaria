@@ -31,7 +31,6 @@ var catalog: Dictionary = {}
 var ship_id := "orion"
 var hits: Array = [] # [time, amount]
 var readout: Label
-var ult_wait := 0.0
 var upgrade := "" # the starting upgrade being tried (F)
 var respawn_left := 0.0 # > 0 while the dummy is dead
 var hud: Control
@@ -132,6 +131,11 @@ func _spawn_dummy() -> void:
 	dummy.test_dummy = true
 	respawn_left = 0.0
 
+## A click on a starting-upgrade box: try it, or stop trying it when it is the one already on.
+func set_upgrade(id: String) -> void:
+	upgrade = "" if id == upgrade else id
+	choose(ship_id, true)
+
 ## F: no upgrade -> the first -> the second -> the third -> none; the zone starts over with it.
 func cycle_upgrade() -> void:
 	var ids: Array = [""]
@@ -161,8 +165,8 @@ func _physics_process(dt: float) -> void:
 	state.advance_frame(dt, move, CENTRE - Vector2(0, 60), true)
 	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 170)) # the ship stays above the bottom HUD
 	state.player = state.player.clamp(bounds.position, bounds.end)
-	ult_wait = maxf(0.0, ult_wait - dt)
-	if ult_wait <= 0.0 and state.ult_charge < 100.0: state.ult_charge = 100.0
+	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
+	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt)
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
@@ -261,7 +265,7 @@ func _input(event: InputEvent) -> void:
 	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
-			if state.try_ultimate(): ult_wait = 3.0
+			state.try_ultimate()
 			get_viewport().set_input_as_handled()
 		elif (event as InputEventKey).physical_keycode == KEY_F:
 			cycle_upgrade()
