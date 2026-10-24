@@ -39,8 +39,8 @@ const UPGRADES := {
 	"swift": [
 		{"id": "su_swift_cruise", "name": "가속 항행", "desc": "계속 이동하면 이동 속도 최대 +30%\n스테미나 칸 +1 · 회복 +30% · 대쉬 거리 +33%",
 			"ramp_time": 5.0, "ramp_speed": 0.3, "stamina_regen": 1.3, "kill_stamina": 1.0, "dash_reach": 4.0 / 3.0, "grace": 0.25},
-		{"id": "su_swift_twin", "name": "쌍열 가속탄", "desc": "2번째 공격마다 양옆으로 가속탄 2발 추가\n느리게 출발해 일반 탄의 2배 속도까지 가속",
-			"start_speed": 0.5, "top_speed": 2.0, "ramp": 0.6},
+		{"id": "su_swift_twin", "name": "쌍열 가속탄", "desc": "2번째 공격마다 양옆으로 가속탄 2발 추가",
+			"start_speed": 0.3, "top_speed": 2.0, "ramp": 0.6},
 		{"id": "su_swift_combo", "name": "광속 콤보", "desc": "콤보 5마다 공격 속도 +5%", "note": "최대 +100%",
 			"combo_step": 5, "combo_rate": 0.05, "combo_max": 20},
 	],
