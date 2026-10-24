@@ -20,6 +20,7 @@ var ship_name := ""
 var _t := 0.0
 var _grow := {} # per card: 0..1 toward the hover size
 var allow_back := true # Esc goes back (on the ship screen); not inside a run
+var _terms: Array = [] # underlined words [Rect2 on screen, term] for the hover text
 
 func _init() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -37,6 +38,9 @@ func _process(dt: float) -> void:
 	if not visible: return
 	_t += dt
 	hovered = _card_at(get_local_mouse_position()) if _t > _arrive(choices.size() - 1) else -1
+	tooltip_text = ""
+	for hit: Array in _terms:
+		if (hit[0] as Rect2).has_point(get_local_mouse_position()): tooltip_text = "%s\n%s" % [hit[1], load("res://scripts/ui/card_text.gd").explain(null, String(hit[1]))]
 	for k in choices.size(): _grow[k] = move_toward(float(_grow.get(k, 0.0)), 1.0 if k == hovered else 0.0, dt * 8.0)
 	queue_redraw()
 
@@ -81,6 +85,7 @@ func _pick(i: int) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.01, 0.04, 0.82))
+	_terms.clear()
 	var title_font: Font = FONT_TITLE
 	draw_string(title_font, Vector2(0, 190), "시작 업그레이드", HORIZONTAL_ALIGNMENT_CENTER, size.x, 40, Color(1, 1, 1))
 	draw_string(Fonts.ui(), Vector2(0, 228), "%s  ·  하나를 골라 출격합니다" % ship_name, HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color(0.7, 0.85, 1.0))
@@ -108,8 +113,10 @@ func _draw() -> void:
 		var entry: Dictionary = choices[i]
 		draw_string(title_font, r.position + Vector2(0, 70), String(entry.name), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 30, Color(1, 1, 1, appear))
 		draw_line(r.position + Vector2(40, 90), r.position + Vector2(r.size.x - 40, 90), Color(edge, 0.7 * appear), 2.0)
-		# The one-line effect with its numbers in gold (TextFit).
-		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 56 if entry.has("note") else 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear))
+		# The one-line effect with its numbers in gold (TextFit); underlined terms explain themselves on hover.
+		var card_hits: Array = []
+		load("res://scripts/ui/text_fit.gd").draw(self, Fonts.ui(), Rect2(r.position + Vector2(18, 104), Vector2(r.size.x - 36, 56 if entry.has("note") else 70)), String(entry.desc), 19, 14, Color(0.88, 0.93, 1.0, appear), Color(GOLD, appear), card_hits)
+		for hit: Array in card_hits: _terms.append([Rect2((hit[0] as Rect2).position * s + centre, (hit[0] as Rect2).size * s), hit[1]])
 		if entry.has("note"): draw_string(Fonts.ui(), r.position + Vector2(0, 176), String(entry.note), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, Color(0.62, 0.66, 0.74, appear))
 		draw_set_transform(Vector2.ZERO)
 	draw_string(Fonts.ui(), Vector2(0, 520), "클릭으로 선택  ·  1 2 3 표시 후 Enter" + ("  ·  Esc 뒤로" if allow_back else ""), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, Color(0.6, 0.7, 0.85, 0.8))

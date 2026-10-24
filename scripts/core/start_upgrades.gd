@@ -5,7 +5,7 @@ extends RefCounted
 
 const UPGRADES := {
 	"orion": [
-		{"id": "su_orion_perfect", "name": "완벽주의자", "desc": "집중 상태일 때 공격력 +50%, 공격 속도 +30%\n집중 중 처음 받는 피해 50% 감소", "note": "집중: 3초 동안 피해를 받지 않은 상태",
+		{"id": "su_orion_perfect", "name": "완벽주의자", "desc": "집중 강화: 공격력 +30% → +50%\n공격 속도 +30% 추가 · 처음 받는 피해 50% 감소",
 			"focus_attack": 1.5, "focus_rate": 1.3, "focus_guard": 0.5},
 		{"id": "su_orion_twin", "name": "쌍성 포격", "desc": "탄이 명중하면 가장 가까운 다른 운석에게\n피해 50%의 보조탄 발사",
 			"twin_share": 0.5},

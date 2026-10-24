@@ -216,7 +216,11 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	upgrade_slots.picked.connect(func(id: String) -> void: if test_zone != null: test_zone.set_upgrade(id))
 	info_rich.bbcode_enabled = true
 	info_rich.scroll_active = false
-	info_rich.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_rich.mouse_filter = Control.MOUSE_FILTER_PASS
+	info_rich.meta_underlined = true
+	# An underlined term (집중, ...) explains itself under the mouse (2026-10-24).
+	info_rich.meta_hover_started.connect(func(meta: Variant) -> void: info_rich.tooltip_text = "%s\n%s" % [str(meta), load("res://scripts/ui/card_text.gd").explain(null, str(meta))])
+	info_rich.meta_hover_ended.connect(func(_meta: Variant) -> void: info_rich.tooltip_text = "")
 	info_rich.add_theme_font_override("normal_font", Fonts.ui())
 	info_rich.add_theme_font_override("bold_font", Fonts.ui_bold())
 	info_rich.add_theme_font_size_override("normal_font_size", 15)
@@ -241,7 +245,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 
 ## The selection screen's short lines per ship.
 const SHORT := {
-	"orion": {"desc": "균형 잡힌 기본 기체.", "ult": "5초 전 위치로 되감기, 출발·도착에 충격파", "weapon": "쌍열 기본탄", "trait": "3초 안 맞으면 공격·체력 +30%"},
+	"orion": {"desc": "균형 잡힌 기본 기체.", "ult": "5초 전 위치로 되감기, 출발·도착에 충격파", "weapon": "쌍열 기본탄", "trait": "집중 시 공격력·최대 체력 +30%"},
 	"flare": {"desc": "가까이서 불태우는 화염 기체.", "ult": "8초간 화염 사거리 +30%, 부채꼴 +30도", "weapon": "화염 방사 (근거리 부채꼴)", "trait": "닿으면 불붙임, 화상 연장"},
 	"splitter": {"desc": "여러 발로 넓게 쏘는 연사 기체.", "ult": "3초간 번개 연타 + 스턴", "weapon": "넓은 산개탄 2발", "trait": "5번째 사격마다 +2발"},
 	"titan": {"desc": "단단하게 들이받는 방어 기체.", "ult": "6초 무적 돌진, 끝에 충격파 (최대 1000%)", "weapon": "산탄 5발 (가까울수록 강함)", "trait": "충돌 피해 -60%, 들이받기 6배"},
@@ -315,7 +319,7 @@ func _choose(id: String) -> void:
 	info_label.text = "장점  %s\n단점  %s\n궁극기  %s" % [ship.pros, ship.cons, Ships.ultimate_text(selected)]
 	# Short lines only (user request 2026-10-23: no pros/cons, the ultimate and the rest in a few words).
 	var short: Dictionary = SHORT.get(selected, {})
-	info_rich.text = load("res://scripts/ui/rich.gd")._glue("%s\n[b][color=#ffd15c]궁극기 %s[/color][/b]   %s\n[b][color=#8fd8ff]무기[/color][/b]   %s\n[b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [String(short.get("desc", ship.desc)), String(ship.ultimate.name), _hl(String(short.get("ult", ""))), _hl(String(short.get("weapon", ""))), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(String(short.get("trait", "")))])
+	info_rich.text = load("res://scripts/ui/rich.gd")._glue(_mark_terms("%s\n[b][color=#ffd15c]궁극기 %s[/color][/b]   %s\n[b][color=#8fd8ff]무기[/color][/b]   %s\n[b][color=#c9a6ff]특성 %s[/color][/b]   %s" % [String(short.get("desc", ship.desc)), String(ship.ultimate.name), _hl(String(short.get("ult", ""))), _hl(String(short.get("weapon", ""))), ShipKits.TRAITS.get(selected, ["", ""])[0], _hl(String(short.get("trait", "")))]))
 	# The text shrinks until it fits its plate (user report 2026-10-23: long ultimates ran past it).
 	var length := info_rich.get_parsed_text().length()
 	var size := 15 if length < 260 else (14 if length < 320 else 13)
@@ -345,3 +349,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause_codex"):
 		get_viewport().set_input_as_handled()
 		closed.emit()
+
+## Underlines the terms that explain themselves on hover (CardText.explain), as links the label reports.
+static func _mark_terms(text: String) -> String:
+	for term: String in ["집중"]:
+		text = text.replace(term, "[url=%s]%s[/url]" % [term, term])
+	# Two-word stats stay on one line.
+	for phrase: String in ["최대 체력", "최대 보호막", "공격 속도", "이동 속도", "탄환 속도"]:
+		text = text.replace(phrase, phrase.replace(" ", char(0x00a0)))
+	return text.replace("·", char(0x2060) + "·" + char(0x2060)) # no break around a middle dot (공격력·최대 체력)

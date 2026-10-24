@@ -304,7 +304,7 @@ func light_pause_shot() -> void:
 func ship_select_shot() -> void:
 	var picker: Control = load("res://scripts/ui/ship_select.gd").new()
 	root.add_child(picker)
-	picker.setup(root.get_node("App").source_catalog, "titan")
+	picker.setup(root.get_node("App").source_catalog, OS.get_environment("VF_SHIP") if OS.get_environment("VF_SHIP") != "" else "titan")
 	for i in 90: await physics_frame # the test zone fires at its dummy
 	picker.stat_rows.hovered = 2
 	picker.stat_rows.queue_redraw()

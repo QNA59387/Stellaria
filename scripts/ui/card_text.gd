@@ -40,6 +40,7 @@ static func _strip(word: String) -> String:
 
 static func _word_colour(word: String) -> Variant:
 	var bare := _strip(word)
+	if bare.begins_with("불가"): return null # 불가 is not fire
 	if WORDS.has(bare): return WORDS[bare]
 	for key: String in WORDS:
 		if bare.begins_with(key) and bare.length() <= key.length() + 2: return WORDS[key] # 체력이, 운석에 ...
@@ -95,7 +96,8 @@ static func term_at(words: PackedStringArray, k: int) -> Array:
 	if bare.begins_with("도탄"): return ["도탄", 1]
 	if bare.begins_with("파편"): return ["파편", 1]
 	if bare.begins_with("관통"): return ["관통", 1]
-	if bare == "가까운": return ["가까운", 1]
+	if bare == "가까운" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("운석에게"): return ["가까운", 1] # 근접 사격's reach only
+	if bare.begins_with("집중"): return ["집중", 1]
 	return []
 
 ## What a term does, with the numbers as they stand now (`s` may be null: the base numbers).
@@ -116,6 +118,9 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "맞은 자리에서 사방으로 파편이 튑니다."
 		"관통":
 			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다."
+		"집중":
+			return "오리온의 특성. 3초 동안 피해를 받지 않으면 켜지고, 맞으면 꺼집니다.
+켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
 		"가까운":
 			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
 	return ""

@@ -15,6 +15,8 @@ signal picked(id: String)
 var ship_id := "orion"
 var active_id := ""
 var _hover := -1
+var _terms: Array = [] # [Rect2, term] of the underlined words, for the hover text
+const CardText = preload("res://scripts/ui/card_text.gd")
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -31,6 +33,10 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var now := _box_at(event.position)
 		if now != _hover: _hover = now; queue_redraw()
+		# An underlined word explains itself under the mouse (the game's hover text reads tooltip_text).
+		tooltip_text = ""
+		for hit: Array in _terms:
+			if (hit[0] as Rect2).has_point(event.position): tooltip_text = "%s\n%s" % [hit[1], CardText.explain(null, String(hit[1]))]
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var i := _box_at(event.position)
 		if i >= 0: picked.emit(String(StartUpgrades.of(ship_id)[i].id))
@@ -46,6 +52,7 @@ func show_ship(id: String, active: String) -> void:
 
 func _draw() -> void:
 	var choices: Array = StartUpgrades.of(ship_id)
+	_terms.clear()
 	if choices.is_empty(): return
 	var h := (size.y - GAP * float(choices.size() - 1)) / float(choices.size())
 	for i in choices.size():
@@ -56,4 +63,4 @@ func _draw() -> void:
 		draw_rect(box, Color(GOLD, 0.9) if lit else Color(ACCENT, 0.85 if i == _hover else 0.45), false, 2.0 if lit or i == _hover else 1.0)
 		draw_string(Fonts.ui_bold(), box.position + Vector2(10, 19), String(entry.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD if lit else Color(1, 1, 1))
 		if lit: draw_string(Fonts.ui(), box.position + Vector2(0, 19), "시험 중", HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 10.0, 12, GOLD)
-		TextFit.draw(self, Fonts.ui(), Rect2(box.position + Vector2(8, 24), Vector2(box.size.x - 16.0, box.size.y - 26.0)), String(entry.desc), 13, 10, Color(0.82, 0.88, 0.96), GOLD)
+		TextFit.draw(self, Fonts.ui(), Rect2(box.position + Vector2(8, 24), Vector2(box.size.x - 16.0, box.size.y - 26.0)), String(entry.desc), 13, 10, Color(0.82, 0.88, 0.96), GOLD, _terms)
