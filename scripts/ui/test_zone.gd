@@ -177,6 +177,11 @@ func _physics_process(dt: float) -> void:
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
 	readout.text = "DPS %s" % _short(total / 5.0)
+	# As in a run (2026-10-24): the HUD fades while the ship flies behind it.
+	if hud_root != null:
+		var ship_at: Vector2 = (state.player - (CENTRE - VIEW * 0.5)) * (BOX * OVERSAMPLE / VIEW)
+		var hud_area := Rect2(hud_root.position, Vector2(600, 96) * hud_root.scale).grow(20.0 * OVERSAMPLE)
+		hud_root.modulate.a = move_toward(hud_root.modulate.a, 0.3 if hud_area.has_point(ship_at) else 1.0, dt * 4.0)
 	hud.queue_redraw()
 
 ## The run's HUD (run.gd): the ultimate gauge left of a plate holding the health and shield bars and the stamina bar, at the run's

@@ -161,17 +161,13 @@ static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 		enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) + away * 260.0
 	s.shake.emit(5.0, 0.3)
 
+## 태양 폭발 (user decision 2026-10-24): for FIRE_TIME s the flamethrower reaches 30% further and its cone opens 30 degrees wider; with
+## 전방위 화염 (already all round) it reaches 30% further and burns 30% harder. The flame turns deep red meanwhile (world.gd).
+const FIRE_REACH := 1.3
+const FIRE_WIDEN := PI / 12.0 # each side: 30 degrees in all
+const FIRE_RING_DAMAGE := 1.3
 static func _flare(s: RefCounted) -> void:
 	s.ult_fire = FIRE_TIME
-	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0: continue
-		var boss: bool = int(enemy.kind) in [13, 14]
-		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (6.0 if boss else 20.0), true, true, "burn")
-		# The ultimate's own fire (2026-10-22): deep red, worth 30% of the current health over its time (5% on a boss).
-		var share: float = 0.05 if boss else 0.30
-		enemy.burn = maxf(float(enemy.get("burn", 0.0)), maxf(0.0, float(enemy.hp)) * share / FIRE_TIME)
-		enemy.burn_time = FIRE_TIME
-		enemy.ult_burn_until = s.elapsed + FIRE_TIME
 
 ## Advances every running ultimate (called each tick).
 static func step(s: RefCounted, dt: float) -> void:

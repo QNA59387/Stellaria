@@ -1247,7 +1247,10 @@ func _draw_flame_area() -> void:
 	var reach: float = state.flame_reach()
 	var ring: bool = state.StartUpgrades.active(state, "su_flare_ring")
 	var facing: float = Vector2(state.aim).angle() if Vector2(state.aim).length_squared() > 0.0 else -PI * 0.5
-	var half: float = PI if ring else float(state.FLAME_HALF_ANGLE)
+	var half: float = PI if ring else float(state.flame_half_angle())
+	# 태양 폭발 (2026-10-24): the whole flame goes deep red.
+	var red: float = 0.75 if state.ult_fire > 0.0 else 0.0
+	var deep := Color(1.0, 0.12, 0.04)
 	var steps := 40 if ring else 14
 	var a0 := facing - half
 	var a1 := facing + half
@@ -1255,16 +1258,16 @@ func _draw_flame_area() -> void:
 	var show := _flame_show
 	# Fill: bright near the nozzle, deep red at the reach.
 	var fill := PackedVector2Array([at])
-	var fill_colours := PackedColorArray([Color(1.0, 0.9, 0.55, 0.45 * show)])
+	var fill_colours := PackedColorArray([Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), 0.45 * show)])
 	for k in steps + 1:
 		fill.append(at + Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps))) * reach)
-		fill_colours.append(Color(1.0, 0.3, 0.08, 0.16 * show))
+		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), 0.22 * show))
 	draw_polygon(fill, fill_colours)
 	# Flame bands rolling outward through the area.
 	for k in 4:
 		var u := fposmod(t * 2.6 + float(k) * 0.25, 1.0)
 		var r := reach * (0.15 + 0.85 * u)
-		var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u)
+		var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u).lerp(deep, red)
 		draw_arc(at, r, a0, a1, steps, Color(tone, 0.55 * (1.0 - u) * show), 6.0 + 10.0 * u, false)
 	# Flickering tongues along the rim, and the rim itself.
 	var tongues := 16 if ring else 6
@@ -1273,12 +1276,12 @@ func _draw_flame_area() -> void:
 		var flick := 0.6 + 0.4 * sin(t * 23.0 + float(k) * 1.7)
 		var base := at + Vector2.from_angle(a) * reach * 0.82
 		var tip := at + Vector2.from_angle(a) * reach * (1.0 + 0.06 * flick)
-		draw_line(base, tip, Color(1.0, 0.6, 0.2, 0.6 * show), 6.0 * flick, false)
-	draw_arc(at, reach, a0, a1, steps, Color(1.0, 0.75, 0.35, 0.9 * show), 2.5, false)
+		draw_line(base, tip, Color(Color(1.0, 0.6, 0.2).lerp(deep, red), 0.6 * show), 6.0 * flick, false)
+	draw_arc(at, reach, a0, a1, steps, Color(Color(1.0, 0.75, 0.35).lerp(deep, red * 0.7), 0.9 * show), 2.5, false)
 	if not ring:
 		draw_line(at, at + Vector2.from_angle(a0) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
 		draw_line(at, at + Vector2.from_angle(a1) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
-	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(1.0, 0.45, 0.12, 0.30 * show)])
+	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(Color(1.0, 0.45, 0.12).lerp(deep, red), 0.30 * show)])
 
 ## Light meteors for integrated graphics (2026-10-23: the school laptop is GPU-bound, and the GPU cost is the many small faceted shapes
 ## and ~1,200 draw calls, not the pixel count -- 720p saved only ~30%). On the lowest quality level every meteor but the bosses is a
@@ -1341,6 +1344,7 @@ func _draw_start_upgrade_marks() -> void:
 		var u: float = clampf(float(puff.age) / float(state.FLAME_PUFF_LIFE), 0.0, 1.0)
 		var size: float = 7.0 + 26.0 * u
 		var core := Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.55, 0.12), clampf(u * 2.5, 0.0, 1.0)).lerp(Color(0.75, 0.12, 0.05), clampf(u * 2.0 - 1.0, 0.0, 1.0))
+		if state.ult_fire > 0.0: core = core.lerp(Color(1.0, 0.1, 0.04), 0.6) # 태양 폭발: deep red
 		var wobble := Vector2(sin(float(state.elapsed) * 30.0 + float(puff.seed) * 20.0), cos(float(state.elapsed) * 27.0 + float(puff.seed) * 13.0)) * 3.0 * u
 		# A tongue, not a ball: a streak along its flight, thick and hot, with a rounded head.
 		var head: Vector2 = Vector2(puff.pos) + wobble

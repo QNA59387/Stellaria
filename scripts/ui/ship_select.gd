@@ -242,7 +242,7 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 ## The selection screen's short lines per ship.
 const SHORT := {
 	"orion": {"desc": "균형 잡힌 기본 기체.", "ult": "5초 전 위치로 되감기, 출발·도착에 충격파", "weapon": "쌍열 기본탄", "trait": "3초 안 맞으면 공격·체력 +30%"},
-	"flare": {"desc": "가까이서 불태우는 화염 기체.", "ult": "화면 전체 큰 피해 + 8초 화상", "weapon": "화염 방사 (근거리 부채꼴)", "trait": "닿으면 불붙임, 화상 연장"},
+	"flare": {"desc": "가까이서 불태우는 화염 기체.", "ult": "8초간 화염 사거리 +30%, 부채꼴 +30도", "weapon": "화염 방사 (근거리 부채꼴)", "trait": "닿으면 불붙임, 화상 연장"},
 	"splitter": {"desc": "여러 발로 넓게 쏘는 연사 기체.", "ult": "3초간 번개 연타 + 스턴", "weapon": "넓은 산개탄 2발", "trait": "5번째 사격마다 +2발"},
 	"titan": {"desc": "단단하게 들이받는 방어 기체.", "ult": "6초 무적 돌진, 끝에 충격파 (최대 1000%)", "weapon": "산탄 5발 (가까울수록 강함)", "trait": "충돌 피해 -60%, 들이받기 6배"},
 	"swift": {"desc": "빠르게 움직이며 얼리는 기체.", "ult": "5초간 모든 적과 탄 정지", "weapon": "빠른 연사", "trait": "처치 시 스테미나 +4, 언 적 피해 +30%"},

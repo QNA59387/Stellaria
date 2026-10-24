@@ -489,7 +489,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if cruise_idle > StartUpgrades.value(self, "su_swift_cruise", "grace", 0.25): cruise_time = 0.0
 	ShipKits.step(self)
 	if last_word_used and elapsed >= last_word_ready_at: last_word_used = false # 최후의 반격 recharged
-	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * (1.0 + Ultimates.FIRE_SPEED_BONUS if ult_fire > 0.0 else 1.0) * ShipKits.speed_factor(self)
+	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
 		var decay := exp(-4.5 * dt)
@@ -537,7 +537,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	ShipKits.step_echoes(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
+		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
 		_volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
@@ -1151,12 +1151,17 @@ const CONVERGE_MIN := 48.0
 ## The flame's reach: as far as the kit's flame flies (speed x life), about 270 px.
 func flame_reach() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	return 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life)
+	return 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life) * (Ultimates.FIRE_REACH if ult_fire > 0.0 else 1.0)
+
+## The cone's half angle: 30 degrees, 15 more each side during 태양 폭발.
+func flame_half_angle() -> float:
+	return FLAME_HALF_ANGLE + (Ultimates.FIRE_WIDEN if ult_fire > 0.0 else 0.0)
 
 ## Damage a second of the stream on one enemy: four of the old five tongues' worth at the fire rate (the stream never misses inside).
 func flame_dps() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	var rate := 2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * (1.0 + Ultimates.FIRE_RATE_BONUS if ult_fire > 0.0 else 1.0) * float(kit.rate) * ShipKits.rate_factor(self)
+	var rate := 2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
+	if ult_fire > 0.0 and StartUpgrades.active(self, "su_flare_ring"): rate *= Ultimates.FIRE_RING_DAMAGE # 태양 폭발 with 전방위 화염
 	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets)) * 0.8 # a stream lands more than flying tongues did
 	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate
 
@@ -1165,7 +1170,7 @@ func flame_covers(at: Vector2, radius: float) -> bool:
 	if offset.length() - radius > flame_reach(): return false
 	if StartUpgrades.active(self, "su_flare_ring"): return true
 	var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
-	return absf(facing.angle_to(offset)) <= FLAME_HALF_ANGLE + atan2(radius, maxf(1.0, offset.length()))
+	return absf(facing.angle_to(offset)) <= flame_half_angle() + atan2(radius, maxf(1.0, offset.length()))
 
 func _flamethrower(dt: float) -> void:
 	# The picture: puffs born at the nozzle drift out to the reach and fade; a capped pool, fewer on the low graphics levels.
@@ -1183,7 +1188,7 @@ func _flamethrower(dt: float) -> void:
 		flame_spawn -= 1.0
 		if flame_puffs.size() >= cap: flame_puffs.pop_front()
 		var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
-		var direction := Vector2.from_angle(rng.randf() * TAU) if ring else facing.rotated(rng.randf_range(-FLAME_HALF_ANGLE, FLAME_HALF_ANGLE) * 0.9)
+		var direction := Vector2.from_angle(rng.randf() * TAU) if ring else facing.rotated(rng.randf_range(-flame_half_angle(), flame_half_angle()) * 0.9)
 		var speed := flame_reach() / FLAME_PUFF_LIFE * rng.randf_range(0.85, 1.05)
 		flame_puffs.append({"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0, "seed": rng.randf()})
 	# The damage: steady ticks to everything inside.

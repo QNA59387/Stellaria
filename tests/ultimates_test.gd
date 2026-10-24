@@ -50,12 +50,14 @@ func verify() -> void:
 	check(s.invincible > 0.8 and s.hostile.is_empty() and Vector2(pushed.pos).distance_to(s.player) > 200.0 and s.score == score_before, "1 s invincible, nearby enemy pushed off, shots close by gone; score untouched")
 	# --- 플레어
 	s = fresh("flare")
-	var a := target(s, Vector2(800, 400)); var b := target(s, Vector2(860, 400)); var far := target(s, Vector2(1200, 100))
+	var reach_before: float = s.flame_reach()
+	var half_before: float = s.flame_half_angle()
 	fire(s)
-	check(a.hp < 1000.0 and far.hp < 1000.0 and float(a.get("burn_time", 0.0)) > 7.0, "태양 폭발: everything on screen is hurt and set burning")
-	a.hp = 0.0
-	s.Synergy.on_kill(s, a)
-	check(float(b.get("burn_time", 0.0)) > 5.0, "a burning enemy that dies spreads the fire during the ultimate")
+	check(is_equal_approx(s.flame_reach(), reach_before * 1.3) and is_equal_approx(s.flame_half_angle(), half_before + PI / 12.0), "태양 폭발: the flame reaches 30% further and opens 30 degrees wider (2026-10-24)")
+	s.start_upgrade = "su_flare_ring"
+	var ring_dps: float = s.flame_dps()
+	s.ult_fire = 0.0
+	check(is_equal_approx(ring_dps, s.flame_dps() * 1.3), "with 전방위 화염 it burns 30% harder instead")
 	# --- 스플리터
 	s = fresh("splitter")
 	var rocks: Array = []
@@ -84,7 +86,7 @@ func verify() -> void:
 	fire(hug)
 	var top := 0.0
 	for i in 350:
-		wall.pos = hug.player
+		wall.pos = hug.player; wall.velocity = Vector2.ZERO # a wall held in place (collisions push bodies apart since 2026-10-24)
 		hug.tick(1.0 / 60.0, Vector2.ZERO, hug.player, false)
 		top = maxf(top, Ultimates.fortress_charge(hug))
 	check(top >= 10.0 - 0.001, "ramming through 철벽 요새 reaches 1000%% (got %d%%)" % roundi(top * 100.0))
@@ -110,12 +112,14 @@ func verify() -> void:
 	var pboss: Dictionary = pb.spawn_enemy(pb.player, 13)
 	pboss.speed = 0.0; pboss.velocity = Vector2.ZERO; pboss.pos = pb.player
 	var full: float = float(pboss.max_hp)
+	var anchor: Vector2 = pb.player
 	for cast in 2:
 		fire(pb)
 		for i in 300:
-			pboss.pos = pb.player
+			pb.player = anchor; pboss.pos = anchor # held together (the boss's body pushes the ship away since 2026-10-24)
 			pb.invincible = 99.0; pb.hp = pb.max_hp # the boss's body would kill the ship over 10 s
 			pb.tick(1.0 / 60.0, Vector2.ZERO, pb.player, false)
+			pboss.hp = maxf(float(pboss.hp), float(pboss.max_hp) * 0.5) # the held-together rams (2026-10-24) must not kill it here
 		check(is_equal_approx(float(pboss.get("ult_cut", 0.0)), 0.25 * float(cast + 1)), "cast %d cuts the boss to -%d%% (got %.2f)" % [cast + 1, 25 * (cast + 1), float(pboss.get("ult_cut", 0.0))])
 	pb.add_ult(1000.0)
 	check(Ultimates.locked(pb) and not pb.try_ultimate(), "after two casts on a living boss the ultimate is locked")
