@@ -97,7 +97,10 @@ static func advance(s: RefCounted, dt: float) -> void:
 	if not s.spawning or fighting(s): return
 	# 2026-10-24: when a boss is due, no new meteors come and the boss appears once the ones on the field are destroyed.
 	if s.boss_waiting != 0:
-		if s.enemies.is_empty(): begin(s, s.boss_waiting)
+		# A meteor that will not die (one that flees, a treasure) must not hold the boss back for ever: after WAIT_LIMIT s it comes
+		# anyway and the stragglers are cleared as before.
+		s.boss_wait_time = float(s.boss_wait_time) + dt
+		if _field_clear(s) or float(s.boss_wait_time) >= WAIT_LIMIT: begin(s, s.boss_waiting)
 		return
 	if not s.mid_boss_spawned and s.elapsed >= MID_BOSS_TIME:
 		_call(s, 13)
@@ -111,9 +114,18 @@ static func advance(s: RefCounted, dt: float) -> void:
 		s.rush_next = s.elapsed+maxf(5.0,35.0-5.0*float(s.rush_spawned))
 		s.event.emit("rush_arrive")
 
+const WAIT_LIMIT := 25.0
 static func _call(s: RefCounted, kind: int) -> void:
-	if s.enemies.is_empty(): begin(s, kind)
-	else: s.boss_waiting = kind
+	if _field_clear(s): begin(s, kind)
+	else:
+		s.boss_waiting = kind
+		s.boss_wait_time = 0.0
+
+## No meteor left that counts (the treasure meteor does not).
+static func _field_clear(s: RefCounted) -> bool:
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0 and int(enemy.kind) != 24: return false
+	return true
 
 ## The staged death (2026-10-24): for DEATH_BODY s the body whitens and trembles while the camera closes in; then it bursts, the
 ## experience scatters all round and the 격파 card shows.

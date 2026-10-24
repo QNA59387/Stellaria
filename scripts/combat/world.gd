@@ -209,20 +209,34 @@ func _set_quality(level: int) -> void:
 
 ## Leaving the run: menus are drawn sharp again.
 func _exit_tree() -> void:
+	if recorder != null:
+		var path: String = recorder.save()
+		if path != "":
+			App.last_perf_report = path
+			print("PERF_REPORT ", path)
+		recorder = null
 	if quality >= 2: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 
 ## The diagnosis under the FPS counter (2026-10-23): while it is on, the world times its drawing and publishes a summary twice a second.
 var _diag_wait := 0.0
 var _diag_frames := 0
+var _diag_time := 0.0
+const PerfRecorder = preload("res://scripts/meta/perf_recorder.gd")
+var recorder: RefCounted # the play-through profiler while 성능 기록 is on (saved when the run ends)
 var _diag_logic := 0.0 # ms of game logic summed over the frames of one report
 func _publish_diagnosis(dt: float) -> void:
-	perf_on = App.show_fps or App.fps_mode == "advanced"
+	perf_on = App.show_fps or App.fps_mode == "advanced" or App.perf_record
+	if App.perf_record and recorder == null: recorder = PerfRecorder.new()
+	if recorder != null and dt * 1000.0 > PerfRecorder.SPIKE_MS: recorder.spike(self, dt * 1000.0)
+	_diag_time += dt
 	if not perf_on:
 		App.perf_text = ""
 		App.perf_info = {}
 		return
 	_diag_frames += 1
-	_diag_logic += (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	# The simulation's own time (TIME_PROCESS is the whole frame's, rendering included).
+	_diag_logic += float(state.logic_usec) / 1000.0
+	state.logic_usec = 0
 	_diag_wait -= dt
 	if _diag_wait > 0.0: return
 	var n := float(maxi(1, _diag_frames))
@@ -255,6 +269,13 @@ func _publish_diagnosis(dt: float) -> void:
 	parts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	parts.append(["여유", maxf(0.0, 100.0 - used), Color(0.32, 0.36, 0.42)])
 	App.perf_info = {"quality": quality, "enemies": state.enemies.size(), "shots": state.hostile.size(), "draws": int(draws), "gpu": gpu, "parts": parts}
+	if recorder != null:
+		var sections := {}
+		for key: String in perf:
+			if key in ["bar_hit", "bar_miss", "fire_hit"]: continue
+			sections[key] = snappedf(float(perf[key]) / 1000.0 / n, 0.01)
+		recorder.window(self, sections, logic, gpu, int(draws), n / maxf(0.001, _diag_time), _diag_time * 1000.0 / n)
+	_diag_time = 0.0
 	perf = {}
 	_diag_frames = 0
 	_diag_wait = 0.5

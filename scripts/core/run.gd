@@ -296,7 +296,9 @@ func _physics_process(dt: float) -> void:
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 	_update_music()
+	var logic_from := Time.get_ticks_usec()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
+	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
 	if tutorial != null:
 		tutorial.update(dt)
 		_update_tutorial()

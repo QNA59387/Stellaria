@@ -43,6 +43,9 @@ var max_fps := 60
 const MAX_FPS_CHOICES := [30, 60, 75, 120, 144, 165, 240, 0]
 ## Filled by the world while the counter is on 고급: counts and the frame budget parts [[name, percent, colour], ...].
 var perf_info: Dictionary = {}
+## 성능 기록 (settings.json "perf_record", 2026-10-24): runs are profiled and a report is written to user://perf when each ends.
+var perf_record := false
+var last_perf_report := ""
 ## The starting upgrade chosen for the next sortie (StartUpgrades id); never written to settings.json.
 var start_upgrade := ""
 ## Set by the ship screen's 출격: the run opens with the starting-upgrade choice (runs started any other way, tests, do not).
@@ -149,6 +152,7 @@ func load_settings() -> void:
 	fps_mode = String(_read_settings().get("fps_mode", "on" if show_fps else "off"))
 	if not FPS_MODE_NAMES.has(fps_mode): fps_mode = "off"
 	show_fps = false
+	perf_record = bool(_read_settings().get("perf_record", false))
 	max_fps = int(_read_settings().get("max_fps", 60))
 	if max_fps not in MAX_FPS_CHOICES: max_fps = 60
 	apply_max_fps()

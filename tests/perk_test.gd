@@ -141,7 +141,7 @@ func verify() -> void:
 	Effects.damage(s, boss, boss.hp + 1)
 	s.tick(0.0, Vector2.ZERO, s.player, false)
 	check(s.special_pending == 1 and not s.special_draw, "a fallen boss queues the special draw behind its death sequence")
-	s.tick(3.4, Vector2.ZERO, s.player, false)
+	for i in int((Boss.DEATH_BODY + 3.2) * 30.0): s.tick(1.0 / 30.0, Vector2.ZERO, s.player, false)
 	check(s.special_draw and s.cards.size() == 3, "which opens after the death sequence")
 	s.apply_special(0)
 	check(not s.special_draw, "one pick closes it")

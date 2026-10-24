@@ -77,7 +77,8 @@ const DASH_TIME := 0.15
 const DASH_SPEED := 1000.0
 var stamina := STAMINA_MAX
 var player_knock := Vector2.ZERO
-var xp_pops := 0 # gems picked up, counted for the pop effect
+var xp_pops := 0
+var logic_usec := 0 # microseconds the simulation took since the world last read it (run.gd adds, world.gd resets) # gems picked up, counted for the pop effect
 ## Where bouncing shots turn; empty = the field. The tutorial's practice box sets its own walls (2026-10-24).
 var bounce_box := Rect2() # the bounce from a collision (2026-10-24)
 var dash_time := 0.0
@@ -296,6 +297,7 @@ var final_due := -1.0
 var rush_next := INF
 var rush_spawned := 0
 var boss_intro := 0.0
+var boss_wait_time := 0.0
 var boss_waiting := 0 # a boss is due and waits for the meteors on the field (BossFlow.advance)
 var boss_dying: Dictionary = {} # the staged boss death (BossFlow._step_dying)
 # Boss presentation (BossFx, W2): time effect (scale for `boss_time_left` real seconds), white

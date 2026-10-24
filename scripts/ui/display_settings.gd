@@ -25,11 +25,25 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 	full.name = "FullScreen"
 	# Graphics: 자동 -> 고사양 -> 저사양 -> 자동 (user request 2026-10-22).
 	var order := ["auto", "high", "low"]
-	var graphics := _button(column, "그래픽  %s" % game.GRAPHICS_NAMES[game.graphics], width, func() -> void:
+	# 그래픽 and 성능 기록 side by side (2026-10-24: 성능 기록 profiles each run; the report goes to the user folder's perf).
+	var graphics_row := HBoxContainer.new()
+	graphics_row.add_theme_constant_override("separation", 8)
+	column.add_child(graphics_row)
+	var record := _button(graphics_row, "성능 기록  %s" % ("켜짐" if game.perf_record else "꺼짐"), width, func() -> void:
+		game.perf_record = not game.perf_record
+		game.remember_setting("perf_record", game.perf_record)
+		refresh.call())
+	record.name = "PerfRecord"
+	record.tooltip_text = "켜면 판마다 성능을 기록합니다
+판이 끝나면 기록 파일이 저장됩니다"
+	var graphics := _button(graphics_row, "그래픽  %s" % game.GRAPHICS_NAMES[game.graphics], width, func() -> void:
 		game.graphics = order[(order.find(game.graphics) + 1) % order.size()]
 		game.remember_setting("graphics", game.graphics)
 		refresh.call())
 	graphics.name = "Graphics"
+	graphics_row.move_child(graphics, 0)
+	graphics.custom_minimum_size.x = (width - 8.0) * 0.5
+	record.custom_minimum_size.x = (width - 8.0) * 0.5
 	# FPS 표시: 꺼짐 -> 켜짐 -> 고급 (2026-10-24).
 	var modes := ["off", "on", "advanced"]
 	var pair := HBoxContainer.new() # the counter and the frame cap side by side, so the list keeps its height
