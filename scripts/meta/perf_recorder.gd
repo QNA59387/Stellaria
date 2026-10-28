@@ -14,6 +14,9 @@ var spikes: Array[Dictionary] = []
 var started := ""
 var telemetry := BalanceTelemetry.new()
 var output_dir := "user://perf" # tests may redirect this to res://validation inside the workspace
+var last_elapsed := -1.0
+## How the run ended (2026-10-29): ship, score, level, kills, game time, shot down or left, and the meteors closest at the end.
+var result: Dictionary = {}
 
 func _init() -> void:
 	started = Time.get_datetime_string_from_system(false).replace(":", "-")
@@ -21,7 +24,11 @@ func _init() -> void:
 ## One window of the world's own timers (ms per frame by section), plus the logic, GPU and counts.
 func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: int, fps: float, frame_ms: float, engine: Dictionary = {}) -> void:
 	var s: RefCounted = world.state
-	telemetry.sample(s, maxf(0.0, frame_ms * 0.001 * maxf(1.0, fps * 0.5)))
+	# Game time since the previous window (2026-10-29: the old fps*frame_ms*0.5 guess always gave 0.5 s while windows
+	# come about 8 times a second, so card ownership read four times too long). Pauses and card picks add nothing.
+	var now := float(s.elapsed)
+	if last_elapsed >= 0.0: telemetry.sample(s, maxf(0.0, now - last_elapsed))
+	last_elapsed = now
 	var boss: Dictionary = s.BossFlow.current(s)
 	var context := "일반"
 	if not boss.is_empty(): context = "%s %d페이즈" % ["최종 보스" if int(boss.kind) == 14 else "중간 보스", int(boss.phase)]
@@ -38,6 +45,17 @@ func spike(world: Node, ms: float) -> void:
 	spikes.append({"t": snappedf(float(s.elapsed), 0.01), "ms": snappedf(ms, 0.1), "enemies": s.enemies.size(), "enemy_shots": s.hostile.size(), "shots": s.bullets.size()})
 
 ## Writes the two files; returns the text report's path ("" when nothing was recorded).
+func finish(s: RefCounted) -> void:
+	var near: Array = []
+	for enemy: Dictionary in s.enemies:
+		near.append([float(enemy.pos.distance_to(s.player)) - float(enemy.radius), String(s.meteors[int(enemy.kind)].name) + (" (감염)" if bool(enemy.get("infected", false)) else "")])
+	near.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+	var names: Array = []
+	for k in mini(3, near.size()): names.append(near[k][1])
+	result = {"ship": String(s.ship_id), "shot_down": float(s.hp) <= 0.0, "score": int(s.score), "level": int(s.level), "kills": int(s.kills),
+		"elapsed": snappedf(float(s.elapsed), 0.1), "context": String(samples[samples.size() - 1].context) if not samples.is_empty() else "",
+		"nearest": names}
+
 func save() -> String:
 	if samples.is_empty(): return ""
 	var perf_dir := ProjectSettings.globalize_path(output_dir)
@@ -45,7 +63,7 @@ func save() -> String:
 	var base := ProjectSettings.globalize_path("%s/%s" % [output_dir, started])
 	var json := FileAccess.open(base + ".json", FileAccess.WRITE)
 	if json == null: return ""
-	json.store_string(JSON.stringify({"samples": samples, "spikes": spikes, "balance": telemetry.export(), "performance_summary": performance_summary()}, "\t"))
+	json.store_string(JSON.stringify({"result": result, "samples": samples, "spikes": spikes, "balance": telemetry.export(), "performance_summary": performance_summary()}, "\t"))
 	json.close()
 	var text := FileAccess.open(base + ".txt", FileAccess.WRITE)
 	if text == null: return ""
@@ -60,7 +78,7 @@ func cloud_payload(s: RefCounted) -> Dictionary:
 	var duration := maxf(0.0, float(samples[samples.size() - 1].t) - float(samples[0].t))
 	return {"version": 2, "id": "%s-%s" % [started, String(s.run_id).replace("/", "-")],
 		"created_at": started, "ship": String(s.ship_id), "duration": snappedf(duration, 0.1),
-		"summary": report(), "samples": samples.duplicate(true), "spikes": spikes.duplicate(true), "balance": telemetry.export(), "performance_summary": performance_summary()}
+		"summary": report(), "result": result, "samples": samples.duplicate(true), "spikes": spikes.duplicate(true), "balance": telemetry.export(), "performance_summary": performance_summary()}
 
 func performance_summary() -> Dictionary:
 	if samples.is_empty(): return {}
@@ -101,7 +119,11 @@ const NAMES := {"body": "운석 그리기", "glow": "빛 효과", "boss_hazards"
 const NESTED := ["body", "cached_bodies", "rocks", "names", "bars", "outline_flash", "contours"]
 
 func report() -> String:
-	var lines: PackedStringArray = ["스텔라리아 성능 기록 · %s" % started, "기록 %d초 · 샘플 %d개 · 끊김 %d회" % [int(float(samples[samples.size() - 1].t) - float(samples[0].t)), samples.size(), spikes.size()], ""]
+	var lines: PackedStringArray = ["스텔라리아 성능 기록 · %s" % started, "기록 %d초 · 샘플 %d개 · 끊김 %d회" % [int(float(samples[samples.size() - 1].t) - float(samples[0].t)), samples.size(), spikes.size()]]
+	if not result.is_empty():
+		lines.append("%s · %s · %s · 점수 %d · 레벨 %d · 처치 %d" % [result.ship, _clock(float(result.elapsed)), "격추" if result.shot_down else "종료", result.score, result.level, result.kills])
+		if bool(result.shot_down): lines.append("격추 당시: %s · 가까운 운석 %s" % [result.context, ", ".join(PackedStringArray(result.nearest)) if not (result.nearest as Array).is_empty() else "없음"])
+	lines.append("")
 	# Slow stretches: consecutive samples under SLOW_FPS, at least 2 s long.
 	lines.append("[느려진 구간]")
 	var run: Array = []

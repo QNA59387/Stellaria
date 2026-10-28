@@ -251,6 +251,7 @@ func _set_quality(level: int) -> void:
 ## Leaving the run: menus are drawn sharp again.
 func _exit_tree() -> void:
 	if recorder != null:
+		recorder.finish(state)
 		var cloud_report: Dictionary = recorder.cloud_payload(state)
 		var path: String = recorder.save()
 		if path != "":
