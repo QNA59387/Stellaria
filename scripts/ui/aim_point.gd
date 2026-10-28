@@ -64,8 +64,8 @@ func _draw() -> void:
 		var tip := corner + Vector2(float(stroke[2]), float(stroke[3]))
 		var along := (tip - corner).normalized()
 		draw_line(corner - along * 1.5, tip + along * 1.5, Color.BLACK, 5.5)
-	draw_circle(Vector2.ZERO, 4.0, Color.BLACK, true, -1.0, true) # the centre dot's own outline
+	draw_circle(Vector2.ZERO, 4.6, Color.BLACK, true, -1.0, false) # the centre dot's own outline: hard pixels, no soft edge (2026-10-28)
 	for stroke: Array in STROKES:
 		var corner := Vector2(float(stroke[0]), float(stroke[1]))
 		draw_line(corner, corner + Vector2(float(stroke[2]), float(stroke[3])), Color.RED, 2.5)
-	draw_circle(Vector2.ZERO, 2.2, Color.GREEN, true, -1.0, true)
+	draw_circle(Vector2.ZERO, 2.6, Color.GREEN, true, -1.0, false)
