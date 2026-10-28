@@ -104,7 +104,7 @@ func verify() -> void:
 	Special.advance(s,1); check(s.boss_arena_radius == 730,"the arena no longer shrinks")
 	e.phase = 3; s.boss_arena_radius = 285
 	s.player = Vector2(1200,680); hp = s.hp; Special.constrain_player(s)
-	check(is_equal_approx(s.player.distance_to(Special.CENTER),276.5) and s.hp == hp,"arena constrains player without damage")
+	check(is_equal_approx(s.player.distance_to(Special.CENTER),285.0 - s.hit_radius()) and s.hp == hp,"arena constrains player without damage (the unified hull hitbox since 2026-10-27)")
 	e.pos = Vector2(1200,680); Special.constrain_boss(s,e)
 	check(is_equal_approx(e.pos.distance_to(Special.CENTER),285-e.radius-18),"arena constrains boss body")
 	s.boss_arena_radius = 730

@@ -5,17 +5,17 @@ const KINDS := [13,14]
 ## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
 const MID_BOSS_TIME := 120.0
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
-const MID_BOSS_HEALTH := 3000.0
-## The final boss has two bars of 15000 (user decision 2026-10-20): the first runs phases 1-2,
-## then it transforms and the second, full again, runs phases 3-4.
-const FINAL_BOSS_HEALTH := 12000.0 # 15000 -> 12000 per bar (user 2026-10-23: "too much health")
+const MID_BOSS_HEALTH := 5000.0
+## The final boss's phase 1-2 body has 15,000 health.  Its phase-3 body keeps the separately tuned
+## 30,000 health below; raising this value must not scale the evolved form again.
+const FINAL_BOSS_HEALTH := 15000.0
 const FINAL_BOSS_BARS := 2
 const TRANSFORM_TIME := 3.0
 ## The evolution (user request 2026-10-21): when the first bar empties the final boss bursts, the view
 ## closes in on it, and it rises as a bigger form with EVOLVED_HEALTH (scaled like its first bar) on a
 ## field 1.5x as large (RunState.WIDE_FIELD). The evolved form has one phase (3); phase 4 is gone.
 const EVOLVE_TIME := 4.2
-const EVOLVED_HEALTH := 50000.0
+const EVOLVED_HEALTH := 30000.0
 const EVOLVED_SIZE := 1.6
 ## Phase 3's time limit (user request 2026-10-22): after AWAKEN_TIME the boss awakens past its evolution and can no longer be hurt,
 ## and a closing field (a circle shrinking to nothing over STORM_TIME) kills the ship outside it.
@@ -36,7 +36,7 @@ const CODEX_PHASES := {
 	13:[["조준 레이저 · 돌진 · 정지·전환 링 · 표시 폭발 · 약점 노출"],
 		["앞 패턴 강화 · 원형 폭발 · 안전한 원 · 소환체 연결"]],
 	14:[["나선 · 예측 조준 부채꼴 · 방패 사격 · 추적 분열구 · 약점 노출"],["앞 패턴 강화 · 시계 레이저 · 레이저 격자 · 따라오는 장판"],
-		["진화 (체력 50,000 · 넓어진 전장) · 조여오는 경기장 · 도형 탄막 · 중력 우물 · 모서리 쓸기 · 유성 낙하 · 탄막 커튼 · 구역 소멸 · 분신 · 구역 절단"]],
+		["진화 (체력 30,000 · 넓어진 전장) · 조여오는 경기장 · 도형 탄막 · 중력 우물 · 모서리 쓸기 · 유성 낙하 · 탄막 커튼 · 구역 소멸 · 분신 · 구역 절단"]],
 }
 ## Raised 2026-10-22 (user: shots too weak, no tension): mid boss 32 -> 40, final boss 9 -> 28.
 const RANGED_DAMAGE := {13:40.0,14:28.0}
@@ -107,11 +107,21 @@ static func advance(s: RefCounted, dt: float) -> void:
 	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
 		_call(s, 14)
 	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot() and rusher_count(s) < MAX_RUSHERS:
-		s.spawn_enemy(Vector2.INF,26)
+		var cutter: Dictionary = s.spawn_enemy(Vector2.INF,26)
+		# Arrival gaps: 30, 25, 20, 15, 10, 5, 5... The first arrival after
+		# a 5-second gap is 110k; each successful arrival thereafter adds 10k.
+		# A full field does not consume a tier.
+		var growth_steps := maxi(0, int(s.rush_spawned) - 4)
+		var extra_health := 10000.0 * float(growth_steps)
+		cutter.max_hp = 100000.0 + extra_health
+		cutter.hp = cutter.max_hp
+		cutter.radius = float(cutter.radius) * (1.0 + 0.01 * float(growth_steps))
+		cutter.boss = true
+		cutter.cutter_growth = growth_steps
 		# User request 2026-10-15: the first comes 30 s after the final boss falls, then the gap shrinks by
 		# 5 s each time (30, 25, 20, 15, 10, 5) and stays at 5 s.
 		s.rush_spawned += 1
-		s.rush_next = s.elapsed+maxf(5.0,35.0-5.0*float(s.rush_spawned))
+		s.rush_next = s.elapsed+maxf(5.0,30.0-5.0*float(s.rush_spawned))
 		s.event.emit("rush_arrive")
 
 const WAIT_LIMIT := 25.0
@@ -247,6 +257,7 @@ static func intercept_death(s: RefCounted, e: Dictionary) -> bool:
 	e.erase("ult_origin"); e.erase("ult_cut") # a new body: earlier cuts of its maximum do not carry over
 	e.radius = float(e.radius) * EVOLVED_SIZE
 	e.evolved = true; e.evolve = EVOLVE_TIME; e.evolve_at = e.pos
+	e.execution_break = true # a false execution begins, freezes, then becomes the awakening
 	e.evolve_from = 1.0 / EVOLVED_SIZE # the body grows into its new size during the evolution (BossFx._transform_pose)
 	e.phase = 3; e.attack = EVOLVE_TIME+0.8
 	_cancel_move(s,e)
@@ -357,7 +368,7 @@ static func advance_attacks(s: RefCounted, dt: float) -> void:
 		hazard.age = previous+dt
 		if previous < float(hazard.delay) and hazard.age >= hazard.delay: s.event.emit("boss_laser")
 		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65 and not bool(hazard.hit):
-			if s.segment_hits(hazard.from,hazard.to,s.player,8.5+float(hazard.width)/2):
+			if s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
 				s.hurt(hazard.damage); hazard.hit = true
 		if hazard.age >= float(hazard.delay)+0.65: s.boss_hazards.erase(hazard)
 	s.BossSpecial.advance_marks(s,dt)
@@ -384,12 +395,15 @@ static func defeated(s: RefCounted, e: Dictionary) -> void:
 	s.enemies = s.enemies.filter(func(other: Dictionary) -> bool: return not other.has("mini_cutter"))
 	# User request 2026-10-15: the treasure/special chest is gone. A fallen boss showers experience instead:
 	# the mid boss is worth 1.5 level-ups, the final boss 3.
-	s.boss_dying = {"pos": Vector2(e.pos), "radius": float(e.radius), "levels": 2.5 if int(e.kind) == 13 else 5.0, "t": 0.0}
+	# The defeated body is presented at the screen centre, independent of where the killing shot landed.
+	var death_centre: Vector2 = s.SCREEN.get_center()
+	s.boss_dying = {"pos": death_centre, "from": Vector2(e.pos), "radius": float(e.radius), "levels": 2.5 if int(e.kind) == 13 else 5.0, "t": 0.0}
 	# One record per boss, kept for the result screen and so a defeat can never pay out twice.
 	s.pending_special_rewards.append({"boss_kind":int(e.kind),"tier":-1,"pos":e.pos,"earned_at":s.elapsed,"claimed":true,"reward":"experience"})
 	s.last_boss_kind = int(e.kind)
 	s.last_dead_boss = e.duplicate(true)
-	s.effect.emit("boss_death", e.pos, Vector2.ZERO, float(e.radius))
+	s.last_dead_boss.pos = death_centre
+	s.effect.emit("boss_death", death_centre, Vector2.ZERO, float(e.radius))
 	s.shake.emit(14.0, 1.3)
 	s.BossFx.death(s)
 	# User request 2026-10-16: the special cards come from the bosses now.
@@ -440,8 +454,8 @@ static func status_text(s: RefCounted) -> String:
 		return text
 	var rusher := current_rusher(s)
 	if not rusher.is_empty():
-		return "절단자 ×%d · %d / %d · 다음까지 %d초" % [rusher_count(s), ceili(maxf(0,rusher.hp)), ceili(rusher.max_hp), ceili(maxf(0,s.rush_next-s.elapsed))]
+		return "다음 절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_boss_defeated_at >= 0:
-		return "최종 보스 격파 · 절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+		return "절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))
 	return "중간 보스까지 %d초" % ceili(maxf(0,MID_BOSS_TIME-s.elapsed))
