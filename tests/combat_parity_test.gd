@@ -24,17 +24,19 @@ func verify() -> void:
 		var s = fresh()
 		var e: Dictionary = s.spawn_enemy(Vector2(200,200),kind)
 		e.speed = 0
-		var expected: float = float(s.meteors[kind].hp)*e.radius/float(s.meteors[kind].radius)*0.271*(1.25 if kind == 15 else 1.0)
-		check(is_equal_approx(e.max_hp,expected*0.8),"source early spawn scale kind %d" % kind)
+		# 2026-10-28: the current model (RunState.health_difficulty) -- eight 30 s stages reach 2x at 3:30; a living enemy follows
+		# the stage up, keeping its damage ratio; after the final boss only new spawns are stronger (Codex ROUND1 spawn-only rule).
+		var start: float = e.max_hp
+		check(start > 0.0 and is_equal_approx(float(e.get("difficulty_scale", State.health_difficulty(0.0))), State.health_difficulty(0.0)), "spawned at the opening stage kind %d" % kind)
 		e.hp *= 0.4
 		var satellites: Array = e.get("satellites",[]).duplicate()
 		advance(s)
-		check(is_equal_approx(e.max_hp,expected) and is_equal_approx(e.hp/e.max_hp,0.4),"early correction preserves damage ratio kind %d" % kind)
+		check(is_equal_approx(e.max_hp,start) and is_equal_approx(e.hp/e.max_hp,0.4),"no growth inside a stage, damage ratio kept kind %d" % kind)
 		s.elapsed = 300; advance(s)
-		check(is_equal_approx(e.max_hp,expected*1.9),"existing enemy grows to five-minute baseline kind %d" % kind)
+		check(is_equal_approx(e.max_hp,start*State.PRE_FINAL_HEALTH_MAX) and is_equal_approx(e.hp/e.max_hp,0.4),"a living enemy follows the stages to 2x kind %d" % kind)
 		s.surge_time = 300.0
 		s.elapsed = 360; advance(s)
-		check(is_equal_approx(e.max_hp,expected*1.9),"after the final boss a living enemy no longer grows kind %d" % kind)
+		check(is_equal_approx(e.max_hp,start*State.PRE_FINAL_HEALTH_MAX),"after the final boss a living enemy no longer grows kind %d" % kind)
 		check(e.get("satellites",[]) == satellites,"satellite HP does not share body growth kind %d" % kind)
 	var s = fresh(300)
 	var e: Dictionary = s.spawn_enemy(Vector2(200,200),0)
@@ -43,9 +45,9 @@ func verify() -> void:
 	var amplifier: Dictionary = s.spawn_enemy(Vector2(210,200),10)
 	amplifier.buff_timer = 0; amplifier.speed = 0
 	s.elapsed = 360; advance(s)
-	var growth := (1.0 + 360.0 / 60.0 * 0.18) / (1.0 + 300.0 / 60.0 * 0.18)
-	check(is_equal_approx(e.max_hp,initial*1.15*growth),"amplifier and time growth compose once")
-	check(is_equal_approx(e.hp,initial*0.65*growth),"amplifier healing and damaged HP scale together")
+	var growth := State.health_difficulty(360.0) / State.health_difficulty(300.0) # staged model (2026-10-28 update)
+	check(is_equal_approx(e.max_hp,initial*(1.0+State.SpecialEnemies.BUFF_HP)*growth),"amplifier and time growth compose once")
+	check(is_equal_approx(e.hp,initial*(0.5+State.SpecialEnemies.BUFF_HP)*growth),"amplifier healing and damaged HP scale together")
 	var grown: float = e.hp
 	advance(s)
 	check(e.hp == grown,"same elapsed time never scales twice")
@@ -60,7 +62,7 @@ func verify() -> void:
 	s = fresh(300); e = s.spawn_enemy(Vector2(200,200),0)
 	e.speed = 0; e.hp = 100; e.max_hp = 100; e.burn = 10; e.burn_time = 1
 	s.elapsed = 360-0.1; advance(s,0.1)
-	var late_growth := (1.0 + 360.0 / 60.0 * 0.18) / (1.0 + 300.0 / 60.0 * 0.18)
+	var late_growth := State.health_difficulty(360.0) / State.health_difficulty(300.0)
 	check(is_equal_approx(e.hp,100.0 * late_growth - 1.0 - float(e.max_hp) * 0.01 * 0.1),"time growth precedes raw burn damage (plus the 1%/s max-health base burn since 2026-10-23)")
 	for kind: int in [0,1,2,3,6,7,8]:
 		s = fresh(300); e = s.spawn_enemy(Vector2(200,200),kind)
@@ -110,18 +112,18 @@ func verify() -> void:
 	check(s.dying and not s.over and s.hp == 0,"fatal player contact starts the death sequence and leech cannot refill HP")
 	check(s.kills == 1,"contact recoil kill in the fatal tick is still counted (source Game.tick continues)")
 	# User decision 2026-10-13: without a defeated final boss there is no surge, however late it is.
-	check(is_equal_approx(State.difficulty(600,0.18),1+10*0.18) and is_equal_approx(State.difficulty(600,0.18,400),(1+400.0/60*0.18)*3.0) and State.difficulty(300,0.18,400) == State.difficulty(300,0.18),"difficulty grows per minute and surges only from the given moment")
+	check(is_equal_approx(State.difficulty(600,0.18),State.PRE_FINAL_HEALTH_MAX) and is_equal_approx(State.difficulty(600,0.18,400),State.PRE_FINAL_HEALTH_MAX*(1.0+200.0*0.03)) and State.difficulty(300,0.18,400) == State.difficulty(300,0.18),"difficulty caps before the final boss and surges 3%/s only from the given moment")
 	s = fresh(400); s.surge_time = -1.0
 	var calm: Dictionary = s.spawn_enemy(Vector2(200,200),0); calm.speed = 0
 	var calm_hp: float = calm.max_hp
 	s.elapsed = 460; advance(s)
-	check(is_equal_approx(calm.max_hp,calm_hp*(1+460.0/60*0.18)/(1+400.0/60*0.18)) and is_equal_approx(s.threat(0.12),1+460.0/60*0.12),"while the final boss lives a late run only has the per-minute growth")
+	check(is_equal_approx(calm.max_hp,calm_hp) and is_equal_approx(s.threat(0.12),State.PRE_FINAL_DAMAGE_MAX),"while the final boss lives a late run stays at the capped stage")
 	var final_boss: Dictionary = State.BossFlow.begin(s,14)
 	check(not final_boss.is_empty() and s.surge_time < 0,"fixture: the final boss is alive, no surge yet")
 	final_boss.hp = 0; s.enemies.erase(final_boss); State.BossFlow.defeated(s,final_boss)
 	check(s.surge_time == s.elapsed and s.final_boss_defeated_at == s.elapsed,"the surge starts at the moment the final boss falls")
 	var at_defeat: float = s.threat(0.18)
 	s.elapsed += 10.0
-	check(is_equal_approx(s.threat(0.18),at_defeat*1.1),"ten seconds later difficulty is 10% higher")
+	check(is_equal_approx(s.threat(0.18),at_defeat*1.3),"ten seconds later difficulty is 30% higher (3%/s)")
 	print("COMBAT_PARITY checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)
