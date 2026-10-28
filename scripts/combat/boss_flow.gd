@@ -7,15 +7,15 @@ const MID_BOSS_TIME := 120.0
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 10000.0 # user 2026-10-29 (was 5000)
 ## The final boss's phase 1-2 body has FINAL_BOSS_HEALTH.  Its phase-3 body keeps the separately tuned
-## 30,000 health below; raising this value must not scale the evolved form again.
-const FINAL_BOSS_HEALTH := 20000.0 # both bars together (user 2026-10-28; was 15000)
+## 50,000 health below; raising this value must not scale the evolved form again.
+const FINAL_BOSS_HEALTH := 30000.0 # both bars together (user 2026-10-29; was 20000)
 const FINAL_BOSS_BARS := 2
 const TRANSFORM_TIME := 3.0
 ## The evolution (user request 2026-10-21): when the first bar empties the final boss bursts, the view
 ## closes in on it, and it rises as a bigger form with EVOLVED_HEALTH (scaled like its first bar) on a
 ## field 1.5x as large (RunState.WIDE_FIELD). The evolved form has one phase (3); phase 4 is gone.
 const EVOLVE_TIME := 4.2
-const EVOLVED_HEALTH := 30000.0
+const EVOLVED_HEALTH := 50000.0 # user 2026-10-29 (was 30000)
 const EVOLVED_SIZE := 1.6
 ## Phase 3's time limit (user request 2026-10-22): after AWAKEN_TIME the boss awakens past its evolution and can no longer be hurt,
 ## and a closing field (a circle shrinking to nothing over STORM_TIME) kills the ship outside it.
