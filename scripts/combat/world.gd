@@ -1940,9 +1940,40 @@ func _target_edges(enemy: Dictionary, edges: PackedVector2Array) -> void:
 ## Traced shapes kept between traces: id -> {polys, edges (both relative to the meteor), turn, frame}.
 const SHAPE_EVERY := 3
 var _shapes: Dictionary = {}
+const BOSS_SHAPE_EVERY := 5 # a boss is aimed at almost all fight long and its trace is the costliest (2026-10-29)
 func _shape_stale(enemy: Dictionary) -> bool:
 	var kept: Dictionary = _shapes.get(int(enemy.id), {})
-	return kept.is_empty() or Engine.get_frames_drawn() - int(kept.frame) >= SHAPE_EVERY
+	var every := BOSS_SHAPE_EVERY if int(enemy.kind) in state.BossFlow.KINDS else SHAPE_EVERY
+	return kept.is_empty() or Engine.get_frames_drawn() - int(kept.frame) >= every
+
+## Boss body cache (2026-10-29 optimisation, boss fights on the target laptop): the body is redrawn every other frame into its own
+## canvas; in between that canvas follows the boss's pose -- moved, turned and scaled by how far the boss has moved, turned and
+## swollen since -- so pattern motions stay smooth and only the body's own inner animation runs at half rate.
+func _cache_boss(enemy: Dictionary, painter: Callable, at: Vector2, drawn: float, spin: float) -> void:
+	var id := int(enemy.id)
+	_bodies_seen[id] = true
+	var entry: Dictionary = _bodies.get(id, {})
+	if entry.is_empty():
+		var made := BodyNode.new()
+		made.show_behind_parent = true
+		add_child(made)
+		entry = {"node": made, "at": at, "frame": -999, "turn": spin, "drawn": drawn}
+		_bodies[id] = entry
+	var node: BodyNode = entry.node
+	node.visible = true
+	var frame := Engine.get_frames_drawn()
+	if frame - int(entry.frame) >= 2 or frame < int(entry.frame):
+		# The new glow is collected while the canvas redraws, after this frame's glow is out: the last one stands in, moved.
+		_replay_glow(node.glow, Transform2D(spin - float(entry.turn), Vector2.ONE * drawn / maxf(0.001, float(entry.drawn)), 0.0, at) * Transform2D(0.0, -Vector2(entry.at)))
+		entry.frame = frame; entry.at = at; entry.turn = spin; entry.drawn = drawn
+		node.transform = Transform2D.IDENTITY
+		node.glow = NeonGem.empty_glow()
+		node.painter = painter
+		node.queue_redraw()
+	else:
+		var grow := drawn / maxf(0.001, float(entry.drawn))
+		node.transform = Transform2D(spin - float(entry.turn), Vector2(grow, grow), 0.0, at) * Transform2D(0.0, -Vector2(entry.at))
+		_replay_glow(node.glow, node.transform)
 
 func _keep_shape(enemy: Dictionary, polys: Array, edges: PackedVector2Array) -> void:
 	if _shapes.size() > 64: _shapes.clear()
@@ -2838,7 +2869,17 @@ func _draw_world() -> void:
 				# Boss body animation slot (BossFx.pose): each pattern moves the body its own way.
 				var pose: Dictionary = state.BossFx.pose(enemy)
 				at += pose.offset; drawn *= float(pose.scale); spin += float(pose.spin)
-			if kind in state.BossFlow.KINDS or not _cache_body(enemy, shape_due or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part), spin):
+			var body_painter := func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
+			if kind in state.BossFlow.KINDS:
+				# A boss is always shown from its cache, so no frame draws it in a different layer order (a direct frame among cached
+				# ones flickered). When its shape is traced, it is drawn once more far off screen just to be traced; its glow is
+				# thrown away. The traced points are the body's true ones (the transform only moves where the drawing lands).
+				_cache_boss(enemy, body_painter, at, drawn, spin)
+				if shape_due or coat_fresh:
+					draw_set_transform(Vector2(-100000.0, 0.0))
+					NeonKinds.draw(self, NeonGem.empty_glow(), enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
+					draw_set_transform(Vector2.ZERO)
+			elif not _cache_body(enemy, shape_due or coat_fresh, body_painter, spin):
 				NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
 			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
 		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
