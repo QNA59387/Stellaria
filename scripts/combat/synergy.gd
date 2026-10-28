@@ -16,7 +16,7 @@ const TAGS := {
 	"shield_scale": ["방벽"], "barrier_charge": ["방벽"], "barrier_wait": ["방벽"], "barrier_atk": ["방벽"], "barrier_invuln": ["방벽"], "barrier_wave": ["방벽"], "barrier_ward": ["방벽"],
 	"crisis_atk": ["체력"], "crisis_rate": ["체력"],
 	"hp_pct": ["체력"], "full_guard": ["체력"], "full_atk": ["체력"], "crisis_guard": ["체력"], "hurt_invuln": ["체력"], "giant": ["체력"],
-	"seeker": ["소환"], "summon_dmg": ["소환"], "summon_rate": ["소환"], "seeker_max": ["소환"], "seeker_life": ["소환"], "seeker_speed": ["소환"], "seeker_dmg": ["소환"], "summon_cmd": ["소환"],
+	"seeker": ["소환"], "summon_dmg": ["소환"], "summon_rate": ["소환"], "seeker_life": ["소환"], "seeker_speed": ["소환"], "seeker_dmg": ["소환"], "summon_cmd": ["소환"],
 	"kill_heal": ["흡수"], "lifesteal": ["흡수"], "exec_pct": ["흡수"], "blood_price": ["흡수"],
 	"fire_burn": ["화염"], "fire_time": ["화염"], "ignite_area": ["화염"], "fire_chain": ["화염"], "fire_blast": ["화염"], "fire_vuln": ["화염"],
 	"freeze": ["빙결"], "slow": ["빙결"], "frost_brittle": ["빙결"], "frost_shatter": ["빙결"],
@@ -27,6 +27,7 @@ const TAGS := {
 	"drone": ["소환"], "orbit": ["소환"], "nebula": ["소환"], "summon_power": ["소환"], "summon_link": ["소환"],
 	"leech": ["흡수"], "regen": ["흡수"], "execute": ["흡수"], "rage": ["흡수"], "revive": ["흡수"], "life_kill": ["흡수"],
 	"hp": ["체력"], "heart": ["체력", "흡수"], "vital_power": ["체력"],
+	"hack": ["해킹"], "hack_time": ["해킹"], "hack_need": ["해킹"], "hack_power": ["해킹"], "hack_max": ["해킹"], "hack_bounce": ["해킹"], "hack_blast": ["해킹"],
 }
 
 ## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
@@ -82,7 +83,7 @@ static func fire_vulnerability(s: RefCounted, enemy: Dictionary) -> float:
 
 ## Damage an enemy that is on fire deals to the player (contact and shots): -15% per rank of 그을린 장갑.
 static func enemy_damage_factor(s: RefCounted, enemy: Dictionary) -> float:
-	var factor := 1.0
+	var factor := float(enemy.get("damage_scale", 1.0))
 	if float(enemy.get("burn_time", 0.0)) > 0.0: factor *= maxf(0.3, 1.0 - 0.30 * s.stat("fire_weaken")) # 2026-10-23: 15% -> 30%
 	# 한파: an enemy inside a cold zone deals less.
 	if s.stat("frost_chill") > 0 and in_frost(s, enemy.pos): factor *= maxf(0.3, 1.0 - 0.01 * s.stat("frost_chill"))
@@ -105,7 +106,9 @@ static func zone_life(s: RefCounted, base: float) -> float:
 	return base + s.stat("frost_time")
 
 static func zone_limit(s: RefCounted) -> int:
-	return 8 + int(s.stat("frost_count"))
+	# The base frost source starts with one field.  More simultaneous fields are
+	# earned explicitly through 다중 결빙 instead of being granted eight for free.
+	return 1 + int(s.stat("frost_count"))
 
 ## 생성 간격 -%: scales how often zones appear.
 static func zone_rate(s: RefCounted) -> float:
@@ -160,12 +163,12 @@ static func attack_factor(s: RefCounted) -> float:
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
-	if s.stat("body_scale") > 0: factor *= 1.0 + 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 100.0
-	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield")) / 25.0
+	if s.stat("body_scale") > 0: factor *= 1.0 + 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 10.0
+	if s.stat("shield_scale") > 0: factor *= 1.0 + 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield")) / 10.0
 	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * missing_part(s)
 	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * missing_part(s)
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
-	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 50.0
+	if s.stat("giant") > 0: factor *= 1.0 + 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 25.0
 	return factor
 
 ## How much of the low-health bonus applies: 0 at full health, rising evenly to 1 at 30% health and below
@@ -224,7 +227,7 @@ static func status_warded(s: RefCounted) -> bool:
 ## Damage taken on health: 풀피 방어 at full health, 위기 방어 below 30%.
 static func hp_hit_factor(s: RefCounted) -> float:
 	var factor := 1.0
-	if s.stat("full_guard") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 - 0.01 * minf(50.0, s.stat("full_guard"))
+	if s.stat("full_guard") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 - 0.01 * minf(90.0, s.stat("full_guard"))
 	if s.stat("crisis_guard") > 0 and s.hp < s.max_hp * 0.3: factor *= 1.0 - 0.01 * minf(50.0, s.stat("crisis_guard"))
 	return factor
 
@@ -261,6 +264,11 @@ static func regen_bonus(s: RefCounted) -> float:
 ## One enemy has just died. `was_burning` and `was_frozen` are read before the kill cleared anything.
 static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 	spawn_seeker(s, enemy.pos, int(enemy.get("seeker_gen", 0)))
+	# Summons share a small sustain identity: only the source that actually dealt
+	# the killing blow counts.  CardEffects.damage persists this value until the
+	# death loop consumes it, so an earlier summon hit cannot claim a later kill.
+	if String(enemy.get("last_damage_source", "")) in ["drone", "orbit", "seeker"]:
+		s.heal(1.0)
 	if s.stat("kill_heal") > 0: s.heal(s.stat("kill_heal") * (1.0 + level(s, "흡수")))
 	var rank: float = s.stat("life_kill")
 	if rank > 0: s.heal(0.6 * rank * (1.0 + level(s, "흡수")))
@@ -281,12 +289,11 @@ static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
 		s.Effects.visual(s, "freeze", enemy.pos, 110)
 
 # --- 추적 소환수 (seekers) --------------------------------------------------------------------------------
-static func seeker_cap(s: RefCounted) -> int:
-	return 4 + 2 * int(s.stat("seeker")) + int(s.stat("seeker_max"))
-
 ## A kill opens a seeker where the enemy fell; a seeker's own kill may open the next one, up to three links.
 static func spawn_seeker(s: RefCounted, at: Vector2, gen: int) -> void:
-	if s.stat("seeker") <= 0 or gen >= 3 or s.seekers.size() >= seeker_cap(s): return
+	# No simultaneous-count cap: lifetime and the three-generation chain are the
+	# natural bounds.  The old seeker_max card was removed with this rule.
+	if s.stat("seeker") <= 0 or gen >= 3: return
 	s.seekers.append({"pos": at, "velocity": Vector2.from_angle(s.rng.randf() * TAU) * 240.0, "life": 4.0 + s.stat("seeker_life"), "gen": gen})
 
 static func step_seekers(s: RefCounted, dt: float) -> void:
@@ -303,6 +310,7 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 			if distance < best:
 				best = distance
 				target = enemy
+		target = s.Hack.prefer(s, target) # 해킹: skip a hacked meteor when an unhacked one is close to it (hidden)
 		var speed: float = 380.0 * (1.0 + 0.01 * s.stat("seeker_speed"))
 		if target.is_empty():
 			seeker.velocity = seeker.velocity.lerp(Vector2.ZERO, minf(1.0, dt * 2.0))
@@ -326,10 +334,10 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 const PERK_PAIRS := {
 	10: [
 		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
-		{"id": "perk_parry", "name": "패링", "description": "우클릭으로 0.5초 동안 모든 공격을 막음", "note": "재사용 2초 · 아무것도 못 막으면 바로 다시 사용"},
+		{"id": "perk_parry", "name": "궁극 가속", "description": "궁극기 자동 충전 속도 +150%", "note": "항상 적용되는 지속 효과"},
 	],
 	20: [
-		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적 관통 (피해 60%)"},
+		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적을 무한 관통 (피해 100%)"},
 		{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%), 관통 +3"},
 	],
 	30: [
@@ -388,17 +396,14 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	bullet.target_id = 0
 	return false
 
-## The field the beams and bouncing bullets live in.
-const FIELD := Rect2(0.0, 78.0, 1280.0, 642.0)
-
 ## Distance along `direction` from `from` to the edge of the field, and whether the edge hit is a side wall.
-static func ray_exit(from: Vector2, direction: Vector2) -> Array:
+static func ray_exit(field: Rect2, from: Vector2, direction: Vector2) -> Array:
 	var tx := INF
 	var ty := INF
-	if direction.x > 0.0001: tx = (FIELD.end.x - from.x) / direction.x
-	elif direction.x < -0.0001: tx = (FIELD.position.x - from.x) / direction.x
-	if direction.y > 0.0001: ty = (FIELD.end.y - from.y) / direction.y
-	elif direction.y < -0.0001: ty = (FIELD.position.y - from.y) / direction.y
+	if direction.x > 0.0001: tx = (field.end.x - from.x) / direction.x
+	elif direction.x < -0.0001: tx = (field.position.x - from.x) / direction.x
+	if direction.y > 0.0001: ty = (field.end.y - from.y) / direction.y
+	elif direction.y < -0.0001: ty = (field.position.y - from.y) / direction.y
 	return [maxf(0.0, minf(tx, ty)), tx <= ty]
 
 ## 레이저: one hit-scan beam from `from` along `direction`. It pierces everything, has unlimited reach and bounces off the
@@ -409,14 +414,15 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
 	var base: float = amount * 1.3 * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]
-	var first := ray_exit(from, direction)
+	var beam_field: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
+	var first := ray_exit(beam_field, from, direction)
 	var length: float = first[0]
 	_beam_segment(s, from, direction, length, base, shot, procs)
 	var corner: Vector2 = from + direction * length
 	var bounced := direction
 	if bool(first[1]): bounced.x = -bounced.x
 	else: bounced.y = -bounced.y
-	var second := ray_exit(corner, bounced)
+	var second := ray_exit(beam_field, corner, bounced)
 	_beam_segment(s, corner, bounced, second[0], base * 1.5, shot, procs)
 	s.beams.append({"from": from, "to": corner, "life": 0.16, "max": 0.16})
 	s.beams.append({"from": corner, "to": corner + bounced * float(second[0]), "life": 0.16, "max": 0.16})
@@ -444,14 +450,14 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 			s.Effects.damage(s, enemy, damage)
 
 ## 돌아오는 탄: the bullet flies on to the edge of the field (or until its pierce runs out, see RunState) and then turns round,
-## piercing everything on the way back for 40% damage (2026-10-23: it used to turn after only 0.65 s).
+## piercing everything on the way back for the shot's full original damage.
 ## Returns true when the bullet reached the ship and was removed.
 static func boomerang_turn(bullet: Dictionary) -> void:
 	if bool(bullet.get("returning", false)): return
 	bullet.returning = true
 	bullet.hit = {}
-	bullet.damage = float(bullet.damage) * 0.6 # 40% -> 60% on the way back (user request 2026-10-23)
-	bullet.pierce = 99
+	bullet.damage = float(bullet.get("return_damage", bullet.damage))
+	bullet.pierce = 1_000_000 # explicit unlimited penetration on the return path
 	bullet.target_id = 0
 
 static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
@@ -471,12 +477,5 @@ const PARRY_WINDOW := 0.5 # 2026-10-24: 0.5 s, blocks every attack, returns noth
 const PARRY_COOLDOWN := 2.0
 const PARRY_FAIL_GAP := 0.5 # after a failed parry: a short gap instead of the wait, so it cannot be held down
 static func parry(s: RefCounted) -> bool:
-	if s.stat("perk_parry") <= 0 or s.parry_cd > 0.0 or s.over or s.dying or s.paused: return false
-	# Raised 2026-10-23 (nobody took it), revised the same day: a PARRY_WINDOW s window that blocks almost any hit (shots, lasers, zones,
-	# bodies; only shots are returned), a 2 s wait, and a failed parry (nothing blocked or returned) gives the wait back.
-	s.parry_cd = PARRY_COOLDOWN
-	s.parry_time = PARRY_WINDOW
-	s.parry_landed = false
-	s.event.emit("parry")
-	s.feedback.emit("phase", s.player)
-	return true
+	# 궁극 가속 is passive-only: +150% automatic ultimate charge. It grants no active defence.
+	return false

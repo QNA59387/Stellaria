@@ -10,11 +10,11 @@ const CardLines = preload("res://scripts/core/card_lines.gd")
 
 const COLORS := {
 	"화염": Color("ff7048"), "빙결": Color("7fe0ff"), "전기": Color("ffe45c"), "방벽": Color("5aa8ff"),
-	"소환": Color("b58cff"), "흡수": Color("ff5c8a"), "체력": Color("7dff9c"), "무속성": Color("d5dcee"),
+	"소환": Color("b58cff"), "흡수": Color("ff5c8a"), "체력": Color("7dff9c"), "해킹": Color("9b5cff"), "무속성": Color("d5dcee"),
 }
 const WIDTH := 266.0
 const HEADER := 30.0
-const BODY := 112.0
+const BODY := 162.0 # three rows since 해킹 joined (2026-10-28)
 
 var buttons := {}
 var header: Button

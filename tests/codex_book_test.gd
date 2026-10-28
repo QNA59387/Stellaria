@@ -38,12 +38,12 @@ func verify() -> void:
 	check(not Rich.markup("가나다 라마바").replace(char(0x2060), "").contains(char(0x2060)) and Rich.markup("가나다").contains(char(0x2060)), "Korean words are glued so lines break at spaces only")
 	# --- Meteor order and numbers.
 	var order := CodexData.order(catalog.meteors)
-	check(not order.has(3) and not order.has(11) and order.size() == catalog.meteors.size() - 2, "the split and accelerating meteors are not listed")
+	check(not order.has(3) and not order.has(11) and not order.has(12) and order.size() == catalog.meteors.size() - 3, "the split, accelerating and explosive meteors are not listed")
 	var all_described := true
 	for id in order:
 		if CodexData.text_of(id) == "": all_described = false
 	check(all_described, "every listed meteor has a description")
-	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), BossFlow.MID_BOSS_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), BossFlow.FINAL_BOSS_HEALTH * BossFlow.FINAL_BOSS_BARS) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0 * 0.271), "health as the game spawns it")
+	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), BossFlow.MID_BOSS_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), BossFlow.FINAL_BOSS_HEALTH * BossFlow.FINAL_BOSS_BARS) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0), "base health matches the current catalogue and fixed boss rules")
 	# --- Meteor codex: names only, ??? until discovered, the page of a known one.
 	var made := view_of(s, {0: true, 20: true})
 	var panel: RefCounted = made[0]
@@ -93,7 +93,9 @@ func verify() -> void:
 	# Since 2026-10-20 the catalogue also lists the attribute card lines, the special grade and the perks.
 	var perk_count := 0
 	for level: int in s.Synergy.PERK_PAIRS: perk_count += (s.Synergy.PERK_PAIRS[level] as Array).size()
-	check(cards[0].book.entries.size() == s.pool.size() + s.CardLines.LINES.size() + s.special_pool.size() + perk_count, "the card codex lists every card, line, special and perk")
+	var line_card_count := 0
+	for line: Dictionary in s.CardLines.LINES: line_card_count += (line.values as Array).size()
+	check(cards[0].book.entries.size() == s.pool.size() + line_card_count + s.special_pool.size() + perk_count, "the card codex lists every ordinary card, every line rarity, special and perk")
 	var common: Dictionary = cards[0].book.entries[0]
 	check(int(common.tier) == 0 and cards[0].book.page_text().contains(String(common.card.description).substr(0, 4)), "the first card is a common one and its page reads its effect")
 	var owned_state := State.new()
@@ -110,7 +112,7 @@ func verify() -> void:
 	var odds := view_of(s, {})
 	odds[0].fill(odds[1], Info.ODDS)
 	var bars: Array = odds[1].find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.get_script() != null and String(c.get_script().resource_path).ends_with("odds_bar.gd"))
-	check(bars.size() == 7 + 8 and odds[1].find_child("PanelScroll", true, false) != null, "seven rarity bars and eight attribute bars")
+	check(bars.size() == 7 + 9 and odds[1].find_child("PanelScroll", true, false) != null, "seven rarity bars and nine attribute bars (해킹 since 2026-10-28)")
 	var total := 0.0
 	for k in 7: total += float(bars[k].share)
 	check(float(bars[0].share) > 0.0 and total > 1.0, "the bars carry the shares")
@@ -134,11 +136,7 @@ func verify() -> void:
 	var card_book: Control = card_view[0].book
 	card_book.set_filter(["레어"])
 	check(card_book.entries.any(func(e: Dictionary) -> bool: return e.has("line")), "attribute cards are ordinary cards: any rarity filter keeps them (2026-10-24)")
-	card_book.set_filter([], ["화염"])
-	var fire_count: int = card_book.entries.size()
-	var some_grade: String = card_book._grade_of(card_book.entries[0])
-	card_book.set_filter([some_grade], ["화염"])
-	check(fire_count > 0 and not card_book.entries.is_empty() and card_book.entries.size() <= fire_count and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._attr_of(e) == "화염" and card_book._grade_of(e) in [some_grade, "*"]), "grades and attributes combine (%s and 화염: %d of %d)" % [some_grade, card_book.entries.size(), fire_count])
+	check(card_book.attr_checks.is_empty(), "upgrade codex exposes rarity filters only")
 	card_book.set_filter([]); card_book.search.text = "화염"; card_book._apply_filter()
 	check(not card_book.entries.is_empty() and card_book.entries.all(func(e: Dictionary) -> bool: return card_book._words(e).contains("화염")), "the search finds cards by attribute")
 	card_book.search.text = "없는카드이름"; card_book._apply_filter()

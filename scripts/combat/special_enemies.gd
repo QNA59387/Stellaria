@@ -216,6 +216,11 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	if e.hp <= 0: return true
 	if raw_dt < 0: raw_dt = dt
 	# dt is already adjusted by global and local slow in RunState; never scale twice.
+	if int(e.get("hacked_left", 0)) > 0:
+		# 해킹 (2026-10-28): a special meteor's own attack (laser, waves, mines, sniper ...) would aim at the ship, so while hacked it
+		# holds still and attacks nothing; the shooting kinds turn their guns on the enemies in EnemyCombat.fire.
+		drift(e, Vector2.ZERO, dt, 3.0)
+		return true
 	if int(e.kind) == 9:
 		step_laser(s,e,dt,raw_dt)
 		return true

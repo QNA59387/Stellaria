@@ -28,6 +28,9 @@ const ORDINARY_NAME_COLOUR := {1: Color(0.55, 0.95, 1.0), 0: Color(1.0, 0.62, 0.
 ## An amplified meteor (증폭 aura) turns hot crimson all over: its crystal, rim, sparks and the flash when it is empowered (user request 2026-10-16).
 const BUFFED := Color(1.0, 0.28, 0.14)
 const BUFFED_PALETTE := [Color(0.24, 0.03, 0.05), Color(1.0, 0.62, 0.42)]
+## Infected bodies use a saturated purple core with navy/near-black shadow faces.
+const INFECTED := Color("7418d6")
+const INFECTED_PALETTE := [Color("050713"), Color("35106f")]
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
 const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 절단자.
@@ -138,6 +141,42 @@ func bind(run_state: RefCounted) -> void:
 		hit_numbers.draw(number_layer, number_font)
 		if perf_on: _perf_add("numbers", perf_t))
 	add_child(number_layer)
+	_connect_state_signals()
+
+## Test-zone resets retain the background, shaders, textures and drawing layers.
+func reset_preview(run_state: RefCounted) -> void:
+	if state != null:
+		for signal_name: String in ["damaged", "feedback", "shake", "effect"]:
+			for connection: Dictionary in state.get_signal_connection_list(signal_name):
+				var callback: Callable = connection.callable
+				if callback.get_object() == self: state.disconnect(signal_name, callback)
+	for entry: Dictionary in _bodies.values():
+		var node: Node = entry.get("node")
+		if is_instance_valid(node):
+			node.get_parent().remove_child(node)
+			node.queue_free()
+	for key: String in ["flashes", "skill_flashes", "boss_fx", "glows", "contours", "ice_shapes", "impacts", "hit_glow", "comet_ghosts", "engine_trail", "dash_bursts", "_last_comet_heads", "_last_comet_motion", "_fire_recs", "_bar_recs", "_bodies", "_bodies_seen", "_coat_cache", "_frozen_looks"]:
+		get(key).clear()
+	hit_numbers = HitNumbers.new()
+	rock_mesh = MeteorShapes.empty_mesh()
+	neon_lines = NeonGem.empty_glow()
+	_shake_power = 0.0
+	_shake_left = 0.0
+	_dash_seen = 0.0
+	_shield_break = 0.0
+	_shield_was_up = false
+	_shield_shown = 1.0
+	_flame_show = 0.0
+	_rec = null
+	_execute_at = 0.0
+	_frozen_at = -1.0
+	_xp_pops_seen = 0
+	xp_pop_life = 0.0
+	state = run_state
+	_connect_state_signals()
+	queue_redraw()
+
+func _connect_state_signals() -> void:
 	state.damaged.connect(func(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> void:
 		var record := hit_numbers.add(at + Vector2(0, -float(state.enemy_radius(id)) - 6.0), amount, tag, id, lethal)
 		if tag == "crit" and not record.is_empty(): _add_impact(at))
@@ -163,7 +202,7 @@ func bind(run_state: RefCounted) -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.7 if kind in ["hack_on", "hack_off"] else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -210,10 +249,12 @@ func _set_quality(level: int) -> void:
 ## Leaving the run: menus are drawn sharp again.
 func _exit_tree() -> void:
 	if recorder != null:
+		var cloud_report: Dictionary = recorder.cloud_payload(state)
 		var path: String = recorder.save()
 		if path != "":
 			App.last_perf_report = path
 			print("PERF_REPORT ", path)
+			if not cloud_report.is_empty(): App.queue_performance_report(cloud_report)
 		recorder = null
 	if quality >= 2: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 
@@ -243,6 +284,19 @@ func _publish_diagnosis(dt: float) -> void:
 	var ms := func(key: String) -> float: return float(perf.get(key, 0.0)) / 1000.0 / n
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
 	var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	var engine_monitors := {
+		"process_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"static_memory": Performance.get_monitor(Performance.MEMORY_STATIC),
+		"static_memory_peak": Performance.get_monitor(Performance.MEMORY_STATIC_MAX),
+		"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+		"resources": Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT),
+		"nodes": Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
+		"orphan_nodes": Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT),
+		"render_objects": Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME),
+		"render_primitives": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		"draw_calls": draws,
+	}
 	App.perf_text = "품질 %d (%s)  적 %d  탄 %d\n그리기 %.1fms  운석 %.1f  빛 %.1f  보스 %.1f\nGPU %.1fms  드로우콜 %d" % [quality, App.GRAPHICS_NAMES.get(App.graphics, "자동"), state.enemies.size(), state.hostile.size(), ms.call("world"), ms.call("body"), ms.call("glow"), ms.call("boss_hazards") + ms.call("boss_overlay"), gpu, int(draws)]
 	# The frame budget (2026-10-24): 1 s / the frame cap (or the screen's rate), split into game logic, the drawing passes, the time the
 	# GPU needs beyond the CPU's work, and what is left over. CPU and GPU work side by side, so the GPU counts only where it is longer.
@@ -274,7 +328,7 @@ func _publish_diagnosis(dt: float) -> void:
 		for key: String in perf:
 			if key in ["bar_hit", "bar_miss", "fire_hit"]: continue
 			sections[key] = snappedf(float(perf[key]) / 1000.0 / n, 0.01)
-		recorder.window(self, sections, logic, gpu, int(draws), n / maxf(0.001, _diag_time), _diag_time * 1000.0 / n)
+		recorder.window(self, sections, logic, gpu, int(draws), n / maxf(0.001, _diag_time), _diag_time * 1000.0 / n, engine_monitors)
 	_diag_time = 0.0
 	perf = {}
 	_diag_frames = 0
@@ -543,6 +597,32 @@ func _draw_rewind() -> void:
 	draw_line(state.player, state.player + Vector2.from_angle(spin) * face * 0.8, Color(1, 1, 1, 0.9), 2.5, false)
 	glows.append([state.player, 90.0, Color(0.45, 0.75, 1.0, 0.45)])
 
+## While Orion is holding a ready ultimate, show exactly where the five-second rewind will end.
+## Sparse dots keep the route readable during combat; dash samples are brighter and larger.
+func _draw_rewind_preview() -> void:
+	if preview or state.ship_id != "orion" or not state.ult_ready() or state.ult_rewind > 0.0: return
+	var log: Array = state.rewind_log
+	if log.size() < 2: return
+	var step := maxi(1, int(round(float(log.size()) / 28.0)))
+	for i in range(0, log.size(), step):
+		var sample: Dictionary = log[i]
+		var dash_sample := bool(sample.get("dashing", false))
+		var alpha := 0.22 + 0.36 * float(i) / float(log.size() - 1)
+		draw_circle(Vector2(sample.pos), 3.2 if dash_sample else 2.0, Color(0.55, 0.82, 1.0, alpha))
+		if dash_sample: draw_arc(Vector2(sample.pos), 6.5, 0.0, TAU, 12, Color(0.8, 0.94, 1.0, alpha * 0.85), 1.2, false)
+	var destination: Dictionary = log[0]
+	var ghost_at := Vector2(destination.pos)
+	var ghost_aim := Vector2(destination.get("aim", state.aim))
+	if ghost_aim.length_squared() < 0.001: ghost_aim = state.aim
+	var ghost_style: Dictionary = state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale, "ghost": Color(0.50, 0.78, 1.0, 0.34)})
+	draw_set_transform(ghost_at, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
+	Visuals.ship(self, Vector2.ZERO, ghost_aim.angle(), real_elapsed, false, bool(destination.get("dashing", false)) or Vector2(destination.get("velocity", Vector2.ZERO)).length_squared() > 400.0, ghost_style)
+	draw_set_transform(Vector2.ZERO)
+	var pulse := 2.5 * sin(real_elapsed * 6.0)
+	draw_arc(ghost_at, 34.0 + pulse, 0.0, TAU, 40, Color(0.70, 0.90, 1.0, 0.65), 2.0, false)
+	draw_string_outline(UI_FONT, ghost_at + Vector2(-54.0, -42.0), "5초 전", HORIZONTAL_ALIGNMENT_CENTER, 108.0, 15, 4, Color(0.02, 0.05, 0.12, 0.9))
+	draw_string(UI_FONT, ghost_at + Vector2(-54.0, -42.0), "5초 전", HORIZONTAL_ALIGNMENT_CENTER, 108.0, 15, Color(0.72, 0.91, 1.0, 0.85))
+
 ## The shield breaking (2026-10-22: it vanished all at once): the rim splits into twelve pieces that drift out, turn and sink
 ## as they fade over 0.6 s, the body's last light dies away and a few glass splinters fall.
 func _draw_shield_break() -> void:
@@ -696,20 +776,18 @@ func _draw_evolution() -> void:
 	var r: float = float(boss.radius) * DRAW_SCALE
 	var crimson := Color(1.0, 0.22, 0.38)
 	var gold := Color(1.0, 0.82, 0.40)
-	if t < 0.45:
-		var u: float = t / 0.45
+	if t < 0.36:
+		var u: float = t / 0.36
 		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(0.02, 0.0, 0.04, 0.22 * u))
-		for k in 3:
-			var cycle: float = fposmod(u * 2.5 + float(k) / 3.0, 1.0)
-			draw_arc(at, r * (5.0 - 4.2 * cycle), 0.0, TAU, 72, Color(crimson.lerp(gold, cycle), 0.7 * cycle), 4.0, false)
-		for k in 28:
-			var cycle: float = fposmod(u * 1.8 + float(k) * 0.0357, 1.0)
-			var d := Vector2.from_angle(float(k) * 2.4)
-			var p := at + d * r * (6.0 - 5.2 * cycle)
-			draw_line(p, p + d * 22.0 * (1.0 - cycle), Color(gold, cycle), 2.5, false)
-		glows.append([at, r * (2.0 + 2.0 * u), Color(crimson, 0.5 * u)])
-	elif t < 0.7:
-		var u: float = (t - 0.45) / 0.25
+		# It initially reads as the ordinary execution: whitening shell, contracting rings and violent tremor.
+		for k in 3: draw_arc(at, r * (1.2 + float(k) * 0.34) * (1.0 - 0.25 * u), 0.0, TAU, 72, Color(1.0, 0.94, 0.88, (0.25 + 0.2 * float(k)) * u), 4.0, false)
+		glows.append([at, r * (1.4 + 1.2 * u), Color(1.0, 0.88, 0.82, 0.45 * u)])
+	elif t < 0.50:
+		# The execution abruptly stops: no jitter or expanding particles for this held beat.
+		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(0.01, 0.0, 0.025, 0.28))
+		draw_arc(at, r * 1.05, 0.0, TAU, 72, Color(crimson, 0.55), 2.0, false)
+	elif t < 0.76:
+		var u: float = (t - 0.50) / 0.26
 		var fade: float = 1.0 - u
 		draw_rect(Rect2(state.field.position - Vector2(400, 400), state.field.size + Vector2(800, 800)), Color(1.0, 0.96, 0.9, 0.30 * fade * fade)) # a short flash, not a white screen (user report 2026-10-22)
 		for k in 3:
@@ -720,14 +798,14 @@ func _draw_evolution() -> void:
 			var side := d.orthogonal() * r * 0.18 * fade
 			draw_colored_polygon(PackedVector2Array([at + side, at + d * r * (2.0 + 4.0 * u), at - side]), Color(1.0, 0.9, 0.7, 0.35 * fade))
 	else:
-		var u: float = (t - 0.7) / 0.3
+		var u: float = (t - 0.76) / 0.24
 		for k in 2:
 			var ring: float = clampf(u * 1.2 - float(k) * 0.3, 0.0, 1.0)
 			if ring > 0.0 and ring < 1.0: draw_arc(at, r * (1.5 + 10.0 * ring), 0.0, TAU, 96, Color(crimson, 0.6 * (1.0 - ring)), 8.0 * (1.0 - ring) + 2.0, false)
 		glows.append([at, r * 3.0, Color(gold, 0.35 * (1.0 - u))])
 	# The title (2026-10-23): the name slams in large over the field, a subtitle under it, both holding and fading at the end.
-	if t > 0.48:
-		var show: float = clampf((t - 0.48) / 0.12, 0.0, 1.0)
+	if t > 0.56:
+		var show: float = clampf((t - 0.56) / 0.12, 0.0, 1.0)
 		var fade_out: float = 1.0 - clampf((t - 0.9) / 0.1, 0.0, 1.0)
 		var slam: float = 1.0 + 0.6 * pow(1.0 - show, 3.0)
 		var title_font: Font = number_font if number_font != null else UI_FONT
@@ -1248,40 +1326,79 @@ func _draw_flame_area() -> void:
 	var ring: bool = state.StartUpgrades.active(state, "su_flare_ring")
 	var facing: float = Vector2(state.aim).angle() if Vector2(state.aim).length_squared() > 0.0 else -PI * 0.5
 	var half: float = PI if ring else float(state.flame_half_angle())
-	# 태양 폭발 (2026-10-24): the whole flame goes deep red.
 	var red: float = 0.75 if state.ult_fire > 0.0 else 0.0
 	var deep := Color(1.0, 0.12, 0.04)
-	var steps := 40 if ring else 14
+	var steps := 72 if ring else maxi(1, ceili(half * 2.0 / deg_to_rad(5.0)))
 	var a0 := facing - half
 	var a1 := facing + half
 	var t: float = float(state.elapsed)
 	var show := _flame_show
-	# Fill: bright near the nozzle, deep red at the reach.
+	var laser_flame: bool = state.stat("perk_laser") > 0.0
+	var bounce: bool = state.stat("perk_bounce") > 0.0 and not ring
+
+	# 레이저 특전은 화염 위에 선을 덧씌우는 것이 아니라 화염 자체를
+	# 정확히 5도 간격의 광선 부채꼴로 교체한다. 각 광선은 자기 충돌점에서
+	# 반사되므로 중앙 한 점에서 거대한 두 번째 부채꼴이 생기지 않는다.
+	if laser_flame:
+		for direction: Vector2 in state.flame_fan_directions():
+			var segments: Array = state.flame_ray_segments(direction)
+			for segment: Dictionary in segments:
+				var reflected: bool = bool(segment.reflected)
+				var outer := Color(1.0, 0.22 if reflected else 0.38, 0.04, (0.38 if reflected else 0.48) * show)
+				var core := Color(1.0, 0.92, 0.58, (0.82 if reflected else 0.95) * show)
+				draw_line(segment.from, segment.to, outer, 4.5, true)
+				draw_line(segment.from, segment.to, core, 1.35, true)
+		return
+
+	# Primary flame fill. With reflection, every sampled boundary ray is clipped
+	# independently at its first wall, so the fire never draws through the arena.
 	var fill := PackedVector2Array([at])
-	var fill_colours := PackedColorArray([Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), 0.45 * show)])
-	for k in steps + 1:
-		fill.append(at + Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps))) * reach)
-		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), 0.22 * show))
-	draw_polygon(fill, fill_colours)
-	# Flame bands rolling outward through the area.
-	for k in 4:
-		var u := fposmod(t * 2.6 + float(k) * 0.25, 1.0)
-		var r := reach * (0.15 + 0.85 * u)
-		var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u).lerp(deep, red)
-		draw_arc(at, r, a0, a1, steps, Color(tone, 0.55 * (1.0 - u) * show), 6.0 + 10.0 * u, false)
-	# Flickering tongues along the rim, and the rim itself.
-	var tongues := 16 if ring else 6
-	for k in tongues:
-		var a := lerpf(a0, a1, (float(k) + 0.5) / float(tongues))
-		var flick := 0.6 + 0.4 * sin(t * 23.0 + float(k) * 1.7)
-		var base := at + Vector2.from_angle(a) * reach * 0.82
-		var tip := at + Vector2.from_angle(a) * reach * (1.0 + 0.06 * flick)
-		draw_line(base, tip, Color(Color(1.0, 0.6, 0.2).lerp(deep, red), 0.6 * show), 6.0 * flick, false)
-	draw_arc(at, reach, a0, a1, steps, Color(Color(1.0, 0.75, 0.35).lerp(deep, red * 0.7), 0.9 * show), 2.5, false)
-	if not ring:
-		draw_line(at, at + Vector2.from_angle(a0) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
-		draw_line(at, at + Vector2.from_angle(a1) * reach, Color(1.0, 0.55, 0.2, 0.5 * show), 1.5, false)
-	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(Color(1.0, 0.45, 0.12).lerp(deep, red), 0.30 * show)])
+	var fill_colours := PackedColorArray([Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), (0.08 if ring else 0.45) * show)])
+	for k in (steps if ring else steps + 1):
+		var direction := Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps)))
+		var endpoint := at + direction * reach
+		if bounce:
+			var ray_segments: Array = state.flame_ray_segments(direction)
+			endpoint = Vector2((ray_segments[0] as Dictionary).to)
+		fill.append(endpoint)
+		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), (0.035 if ring else 0.22) * show))
+	if ring:
+		var indices := PackedInt32Array()
+		for k in steps: indices.append_array(PackedInt32Array([0, k + 1, (k + 1) % steps + 1]))
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), indices, fill, fill_colours)
+	else:
+		draw_polygon(fill, fill_colours)
+
+	if bounce:
+		# A restrained reflected trail per ray replaces the old overlapping cone.
+		# The travelling pulse uses a triangular phase for 돌아오는 탄, so its
+		# visible wave follows the same path back instead of disappearing midway.
+		var pulse_phase := fposmod(t * 1.8, 2.0 if state.stat("perk_boomerang") > 0.0 else 1.0)
+		var pulse_u := 1.0 - absf(pulse_phase - 1.0) if state.stat("perk_boomerang") > 0.0 else pulse_phase
+		for direction: Vector2 in state.flame_fan_directions():
+			var segments: Array = state.flame_ray_segments(direction)
+			if segments.size() < 2: continue
+			var first: Dictionary = segments[0]
+			var second: Dictionary = segments[1]
+			draw_line(second.from, second.to, Color(1.0, 0.28, 0.05, 0.16 * show), 10.0, true)
+			draw_line(second.from, second.to, Color(1.0, 0.7, 0.22, 0.34 * show), 2.0, true)
+			var len_a := Vector2(first.from).distance_to(first.to)
+			var len_b := Vector2(second.from).distance_to(second.to)
+			var distance := (len_a + len_b) * pulse_u
+			var pulse_at: Vector2
+			if distance <= len_a: pulse_at = Vector2(first.from).lerp(first.to, distance / maxf(1.0, len_a))
+			else: pulse_at = Vector2(second.from).lerp(second.to, (distance - len_a) / maxf(1.0, len_b))
+			draw_circle(pulse_at, 2.8, Color(1.0, 0.9, 0.52, 0.58 * show))
+	else:
+		# The unreflected flame keeps its broad rolling bands and hot rim.
+		for k in (0 if ring else 4):
+			var phase := fposmod(t * 2.6 + float(k) * 0.25, 2.0 if state.stat("perk_boomerang") > 0.0 else 1.0)
+			var u := 1.0 - absf(phase - 1.0) if state.stat("perk_boomerang") > 0.0 else phase
+			var r := reach * (0.15 + 0.85 * u)
+			var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u).lerp(deep, red)
+			draw_arc(at, r, a0, a1, steps, Color(tone, 0.55 * (1.0 - u) * show), 6.0 + 10.0 * u, false)
+		draw_arc(at, reach, a0, a1, steps, Color(Color(1.0, 0.75, 0.35).lerp(deep, red * 0.7), (0.28 if ring else 0.9) * show), 1.5 if ring else 2.5, false)
+	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(Color(1.0, 0.45, 0.12).lerp(deep, red), (0.06 if ring else 0.30) * show)])
 
 ## Light meteors for integrated graphics (2026-10-23: the school laptop is GPU-bound, and the GPU cost is the many small faceted shapes
 ## and ~1,200 draw calls, not the pixel count -- 720p saved only ~30%). On the lowest quality level every meteor but the bosses is a
@@ -1296,6 +1413,7 @@ func lite_bodies() -> bool:
 
 func _lite_body(enemy: Dictionary, kind: int, at: Vector2, hit: float) -> void:
 	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color(0.7, 0.6, 1.0))))
+	if bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false)): colour = INFECTED
 	var r: float = float(enemy.radius) * DRAW_SCALE
 	var turn: float = float(enemy.get("rotation", 0.0)) + float(int(enemy.id) % 16) * 0.39
 	var sides := 7
@@ -1341,7 +1459,12 @@ func _draw_start_upgrade_marks() -> void:
 	var step_puffs := 1 if quality < 2 else 2
 	for k in range(0, state.flame_puffs.size(), step_puffs):
 		var puff: Dictionary = state.flame_puffs[k]
+		var returning: bool = bool(puff.get("returning", false))
 		var u: float = clampf(float(puff.age) / float(state.FLAME_PUFF_LIFE), 0.0, 1.0)
+		if returning and bool(puff.get("turned", false)):
+			# Keep the returning tongue visible until it actually reaches the ship;
+			# its removal is distance-based rather than an arbitrary visual lifetime.
+			u = minf(0.86, 0.52 + 0.34 * float(puff.get("return_age", 0.0)) / float(state.FLAME_PUFF_LIFE * 2.0))
 		var size: float = 7.0 + 26.0 * u
 		var core := Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.55, 0.12), clampf(u * 2.5, 0.0, 1.0)).lerp(Color(0.75, 0.12, 0.05), clampf(u * 2.0 - 1.0, 0.0, 1.0))
 		if state.ult_fire > 0.0: core = core.lerp(Color(1.0, 0.1, 0.04), 0.6) # 태양 폭발: deep red
@@ -1355,11 +1478,8 @@ func _draw_start_upgrade_marks() -> void:
 		if k % 3 == 0 and u < 0.7: glows.append([head, size * 2.2, Color(1.0, 0.5, 0.12, 0.35 * (1.0 - u))])
 	if state.flame_on:
 		glows.append([Vector2(state.player) + Vector2(state.aim) * 60.0, 90.0, Color(1.0, 0.5, 0.15, 0.35)])
-	for ring: Dictionary in state.flame_rings:
-		var u: float = clampf(float(ring.age) / float(ring.time), 0.0, 1.0)
-		var at: Vector2 = state.player
-		draw_arc(at, float(ring.r), 0.0, TAU, 72 if quality < 2 else 36, Color(1.0, 0.45, 0.1, 0.55 * (1.0 - u) + 0.2), 14.0 * (1.0 - u) + 3.0, false)
-		draw_arc(at, float(ring.r), 0.0, TAU, 72 if quality < 2 else 36, Color(1.0, 0.85, 0.5, 0.8 * (1.0 - u)), 3.0, false)
+	# Collision rings stay in RunState; the calm range rim above replaces their
+	# stacked bright expanding strokes (visual-only, no damage/timing changes).
 	if state.ShipKits.focused(state) and state.StartUpgrades.active(state, "su_orion_perfect"):
 		var pulse: float = 0.5 + 0.5 * sin(float(state.elapsed) * 5.0)
 		for k in 4:
@@ -2457,6 +2577,13 @@ func _draw_world() -> void:
 	# (A comet that dies leaves its trail tapering on in the trail itself, see SpecialEnemies.comet_death.)
 	var comet_fades := {}
 	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
+	for echo: Dictionary in state.infected_dash_echoes:
+		if float(echo.delay) > 0.0: continue
+		var echo_alpha := clampf(float(echo.life) * 3.0, 0.15, 0.75)
+		var echo_dir := Vector2(echo.velocity).normalized()
+		draw_circle(echo.pos, float(echo.radius) * 0.72, Color(0.48, 0.08, 0.86, 0.35 * echo_alpha))
+		draw_arc(echo.pos, float(echo.radius), 0.0, TAU, 24, Color(0.82, 0.48, 1.0, echo_alpha), 2.5, false)
+		draw_line(echo.pos, Vector2(echo.pos) - echo_dir * float(echo.radius) * 2.4, Color(0.65, 0.2, 1.0, 0.55 * echo_alpha), float(echo.radius) * 0.55, false)
 	for zone: Dictionary in state.mine_zones:
 		var mine_charge: float = clampf(1.0-fmod(float(zone.age),0.16)/0.16,0,1)
 		draw_circle(zone.pos,Special.MINE_RADIUS,Color(0.27,0.07,0.41,0.42))
@@ -2471,10 +2598,11 @@ func _draw_world() -> void:
 		# A shockwave you can read at a glance: a wide pale band trailing the front, a thick bright ring,
 		# a white-hot edge and a bloom, all moving with the front.
 		var front: float = float(wave.radius)
-		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(0.40,0.70,1.0,0.22),26,false)
-		draw_arc(wave.pos,front,0,TAU,72,Color(0.40,0.78,1.0,0.95),9,false)
-		draw_arc(wave.pos,front,0,TAU,72,Color(0.92,0.98,1.0,1.0),3,false)
-		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(0.55,0.82,1.0,0.65),2,false)
+		var wave_alpha := clampf(float(wave.get("fade", 0.55)) / 0.55, 0.0, 1.0) if wave.has("fade") else 1.0
+		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(0.40,0.70,1.0,0.22 * wave_alpha),26,false)
+		draw_arc(wave.pos,front,0,TAU,72,Color(0.40,0.78,1.0,0.95 * wave_alpha),9,false)
+		draw_arc(wave.pos,front,0,TAU,72,Color(0.92,0.98,1.0,wave_alpha),3,false)
+		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(0.55,0.82,1.0,0.65 * wave_alpha),2,false)
 		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
 	for pickup: Dictionary in state.buff_pickups:
@@ -2515,6 +2643,8 @@ func _draw_world() -> void:
 		var perf_t := Time.get_ticks_usec() if perf_on else 0
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
+		var infected: bool = bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false))
+		if infected: enemy_color = INFECTED
 		var buffed: bool = int(enemy.get("buff_stacks", 0)) > 0 and kind != 10
 		if buffed: enemy_color = BUFFED
 		if kind == 24:
@@ -2528,6 +2658,12 @@ func _draw_world() -> void:
 		var targeted: bool = int(enemy.id) == state.target_id and enemy.hp > 0 and not state.over
 		# The shape of the body is read off what is drawn (the aimed meteor gets its outline, a meteor that was just hit flashes white).
 		var flashing: bool = float(hit_glow.get(int(enemy.id), 0.0)) > 0.0
+		# Bosses have no white body fill. Keep their small hit glow without
+		# capturing and filtering every body polygon on every incoming hit.
+		if flashing and kind in state.BossFlow.KINDS:
+			var boss_flash: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0.0, 1.0)
+			glows.append([enemy.pos, float(enemy.radius) * 1.2, Color(1, 1, 1, 0.12 * boss_flash)])
+			flashing = false
 		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(state.ult_freeze) > 0.0 or float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
 		# Performance (O1, 2026-10-22): a coat reads the body from a cache refreshed every COAT_REFRESH frames; only then is it captured.
 		var coat_fresh: bool = chilled and _coat_stale(enemy)
@@ -2595,8 +2731,9 @@ func _draw_world() -> void:
 			var charging := float(enemy.warning) > 0
 			var dashing := float(enemy.get("dash", 0.0)) > 0
 			# Dashing and charging bodies change every frame (afterimages, trembling): those are drawn directly.
-			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false), heading):
-				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing)
+			var dash_colour := enemy_color if infected else Color(0, 0, 0, 0)
+			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false, dash_colour), heading):
+				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing, dash_colour)
 		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake
@@ -2622,8 +2759,10 @@ func _draw_world() -> void:
 			elif ORDINARY_CLASS.has(kind):
 				# Small, medium and large ordinary meteors: one neon crystal in three sizes and colours.
 				var gem_at := Vector2(enemy.pos) + shake
-				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else []), turn):
-					NeonGem.draw(self, neon_lines, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, BUFFED if buffed else Color(0, 0, 0, 0), BUFFED_PALETTE if buffed else [])
+				var body_colour := BUFFED if buffed else (INFECTED if infected else Color(0, 0, 0, 0))
+				var body_palette: Array = BUFFED_PALETTE if buffed else (INFECTED_PALETTE if infected else [])
+				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, body_colour, body_palette), turn):
+					NeonGem.draw(self, neon_lines, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, body_colour, body_palette)
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
@@ -2828,6 +2967,21 @@ func _draw_world() -> void:
 				draw_line(Vector2(bullet.pos) - arm * 0.2, Vector2(bullet.pos) + arm, Color(1, 1, 1, 0.9), 1.4, true)
 			glows.append([bullet.pos, r * 4.0, Color(0.95, 0.85, 1.0, 0.8 * (0.8 + 0.2 * sin(spark_t * 20.0)))])
 			continue
+		if bool(bullet.get("disrupt", false)):
+			# Orion's third shot: a cyan-white pulse core inside a rotating
+			# triangular containment mark, visually distinct from an ordinary round.
+			var pulse_t := real_elapsed + float(bullet.get("age", 0.0))
+			var rr := maxf(6.0, float(bullet.get("radius", 4.0)) * 1.5)
+			var facing := Vector2(bullet.velocity).angle()
+			var tri := PackedVector2Array()
+			for k in 3: tri.append(Vector2(bullet.pos) + Vector2.from_angle(facing + pulse_t * 3.0 + float(k) * TAU / 3.0) * rr * 2.2)
+			tri.append(tri[0])
+			draw_circle(bullet.pos, rr * 1.7, Color(0.18, 0.90, 1.0, 0.28))
+			draw_polyline(tri, Color(0.45, 0.95, 1.0, 0.95), 2.0, true)
+			draw_circle(bullet.pos, rr, Color(0.25, 0.85, 1.0, 0.95))
+			draw_circle(bullet.pos, rr * 0.45, Color.WHITE)
+			glows.append([bullet.pos, rr * 4.5, Color(0.25, 0.9, 1.0, 0.72)])
+			continue
 		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	# Falling stars (2026-10-24): a white-hot head with a long burning tail, sparks shed behind it, growing as it nears the ground,
@@ -2880,6 +3034,7 @@ func _draw_world() -> void:
 		glows.append([seeker.pos, 16.0, Color(0.6, 0.4, 1.0, 0.5)])
 	for hit: Dictionary in impacts: Visuals.impact(self, hit.pos, hit.away, clampf(float(hit.life) / IMPACT_TIME, 0, 1), int(hit.seed), glows)
 	if perf_on: _perf_add("sec_my_shots_impacts", sec_t); sec_t = Time.get_ticks_usec()
+	_draw_hack(glows)
 	for bullet: Dictionary in state.hostile:
 		var boss_source := int(bullet.get("source", 0))
 		if boss_source == 22:
@@ -3022,6 +3177,7 @@ func _draw_world() -> void:
 		draw_arc(state.player, 30.0 + 80.0 * spread, 0, TAU, 48, Color(1, 1, 1, 0.7 * (1.0 - spread)), 2, false)
 	if perf_on: _perf_add("sec_sweeps_summons_drones", sec_t); sec_t = Time.get_ticks_usec()
 	var pos: Vector2 = state.player
+	if not state.over and not state.dying: _draw_rewind_preview()
 	if state.destination != Vector2.INF and not state.over:
 		draw_arc(state.destination, 9, 0, TAU, 24, Color(0.2, 0.9, 1, 0.4), 1.5)
 	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
@@ -3154,6 +3310,8 @@ func _draw_world() -> void:
 			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
 			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
 			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
+		elif flash.kind in ["hack_on", "hack_off", "hack_blast", "hack_fizzle"]:
+			_draw_hack_flash(flash)
 		elif flash.kind == "star_impact":
 			# A star lands: a white flash, a fire ball, two rings and flying rock.
 			var hit_u: float = 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0)
@@ -3195,3 +3353,74 @@ func _draw_world() -> void:
 		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)
 		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,false)
+
+# --- 해킹 (2026-10-28) ---------------------------------------------------------------------------------------
+const HACK_DEEP := Color(0.32, 0.08, 0.62)
+const HACK_GLOW := Color(0.62, 0.30, 1.0)
+
+## Hacked meteors (dark violet with navy and black, a broken hex ring and circuit ticks -- no range circles), the hack shots and the
+## purple shots of hacked meteors.
+func _draw_hack(glows: Array) -> void:
+	for enemy: Dictionary in state.enemies:
+		if int(enemy.get("hacked_left", 0)) <= 0 or enemy.hp <= 0: continue
+		var r: float = float(enemy.radius)
+		var spin: float = real_elapsed * 1.6 + float(enemy.id)
+		draw_circle(enemy.pos, r * 0.95, Color(0.04, 0.02, 0.12, 0.55))
+		draw_circle(enemy.pos, r * 0.75, Color(HACK_DEEP, 0.45))
+		for k in 6:
+			var a0: float = spin + float(k) * TAU / 6.0
+			draw_arc(enemy.pos, r + 7.0, a0, a0 + TAU / 6.0 * 0.62, 6, Color(HACK_GLOW, 0.85), 2.0, true)
+			var tick: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(a0) * (r + 7.0)
+			draw_line(tick, tick + Vector2.from_angle(a0) * 5.0, Color(0.35, 0.45, 1.0, 0.9), 1.5, true)
+		var scan: float = fposmod(real_elapsed * 1.3 + float(enemy.id) * 0.21, 1.0)
+		var y: float = float(enemy.pos.y) - r + scan * r * 2.0
+		var half: float = sqrt(maxf(0.0, r * r - pow(y - float(enemy.pos.y), 2.0)))
+		draw_line(Vector2(enemy.pos.x - half, y), Vector2(enemy.pos.x + half, y), Color(HACK_GLOW, 0.6), 1.5)
+	for shot: Dictionary in state.hack_shots:
+		var dir: Vector2 = Vector2(shot.velocity).normalized()
+		var p: Vector2 = shot.pos
+		draw_line(p - dir * 26.0, p, Color(HACK_GLOW, 0.5), 5.0, true)
+		draw_colored_polygon(PackedVector2Array([p + dir * 9.0, p + dir.orthogonal() * 6.0, p - dir * 7.0, p - dir.orthogonal() * 6.0]), HACK_DEEP.lightened(0.15))
+		draw_polyline(PackedVector2Array([p + dir * 9.0, p + dir.orthogonal() * 6.0, p - dir * 7.0, p - dir.orthogonal() * 6.0, p + dir * 9.0]), HACK_GLOW, 1.5, true)
+		glows.append([p, 22.0, Color(HACK_GLOW, 0.55)])
+	for bullet: Dictionary in state.ally_shots:
+		var v: Vector2 = Vector2(bullet.velocity).normalized()
+		var r2: float = float(bullet.get("radius", 5.0))
+		draw_line(Vector2(bullet.pos) - v * 16.0, bullet.pos, Color(HACK_GLOW, 0.45), r2 * 1.2, true)
+		draw_circle(bullet.pos, r2 + 1.5, HACK_DEEP)
+		draw_circle(bullet.pos, r2 * 0.55, Color(0.85, 0.7, 1.0))
+
+## The hack moment (scan lines, a broken hex pulse and flying glitch bits), its end (bits shrinking inward), a 논리 폭탄 burst and a
+## shot stopped by a boss.
+func _draw_hack_flash(flash: Dictionary) -> void:
+	var r: float = float(flash.radius)
+	var at: Vector2 = flash.pos
+	match String(flash.kind):
+		"hack_on":
+			var u: float = 1.0 - clampf(float(flash.life) / 0.7, 0.0, 1.0)
+			var ring: float = r + 10.0 + 40.0 * u
+			for k in 6:
+				var a0: float = float(k) * TAU / 6.0 + u
+				draw_line(at + Vector2.from_angle(a0) * ring, at + Vector2.from_angle(a0 + TAU / 6.0 * 0.7) * ring, Color(HACK_GLOW, 1.0 - u), 3.0, true)
+			for k in 5:
+				var y: float = at.y - r + float(k) * r * 0.5 + sin(u * 20.0 + float(k)) * 2.0
+				draw_line(Vector2(at.x - r * 1.3, y), Vector2(at.x + r * 1.3, y), Color(0.45, 0.3, 1.0, 0.6 * (1.0 - u)), 1.5)
+			for k in 10:
+				var d: Vector2 = Vector2.from_angle(float(k) * 2.4)
+				var bit: Vector2 = at + d * (r * 0.6 + 50.0 * u)
+				draw_rect(Rect2(bit, Vector2(5, 3)), Color(HACK_GLOW if k % 2 else Color(0.3, 0.9, 1.0), 1.0 - u))
+		"hack_off":
+			var u: float = 1.0 - clampf(float(flash.life) / 0.7, 0.0, 1.0)
+			for k in 12:
+				var d: Vector2 = Vector2.from_angle(float(k) * TAU / 12.0 + 0.3)
+				var bit: Vector2 = at + d * (r + 24.0) * (1.0 - u)
+				draw_rect(Rect2(bit - Vector2(2, 2), Vector2(4, 4)), Color(HACK_GLOW, 1.0 - u))
+		"hack_blast":
+			var u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			draw_arc(at, r * (0.3 + 0.7 * u), 0.0, TAU, 6, Color(HACK_GLOW, 0.9 * (1.0 - u)), 3.0, true)
+			draw_arc(at, r * (0.2 + 0.6 * u), 0.5, TAU + 0.5, 6, Color(0.35, 0.45, 1.0, 0.7 * (1.0 - u)), 2.0, true)
+		"hack_fizzle":
+			var u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
+			for k in 6:
+				var d: Vector2 = Vector2.from_angle(float(k) * TAU / 6.0)
+				draw_line(at + d * 6.0, at + d * (6.0 + 18.0 * u), Color(HACK_GLOW, 1.0 - u), 2.0, true)

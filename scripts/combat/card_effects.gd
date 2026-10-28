@@ -182,8 +182,10 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if rank > 0 and is_finite(mass): enemy.velocity += s.player.direction_to(enemy.pos)*150*rank/maxf(0.25,mass) # 2026-10-23: a much harder push (was 55)
 	var rebounds := int(bullet.get("rebound",0))
 	if rebounds > 0:
-		for other: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
-			if bullet.hit.has(other.id): continue
+		for candidate: Dictionary in nearby(s,enemy.pos,INF,enemy.id):
+			if bullet.hit.has(candidate.id): continue
+			var other: Dictionary = s.Hack.prefer(s,candidate) # 해킹: a rebound skips a hacked meteor when an unhacked one is close
+			if bullet.hit.has(other.id): other = candidate
 			# 2026-10-24 (it crawled at 235 px/s): a bounce flies faster than the ship's own shots, whatever the shot it came from.
 			var bounce_speed: float = maxf(420.0, 304.75 * (1.0 + s.stat("velocity")) * float(s.ShipKits.weapon(String(s.ship_id)).speed) * 1.2)
 			secondary(s,enemy.pos,enemy.pos.direction_to(other.pos)*bounce_speed,bullet.damage*0.45*shock,rebounds-1,"rebound")

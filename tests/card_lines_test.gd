@@ -25,9 +25,9 @@ func target(s: RefCounted, at: Vector2) -> Dictionary:
 func verify() -> void:
 	# --- Odds.
 	var odds := CardLines.odds("화염")
-	check(is_equal_approx(odds["화염"], 25.0) and is_equal_approx(odds["빙결"], 2.0) and is_equal_approx(odds["무속성"], 63.0), "chosen 25, others 2, neutral 63")
+	check(is_equal_approx(odds["화염"], 25.0) and is_equal_approx(odds["빙결"], 2.0) and is_equal_approx(odds["무속성"], 58.0) and is_equal_approx(odds["해킹"], 5.0), "chosen 25, others 2, 해킹 5 (2026-10-28), neutral 58")
 	odds = CardLines.odds("무속성")
-	check(is_equal_approx(odds["무속성"], 86.0) and is_equal_approx(odds["전기"], 2.0), "neutral chosen: 86, attributes 2")
+	check(is_equal_approx(odds["무속성"], 81.0) and is_equal_approx(odds["전기"], 2.0), "neutral chosen: 81 (해킹 takes 5), attributes 2")
 	var sum := 0.0
 	for group: String in CardLines.GROUPS: sum += float(odds[group])
 	check(is_equal_approx(sum, 100.0), "odds add up to 100")
@@ -56,7 +56,7 @@ func verify() -> void:
 		var cards: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "무속성", 1.0, 1, s.rng)
 		if CardLines.group_of(cards[0]) == "무속성" and not cards[0].has("line"): neutral += 1
 	share = float(neutral) / float(trials)
-	check(share > 0.72 and share < 0.86, "neutral chosen: about 79%% neutral cards (%.3f)" % share)
+	check(share > 0.66 and share < 0.82, "neutral chosen: about 74%% neutral cards (%.3f)" % share)
 	var three: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 3, s.rng)
 	check(three.size() == 3 and three[0].id != three[1].id and three[1].id != three[2].id, "three distinct cards")
 	var pity := {}

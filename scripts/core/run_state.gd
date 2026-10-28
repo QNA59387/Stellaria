@@ -16,6 +16,7 @@ const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const Glitch = preload("res://scripts/core/glitch.gd")
+const Hack = preload("res://scripts/combat/hack.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
 const BossFx = preload("res://scripts/combat/boss_fx.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
@@ -261,6 +262,10 @@ var luck_roulette := false
 var fields: Array[Dictionary] = []
 var trails: Array[Dictionary] = []
 var hostile: Array[Dictionary] = []
+var hack_shots: Array[Dictionary] = [] # 해킹 (2026-10-28): the purple hack shots in flight
+var ally_shots: Array[Dictionary] = [] # shots of hacked meteors: they hit enemies, never the ship
+var hack_charge := 0 # basic attacks counted toward the next hack shot
+var hack_flame_clock := 0.0
 var infected_dash_echoes: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
 # User rule (2026-10-12): hatchlings and summoned temporal meteors ("minions") lose
@@ -358,6 +363,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
 	for card: Dictionary in Glitch.CARDS: pool.append(card) # 글리치 (2026-10-28), epic family cards
+	for card: Dictionary in Hack.CARDS: pool.append(card) # 해킹 (2026-10-28), its own attribute group
 
 ## Health regained per second: 0.5 for every ship (user rule 2026-10-16) plus the regeneration cards and bonuses.
 func hp_regen_rate() -> float:
@@ -523,6 +529,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
 	Synergy.step_perks(self, dt)
 	Synergy.step_seekers(self, dt)
+	Hack.step(self, dt)
+	Hack.step_ally_shots(self, dt)
 	if combo_timer <= 0: combo = 0
 	if movement.length_squared() > 0: destination = Vector2.INF
 	elif destination != Vector2.INF:
@@ -574,6 +582,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if distance < closest:
 				closest = distance
 				target = enemy
+	if not manual: target = Hack.prefer(self, target) # 해킹: an automatic aim skips a hacked meteor when another is close (hidden)
 	aim = player.direction_to(mouse if target.is_empty() else target.pos)
 	# (Guided shots keep the enemy they were fired at: user decision 2026-10-21.)
 	target_id = 0 if target.is_empty() else int(target.id)
@@ -583,12 +592,14 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 플레어 is a flamethrower (user request 2026-10-23: not bullets, not one wave): a steady stream, see _flamethrower.
 	flame_on = ship_id == "flare" and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
 	_flamethrower(dt)
+	if ship_id == "flare": Hack.step_flame_clock(self, dt, 1.0 / (2.0 * minf(4, 1 + stat("rate")) * float(ShipKits.weapon(ship_id).rate)))
 	ShipKits.step_echoes(self, dt)
 	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
 		var fired_count := _volley(target, 1.0)
+		Hack.on_attack(self, target) # one basic attack (follow-up shots below do not count)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
 		burst_left = int(stat("double_tap")) + (1 if ship_id == "splitter" else 0)
 		burst_timer = 0.07 if ship_id == "splitter" else 0.08
@@ -995,6 +1006,7 @@ func _resolve_enemy_contacts() -> void:
 		var reach: float = player_radius + enemy.radius
 		var body_hit: bool = hit_center().distance_to(enemy.pos) < reach
 		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,hit_center(),reach)
+		if (body_hit or swept_hit) and Hack.is_hacked(enemy): continue # a hacked meteor does not hurt the ship
 		if body_hit or swept_hit:
 			var solid: bool = int(enemy.kind) not in [4,5,26] and dash_time <= 0.0
 			# Solid bodies (user decision 2026-10-24): one exchange per contact -- the ship takes the body hit, the meteor the ram --
@@ -1862,7 +1874,7 @@ func attribute_odds() -> Dictionary:
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
 	var available := CardRules.available(pool, owned, level, min_tier)
 	available = available.filter(func(card: Dictionary) -> bool:
-		return not ShipKits.excluded(ship_id, card) and Glitch.allowed(stats, card))
+		return not ShipKits.excluded(ship_id, card) and Glitch.allowed(stats, card) and Hack.allowed(stats, card))
 	if stat("perk_laser") > 0.0:
 		available = available.filter(func(card: Dictionary) -> bool:
 			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])

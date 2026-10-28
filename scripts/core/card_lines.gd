@@ -8,7 +8,9 @@ const CardRules = preload("res://scripts/core/card_rules.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
-const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성"]
+const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "무속성"]
+const HACK := "해킹"
+const HACK_SHARE := 5.0 # 해킹 is drawn at a fixed 5%, taken from 무속성 (user decision 2026-10-28)
 ## 2026-10-16 (c): chosen attribute 25%, each other attribute 2% (six of them), neutral the rest (63%); a neutral choice gives neutral 79%.
 const BASE_WEIGHT := 2.0
 const NEUTRAL_WEIGHT := 63.0
@@ -221,11 +223,14 @@ static func odds(chosen: String) -> Dictionary:
 	var weights := {}
 	var total := 0.0
 	for group: String in GROUPS:
+		if group == HACK: continue
 		var weight: float = NEUTRAL_WEIGHT if group == NEUTRAL else BASE_WEIGHT
 		if group == chosen: weight += CHOSEN_BONUS
 		weights[group] = weight
 		total += weight
-	for group: String in GROUPS: weights[group] = weights[group] / total * 100.0
+	for group: String in weights: weights[group] = weights[group] / total * 100.0
+	weights[NEUTRAL] = float(weights[NEUTRAL]) - HACK_SHARE
+	weights[HACK] = HACK_SHARE
 	return weights
 
 ## Draws `count` distinct cards: first an attribute group by the odds (groups without anything to offer drop out),

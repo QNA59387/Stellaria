@@ -29,7 +29,8 @@ static func roll_kind(s: RefCounted) -> int:
 		if comets < MAX_COMETS: others.append(20)
 	if s.elapsed >= 55: others.append(21)
 	if s.elapsed >= 65: others.append(10)
-	if s.elapsed >= 65: others.append(12)
+	# User request 2026-10-24: kind 12 is removed from natural play. Keep its
+	# legacy implementation loadable for old saves, but never roll it live.
 	if s.elapsed >= 75: others.append(16)
 	if s.elapsed >= 90: others.append(15)
 	if s.elapsed >= 105: others.append(23)
@@ -43,7 +44,7 @@ static func roll_kind(s: RefCounted) -> int:
 	if s.elapsed >= 140: others.append(18)
 	if s.elapsed >= 150: others.append(19)
 	return weighted(s, others,
-		{2:0.3, 4:0.17 if s.elapsed < 60 else 0.34, 5:0.06 if s.elapsed < 60 else 0.12, 10:0.12, 12:0.7, 15:0.7, 16:0.7, 17:0.7, 18:0.7, 19:0.7, 21:0.7, 23:0.7, 25:0.7})
+		{2:0.3, 4:0.17 if s.elapsed < 60 else 0.34, 5:0.06 if s.elapsed < 60 else 0.12, 10:0.12, 15:0.7, 16:0.7, 17:0.7, 18:0.7, 19:0.7, 21:0.7, 23:0.7, 25:0.7})
 
 static func weighted(s: RefCounted, kinds: Array, weights: Dictionary) -> int:
 	var total := 0.0
@@ -63,19 +64,44 @@ static func advance(e: Dictionary, dt: float) -> bool:
 	return inside and e.screen_time >= 3.0 and e.attack <= 0
 
 static func fire(s: RefCounted, e: Dictionary) -> void:
+	var hacked: bool = s.Hack.is_hacked(e)
 	var angle: float = e.pos.angle_to_point(s.player)
+	if hacked:
+		# 해킹: it shoots the nearest unhacked enemy instead; with none on the field it holds fire and looks again soon.
+		angle = s.Hack.ally_angle(s, e)
+		if is_nan(angle):
+			e.attack = 0.3
+			return
+	var before: int = s.hostile.size()
 	# User request 2026-10-15: shots leave the drawn muzzle, not the middle of the meteor.
-	var origin: Vector2 = Muzzle.origin(int(e.kind), e.pos, float(e.radius), s.player)
+	var origin: Vector2 = Muzzle.origin(int(e.kind), e.pos, float(e.radius), e.pos + Vector2.from_angle(angle) * 100.0)
 	if int(e.kind) == 8:
-		for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
+		if bool(e.get("infected", false)):
+			# Twelve curved lanes, 24 degrees apart. Alternating curvature keeps
+			# the gaps moving without collapsing every shot onto one point.
+			for i in 12:
+				var bullet := shot(s, e, angle + deg_to_rad((float(i) - 5.5) * 24.0), origin)
+				if not bullet.is_empty(): bullet.curve_rate = deg_to_rad(34.0) * (-1.0 if i % 2 == 0 else 1.0)
+		else:
+			for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
 	else: shot(s, e, angle, origin)
-	e.attack = PERIOD[int(e.kind)]
+	if hacked:
+		for bullet: Dictionary in s.hostile.slice(before): s.Hack.make_ally(s, e, bullet, s.Effects.HOSTILE_SCALE)
+	s.event.emit({6:"enemy_single_shot", 7:"enemy_rapid_shot", 8:"enemy_scatter_shot"}[int(e.kind)])
+	var period: float = PERIOD[int(e.kind)]
+	if bool(e.get("infected", false)) and int(e.kind) == 7: period /= 1.25
+	e.attack = period
 
-static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> void:
-	if s.hostile.size() >= 240: return
+static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> Dictionary:
+	if s.hostile.size() >= 240: return {}
 	if origin == Vector2.INF: origin = e.pos
 	var speed: float = 330.0 * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30
-	s.hostile.append({"pos": origin, "velocity": Vector2.from_angle(angle) * speed,
+	var radius := 5.0
+	if bool(e.get("infected", false)):
+		if int(e.kind) == 6: speed *= 1.5; radius *= 6.0
+		elif int(e.kind) == 7: speed *= 2.0
+	var bullet := {"pos": origin, "velocity": Vector2.from_angle(angle) * speed,
 		"damage": float(DAMAGE[int(e.kind)]) * s.threat(0.12) * s.Synergy.enemy_damage_factor(s, e),
-		"radius": 5.0, "source": int(e.kind), "age": 0.0})
-	s.event.emit("enemy_shoot")
+		"radius": radius, "source": int(e.kind), "age": 0.0}
+	s.hostile.append(bullet)
+	return bullet
