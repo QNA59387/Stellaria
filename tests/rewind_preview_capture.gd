@@ -3,7 +3,7 @@ extends SceneTree
 func _initialize() -> void: call_deferred("capture")
 func capture() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
-	root.get_node("App").selected_ship = "orion"
+	root.get_node("App").selected_ship = OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "orion"
 	var run: Node = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run)
 	await process_frame

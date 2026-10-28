@@ -368,7 +368,7 @@ func _process(dt: float) -> void:
 	_shield_shown = move_toward(_shield_shown, shield_part, dt * 3.3)
 	var up: bool = state.shield_up()
 	if up:
-		_shield_break_at = state.hit_center(); _shield_break_r = state.hit_radius() * state.SHIELD_SCALE # breaks at the drawn size
+		_shield_break_at = state.shield_draw_center(); _shield_break_r = state.shield_draw_radius() # breaks at the drawn size
 	elif _shield_was_up:
 		_shield_break = 0.6; _shield_shown = 0.0
 	_shield_was_up = up
@@ -3230,7 +3230,7 @@ func _draw_world() -> void:
 			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, false)
 		# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
 		var shield_t := Time.get_ticks_usec() if perf_on else 0
-		if state.shield_up(): _draw_shield(state.hit_center(), state.hit_radius() * state.SHIELD_SCALE) # bigger picture only
+		if state.shield_up(): _draw_shield(state.shield_draw_center(), state.shield_draw_radius()) # picture only; the hitbox stays the hull's
 		if perf_on: _perf_add("ship_shield", shield_t)
 		if _shield_break > 0.0: _draw_shield_break()
 		if state.player_burn_ticks > 0:

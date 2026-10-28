@@ -1062,8 +1062,21 @@ func hit_center() -> Vector2:
 ## The radius of what hostile shots hit: the bubble while the shield holds, else the hull.
 func hit_radius() -> float:
 	return HULL_HIT * HULL_DRAW * ship_scale
-## The shield bubble's drawn size over the hitbox (2026-10-28 user: it looked tiny; the hitbox itself stays the hull's).
-const SHIELD_SCALE := 2.3
+## The shield bubble as drawn (2026-10-28 user: too small, different for every ship, the 타이탄's off centre). Measured from each
+## ship's picture (alpha centroid ahead of the ship's point, and the radius holding 97% of the hull), in the picture's units; the
+## hitbox itself stays the hull's at the ship's point.
+const SHIELD_LOOK := {"orion": [5.7, 24.1], "flare": [7.6, 22.6], "splitter": [8.3, 24.5], "titan": [12.1, 28.9], "swift": [6.4, 23.6], "piercer": [4.9, 22.8]}
+const SHIELD_MARGIN := 1.15 # a little room round the hull
+const SHIELD_SCALE := 2.3 # kept for the hit ripple's direction scale
+
+func shield_draw_center() -> Vector2:
+	var look: Array = SHIELD_LOOK.get(ship_id, [6.0, 24.0])
+	var facing := aim.normalized() if aim.length_squared() > 0.0 else Vector2.UP
+	return player + facing * float(look[0]) * HULL_DRAW * ship_scale
+
+func shield_draw_radius() -> float:
+	var look: Array = SHIELD_LOOK.get(ship_id, [6.0, 24.0])
+	return float(look[1]) * HULL_DRAW * ship_scale * SHIELD_MARGIN
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:
