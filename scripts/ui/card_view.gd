@@ -518,7 +518,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	var glitch: Dictionary = card.get("glitch", {})
 	var glitch_family := bool(card.get("glitch_family", false))
 	var glitch_rows := 2 if not glitch.is_empty() else 0
-	var text_bottom := foot_y - 26.0 - 18.0 * float(note_lines.size()) - (30.0 if glitch_rows > 0 else 0.0)
+	var text_bottom := foot_y - 26.0 - 18.0 * float(note_lines.size()) - (26.0 if glitch_rows > 0 else 0.0)
 	var face_text: String = load("res://scripts/ui/card_text.gd").live(run.state, card)
 	if run.state.special_draw:
 		var current_stage := int(run.state.owned.get(card.id, 0))
@@ -571,6 +571,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		var clipped := PackedVector2Array()
 		for point: Vector2 in shine: clipped.append(Vector2(clampf(point.x, rect.position.x + 4.0, rect.end.x - 4.0), point.y))
 		draw_colored_polygon(clipped, Color(1, 1, 1, 0.30 * sin(sweep * PI)))
+	if glitch_family or not glitch.is_empty(): _draw_glitch_plate(rect) # last, over the rim and the shine
 
 const GLITCH_UP := Color(0.35, 1.0, 0.55)
 const GLITCH_DOWN := Color(1.0, 0.35, 0.35)
@@ -578,20 +579,20 @@ const GLITCH_MARK := Color(1.0, 0.25, 0.85)
 
 ## The glitch block: a divider, an arrow with the change (green up, red down) and the current glitch chance.
 func _draw_glitch_rows(rect: Rect2, top: float, glitch: Dictionary) -> void:
+	# 2026-10-28 user request: only the change and its arrow after the percent ("+33% ▲"); no word, no chance.
 	draw_line(Vector2(rect.position.x + 30.0, top), Vector2(rect.end.x - 30.0, top), Color(GLITCH_MARK, 0.7), 1.5, true)
 	var up := bool(glitch.get("up", true))
 	var colour := GLITCH_UP if up else GLITCH_DOWN
-	var label := "글리치 %+d%%" % int(glitch.get("pct", 0))
-	var odds := " · 등장 확률 %d%%" % roundi(load("res://scripts/core/glitch.gd").chance(run.state) * 100.0)
+	var label := "%+d%%" % int(glitch.get("pct", 0))
 	var font := get_theme_default_font()
-	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + font.get_string_size(odds, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
 	var x := rect.get_center().x - (width + 18.0) * 0.5
 	var y := top + 19.0
-	var tip := Vector2(x + 6.0, y - 13.0) if up else Vector2(x + 6.0, y - 1.0)
+	draw_string(font, Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, colour)
+	var ax := x + width + 6.0
+	var tip := Vector2(ax + 6.0, y - 13.0) if up else Vector2(ax + 6.0, y - 1.0)
 	var base_y := y - 2.0 if up else y - 12.0
-	draw_colored_polygon(PackedVector2Array([tip, Vector2(x, base_y), Vector2(x + 12.0, base_y)]), colour)
-	draw_string(font, Vector2(x + 18.0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, colour)
-	draw_string(font, Vector2(x + 18.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, y), odds, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.62, 0.66, 0.74))
+	draw_colored_polygon(PackedVector2Array([tip, Vector2(ax, base_y), Vector2(ax + 12.0, base_y)]), colour)
 
 ## The glitch look: torn magenta/cyan slices that jump now and then over the plate, and 글리치 at the foot.
 func _draw_glitch_skin(rect: Rect2, glitch: Dictionary) -> void:
@@ -617,14 +618,16 @@ func _draw_glitch_skin(rect: Rect2, glitch: Dictionary) -> void:
 		if p < 0.5: continue
 		var corner := Vector2(inner.position.x if k % 2 == 0 else inner.end.x - 6.0, inner.position.y + fposmod(p * 5.1, 1.0) * inner.size.y)
 		draw_rect(Rect2(corner, Vector2(4.0 + 3.0 * p, 3.0)), Color(GLITCH_MARK if k % 3 else Color(0.2, 0.95, 1.0), 0.55))
-	var mark_colour := GLITCH_MARK if glitch.is_empty() else (GLITCH_UP if bool(glitch.get("up", true)) else GLITCH_DOWN)
-	# 글리치 sits on the bottom edge of the plate, under the count line; its letters split into cyan/magenta now and then.
+
+## 글리치 on the bottom edge, always purple, drawn last so nothing covers it; its letters split into cyan/magenta now and then.
+func _draw_glitch_plate(rect: Rect2) -> void:
+	var t := float(run.card_age) + float(index) * 0.37
 	var plate := Rect2(rect.get_center().x - 34.0, rect.end.y - 4.0, 68.0, 20.0)
-	draw_rect(plate, Color(0.05, 0.02, 0.08, 0.95))
-	draw_rect(plate, mark_colour, false, 1.5)
+	draw_rect(plate, Color(0.05, 0.02, 0.08, 1.0))
+	draw_rect(plate, GLITCH_MARK, false, 1.5)
 	var split := 1.5 if fposmod(t * 2.3, 1.0) < 0.25 else 0.0
 	var at := Vector2(plate.position.x, plate.position.y + 15.0)
 	if split > 0.0:
 		draw_string(FONT_TITLE, at + Vector2(-split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(0.2, 0.95, 1.0, 0.8))
-		draw_string(FONT_TITLE, at + Vector2(split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(GLITCH_MARK, 0.8))
-	draw_string(FONT_TITLE, at, "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, mark_colour)
+		draw_string(FONT_TITLE, at + Vector2(split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(1.0, 0.6, 0.95, 0.8))
+	draw_string(FONT_TITLE, at, "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, GLITCH_MARK)
