@@ -1363,7 +1363,8 @@ func flame_ray_segments(direction: Vector2) -> Array[Dictionary]:
 func flame_fan_directions() -> Array[Vector2]:
 	var facing := aim.normalized() if aim.length_squared() > 0.0 else Vector2.UP
 	var half := PI if StartUpgrades.active(self, "su_flare_ring") else flame_half_angle()
-	var count := maxi(1, ceili(half * 2.0 / deg_to_rad(5.0)))
+	# 레이저: one ray every 10 degrees (user 2026-10-28; was 5); the reflected flame sheet keeps 5-degree samples.
+	var count := maxi(1, ceili(half * 2.0 / deg_to_rad(10.0 if stat("perk_laser") > 0.0 else 5.0)))
 	var directions: Array[Vector2] = []
 	for index in count + (0 if half >= PI else 1):
 		var fraction := float(index) / float(count)
