@@ -1,6 +1,6 @@
 extends SceneTree
 ## Where the CPU time of a frame goes (2026-10-23, the school laptop's bottleneck hunt).
-##   godot --path . --no-window --resolution 1920x1080 --disable-vsync -s res://tests/cpu_profile.gd -- <ship> <crowd|mid|final>
+##   godot --path . --no-window --resolution 1920x1080 --disable-vsync -s res://tests/cpu_profile.gd -- <ship> <crowd|mid|final|final3>
 ## The run's own physics and process are switched off and driven here, each timed: the simulation (RunState.advance_frame), the run
 ## screen's _process (HUD), the world's drawing (World.perf sections) and every other node's _process, plus the engine's frame.
 var run: Node
@@ -11,6 +11,8 @@ var mode := "crowd"
 var sums := {}
 var n := 0
 var last := 0
+var wsums := {}
+var _seen := {}
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -19,6 +21,7 @@ func _initialize() -> void:
 	app.graphics = "high"
 	app.show_fps = true # World.perf_on follows it
 	mode = args[1] if args.size() > 1 else "crowd"
+	seed(12345) # the same crowd every time, so before/after runs compare (2026-10-29)
 	run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run)
 	current_scene = run
@@ -38,21 +41,37 @@ func _process(dt: float) -> bool:
 		world = run.get_node_or_null("World")
 		s.elapsed = 400.0
 		if mode == "mid": s.elapsed = 119.0
-		elif mode == "final": s.mid_boss_spawned = true; s.final_due = s.elapsed + 1.0
+		elif mode in ["final", "final3"]: s.mid_boss_spawned = true; s.final_due = s.elapsed + 1.0
 		else: s.mid_boss_spawned = true; s.final_due = -1
 		for i in 12: s.xp += s.next_xp * 2
 	if frames < 5: return false
 	if mode == "crowd":
 		while s.has_spawn_slot(): s.spawn_enemy()
-		for kind in [6, 9, 15, 16, 17, 18, 21, 23]:
+		for kind in [6, 9, 15, 16, 17, 18, 21, 23, 20, 20]:
 			if s.enemies.size() < 28: s.spawn_enemy(Vector2.INF, kind)
+	if mode == "normal":
+		# Like ordinary play (2026-10-29): ten meteors of mixed kinds, the ship firing.
+		s.spawning = false
+		var kinds := [0, 1, 2, 6, 9, 16, 18, 20, 21, 23]
+		while s.enemies.size() < 10: s.spawn_enemy(Vector2.INF, kinds[s.enemies.size()])
+		for e: Dictionary in s.enemies: e.hp = maxf(float(e.hp), 1e9); e.max_hp = maxf(float(e.max_hp), 1e9)
+		# Being shot: like play, a few meteors are mid-flash at any moment (the flash path redraws and traces the body).
+		if world != null:
+			for k in s.enemies.size():
+				if (frames + k * 7) % 20 == 0: world.hit_glow[int(s.enemies[k].id)] = world.FLASH_TIME
 	if not s.cards.is_empty(): s.choose_card(0)
 	if s.has_method("perk_choices") and not s.perk_choices().is_empty(): s.take_perk(0)
+	if mode == "final3":
+		var final_boss: Dictionary = s.BossFlow.current(s)
+		if not final_boss.is_empty() and not bool(final_boss.get("evolved", false)): final_boss.hp = 0.0
 	# The simulation, timed (the run's physics is off).
 	var t := Time.get_ticks_usec()
 	s.advance_frame(1.0 / 60.0, Vector2(sin(frames * 0.03), cos(frames * 0.02)) * 0.6, s.player + Vector2(0, -300), true)
 	var sim := Time.get_ticks_usec() - t
-	var ready: bool = frames >= 150 and (mode not in ["mid", "final"] or s.BossFlow.fighting(s))
+	var ready: bool = frames >= 150 and (mode not in ["mid", "final", "final3"] or s.BossFlow.fighting(s))
+	if ready and mode == "final3":
+		var final_boss: Dictionary = s.BossFlow.current(s)
+		ready = not final_boss.is_empty() and bool(final_boss.get("evolved", false)) and float(final_boss.get("evolve", 1.0)) <= 0.0
 	if start_at < 0 and ready:
 		start_at = frames
 		if world: world.perf = {}
@@ -70,15 +89,23 @@ func _process(dt: float) -> bool:
 		_add("canvas items drawn", int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)) * 1000)
 		_add("primitives", int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)) * 1000)
 		n += 1
+		# World section times are summed here every frame (2026-10-29): the world empties its own table every half second
+		# for the overlay and the recorder, so reading it once at the end counted only the last half second.
+		if world:
+			for k: String in world.perf:
+				var was: float = float(_seen.get(k, 0.0))
+				var cur: float = float(world.perf[k])
+				wsums[k] = float(wsums.get(k, 0.0)) + (cur - was if cur >= was else cur)
+			_seen = world.perf.duplicate()
 	last = now
 	if start_at > 0 and frames >= start_at + 300:
 		print("SCENE %s ship %s enemies %d hostile %d bullets %d draw_calls %d" % [mode, String(s.ship_id), s.enemies.size(), s.hostile.size(), s.bullets.size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 		var keys: Array = sums.keys(); keys.sort()
 		for k: String in keys: print("  %-44s %6.2f ms/frame" % [k, float(sums[k]) / n])
 		if world:
-			var wk: Array = world.perf.keys(); wk.sort()
+			var wk: Array = wsums.keys(); wk.sort()
 			for k: String in wk:
-				var v := float(world.perf[k]) / 1000.0 / n
+				var v := float(wsums[k]) / 1000.0 / n
 				if v >= 0.05: print("  world.%-38s %6.2f ms/frame" % [k, v])
 		# Who the canvas items and processing nodes are.
 		var by := {}

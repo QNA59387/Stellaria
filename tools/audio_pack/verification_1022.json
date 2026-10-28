@@ -1,0 +1,47 @@
+{
+  "checks": 158,
+  "failures": 0,
+  "unchanged_original_wavs": 80,
+  "ultimates": [
+    {
+      "id": "ultimate_orion",
+      "seconds": 1.1,
+      "peak": 0.124542236328125
+    },
+    {
+      "id": "ultimate_flare",
+      "seconds": 1.6,
+      "peak": 0.125885009765625
+    },
+    {
+      "id": "ultimate_splitter",
+      "seconds": 1.25,
+      "peak": 0.125885009765625
+    },
+    {
+      "id": "ultimate_titan",
+      "seconds": 1.15,
+      "peak": 0.125885009765625
+    },
+    {
+      "id": "ultimate_swift",
+      "seconds": 1.35,
+      "peak": 0.125885009765625
+    },
+    {
+      "id": "ultimate_piercer",
+      "seconds": 1.7,
+      "peak": 0.107757568359375
+    }
+  ],
+  "human_listening": "PENDING",
+  "note": "RMS and peak matching are objective bounds, not a perceptual loudness/comfort guarantee.",
+  "implementation_sha256": {
+    "assets\\audio\\sfx\\director.gd": "930843f94383ae8a91b5464c772a9be019401deaa3a3a7eea53b68054195efa2",
+    "assets\\audio\\sfx\\library.gd": "3b987a6e66fe0bdce4e36270d4184f742a86ddace2a4c8e42ccccc81031109a1",
+    "tools\\audio_pack\\design_1022.py": "f743bff88a105bee9717d74c21d814b6bb15bf5570293a6329515ae55f9467a7",
+    "tools\\audio_pack\\compose_boss_1022.py": "1c6d952ee264f48103bcd8a86d9540835f3a6cb7c8cbd6f4d37421dfef8c2b80",
+    "tools\\audio_pack\\build.py": "3b8e841db6358638e820bddd400ba5d2b820d69f1547b1dba06ce594567edbfb",
+    "tools\\audio_pack\\audio_test.gd": "b59d96b5a4d3a0f45351480ad8201076d3d5d90f8a7c951457bba2c9249e42ce"
+  }
+}

@@ -46,6 +46,10 @@ func _draw() -> void:
 	var t := 1.0 - left / total
 	var pop := minf(1.0, t / 0.25)
 	var fade := 1.0 - smoothstep(0.75, 1.0, t)
+	# A brief full-screen coloured flash makes the event readable even when the
+	# ship is buried under late-game enemies, without hiding the action.
+	var flash := maxf(0.0, 1.0 - t / 0.18)
+	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(CYAN.lerp(Color.WHITE, 0.75), 0.20 * flash))
 	# 2026-10-24 (user: "flashier"): turning rays of light behind the ship, a full shockwave and a second one, and a burst of
 	# sparks flying out, all before the ring and the column below.
 	var rays := 12
@@ -68,6 +72,14 @@ func _draw() -> void:
 		var colour := (GOLD if k % 2 == 0 else CYAN).lerp(Color.WHITE, 0.3)
 		draw_line(p - dir * 10.0 * (1.0 - burst), p, Color(colour, fade * (1.0 - burst * 0.6)), 2.5, true)
 		draw_circle(p, 2.4 * (1.0 - burst * 0.5), Color(colour, fade))
+	# Large rotating diamonds form a second, slower celebratory layer.
+	for k in 16:
+		var angle := float(k) * TAU / 16.0 - t * 2.0
+		var orbit := 55.0 + 175.0 * smoothstep(0.05, 0.8, t)
+		var centre := at + Vector2.from_angle(angle) * orbit
+		var diamond_size := 7.0 + 5.0 * sin(t * PI)
+		var diamond := PackedVector2Array([centre + Vector2(0, -diamond_size), centre + Vector2(diamond_size * 0.65, 0), centre + Vector2(0, diamond_size), centre - Vector2(diamond_size * 0.65, 0)])
+		draw_colored_polygon(diamond, Color(GOLD if k % 2 == 0 else CYAN, 0.78 * fade))
 	if t < 0.12: draw_circle(at, 60.0 * (1.0 - t / 0.12) + 20.0, Color(1, 1, 1, 0.55 * (1.0 - t / 0.12))) # the first flash
 	# The ring at the feet, flattened like a floor.
 	for k in 2:
@@ -82,8 +94,21 @@ func _draw() -> void:
 	# The column of light.
 	var height := 240.0 * smoothstep(0.0, 0.35, t)
 	var width := 34.0 * (1.0 - 0.5 * t)
-	draw_polygon(PackedVector2Array([at + Vector2(-width, 10), at + Vector2(width, 10), at + Vector2(width * 0.4, -height), at + Vector2(-width * 0.4, -height)]), PackedColorArray([Color(CYAN, 0.45 * fade), Color(CYAN, 0.45 * fade), Color(CYAN, 0.0), Color(CYAN, 0.0)]))
-	draw_polygon(PackedVector2Array([at + Vector2(-width * 0.3, 10), at + Vector2(width * 0.3, 10), at + Vector2(width * 0.1, -height * 0.9), at + Vector2(-width * 0.1, -height * 0.9)]), PackedColorArray([Color(1, 1, 1, 0.8 * fade), Color(1, 1, 1, 0.8 * fade), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0)]))
+	# A wide translucent foot continues below the ship instead of ending on one hard horizontal edge.
+	for layer in 4:
+		var spread := 1.0 + float(layer) * 0.72
+		var alpha := (0.22 - float(layer) * 0.035) * fade
+		draw_polygon(PackedVector2Array([at + Vector2(-width * spread, 34 + layer * 8), at + Vector2(width * spread, 34 + layer * 8), at + Vector2(width * 0.62, 0), at + Vector2(-width * 0.62, 0)]), PackedColorArray([Color(CYAN, 0.0), Color(CYAN, 0.0), Color(CYAN, alpha), Color(CYAN, alpha)]))
+	# The bright core itself also continues below the ship.  Keeping the fully lit waist at y=4 and
+	# fading a wider tail to zero removes the obvious horizontal cut that remained over the shield.
+	draw_polygon(PackedVector2Array([at + Vector2(-width * 1.35, 72), at + Vector2(width * 1.35, 72), at + Vector2(width, 4), at + Vector2(width * 0.4, -height), at + Vector2(-width * 0.4, -height), at + Vector2(-width, 4)]), PackedColorArray([Color(CYAN, 0.0), Color(CYAN, 0.0), Color(CYAN, 0.45 * fade), Color(CYAN, 0.0), Color(CYAN, 0.0), Color(CYAN, 0.45 * fade)]))
+	draw_polygon(PackedVector2Array([at + Vector2(-width * 0.55, 62), at + Vector2(width * 0.55, 62), at + Vector2(width * 0.3, 3), at + Vector2(width * 0.1, -height * 0.9), at + Vector2(-width * 0.1, -height * 0.9), at + Vector2(-width * 0.3, 3)]), PackedColorArray([Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.8 * fade), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.8 * fade)]))
+	# Narrow crossing lances make the centre richer without hiding the ship.
+	for k in 6:
+		var base_x := (float(k) - 2.5) * 14.0
+		var tip_x := base_x * 0.18 + sin(float(k) * 2.1 + t * 5.0) * 12.0
+		draw_colored_polygon(PackedVector2Array([at + Vector2(base_x - 3.0, 28), at + Vector2(base_x + 3.0, 28), at + Vector2(tip_x + 1.0, -height * 0.88), at + Vector2(tip_x - 1.0, -height * 0.88)]), Color(GOLD if k % 2 == 0 else CYAN, 0.22 * fade))
+	draw_circle(at + Vector2(0, 18), 52.0 * (0.7 + 0.3 * sin(t * PI)), Color(CYAN, 0.12 * fade))
 	# Sparkles rising.
 	for k in 14:
 		var rise := fposmod(t * 1.6 + float(k) * 0.071, 1.0)
@@ -93,14 +118,20 @@ func _draw() -> void:
 		draw_line(p - Vector2(0, s), p + Vector2(0, s), Color(GOLD.lerp(Color.WHITE, 0.4), fade), 1.5, true)
 	# The words, on a band of light that sweeps out from the middle, with a glow and a short swing.
 	var font := Fonts.title()
-	var size := int(round(40.0 * (0.6 + 0.4 * pop + 0.18 * sin(pop * PI))))
+	# Drawn at one size and scaled (2026-10-29 optimisation): a new font size every frame made the font build fresh outlined
+	# glyphs each frame of the pop, a 40-70 ms hitch on the first level-up.
+	var size := 40
+	var grow := 0.6 + 0.4 * pop + 0.18 * sin(pop * PI)
 	var y := at.y - 64.0 - 18.0 * t
 	var band := 200.0 * smoothstep(0.0, 0.3, t)
 	draw_polygon(PackedVector2Array([Vector2(at.x - band, y - 16.0), Vector2(at.x, y - 22.0), Vector2(at.x + band, y - 16.0), Vector2(at.x + band, y + 4.0), Vector2(at.x, y + 10.0), Vector2(at.x - band, y + 4.0)]),
 		PackedColorArray([Color(GOLD, 0.0), Color(GOLD, 0.45 * fade), Color(GOLD, 0.0), Color(GOLD, 0.0), Color(GOLD, 0.45 * fade), Color(GOLD, 0.0)]))
+	draw_set_transform(Vector2(at.x, y) * (1.0 - grow), 0.0, Vector2(grow, grow))
 	for g in 3: draw_string_outline(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, 14 + 6 * g, Color(GOLD, 0.12 * fade))
 	draw_string_outline(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, 8, Color(0.02, 0.03, 0.08, 0.9 * fade))
 	draw_string(font, Vector2(at.x - 160.0, y), "LEVEL UP", HORIZONTAL_ALIGNMENT_CENTER, 320, size, Color(GOLD, fade))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var number := Fonts.number()
 	draw_string_outline(number, Vector2(at.x - 100.0, y + 26.0), "LV %d" % level, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, 6, Color(0.02, 0.03, 0.08, 0.9 * fade))
 	draw_string(number, Vector2(at.x - 100.0, y + 26.0), "LV %d" % level, HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color(CYAN, fade))
+

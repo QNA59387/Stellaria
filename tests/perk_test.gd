@@ -208,7 +208,7 @@ func verify() -> void:
 	Effects.impact(s, {"damage": 40.0, "hit": {}}, foe)
 	check(is_equal_approx(s.hp, 52.0), "흡혈 returns 5% of the hit")
 	s = fresh(); s.stats["exec_pct"] = 20.0
-	check(is_equal_approx(Synergy.execute_threshold(s, 0.0), 0.2) and is_equal_approx(Synergy.execute_threshold(s, 2.0), 0.4), "처형 기준: standalone 20%, with the card at most 40%")
+	check(is_equal_approx(Synergy.execute_threshold(s, 0.0), 0.2) and is_equal_approx(Synergy.execute_threshold(s, 1.0), 0.45) and is_equal_approx(Synergy.execute_threshold(s, 2.0), 0.5), "처형 기준: 보너스 포함 1단계 45%, 2단계 최대 50%")
 	foe = target(s, Vector2(900, 400))
 	foe.hp = foe.max_hp * 0.15
 	Effects.impact(s, {"damage": 1.0, "hit": {}}, foe)

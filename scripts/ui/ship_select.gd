@@ -37,6 +37,10 @@ var cards_label: Label
 var info_rich: RichTextLabel
 var test_zone: Control
 var upgrade_slots: Control
+var tutorial_preview := false
+var tutorial_page := 0
+var tutorial_hint: Label
+var tutorial_next: Button
 
 ## Draws the chosen ship large, slowly turning its engines; nothing here touches the run.
 class Preview extends Control:
@@ -106,9 +110,10 @@ class Hex extends Control:
 			var text := "%s %.1f" % [labels[i], scores[i]]
 			draw_string(Fonts.ui_bold(), label_at + Vector2(-44, 5), text, HORIZONTAL_ALIGNMENT_CENTER, 88, 15, Color(0.9, 0.95, 1.0))
 
-func setup(source_catalog: Dictionary, current: String) -> void:
+func setup(source_catalog: Dictionary, current: String, show_tutorial: bool = false) -> void:
 	catalog = source_catalog
 	selected = Ships.safe_id(current)
+	tutorial_preview = show_tutorial
 	if get_tree() != null and get_tree().root.has_node("App"): get_tree().root.get_node("App").start_upgrade = "" # a new sortie chooses again
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = Fonts.make_theme(20)
@@ -173,7 +178,25 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	test_zone.position = Vector2(372, 308)
 	add_child(test_zone)
 	test_zone.setup(catalog, selected)
-	test_zone.upgrade_changed.connect(func(id: String) -> void: if upgrade_slots != null: upgrade_slots.show_ship(selected, id))
+	test_zone.upgrade_changed.connect(func(id: String) -> void:
+		if upgrade_slots != null: upgrade_slots.show_ship(selected, id)
+		# Rebuild the displayed numbers/hexagon against the test-zone upgrade.
+		# _choose does not restart the zone when the ship id is unchanged.
+		_choose(selected))
+	# Test controls belong to the selection UI, not over the combat picture.
+	# The empty space below the ship list keeps them readable without taking
+	# space from the test arena or overlapping the stats/detail panels.
+	var controls_plate := HudPlate.new()
+	controls_plate.name = "TestControlsPlate"
+	controls_plate.position = Vector2(40, 544)
+	controls_plate.size = Vector2(300, 74)
+	controls_plate.cut = 10.0
+	add_child(controls_plate)
+	var controls := _label(Vector2(52, 550), Vector2(276, 62), 13, Color("c8d5e6"))
+	controls.name = "TestControls"
+	controls.text = "테스트 조작\nWASD 이동 · Q 대쉬 · SPACE 궁극기\nF 업그레이드 · ALT 특전"
+	controls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	controls.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# Right: the chart, pros and cons, the start cards.
 	chart = Hex.new()
 	chart.position = Vector2(700, 100)
@@ -236,12 +259,59 @@ func setup(source_catalog: Dictionary, current: String) -> void:
 	back_button = _bottom_button("뒤로 가기  /  ESC", Vector2(372, 628), func() -> void: closed.emit())
 	# 출격 first asks for the ship's starting upgrade (user design 2026-10-23); the sortie leaves only after a pick.
 	launch_button = _bottom_button("출격", Vector2(700, 628), func() -> void:
-		# The starting upgrade is chosen once the run is on screen (user request 2026-10-23).
-		get_tree().root.get_node("App").ask_start_upgrade = true
+		# A tutorial carries the test-zone upgrade straight into its short practice
+		# run; a normal sortie keeps the full starting-upgrade picker.
+		if tutorial_preview:
+			get_tree().root.get_node("App").ask_start_upgrade = false
+			get_tree().root.get_node("App").start_upgrade = String(test_zone.upgrade)
+		else:
+			get_tree().root.get_node("App").ask_start_upgrade = true
 		launched.emit(selected))
 	launch_button.set("primary", true)
 	_choose(selected)
+	if tutorial_preview: _build_tutorial_preview()
 	launch_button.grab_focus()
+
+## Lightweight pre-flight tutorial prototype.  It intentionally uses a small
+## fixed banner first; the final art/spotlights can be refined after the user
+## has judged the direction in-game.
+func _build_tutorial_preview() -> void:
+	var plate := HudPlate.new()
+	plate.name = "TutorialPreflight"
+	plate.position = Vector2(318, 10)
+	plate.size = Vector2(742, 76)
+	plate.cut = 12.0
+	plate.z_index = 40
+	add_child(plate)
+	tutorial_hint = _label(Vector2(338, 17), Vector2(540, 62), 15, Color("eef7ff"))
+	tutorial_hint.name = "TutorialPreflightText"
+	tutorial_hint.z_index = 41
+	tutorial_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tutorial_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tutorial_next = PlateButton.new()
+	tutorial_next.name = "TutorialPreflightNext"
+	tutorial_next.text = "다음 안내"
+	tutorial_next.position = Vector2(884, 24)
+	tutorial_next.size = Vector2(158, 48)
+	tutorial_next.custom_minimum_size = Vector2(158, 48)
+	tutorial_next.z_index = 41
+	tutorial_next.pressed.connect(_next_tutorial_preview)
+	add_child(tutorial_next)
+	_show_tutorial_preview()
+
+func _next_tutorial_preview() -> void:
+	tutorial_page = mini(2, tutorial_page + 1)
+	_show_tutorial_preview()
+
+func _show_tutorial_preview() -> void:
+	if tutorial_hint == null: return
+	var pages := [
+		"준비 안내 1/3 · 기체마다 역할과 기본 속성이 다릅니다. 속성은 해당 계열 카드가 나올 가능성을 높입니다.",
+		"준비 안내 2/3 · 중앙 시험장에서 F로 기본 업그레이드, ALT로 특전, SPACE로 궁극기를 미리 체험하세요.",
+		"준비 안내 3/3 · 시험장 결과는 기록되지 않습니다. 원하는 기체와 업그레이드를 정한 뒤 출격하세요.",
+	]
+	tutorial_hint.text = pages[tutorial_page]
+	tutorial_next.text = "확인" if tutorial_page >= 2 else "다음 안내"
 
 ## The selection screen's short lines per ship.
 const SHORT := {
@@ -293,6 +363,7 @@ func _choose(id: String) -> void:
 	var ship := Ships.by_id(selected)
 	for key: String in list_buttons: list_buttons[key].set_pressed_no_signal(key == selected)
 	var state := Ships.preview(selected, catalog)
+	if test_zone != null: state.start_upgrade = String(test_zone.upgrade)
 	var rows := Ships.metrics(state)
 	var scores := []
 	var tips := []

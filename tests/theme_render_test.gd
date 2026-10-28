@@ -8,6 +8,7 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const Shapes = preload("res://scripts/ui/meteor_shapes.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
 var checks := 0
 var failures := 0
 var draws := 0
@@ -41,8 +42,11 @@ func verify() -> void:
 		and FileAccess.file_exists("res://assets/fonts/OFL-Pretendard.txt"),
 		"asset credits and font licences are in the project"
 	)
-	for weight: String in ["Medium", "SemiBold", "Bold"]:
-		check(load("res://assets/fonts/Pretendard-%s.ttf" % weight) != null,"Pretendard %s loads" % weight)
+	# Verify the font roles used by the current UI instead of weights removed on purpose.
+	var ui_fonts := {"ui": Fonts.ui(), "ui_bold": Fonts.ui_bold(), "title": Fonts.title(), "button": Fonts.button(), "tag": Fonts.tag(), "number": Fonts.number()}
+	for role: String in ui_fonts:
+		var font: FontVariation = ui_fonts[role]
+		check(font != null and font.base_font != null,"UI font %s loads" % role)
 	var spread: Array = []
 	for i in 200: spread.append(Visuals.noise(i,5))
 	check(spread.min() >= 0.0 and spread.max() < 1.0 and spread.max()-spread.min() > 0.8 and Visuals.noise(7,3) == Visuals.noise(7,3),"the per-meteor noise is stable and spread over 0..1")
@@ -196,7 +200,7 @@ func verify() -> void:
 		enemy.hp = float(enemy.max_hp)*0.5
 		index += 1
 	var tiny: Dictionary = s.spawn_enemy(Vector2(1100,600),1); tiny.radius = 3.0; tiny.hatchling = true
-	for i in State.Effects.BUFFS.size(): s.buff_pickups.append({"pos":Vector2(200+i*90,640),"kind":State.Effects.BUFFS.keys()[i],"life":10.0})
+	for i in State.Effects.BUFFS.size(): s.buff_pickups.append({"pos":Vector2(200+i*90,640),"kind":State.Effects.BUFFS.keys()[i],"age":0.0,"life":10.0})
 	s.gems.append({"pos":Vector2(300,500),"value":6,"velocity":Vector2.ZERO,"attract":0.0})
 	s.gems.append({"pos":Vector2(340,500),"value":200,"velocity":Vector2.ZERO,"attract":0.0})
 	s.fire_bullet(s.player,Vector2.RIGHT,1.0)

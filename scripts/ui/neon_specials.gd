@@ -37,8 +37,9 @@ static func colour_of(chain: bool) -> Color:
 
 ## 돌진 and 연쇄 돌진: a gem pointing along `heading`. `charging` and `dashing` are the
 ## meteor's warning and dash states.
-static func dash(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, heading: float, chain: bool, elapsed: float, seed_value: int, hit: float, charging: bool = false, dashing: bool = false) -> void:
-	var colour := colour_of(chain).lerp(Color.WHITE, 0.6 * hit)
+static func dash(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, heading: float, chain: bool, elapsed: float, seed_value: int, hit: float, charging: bool = false, dashing: bool = false, override_colour: Color = Color(0, 0, 0, 0)) -> void:
+	var base_colour := override_colour if override_colour.a > 0.0 else colour_of(chain)
+	var colour := base_colour.lerp(Color.WHITE, 0.6 * hit)
 	var forward := Vector2.from_angle(heading)
 	if charging:
 		# Trembling while it gathers itself.
@@ -70,7 +71,8 @@ static func dash(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	# The crystal rolls slowly about its flight axis, so both flat sides (each engraved the same
 	# way on the chain dash) come round to face the viewer.
 	var roll := elapsed * (16.0 if dashing else 0.9) + float(seed_value % 6)
-	_crystal(canvas, glow, center, half_length, heading, roll, colour_of(chain).lerp(Color.WHITE, 0.6 * hit), chain, elapsed, dashing, radius / 1.18)
+	# Keep the infection override on the actual crystal faces as well as its flame/trail.
+	_crystal(canvas, glow, center, half_length, heading, roll, colour, chain, elapsed, dashing, radius / 1.18)
 	(glow.spots as Array).append([nose, radius * 0.55, Color(colour.lerp(Color.WHITE, 0.6), 0.45)])
 
 ## The charge warning in the source game's form: a bordered danger lane along the dash, a

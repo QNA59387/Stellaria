@@ -51,7 +51,7 @@ func verify() -> void:
 	s.fire_bullet(Vector2(100,300),Vector2.RIGHT,10)
 	s.bullets[0].velocity = Vector2(1000,0)
 	tick(s,0.5)
-	check(is_equal_approx(body.hp,100*State.difficulty(0.5,0.18)/0.8-10),"near body is hit before a farther satellite after source HP growth")
+	check(is_equal_approx(body.hp,90.0),"near body is hit before a farther satellite")
 	check(orbit.satellites == satellites,"far satellite does not steal a stopped bullet")
 	s = fresh()
 	orbit = s.spawn_enemy(Vector2(500,300),23)
@@ -63,14 +63,15 @@ func verify() -> void:
 	# User rule (2026-10-14): the plates cover 100 degrees each, so a shot from outside meets a
 	# plate (or a 20-degree gap) before the core; whichever it meets first takes it, never both.
 	var plate_took: bool = orbit.satellites != satellites
-	var core_took: bool = is_equal_approx(orbit.hp,100*State.difficulty(0.05,0.18)/0.8-10)
-	check(plate_took != core_took,"orbit core and shield plates compete by contact distance after source HP growth")
+	var core_took: bool = is_equal_approx(orbit.hp,90.0)
+	check(plate_took != core_took,"orbit core and shield plates compete by contact distance")
 	s = fresh()
 	body = s.spawn_enemy(Vector2(300,200),0); stationary(body)
 	body.hp = 100; body.burn = 10; body.burn_time = 1
+	var body_max_hp := float(body.max_hp)
 	body.ally_shields = [{"life":0.01,"active":true}]
 	tick(s,0.1)
-	check(is_equal_approx(body.hp,100*State.difficulty(0.1,0.18)/0.8-1),"expired ally shield cannot absorb this frame's burn after source HP growth")
+	check(is_equal_approx(body.hp,100.0 - 1.0 - body_max_hp * 0.001),"expired ally shield cannot absorb this frame's burn")
 	s = fresh()
 	var laser: Dictionary = s.spawn_enemy(Vector2(300,200),9)
 	stationary(laser); laser.screen_time = 3; laser.attack = 0.84
@@ -111,16 +112,6 @@ func verify() -> void:
 		Effects.damage(s,enemy,float(enemy.hp)+1)
 		tick(s,0)
 		check(s.discovered.has(kind),"actual player damage unlocks codex %d" % kind)
-	s = fresh()
-	var explosive: Dictionary = s.spawn_enemy(Vector2(300,200),12)
-	Special.explode(s,explosive); tick(s,0)
-	check(not s.discovered.has(12),"self-detonation is not a direct kill")
-	# P2-04 R1: the source heals leech before the kill explosion (engine.py 1333, 1352), so the
-	# fixture uses the reachable maximum (leech 3, +6 HP) instead of 20; 1 + 6 < 28 stays fatal.
-	s = fresh(); s.hp = 1; s.stats.leech = 3
-	explosive = s.spawn_enemy(s.player,12)
-	Effects.damage(s,explosive,float(explosive.hp)+1); tick(s,0)
-	check(s.dying and not s.over and s.hp == 0,"leech cannot revive after a fatal on-death explosion")
 	s = fresh()
 	var sniper: Dictionary = s.spawn_enemy(Vector2(300,200),22)
 	sniper.warning = 0.5; sniper.velocity = Vector2(100,0)

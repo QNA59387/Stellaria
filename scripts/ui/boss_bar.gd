@@ -16,6 +16,9 @@ var accent := Color("ff8f5f")
 ## "crusher" (crystal shards and a gem), "eye" (horns, wings and an eye in a socket) or "rush" (blades); chosen by the run from the boss kind.
 var style := "crusher"
 var ghost_value := 0.0
+var _recent_damage := 0.0
+var _damage_window := 0.0
+const DAMAGE_WINDOW := 0.3
 var marks: Array = [] # health fractions of the phase thresholds (descending)
 ## Boss redesign v2 (BOSS_DESIGN.md section 7): the bar changes with every phase. `bar_index` / `bars`
 ## for the final boss's two bars, `transform` 0..1 while it transforms (the bar breaks and a new one
@@ -49,12 +52,19 @@ func _init() -> void:
 		add_theme_stylebox_override(style_name, StyleBoxEmpty.new())
 	visibility_changed.connect(func() -> void:
 		if visible: _intro = 0.0
-		_last_value = -1.0)
+		_last_value = -1.0
+		_recent_damage = 0.0
+		_damage_window = 0.0)
 
 func _process(dt: float) -> void:
 	if not is_visible_in_tree(): return
 	_intro = minf(1.4, _intro + dt)
-	if _last_value >= 0.0 and value < _last_value - 0.01: _flash = 1.0
+	_damage_window = maxf(0.0, _damage_window - dt)
+	if _damage_window <= 0.0: _recent_damage = 0.0
+	if _last_value >= 0.0 and value < _last_value - 0.01:
+		_flash = 1.0
+		_recent_damage += _last_value - value
+		if _damage_window <= 0.0: _damage_window = DAMAGE_WINDOW
 	if _last_value >= 0.0 and _last_value - value >= max_value * 0.01: _tremble = 1.0 # a big hit shakes the bar a little
 	_tremble = maxf(0.0, _tremble - dt * 4.0)
 	_last_value = value
@@ -62,7 +72,7 @@ func _process(dt: float) -> void:
 	if phase > _last_phase: _burst = PHASE_BURST
 	_last_phase = phase
 	_burst = maxf(0.0, _burst - dt)
-	if ghost_value < value: ghost_value = value
+	ghost_value = value + _recent_damage
 	queue_redraw()
 
 func _poly(points: PackedVector2Array, fill: Color, edge: Color, edge_width: float = 1.5) -> void:
@@ -411,4 +421,3 @@ func _phase_sweep(groove: Rect2, steel: Rect2, cx: float, cy: float) -> void:
 		var ring := clampf(t * 1.6 - float(k) * 0.2, 0.0, 1.0)
 		if ring > 0.0 and ring < 1.0:
 			draw_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, false)
-

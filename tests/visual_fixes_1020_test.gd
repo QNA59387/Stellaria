@@ -182,21 +182,18 @@ func verify() -> void:
 	lr.queue_free()
 	await process_frame
 
-	# --- 2026-10-21: the shield bubble is the hitbox while it holds; after it breaks the hull's small circle is ---
+	# --- 2026-10-27: shield and hull share one forgiving, hull-centred hitbox ---
 	var sb := fresh()
 	sb.player = Vector2(640, 400); sb.aim = Vector2.UP; sb.invincible = 0.0
 	sb.shield = 20.0; sb.shield_lock = 0.0
-	check(is_equal_approx(sb.hit_radius(), sb.BUBBLE_RADIUS * sb.HULL_DRAW) and sb.hit_center().distance_to(sb.player) > 1.0, "with the shield up the hit circle is the drawn bubble")
-	var grazing: Vector2 = sb.hit_center() + Vector2(sb.hit_radius() - 6.0, 0.0) # inside the bubble, far outside the hull
+	var shared_radius: float = float(sb.hit_radius())
+	check(is_equal_approx(shared_radius, sb.HULL_HIT * sb.HULL_DRAW) and sb.hit_center() == sb.player, "shield uses the slightly inset hull hitbox")
+	var grazing: Vector2 = sb.hit_center() + Vector2(shared_radius - 2.0, 0.0)
 	sb.hostile.append({"pos": grazing + Vector2(0, -60), "velocity": Vector2(0, 1200), "radius": 2.0, "damage": 4.0, "age": 0.0})
 	sb.Effects.hostile_step(sb, 0.06)
-	check(sb.hostile.is_empty() and sb.shield < 20.0 and sb.shield_hit > 0.0, "a shot through the bubble's edge is stopped by the shield (%.1f left)" % sb.shield)
+	check(sb.hostile.is_empty() and sb.shield < 20.0 and sb.shield_hit > 0.0, "a hull-edge shot is stopped by the shield (%.1f left)" % sb.shield)
 	sb.shield = 0.0; sb.shield_lock = 5.0; sb.invincible = 0.0
-	check(is_equal_approx(sb.hit_radius(), sb.HULL_HIT) and sb.hit_center() == sb.player, "once it breaks the hull's circle takes over")
-	var hp_before: float = sb.hp
-	sb.hostile.append({"pos": grazing + Vector2(0, -60), "velocity": Vector2(0, 1200), "radius": 2.0, "damage": 4.0, "age": 0.0})
-	sb.Effects.hostile_step(sb, 0.06)
-	check(sb.hostile.size() == 1 and sb.hp == hp_before, "the same shot now flies past the hull")
+	check(is_equal_approx(sb.hit_radius(), shared_radius) and sb.hit_center() == sb.player, "breaking the shield does not change collision geometry")
 
 	# --- 2026-10-21: the aim follows the mouse at once; guided shots keep the enemy they were fired at ---
 	var gs := fresh()

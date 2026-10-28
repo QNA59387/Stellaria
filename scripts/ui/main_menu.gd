@@ -8,14 +8,19 @@ const DisplaySettings = preload("res://scripts/ui/display_settings.gd")
 const Nebula = preload("res://scripts/ui/nebula_backdrop.gd")
 const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
+const AimPoint = preload("res://scripts/ui/aim_point.gd")
+const MusicDirector = preload("res://scripts/core/music_director.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
 var ship_select: Control
 var display_panel: Control
+var menu_music: AudioStreamPlayer
+var pending_tutorial := false
 
 func _ready() -> void:
 	theme = Fonts.make_theme(24)
+	_start_menu_music()
 	var background := ColorRect.new()
 	background.color = Color("040a14")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,12 +50,39 @@ func _ready() -> void:
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
 	open_button.set("primary", true)
 	open_button.custom_minimum_size = Vector2(520, 64)
+	_button(column, "튜토리얼 체험  /  T", start_tutorial)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
 	open_button.grab_focus()
+	# Menus and gameplay use the same high-contrast aiming pointer.
+	var pointer_layer := CanvasLayer.new()
+	pointer_layer.layer = 100
+	pointer_layer.name = "PointerLayer"
+	add_child(pointer_layer)
+	var aim_point := AimPoint.new()
+	aim_point.name = "AimPoint"
+	pointer_layer.add_child(aim_point)
 	if "--capture-phase1" in OS.get_cmdline_user_args():
 		_capture()
+
+func _start_menu_music() -> void:
+	if DisplayServer.get_name() == "headless": return
+	var path := MusicDirector.stream_path("pause")
+	if not ResourceLoader.exists(path): return
+	menu_music = AudioStreamPlayer.new()
+	menu_music.name = "MenuMusic"
+	var source: AudioStream = load(path)
+	if source is AudioStreamWAV:
+		var wav := source.duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+		source = wav
+	menu_music.stream = source
+	menu_music.volume_db = linear_to_db(MusicDirector.VOLUME * 0.72)
+	add_child(menu_music)
+	menu_music.play()
 
 func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -86,6 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if ranking != null or ship_select != null or event.is_echo(): return
 	if event.is_action_pressed("leaderboard"): open_ranking()
+	elif event.is_action_pressed("tutorial"): start_tutorial()
 	elif event.is_action_pressed("confirm_action"):
 		# A focused entry is pressed by ENTER itself (on release); starting here would ignore the focus.
 		if get_viewport().gui_get_focus_owner() is Button: return
@@ -143,27 +176,32 @@ func close_ranking() -> void:
 	open_button.grab_focus()
 
 ## The start entry opens the ship selection (menu -> ship -> launch).
-func start_game() -> void:
+func start_game(as_tutorial: bool = false) -> void:
 	if ship_select != null or ranking != null: return
+	pending_tutorial = as_tutorial
 	entries.hide()
 	ship_select = ShipSelect.new()
 	ship_select.name = "ShipSelect"
 	add_child(ship_select)
-	ship_select.setup(App.source_catalog, "orion") # 플레이 always opens on 오리온 (user request 2026-10-24)
+	ship_select.setup(App.source_catalog, "orion", as_tutorial) # 플레이 always opens on 오리온 (user request 2026-10-24)
 	ship_select.launched.connect(launch_run)
 	ship_select.closed.connect(close_ship_select)
+
+func start_tutorial() -> void:
+	start_game(true)
 
 func close_ship_select() -> void:
 	if ship_select == null: return
 	ship_select.queue_free()
 	ship_select = null
+	pending_tutorial = false
 	entries.show()
 	open_button.grab_focus()
 
 ## Remembers the ship and starts a real run with it.
 func launch_run(ship_id: String) -> void:
 	App.remember_ship(ship_id)
-	App.tutorial_mode = false
+	App.tutorial_mode = pending_tutorial
 	get_tree().change_scene_to_file("res://scenes/run.tscn")
 
 func _capture() -> void:

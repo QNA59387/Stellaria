@@ -49,7 +49,7 @@ func _init() -> void:
 	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shown)
 
-func show_kind(kind_id: int, catalog: Dictionary) -> void:
+func show_kind(kind_id: int, catalog: Dictionary, infected: bool = false) -> void:
 	kind = kind_id
 	if stage != null:
 		stage.queue_free()
@@ -66,6 +66,14 @@ func show_kind(kind_id: int, catalog: Dictionary) -> void:
 	enemy.radius = float(meteor.radius)
 	enemy.hp = enemy.max_hp
 	enemy.rotation = 0.0
+	if infected:
+		enemy.infected = true
+		enemy.max_hp = float(enemy.max_hp) * State.INFECTED_HEALTH
+		enemy.hp = enemy.max_hp
+		enemy.speed = float(enemy.speed) * State.INFECTED_SPEED
+		enemy.radius = float(enemy.radius) * State.INFECTED_SIZE
+		enemy.damage_scale = State.INFECTED_DAMAGE
+		State.SpecialEnemies.apply_infected(enemy)
 	state.player = Vector2(0, 200)
 	world = load(WORLD_PATH).new()
 	world.preview = true

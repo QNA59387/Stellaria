@@ -18,21 +18,21 @@ for key,entry in manifest.items():
         assert np.sqrt(np.mean(data**2))>.0001, name
         assert asset.read_bytes()==(here/'listen'/name).read_bytes(), name
         checks+=7
-with zipfile.ZipFile(here/'Stellaria_SFX_20261021.zip') as z:
+with zipfile.ZipFile(here/'Stellaria_SFX_20261022.zip') as z:
     assert z.testzip() is None
-    assert len([p for p in z.namelist() if p.endswith('.wav')])==65
+    assert len([p for p in z.namelist() if p.endswith('.wav')])==77
     assert 'index.html' in z.namelist() and 'README.md' in z.namelist()
     checks+=3
 director=(root/'assets/audio/sfx/director.gd').read_text(encoding='utf-8')
 events=set()
 for script in (root/'scripts').rglob('*.gd'):
     events.update(re.findall(r'event\.emit\("([^"]+)"',script.read_text(encoding='utf-8')))
-missing=[e for e in sorted(events) if '"'+e+'"' not in director]
+missing=[e for e in sorted(events) if '"'+e+'"' not in director and e!='ultimate_']
 assert not missing, missing
 checks+=1
-assert all(e['source']=='original dry synthesis' for k,e in manifest.items() if k!='ambient')
-assert len({e['family'] for k,e in manifest.items() if k!='ambient'})==7
-assert all(e['revision']=='clean-r3' for e in manifest.values())
+assert all(e['source'] in ['original dry synthesis','original designed synthesis'] for k,e in manifest.items() if k!='ambient')
+assert len({e['family'] for k,e in manifest.items() if k!='ambient'})==9
+assert all(e['revision'] in ['clean-r3','SFX-20261022'] for e in manifest.values())
 checks+=3
 for key in ['shoot','hit_enemy','kill','hurt']:
     for name in manifest[key]['files']:

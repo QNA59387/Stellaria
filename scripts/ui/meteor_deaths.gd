@@ -62,12 +62,15 @@ static func draw(c: CanvasItem, kind: int, at: Vector2, r: float, u: float, seed
 			c.draw_circle(at, r * 0.6 * fade, Color(0.08, 0.0, 0.03, fade))
 			glows.append([at, r * 3.5, Color(1.0, 0.15, 0.1, 0.5 * fade)])
 		17:
-			for k in 9:
-				var d := Vector2.from_angle(float(k) * TAU / 9.0 + 0.3)
-				var p := at + d * r * (0.6 + 2.4 * u)
-				var hexagon := PackedVector2Array()
-				for i in 6: hexagon.append(p + Vector2.from_angle(u * 6.0 + float(i) * TAU / 6.0) * 6.0 * fade)
-				c.draw_colored_polygon(hexagon, Color.from_hsv(fposmod(float(k) / 9.0 + u * 0.3, 1.0), 0.5, 1.0, 0.85 * fade))
+			# At the last animation sample every vertex collapses to `p`; Godot
+			# rejects that zero-area polygon and logs a triangulation error.
+			if fade > 0.02:
+				for k in 9:
+					var d := Vector2.from_angle(float(k) * TAU / 9.0 + 0.3)
+					var p := at + d * r * (0.6 + 2.4 * u)
+					var hexagon := PackedVector2Array()
+					for i in 6: hexagon.append(p + Vector2.from_angle(u * 6.0 + float(i) * TAU / 6.0) * 6.0 * fade)
+					c.draw_colored_polygon(hexagon, Color.from_hsv(fposmod(float(k) / 9.0 + u * 0.3, 1.0), 0.5, 1.0, 0.85 * fade))
 			glows.append([at, r * 3.0, Color(colour, 0.45 * fade)])
 		18, 25:
 			for k in 3:

@@ -134,6 +134,11 @@ func _ready() -> void:
 func queue_shared_score(row: Dictionary) -> bool:
 	return shared_leaderboard != null and shared_leaderboard.queue_score(row)
 
+## Performance files are always saved locally first; when shared service configuration exists,
+## this queues the same full JSON for durable upload and automatic retry after a restart.
+func queue_performance_report(report: Dictionary) -> bool:
+	return shared_leaderboard != null and shared_leaderboard.queue_performance(report)
+
 func _read_settings() -> Dictionary:
 	if settings_path == "" or not FileAccess.file_exists(settings_path): return {}
 	# JSON.parse reports a damaged file through its return value instead of an engine error.

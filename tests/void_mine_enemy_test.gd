@@ -31,22 +31,15 @@ func verify() -> void:
 	check(e.screen_time == 0 and e.warning == 0,"offscreen time resets grace")
 	e.pos = Vector2(400,300); e.velocity = Vector2.ZERO; e.screen_time = 3; e.attack = 0
 	start = e.pos; Special.step(s,e,0.10)
-	check(is_equal_approx(e.warning,0.25),"ready mine layer begins and advances 0.35-second warning")
-	check(e.pos != start and e.velocity != Vector2.ZERO,"mine layer continues moving during warning")
+	check(e.warning == 0.0,"void mine no longer starts the retired ground-zone attack")
+	check(e.pos != start and e.velocity != Vector2.ZERO,"mine continues approaching the player")
 	Special.step(s,e,0.25)
-	check(s.mine_zones.size() == 1 and is_equal_approx(e.attack,2.75),"warning completion installs one two-burst zone and cooldown keeps ticking")
-	var mine: Dictionary = s.mine_zones[0]
-	check(mine.burst == 2 and mine.burst_at == 0 and mine.damage == 28 and mine.instant,"zone stores source burst and damage rules")
-	var mine_pos: Vector2 = mine.pos
-	s.player = mine_pos
-	e.hp = 0
-	Special.step_mines(s,0)
-	check(s.hp == 72 and s.mine_zones.size() == 1 and s.mine_zones[0].burst == 1,"first burst deals 28 immediately and leaves second burst")
-	check(s.mine_zones[0].pos == mine_pos,"zone persists independently after owner death")
-	Special.step_mines(s,0.15)
-	check(s.hp == 72 and s.mine_zones.size() == 1,"second burst waits 0.16 seconds")
-	Special.step_mines(s,0.01)
-	check(s.hp == 44 and s.mine_zones.is_empty(),"second burst bypasses invincibility then instant zone disappears")
+	check(s.mine_zones.is_empty(),"movement leaves no explosion zones")
+	s.player = e.pos
+	Special.step_mine_layer(s,e,0.0)
+	check(e.mine_armed and is_equal_approx(e.warning,1.0),"approach arms the one-second white warning")
+	Special.step_mine_layer(s,e,1.0)
+	check(e.mine_detonated and e.hp == 0.0 and s.mine_zones.is_empty(),"mine body detonates once without a ground zone")
 	s = fresh(); s.invincible = 10; s.mine_zones.append(zone(s.player))
 	Special.step_mines(s,0)
 	check(s.hp == 72,"instant mine resets existing invincibility before damage")
@@ -59,7 +52,7 @@ func verify() -> void:
 	s = fresh(); s.elapsed = 100
 	e = s.spawn_enemy(Vector2(400,300),16); e.screen_time = 3; e.attack = 0
 	Special.step(s,e,0.35)
-	check(is_equal_approx(s.mine_zones[0].damage,33.6),"mine snapshots sector-scaled ranged damage at creation")
+	check(s.mine_zones.is_empty(),"sector growth does not restore the retired ground-zone attack")
 	s = fresh(); e = s.spawn_enemy(Vector2(400,300),16); e.screen_time = 3; e.attack = 0
 	for i in 24: s.mine_zones.append(zone(Vector2(100+i,100),0,1,99))
 	Special.step(s,e,0.35)
@@ -67,7 +60,7 @@ func verify() -> void:
 	s = fresh(); s.stats.slow = 0.5; e = s.spawn_enemy(Vector2(400,300),16); e.screen_time = 3; e.attack = 0
 	s.fields.append({"pos":e.pos,"radius":100.0,"power":0.5,"life":10.0})
 	s.tick(0.2,Vector2.ZERO,Vector2.ZERO,false)
-	check(is_equal_approx(e.warning,0.30),"global and local slow scale enemy warning once")
+	check(e.warning == 0.0 and s.mine_zones.is_empty(),"slowed movement does not restore ground-zone windup")
 	s = fresh(); s.stats.slow = 0.5; s.fields.append({"pos":s.player,"radius":100.0,"power":0.5,"life":10.0})
 	s.stats["regen"] = -0.5
 	s.mine_zones.append(zone(s.player,28,1,0.16)); s.tick(0.16,Vector2.ZERO,Vector2.ZERO,false)

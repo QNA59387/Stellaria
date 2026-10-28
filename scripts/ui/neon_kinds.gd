@@ -11,6 +11,11 @@ const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 
+const INFECTED_COLOUR := Color("430769")
+const INFECTED_DARK := Color("020107")
+const INFECTED_MID := Color("190329")
+const INFECTED_LIGHT := Color("7920ad")
+
 const KINDS := [6, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 const COLOUR := {
 	23: Color(0.30, 0.86, 1.0),   # 방패: cyan
@@ -42,9 +47,12 @@ static func colour_of(kind: int) -> Color:
 ## record for state.
 static func draw(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, aim: Vector2, hit: float) -> void:
 	var kind := int(enemy.kind)
+	# Boss visuals and their orbit collision share the same pausable clock.
+	if kind in [13, 14]: elapsed = float(enemy.get("age", 0.0))
 	var options := {"elapsed": elapsed, "seed": int(enemy.id), "hit": hit, "turn_hint": turn}
 	var colour := colour_of(kind)
 	if int(enemy.get("buff_stacks", 0)) > 0 and kind != 10: colour = Color(1.0, 0.28, 0.14) # amplified: crimson (world.gd BUFFED)
+	if bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false)): colour = INFECTED_COLOUR
 	match kind:
 		23: _shield(canvas, glow, enemy, center, body, turn, elapsed, colour, options)
 		15: _lens(canvas, glow, enemy, center, body, elapsed, colour, options)
@@ -76,7 +84,6 @@ static func _with(options: Dictionary, extra: Dictionary) -> Dictionary:
 ## per satellite, each covering 110 degrees as in the rules — kept plain: a lit two-tone plate,
 ## a neon rim and one seam where the sample's two segments were joined.
 static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
-	NeonCut.dotted(canvas, NeonCut.circle(center, Special.SHIELD_RADIUS, 72), Color(colour, 0.30), 2.0)
 	var pulse := 0.5 + 0.5 * sin(elapsed * 4.0)
 	NeonGem.draw(canvas, glow, center, body * 0.60, turn, "small", int(options.seed), float(options.hit), colour)
 	var satellites: Array = enemy.get("satellites", [])
@@ -129,6 +136,14 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 			var lamp: Vector2 = outer[end_index].lerp(inner[end_index], 0.45)
 			canvas.draw_circle(lamp, maxf(1.2, thick * 0.12), Color(1.0, 1.0, 1.0, 0.9))
 			(glow.spots as Array).append([lamp, thick * 0.6, Color(colour, 0.35)])
+		# Infected plates visibly crack after the first and second blocked shots.
+		if bool(enemy.get("infected", false)):
+			var cracks := 3 - int(satellites[index])
+			for crack in cracks:
+				var pivot := strip[clampi(5 + crack * 5, 1, strip.size() - 2)]
+				var tangent := (strip[clampi(6 + crack * 5, 1, strip.size() - 1)] - strip[clampi(4 + crack * 5, 0, strip.size() - 2)]).normalized()
+				var normal := tangent.orthogonal()
+				canvas.draw_polyline(PackedVector2Array([pivot - normal * thick * 0.38, pivot + tangent * thick * 0.12, pivot + normal * thick * 0.42]), Color(1.0, 0.78, 1.0, 0.95), 1.4, false)
 	var charge: float = clampf(1.0 - float(enemy.get("support_timer", Special.SHIELD_PERIOD)) / Special.SHIELD_PERIOD, 0.0, 1.0)
 	canvas.draw_arc(center, maxf(body + 22.0, Special.SHIELD_RADIUS * charge), 0.0, TAU, 56, Color(colour, 0.40), 1.5, false)
 
@@ -178,21 +193,26 @@ static func _amplifier(canvas: CanvasItem, glow: Dictionary, center: Vector2, bo
 ## rules drop one every two seconds where it is); the next one to drop flickers and glows as
 ## its moment nears, and a neon arc counts down to it.
 static func _hatcher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
-	var hatched := int(enemy.get("hatch_count", 0))
+	var infected := bool(enemy.get("infected", false))
+	var total := Special.INFECTED_HATCH_TOTAL if infected else Special.HATCH_TOTAL
+	var interval := Special.INFECTED_HATCH_INTERVAL if infected else Special.HATCH_INTERVAL
+	# The infected hatcher reloads ten charges instead of permanently incrementing hatch_count.
+	# Draw those ten live charges so the picture always agrees with what it can still summon.
+	var hatched := maxi(0, total - int(enemy.get("infected_hatch_charges", total))) if infected else int(enemy.get("hatch_count", 0))
 	var shift: Vector2 = center - Vector2(enemy.get("pos", center))
 	var orbit := float(enemy.get("radius", body)) * 2.0
-	if hatched < Special.HATCH_TOTAL:
+	if hatched < total:
 		NeonCut.dotted(canvas, NeonCut.circle(center, orbit, 48), Color(colour, 0.40), 1.5)
 	var tilt := sin(elapsed * 1.2 + float(options.seed)) * 0.15
-	var due := clampf(1.0 - float(enemy.get("attack", Special.HATCH_INTERVAL)) / Special.HATCH_INTERVAL, 0.0, 1.0)
+	var due := clampf(1.0 - float(enemy.get("attack", interval)) / interval, 0.0, 1.0)
 	# The body is a tall pointed crystal standing on its tip, ringed by a glowing aura; the next
 	# shard to drop makes it pulse.
 	canvas.draw_circle(center, body * (1.15 + 0.08 * due), Color(colour, 0.07 + 0.08 * due))
 	NeonGem.draw(canvas, glow, center, body * 0.95, elapsed * 0.5, "large", int(options.seed), float(options.hit), colour, [colour.darkened(0.62), colour.lerp(Color.WHITE, 0.7)], {"angle": tilt - PI * 0.5, "point": true, "stretch": Vector3(1.7, 0.85, 0.85), "taper": 0.55, "roll": 0.4})
 	# The carried shards: pointed crystals turned outward on a dotted orbit. The next one to drop
 	# charges (grows, brightens, throws sparks) and a beam links it to the body just before it falls.
-	for index in range(hatched, Special.HATCH_TOTAL):
-		var at: Vector2 = Special.hatch_orbit_position(enemy, index) + shift
+	for index in range(hatched, total):
+		var at: Vector2 = Vector2(enemy.get("pos", center)) + Vector2.from_angle(float(enemy.get("age", elapsed)) * 0.9 + float(index) * TAU / float(total)) * orbit + shift
 		var next := index == hatched
 		var charge := due if next else 0.0
 		var flicker := (0.5 + 0.5 * sin(elapsed * 30.0)) * charge
@@ -208,16 +228,17 @@ static func _hatcher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 				NeonCut.mote(canvas, glow, spark, maxf(1.2, body * 0.05), colour, strength)
 	# Just after one dropped (the timer has only just been reset): a ring and rays burst where it
 	# was released, so each summon reads clearly.
-	var burst := clampf((float(enemy.get("attack", 0.0)) - (Special.HATCH_INTERVAL - 0.45)) / 0.45, 0.0, 1.0)
+	var burst := clampf((float(enemy.get("attack", 0.0)) - (interval - 0.45)) / 0.45, 0.0, 1.0)
 	if hatched > 0 and burst > 0.0:
-		var from_at: Vector2 = Special.hatch_orbit_position(enemy, hatched - 1) + shift
+		var released_index := hatched - 1
+		var from_at: Vector2 = Vector2(enemy.get("pos", center)) + Vector2.from_angle(float(enemy.get("age", elapsed)) * 0.9 + float(released_index) * TAU / float(total)) * orbit + shift
 		var spread := 1.0 - burst
 		canvas.draw_arc(from_at, body * (0.3 + 1.1 * spread), 0.0, TAU, 32, Color(colour.lerp(Color.WHITE, 0.5), 0.9 * burst), 2.5, false)
 		for k in 8:
 			var ray := Vector2.from_angle(float(k) * TAU / 8.0 + 0.3)
 			canvas.draw_line(from_at + ray * body * 0.25, from_at + ray * body * (0.45 + 0.9 * spread), Color(colour.lerp(Color.WHITE, 0.6), 0.85 * burst), 2.0, false)
 		(glow.spots as Array).append([from_at, body * (0.8 + spread), Color(colour, 0.6 * burst)])
-	if hatched < Special.HATCH_TOTAL:
+	if hatched < total:
 		canvas.draw_arc(center, body + 9.0, -PI * 0.5, -PI * 0.5 + TAU * due, 40, colour, 2.5, false)
 
 
@@ -287,7 +308,7 @@ static func _spike(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: 
 
 ## A three-sided pyramid spike for the void mine: from a triangle base on the ball of radius `ball` to a point along `dir`. Each face is
 ## flat-lit in a pale red (2026-10-23), the three ridges glow and the tip has no cap. `twist` turns the base triangle about the axis.
-static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, twist: float) -> void:
+static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball: float, dir: Vector3, length: float, half: float, twist: float, spike_colour: Color = Color(0.86, 0.08, 0.12)) -> void:
 	var axis := dir.normalized()
 	var u := axis.cross(Vector3(0, 0, 1))
 	if u.length() < 0.2: u = axis.cross(Vector3(1, 0, 0))
@@ -307,7 +328,7 @@ static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball
 		var solid_part := PackedVector2Array(hull)
 		solid_part.remove_at(solid_part.size() - 1)
 		NeonCut.captured.append(solid_part)
-	if hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty(): canvas.draw_colored_polygon(hull, Color(0.36, 0.10, 0.12))
+	if hull.size() > 2 and not Geometry2D.triangulate_polygon(hull).is_empty(): canvas.draw_colored_polygon(hull, spike_colour.darkened(0.62))
 	var faces: Array = []
 	for k in 3:
 		var a: Vector3 = base[k]
@@ -320,16 +341,15 @@ static func _pyramid(canvas: CanvasItem, glow: Dictionary, center: Vector2, ball
 		var normal: Vector3 = face[2]
 		if normal.z < -0.15: continue
 		var lit := clampf(normal.dot(NeonCut.LIGHT.normalized()), 0.0, 1.0)
-		# A paler red overall (user request 2026-10-23).
-		var shade := Color(0.40, 0.12, 0.14).lerp(Color(0.96, 0.46, 0.48), pow(lit, 1.2))
+		var shade := spike_colour.darkened(0.50).lerp(spike_colour.lerp(Color.WHITE, 0.28), pow(lit, 1.2))
 		var a: Vector3 = face[0]
 		var b: Vector3 = face[1]
 		canvas.draw_colored_polygon(PackedVector2Array([tip, center + Vector2(a.x, a.y), center + Vector2(b.x, b.y)]), shade)
 	for b3: Vector3 in base:
 		var p := center + Vector2(b3.x, b3.y)
-		canvas.draw_line(p, tip, Color(1.0, 0.55, 0.55, 0.85), 1.3, false)
+		canvas.draw_line(p, tip, Color(spike_colour.lerp(Color.WHITE, 0.28), 0.85), 1.3, false)
 	# No round cap on the tip (user request 2026-10-23); a soft glow remains.
-	(glow.spots as Array).append([tip, half * 1.2, Color(1.0, 0.45, 0.45, 0.30)])
+	(glow.spots as Array).append([tip, half * 1.2, Color(spike_colour, 0.30)])
 
 ## Small faceted shards floating around a body, bobbing and turning.
 static func _floaters(canvas: CanvasItem, glow: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, count: int, reach: float, seed_value: int) -> void:
@@ -356,13 +376,16 @@ static func _orbiters(canvas: CanvasItem, glow: Dictionary, center: Vector2, fac
 ## fixed to the crystal and turn with it, so spikes swing from the back to the front as it tumbles;
 ## the blast range shows in red as it arms.
 static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
-	var red := Color(1.0, 0.48, 0.48)
+	var infected := bool(enemy.get("infected", false)) or bool(enemy.get("infected_spawned_mine", false))
+	var red := INFECTED_LIGHT if infected else Color(1.0, 0.48, 0.48)
 	var warning := float(enemy.get("warning", 0.0))
+	var arming := 0.0
 	if warning > 0.0:
-		var arming := clampf(1.0 - warning / 0.35, 0.0, 1.0)
-		canvas.draw_circle(center, Special.MINE_RADIUS, Color(red, 0.05 + 0.08 * arming))
-		NeonCut.neon_loop(canvas, glow, NeonCut.circle(center, Special.MINE_RADIUS, 64), red, 2.0)
-		canvas.draw_arc(center, body + (Special.MINE_RADIUS - body) * arming, 0.0, TAU, 48, red.lerp(Color.WHITE, 0.4), 3.0, false)
+		arming = clampf(1.0 - warning, 0.0, 1.0)
+		var blast_radius := Special.mine_blast_radius(enemy)
+		canvas.draw_circle(center, blast_radius, Color(red, 0.05 + 0.08 * arming))
+		NeonCut.neon_loop(canvas, glow, NeonCut.circle(center, blast_radius, 64), red, 2.0)
+		canvas.draw_arc(center, body + (blast_radius - body) * arming, 0.0, TAU, 48, red.lerp(Color.WHITE, 0.4), 3.0, false)
 	var ball := body * 0.90
 	var spin := NeonGem.spin_basis(int(options.seed), turn)
 	var back: Array = []
@@ -373,24 +396,28 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		(back if direction.z < 0.0 else front).append([direction, float(data[1]), float(i) * 0.7 + turn * 0.0])
 	# Solid spikes (user request 2026-10-20: "0% transparency"): a deep saturated red whose lit faces stay
 	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
-	var spike_red := Color(0.86, 0.08, 0.12)
+	var spike_red := Color("510b78") if infected else Color(0.86, 0.08, 0.12)
 	for item: Array in back:
-		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]))
+		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]), spike_red)
 	# No glow for the body: the glow layer lies over the world, so its rim light and halo showed through
 	# the spikes and made them look see-through (user report 2026-10-21).
-	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), Color(0.62, 0.62, 0.78), [Color(0.03, 0.03, 0.06), Color(0.46, 0.46, 0.56)], {"halo": false})
+	var shell := (INFECTED_COLOUR if infected else Color(0.62, 0.62, 0.78)).lerp(Color.WHITE, arming * 0.55)
+	var mine_palette := [INFECTED_DARK.lerp(INFECTED_LIGHT, arming * 0.45), INFECTED_MID.lerp(INFECTED_LIGHT, arming * 0.55)] if infected else [Color(0.03, 0.03, 0.06).lerp(Color(0.88, 0.90, 1.0), arming), Color(0.46, 0.46, 0.56).lerp(Color.WHITE, arming)]
+	NeonGem.draw(canvas, glow, center, ball, turn, "large", int(options.seed), float(options.hit), shell, mine_palette, {"halo": false})
 	for item: Array in front:
-		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]))
+		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]), spike_red)
 ## 광선 (레이저): a round faceted violet body with a cannon mounted on the side that faces the
 ## target; the bore glows while it aims and the beam is a thin bright column with a white core.
 static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
 	var facing := center.direction_to(aim) if aim.distance_squared_to(center) > 1.0 else Vector2.RIGHT
 	var warning := float(enemy.get("warning", 0.0))
 	var firing := float(enemy.get("laser", 0.0))
+	var infected := bool(enemy.get("infected", false))
+	var beam_width := body * 0.50 if infected else 11.0
 	var charge := 1.0 if firing > 0.0 else (0.55 + 0.45 * sin(elapsed * 14.0) if warning > 0.0 else 0.35)
 	var radius := body * 0.88
-	var violet: Color = NeonGem.COLOUR["large"]
-	var palette := [Color(0.34, 0.22, 0.64), NeonGem.FACE_LIT]
+	var violet: Color = INFECTED_LIGHT if infected else NeonGem.COLOUR["large"]
+	var palette := [INFECTED_DARK, INFECTED_MID] if infected else [Color(0.34, 0.22, 0.64), NeonGem.FACE_LIT]
 	# A face of the crystal looks along the aim and the cannon sits flat on it.
 	var aim3 := Vector3(facing.x, facing.y, 0.30).normalized()
 	NeonGem.draw(canvas, glow, center, radius, float(options.turn_hint), "large", int(options.seed), float(options.hit), Color(0, 0, 0, 0), palette, {"axis": aim3, "align": true, "halo": false})
@@ -399,15 +426,15 @@ static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var far := muzzle + facing * 1600.0
 	if warning > 0.0:
 		var pulse := 0.5 + 0.5 * sin(elapsed * 14.0)
-		canvas.draw_line(muzzle, far, Color(colour, 0.18 + 0.15 * pulse), 9.0, false)
+		canvas.draw_line(muzzle, far, Color(colour, 0.18 + 0.15 * pulse), beam_width, false)
 		canvas.draw_line(muzzle, far, Color(colour.lerp(Color.WHITE, 0.5), 0.8), 1.5, false)
 		for i in 6:
 			var phase := fposmod(elapsed * 2.5 + float(i) / 6.0, 1.0)
 			var at := muzzle + Vector2.from_angle(facing.angle() + (float(i) - 2.5) * 0.5) * body * (1.4 - 1.3 * phase)
 			NeonCut.mote(canvas, glow, at, maxf(1.0, body * 0.05), colour, phase)
 	if firing > 0.0:
-		var fade := clampf(firing / Special.LASER_DURATION, 0.0, 1.0)
-		var width := 11.0 * (0.25 + 0.75 * fade)
+		var fade := clampf(firing / (0.08 if infected else Special.LASER_DURATION), 0.0, 1.0)
+		var width := beam_width * (0.25 + 0.75 * fade)
 		canvas.draw_line(muzzle, far, Color(colour, 0.25 * fade), width * 3.2, false)
 		canvas.draw_line(muzzle, far, Color(colour, 0.9 * fade), width, false)
 		canvas.draw_line(muzzle, far, Color(1, 1, 1, 0.96 * fade), maxf(1.0, width * 0.35), false)
@@ -422,6 +449,7 @@ static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 ## its front aimed at the player — ringed barrel with vent slots and a bright bore; when it fires
 ## the muzzle bursts into rays and crystal pellets fly out with trails.
 static func _shotgun(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, aim: Vector2, colour: Color, options: Dictionary) -> void:
+	var infected := bool(enemy.get("infected", false))
 	var facing := center.direction_to(aim) if aim.distance_squared_to(center) > 1.0 else Vector2.RIGHT
 	var attack := float(enemy.get("attack", 1.0))
 	var ready := clampf(1.0 - attack / 1.6, 0.0, 1.0)
@@ -429,8 +457,8 @@ static func _shotgun(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 	# (The satellites that circled the shotgun were removed at the user's request, 2026-10-16.)
 	# One medium crystal with the cannon on its front.
 	var kick := body * 0.10 * fired
-	var medium: Color = NeonGem.COLOUR["medium"]
-	var palette := [Color(0.42, 0.20, 0.40), Color(1.0, 0.82, 0.90)]
+	var medium: Color = INFECTED_LIGHT if infected else NeonGem.COLOUR["medium"]
+	var palette := [INFECTED_DARK, INFECTED_MID] if infected else [Color(0.42, 0.20, 0.40), Color(1.0, 0.82, 0.90)]
 	# One medium crystal stretched along the aim with a single hexagonal barrel flat on its front
 	# face; the muzzle has five small round holes. Pellets leave the holes in a 3D cone.
 	var aim3 := Vector3(facing.x, facing.y, 0.75).normalized()
@@ -619,9 +647,11 @@ static func _comet(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 	var side := back.orthogonal()
 	# The head is a little wider than the trail it leaves (user request 2026-10-15: smaller comet).
 	var r := body * 1.2
-	var ice := Color(0.55, 0.82, 1.0)
+	var infected := bool(enemy.get("infected", false))
+	var ice := Color("7924e8") if infected else Color(0.55, 0.82, 1.0)
 	if moving:
-		for layer: Array in [[0.55, 2.8, Color(0.30, 0.50, 1.0, 0.30)], [0.36, 2.3, Color(0.55, 0.78, 1.0, 0.50)], [0.16, 1.7, Color(0.95, 0.98, 1.0, 0.90)]]:
+		var streaks: Array = [[0.55, 2.8, Color(0.01, 0.02, 0.09, 0.58)], [0.36, 2.3, Color(0.14, 0.04, 0.38, 0.78)], [0.16, 1.7, Color(0.48, 0.08, 0.92, 0.96)]] if infected else [[0.55, 2.8, Color(0.30, 0.50, 1.0, 0.30)], [0.36, 2.3, Color(0.55, 0.78, 1.0, 0.50)], [0.16, 1.7, Color(0.95, 0.98, 1.0, 0.90)]]
+		for layer: Array in streaks:
 			canvas.draw_colored_polygon(PackedVector2Array([center + side * r * float(layer[0]), center - side * r * float(layer[0]), center + back * r * float(layer[1])]), layer[2])
 	# Ice spikes streaming back behind the head (drawn first so the head covers their roots). They
 	# flutter: each sways side to side and grows and shrinks out of step with the others.
@@ -631,9 +661,9 @@ static func _comet(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cent
 		var length := r * (1.15 + 0.38 * sin(elapsed * 7.0 + float(k) * 2.1))
 		var lift := 0.45 * sin(elapsed * 4.0 + float(k) * 1.3)
 		_spike(canvas, glow, center, r * 0.50, Vector3(dir.x, dir.y, lift), length, r * (0.12 + 0.03 * sin(elapsed * 6.0 + float(k))), ice, false)
-	var palette := [Color(0.12, 0.08, 0.36), Color(0.86, 0.93, 1.0)]
+	var palette := [Color("050713"), Color("35106f")] if infected else [Color(0.12, 0.08, 0.36), Color(0.86, 0.93, 1.0)]
 	NeonGem.draw(canvas, glow, center, r, 0.0, "large", int(options.seed), float(options.hit), colour, palette, {"angle": heading, "point": true, "stretch": Vector3(1.55, 0.97, 0.97), "taper": 0.65, "roll": float(int(options.seed) % 6) + turn * 0.4, "halo": false})
-	(glow.spots as Array).append([center, r * 1.5, Color(0.4, 0.62, 1.0, 0.30)])
+	(glow.spots as Array).append([center, r * 1.5, Color(0.64, 0.18, 1.0, 0.36) if infected else Color(0.4, 0.62, 1.0, 0.30)])
 ## 저격: a sharp pink crystal with a long thin rifle barrel pointing at the target. While it
 ## aims the bore charges and a dashed sight line runs from the muzzle to the target with a shard
 ## riding at the end; a crosshair rings the body.
@@ -664,6 +694,7 @@ static func _sniper(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 ## of the disc bent over and under the shadow as bright arcs. The pull is light: faint arms, beads
 ## and contracting rings. A dotted ring marks the pull range.
 static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, elapsed: float, colour: Color, options: Dictionary) -> void:
+	var infected := bool(enemy.get("infected", false))
 	NeonCut.dotted(canvas, NeonCut.circle(center, Special.LENS_RADIUS, 96), Color(colour, 0.16), 1.5)
 	var hole := body * 0.74
 	var feeding := float(enemy.get("feeding", 0.0))
@@ -677,9 +708,11 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 			var r_now := lerpf(Special.LENS_RADIUS * 0.8, hole * 1.15, cycle)
 			var r_prev := lerpf(Special.LENS_RADIUS * 0.8, hole * 1.15, maxf(0.0, cycle - 0.12))
 			var fade := sin(cycle * PI)
-			canvas.draw_line(center + Vector2.from_angle(a + 0.3) * r_prev, center + Vector2.from_angle(a) * r_now, Color(colour.lerp(Color(1.0, 0.85, 0.6), 0.5), 0.28 * feeding * fade), 1.4, false)
-		_back_glow(glow, center, body * (2.4 + 0.4 * feeding), Color(1.0, 0.70, 0.40, 0.18 * feeding))
-		(glow.spots as Array).append([center, body * (1.5 + 0.3 * feeding), Color(1.0, 0.88, 0.7, 0.14 * feeding)])
+			var feed_light := INFECTED_LIGHT if infected else Color(1.0, 0.85, 0.6)
+			canvas.draw_line(center + Vector2.from_angle(a + 0.3) * r_prev, center + Vector2.from_angle(a) * r_now, Color(colour.lerp(feed_light, 0.5), 0.28 * feeding * fade), 1.4, false)
+		var feed_glow := INFECTED_COLOUR if infected else Color(1.0, 0.70, 0.40)
+		_back_glow(glow, center, body * (2.4 + 0.4 * feeding), Color(feed_glow, 0.18 * feeding))
+		(glow.spots as Array).append([center, body * (1.5 + 0.3 * feeding), Color(feed_glow.lerp(INFECTED_LIGHT if infected else Color.WHITE, 0.35), 0.14 * feeding)])
 	# User request 2026-10-15: the lens was too flashy. Kept: the pull range, one contracting ring and
 	# the black hole with its disc; removed: the three spiral arms with their beads, the side glows,
 	# and most of the bent-light arcs and disc streaks.
@@ -691,9 +724,9 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var moving := clampf(velocity.length() / 70.0, 0.0, 1.0)
 	var tilt := lerp_angle(-0.30, velocity.angle() * 0.55 - 0.30 * 0.45, moving * 0.8) + 0.10 * sin(elapsed * 0.5)
 	var flatten := 0.26 + 0.12 * sin(elapsed * 0.65) + 0.10 * moving
-	var hot := Color(1.0, 0.96, 0.86)
-	var amber := Color(1.0, 0.62, 0.26)
-	var ember := Color(0.55, 0.20, 0.10)
+	var hot := Color("8a31b3") if infected else Color(1.0, 0.96, 0.86)
+	var amber := INFECTED_COLOUR if infected else Color(1.0, 0.62, 0.26)
+	var ember := INFECTED_DARK if infected else Color(0.55, 0.20, 0.10)
 	var streaks := 9
 	var segments := 40
 	for half in 2:
@@ -708,14 +741,16 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				canvas.draw_arc(center, hole * (1.04 + 0.12 * float(k)), PI * 0.10, PI * 0.90, 28, Color(hot.lerp(amber, f), 0.45 - 0.15 * float(k)), 1.5, false)
 			# The photon ring.
 			var rim := NeonCut.circle(center, hole + 1.2, 64)
-			canvas.draw_polyline(rim, Color(1.0, 0.93, 0.78, 0.14 + 0.12 * feeding), 5.0 + 1.5 * feeding, false)
-			canvas.draw_polyline(rim, Color(1.0, 0.97, 0.88, 0.95), 1.5 + 0.4 * feeding, false)
-			(glow.loops as Array).append([rim, Color(1.0, 0.82, 0.55), 0.9])
+			var photon := Color("68118e") if infected else Color(1.0, 0.93, 0.78)
+			var photon_core := Color("a048c4") if infected else Color(1.0, 0.97, 0.88)
+			canvas.draw_polyline(rim, Color(photon, 0.14 + 0.12 * feeding), 5.0 + 1.5 * feeding, false)
+			canvas.draw_polyline(rim, Color(photon_core, 0.95), 1.5 + 0.4 * feeding, false)
+			(glow.loops as Array).append([rim, photon, 0.9])
 			# A bright spot circling the photon ring.
 			var orbit := spin * 1.4
 			var spot := center + Vector2(cos(orbit), sin(orbit) * flatten * 1.8).rotated(tilt) * (hole + 1.2)
-			canvas.draw_circle(spot, 2.4, Color(1.0, 0.97, 0.88, 0.95))
-			(glow.spots as Array).append([spot, body * 0.35, Color(1.0, 0.85, 0.6, 0.45)])
+			canvas.draw_circle(spot, 2.4, Color(photon_core, 0.95))
+			(glow.spots as Array).append([spot, body * 0.35, Color(photon, 0.45)])
 		for k in streaks:
 			var mix := float(k) / float(streaks - 1)
 			var radius_k := lerpf(1.10, 2.40, mix)
@@ -771,7 +806,7 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 	for trail: Dictionary in ordered:
 		var life_ratio := clampf(float(trail.life) / Special.COMET_TRAIL_LIFE, 0.0, 1.0)
 		var core := float(trail.radius) * sqrt(life_ratio)
-		var point := {"pos": Vector2(trail.pos), "reach": core + 8.5, "core": core, "alpha": minf(1.0, float(trail.life) / 0.9), "owner": int(trail.get("owner", 0)), "radius": float(trail.radius)}
+		var point := {"pos": Vector2(trail.pos), "reach": core + 8.5, "core": core, "alpha": minf(1.0, float(trail.life) / 0.9), "owner": int(trail.get("owner", 0)), "radius": float(trail.radius), "infected": bool(trail.get("infected", false))}
 		var owner := int(trail.get("owner", 0))
 		if not current.is_empty() and (owner != last_owner or Vector2(current[-1].pos).distance_to(point.pos) > 90.0):
 			runs.append(current)
@@ -783,13 +818,14 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 		var newest: Dictionary = run[-1]
 		if heads.has(newest.owner) and Vector2(heads[newest.owner]).distance_to(newest.pos) < (90.0 if float(fades.get(newest.owner, 1.0)) >= 1.0 else 260.0):
 			var fade: float = float(fades.get(newest.owner, 1.0))
-			run.append({"pos": Vector2(heads[newest.owner]), "reach": maxf(0.3, (float(newest.radius) + 8.5) * fade), "core": float(newest.radius) * fade, "alpha": fade, "owner": newest.owner, "radius": newest.radius})
+			run.append({"pos": Vector2(heads[newest.owner]), "reach": maxf(0.3, (float(newest.radius) + 8.5) * fade), "core": float(newest.radius) * fade, "alpha": fade, "owner": newest.owner, "radius": newest.radius, "infected": bool(newest.get("infected", false))})
 	# Across the width: offset from the middle (in reach), brightness and colour.
 	var offsets := [-1.0, -0.66, -0.34, -0.12, 0.0, 0.12, 0.34, 0.66, 1.0]
 	var strengths := [0.05, 0.28, 0.62, 0.95, 1.0, 0.95, 0.62, 0.28, 0.05]
 	var tints := [Color(0.02, 0.12, 0.85), Color(0.04, 0.28, 1.0), Color(0.12, 0.48, 1.0), Color(0.55, 0.82, 1.0), Color(0.95, 0.98, 1.0), Color(0.55, 0.82, 1.0), Color(0.12, 0.48, 1.0), Color(0.04, 0.28, 1.0), Color(0.02, 0.12, 0.85)]
 	for run: Array in runs:
 		if run.size() < 2: continue
+		var run_tints: Array = [Color(0.01, 0.02, 0.08), Color(0.03, 0.06, 0.18), Color(0.16, 0.03, 0.42), Color(0.38, 0.06, 0.76), Color(0.62, 0.16, 1.0), Color(0.38, 0.06, 0.76), Color(0.16, 0.03, 0.42), Color(0.03, 0.06, 0.18), Color(0.01, 0.02, 0.08)] if bool(run[0].get("infected", false)) else tints
 		var count := run.size()
 		var normals: Array = []
 		for i in count:
@@ -797,20 +833,31 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 			var after: Vector2 = run[mini(i + 1, count - 1)].pos
 			var direction := (after - before)
 			normals.append(direction.orthogonal().normalized() if direction.length() > 0.01 else Vector2.UP)
+		# Each point's nine band positions and colours are worked out once (2026-10-29 optimisation: building them per quad, with
+		# two small arrays each, cost a comet 1.2 ms a frame); the quads then just pick from the rows.
+		var bands := offsets.size()
+		var row_pos := PackedVector2Array()
+		var row_col := PackedColorArray()
+		row_pos.resize(count * bands)
+		row_col.resize(count * bands)
+		for i in count:
+			var at := Vector2(run[i].pos)
+			var span := Vector2(normals[i]) * float(run[i].reach)
+			var light := float(run[i].alpha) * 0.85
+			for side in bands:
+				row_pos[i * bands + side] = at + span * float(offsets[side])
+				# Light is stronger near the head and thins toward the old end.
+				row_col[i * bands + side] = Color(run_tints[side], float(strengths[side]) * light)
 		var points := PackedVector2Array()
 		var colours := PackedColorArray()
+		points.resize((count - 1) * (bands - 1) * 6)
+		colours.resize(points.size())
+		var w := 0
 		for i in count - 1:
-			for c in offsets.size() - 1:
-				var verts: Array = []
-				var shades: Array = []
-				for end in [i, i + 1]:
-					for side in [c, c + 1]:
-						verts.append(Vector2(run[end].pos) + Vector2(normals[end]) * float(run[end].reach) * float(offsets[side]))
-						# Light is stronger near the head and thins toward the old end.
-						shades.append(Color(tints[side], float(strengths[side]) * float(run[end].alpha) * 0.85))
-				# verts order: (i,c) (i,c+1) (i+1,c) (i+1,c+1)
-				for v in [0, 1, 2, 1, 3, 2]:
-					points.append(verts[v]); colours.append(shades[v])
+			for c in bands - 1:
+				# (i,c) (i,c+1) (i+1,c) | (i,c+1) (i+1,c+1) (i+1,c)
+				for k: int in [i * bands + c, i * bands + c + 1, (i + 1) * bands + c, i * bands + c + 1, (i + 1) * bands + c + 1, (i + 1) * bands + c]:
+					points[w] = row_pos[k]; colours[w] = row_col[k]; w += 1
 		# A rounded cap where a trail stops for good (its comet died, user request 2026-10-20 with a
 		# sketch): a half disc in the same gradient, bulging past the last point along the trail.
 		# Both ends get a cap (user request 2026-10-21: the trail ended flat while the glow round the
@@ -835,16 +882,15 @@ static func draw_trails(canvas: CanvasItem, glow: Dictionary, trails: Array, ela
 					var d1 := _cap_direction(outward, a1, squash)
 					var r_out := reach * absf(float(offsets[outer_side]))
 					var r_in := reach * absf(float(offsets[inner_side]))
-					var c_out := Color(tints[outer_side], float(strengths[outer_side]) * float(tail.alpha) * 0.85)
-					var c_in := Color(tints[inner_side], float(strengths[inner_side]) * float(tail.alpha) * 0.85)
-					var quad := [Vector2(tail.pos) + d0 * r_out, Vector2(tail.pos) + d0 * r_in, Vector2(tail.pos) + d1 * r_out, Vector2(tail.pos) + d1 * r_in]
-					var quad_colours := [c_out, c_in, c_out, c_in]
-					for v in [0, 1, 2, 1, 3, 2]:
-						points.append(quad[v]); colours.append(quad_colours[v])
+					var c_out := Color(run_tints[outer_side], float(strengths[outer_side]) * float(tail.alpha) * 0.85)
+					var c_in := Color(run_tints[inner_side], float(strengths[inner_side]) * float(tail.alpha) * 0.85)
+					var at := Vector2(tail.pos)
+					points.append_array(PackedVector2Array([at + d0 * r_out, at + d0 * r_in, at + d1 * r_out, at + d0 * r_in, at + d1 * r_in, at + d1 * r_out]))
+					colours.append_array(PackedColorArray([c_out, c_in, c_out, c_in, c_in, c_out]))
 		var tris: PackedVector2Array = glow.back_tris
 		var tri_colours: PackedColorArray = glow.back_colors
-		for point_2d in points: tris.append(point_2d)
-		for shade in colours: tri_colours.append(shade)
+		tris.append_array(points) # whole arrays at once (2026-10-29 optimisation, was one append per vertex)
+		tri_colours.append_array(colours)
 		glow.back_tris = tris
 		glow.back_colors = tri_colours
 		# Fine bright streaks running along the length, like the light of a long exposure.
@@ -1289,8 +1335,10 @@ static func _crusher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 		var at := center + Vector2.from_angle(angle) * orbit
 		NeonGem.draw(canvas, glow, at, body * 0.92 * 0.30, 0.0, "large", seed_value + i, 0.0, pink, [Color(0.18, 0.10, 0.40).lerp(Color(0.32, 0.05, 0.08), evo), Color(0.96, 0.90, 1.0)], {"angle": angle + PI * 0.5, "point": true, "stretch": Vector3(2.2, 0.95, 0.95), "taper": 0.40, "roll": float(i) * 1.7, "halo": false})
 		(glow.spots as Array).append([at, body * 0.92 * 0.4, Color(pink, 0.35)])
+	# Keep one shared angular velocity. Different speeds eventually phase-lock the pebbles on
+	# one side, whereas a fixed TAU/count phase keeps this halo evenly distributed forever.
 	for i in 9:
-		var drift := float(i) * 0.7 + elapsed * (0.3 + 0.05 * float(i))
+		var drift := elapsed * 0.45 + float(i) * TAU / 9.0
 		NeonGem.draw(canvas, glow, center + Vector2.from_angle(drift) * radius * (2.35 + 0.25 * sin(float(i) * 2.0)), radius * 0.07, elapsed + float(i), "small", seed_value + 30 + i, 0.0, Color(0.85, 0.6, 1.0).lerp(Color(1.0, 0.5, 0.4), evo), [Color(0.12, 0.06, 0.28), Color(0.85, 0.75, 1.0)], {"halo": false})
 	# The change itself: shock rings leaving the boss, and a white flash at the very start.
 	if phase >= 2 and flash > 0.0:
@@ -1652,6 +1700,7 @@ static func _pulse_core(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary,
 ## the crystal assembles. When it arrives the gate flares, a white shock ring and a cross of light
 ## burst out and the crystal snaps in out of a flicker while scattered shards rush back into it.
 static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
+	var infected := bool(enemy.get("infected", false))
 	var warning := float(enemy.get("warning", 0.0))
 	var attack := float(enemy.get("attack", 3.0))
 	var progress := clampf(1.0 - warning / 1.0, 0.0, 1.0) if warning > 0.0 else 0.0
@@ -1659,7 +1708,8 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var arriving := since_arrival < 0.7
 	var tilt := -0.22
 	var flatten := 0.30
-	var neon := Color(0.52, 0.60, 1.0).lerp(Color.WHITE, 0.3 * progress)
+	var neon_base := INFECTED_LIGHT if infected else Color(0.52, 0.60, 1.0)
+	var neon := neon_base.lerp(Color("ad54cc") if infected else Color.WHITE, (0.12 if infected else 0.3) * progress)
 	var spin_rate := 1.1 + 6.0 * progress
 	var seed_value := int(options.seed)
 	var yaw := elapsed * 0.9
@@ -1667,10 +1717,11 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var dest := center
 	if enemy.has("aim") and enemy.has("pos"): dest = center + (Vector2(enemy.aim) - Vector2(enemy.pos))
 	var has_dest := warning > 0.0 and dest.distance_to(center) > 8.0
-	_back_glow(glow, center, body * (3.0 + progress), Color(0.35, 0.40, 1.0, 0.40 + 0.25 * progress))
+	var warp_glow := INFECTED_COLOUR if infected else Color(0.35, 0.40, 1.0)
+	_back_glow(glow, center, body * (3.0 + progress), Color(warp_glow, 0.40 + 0.25 * progress))
 	# ---- the place it is about to land
 	if has_dest:
-		_back_glow(glow, dest, body * 2.4, Color(0.45, 0.55, 1.0, 0.55 * progress))
+		_back_glow(glow, dest, body * 2.4, Color(warp_glow.lerp(neon, 0.3), 0.55 * progress))
 		var gate_h := body * 1.9 * (0.3 + 0.7 * progress)
 		var gate_w := body * 0.55 * (0.3 + 0.7 * progress)
 		for layer in 3:
@@ -1686,12 +1737,12 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 			for step in 9:
 				var f := float(step) / 8.0
 				swirl.append(dest + Vector2(cos(swirl_angle + f * 1.6) * gate_w * (1.0 - f * 0.9), sin(swirl_angle + f * 1.6) * gate_h * (1.0 - f * 0.9)))
-			canvas.draw_polyline(swirl, Color(0.85, 0.9, 1.0, 0.65), 1.4, false)
+			canvas.draw_polyline(swirl, Color(neon.lerp(Color.WHITE, 0.10 if infected else 0.55), 0.65), 1.4, false)
 		var close := body * (3.4 - 2.2 * progress)
 		canvas.draw_arc(dest, close, 0.0, TAU, 56, Color(neon, 0.8), 2.0, false)
 		for k in 4:
 			var tick_angle := float(k) * PI * 0.5 + elapsed * 1.5
-			canvas.draw_line(dest + Vector2.from_angle(tick_angle) * close, dest + Vector2.from_angle(tick_angle) * (close - body * 0.4), Color(1, 1, 1, 0.9), 2.0, false)
+			canvas.draw_line(dest + Vector2.from_angle(tick_angle) * close, dest + Vector2.from_angle(tick_angle) * (close - body * 0.4), Color(neon.lerp(Color.WHITE, 0.15 if infected else 0.8), 0.9), 2.0, false)
 		_warp_crystal(canvas, glow, dest, body * (0.5 + 0.5 * progress), -yaw, neon, progress, 0.25 + 0.6 * progress * progress)
 		# A stream of shards peeling off the crystal and racing to the gate.
 		for k in 18:
@@ -1700,7 +1751,7 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 			var at := center.lerp(dest, u) + (dest - center).orthogonal().normalized() * lateral
 			var behind := center.lerp(dest, maxf(0.0, u - 0.06)) + (dest - center).orthogonal().normalized() * lateral
 			canvas.draw_line(behind, at, Color(neon, 0.6 * sin(u * PI) * progress), 1.6, false)
-			NeonCut.sparkle(canvas, glow, at, body * 0.13 * sin(u * PI) * progress, Color(0.8, 0.88, 1.0))
+			NeonCut.sparkle(canvas, glow, at, body * 0.13 * sin(u * PI) * progress, neon.lerp(Color.WHITE, 0.12 if infected else 0.55))
 	# ---- the crystal where it stands
 	var solidity := 1.0
 	var jitter := 0.0
@@ -1712,7 +1763,8 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		jitter = (1.0 - clampf(since_arrival / 0.5, 0.0, 1.0)) * (0.3 + 0.7 * _noise(tick, 5))
 	# Colour-split ghosts jittering off it.
 	if jitter > 0.02:
-		for ghost in [[-1.0, Color(0.30, 0.85, 1.0)], [1.0, Color(1.0, 0.35, 0.80)]]:
+		var ghosts := [[-1.0, Color("260438")], [1.0, Color("8b22af")]] if infected else [[-1.0, Color(0.30, 0.85, 1.0)], [1.0, Color(1.0, 0.35, 0.80)]]
+		for ghost in ghosts:
 			var offset := Vector2(float(ghost[0]) * body * 0.45 * jitter * (0.5 + _noise(tick, 7)), (_noise(tick, 9) - 0.5) * body * 0.2 * jitter)
 			_warp_crystal(canvas, glow, center + offset, body, yaw, ghost[1], progress, 0.35 * jitter)
 	_warp_crystal(canvas, glow, center, body, yaw, neon, progress, solidity)
@@ -1721,7 +1773,7 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		for bar in 5:
 			var y := (_noise(tick + bar, 11) - 0.5) * body * 2.8
 			var shift := (_noise(tick + bar, 13) - 0.5) * body * 1.2 * jitter
-			canvas.draw_rect(Rect2(center + Vector2(-body * 0.95 + shift, y), Vector2(body * 1.9, maxf(1.5, body * 0.06))), Color(0.8, 0.9, 1.0, 0.65 * jitter))
+			canvas.draw_rect(Rect2(center + Vector2(-body * 0.95 + shift, y), Vector2(body * 1.9, maxf(1.5, body * 0.06))), Color(neon.lerp(Color.WHITE, 0.12 if infected else 0.6), 0.65 * jitter))
 	# ---- the ring, pillars and ripples (they shrink and dim as it thins out)
 	var ring_radius := body * 1.34 * (1.0 - 0.45 * progress * progress)
 	var half_height := body * 1.45
@@ -2009,4 +2061,3 @@ static func _shield_cracks(canvas: CanvasItem, plate: PackedVector2Array, middle
 		canvas.draw_polyline(line, Color(0.02, 0.0, 0.05, 0.95), 2.6, false)
 		var heat := 0.55 + 0.45 * sin(elapsed * 9.0 + float(k)) if stage >= 3 else 0.6
 		canvas.draw_polyline(line, Color(1.0, 0.55, 0.85, 0.35 + 0.35 * heat * float(stage) / 3.0), 1.0, false)
-

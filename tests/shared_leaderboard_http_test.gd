@@ -86,7 +86,7 @@ func verify() -> void:
 	DirAccess.make_dir_recursive_absolute(work)
 	var a: Variant = create_client("a", server.get_local_port())
 	var b: Variant = create_client("b", server.get_local_port())
-	check(await until(func() -> bool: return a.status == "공유 연결됨" and b.status == "공유 연결됨"), "both real HTTP clients fetch")
+	check(await until(func() -> bool: return a.status.begins_with("공유 연결됨") and b.status.begins_with("공유 연결됨")), "both real HTTP clients fetch")
 	var full := {"id":"synthetic-run","name":"12345 TEST","score":100,"time":2.0,"orbs_collected":23,
 		"report_version":1,"report_groups":[["성장 기록",[["수집 오브","23"]]]]}
 	check(a.queue_score(full), "actual queue_score accepts record")
@@ -95,10 +95,18 @@ func verify() -> void:
 	check(await until(func() -> bool: return b.merged_rows([]).size() == 1), "second client sees first client record")
 	var received: Dictionary = b.merged_rows([])[0]
 	check(received.name == full.name and received.report_groups == full.report_groups and received.orbs_collected == 23, "full identity and report reach a second HTTP client unchanged")
+	check(a.merged_rows([{"id":full.id,"damage":9999}]) == b.merged_rows([]), "same server snapshot stays identical despite different local histories")
+	b.watching = true
+	rows[full.id].name = "서버 수정"
+	b._poll_left = 0.0
+	check(await until(func() -> bool: return b.merged_rows([])[0].name == "서버 수정"), "open ranking automatically receives remote edits")
 	a.free()
 	a = create_client("a", server.get_local_port())
-	check(await until(func() -> bool: return a.status == "공유 연결됨"), "restarted client reconnects")
+	check(await until(func() -> bool: return a.status.begins_with("공유 연결됨")), "restarted client reconnects")
 	check(post_count == 1 and a.merged_rows([]).size() == 1, "restart keeps cache without reposting acknowledged run")
+	rows.clear()
+	b._poll_left = 0.0
+	check(await until(func() -> bool: return b.merged_rows([]).is_empty()), "automatic refresh removes remotely deleted records")
 	a.free(); b.free()
 	for item: Dictionary in peers: item.peer.disconnect_from_host()
 	peers.clear()

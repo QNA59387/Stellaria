@@ -1,5 +1,29 @@
 # TASKS
 
+2026-10-28 BALANCE-TELEMETRY: 기존 성능 기록에 Godot Performance 원시 모니터, 렌더 구간, 프레임 percentile/1% low, 카드별 조건 충족률·강도·피해, 카드 쌍 보유 시간을 포함하는 JSON/TXT 기록을 추가했다. 일반 카드 쌍 43,329개와 기체/기본 업그레이드/특전 504개 자동 감사 0 failure, 저장 통합 및 runtime smoke 통과. 상태 `awaiting_verification`; 실제 장시간 인간 플레이 데이터 분석 대기.
+
+2026-10-28 FROST-PIERCER-SUMMON: 빙결 장판 기본 상한 1개, 피어서 추적 소환수 내장/생성 카드 제외/창 피해 -15%, 소환체 직접 막타 체력 +1을 구현했다. 후속으로 추적체 동시 상한과 `사냥 무리` 강화 줄을 제거했으며 3세대 연쇄만 유지한다. 타이탄은 실제 로직이 게이지 0.90배/저장 피해 2.5배로 정상임을 확인하고 옛 기대 테스트를 고쳤다. Funplay 103/0, card lines 96/0, perk 54/0, ultimates 29/0, ship-card compatibility 2755/0. `ship_test`는 타이탄 오류가 사라지고 별도 설정 저장 2건만 남았다. 상태 `awaiting_verification`; queue22/31(71%) unchanged.
+
+2026-10-28 ROUND6-STAGED-GUNS-HANDOFF: `쌍열 포신`/`이중 격발`을 전설→신화→신성 승급선으로 만들고, 등급별·계열별 미등장 누적 가중치(1.0→최대 2.0)를 적용했다. 후속 사격은 오리온 등 파생 특수탄을 복제하지 않는다. 조준점은 얇은 암색 윤곽+안정된 대비색으로 개편했고 operational UI 87/0이다. 전체 최적화 감사도 작성했다. Opus 독립 검증/인간 시각 확인을 기다린다. 상태 `awaiting_verification`; queue22/31(71%) unchanged.
+
+2026-10-27 ROUND4-CARD-PERK-CATALOG: conditional balance/text, conversion formulas, laser-invalid offer removal, rarity-local catalogue pages, common labels, sorting, scrollbar spacing and gauge-based perk wording implemented with Sol light. Status `awaiting_verification`; tests/runtime deferred to final pass. Queue22/31 unchanged.
+
+2026-10-27 ROUND3-TEST-PERK-WINDOW: test picker overlap fading, ship-change close/reset and stale/duplicate-state prevention implemented with Sol light; compact bottom hint removed. Status `awaiting_verification`; visual/runtime checks deferred to final combined verification. Queue22/31 unchanged.
+
+2026-10-27 ROUND2-AUDIO-CLEANUP: restrained combat/UI/boss audio assets and routing implemented with Sol light; status `awaiting_verification`. Runtime/listening/tests/export deliberately deferred to the final combined verification by user request. Queue22/31 unchanged.
+
+2026-10-27 ROUND1-BOSS-SURVIVAL: boss/final-survival source work implemented with user-selected Sol light; status `awaiting_verification`. Covers Orion boss immunity, full Swift boss freeze, cutter cadence/HP/bar persistence, final-boss 5 s grace, 3% infection, spawn-only later HP scaling, and corrected void-mine lifecycle without old ground zones. User explicitly deferred all further tests/Funplay/export until the final production round. Queue22/31 unchanged.
+
+2026-10-24 CUTTER-SHARED-SYNC: cutter post-floor HP scaling, server-only shared snapshot, immediate/polled sync status, no card auto-pick, additive Piercer bounce and actual-field laser bounds implemented. Cutter revive path passes but user's old-EXE symptom still needs new-build playtest. Focused evidence in CUTTER_SHARED_COMBAT_FIXES_20261024.md; queue22/31 unchanged.
+
+2026-10-24 PERF-FLARE-TEXT: requested diagnosis/optimisation plan and flame/underline fixes implemented; human comfort pending. Actual FPS optimisation has NOT been applied. Next user approval → outline caching/cutter batching with current Astra or designated implementer. PERF_FLARE_TEXT_20261024.md; queue22/31(71%) unchanged.
+
+2026-10-23 P5-03 full report: display/privacy decision resolved (full student-id/name and statistics); implementation and focused tests done, staging remains unconfigured. Next HUMAN logs into Cloudflare and approves staging setup, current Astra continues connection/security acceptance. Details SHARED_LEADERBOARD_FULL_REPORT_20261023.md; queue22/31 unchanged.
+
+2026-10-23 P5-03 Astra audit: critical transport/security/persistence fixes and local tests complete; NOT release-ready. shared37/0, loopback HTTP7/0, Worker9/0; diagnostic regression48/68 passes. Privacy decision, staging, >2000-row ranking and anti-abuse remain. See SHARED_LEADERBOARD_ASTRA_REVIEW_20261023.md. Queue22/31 unchanged.
+
+SFX-20261022: implementation and requested automated checks complete; awaiting HUMAN listening, independent review. Whooshes, six ultimates, four phase music WAVs. Runtime473/0; required four suites19/68/119/85 pass. Scope/evidence/listening in SFX_20261022.md; next HUMAN auditions, current Codex tunes on feedback. No VERIFIED/phase promotion; queue22/31 (71.0%).
+
 2026-10-21 SFX R4 B user selection applied to four cues; runtime378/0, pack465/0, other54 WAVs unchanged. Awaiting in-game HUMAN listening; next current Codex scoped tuning. Queue22/31 (71.0%) unchanged. Details SFX_20261021.md.
 
 2026-10-21 latest SFX clean-r3: user feedback implemented; dry differentiated audio, per-entry hover, single tab transition click. Runtime 378/0, pack 455/0, browser65 passed. Awaiting HUMAN listening/independent review; next current Codex scoped adjustment if requested (model/effort not exposed). Overall22/31 (71.0%), no phase closure. See SFX_20261021.md; older measurements below historical.
@@ -243,9 +267,10 @@ The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 ### P5-03 — Shared leaderboard and persistent outbox
 
 - Model: OPUS; fresh OPUS reviews in P5-04; P6-03 final Astra gate
-- Status: todo
+- Status: implementation complete 2026-10-23; awaiting independent/Astra review and designated staging endpoint (not VERIFIED)
 - Depends on: P5-02; designated endpoint for live checks
 - Scope and acceptance: MASTER_PLAN.md task P5-03.
+- Evidence: `docs/ai/SHARED_LEADERBOARD_20261023.md`; offline client/queue 13/0, Worker unit checks 5/0. User explicitly advanced the previously deferred task on 2026-10-23. No service was deployed and P5-04 remains blocked.
 
 ### P5-04 — Shared leaderboard acceptance
 
@@ -272,7 +297,7 @@ The queue has 31 tasks since plan 1.1. 22 of 31 are done.
 
 - P3-03: temporal contacts at the 20-meteor ceiling are dropped by current code (18 live + 5 contacts -> 2 reservations). User must choose preserve-all queued spawns, bypass the live cap, or explicitly accept dropping contacts. Do not silently choose, mark the gate done, start P5-02, or let Claude start dependent P6-01 before resolution.
 
-- User decision 2026-10-12: the Cloudflare shared leaderboard (P5-03/P5-04) is deferred until the base game is fully built; do not start it earlier, including mock work, without a new instruction. Live checks additionally require a designated test event/endpoint.
+- The 2026-10-12 deferral was explicitly lifted by the user on 2026-10-23 for offline-capable P5-03 implementation. Live checks still require a designated test event/endpoint and account authorization.
 - P5-04 remains blocked until that endpoint is available. No test writes to production.
 - P6-08, P6-05, P6-02, P6-06 and P6-07 wait for the PROTOTYPE milestone (plan 1.1, functional-first); P6-02/P6-06 additionally need the user's presentation-stage instruction.
 - Visible play/stop or audible tests require permission for that session; quiet/headless testing may proceed.

@@ -24,7 +24,7 @@ const UTILITY := {
 	"homing": 6.0, "knockback": 4.0, "revive": 45.0, "gravity": 9.0, "special_dash": 18.0, "special_combo": 4.0,
 	"special_reroll": 6.0, "special_score": 10.0, "special_wish": 20.0, "freeze": 10.0, "frost_shot": 10.0,
 	"frost_slow": 0.5, "frost_area": 0.08, "frost_time": 2.0, "frost_rate": 0.25, "frost_count": 4.0, "frost_bullet": 0.15,
-	"shock_stun": 12.0, "seeker": 10.0, "seeker_max": 3.0, "seeker_life": 1.5, "seeker_speed": 0.05, "seeker_dmg": 0.06,
+	"shock_stun": 12.0, "seeker": 10.0, "seeker_life": 1.5, "seeker_speed": 0.05, "seeker_dmg": 0.06,
 	"barrier_ward": 6.0, "barrier_invuln": 30.0, "hurt_invuln": 12.0, "barrier_wait": 2.0, "exec_pct": 0.5,
 }
 ## An attribute's first card opens a whole set of later cards.
@@ -33,25 +33,33 @@ const UNLOCK_BONUS := 6.0
 ## The state numbers. `s` is a RunState (or a copy of one).
 static func metrics(s: RefCounted) -> Dictionary:
 	var kit: Dictionary = ShipKits.weapon(String(s.ship_id))
-	var shot: float = s.attack_damage() * float(kit.damage) * (1.0 + 0.35 * s.stat("plasma"))
-	var p: float = minf(0.8, 0.05 + s.stat("crit"))
+	var shot: float = s.attack_damage() * float(kit.damage) * ShipKits.attack_factor(s) * (1.0 + 0.35 * s.stat("plasma"))
+	var p: float = minf(1.0, 0.05 + s.stat("crit"))
 	var crit: float = 1.0 + p * (1.0 + 0.01 * s.stat("crit_dmg"))
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate) * Synergy.crisis_rate(s)
-	var shots: float = float(mini(7, 1 + int(s.stat("shots")))) + float(kit.pellets) + (0.4 if String(s.ship_id) == "splitter" else 0.0)
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate) * Synergy.crisis_rate(s) * Synergy.focus_rate_factor(s) * ShipKits.rate_factor(s)
+	var shots: float = float(mini(7, 1 + int(s.stat("shots")))) + float(kit.pellets)
+	var barrel_bonus := float(s.barrel_bonus_shots())
+	var weighted_shots: float = shots - barrel_bonus + barrel_bonus * float(s.barrel_damage_factor())
+	var follow_shots: float = weighted_shots
+	if String(s.ship_id) == "splitter":
+		# Two taps per trigger; every fourth trigger adds three projectiles to both taps.
+		weighted_shots = 6.0 if String(s.start_upgrade) == "su_splitter_triple" else 2.0 * weighted_shots + 1.5
+		follow_shots += 0.75
 	# 타이탄 pellets lose damage with range (full to 110 px, half by 245 px): about 60% on average.
 	if kit.has("falloff"): shot *= 0.6
-	var follow: float = 1.0 + 0.7 * s.stat("double_tap")
+	var shot_weight: float = weighted_shots + follow_shots * s.stat("double_tap") * float(s.double_tap_damage_factor())
 	var hit_bonus: float = (1.0 + 0.12 * s.stat("weakpoint")) * (1.0 + 0.09 * s.stat("closeshot")) * (1.0 + 0.01 * s.stat("focus_fire") * 3.0)
-	var gun: float = shot * crit * rate * shots * follow * hit_bonus
+	var gun: float = shot * crit * rate * shot_weight * hit_bonus
+	if String(s.ship_id) == "flare": gun = s.flame_dps() * hit_bonus
 	var shock: float = Synergy.shock_scale(s)
 	var atk: float = s.attack_damage()
 	var summon: float = Synergy.summon_scale(s)
 	# One target.
 	var single: Variant = gun * (1.0 + s.stat("boss"))
-	single += minf(atk * 3.0, BOSS_MAX_HP * 0.01 * s.stat("target_hp")) * rate * shots * 0.5
+	single += minf(atk * 3.0, BOSS_MAX_HP * 0.01 * s.stat("target_hp")) * rate * shot_weight * 0.5
 	single += BOSS_MAX_HP * 0.001 * s.stat("incendiary") * Synergy.burn_scale(s) if s.stat("incendiary") > 0 else 0.0
 	single += atk * 0.6 * summon * float(mini(7, int(s.stat("drone")))) / maxf(0.2, Synergy.drone_interval(s))
-	single += atk * 3.5 * summon * s.stat("orbit") * 0.25
+	single += atk * 2.5 * summon * s.stat("orbit") * 0.25
 	single += atk * Effects_storm() * s.stat("storm")
 	single += atk * 5.0 * s.stat("sun") / 3.0 * 0.5 + atk * 4.0 * s.stat("judgment") / 8.0 + atk * 12.0 * s.stat("singularity") / 12.0
 	single += atk * 8.0 * s.stat("meteor") / 7.0
@@ -67,7 +75,7 @@ static func metrics(s: RefCounted) -> Dictionary:
 	var crowd: float = gun * (pierce_hits + splash)
 	crowd += REF_MAX_HP * 0.01 * s.stat("incendiary") * Synergy.burn_scale(s) * minf(PACK, 1.0 + s.stat("ignite_area") / 40.0) if s.stat("incendiary") > 0 else 0.0
 	crowd += atk * 0.6 * summon * float(mini(7, int(s.stat("drone")))) / maxf(0.2, Synergy.drone_interval(s))
-	crowd += atk * 3.5 * summon * s.stat("orbit") * 0.6
+	crowd += atk * 2.5 * summon * s.stat("orbit") * 0.6
 	crowd += atk * Effects_storm() * s.stat("storm") * PACK
 	crowd += atk * 5.0 * s.stat("sun") / 3.0 * 2.0 + atk * 2.0 * s.stat("nova") / 8.0 * 3.0
 	crowd += atk * 12.0 * s.stat("judgment") / 8.0 * PACK + atk * 12.0 * s.stat("singularity") / 12.0 * PACK
@@ -76,7 +84,7 @@ static func metrics(s: RefCounted) -> Dictionary:
 	crowd += atk * 0.01 * s.stat("fire_blast") * 0.5
 	# Health over a fight.
 	var regen: float = s.hp_regen_rate() + 0.6 * s.stat("life_kill") + 2.0 * s.stat("leech") * 0.5 + s.stat("kill_heal") * 0.5
-	var guard: float = 1.0 / maxf(0.3, 1.0 - 0.15 * s.stat("fire_weaken") * 0.3 - 0.01 * s.stat("crisis_guard") * 0.3 - 0.01 * s.stat("full_guard") * 0.4)
+	var guard: float = 1.0 / maxf(0.1, 1.0 - 0.15 * s.stat("fire_weaken") * 0.3 - 0.01 * s.stat("crisis_guard") * 0.3 - 0.01 * s.stat("full_guard") * 0.4)
 	var ehp: float = (float(s.max_hp) + s.stat("shield") + regen * FIGHT + s.shield_regen_rate() * FIGHT * 0.5) * guard
 	return {"single": single, "crowd": crowd, "ehp": ehp}
 
@@ -98,6 +106,11 @@ static func probe(s: RefCounted) -> RefCounted:
 	copy.elapsed = s.elapsed
 	copy.base_damage = s.base_damage
 	copy.attribute = s.attribute
+	copy.start_upgrade = s.start_upgrade
+	copy.last_hit_at = s.last_hit_at
+	copy.combo = s.combo
+	copy.ult_storm = s.ult_storm
+	copy.ult_fire = s.ult_fire
 	return copy
 
 ## Score of `card` for state `s`: {score, single, crowd, ehp (percent gains), reason}.

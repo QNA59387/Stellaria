@@ -71,9 +71,10 @@ func verify() -> void:
 	check(s.cards.all(func(c: Dictionary) -> bool: return int(c.tier) == 7), "all three are special cards")
 	var picked_id: String = s.cards[0].id
 	check(s.apply_special(0), "a special card can be picked")
-	check(not s.special_draw and s.cards.is_empty() and int(s.owned.get(picked_id, 0)) == 1, "one pick closes the draw")
+	check(s.special_draw and int(s.owned.get(picked_id, 0)) == 1, "the first of three special picks stays open")
+	check(s.apply_special(0) and s.apply_special(0) and not s.special_draw and s.cards.is_empty(), "the third special pick closes the draw")
 	# More kinds than before.
-	check(s.special_pool.size() >= 14, "the special pool has many kinds (%d)" % s.special_pool.size())
+	check(s.special_pool.size() >= 13, "the special pool has many kinds (%d)" % s.special_pool.size())
 	# --- The new effects.
 	s = fresh(60); s.level = 9
 	var base_damage: float = s.attack_damage()
@@ -85,9 +86,9 @@ func verify() -> void:
 		check(not card.is_empty(), "special card %s exists" % id)
 		s.cards.clear(); s.cards.append(card); s.special_draw = true; s.special_picks = 0
 		s.apply_special(0)
-	check(is_equal_approx(s.attack_damage(), base_damage * 1.4), "한계 돌파: +40% damage")
-	check(is_equal_approx(s.max_hp, hp_before + 80.0), "불굴의 선체: +80 max hp")
-	check(s.stat("shield") >= 70.0, "성벽 방벽: +70 shield")
+	check(is_equal_approx(s.attack_damage(), base_damage * 1.2), "한계 돌파 first stage: +20% damage")
+	check(is_equal_approx(s.max_hp, hp_before + 75.0), "불굴의 선체 first stage: +75 max hp")
+	check(s.stat("shield") >= 30.0, "성벽 방벽 first stage: +30 shield")
 	check(is_equal_approx(s.max_stamina(), 80.0), "질주의 숨결: a fourth dash cell")
 	print("BOSS_REWARDS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

@@ -10,6 +10,7 @@ extends HBoxContainer
 const Info = preload("res://scripts/ui/info_panel.gd")
 const Rich = preload("res://scripts/ui/rich.gd")
 const CodexData = preload("res://scripts/ui/codex_data.gd")
+const State = preload("res://scripts/core/run_state.gd")
 const MeteorPreview = preload("res://scripts/ui/meteor_preview.gd")
 const BuffPreview = preload("res://scripts/ui/buff_preview.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
@@ -45,6 +46,7 @@ var page: PanelContainer
 var page_scroll: ScrollContainer
 var page_box: VBoxContainer
 var preview: Control
+var infected_view := false
 
 func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 	view = panel_view
@@ -61,7 +63,7 @@ func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
 	if searchable:
 		search = LineEdit.new()
 		search.name = "CodexSearch"
-		search.placeholder_text = "검색  (이름 · 속성)"
+		search.placeholder_text = "검색  (이름)"
 		search.clear_button_enabled = true
 		search.custom_minimum_size = Vector2(LIST_WIDTH, 36)
 		search.add_theme_font_size_override("font_size", 16)
@@ -155,10 +157,7 @@ func _fill_filter(holder: VBoxContainer) -> void:
 		for i in mini(7, rarities.size()): grades.append([String(rarities[i]), RARITY[i]])
 		grades.append(["스페셜", RARITY[7]]); grades.append(["특전", PERK_COLOUR])
 	_filter_group(holder, "등급" if tab != Info.METEORS else "종류", grades, grade_checks)
-	if tab != Info.METEORS:
-		var attrs: Array = []
-		for group: String in view.state.CardLines.GROUPS: attrs.append([group, AttrIcons.colour_of(group) if AttrIcons.has_icon(group) else Color(0.78, 0.84, 0.94)])
-		_filter_group(holder, "속성", attrs, attr_checks)
+	# 강화 도감의 분류는 등급만 사용한다. 속성은 카드 상세 페이지에만 남긴다.
 
 func _filter_group(holder: VBoxContainer, title: String, items: Array, into: Dictionary) -> void:
 	var head := Label.new()
@@ -212,7 +211,7 @@ func _grade_of(entry: Dictionary) -> String:
 		var id := int(entry.id)
 		return "일반 운석" if id in [0, 1, 2] else ("보스" if id in [13, 14] else "특수 운석")
 	if bool(entry.get("special", false)): return "스페셜"
-	if entry.has("line"): return "*" # an attribute card has every rarity: it matches any rarity in the filter
+	if entry.has("line"): return String(view.catalog.rarities[clampi(int(entry.tier), 0, view.catalog.rarities.size() - 1)])
 	if entry.has("perk"): return "특전"
 	var rarities: Array = view.catalog.rarities
 	return String(rarities[clampi(int(entry.tier), 0, rarities.size() - 1)])
@@ -263,20 +262,29 @@ func _collect() -> void:
 			# User request 2026-10-20: the attribute card lines, the special grade and the perks belong in
 			# the codex too. Each keeps its own mechanic (shown on its page); none is an ordinary rarity.
 			for line: Dictionary in s.CardLines.LINES:
-				var picks := int(s.owned.get("line:" + String(line.id), 0))
-				if tab == Info.OWNED and picks == 0: continue
-				all_entries.append({"name": String(line.name), "colour": AttrIcons.colour_of(String(line.attr)) if AttrIcons.has_icon(String(line.attr)) else Color(0.8, 0.86, 0.95), "line": line, "count": picks, "tier": -1, "dim": picks == 0})
+				# A line is represented by each card that can actually be drawn, not by
+				# an attribute bucket.  This makes every row obey the normal rarity
+				# system and lets the rarity filter select it exactly.
+				for index in line.values.size():
+					var tier: int = int(index) if String(line.kind) == "rarity" else mini(3, int(index))
+					if String(line.id) == "double_tap": tier = 4
+					var picks := int(s.line_picks.get(s.CardLines.tier_key(String(line.id), index), 0))
+					if tab == Info.OWNED and picks == 0: continue
+					all_entries.append({"name": String(line.name), "colour": RARITY[mini(tier, RARITY.size() - 1)], "line": line, "line_index": index, "count": picks, "tier": tier, "dim": picks == 0})
 			var specials: Array = s.special_pool.duplicate()
 			specials.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a.name) < String(b.name))
 			for card: Dictionary in specials:
 				var count := int(s.owned.get(card.id, 0))
 				if tab == Info.OWNED and count == 0: continue
 				all_entries.append({"name": String(card.name), "colour": RARITY[7], "card": card, "count": count, "tier": 7, "dim": count == 0, "special": true})
-			for level: int in s.Synergy.PERK_PAIRS:
+			var perk_keys: Array = s.Synergy.PERK_PAIRS.keys()
+			perk_keys.sort()
+			for stage in perk_keys.size():
+				var level: int = int(perk_keys[stage])
 				for perk: Dictionary in s.Synergy.PERK_PAIRS[level]:
 					var taken := int(s.owned.get(perk.id, 0))
 					if tab == Info.OWNED and taken == 0: continue
-					all_entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "level": level, "count": taken, "tier": -1, "dim": taken == 0})
+					all_entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "pair_key": level, "stage": stage + 1, "count": taken, "tier": -1, "dim": taken == 0})
 			# Cards this ship is never offered go last, in grey, under 사용 불가능 (user request 2026-10-23).
 			var ship: String = String(s.ship_id) if String(s.ship_id) != "" else String(Engine.get_main_loop().root.get_node("App").selected_ship) if Engine.get_main_loop().root.has_node("App") else "orion"
 			var usable: Array[Dictionary] = []
@@ -287,6 +295,13 @@ func _collect() -> void:
 					entry.colour = Color(0.5, 0.53, 0.58)
 					unusable.append(entry)
 				else: usable.append(entry)
+			var by_grade := func(a: Dictionary, b: Dictionary) -> bool:
+				var at := 8 if a.has("perk") else int(a.tier)
+				var bt := 8 if b.has("perk") else int(b.tier)
+				if at != bt: return at < bt
+				return String(a.name) < String(b.name)
+			usable.sort_custom(by_grade)
+			unusable.sort_custom(by_grade)
 			all_entries = usable + unusable
 		Info.BUFFS:
 			for kind: String in Effects.BUFF_NAMES:
@@ -350,12 +365,13 @@ func _entry_button(i: int) -> Button:
 		side.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		side.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		side.offset_right = -10
+		# Keep the owned count clear of the vertical scrollbar and its grabber.
+		side.offset_right = -26
 		side.add_theme_font_size_override("font_size", 13)
+		side.add_theme_font_override("font", FONT_NUM)
 		var count := int(entry.count)
-		var rarity: String = String(view.catalog.rarities[tier]) if tier >= 1 else ""
-		if entry.has("line"): rarity = String(entry.line.attr)
-		elif entry.has("perk"): rarity = "특전 · LV %d" % int(entry.level)
+		var rarity: String = String(view.catalog.rarities[tier]) if tier >= 0 else ""
+		if entry.has("perk"): rarity = "특전"
 		side.text = ("%s  ×%d" % [rarity, count]).strip_edges() if count > 0 else rarity
 		side.add_theme_color_override("font_color", colour.lightened(0.2) if not dim else colour.darkened(0.3))
 		button.add_child(side)
@@ -446,12 +462,14 @@ func _rule(colour: Color) -> Control:
 	return rule
 
 func _meteor_page(entry: Dictionary) -> void:
-	var colour: Color = entry.colour
+	var kind: int = entry.id
+	var can_infect := CodexData.infected_available(kind)
+	var showing_infected := can_infect and infected_view
+	var colour: Color = Color("a64dff") if showing_infected else entry.colour
 	if not bool(entry.known):
 		page_box.add_child(_title("???", colour, 40))
 		page_box.add_child(Rich.label("아직 관측하지 못한 운석입니다.\n화면에서 마주치면 기록이 열립니다.", 20))
 		return
-	var kind: int = entry.id
 	var meteor: Dictionary = view.catalog.meteors[kind]
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
@@ -461,13 +479,29 @@ func _meteor_page(entry: Dictionary) -> void:
 	top.add_child(frame)
 	var picture := MeteorPreview.new()
 	frame.add_child(picture)
-	picture.show_kind(kind, view.catalog)
+	picture.show_kind(kind, view.catalog, showing_infected)
 	preview = picture
 	var side := VBoxContainer.new()
 	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	side.add_theme_constant_override("separation", 8)
 	top.add_child(side)
-	side.add_child(_title(String(meteor.name), colour, 30))
+	if can_infect:
+		var toggle := Button.new()
+		toggle.name = "InfectedCodexToggle"
+		toggle.toggle_mode = true
+		toggle.button_pressed = showing_infected
+		toggle.text = "감염 기록 보는 중  ◈" if showing_infected else "감염 기록 보기  ◇"
+		toggle.tooltip_text = "일반 운석과 감염 운석의 기록을 전환합니다."
+		toggle.custom_minimum_size = Vector2(0, 34)
+		toggle.add_theme_font_override("font", Fonts.button())
+		toggle.add_theme_font_size_override("font_size", 15)
+		for key in ["normal", "hover", "pressed", "hover_pressed"]:
+			toggle.add_theme_stylebox_override(key, _box(Color(0.18, 0.04, 0.28, 0.92), Color(colour, 0.9), 2, 5, 8))
+		toggle.toggled.connect(func(on: bool) -> void:
+			infected_view = on
+			select(selected))
+		side.add_child(toggle)
+	side.add_child(_title(("감염된 " if showing_infected else "") + String(meteor.name), colour, 30))
 	side.add_child(_rule(colour))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -476,13 +510,20 @@ func _meteor_page(entry: Dictionary) -> void:
 	side.add_child(grid)
 	# The numbers as such a meteor spawns now in this run (user request 2026-10-22).
 	var s: RefCounted = view.state if view.in_run else null
-	_stat_row(grid, "체력", CodexData.format_number(CodexData.health_now(meteor, s)), Color(1.0, 0.55, 0.55))
-	_stat_row(grid, "속도", CodexData.format_number(CodexData.speed_now(meteor, s)), Color(0.5, 0.95, 1.0))
-	_stat_row(grid, "접촉 피해", CodexData.format_number(CodexData.contact_of(kind)), Color(1.0, 0.7, 0.4))
+	var infected_hp := State.INFECTED_HEALTH if showing_infected else 1.0
+	var infected_speed := State.INFECTED_SPEED if showing_infected else 1.0
+	var infected_damage := State.INFECTED_DAMAGE if showing_infected else 1.0
+	_stat_row(grid, "체력", CodexData.format_number(CodexData.health_now(meteor, s) * infected_hp), Color(1.0, 0.55, 0.55))
+	_stat_row(grid, "속도", CodexData.format_number(CodexData.speed_now(meteor, s) * infected_speed), Color(0.5, 0.95, 1.0))
+	_stat_row(grid, "접촉 피해", CodexData.format_number(CodexData.contact_of(kind) * infected_damage), Color(1.0, 0.7, 0.4))
+	if showing_infected: _stat_row(grid, "크기", "+15%", Color(0.82, 0.55, 1.0))
 	_stat_row(grid, "점수", CodexData.format_number(float(meteor.score)), Color(0.6, 1.0, 0.7))
 	if s != null: side.add_child(Rich.label("지금(%02d:%02d) 나오는 운석 기준" % [int(s.elapsed) / 60, int(s.elapsed) % 60], 14))
 	page_box.add_child(_rule(colour))
-	page_box.add_child(Rich.label(CodexData.text_of(kind), 19))
+	if showing_infected:
+		page_box.add_child(Rich.label("*감염 공통:* 체력 ×10 · 공격력 ×2 · 이동속도 +30% · 크기 +15% · 경험치 ×2\n" + CodexData.infected_text_of(kind), 19))
+	else:
+		page_box.add_child(Rich.label(CodexData.text_of(kind), 19))
 
 func _buff_page(entry: Dictionary) -> void:
 	var colour: Color = entry.colour
@@ -567,32 +608,23 @@ func _line_page(entry: Dictionary) -> void:
 	var tags := HBoxContainer.new()
 	tags.add_theme_constant_override("separation", 8)
 	page_box.add_child(tags)
+	var selected_tier := int(entry.get("tier", 0))
+	tags.add_child(_chip(String(view.catalog.rarities[selected_tier]), colour))
 	tags.add_child(AttrBadge.new().setup(String(line.attr)))
 	page_box.add_child(_title(String(line.name), colour, 34))
 	page_box.add_child(_rule(colour))
 	page_box.add_child(Rich.label(lines_script.short_text(line), 24))
-	# A table (2026-10-24): each rarity in its colour, its value, and how many of that rarity are held of the most allowed.
+	# Each catalogue row is one concrete rarity. Show only that row's effect;
+	# listing every rarity here made a rare card look as if it granted all tiers.
 	var values: Array = line.values
 	var unit := String(line.unit)
-	var table := GridContainer.new()
-	table.columns = 3
-	table.add_theme_constant_override("h_separation", 36)
-	table.add_theme_constant_override("v_separation", 6)
-	page_box.add_child(table)
-	var owned: Dictionary = view.state.owned
-	for i in values.size():
-		var steps := String(line.kind) == "steps"
-		var name := Label.new()
-		name.text = ("%d단계" % (i + 1)) if steps else String(view.catalog.rarities[i])
-		name.add_theme_font_size_override("font_size", 20)
-		name.add_theme_color_override("font_color", Color(0.86, 0.92, 0.98) if steps else RARITY[mini(i, RARITY.size() - 1)].lightened(0.3))
-		table.add_child(name)
-		table.add_child(Rich.label("+%s%s" % [lines_script.number_text(float(values[i])), unit], 20))
-		var held := Label.new()
-		held.text = "보유 %d / %d" % [int(view.state.line_picks.get(lines_script.tier_key(String(line.id), i), 0)), int(lines_script.PER_TIER[i])]
-		held.add_theme_font_size_override("font_size", 16)
-		held.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
-		table.add_child(held)
+	var index := int(entry.line_index)
+	page_box.add_child(Rich.label("효과 +%s%s" % [lines_script.number_text(float(values[index])), unit], 22))
+	var held := Label.new()
+	held.text = "보유 %d / %d" % [int(view.state.line_picks.get(lines_script.tier_key(String(line.id), index), 0)), int(lines_script.PER_TIER[index])]
+	held.add_theme_font_size_override("font_size", 16)
+	held.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
+	page_box.add_child(held)
 	if String(line.id) in lines_script.KEEP_LIMIT:
 		var cap := Label.new()
 		cap.text = "최대 %s%s" % [lines_script.number_text(float(line.limit)), unit]
@@ -607,14 +639,14 @@ func _perk_page(entry: Dictionary) -> void:
 	tags.add_theme_constant_override("separation", 8)
 	page_box.add_child(tags)
 	tags.add_child(_chip("특전", PERK_COLOUR))
-	tags.add_child(_chip("LV %d" % int(entry.level), PERK_COLOUR))
+	tags.add_child(_chip("선택 %d" % int(entry.stage), PERK_COLOUR))
 	page_box.add_child(_title(String(perk.name), PERK_COLOUR, 34))
 	page_box.add_child(_rule(PERK_COLOUR))
 	page_box.add_child(Rich.label(String(perk.description), 24))
 	var other := ""
-	for pair_perk: Dictionary in view.state.Synergy.PERK_PAIRS[int(entry.level)]:
+	for pair_perk: Dictionary in view.state.Synergy.PERK_PAIRS[int(entry.pair_key)]:
 		if String(pair_perk.id) != String(perk.id): other = String(pair_perk.name)
-	page_box.add_child(Rich.label("레벨 %d에 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 모든 기체에 같습니다. 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.level), other], 17))
+	page_box.add_child(Rich.label("특전 게이지가 가득 찬 %d번째 선택에서 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 모든 기체에 같습니다. 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.stage), other], 17))
 	if int(entry.count) > 0: page_box.add_child(Rich.label("이번 판에서 고른 특전입니다.", 17))
 
 func _chip(text: String, colour: Color) -> Label:

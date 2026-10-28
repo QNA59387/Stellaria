@@ -76,13 +76,15 @@ Result: report (badges / statistics) → record entry (ID, name) → saved → m
 |---|---|
 | `scripts/meta/badges.gd` | Pure port of `badges.py`: run metrics, tiers, formatting, red orders, and the record fields of `main.py` `save()`. |
 | `scripts/meta/score_store.gd` | Local records: `load_rows`, `save` (duplicate run-id guard, corrupt-file backup, temp file read back before it replaces the real file), `admin_rename`, `admin_delete`. One object per use; no cache. |
+| `scripts/meta/leaderboard_outbox.gd` | Optional shared-ranking configuration, atomic namespaced upload queue/cache, restart recovery, run-id deduplication and local/remote/pending merge. |
+| `scripts/meta/shared_leaderboard_client.gd` | Non-blocking HTTP upload/refresh state machine with response validation and bounded retry/backoff. Disabled when `user://leaderboard.json` is absent. |
 | `scripts/meta/report.gd` | Text and ordering for the result and ranking screens (`result_stat_groups`, `ranking_rows`, `stat_time`). |
 | `scripts/meta/result_flow.gd` | State of the result screen: stats pages → 5-digit ID → name → save → menu, with the 0.25 s double-ENTER guard. |
-| `scripts/ui/ranking.gd` | Ranking screen opened from the main menu (button or R): four sort tabs, record detail, admin PIN, rename, delete. |
+| `scripts/ui/ranking.gd` | Ranking screen opened from the main menu (button or R): five event tabs, record detail, local/shared source control, local PIN rename/delete. |
 
 `RunState` owns the run counters (`healed`, `damage_taken`, `shield_absorbed`, `hits_taken`, `phase_blocks`, `combo_breaks`, `xp_gained`, `kills_by_kind`, `rush_kills`, `high_cards`, boss kill times, `run_id`, start/end time). Every heal that the source counts goes through `RunState.heal`.
 The record file is `App.score_store_path` (`user://scores.json` by default; tests point it at a temp folder). Rows are a JSON list in the source's format: `id`, `name`, `score`, `time`, `date`, plus level, play times, damage, kills, healed, card counts, badge metrics, `badges` and `badge_orders`.
-No settings file and no shared (online) leaderboard yet: P6-08 and P5-03. Never read or write the Arcade game's save files or production leaderboard.
+Shared ranking is local-first: `ScoreStore.save` finishes before `ResultFlow` queues the same row. `App` owns the optional client, and the ranking screen can show merged event rows or this-PC rows. `cloudflare/` is a deployable-but-unconfigured Worker/D1 implementation; there is no committed endpoint or secret. Local PIN administration never receives the remote admin secret. Never read or write the Arcade game's save files or production leaderboard.
 
 ## 7. Tests and tooling
 
@@ -99,4 +101,6 @@ No settings file and no shared (online) leaderboard yet: P6-08 and P5-03. Never 
 
 ## 9. SFX update (2026-10-21; supersedes historical Run SFX description above)
 
-`StellariaAudio` autoload (`assets/audio/sfx/director.gd`) owns a bounded 14-voice SFX pool and separate ambience, reading existing category mute/gain settings and feeding an SFX-only limiter bus into Master. Run delegates SFX setup/release; it still owns Music unchanged. The adapter observes four state signals, progression/drone edges, card reveal timestamps and button actions without changing simulation. `library.gd` explicitly preloads all edited WAVs for export dependency discovery. Generation, provenance, listening catalog and quiet test tooling live under `tools/audio_pack/` (excluded from exports). See SFX_20261021.md for verification and remaining human acceptance.
+`StellariaAudio` autoload (`assets/audio/sfx/director.gd`) owns a bounded 8-voice SFX pool with persistent ambience disabled, reading existing category mute/gain settings and feeding an SFX-only limiter bus into Master. Run delegates SFX setup/release; it still owns Music unchanged. The adapter observes four state signals, progression/drone edges, card reveal timestamps and button actions without changing simulation. `library.gd` explicitly preloads all edited WAVs for export dependency discovery. Generation, provenance, listening catalog and quiet test tooling live under `tools/audio_pack/`. See SFX_20261021.md for historical verification and remaining human acceptance.
+
+2026-10-22: explicit `enemy_dash` separates enemy launches from player `dash`; it and `rush` share a two-voice group with a private audio RNG (±4% pitch). Six `ultimate_<ship>` events replace the shared ultimate event/effect sound. Four new boss phase WAVs use native forward-loop import settings, selected by the existing MusicDirector; no changes to selection code or user gain. See SFX_20261022.md. Human audio acceptance and export are pending.

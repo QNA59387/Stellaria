@@ -56,6 +56,7 @@ var ult_before := 0
 
 func start(run_state: RefCounted) -> void:
 	state = run_state
+	state.tutorial_safe = true
 	# Nothing appears by itself: every meteor of the tutorial is placed by a step.
 	state.spawning = false
 	state.treasure_next = INF
@@ -91,8 +92,9 @@ func focus_enemy() -> Dictionary:
 
 func update(dt: float) -> void:
 	if done or state == null: return
-	# The player cannot lose a tutorial.
-	if state.hp < state.max_hp * 0.35: state.hp = state.max_hp
+	# RunState clamps damaging hits at one hull point.  Keep a secondary guard
+	# for hand-built tutorial states and future non-hurt damage paths.
+	if state.hp < 1.0: state.hp = 1.0
 	if state.paused: return
 	match step:
 		MOVE:

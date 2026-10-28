@@ -1262,3 +1262,440 @@ Done in code (compile 0 errors; focused suites green: boss_patterns 31/0, boss_m
 - Outline sheets of every codex meteor: validation/20261021-outline-sheet-1.png / -2.png (sent to the user for marking odd outlines).
 - Tests updated for the new rules (boss patterns/moves/foundation/integration, visual_fixes bar units and plate cracks).
 - NOT verified: feel of the evolution/camera, wide-field balance (50,000 hp), #23 and the cover in play, the regression result.
+
+## 2026-10-21 KST — SFX-20261021 production and integration — Codex (current session, model/effort not exposed)
+
+- User-assigned parallel audio task. Preserved Claude's claim and worked in new audio/tool paths; after Claude marked its claim idle, read its handoff and reserved two minimal audio integration points. No gameplay/visual rules changed. No commit by Codex.
+- Produced 54 edited cues / 64 PCM16 mono 48 kHz WAVs from official Kenney Sci-fi and Interface CC0 packs, with tonal layers, trimming, EQ, pitch edits, fades and calibrated levels. Max file peak -10 dBFS, 0 clipping; 12-second offline demo peak -12.91 dBFS. Original ZIPs, licenses, SHA-256 provenance and edit recipe retained.
+- `assets/audio/sfx/{director,library}.gd` plus WAVs; `project.godot` autoload; `scripts/core/run.gd` SFX construction/release only; `scripts/ui/panel_view.gd` sound preview only. BGM and old audio assets unchanged. Pool 14 voices, per-cue cooldown/caps, priority, SFX-only limiter, live category mute/gain, state hooks, UI and card sounds, cleanup on pause/exit/re-entry. All 28 named audio-event IDs accounted for. No gameplay RNG use.
+- User deliverable: `tools/audio_pack/listen/index.html`, individual categorized WAVs and `tools/audio_pack/Stellaria_SFX_20261021.zip` (2,769,570 bytes). Browser opens no audio automatically. All 65 media elements loaded in a muted headless Edge test; search, exclusive playback and stop passed; screenshot inspected.
+- Final audio tests: 364/0 headless (`validation/sfx-test-e15c73f982254b769d4a05149f616b67.log`), 366/0 actual renderer/no-window/Dummy (`validation/sfx-test-fb0642f3ba334d75b52017fc71ceedee.log`); pack validation 452/0. Initial test fixture typing/duration and mixer shutdown warnings fixed; final logs have no script/leak errors. Known Windows certificate-store message persists.
+- Existing full regression: 64 suites, reconciled 59 pass / 5 pre-existing failing suites, matching Claude's b1021 baseline (boss_codex_music, event_meta_gate, theme_render, user_batch_1018, visual_fixes_1020). Initial sandbox persistence failures passed after test-directory permission; two 30-second timeouts passed with 180-second bounds. Exact rerun logs in SFX_20261021.md. No unrelated test expectations changed. No Python differential rerun.
+- MCP unavailable: no MCP result claimed. Human listening, extended live mix/fatigue assessment, fresh independent Opus/Sol review, and exported-build check remain pending. No actual user's settings/records altered; persistence tests only wrote/deleted their dedicated test fixtures.
+- SHA256 director: `44682ed734b8226e727aa6cd2a8f64f4dbc1a2c881174bd7954a277bcf95a184`; library: `ce545f7cbe8313d81a0727f7fb46a1b4945b459b7815168da675842858b58537`; build.py: `ebfdb2973c737f08e6cb71430d89ce9a8a38fc2006292aa57bb9d940a0911680`; delivery ZIP: `b615ced9ba46cbfe1668eed5574a5b9ef34c95893a760a2ad6f2b241542684db`.
+- Full report: docs/ai/SFX_20261021.md. Production claim released; awaiting user listening. Next HUMAN listens, then Codex adjusts named cues if requested; existing Claude gameplay follow-up remains separate. Overall queue unchanged 22/31 (71.0%); no phase/HV promotion.
+
+## 2026-10-21 KST — Fixes after batch B, outlines, black hole — Claude Opus 5.5 (Claude Code, local)
+- 6d19af5: the level-up moment no longer freezes the fight (`tick()` also honours `draw_hold`); final boss codex text has three phases (bar 2 = 진화형); plate tests at 5,000. Regression b1021 failures were these three plus the two pre-existing ones.
+- Latest commit: the aimed contour is drawn on its own layer above the additive glow (증폭/절단자 were washed out); captured parts added: orbit plates, the prism's outer frame and its five crystals (the fixed hexagon is gone), `_solid` hulls (시공 도약 crystal), treasure gems (wider reach), the black hole's shadow ring next to its disc outline. Black hole: `feeding` rises while it pulls shots and `spin` accumulates faster (1.6 -> up to 8.6 rad/s), with spiral streaks, bloom and a thicker photon ring. Evidence validation/20261021-outline-fix.png.
+- The user confirmed 우주 폭풍 was the card with the damage-number report; the probe shows numbers on every enemy, so treated as solved unless it comes back.
+- Not touched: the Codex SFX task files (run.gd, panel_view.gd, project.godot, assets/audio, tools/audio_pack, docs/ai/SFX_20261021.md).
+
+## 2026-10-21 KST — SFX soft-r2 — Codex current session (model/effort not exposed)
+
+- Human feedback: blasts/kills too abrasive and electronic buzzing distracting. Replaced crunchy explosions and resonant weapon/defense/computer/engine sounds with short rounded original pulses; post-saturation low-pass 950/1800 Hz, lower RMS targets, peak cap -18 dBFS. Kill 0.12 s, explosion 0.25 s. Max voices 8 (was 14), mostly one voice per cue and longer retrigger gaps. Persistent ambience never started. BGM, saved settings, simulation and Claude's visuals unchanged.
+- Regenerated all 54 cues/64 WAVs, manifests, Korean catalog and ZIP. Kept the previous ZIP as Stellaria_SFX_20261021_before_soft.zip. Mixed preview peak -18.78 dBFS, zero clipping.
+- Final no-window/Dummy runtime test 367/0 (`validation/sfx-test-c2c2850c26fe460491dc8e574480d434.log`); pack validation 452/0; muted headless browser loaded 65 media and passed search, exclusive playback and stop. Known certificate-store message only; no MCP tool available. Full regression not repeated for this audio-only pass.
+- Claim released, awaiting HUMAN listening; next Codex scoped adjustments if requested. No final comfort/quality claim without user's ears. Restart game for preloaded resources. Queue unchanged 22/31 (71.0%); no commit/phase promotion.
+
+## 2026-10-21 Claude Opus 5.5 - SHIP-FX-1021 (commit bc92c07)
+- Shield bubble is now the hostile-shot hitbox while the shield holds (RunState.shield_up / hit_center / hit_radius: 33 x 1.18 x 1.3 x ship_scale, centred 5.5 units ahead); once it breaks, the hull's 8.5 px circle. Only hostile shots (CardEffects.hostile_step) use it; lasers, zones and contact keep the hull circle.
+- Bubble look in three stages by shield left (>2/3 cyan lattice + highlights, 1/3-2/3 paler with lost cells and cracks, <1/3 amber broken flickering rim), ripple at the struck point, glass shards on break.
+- Stamina gauge: whole gauge flashes white on a dash, spent cell drains as a white ghost.
+- Dash: start burst (squashed ring + chevron), streak, ship afterimages (ShipArt "ghost" style), speed lines.
+- Engines: live flames from measured nozzles (ShipArt.NOZZLES) under each painted ship, short 0.22 s flame trail (world.engine_trail).
+- 성간 파쇄자 core: heartbeat pulse, bright inner seam/heart, four-point flare over the hollow, beat rings, crackling arcs.
+- Evidence: validation/20261021-ship-fx.png (capture mode b1022). Tests: 26 related suites pass; visual_fixes_1020 93/0 incl. 4 new bubble-hitbox checks.
+- Unverified (human): feel of the bigger shield hitbox in play, flame/trail look at real speed (captures run the sim faster than render), brightness of the crusher core.
+
+## 2026-10-21 — SFX clean-r3 — Codex current session (model/effort not exposed)
+
+- User requested new dash/shoot/tab sounds, responsive codex hover, no dirty propulsion tails, more sonic variety. Added clean_voice.py with six dry synthesis families for all 53 active cues; retained disabled ambience and soft-r2 low levels. No reverb/delay/thruster samples in active cues. 54 library cues / 64 WAVs + demo; -18 dBFS max, demo -18.34 dBFS, zero clipping.
+- Audio-only director fix: per-entry hover retriggers without global time gate, single bounded hover voice, guards for same entry/disabled/cards and pool saturation; panel tab index observation handles keyboard/same-modal transitions without extra menu-open sound. Gameplay, BGM, settings and Claude's bc92c07 changes untouched. No commit.
+- Changed assets/audio/sfx, tools/audio_pack/{clean_voice.py,build.py,audio_test.gd,verify_pack.py,generated listening/pack reports}, coordination docs. Previous soft-r2 ZIP retained; current ZIP/listen page regenerated.
+- Quiet no-window/Dummy run_tests.py --render: 378/0, validation/sfx-test-8d6872cc78d04aabbf891154fdfc25d1.log. Import validation/20261021-sfx-clean-r3-import.log, known certificate-store warning only. verify_pack.py455/0; check_catalog.cjs all65 media load, search/exclusive/stop pass in muted headless browser. Full gameplay regression not rerun for audio-only changes.
+- Funplay skill inspected, tools unavailable. Human listening/fatigue, independent review, exported build unverified. See SFX_20261021.md. Released parallel claim; next HUMAN refresh page/restart game, current Codex refines on feedback. Queue22/31 (71.0%); no phase promotion.
+
+## 2026-10-21 Claude Opus 5.5 - ICE-TARGET-1021
+- Guided (homing) main-gun shots already in flight retarget to the new target the moment target_id changes (run_state tick); launch angle reset so the turn cap applies from the switch. Test: visual_fixes_1020 95/0 (2 new checks).
+- Ice coat on chilled enemies drawn from the captured body polygons (world.ice_shapes, _draw_ice_coat), not a circle; bosses unchanged (icon only).
+- Cold zones redesigned (_draw_frost_field): 0.25 s opening, frosted floor, forked cracks, rim shards, mist, snow, glints, 0.5 s fade. Fields now carry "age".
+- Evidence: validation/20261021-ice-fit.png (capture mode ice). Related suites (18) pass.
+- Assumption: "유도되는 적 반영 안 됨" read as homing shots keeping the old target; the target selection itself was already per tick. Human check needed.
+
+## 2026-10-21 Claude Opus 5.5 - CODEX-DMG-1021 (commit d8bee72)
+- Codex: search box (name or attribute) and grade filter on 보유 강화 / 강화 / 운석 (codex_book.gd); tab names without 도감 (강화, 운석, 버프; menu title 정보); attribute shown as an animated badge (attr_badge.gd) on card and line pages. run.gd _input ignores arrows while a LineEdit has focus (only that hunk committed; Codex audio hunks in run.gd / panel_view.gd left uncommitted via git apply --cached).
+- Damage record: RunState.damage_book per source key, CardEffects.hit(s, source, ...) at every player damage site; DamageBook groups by attribute and card name (rarities merge by effect key; summons drone/orbit/seeker under 소환, ultimates under 궁극기). Shown left of the pause tiles (damage_report.gd), attributes open to cards.
+- Targeting: any enemy whose centre is on screen (the top HUD band no longer excluded). Guided shots keep their original target (the 59f8bcd retarget reverted on user decision). Note: phase2_end_to_end kills rose 1648 -> 1834 with the wider aim area.
+- Trails: engine trail 0.5 s world-anchored, dash trail 0.5 s with each afterimage keeping its own heading.
+- Void mine (many-piece bodies): ice as one light coat on the silhouette. Comet streaks converge and fade at the old end.
+- Tests: codex_book 33/0 (9 new), visual_fixes_1020 96/0, UI and combat suites pass. Evidence: validation/20261021-codex-damage-trail.png.
+- Unverified: the user's original "outline appears late" report could not be reproduced in rules (selection is per tick); the top-band exclusion was the only delay found. Human check needed.
+
+## 2026-10-22 Claude Opus 5.5 - USER-BATCH-1022 (A-H, K, batch 3)
+Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH_20261022.md.
+- Done: A-H bundles; K (no last stand, phase-3 entry toned down, 5-min phase-3 limit with awakening and closing field, field 1.75x, plates 1,000, curtain spacing, safe circle explains itself); batch 3 (enemy shot damage up, wider cutter, linked rocks 100 hp stacking to 20, freeze keeps cannons still and ices everything, crusher outline by size, hatchlings give no charge, comet trail plain 25 and pointed end after death, prism 1/2/3 rings slowing with a range, 신성 from Lv1 at 0.1%, sound rows fixed, manual fire + aim assist, fold-out codex filter, ultimate rework (charge by ship, fortress 10x-50x attack, 절대 균열 100% bursts + echoes, storm bolts, 태양 폭발 buffs + deep red 30% burn), ship kits (gun, shot look, trait per ship), test zone on ship select, per-meteor death bursts, dash gimmicks #24/#25, phase music keys, tooltip fixes, sharpness pass).
+- Handed to the SFX owner (Codex/GPT): rush meteors' "슈욱" whoosh, a sound per ultimate, music files for boss1_p2, boss2_p2, boss2_p3, boss2_awake (keys fall back to boss1/boss2 until the files exist).
+- Unverified (human): balance of ship kits and traits, perk gauge pace, phase-3 limit, dash gimmicks' difficulty, test zone feel.
+- run.gd / panel_view.gd: only Claude hunks committed (git apply --cached); the SFX hunks stay uncommitted for their owner.
+
+## 2026-10-22 — SFX-20261022 — current Codex session (model/effort not exposed)
+
+- Read SFX_REQUEST_20261022 and coordination docs; committed prior SFX-20261021 audio-only assets/tools/Run/panel/autoload changes as3d3f669 before new implementation. Mixed-agent HANDOFF history excluded from that commit. New work is uncommitted for review. No game/graphics change in this pass; concurrent Claude world/enemy-bars/performance edits preserved.
+- Made `assets/audio/sfx/02_위험/{enemy_dash,rush}_01..04.wav`: 0.32–0.38s filtered-noise whooshes, soft attack, below main-gun peak/RMS. Shared family max2, private audio RNG ±4% pitch; player dash unchanged. Explicit enemy_dash routing replaces state-based guessing.
+- Made `assets/audio/sfx/04_특성스킬/ultimate_{orion,flare,splitter,titan,swift,piercer}_01.wav`: 1.10/1.60/1.25/1.15/1.35/1.70s, rewind/ticks/arrival; boom/fire; thunder; metallic shield; glass freeze; warp/hum respectively. No common ultimate sound duplication. Peak/RMS <= existing boss_phase. All six actual state activations tested.
+- Made `assets/audio/music-boss1_p2.wav` (80s144BPM), `music-boss2_p2.wav` (75.789s152), `music-boss2_p3.wav` (68.571s168), `music-boss2_awake.wav` (64s180), with native forward-loop `.import` files. Original compositions, cyclic48-bar/three-section render, relative key-family inference, exact corresponding original RMS match; loop sample seam <.005. Existing MusicDirector gain/code unchanged. 80 other original WAVs SHA256 identical, including existing BGM and B-selected gun/hits. Saved user settings unchanged.
+- Code/tools: assets/audio/sfx/{director,library}.gd; tools/audio_pack/{design_1022,compose_boss_1022,inspect_1022,package_1022,verify_1022}.py; updated build/audio_test/verify_pack/check_catalog and generated manifests/reports. Baseline_1022 and verification_1022 contain preservation/implementation hashes. Updated audio architecture/report/state/task docs only beyond the owned audio paths.
+- Runtime473/0 (`validation/sfx-test-538c19d110f84c6ebb65efe411d89fac.log`); pack549/0; task158/0. Import2 clean; initial preload import resolved on second pass. Known sandbox Windows certificate-store warning only. Initial no-window fixture inherited a user category mute; fixed test-only in-memory bus isolation with no settings save.
+- Required Run-QuietTest suites: sound_death19/0 (`quiet-sound_death_test-7114596d019a4695b5fb986081bff4fe.log`), boss_codex_music68/0 (`quiet-boss_codex_music_test-2874e0c3b24748748f9d2d67842a0105.log`), ui_input_gate119/0 (`quiet-ui_input_gate_test-c1205889a3e7472d9f402821c32bf1d8.log`), operational_ui85/0 (`quiet-operational_ui_test-26f4652bfaf8492fac3d46cd1ae038c0.log`), all under validation/. sound_death initially blocked on its test-only settings file by sandbox; permission rerun passed without editing tests or user settings.
+- Listening: tools/audio_pack/listen_20261022/index.html and Stellaria_Audio_20261022.zip (8 whooshes,6 ultimates,4 music,loop previews,base references); full SFX listen/index.html and Stellaria_SFX_20261022.zip. Muted headless browser25/77 media loaded, stop/exclusive/search/gain checks pass. New-page screenshot inspected, no autoplay or audible test.
+- Funplay tools unavailable; no MCP claim. HUMAN listening/comfort, independent review and export remain pending; NOT VERIFIED. Scope complete for implementation/automated checks only. Queue22/31 (71.0%) unchanged. Release audio claim as awaiting_verification. Next HUMAN listens/restarts game; current Codex tunes named feedback. See SFX_20261022.md.
+
+## 2026-10-22 Claude Opus 5.5 — performance O12 + O9
+- O12 body cache (`87f913b`): 40 mixed 43.8 -> ~21 ms, burning 47.8 -> ~37 ms; 5 regression tests pass; still image checked.
+- O9 shot collision grid (`07e4a40`): editor unit check only; regression tests pending (no Godot processes while the user games).
+- Next: run combat_parity/combat_gate/boss tests for O9 when allowed; O5, O6.
+
+## 2026-10-23 Claude Opus 5.5 — low-spec settings
+- Settings tab: "그래픽 자동/고사양/저사양" and "FPS 표시 켜짐/꺼짐" (settings.json graphics, show_fps). Quality level 3 = whole game at 1280x720 viewport scale (저사양, and auto's floor).
+- Headless tests pass (display_settings 11, combat_gate 30, combat_parity 194). Not seen on screen yet; the user tries it on a school PC.
+
+## 2026-10-23 — P5-03 shared leaderboard — Codex (user requested Sol Medium; runtime model not exposed)
+
+- User explicitly lifted the earlier P5-03 deferral. Implemented local-first shared ranking without deploying or touching a real service: optional config, atomic namespaced outbox/cache, restart-safe idempotent uploads, bounded retry/backoff, validated responses, merged/local ranking modes and status/refresh controls.
+- Added unconfigured Cloudflare Worker + D1 schema. Per-event token permits read/submit; a separate remote-admin secret is never shipped. Local PIN remains local-only. No production URL, credential, database or participant data was used.
+- Automated evidence: shared Godot 13/0, Worker 5/0, existing local store 40/0, event flow 54/0 and UI input 119/0; changed GDScripts parse; scoped diff check clean. Current unrelated Claude work leaves `event_meta_gate_test` with stale FakeRun `ship_id` fixtures and `operational_ui_test` with one stale base-stat expectation; neither was changed to manufacture a green run.
+- NOT VERIFIED. Reserved for Astra/human: anti-cheat/threat model, student-id privacy decision, Cloudflare staging creation/secrets/migration, two-client/offline/admin/load acceptance, and final release gate. Full detail: `docs/ai/SHARED_LEADERBOARD_20261023.md`.
+
+## 2026-10-23 — P5-03 Astra audit continuation — Codex GPT-6
+
+- User confirmed Astra; effort not independently exposed. Found and fixed real JSON-number upload/cache rejection, idle GET retry, enqueue during GET, unsafe acknowledgement/write ordering, corrupt queue overwrite, HTTP host spoof/redirect, prototype-token auth bypass and unbounded request body. Preserve rejected400/413/422 records durably without blocking later submissions.
+- Local history no longer contaminates shared events; remote deletion tombstones prevent offline retry resurrection. Network updates preserve administrator input. Local award ordinal is not published as global order.
+- Final shared37/0, real HTTP two-client7/0, Worker9/0, event_flow54/0, ui_input119/0; score_store40/0 and Arcade store differential23/0. Full diagnostic68 suites:48 pass/20 fail, not a before/after regression attribution. Complete outputs retained in validation/20261023-shared-leaderboard-regression.json.
+- Official Funplay project/scene/tree calls confirm expected Stellaria project/MainMenu, port8765; no playing scene, no visible launch. No addon/gameplay/audio changes in this audit, no commit/deployment/real participant transfer.
+- NOT VERIFIED/release-ready. Privacy choice, staging account approval, >2000-row category completeness, anti-abuse, real D1/HTTPS/two-PC acceptance and local-save-to-outbox recovery remain. Details and exact evidence: SHARED_LEADERBOARD_ASTRA_REVIEW_20261023.md. Claim released awaiting verification; queue22/31 unchanged.
+
+## 2026-10-23 — P5-03 full public play report — Codex GPT-6 / user-confirmed Astra
+
+- User approved full student-id/name and play records. Added immutable report_groups at result save: result statistics, final ship display values, starting upgrade, cards/special stages, perks and kills by enemy. Captured missing numerical counters, retained orbs on server, validated bounded report structures on both ends. Ranking detail shows extended groups with wrapped text; old rows remain readable with legacy notice.
+- Changed shared_run_report.gd (new), result_flow.gd, report.gd, leaderboard_outbox.gd, ranking.gd, cloudflare/worker.mjs/README.md; new shared_run_report test, extended Worker/HTTP tests. No combat/audio/addon edits; no commit.
+- Report15/0 (quiet-shared_run_report_test-8b8437c4a57744d691e3594e757c79fe.log), Worker10/0, shared37/0, real HTTP8/0, event_flow54/0, ui_input119/0, event_badges36/0. Full68 rerun48 pass/20 fail: same suite names as preceding audit. Full output/log paths in validation/20261023-full-report-regression.json; do not claim a clean game release.
+- Official MCP correct project/MainMenu, metadata compile7/0, error-log lines0, not playing. No visual launch; human layout/IME and real service acceptance pending. Hash identity/evidence and user next steps in SHARED_LEADERBOARD_FULL_REPORT_20261023.md.
+- Privacy choice resolved. Next HUMAN logs into Cloudflare and authorizes dedicated staging creation; current Astra handles connection/remaining security acceptance. >2000-row completeness/global badge ordinal/anti-abuse/recovery remain. Queue22/31(71%), no phase promotion. Claim released awaiting verification.
+
+## 2026-10-24 — Claude Opus 5.5 — big feedback round (batches 1–6)
+- Commits 0b776e7 (texts/cards), 09dbb3a (combat: collisions, 녹뢰 광선 laser+echo, piercer split, prism pierce, test-zone walls), 678eda4 (experience crystals baked to assets/xp, grade merge, 흡수 drop, pickup blink), 1bd3b50 (bosses: wait for a clear field, attack_rect, laser order, P3 closing field + time plate, shelter visuals, bar ghost/tremble/cut, staged death, 절단자 countdown/5 bars), 45c7081 (A2Z font), 405f877 (성능 기록 profiler -> user://perf/*.txt|json).
+- Verified by headless tests (boss_*, phase1, card_*, perk, start_upgrades, ship_sim, ui_input_gate, operational_ui, codex_book, shared_leaderboard, tutorial) and off-screen captures (split shots, ship screen, font). Not verified: feel/balance of the new numbers, the boss death and P3 field in real play, FPS gains (none made yet: waiting for the user's 성능 기록 report).
+- Next: the user plays one run with 성능 기록 on and sends the .txt; then optimisation, special-card balance proposal, badges redesign/difficulty, drive exe re-export.
+
+## 2026-10-24 — Codex GPT-6 / user-confirmed Astra — PERF-FLARE-TEXT
+
+- Read user://perf JSON/text without modifying original logs. Main20:16:37: bossP3 102samples40.04FPS, outline_flash4.69ms vs body1.96ms; after470s75samples36.10FPS, cutter loop3.86ms, fields/trails2.59ms. Nested timings/non-combat samples/unmeasured renderer time prevent full attribution. Optimisation PLAN only: outline geometry cache first, cutter batching, field/trail batching plus better isolated timing.
+- Changed world.gd flame rendering only: remove duplicate expanding circles and fast ring bands, reduce fills/rim/glow and flutter. Reproduced and fixed full-circle triangulation error using explicit fan. No collision/damage/timing changes.
+- text_fit.gd now underlines keyword extent only, not brackets or Korean suffix; hover box follows. Added flare_text_1024_test/probe.
+- headless11/0, no-window render12/0 (PNG inspected); start_upgrades64/0, ui_input119/0, combat_parity194/0, combat_gate30/0. Exact logs/hashes in PERF_FLARE_TEXT_20261024.md. Initial fixture preload failure and polygon error fixed; final logs only known certificate-store warning. MCP individual-file diagnostics checked0, so not counted as compile proof; real tests compile changed scripts.
+- Correct MCP project, no scene open/not playing. No visible window/audio/settings change, no commit/export. Human eye comfort/full combat visual check pending. Claim released; next user approves performance implementation, current Astra/implementation owner follows prioritised plan. Leaderboard staging still pending; queue22/31(71%) unchanged.
+
+## 2026-10-24 — Codex — CUTTER-SHARED-SYNC and reported combat bugs
+
+- Implemented the user's post-floor cutter rule: unchanged 30/25/20/15/10/5 schedule, first 5-second spawn at 100k, then +50k per successful spawn. A blocked slot does not consume a tier.
+- Fixed cross-PC divergence caused by merging PC-local rows/details into the shared list. Shared mode now displays only the server-confirmed cache; outbox remains durable and is shown as unranked pending. Ranking entry refreshes immediately and open views poll remote edit/delete. Live server read: HTTP200/21 rows; this PC held 20 cached rows before refresh.
+- Removed the 20-second card auto-pick. Fixed Piercer base + perk bounce from max(1,1) to 2. Fixed laser's hard-coded y=78 wall by using the current arena/tutorial bounds.
+- Cutter lethal/revive was tested through the actual swept path and passes: revive charge consumed, full HP, 3 s invulnerability, no death. Thus the observed failure is not reproduced in current source and may be the older EXE; keep human verification open.
+- Focused evidence: cutter/shared29/0, reported bugs5/0, auto-pick3/0, shared37/0, HTTP11/0, Worker10/0, boss67/0, lethal8/0, start64/0, ult29/0, input119/0, combat194/0, mixed soak18/0. Funplay core12/combat12/meta8 compile errors0, editor idle/errors0. Full diagnostic72:54 pass/18 pre-existing/stale failures; no claim of clean release. No commit/export/deployment. Details: CUTTER_SHARED_COMBAT_FIXES_20261024.md. Queue22/31(71%) unchanged; next HUMAN tests one new EXE on two PCs.
+
+## 2026-10-24 — Codex — COMBAT-POLISH-20261024
+
+- Boss health loss is now a short 0.3-second white damage indication instead of a persistent collapsing ghost. Only the aimed 절단자 gets one boss bar; it fades when the player passes beneath it.
+- Flare flame motion is calmer, its visible emission cadence follows attack speed, returning flame adds one full-damage infinite-pierce pass, and the wall-bounce perk adds a reflected cone using the current arena bounds.
+- Current HP is clamped to maximum. The real lethal/cutter path consumes revival and restores full HP with 3 seconds of invulnerability. Parry now triples passive ultimate gain (+200%).
+- Prism attacks 0.5 seconds after entering view. 공허 지뢰 is stationary and, on proximity or lethal damage, warns/whitens for one second before one explosion. The former 폭발 meteor is removed from implemented spawn kinds.
+- Card draws warn during the final ten seconds and auto-pick at 30 seconds. Fixed the blanket Korean `적` replacement that produced `무운석`/broken suffixes; damage source `chain` is shown as `연쇄 번개`. Evolved 종말의 관측자 health/text is 30,000.
+- Quiet evidence: combat_polish_1024 8/0, auto_pick 3/0, advanced_special_batch 44/0, death_sequence 58/0, lethal_rush 8/0, boss_moves 167/0, card_lines 85/0. `user_batch_1016c_test.gd` timed out and is not claimed; its old multi-cutter-bar expectations conflict with the new one-bar rule. Funplay whole-project diagnostics also found stale errors only inside `.claude/worktrees/pensive-volhard-5b322e`, not the active scripts.
+- NOT VERIFIED: human judgement of the Flare reflected/returning shape, boss-bar overlap fade, and mine whitening. No visible game launch, audio, export, commit, deployment, or settings change. Performance optimization remains intentionally separate until these behavior changes are accepted.
+
+## 2026-10-24 — Codex — upward ship rebalance
+
+- Kept Swift unchanged and raised the other five ships toward its power budget. Orion gained damage/crit/modest mobility; Flare gained damage/rate/range/survivability; Splitter gained damage/rate/HP/projectile speed; Titan lost its dash penalty and gained damage/rate/projectile speed; Piercer gained damage/rate/mobility/projectile speed.
+- Splitter's Lightning Storm now forces every main-gun volley to critical, including the main-gun-derived laser/mirror paths that receive the volley critical flag. Updated the selection description.
+- Raised weaker starting upgrades: Orion twin/collapse, Flare focus/chain radius, Splitter refund, all three Titan choices, and Piercer refract/infinite/rift healing. Updated every displayed number with the data.
+- Evidence: start_upgrades 65/0, ship_sim 20/0; Funplay active scripts 103 checked/0 errors. A requested but nonexistent `ship_select_test.gd` was not run and is not claimed. Human balance testing remains required; no export/commit.
+
+## 2026-10-25 — Codex GPT-6 / user-confirmed Astra — POST-PLAYTEST-FIXES-20261025
+
+- Analyzed two real performance captures (527.5 s/2,608 samples and 261.9 s/1,298 samples). Primary measured bottleneck is enemy/meteor iteration and drawing; final boss P3 averaged 43.2 FPS with up to 2,712 draw calls. Periodic 140–150 ms stalls also occurred at low entity counts, implicating UI/resource/file spikes in addition to combat load.
+- Removed the clearest card-pick stall source: settled cards no longer redraw complex vectors every frame; special rays/arcs/motes were reduced. Full P3 draw-call batching remains a separate optimization batch.
+- Implemented the reported combat/UI/card fixes: moving void mine that finishes its current attack before a 1 s white detonation warning; passive ultimate charge +200% replacing active parry; 100% infinite-pierce Flare return; Orion final base attack 25 and 1 s twin-shot attack lock; rarity-only codex; ALT perk selection/test-stat refresh; special-card reverse face/three-stage behavior; cutter targeting, separation, boss marking and +10,000 HP/+1% size/range per late tier; mid boss 5,000 HP; orbit collision 1,000%; Flare card exclusions and incendiary cap 1.
+- Cloudflare Worker deployed with 4 MB performance payload support, version `b35b163b-7670-4f8c-b401-59eeb9e2701a6`. Live authenticated leaderboard read returned HTTP 200/65 rows. Future performance sessions queue durably and upload on exit; old captures lack the new run metadata and were intentionally not forged/uploaded.
+- Evidence: Funplay final validation of run.gd/card_view.gd/test_zone.gd/ship_select.gd 0 diagnostics; performance cloud queue 0 failures; combat polish 8/0; special balance 28/0; start upgrades 65/0; reported combat bugs 5/0; auto pick 3/0; codex book 34/0; operational UI 85/0; UI input gate 119/0; shared leaderboard 37/0; shared leaderboard HTTP 11/0.
+- Exported `Stellaria_1.exe` (139,627,080 bytes, 2026-10-25 15:14:19). HUMAN verification is still required for Flare eye comfort, special-card reverse layout, ALT perk UX, and delayed two-PC leaderboard sync. NOT VERIFIED.
+
+## 2026-10-25 — Codex GPT-6 — post-crash static re-audit
+
+- User reported a memory-read crash and foreground input failure after the previous EXE launch. Prior smoke failed with log-open error/timeout and was terminated; it is NOT launch verification. Driver causation is unproven. No engine/game launch, termination, window interaction, export or deployment in this follow-up.
+- Corrected fixed-window boss damage display, special draw replacement/reverse/redraw issues, delayed-perk charge carry, Flare double_tap DPS, card recommendation snapshot/formulas, redundant boss-hit outline capture, and unknown Worker route response. Exact changed paths and unfinished items: STATIC_REAUDIT_20261025.md.
+- Local Worker tests: initial 9/10, corrected route then 10/10 using direct Node execution (node --test child spawn was denied). Changed-source diff whitespace check passed. New post_playtest_audit_test.gd covers charge carry/Flare burst/boss window but is NOT RUN. No current GDScript compile/runtime claim. Latest EXE predates these fixes. Queue22/31 unchanged, awaiting verification; next current GPT-6 static audit of F-key reset and conditional stat previews.
+
+## 2026-10-25 — Codex GPT-6 — F-key and card compatibility follow-up
+
+- Retained World render resources on test-zone upgrade resets, clearing effects/body caches and reconnecting only the renderer's state signals. Unified ship attack preview calculations and text; included actual focus/rate/Flare/triple-shot/burst factors. Added effect-based useless-card exclusions and promoted the actual generated double_tap card to legendary with lower draw weight (distinct from catalog double).
+- Added ship_card_compatibility_test.gd across six ships, catalog cards and every generated line tier, with finite-state/application and preview assertions. NOT RUN: no Godot/EXE launch authorized after crash. Static whitespace checks only; no measured FPS improvement, compile success, deployment or new EXE claimed. See STATIC_REAUDIT_20261025.md for exact boundary. Queue22/31 unchanged. Next current GPT-6: remaining effect-specific combat checks and crash evidence; engine verification remains deferred.
+## 2026-10-26 KST — BGM-INTEGRATION-20261025 — Codex (model/effort not exposed)
+
+- User explicitly selected one normal combat track and three final-boss phase tracks generated with a shared 132 BPM / G-minor design. Imported them reproducibly through `tools/audio_pack/import_user_music.py` as aligned PCM16 stereo loops: 47 bars / 85.455 s / 44.1 kHz / -2 dBFS.
+- `music_director.gd`: every ordinary sector key resolves to `music-gameplay.wav`; final-boss awake resolves to phase 3, so the authored set remains exactly three boss movements.
+- `run.gd`: two bounded music players; phase changes wait for the next 132 BPM bar and then perform a 1.6 s equal-power crossfade. Same-path sector changes retain the playhead. WAV forward looping is enabled at runtime. SFX/gameplay behavior unchanged.
+- Static evidence: Funplay validate_script returned 0 diagnostics for `run.gd`, `music_director.gd`, `boss_codex_music_test.gd`; scoped `git diff --check` passed; four outputs are sample-aligned and peak at -2.00 dBFS, boundary jumps 0.00278–0.01105. Whole-project scan's five errors are confined to a stale `.claude/worktrees/pensive-volhard-5b322e` tree and predate this scope.
+- Runtime, audible transition, live boss timing and export verification deferred because the previous crash requires fresh explicit launch authorization. Human listening remains required; status `awaiting_verification`, not VERIFIED. Detailed report: `docs/ai/BGM_INTEGRATION_20261026.md`. Overall queue remains 22/31 (71.0%).
+## 2026-10-27 — ROUND1-BOSS-SURVIVAL — Codex Sol light
+
+- User switched from Astra to Sol light and instructed that verification run only once at the end of all production rounds. Exact UI effort is not independently exposed; no tests, Funplay runtime calls, export or visible launch were performed after that instruction.
+- Orion basic upgrade 2's third-shot attack lock now excludes mid/final bosses, cutters and boss-marked enemies. Swift's ultimate freezes boss special/pattern advancement, animation clocks, final-boss eye plates and crusher shards together with their collision positions.
+- Cutter arrivals now use 30 s to first arrival, then 25/20/15/10/5/5... gaps. The first arrival following a 5-second gap is 110,000 HP and each later successful arrival adds 10,000 HP. A blocked spawn does not consume a tier. The HUD retains the last-targeted living cutter when aim moves to another enemy and separates its HP bar from a countdown-only line.
+- Final-boss recovery remains five seconds. Infected roll is 3%. Existing enemies stop receiving max/current-HP rescaling after final defeat; only newly spawned ordinary enemies capture the current threat multiplier, while cutters use their fixed schedule and never receive the 3%-per-second growth.
+- Void mines retain proximity/lethal body arming and one-second warning. Infected child mines lose 10% max HP per second as their lifetime clock. Removed the old ordinary-mine path that repeatedly left travelling explosion zones; repeated lethal damage can no longer strand an armed mine at zero HP.
+- Files changed for this round: `scripts/core/ship_kits.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/combat/boss_flow.gd`, `scripts/combat/boss_fx.gd`, `scripts/combat/special_enemies.gd`, `scripts/ui/neon_kinds.gd`, scoped tests and coordination docs. The working tree already contained extensive user/Claude changes; none were discarded.
+- Historical partial evidence from before the defer instruction: new round fixture 145/0, cutter 29/0, boss FX 23/0, boss moves 167/0 and updated void-mine fixture 24/0. These are not the requested final verification. Broad-suite output also contains unrelated/stale failures and is not a clean release claim.
+- Status: source implementation complete, `awaiting_verification`; human feel/balance, final regression, runtime inspection and export remain. Overall queue remains 22/31 (71%); next production round proceeds with Sol light when the user requests it, and the user does nothing until the final combined verification/playtest.
+## 2026-10-27 — ROUND2-AUDIO-CLEANUP — Codex Sol light
+
+- Produced nine restrained WAV assets for enemy single/rapid/scatter fire, pulse-core fire, overlapping Flare fire, a small black-hole absorption sweep and two non-ultimate ship-special variants. Rebuilt four dash, four rush and one teleport cue with the existing clean-motion recipe, removing the pulsing low-mid engine character.
+- Enemy kinds 6/7/8 now emit one distinct cue per attack rather than a generic cue per projectile; the pulse core has its own cue. Flare's cone and omnidirectional ring both use the new overlapping fire sound. Swift acceleration, Splitter's fifth-shot burst and Orion disruption use the restrained ship-special family rather than enemy dash/wave effects.
+- Black-hole pull uses a short quiet absorption cue at a tighter cadence. Card flip returns to the base/original library stream; hover is now allowed over card buttons while card presses remain protected from duplicate click layers.
+- Overall BGM level changed from 0.245 to 0.196 linear gain. `music-boss1*` receives an additional 0.90 factor so page one is slightly below page two, including correct per-stream gain during equal-power crossfades. Existing page-one phase files and selection routing remain in place.
+- Boss pattern start audio is selected by action family (laser, dash, wave, blast, gravity or teleport), replacing the repeated generic `boss_skill` siren for the main pattern scheduler. Pattern timing and damage were not changed.
+- Changed source: `scripts/combat/enemy_combat.gd`, `scripts/combat/special_enemies.gd`, `scripts/combat/boss_moves.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/core/music_director.gd`, `assets/audio/sfx/director.gd`, `assets/audio/sfx/library_overrides.gd`, `tools/audio_pack/build_clean_combat_cues.py`; plus generated WAVs in `assets/audio/sfx/09_generated_light/`.
+- No tests, Funplay calls, runtime launch, listening acceptance or export were performed, per the user's final-only verification instruction. The first system Python render attempt lacked NumPy; the bundled workspace Python then completed asset production. This is production evidence only, not audio-quality verification.
+- Status `awaiting_verification`; queue22/31 (71%) unchanged. Next is production round 3 with Sol light. User action: request/confirm continuation; listening and combined verification remain postponed until the final round.
+## 2026-10-27 — ROUND3-TEST-PERK-WINDOW — Codex Sol light
+
+- `PerkPicker.reset_context()` now closes the picker and clears readiness, choices, hover, tier, animation, prompt visibility and card visibility. `TestZone.choose()` invokes it before replacing the preview state whenever the observed ship changes, preventing a previous ship's pair or open panel from surviving even one refresh frame.
+- `PerkPicker.occlusion_rect()` exposes either the closed prompt rectangle or the open selection band. TestZone transforms that rectangle through the picker's position/scale and applies the same 0.3 overlap alpha and recovery speed used by its copied in-game HUD when the preview ship crosses it.
+- The compact test preview no longer draws the bottom `[1] [2]...` instruction line; the full in-game picker retains it.
+- Changed files: `scripts/ui/perk_picker.gd`, `scripts/ui/test_zone.gd`, and coordination docs. Gameplay perk effects, selection costs, card balance and other UI were not changed.
+- Per user instruction, no tests, Funplay runtime inspection, capture, visible launch or export were run. Status `awaiting_verification`; queue22/31 (71%) unchanged. Next is production round 4 with Sol light; user action is only to confirm continuation, with all visual/runtime verification held for the final pass.
+## 2026-10-27 — ROUND4-CARD-PERK-CATALOG — Codex Sol light
+
+- Raised condition-dependent full-health, shield-present, missing-health, repeated-target and burning-target card values by roughly 1.25x from their prior values. Missing-health cards now explicitly say they ramp linearly until 70% HP is missing and reach the displayed full bonus at 30% current HP or below. Removed `%p` notation from line and special-card text.
+- Applied the user's exact conversion direction: 강철 환산 and 방벽 환산 calculate per 10 combined durability/shield; 강철 환산 starts at 2% for common. 거목 now calculates per 25 maximum HP. Runtime formulas and catalogue text use the same divisors.
+- When the laser perk transforms projectiles into infinite-speed/infinite-pierce beams, further pierce, homing and projectile-speed cards are removed from subsequent offers for every ship, including Flare.
+- Catalogue composition is re-sorted by actual rarity after ordinary cards, line cards and specials are combined; perks follow the rarity groups and unusable entries remain in their final section. Common rows now display `일반`; right-side rarity/owned text reserves space for the scrollbar.
+- An attribute-line entry page now shows only the selected row's rarity/value and owned count rather than presenting all seven values as if one card granted them all. Perk rows/pages use first/second/third gauge selection wording and no longer claim LV 10/20/30 gates.
+- The revival perk's existing `last_word_used` latch already enforces one activation per run; no second system was added. Existing three-stage special-card state/application code was retained because the available recorded request does not provide a newer concrete replacement value to apply safely.
+- Changed files: `scripts/core/card_lines.gd`, `scripts/combat/synergy.gd`, `scripts/core/card_rules.gd`, `scripts/core/run_state.gd`, `scripts/ui/codex_book.gd`, `scripts/ui/info_panel.gd`, and coordination docs.
+- No tests, Funplay inspection, capture, launch or export were run by explicit user request. Status `awaiting_verification`; queue22/31 (71%) unchanged. Next is round 5/final combined inspection and verification under the model the user selects; user action is to confirm continuation.
+## 2026-10-27 KST — Claude 중단 작업 본체 통합 및 밸런스 진단 — Codex Sol medium
+
+- 별도 Claude worktree의 작업 `Fix two pre-existing failing test suites`는 실제로 커밋 `b9d000c`까지 완료됐지만 본체 `main`에는 합쳐지지 않았음을 확인했다. 거대한 오래된 worktree 커밋을 cherry-pick하지 않고 검증된 테스트 변경만 수동 통합했다.
+- `tests/event_meta_gate_test.gd`: FakeRun에 현재 RunState 계약의 `ship_id` 기본값을 추가. 결과 `EVENT_META_GATE checks=131 failures=0`, `validation/quiet-event_meta_gate_test-14b2ea5352b441c092f53a55aeb27821.log`.
+- `tests/theme_render_test.gd`: 삭제된 Pretendard SemiBold/Bold 검사를 현재 `fonts.gd` 역할 6종 검사로 교체. 이후 현재 월드 렌더러가 요구하는 buff pickup `age`가 테스트 픽스처에 없어 중단되는 것을 재현하고, 해당 테스트 데이터에 `age: 0.0`을 추가했다. 결과 `THEME_RENDER checks=63 failures=0`, `validation/quiet-theme_render_test-7930091c2e70463ba5e9259555f4c5ab.log`.
+- 밸런스는 수정하지 않고 현재 계산기를 진단 실행했다. 기체 보고서 `validation/quiet-ship_report-5f4b0712a82144b1a8be4d0e683b1677.log`, 카드 보고서 `validation/quiet-card_report-a1188f3d0796498bb6871462e1259e29.log`. 자동 모델상 Swift/Piercer 기본 단일 DPS가 낮고, orbit 계열은 동급 대비 매우 높으며 일부 조건/시너지 카드는 현재 상태에서는 0점으로 측정되어 실제 발동 상태별 후속 평가가 필요하다.
+- `special_mixed_soak_test.gd`는 이미 삭제된 공허 지뢰 이동 폭발 장판 `mine_zones`를 필수 위험 컬렉션으로 세던 낡은 기대를 제거했다. 15/60/120 FPS에서 각각 시뮬레이션 120초를 완주하고 전체 23종·잔존 위험 5종·상한/유한성/일시정지를 검증해 18/0. 증거 `validation/quiet-special_mixed_soak_test-733d20e3e9da40a5b19432a13ab551d6.log`.
+- 구현·검증 모델: Codex GPT-5.6 Sol, 사용자 선택 medium. 전체 ROUND5 검증 claim은 계속 유지한다.
+## 2026-10-27 KST — 밸런스·스페셜 문구·감염 색 후속 — Codex Sol medium
+
+- 기체 기본 화력 격차 완화: Orion weapon damage 1.35→1.15, Swift 0.55→0.80, Piercer 1.3→2.3, Titan 시작 rate 보너스 0.40→0.25. 같은 계산기의 단일 DPS는 Orion 115.8→98.7, Swift 35.4→51.5, Piercer 42.3→74.9, Titan 80.0→71.4. Flare/Splitter는 유지했다. Piercer의 높은 군중값은 기본 관통 역할을 반영한다.
+- 궤도 위성 직접 충돌이 설명 250%와 달리 실제 1000%였던 오류를 `ORBIT_HIT 10.0→2.5`로 일치시켰고 카드 가치 모델도 동일하게 교정했다. 평균 평가: orbit 71.8→20.2, eternal_orbit 203.3→48.7, celestial_orbit 400.7→91.3.
+- `data/source_catalog.json`에 남은 스페셜 치명 카드 `%p`를 `%`로 수정하고 치명타 확률/피해를 별도 줄로 분리했다. `CardRules.SPECIAL_STAGES`의 공격력/공격 속도와 치명타 확률/피해도 각각 별도 줄로 분리했다. CardText가 `대쉬`/`대시`를 이동 계열 색으로 표시한다. `rg '%p' data/source_catalog.json scripts` 결과 0건.
+- 감염 색: 돌진/연쇄 돌진의 고정 주황 팔레트에 보라 override를 전달한다. 감염 혜성은 몸체, 후방 결정, 짧은 광선과 발광을 보라 팔레트로 바꾸고, 생성되는 모든 혜성 트레일 점에 감염 상태를 보존하여 긴 피해 트레일과 끝 cap까지 보라색으로 렌더한다.
+- Funplay `validate_script`: 변경 GDScript 10개 모두 diagnostics 0. 자동 증거: card_effects 87/0, card_lines 85/0, special_enemies 28/0, special_integration 64/0, theme_render 63/0. 새 ship report `validation/quiet-ship_report-6f2b99415edd455da4d102fadebdfacc.log`; 새 card report `validation/quiet-card_report-da870cad23714c9d998ebe9903efcbec.log`.
+- 감염 보라 팔레트의 실제 색감은 자동 구조/렌더 테스트만 통과했으며 사람 눈의 최종 런타임 확인은 아직 필요하다. 전체 ROUND5 claim은 계속 유지한다.
+
+## 2026-10-27 KST — 부화 위성·성간 파쇄자 궤도 및 역할 기반 기체 재점검 — Codex Sol medium
+
+- 감염된 부화(kind 21)는 실제로 10회 소환/재장전하지만 그림은 일반형 `HATCH_TOTAL=5`를 사용하던 불일치를 수정했다. 감염형은 `INFECTED_HATCH_TOTAL=10`과 현재 남은 charge를 기준으로 위성 10개를 균등 배치하고 소환할 때 하나씩 줄어든다. 일반형의 5개/2초 규칙은 변경하지 않았다.
+- 성간 파쇄자 주변의 가장 작은 운석 9개가 각기 다른 각속도로 돌아 장시간 뒤 한쪽에 모이던 공식을 공통 각속도 + `TAU/9` 고정 위상으로 변경했다. 반지름 차이는 유지하되 각도 분포는 계속 균등하다.
+- 이전 기체 변경이 기본 화력 수치 중심이었던 점을 인정하고, 단일/군중/EHP/속도/대쉬 및 고유 조건을 함께 재점검했다. 현재 보고서는 Orion 98.7/98.7, Flare 93.9/89.5, Splitter 59.4/101.0, Titan 71.4/71.4(EHP 404), Swift 51.5/51.5(속도 1.46·대쉬 4·빙결 대상 +30%), Piercer 74.9/149.8(관통 성장)이다. 이 역할 분포를 훼손하는 추가 수치 평준화는 하지 않았고, Piercer 설명을 실제 역할인 다수전 강점/흩어진 소수전 약점으로 바로잡았다.
+- 프로젝트 실측 총량은 약 4.015 GB. 주원인은 `validation` 2.447 GB(그중 `boss_gifs` 1.995 GB), `.git` 623 MB, `.claude/worktrees` 285.2 MB, `tools/audio_pack` 165.5 MB, 루트 Windows export 2개 약 262.7 MB, `assets/audio` 111.1 MB, `.godot/imported` 63.7 MB이다. 사용자는 이유만 요청했으므로 삭제/정리는 하지 않았다.
+- 검증: Funplay `validate_script` (`neon_kinds.gd`, `ships.gd`) diagnostics 0; `theme_render_test` 63/0; `ship_report` 정상 실행. `hatching_enemy_test`의 소환 관련 검사는 통과했으나 이번 변경과 무관한 XP 기대값 2건이 현재 규칙과 불일치해 전체 20/22이며 임의 수정하지 않았다. 감염 부화 10개와 장시간 궤도 모양은 사람 눈 런타임 확인이 남아 있다.
+
+## 2026-10-27 KST — 감염 돌진 본체 색 수정 및 기체 전체 밸런스 감사 — Codex Sol medium
+
+- 사용자 화면에서 감염 돌진 운석의 트레일만 보라색이고 결정 본체는 주황색인 현상을 재확인했다. `NeonSpecials.dash`가 override 색을 불꽃/발광에는 사용하면서 `_crystal` 호출에서 `colour_of(chain)`으로 원래 색을 다시 강제한 것이 원인이었다. 본체도 최종 `colour`을 사용하게 변경했다.
+- `world.gd`가 모든 감염 운석 위에 별도로 그리던 보라색 원과 원형 발광을 제거했다. 감염 여부는 본체 팔레트와 트레일 자체로만 구분한다.
+- 사용자 지시에 따라 밸런스 수치는 추가 변경하지 않았다. 기본 무기/기체 보정, 기체별 3종 시작 업그레이드, 공용 특전 6종, 궁극기 충전율과 일반전/보스전 코드를 함께 감사했다. 핵심 문제는 공용 `궁극 가속`이 자동 충전 3배와 0.5초 전방위 방어/2초 쿨 패링을 동시에 가진 점, 레이저가 다탄수 기체에서 중복 이득을 얻고 Piercer 고유 탄환 정체성을 지우는 점, 일부 시작 업그레이드가 일반전 또는 보스전에서 사실상 무효가 되는 점이다. 상세 평가는 사용자 보고에 제공한다.
+- Funplay 진단: `neon_specials.gd`, `world.gd` diagnostics 0. `special_enemies_test` 28/0. `theme_render_test`는 기능 검사는 진행됐으나 기존 메테오 통합 mesh 점수 기대 `>600`에 477로 1건 실패(62/63); 감염 원 제거/색 전달과 직접 관련 없는 오래된 렌더 수량 기준으로 분류하고 임의 수정하지 않았다.
+
+## 2026-10-27 KST — 사용자 지정 기체·기본 업그레이드 밸런스 패치 — Codex Sol medium
+
+- 플레어: 시작 체력 80, 이동 속도 185. `전방위 화염`은 현재 화염에 맞는 적 수마다 모든 대상 피해가 +10%씩 증가한다.
+- `궁극 가속`: 자동 궁극기 충전 +200%(총 3배)만 유지하고 기존 능동 패링/방어 동작을 제거했다. 숨겨져 있던 패링 UI는 이미 비표시 상태였다.
+- 스플리터: 기본 치명타율 10%, 공격 입력 속도 초당 1.7회. 매 입력은 같은 피해의 두 발을 0.07초 간격으로 발사한다. `분열` 주기는 일반 1+1 공격 세 번 뒤 네 번째 입력에서 4+4발이며 반복된다. 기존 연속 사격 카드는 이 내장 후속탄 이후 70% 후속 사격을 추가한다. 카드 가치/기체 미리보기 모델도 평균 발수 3.5발/입력으로 갱신했다.
+- 타이탄: `철벽 요새` 6→3초, 고유 궁극기 충전 배율 0.9→2.5. 방벽 파괴로 자동 발동하는 `비상 요새`는 1.5→1초이며 충전 배율을 사용하지 않는다. 3초 동안 0.2초마다 들이받으면 기존 1000%가 아니라 약 600% 충전까지 도달하는 것이 현재 의도된 결과다.
+- 오리온 `집중 교란`: 세 번째 주포가 기본 피해 150%를 먼저 적용한 뒤 확정 치명타(x2), 공격 봉쇄 반경 50→75. 즉 기본 치명 배율에서 최종 300% 탄이다.
+- 스위프트 `광속 콤보`: 선택 시 모든 기본 피해 x0.9 패널티. 피어서 `굴절 분열`: 분열탄 각 175→150%.
+- 검증: 변경 GDScript 7개 Funplay diagnostics 0. `start_upgrades_test` 68/0, `perk_test` 52/0, `ultimates_test` 29/0. 갱신된 기본 역할 모델은 Splitter single 55.7/crowd 94.6, Flare EHP 123/speed 0.88. `ship_test`의 새 기체 규칙 검사는 통과했으나 기존 App 설정 저장/재읽기 2건은 별도 환경 문제로 남아 있다.
+- 후속 밸런스 관찰점(수치 미변경): 타이탄이 궁극 가속까지 고르면 수동 궁 충전이 킬 제외 약 9.5초가 되어 3초 무적의 이론상 가동률이 높다. 전방위 화염은 대상 수 무제한 선형 증가라 10마리 +100%, 20마리 +200%가 되므로 실제 혼잡전에서 상한 필요 여부를 판단해야 한다.
+- 2026-10-27 KST — Codex GPT-5.6 Sol, user-selected medium effort (exact UI effort not independently exposed), ROUND5-FINAL-VERIFICATION-20261027 follow-up. Corrected the latest balance interpretation: Titan `CHARGE_RATE` returned to 0.90 and blocked fortress damage is stored at 2.5x; Orion 집중 교란 is 200% final including guaranteed crit; Flare 전방위 화염 is +5% per attacked enemy. Reworked infection presentation to deep purple (`#7418d6`) with navy/near-black faces and matching dark comet/trail gradients, including the ordinary-meteor body path that previously ignored infection colour. Changed: `scripts/core/ultimates.gd`, `scripts/core/run_state.gd`, `scripts/core/start_upgrades.gd`, `scripts/combat/world.gd`, `scripts/ui/neon_kinds.gd`, focused assertions in `tests/start_upgrades_test.gd` and `tests/ultimates_test.gd`, plus state docs. Evidence: five directly changed implementation scripts individually validated by official Funplay at 0 diagnostics; final focused quiet tests `start_upgrades_test` 68/0 (`validation/quiet-start_upgrades_test-e35c383e6a6f4947a234b1280f6c8cc4.log`), `ultimates_test` 29/0 (`validation/quiet-ultimates_test-ffc8e379cb2e47de9ed68740fb435908.log`), `theme_render_test` 63/0 (`validation/quiet-theme_render_test-632d5d5b178d482bb9ba897ce28a435b.log`), and ship role report (`validation/quiet-ship_report-51cf38b389134097a62eea5b09dc00d5.log`). Full-project Funplay scan still reports five pre-existing errors only under the unrelated `res://.claude/worktrees/pensive-volhard-5b322e/` copy; live console error query is empty. Human visual and balance acceptance pending; no tutorial implementation was started—options were requested for design review only.
+- 2026-10-27 KST — Cursor-only expedited follow-up by user request. `scripts/ui/aim_point.gd` now draws a larger hollow reticle with a fixed white inner stroke and a GPU screen-sampling outer stroke that averages nearby pixels, uses their complement, and falls back to near-black/white when complementary luminance contrast is insufficient. `scripts/ui/main_menu.gd` adds the same AimPoint on a top CanvasLayer, replacing the native pointer in menus as well as gameplay. No validation or game launch was performed because the user explicitly requested an immediate unverified implementation under the remaining usage limit.
+- 2026-10-27 KST — Codex follow-up batch 1 from the user's consolidated queue. Implemented: `levelup_fx.gd` lower-foot gradients/crossing lances/floor glow; `card_view.gd` animated redraw cadence 30→60 Hz; new tier-7 `성핵 충전` card in `source_catalog.json` with cumulative +15/+40/+70% gain through `run_state.gd::add_ult`; `궁극 가속` automatic-only bonus +200→+150% (total passive multiplier 3.0→2.5). Updated `card_rules.gd`, `synergy.gd` and focused assertions. Evidence: changed scripts Funplay validation 0 diagnostics; `perk_test` 52/0 (`validation/quiet-perk_test-d4c4d0222ff346a58302efc24f3a0cac.log`). New assertions also passed in `special_balance_1024_test` and `combat_polish_1024_test`; each suite retains one unrelated pre-existing failure respectively for stale Titan base stats and stale void-mine warning behavior (`validation/quiet-special_balance_1024_test-36df6215f649446caced005d6e320cae.log`, `validation/quiet-combat_polish_1024_test-b3131e9ee1404f1e832c1a4a8d81c42e.log`). Human visual/card-feel acceptance pending. Next queue bundle: rarity/reveal/special-card audio and card preview/replacement/reroll UI behavior.
+- 2026-10-27 KST — Codex follow-up batch 2. Card reveal audio uses the legacy flip timbre with ascending fixed pitch for all eight tiers. 전설/신화/신성/스페셜 add an accelerating roll stopped exactly at reveal, followed by the existing high-tier sting. Special RMB preview cycles every stage (e.g. owned stage 1: 2→3→1), performs a full turn, uses a desaturated informational face, and the purchase face shows the actual next effect plus current→after values including shield regeneration. Capped one-off special replacements replay their own face-down deal/reveal. Level reroll is now one button below each card, consumes one shared use, and preserves that card's exact rarity; remaining uses appear below. Changed: `card_rules.gd`, `run_state.gd`, `run.gd`, `card_view.gd`, SFX director/overrides, generated roll WAV/source, and focused assertion. Evidence: six changed GDScripts Funplay diagnostics 0; `card_effects_test` 87/0 (`validation/quiet-card_effects_test-84df0a117fee4e23a7c0062be921e85f.log`), `ui_input_gate_test` 119/0 (`validation/quiet-ui_input_gate_test-832ddcdc707049178047ae12cfdebaa0.log`). The new same-rarity assertion passed; `special_balance_1024_test` remains 33/1 only due its pre-existing stale Titan 0.4-rate expectation (`validation/quiet-special_balance_1024_test-67473d361cf44becb99360cdd12da96d.log`). Human listening/live visual acceptance pending; no export/commit.
+- 2026-10-27 KST — Codex follow-up batch 3. Shielded and unshielded play now share one hull-centred collision radius, scaled with the drawn ship and slightly inset from it; the former 33 px forward shield-bubble collision was removed. Converted hostile bullets, enemy bodies/sweeps, boss lasers/zones/rings/slashes/marks/teleports, mines, comet trails, cutter dashes and orbit plates from mixed hard-coded 8.5/bubble paths to the shared state API. Shockwaves now hold at maximum range for exactly 1 s, then fade for 0.55 s with hit detection disabled during the fade. ESC current stats removed obsolete chest appraisal and added shield recharge delay, dash count, ultimate-gain bonus, projectile speed/size and bounce. Owned/card-catalog rows now append live current→next values when supported and a current accumulated value fallback otherwise. Changed seven implementation scripts plus focused tests. Evidence: all changed scripts Funplay diagnostics 0; special enemies 32/0 (`validation/quiet-special_enemies_test-48c7343840494a5bbfa3301dc4346817.log`), visual fixes 106/0 (`validation/quiet-visual_fixes_1020_test-95d36145d1ca420592d5181a87f9f355.log`), boss moves 167/0 (`validation/quiet-boss_moves_test-c499a428f748405c8e7c62a241f15879.log`), operational UI 85/0 (`validation/quiet-operational_ui_test-41c5599b81034484a5ee70a0ff43c808.log`). Human feel/visual acceptance pending; no export/commit.
+- 2026-10-27 KST — Codex follow-up batch 4. Orion 집중 교란 now uses a dedicated clean, low-pitched derivative of the normal gun cue. A double-tap follow-up copies the exact special-projectile indices of its source volley, so the third-shot disrupt projectile is no longer replaced by an ordinary follow-up. Its area interruption now also affects bosses for exactly 0.5 s: movement remains available, while warning/dash/laser state and owned active pattern objects are stopped immediately. Rewind snapshots now retain aim, velocity and dash state; while Orion holds a ready ultimate the world draws a translucent ship at the five-second destination plus a sparse dotted route with brighter dash samples. Changed `run_state.gd`, `ship_kits.gd`, `ultimates.gd`, `world.gd`, SFX director/overrides, and focused test assertions. Evidence: six changed scripts official Funplay validation 0 diagnostics; `start_upgrades_test` 72/0 (`validation/quiet-start_upgrades_test-8907c25933ee4d7b9f495f4192be6bb0.log`), `ultimates_test` 29/0 (`validation/quiet-ultimates_test-271cb7a1f93642ec9ecf61dcb7156c9c.log`). Human visual/listening acceptance remains pending. Estimated remaining consolidated work: four bundles including final verification.
+- 2026-10-27 KST — Codex follow-up batch 5, final-boss bundle. Restored the final boss's phase-1/2 body to the user's latest 15,000 health while preserving phase 3 at its independently tuned 30,000. Reworked the 4.2-second transition into three explicit beats: an apparent execution with whitening/cracking/tremor, an abrupt motionless interruption, then a rupture and awakened phase-3 expansion/title. Existing dedicated `boss2_p3` routing and audio asset were confirmed by test rather than rebuilt. Added a `final3` CPU-profile fixture. That runtime inspection exposed a per-frame error from batch 4's Orion preview (`ultimate_ready` did not exist); corrected it to `ult_ready`. After correction the headless phase-3 sample completed without script errors at ~7.28 ms wall/~7.63 ms script-process per frame, although headless GPU numbers and human gameplay feel remain non-authoritative. Evidence: changed implementation/test scripts official Funplay diagnostics 0; boss moves 167/0 (`validation/quiet-boss_moves_test-e84b2882f71d424db2f1aabe74392a3f.log`), boss foundation 67/0 (`validation/quiet-boss_foundation_test-373f5468128d401a8d23bc30578d73c0.log`), boss integration 100/0 (`validation/quiet-boss_integration_test-5c4dee5d5c6141d79cb43731a103b88e.log`), boss codex/music 70/0 (`validation/quiet-boss_codex_music_test-f1a473e552c54dd4906730c460bf67b2.log`), profile `validation/profile-final3-fixed-20261027.log`. Estimated remaining consolidated work: three bundles including final verification.
+- 2026-10-27 KST — Codex follow-up batch 6, card audit. `완전무결` now has the requested 90% accumulated cap in both offer data and the actual full-health hit calculation (formerly independently clamped to 50%). Removed `피의 대가` from new offers because it was an exact duplicate of `벼랑 끝 분노`; legacy `blood_price` stats remain calculated so old saves retain their effect. Low-health attack/rate descriptions now state the exact linear rule (each 1% missing health applies 1/70 of the displayed maximum, full at 30% HP), and same-target damage/rate descriptions state that the cap is five accumulated hits. Existing implementations were confirmed for same-rarity per-card reroll, three-stage special totals/current→after display, immediate epic/legendary/mythic wish grants, replacement animations and upgrade availability filtering. The earlier idea of a guaranteed category containing a card-tier upgrade/permanent extra-choice card is not present in the recorded implementation and has no exact approved values, so it was not invented. Explosion cards inherit their source bullet/attack damage, and orbit/drone/seeker summons explicitly scale from `attack_damage()` plus summon modifiers. Evidence: changed scripts official Funplay diagnostics 0; card lines 88/0 (`validation/quiet-card_lines_test-4171f5b909144e60a59ac6668ae024dd.log`), card effects 87/0 (`validation/quiet-card_effects_test-83999c5c100a44fea083c751517ab2b6.log`), special balance 33/0 after updating its stale Titan 0.4 expectation to the current 0.25 (`validation/quiet-special_balance_1024_test-1748af95db5f4c809233032605954cdc.log`), UI input 119/0 (`validation/quiet-ui_input_gate_test-c08ac54e312649d1bc4519678b223d16.log`), codex 34/0 (`validation/quiet-codex_book_test-7e8c81ad88804baa81827a35290b9bd4.log`). Estimated remaining consolidated work: two bundles including final verification.
+- 2026-10-28 KST — Codex follow-up batch 7, audio/sniper bundle. The sniper now stops tracking for the requested final 0.10 s (formerly 0.06 s) and emits a dedicated warning event whose concise lethal-warning timbre is mixed 5 dB below the general lethal warning. ESC pause now changes boss/gameplay music to the calm legacy early movement immediately; the main menu uses the same calm loop at a lower level, and a rapid resume cancels an in-progress pause crossfade instead of finishing the stale transition. Rebuilt the zero-install listener as a 133-file Korean catalogue with gameplay names and technical paths, including `오리온 기본 공격 증폭` and `저격 운석 발사`. Changed implementation: `special_enemies.gd`, SFX director/overrides, `music_director.gd`, `run.gd`, `main_menu.gd`; generator/output and focused assertions. Evidence: all eight affected GDScripts/test scripts individually pass official Funplay validation with 0 diagnostics; boss/codex/music 71/0 (`validation/quiet-boss_codex_music_test-71e42710b56644a39e6ac9dc22f4eb04.log`); existing special-enemy suite 32/0 (`validation/quiet-special_enemies_test-c4553dd97b094cf4a1a505bd5e465c95.log`); generated listener contains 133 WAVs and scoped diff check passes. `enemy_logic_fixes_test` and `ranged_support_batch_test` still fail on eight/five pre-existing stale expectations outside this bundle (removed ordinary slots/summon decay and later amplifier/laser-width balance); their sniper path ran without a sniper-specific failure, but those suites are not claimed passed. Whole-project Funplay scan still reports only five stale `.claude/worktrees/pensive-volhard-5b322e` errors. Historical editor console also contains repeated polygon-triangulation errors; no new visible run was started and editor remains stopped. Human listening and pause/menu feel remain pending. Estimated remaining consolidated work: one final verification/report bundle.
+- 2026-10-28 KST — Codex GPT-5.6 Sol medium lightweight integration check before Opus 5.5 deep verification. Active `res://scripts` scan: 103 scripts/0 diagnostics. Quiet focused suites: card effects 87/0, starting upgrades 72/0, ultimates 29/0, boss/codex/music 71/0, special enemies 32/0, UI input gate 119/0, operational UI 85/0. `combat_polish_1024_test` initially had one stale assertion expecting a full 1.00 s warning after already simulating 0.01 s; aligned the assertion with the actual 0.99 s remaining time and it passes 8/0 (`validation/quiet-combat_polish_1024_test-1cb758f6caf64c24910b75618b185d74.log`). Visible Funplay runtime checks opened both main and run scenes: runtime bridge healthy, main menu created `MenuMusic` and `AimPoint`, run created HUD/world/two music players, live FPS snapshots 229–240/Editor performance 130–145, and fresh console errors 0. Final-boss P3 no-window profile exposed three zero-area prism death polygons at `meteor_deaths.gd:70`; guarded the terminal 2% fade so collapsed hexagons are not submitted. Theme/render then passed 63/0 (`validation/quiet-theme_render_test-12f5e882bfb340528ba8d60ec13d5726.log`). Re-profile produced no polygon/script/resource errors and measured 13.93 ms wall, 2.72 ms render CPU, 2.62 ms GPU, 0.22 ms simulation, 1,359 draw calls (`validation/profile-final3-light-fixed-20261028.log`), versus the pre-fix sample's 16.75/3.38/3.27 ms and 1,418 calls. This is one local sample, not proof that all boss hitching is solved. Editor restored to `main.tscn` and stopped; active scripts remain 0 diagnostics. Deep all-suite, long-soak, all-ship, audio-listening and final acceptance remain assigned to Opus 5.5.
+- 2026-10-28 KST — Codex Sol medium, 핵심 스페셜 보장/튜토리얼 사전 설계. Funplay로 Godot 4.6.3 편집기 연결과 정지 상태를 확인하고 실제 카탈로그·추첨 경로를 재검사했다. 사용자가 지정한 세 핵심 종류 중 현재 구현된 것은 `special_reroll`뿐이며, 카드 등급 상승과 영구 선택지 +1은 카탈로그·효과 코드에 존재하지 않고 승인된 단계/수치도 없다. 두 효과를 임의로 발명하지 않았으며 구현 파일은 변경하지 않았다. `docs/ai/SPECIAL_GUARANTEE_AND_TUTORIAL_PLAN_20261028.md`에 세 카드 보장 알고리즘, 상한/교체/결정성 예외, 검증 항목과 출격 준비+실전 튜토리얼의 화면 틀·모든 미세 단계·HP 1 안전장치·상단 건너뛰기·속성/기본 업그레이드 시험장·미니 보스·저장 격리·완료 조건을 확정했다. 신규 두 카드의 정확한 동작 확인 후 구현을 재개해야 하므로 테스트는 실행하지 않았다.
+- 2026-10-28 KST — Codex Sol medium, 포신/후속탄 및 튜토리얼 프로토타입. `쌍열 포신`과 생성형 전설 `이중 격발`에 각각 동급 전설 카드 대비 1.5배 가중치를 적용했고, 스플리터에서도 이중 격발이 계속 구매 가능함을 명시적으로 검증했다. 이중 격발 후속 사격은 오리온 집중 교란 특수탄을 더 이상 복제하지 않으며 첫 특수탄만 남는다. 기존 스플리터 고유 0.07초 후속 사격과 카드 후속 사격의 연속 구조는 유지했다. 메뉴에 `튜토리얼 체험 / T`를 추가하고, 기체 선택 화면에 3페이지 준비 안내(역할·속성, F 기본 업그레이드/ALT 특전/SPACE 궁극기 시험, 기록 비저장)를 연결했다. 선택 기체와 시험장 기본 업그레이드가 튜토리얼 런에 적용되고, 기존 9단계 이동→사격/경험치→카드→대쉬→회피→궁극기→보호막/체력→특전 설명→미니 보스 흐름을 실제 메뉴에서 시작할 수 있다. 튜토리얼 피해는 체력 1에서 멈추며, 건너뛰기 버튼은 상단 우측(점수판 아래)으로 옮겼다. Funplay 변경 스크립트 진단 0; 집중 테스트 `card_lines` 90/0, `start_upgrades` 72/0, `tutorial` 53/0, `operational_ui` 87/0. Funplay 실제 1280×720에서 준비 안내와 실전 첫 단계를 캡처했고 새 콘솔 오류 0; 캡처는 `validation/tutorial-prototype-20261028.png`, `validation/tutorial-run-prototype-20261028.png`. 현재는 방향 확인용 프로토타입이며 단계별 고급 연출·속성 패널 직접 조작·특전 실선택·완료 저장 버전 관리는 상세 계획의 후속 품질 작업으로 남는다.
+
+## 2026-10-28 KST — ROUND6 단계형 포신·조준점·Claude 인수인계 — Codex GPT-5.6 Sol medium
+
+- 구현 모델/노력: Codex GPT-5.6 Sol, 사용자 지정 medium. 다음 독립 검증 모델: Claude Opus 5.5 High 권장. 실제 모델 선택은 Claude 실행 시 사용자가 확인해야 한다.
+- `쌍열 포신`과 `이중 격발`을 각각 전설→신화→신성 3회 획득선으로 완성했다. 전설/신화는 탄 1발 추가, 신성은 2발 추가여서 최종 +4발이다. 사용자의 “피해 감소율 70→50”은 추가 탄 실피해 30%→50%→100%로 해석했고, 승급 시 기존 추가 탄에도 최신 단계 배율이 일괄 적용된다.
+- 기존 고정 1.5배를 제거하고 family(`barrel`, `double_tap`)×등급(전설/신화/신성)별 독립 pity를 적용했다. 해당 등급에서 목표가 나오지 않을 때 +0.1배씩, 10회 누락 시 최대 2.0배다. 아직 잠긴 신화/신성도 같은 등급 제시가 발생하면 내부 miss가 누적되고, 실제 목표가 offer에 등장한 family/tier만 초기화된다.
+- 카드 후속 사격은 원래 탄 수와 현재 단계 피해 배율을 따르되 `_volley(..., allow_special=false)`로 발사한다. 따라서 오리온 교란탄, 스위프트 가속탄, 스플리터 고유빔, 거울탄 등 파생 특수탄은 두 번 발사되지 않는다. 사용자 설명에서 불필요한 `0.07/0.08초` 문구를 제거했다.
+- 조준점은 ±12px/두꺼운 흰색 구조에서 ±9px/5px 암 구조로 줄였다. 고정 암색 3.2px 윤곽, 1.25px 대비색, 작은 중심점으로 바꾸고 fragment별 화면색 샘플 대신 조준점 중심의 5지점 평균을 한 번 사용한다. 빨강/주황 위에서는 청록, 초록 위에서는 자홍, 파랑/보라 위에서는 황금색을 선택해 흰색 고착과 지글거림을 줄였다. 코드/회귀 검증은 됐지만 실제 난전 가독성은 인간 확인 전까지 VERIFIED가 아니다.
+- `docs/ai/OPTIMIZATION_AUDIT_20261028.md`에 최종 보스 3페이지 기준 실제 병목, MultiMesh/RenderingServer, redraw 분리, prewarm, allocation/pool, 공간 분할, UI 캐시, 저해상도 glow, culling/LOD와 예상 효율·7단계 적용 순서를 기록했다. 이번 작업에서는 최적화 코드를 적용하지 않았다.
+- 글리치는 사용자의 요청대로 구현하지 않았다. `docs/ai/CLAUDE_FULL_HANDOFF_AND_GLITCH_PROMPT_20261028.md`에 일요일 이후 코드/증거 복원 순서, 전체 게임 변경 이력, 글리치의 전체 offer 기준 1% 보정식 `q=0.01/E`, 수치형 구조화, -20~+30%, 실효 0 제외, 복합 효과별 화살표/UI, 저장·리롤·결정성·성능·테스트 기준을 상세히 작성했다. 구현 전에 영웅 등급 의미, 분포, 효과별/카드별 roll, 전용 업그레이드 수치, 적용 범위/리롤 규칙의 5가지를 사용자에게 확인해야 한다.
+- 자동 증거: `card_lines_test` 96/0 (`validation/quiet-card_lines_test-f87c94a1986f42efb00020f4294a16ea.log`), `start_upgrades_test` 75/0 (`validation/quiet-start_upgrades_test-e877a0c9f9834eb9b0ebfda6d9d44e89.log`), `card_effects_test` 87/0 (`validation/quiet-card_effects_test-9c071edd321649c3a586ae0eeb7e987e.log`), `special_balance_1024_test` 33/0 (`validation/quiet-special_balance_1024_test-35433ddbda43423f9b07fc06a6279803.log`), 최신 조준점 후 `operational_ui_test` 87/0 (`validation/quiet-operational_ui_test-d48a7f026dd341f58e2379bfdf297e92.log`). Funplay active `res://scripts` 103개와 `res://tests` 176개 진단은 각 0 오류였다.
+- `ship_test`는 98개 검사를 실행했으나 기존 설정 저장/재읽기 2건과 오래된 Titan 250% 충전 기대 1건으로 3실패(`validation/quiet-ship_test-c3f8a259b435476ca95a0e0df31c7ff9.log`)했다. 최신 카드 변경 실패로 분류하지 않았고 전체 통과로 과장하지 않는다.
+- 변경 파일(이번 최종 범위): `scripts/core/card_lines.gd`, `scripts/core/run_state.gd`, `scripts/core/card_value.gd`, `scripts/core/ships.gd`, `scripts/ui/aim_point.gd`, `data/source_catalog.json`, `tests/card_lines_test.gd`, `tests/start_upgrades_test.gd`, `docs/ai/OPTIMIZATION_AUDIT_20261028.md`, `docs/ai/CLAUDE_FULL_HANDOFF_AND_GLITCH_PROMPT_20261028.md`, 협업 상태 문서. 작업 트리에는 이전 Claude/Codex/사용자 변경이 대량 공존하므로 폐기·reset하지 않는다.
+- 정확한 완료도: 단계형 포신/후속탄 로직과 집중 자동 검증은 완료, 조준점 코드와 회귀는 완료하되 인간 시각 확인 대기, 최적화는 감사/계획만 완료, 글리치는 프롬프트만 완료하고 구현 0%. 전체 큐는 22/31(71%) 그대로다. 다음은 사용자가 프롬프트를 Claude Opus 5.5 High에 전달하고 5개 결정을 답한 뒤, Opus가 전체 독립 회귀와 글리치 구현을 진행하는 것이다.
+
+## 2026-10-28 KST — 글리치 확률·변동 폭 및 위험·보상 카드 프롬프트 보강 — Codex GPT-5.6 Sol medium
+
+- 구현 코드는 변경하지 않고 Claude 전달 프롬프트만 보강했다. 글리치는 여전히 구현 0%다.
+- 극성 가중치와 실제 변동 폭을 분리했다. 상승 30/감소 20은 정규화 후 실제 60%/40%이며, 선택된 뒤 상승은 +5~+40%, 감소는 -5~-30%에서 굴린다. 절댓값 1~4% 결과는 금지하고, 현재 해석상 5 이상은 정수 1% 단위다.
+- 상승·감소 양쪽 최소 폭을 함께 +10 올리는 양날의 검 카드를 명시했다. 기본 범위는 5→15가 되며, 상승에서는 약한 보너스를 제거하지만 감소에서는 약한 패널티도 제거한다. 상한 침범 방지와 현재→적용 후 표시를 요구했다.
+- 추가 설계 후보로 불안정 증폭, 낙관적 과부하, 역경의 대가, 글리치 범람, 진폭 압축, 극성 반전, 고장 난 안전장치를 넣었다. 각 카드는 등장률·극성 확률·최소/최대 폭 중 장점과 단점을 동시에 건드리며, 정확한 수치/등급/cap은 사용자 승인 전 Claude가 임의 확정하지 않도록 했다.
+- 문서 검증만 수행했으며 게임 테스트는 불필요하다. 상태는 Claude Opus 5.5 독립 검증/글리치 구현 대기인 `awaiting_verification`, 전체 큐 22/31(71%) 그대로다.
+
+## 2026-10-28 KST — 글리치 5%·영웅 카드·선택 기반 pity 프롬프트 보강 — Codex GPT-5.6 Sol medium
+
+- 글리치 일반 카드 전체 목표율을 1%에서 5%로 변경했다. 적격 비율 `E`에 대한 조건부 부착률은 `q=0.05/E`이며, 영웅 글리치 카드들은 이 통계에서 제외한다.
+- 글리치 획득 카드와 모든 관련 업그레이드는 영웅 등급의 무작위 후보이며 일반 5% 판정을 받지 않는다. 대신 자체 수치 효과에 상승/감소 글리치 변조가 항상 적용된 상태로 등장하도록 프롬프트에 명시했다.
+- 영웅 글리치 카드와 `쌍열 포신`/`이중 격발` 단계 모두 동일한 독립 가중치 규칙을 사용한다. 해당 등급에서 미등장할 때 +0.1배, 최대 2.0배, 등장했으나 선택하지 않으면 1.0배로 초기화한다. reset은 offer 생성 시가 아니라 선택/건너뛰기 결과 확정 뒤 commit한다.
+- 기존 포신 구현은 offer 등장 시점에 reset하는 구조일 수 있으므로 최신 선택 기반 규칙에 맞춘 코드 변경이 아직 필요하다. 이번에는 사용자 요청대로 Claude 프롬프트와 협업 기록만 갱신했고 게임 코드는 수정하지 않았다.
+- 영웅의 등급표 내 위치/색/사운드/기본 등장률, reroll을 미선택으로 볼지, 복합 카드 roll 공유 방식은 여전히 구현 전 확인 항목이다. 전체 큐 22/31(71%), 상태 `awaiting_verification` 유지.
+
+## 2026-10-28 KST — 글리치 등급 해석 정정 — Codex GPT-5.6 Sol medium
+
+- 사용자가 말한 “영웅”은 신규 등급이 아니라 기존 `에픽`을 뜻한다. 직전 문서에서 신규 영웅 tier의 위치/색/사운드/기본 등장률을 확인해야 한다고 적은 것은 Codex의 오해였다.
+- Claude 프롬프트를 전부 정정했다. 글리치 획득 카드와 관련 업그레이드는 기존 에픽 pool에서 다른 에픽과 무작위로 등장하며, 기존 에픽 보라색·등급 사운드·기본 등장 규칙을 그대로 사용한다. 신규 rarity는 만들지 않는다.
+- 전체 5% 통계에서는 지정된 에픽 글리치 획득/업그레이드만 제외하고, 글리치 계열이 아닌 기존 에픽 수치형 카드는 다른 일반 수치형 카드와 동일하게 대상이 된다.
+- 남은 결정은 reroll의 미선택 처리, 복합 효과 roll 공유 방식, 위험·보상 카드별 단계/수치/cap이다. 구현 코드는 변경하지 않았고 상태/큐는 `awaiting_verification`, 22/31(71%) 그대로다.
+
+## 2026-10-28 KST — 글리치 업그레이드·복합 극성·숨은 가중치 정정 — Codex GPT-5.6 Sol medium
+
+- 글리치 업그레이드 카드에는 글리치 계열 표식/밑줄/시각 효과만 항상 붙는다. 업그레이드 자체 효과에 상승·감소 증폭을 roll하지 않으며 원래 수치를 그대로 사용한다. 직전 문서의 “업그레이드 자체도 100% 변조” 해석을 폐기했다.
+- 복합 수치형 카드는 카드 전체당 극성을 한 번만 roll한다. 각 수치의 변동 폭은 같은 극성 범위 안에서 달라질 수 있지만 한 카드에 상승/감소가 섞이지 않는다.
+- 최대 2.0배까지 오르는 miss 가중치는 완전히 숨은 내부 보정이다. 카드/HUD/툴팁/도감에 해당 문구나 게이지를 추가하지 않는다.
+- 글리치는 게임의 대표 빌드가 아니라 에픽에서 선택적으로 진입하는 보조 랜덤 시스템이다. 일반 빌드의 카드 공간과 성능을 과도하게 잠식하지 않도록 Claude 프롬프트를 정정했다.
+- 구현 코드는 변경하지 않았다. 남은 미확정은 reroll의 미선택 처리와 위험·보상 카드별 단계/수치/cap이며 상태/큐는 `awaiting_verification`, 22/31(71%) 그대로다.
+
+## 2026-10-28 KST — 해킹 신성 전파·시각 피드백 설계 추가 — Codex GPT-5.6 Sol medium
+
+- 구현 없이 Claude 전달 프롬프트에 신규 해킹 속성 설계를 추가했다. 기본은 전설 해금, 공격 5회마다 전용 보라 해킹탄, 공격 5회 지속/5회 재사용, 보스 면역, 동시 1명, 적 원래 피해 + 플레이어 공격력 30%다.
+- 일반 직접 해킹탄은 현재 해킹 수가 최대치 이상이면 발사/충전 소비를 하지 않는다. 신화 최대 대상 강화는 권장 1→2명이며, 신성 전용 도탄·폭발로 발생한 전파는 이 최대치를 초과할 수 있다. 초과 상태에서는 수가 다시 직접 발사 최대치 아래로 내려갈 때까지 새 해킹탄이 막힌다.
+- 신성 시작안은 최대 3회/420px 도탄과 160px 범위 전원 해킹 폭발이다. 두 장 조합 시 각 유한 도탄 충돌이 폭발할 수 있지만 동일 대상 재선택과 무한 연쇄는 금지한다. 수치는 플레이테스트 조정값으로 표시했다.
+- 해킹 순간 scan/회로 격자/glitch 파편/끊어진 육각 pulse, 유지 중 진보라+남색/검정 본체와 전자적 표식, 보라색 아군 총구·탄환·trail, 종료 pixel 수축을 요구했다. 해킹 종료 후에도 이미 발사된 보라 탄환은 적만 공격한다.
+- 공격 중단 시 횟수 기반 지속이 무한해지는 악용은 미해결이다. 사용자 규칙을 임의 변경하지 않고 안전 상한 또는 정지 행동 제한을 구현 전에 확인하도록 기록했다. `무한 성운의 권능`은 +3탄 삭제, 공격 속도 +120%/이동 속도 +50% 시작안을 함께 기록했다. 코드/테스트는 변경하지 않았고 queue22/31(71%) 유지.
+
+## 2026-10-28 KST — 해킹 피해 단계·빙결 상한·피어서/소환 회복 설계 추가 — Codex GPT-5.6 Sol medium
+
+- 해킹 추가 피해 강화는 합산이 아닌 최종 수치 `30% → 50% → 75%`로 확정해 Claude 전달 프롬프트에 반영했다.
+- 현재 공용 빙결 장판 상한이 `8 + frost_count`인 것을 확인했다. 기본 속성의 초반 과성능을 줄이기 위해 `1 + frost_count`로 바꾸되, 다중 결빙 등 명시적인 상한 강화는 유지하도록 설계했다.
+- 피어서의 처치 추적 소환체는 기존 추적체 효과를 그대로 기본 지급하지 않는다. 시작안은 주포/관통탄 직접 처치에만 생성, 최대 2기, 수명 4초, 공격력 100%, 자체 처치로 기본 패시브 재귀 생성 금지이며 수치는 플레이테스트 조정 후보로 표시했다.
+- 모든 소환체·소환수가 직접 막타를 낸 경우 체력 1을 회복하는 공용 패시브를 추가하도록 정리했다. 정확한 판정을 위해 적에게 마지막 유효 피해 출처를 사망까지 보존해야 하며, 우선 숨은 쿨타임이나 회복 상한은 넣지 않고 실제 초당 회복량을 측정하도록 했다.
+- 구현 코드와 런타임 테스트는 변경하지 않았다. 상태/큐는 `awaiting_verification`, 22/31(71%) 그대로다.
+
+## 2026-10-28 KST — Claude 실행 프롬프트 범위 축소·피어서 기존 추적체 내장안 확정 — Codex GPT-5.6 Sol medium
+
+- 사용자의 최신 지시에 따라 이전 Claude 전달본을 삭제하고 `CLAUDE_FULL_HANDOFF_PROMPT_20261028.md`로 다시 작성했다. 보류된 두 선택 시스템은 새 실행용 프롬프트와 `CURRENT_TASK.json`의 실행 지시에서 완전히 제외했다. 과거 설계 이력은 handoff history에만 남는다.
+- 피어서는 축약된 새 추적체가 아니라 현재 `추적 소환수` 카드가 제공하는 생성 효과 전체를 기본 패시브로 그대로 재사용한다. 외형, 수명, 피해, 상한, 최대 세대 연쇄와 관련 소환 강화의 상호작용도 동일해야 한다.
+- 피어서 런에서는 해당 생성 카드만 일반/fixed rarity/reroll/wish/시험장 offer에서 제외하고, 다른 소환 강화 카드는 계속 등장하게 했다. 문자열 이름이 아닌 카드 id/effect/capability로 필터링하고 한 처치당 생성 함수가 중복 호출되지 않도록 요구했다.
+- 기존 추적체가 공격력 150%, 기본 상한 6, 최대 3세대 연쇄를 갖는 점을 고려해 피어서 본체 주포 피해의 시작 하향안을 현재 대비 15%로 기록했다. 이는 사용자 확정 수치가 아니라 10/15/20% 비교 측정을 위한 시작값이며, 소환체 피해까지 의도치 않게 이중 하향되지 않도록 분리 측정을 요구했다.
+- 공용 빙결 장판 상한 `1 + frost_count`와 소환체 직접 막타 체력 1 회복 요구는 유지했다. 게임 구현과 런타임 검증은 하지 않았고 queue는 22/31(71%), `awaiting_verification` 그대로다.
+
+## 2026-10-28 KST — 빙결 상한·피어서 추적체·소환 막타 회복 실제 구현 — Codex GPT-5.6 Sol medium
+
+- 직전 사용자 지시의 “제작”을 문서 작성으로 오해한 것을 정정하고 실제 코드를 구현했다. 보류된 두 선택 시스템은 건드리지 않았다.
+- `Synergy.zone_limit()`의 기본값을 8→1로 낮춰 동시 장판 상한을 `1 + frost_count`로 만들었다. 기존 다중 결빙 강화와 근접 장판 refresh 경로는 유지된다.
+- 피어서 `mods`에 `seeker=1`을 넣어 기존 `추적 소환수` 카드의 공격력 150%, 기본 상한 6, 수명 4초, 최대 3세대 연쇄 및 관련 강화 경로를 그대로 재사용했다. `ShipKits.excluded()`가 피어서에서 seeker ID/effect를 막아 일반·고정 등급·reroll 등 공통 후보 경로에서 생성 카드가 다시 나오지 않는다.
+- 피어서 본체 창의 weapon damage만 `2.3 × 0.85`로 낮춰 직접 피해를 15% 하향했다. 추적체는 `attack_damage()` 기반이라 이 하향이 소환체에 이중 적용되지 않는다. 기체 특성 설명에도 처치 추적체를 추가했다.
+- `CardEffects.damage()`가 실제 최종 피해 출처를 적에게 저장하고, 사망 시 출처가 `drone/orbit/seeker`이면 체력 1을 한 번 회복한다. 이전에 스치기만 한 소환체가 나중의 주포 막타를 가로채지 않으며 만피 초과 회복은 기존 `heal()`이 차단한다.
+- 검증: Funplay scripts 103/0; `card_lines_test` 96/0; `perk_test` 54/0; `ship_card_compatibility_test` 2779/0; 메인 씬 play-mode smoke에서 console error 0. `ship_test`는 101 checks 중 이번 신규 피어서 검사가 통과했고, 기존 설정 저장 2건과 오래된 타이탄 충전 기대 1건만 실패했다. 변경 파일은 `scripts/combat/synergy.gd`, `scripts/combat/card_effects.gd`, `scripts/core/ship_kits.gd`, `scripts/core/ships.gd`, 세 집중 테스트와 협업 문서다. queue22/31(71%), 상태 `awaiting_verification`.
+
+## 2026-10-28 KST — Claude 후속 해킹 타깃·아군 피해 규칙 보강 — Codex GPT-5.6 Sol medium
+
+- 게임 코드는 바꾸지 않고 `CLAUDE_FULL_HANDOFF_PROMPT_20261028.md`의 후속 해킹 구현 절에 타깃 규칙을 추가했다.
+- 유도탄·추적 소환체·도탄의 최근접 대상이 해킹 상태이고 그 주변 숨은 회피 반경 안에 비해킹 적이 있으면 비해킹 적을 우선한다. 사용자가 든 50px는 예시일 뿐 확정값이 아니며, 시각적 범위 표시는 금지했다.
+- 해킹된 적은 다른 해킹 적을 의도적으로 표적 삼지 않지만 관통·폭발·빗나간 탄환 등 우발 공격이 닿으면 체력은 정상 감소한다. 표적 우호 판정과 실제 피해 면역을 분리하도록 명시했다.
+- 화면 내 유효 적이 전부 해킹되면 해킹된 적 AI의 새 공격과 예약 공격을 멈추고, 비해킹 적 등장/해킹 해제 시 재탐색한다. 이미 발사된 보라 탄환과 플레이어 직접 사격은 중단하지 않는다.
+- 문서 전용 변경이며 런타임 테스트는 수행하지 않았다. 기존 구현 상태와 queue22/31(71%)는 그대로다.
+
+## 2026-10-28 KST — 추적체 동시 상한 제거·타이탄 오류 교정 — Codex GPT-5.6 Sol medium
+
+- 추적 소환수의 동시 수량 제한을 제거했다. `spawn_seeker()`는 더 이상 배열 크기나 `seeker_max`를 검사하지 않으며, 사용자가 별도로 제거하라고 하지 않은 최대 3세대 연쇄 제한은 유지한다.
+- 동시 상한 증가가 무의미해져 `사냥 무리(seeker_max)` 카드 줄을 `CardLines`와 제한/가치/속성 매핑에서 제거했다. 기존 저장 데이터에 수치가 남아도 생성 수에 영향을 주지 않는다.
+- 타이탄 실패를 조사한 결과 게임 로직은 최신 사용자 정정대로 `CHARGE_RATE titan=0.90`, 막은 피해 저장 `FORTRESS_STORE_MULTIPLIER=2.5`로 정상이며 `ultimates_test`도 250% 저장을 검증하고 있었다. `ship_test` 한 줄만 폐기된 250% 게이지 충전을 기대했으므로 10초 기대값을 `1.4 × 0.90 × 10 = 12.6%`로 교정했다. 게임 수치는 바꾸지 않았다.
+- 검증: Funplay scripts 103/0, card lines 96/0, perk 54/0, ultimates 29/0, ship-card compatibility 2755/0. `ship_test`는 101 checks 중 타이탄 실패가 사라졌고 이번 작업과 무관한 설정 저장/재읽기 2건만 남았다. queue22/31(71%), 상태 `awaiting_verification`.
+
+## 2026-10-28 KST — 엔진 성능·카드 밸런스 텔레메트리와 조합 감사 — Codex GPT-5.6 Sol medium
+
+- 기존 `PerfRecorder`를 확장하고 `balance_telemetry.gd`를 추가했다. 설정에서 `성능 기록`을 켠 판은 반초 단위로 logic/GPU/frame time, draw call, render object/primitive, static memory/peak, object/resource/node/orphan 수와 적·탄·추적체·장판·위험물 수를 한 JSON에 기록한다. p50/p95/p99 frame time과 FPS 1% low도 계산한다.
+- 모든 보유 카드에 획득 시점, 보유 시간, 복사 수, 효과 key, 기록 피해를 남기고, 조건형은 획득 후 조건 충족 시간 비율과 평균 조건 강도를 기록한다. 현재 명시 조건은 풀피, 저체력/잃은 체력, 보호막 유지, 동일 대상 스택, 260px 근접, 보스 존재, 화상 적 존재, 빙결 장판 존재다. 나머지는 unconditional/event로 구분한다. 카드 쌍별 동시 보유 시간도 저장한다.
+- TXT 보고서에는 기존 느린 구간/상위 병목/스파이크 외에 조건 카드 충족률·평균 강도·기록 피해를 추가했다. JSON에는 원시 샘플, 엔진 모니터, 카드 행과 조합 시간이 모두 남는다. 기본 경로는 `user://perf`; 테스트는 workspace validation으로 리디렉션한다. 폴더 생성과 절대 경로 저장을 고쳐 실제 JSON/TXT persistence를 검증했다.
+- `card_pair_ship_perk_audit_test.gd`는 여섯 기체에서 적용 가능한 일반 카드 쌍 43,329개를 실제 순차 적용하고 finite/HP/stat/preview 상태를 검사했다. 모든 기체 × 없음/3개 기본 업그레이드 × 특전 쌍 504개도 검사했으며 0 failure다. 이는 정적 결함 감사이지 수치 밸런스 승인 증거는 아니다.
+- 증거: balance telemetry 0 failure, pair audit 43,329+504/0, perf JSON/TXT 저장 통합 통과, Funplay scripts 104/0, 메인 runtime console error 0. performance cloud queue test는 feature 진입 전 sandbox 밖 테스트 config 생성이 거부되어 실패했으며 로컬 보고서에는 영향이 없다. 다음은 사용자가 집에서 `성능 기록`을 켜 장시간 여러 기체/빌드로 플레이하고 생성된 JSON들을 전달하는 것이다.
+
+## 2026-10-28 KST — FROST-PIERCER-SUMMON-REVIEW — Claude Opus 5.5
+
+- Independent review of Codex's frost cap / Piercer seeker / summon kill-heal. Frost `1 + frost_count`, Piercer `seeker=1` + exclusion via `available_cards()` (normal, fixed tier, reroll, wish all pass through it), single `spawn_seeker` entry, lance `2.3*0.85` with seekers on `attack_damage()` (no double nerf): correct.
+- Defect fixed: execute, Piercer/echo ultimate drains and enemy self-destructs zeroed HP without updating `last_damage_source`, so an earlier summon hit got the +1 heal. They now stamp the executing shot's source / "ult" / "self". perk_test 56/0 (two new checks).
+- Aim point (user request): no dark outline, corners 2 px adaptive colour, centre dot fixed white. Captures validation/20261028-review2-aim-sheet.png (dark, light meteor, infected, impact). White dot is weak over very light meteors; human check pending.
+- Probe tests/piercer_balance_probe.gd (no cards, stationary): Piercer single DPS 62.4 vs Orion 91.6; seekers ~10% of damage in 10/30/60 crowds, clear 24.8 s vs 27.8 s without them. 15% stays a start value; user to choose 10/15/20.
+- Passing: card_lines 96, card_effects 87, ultimates 29, special_enemies 32, ship 101, ship_card_compat 2755, special_balance 33, start_upgrades 75, operational_ui 87, tutorial 53, auto_pick 3, pair audit 43329+504. ui_input_gate FAILS/timeouts in main-menu ranking entry checks (not touched in this review; Codex working-tree menu/ranking changes).
+- Not done: summon-heal HPS at 30/60/120 FPS, menu aim capture, section 10 hacking (later task).
+
+## 2026-10-28 KST — Claude 전체 인수인계 프롬프트 복원 — Codex
+
+- 사용자가 `CLAUDE_FULL_HANDOFF_PROMPT_20261028.md`에 해킹·글리치가 빠졌다고 지적해, 과거 축소 과정에서 누락된 전체 설계를 최신 결정 기준으로 복원했다.
+- 글리치는 기존 에픽 등급, 전체 목표 5%, 적격 비율 보정, 상승/감소 60/40, +5~40%/-5~30%, 복합 카드 단일 극성, 글리치 업그레이드 자체 수치 비변조, 숨은 +0.1배~2배 pity와 미선택 후 reset을 명시했다. 위험·보상 카드의 정확한 수치는 사용자 승인 전 미확정으로 유지했다.
+- 해킹은 전설 해금, 공격 횟수 기반 5회 쿨타임/5회 지속, 보스 면역, 기본 최대 1명, 적 원래 피해+플레이어 공격력 30→50→75%, 신화 최대치 증가, 신성 도탄·폭발 전파와 제한 초과, 보라 진영 탄환·시각 효과, 기존 숨은 비해킹 표적 우선 규칙을 하나의 전체 사양으로 합쳤다.
+- 일요일 이후 요청을 카드/기체/보스/UI·오디오·튜토리얼·성능 네 묶음의 감사 체크리스트로 추가했다. Claude는 요약만 보고 수정하지 않고 실제 코드와 공유 문서를 읽은 뒤 각 항목을 VERIFIED/부분/미구현 등으로 분류해야 한다.
+- 문서 전용 변경이며 게임 코드와 테스트는 변경하지 않았다.
+- 2026-10-28 Claude: user delegated the Piercer cut; set to 10% (2.3*0.90). Single DPS 66.1 (Orion 91.6), seekers ~10% in crowds. ship 101/0.
+
+## 2026-10-28 KST — GLITCH + HACK implementation — Claude Opus 5.5
+
+- ui_input_gate 119/0 (menu gained 튜토리얼 체험; test timing). Staged-gun pity now resets on offer settle, not on appearance; rerolls do not reset (user decision).
+- 글리치 (scripts/core/glitch.gd): epic 글리치 회로 + 증폭기(+2%/stage, cap 5), 상승 편향(+10%, cap 2), 진폭 하한(+10, cap 2) — start values, user go-ahead. Glitch rolled once per offer into a copied card; 5% target via q=p/E per offer; 60/40; whole display units only. Card shows "+N% ▲/▼", animated skin, purple 글리치 plate under the card. Risk-reward 7 cards and the "감소 확률 증가" card NOT built (user: later). glitch_test 20/0 (share 4.94%).
+- 해킹 (scripts/combat/hack.gd): new attribute group 해킹 at fixed 5% from 무속성; legendary entry + upgrades (지속 +2, 필요 -1 min 2, 출력 30/50/75, 다중 접속 mythic +1, 연쇄 침투/논리 폭탄 divine). Counts trigger pulls (Flare: one per fire period). No real-time cap (user: attacks never stop). Bosses, cutters, treasure immune. Special meteors hold still while hacked; shooters (6/7/8) turn on enemies. HACKED_ALLY_AVOID_RADIUS 90 (hidden). hack_test 22/0.
+- Regression passing: card_lines, card_effects, ui_input_gate, operational_ui, auto_pick, codex_book, phase1, ship_card_compat, special_balance, start_upgrades, perk, event_flow, glitch, enemy_combat, special_enemies, special_integration, ship, pair audit. combat_parity_test FAILS on kind 0/1 growth checks — looks stale vs Codex ROUND1 spawn-only growth, not investigated.
+- Not done: section 13 full audit table; summon-heal HPS measurement; hacking/glitch human feel and balance.
+
+## 2026-10-28 KST — 09_generated_light 청감 피로도 리마스터 — Codex
+
+- 사용자가 직접 지목한 16개 generated-light WAV를 보존 원본에서 다시 처리했다: 블랙홀 붕괴/루프, 보스 격파/레이저/스킬, 카드 roll, 화염, 적 피격, 감염 3종, 지뢰, 곡사체, 일반/치명 경고, 충격파.
+- 공통 peak 감소만 하던 이전 패스를 파일 용도별 peak/RMS 목표로 교체했다. 반복 cue는 RMS 0.0032~0.0048, 주요 cue는 0.0052~0.0075 범위를 사용하고, 90 Hz 이하 rumble, 7.2 kHz 이상 fizz, 피로한 2.8/5.6 kHz 대역을 부드럽게 감쇠했다. 블랙홀 loop는 전체 길이와 seam을 보존했다.
+- `generated_light_comfort_metrics.json`에 각 원본/결과/프로파일 지표를 기록하고 전체 한국어 리스너 133개 WAV 목록을 재생성했다.
+- 증거: 처리 16/16, Python compile 성공, Funplay 오디오 GDScript 3개 진단 0, Godot console error 0. 무음 SFX 통합 테스트는 487 checks 중 현재 card reveal routing과 맞지 않는 기존 `card_flip` 기대 1건만 실패했으며 이번 WAV 변경과 무관하다. 최종 음질과 상대 음량은 사용자 청취 확인 대기다.
+
+## 2026-10-28 KST — 블랙홀·보스 격파 3종 완전 재설계 — Codex
+
+- 사용자가 세 음원의 문제는 음량이 아니라 음원 전체 설계라고 확정해 기존 생성 소스를 폐기하고 `blackhole_collapse_01`, `blackhole_loop_01`, `boss_defeated_01`을 처음부터 합성했다.
+- 붕괴음은 집중된 흡입 sweep과 단일 저역 충격, loop는 정확한 정수 주기 partial로 만든 1.2초 seamless 공간음, 격파음은 찢어지는 broadband distortion 없이 저역 충격과 짧은 상승 확인음으로 구성했다.
+- 실제 게임의 `blackhole_loop`도 기존 `blackhole_absorb_clean_01` 대신 새 `blackhole_loop_01`을 사용한다. 리스너 URL에는 WAV mtime query를 붙여 같은 파일명의 브라우저 캐시 문제를 제거했다.
+- 증거: 세 파일 생성 성공, Python compile 성공, Funplay 오디오 GDScript 3/0, console error 0. 최종 청감은 사용자 확인 대기다.
+- 2026-10-28 Claude later: Piercer walls/laser/boomerang/refract fixes (piercer_walls 8/0), Flare ring area visible again, Flare flame sound is a generated seamless loop (tools/sfx_gen/flame_loop.py; listening pending), Orion rewind preview reworked, test-zone summon animation, aim point bigger/outlined, combat_parity_test updated to the staged difficulty model (187/0). Section 13 audit: docs/ai/AUDIT_SECTION13_20261028.md.
+## 2026-10-28 KST — Discord 카드·보스 UI 제보 교정 — Codex
+
+- 카드가 아직 뒷면인데도 개별 새로고침·등급 상승 버튼을 누를 수 있던 입력 결함을 막았다. 실패와 파괴 결과는 반드시 앞면으로 남아 결과와 카드 내용을 읽을 수 있고, 성공으로 교체된 카드만 새 공개 애니메이션을 재생한다.
+- 30초 자동 선택의 마지막 10초는 HUD 갱신에 덮이지 않는 고대비 경고와 남은 시간을 표시한다.
+- 스페셜 현재→선택 후 표시에 XP·수집 반경·궁극기 충전량·운석 감속의 실제 누적 수치를 추가했다. `풍요의 별` 첫 단계는 이제 `현재 100% → 130%`다.
+- `공허 처형탄`은 세 장이 무엇을 올리는지 `15% → 20% → 25%`로 명시했고, `뇌격 분쇄`의 긴 문장을 두 줄로 줄였다. 보스 도착과 생성 사이의 0초 구간은 `중간/최종 보스 접근 중`으로 표시한다.
+- 창·오디오 없이 검증: Funplay 변경 스크립트 진단 0, `reported_ui_bugs_test` 5/0, `auto_pick_test` 4/0, `card_lines_test` 97/0, `ui_input_gate_test` 119/0. 감염 프리즘의 방패가 본체 보라색을 가리는 정도와 보스 체력바 등장 연출의 실제 가독성은 사용자 시각 확인 대기다.
+- 변경 파일: `scripts/core/card_rules.gd`, `scripts/core/run.gd`, `scripts/combat/boss_flow.gd`, `scripts/core/card_lines.gd`, `data/source_catalog.json`, `tests/auto_pick_test.gd`, `tests/reported_ui_bugs_test.gd` 및 협업 문서. 전체 큐는 기존 22/31(71%)로 유지된다.
+## 2026-10-28 KST — Discord 카드 새로고침·보스 레이저 후속 — Codex
+
+- 전설 새로고침이 오래 걸린 원인은 카드 확률이 아니라 교체 카드가 마우스 재진입을 기다린 뒤 전설 suspense까지 다시 재생한 UI 상태였다. 교체 카드는 짧은 등장 후 자동으로 뒤집히며, 등급 상승 성공으로 교체된 카드에도 같은 규칙을 적용했다.
+- 카드 아래 개별 새로고침·등급 상승 버튼 두 개를 카드 중앙 기준 x=61/127로 정렬했다. 하단은 전체 새로고침 버튼이 아니므로 `개별 새로고침 총 N회 남음`으로 명확히 표시한다. 실제 카드 화면에는 전체 제시를 교체하는 버튼이 없다.
+- 최종 보스 레이저 예고는 가는 직선을 없애고 실제 충돌 폭과 같은 반투명 위험 통로, 양쪽 밝은 경계선, 진행 chevron으로 표시한다. 판정과 공격 수치는 바꾸지 않았다.
+- 성공/실패/파괴 로직 재검증: 4,000회 중 2,428/993/579로 60/25/15 허용 범위, 성공 한 등급 상승·파괴 선택 불가·전부 파괴 시 새 제시 통과. `special_core_test` 11/0, `reported_ui_bugs_test` 5/0, `boss_moves_test` 167/0, `boss_attack_patterns_test` 20/0, Funplay 진단 0. 창 없는 검사만 수행했고 시각 체감은 사용자 확인 대기다.
+## 2026-10-28 KST — 스페셜 카드 전체 정합성 후속 — Codex GPT-5
+
+- 사용자 승인으로 활성 스페셜 카드 16종의 실제 적용값과 카드 표기를 다시 맞췄다. `치명 각성`은 공통 기본 치명타 5%와 기본 치명타 피해 200%를 포함한 실제 전투값을 표시한다. 선택 재구성·등급 상승·선택지 확장·점수·소원·콤보·대쉬·비상 복구도 더 이상 일반적인 단계 문구를 쓰지 않고 각자의 실제 현재→선택 후 상태를 표시한다.
+- `소원 성취`가 방금 지급한 카드의 정확한 이름을 카드에 표시하도록 마지막 지급 정보를 보존한다. 감사 중 의심했던 단계형 카드 `line_picks` 누락은 재현되지 않았다. 소원 후보는 확장 단계형 카드가 아니라 카탈로그 카드이므로 규칙을 임의로 넓히지 않았다.
+- `선택 재구성`의 카탈로그·단계 문구를 동일 등급 카드 1장 새로고침과 공유 횟수로 통일하고, 실제 UI에서 사용되지 않던 전체 카드 재추첨 메서드와 래퍼를 제거했다. 기존 개별 새로고침은 등급 유지와 1회 소비를 그대로 보장한다.
+- 검증: Funplay `get_script_errors` 183/0, 오류 콘솔 0, 플레이 중 아님. 무창·Dummy audio 회귀는 special core 15/0(등급 상승 4,000회 포함), special balance 36/0, UI input 119/0, operational UI 87/0, card effects 87/0. 실제 카드 화면의 글자 배치·가독성은 사용자가 플레이할 때 확인해야 한다.
+- 변경 범위: `data/source_catalog.json`, `scripts/core/card_rules.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`, `tests/special_core_test.gd`, 기존 미추적 `tests/special_balance_1024_test.gd`, 공유 상태 문서. 전체 큐는 기존 22/31을 유지하며 병렬 카드 UI 작업은 `awaiting_verification`이다.
+
+## 2026-10-28 KST — 감염 팔레트·레벨업 광기둥·전설 예고음·처형 후속 — Codex GPT-5
+
+- 사진에서 색이 유지되던 감염 산탄·지뢰·블랙홀·레이저·시공 도약을 조사했다. 공통 감염색 이후 각 렌더 함수가 고정 분홍/주황/청색 팔레트를 다시 적용하던 것이 원인이었다. 몸체를 `#430769`, 그림자를 `#020107/#190329` 계열로 낮추고 각 특수체의 광원·원반·포신·글리치 잔상까지 감염 전용 흑자주색으로 분기했다.
+- 레벨업 광기둥의 중심 폴리곤이 기체 높이에서 끝나던 부분을 62~72px 아래까지 이어지는 투명 꼬리로 바꿨다. 외곽 발광뿐 아니라 흰 중심광도 함께 페이드되어 방패 위 수평 절단선이 남지 않는다.
+- 전설 이상 카드의 예고음은 `age < start` 분기 안에 `age >= start` 공개 로직이 잘못 중첩돼 공개 전환이 절대 실행되지 않던 것이 원인이었다. 형제 분기로 고치고, 2.3초 동안 간격이 서서히 좁아지는 부드러운 저역 펄스와 아주 약한 상승음을 새로 합성했다. peak 0.11로 카드 뒤집기/고등급 확정음보다 뒤에 위치시키고 한국어 리스너를 134개 파일로 재생성했다.
+- 전설 카드 `공허 처형탄`을 `처형`으로 복원했다. 최대 획득은 3회에서 2회로 줄이고 처형 기준은 25%→50%, 최종 하드캡 50%로 변경했다. 기존 `exec_pct` 보너스도 최종 50%를 넘지 않는다.
+- 검증은 사용자 실행 장면을 중지·재시작·포커스·캡처하지 않고 수행했다. Funplay 전체 GDScript 283/0, 오류 콘솔 0; `visual_fixes_1020_test` 106/0, `special_enemies_test` 32/0, `perk_test` 56/0, `reported_ui_bugs_test` 5/0. 별도 오디오 통합 스크립트는 기능 설정 없이 직접 실행하면 기존 전제 때문에 초반 실패하므로 현재 증거로 사용하지 않았다. 실제 화면 색감·광기둥 자연스러움·청감은 사용자 확인 대기다.

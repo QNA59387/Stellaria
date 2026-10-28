@@ -44,13 +44,14 @@ func verify() -> void:
 			bounded = bounded and s.enemies.size()-s.minion_count() <= 20 and s.bullets.size() <= 180 and s.hostile.size() <= 240 and s.trails.size() <= 220 and s.prism_waves.size() <= 216
 			for enemy: Dictionary in s.enemies:
 				finite = finite and is_finite(enemy.pos.x) and is_finite(enemy.pos.y) and is_finite(enemy.hp)
-			for key: String in ["hostile","prism_waves","temporal_summons","mine_zones","waves","trails"]:
+			# mine_zones was deliberately removed with the travelling void-mine blast field.
+			for key: String in ["hostile","prism_waves","temporal_summons","waves","trails"]:
 				if not s.get(key).is_empty(): live_patterns[key] = true
 		check(not s.over and s.elapsed >= start+120,"%dfps two simulated minutes complete" % fps)
 		check(seen.size() == State.IMPLEMENTED_KINDS.size(),"%dfps all %d implemented kinds injected across combined encounters" % [fps, State.IMPLEMENTED_KINDS.size()])
 		check(bounded and finite,"%dfps caps and finite positions stay valid" % fps)
 		check(s.kills > 0 and card_count > 0,"%dfps combat and growth continue" % fps)
-		check(live_patterns.size() == 6,"%dfps every special hazard collection becomes active" % fps)
+		check(live_patterns.size() == 5,"%dfps every retained special hazard collection becomes active" % fps)
 		s.cards.clear(); s.paused = true
 		var snapshot := [s.elapsed,s.player,s.enemies.duplicate(true),s.hostile.duplicate(true),s.prism_waves.duplicate(true),s.temporal_summons.duplicate(true)]
 		s.tick(1,Vector2.ONE,Vector2.ZERO)

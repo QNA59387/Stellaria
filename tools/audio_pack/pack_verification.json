@@ -1,5 +1,5 @@
 {
-  "checks": 465,
+  "checks": 549,
   "failures": 0,
   "static_event_ids": [
     "blast",
@@ -11,6 +11,7 @@
     "boss_skill",
     "dash",
     "divine",
+    "enemy_dash",
     "enemy_shoot",
     "explosion",
     "gravity_pull",
@@ -27,6 +28,7 @@
     "sniper",
     "teleport",
     "ultimate",
+    "ultimate_",
     "upgrade",
     "wave",
     "xp"

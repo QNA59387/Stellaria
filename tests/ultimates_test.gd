@@ -76,11 +76,11 @@ func verify() -> void:
 	var hp0: float = s.hp; var sh0: float = s.shield
 	fire(s)
 	s.hurt(500.0)
-	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 500.0), "철벽 요새: nothing gets through, the damage is stored")
-	check(is_equal_approx(Ultimates.fortress_charge(s), minf(10.0, 500.0 / s.max_hp)), "the charge is the stored damage over max health, up to 1000% (2026-10-23)")
+	check(is_equal_approx(s.hp, hp0) and is_equal_approx(s.shield, sh0) and is_equal_approx(s.ult_absorbed, 1250.0), "철벽 요새: nothing gets through and blocked damage is stored at 250%")
+	check(is_equal_approx(Ultimates.fortress_charge(s), minf(10.0, 1250.0 / s.max_hp)), "the amplified stored damage is measured over max health, up to 1000%")
 	s.ult_absorbed = 100000.0
 	check(is_equal_approx(Ultimates.fortress_charge(s), 10.0) and is_equal_approx(Ultimates.fortress_power(s), s.attack_damage() * 104.0), "and the shockwave follows attack: 50x at 100%, 104x at 1000%")
-	# Hugging an enemy through the whole 6 s reaches 1000% (user: it must be reachable).
+	# The shortened 3 s fortress reaches 600% through continuous ramming.
 	var hug := fresh("titan")
 	var wall := target(hug, hug.player, 1.0e9)
 	fire(hug)
@@ -89,7 +89,7 @@ func verify() -> void:
 		wall.pos = hug.player; wall.velocity = Vector2.ZERO # a wall held in place (collisions push bodies apart since 2026-10-24)
 		hug.tick(1.0 / 60.0, Vector2.ZERO, hug.player, false)
 		top = maxf(top, Ultimates.fortress_charge(hug))
-	check(top >= 10.0 - 0.001, "ramming through 철벽 요새 reaches 1000%% (got %d%%)" % roundi(top * 100.0))
+	check(top >= 6.0 - 0.001 and top < 6.5, "ramming through the 3 s 철벽 요새 reaches about 600%% (got %d%%)" % roundi(top * 100.0))
 	s.ult_absorbed = 500.0
 	for i in 70: s.tick(0.1, Vector2.ZERO, s.player, false)
 	check(s.ult_fortress <= 0.0 and near.hp < 1000.0 and s.ult_absorbed == 0.0, "and goes out as a shockwave when it ends")

@@ -35,10 +35,18 @@ func _test() -> void:
 	check(audio.enabled, "enabled explicitly with Dummy driver")
 	audio.set_process(false)
 	var app: Node = root.get_node("App")
+	# Isolate this test process from the user's saved category mutes. No settings save.
+	app.settings_path = ""
+	var bus_snapshot := {}
+	for category: String in ["Shot", "Hit", "Enemy", "Shield", "Ambient"]:
+		var index := AudioServer.get_bus_index(category)
+		bus_snapshot[index] = [AudioServer.get_bus_volume_db(index), AudioServer.is_bus_mute(index)]
+		AudioServer.set_bus_volume_db(index, 0)
+		AudioServer.set_bus_mute(index, false)
 	var music_bus := AudioServer.get_bus_index("Music")
 	var music_gain := AudioServer.get_bus_volume_db(music_bus)
 	var master_gain := AudioServer.get_bus_volume_db(0)
-	check(Library.CUES.size() == 54, "54 logical cues")
+	check(Library.CUES.size() == 60, "60 logical cues including six ship ultimates")
 	for key: String in Library.CUES:
 		var cue: Dictionary = Library.CUES[key]
 		for stream: AudioStream in cue.streams:
@@ -56,7 +64,7 @@ func _test() -> void:
 	audio.play_cue("kill")
 	AudioServer.set_bus_volume_db(hit_bus, -12)
 	audio._process(0)
-	check(is_equal_approx(audio.voices[0].player.volume_db, -15), "live category adjustment plus headroom")
+	check(is_equal_approx(audio.voices[0].player.volume_db, -18), "live category adjustment plus current headroom")
 	AudioServer.set_bus_mute(hit_bus, true)
 	audio._process(0)
 	check(audio.voices[0].player.volume_db <= -80, "mute affects existing voice")
@@ -67,7 +75,7 @@ func _test() -> void:
 	audio.preview("Master")
 	check(audio.voices.size() == 1 and audio.voices[0].category == "Master", "preview category preserved")
 	audio._process(0)
-	check(is_equal_approx(audio.voices[0].player.volume_db, -3.0), "master preview not attenuated twice")
+	check(is_equal_approx(audio.voices[0].player.volume_db, -6.0), "master preview receives headroom exactly once")
 	audio.preview("Master")
 	check(audio.voices.size() == 1, "preview rate limited")
 	reset()
@@ -108,8 +116,42 @@ func _test() -> void:
 	var enemy_dashes := count("enemy_dash")
 	fake.state.dash_time = .15
 	fake.state.event.emit("dash")
-	fake.state.event.emit("dash")
+	fake.state.event.emit("enemy_dash")
 	check(count("dash") == player_dashes+1 and count("enemy_dash") == enemy_dashes+1, "player and overlapping enemy dash distinguished")
+	reset()
+	check(audio.play_cue("enemy_dash") and audio.play_cue("rush"), "two whooshes may overlap")
+	audio.last_play.erase("enemy_dash")
+	check(not audio.play_cue("enemy_dash") and audio.voices.size()==2, "combined whoosh family capped at two")
+	var pitch_values := {}
+	var streams_seen := {}
+	var whoosh_rng_before: int = fake.state.rng.state
+	for i in 20:
+		reset()
+		audio.play_cue("enemy_dash")
+		var voice: AudioStreamPlayer = audio.voices[0].player
+		check(voice.pitch_scale >= .96 and voice.pitch_scale <= 1.04, "whoosh pitch within four percent")
+		pitch_values[voice.pitch_scale] = true
+		streams_seen[voice.stream.resource_path] = true
+	check(pitch_values.size()>1 and streams_seen.size()==4, "independent pitch randomness and four variations")
+	check(fake.state.rng.state==whoosh_rng_before, "pitch randomizer does not change gameplay RNG")
+	for ship: String in ["orion", "flare", "splitter", "titan", "swift", "piercer"]:
+		reset()
+		fake.state.ship_id=ship
+		fake.state.ult_charge=100
+		var personal := count("ultimate_"+ship)
+		var common := count("ultimate")
+		check(fake.state.try_ultimate(), "actual ultimate activates " + ship)
+		check(count("ultimate_"+ship)==personal+1, "actual state routes unique ultimate " + ship)
+		check(count("ultimate")==common, "no shared ultimate double sound " + ship)
+	# Real resources resolve to the new files, with native seamless looping.
+	var music_director = load("res://scripts/core/music_director.gd")
+	for music_key: String in ["boss1_p2", "boss2_p2", "boss2_p3", "boss2_awake"]:
+		var path: String = music_director.stream_path(music_key)
+		var expected_path := "res://assets/audio/music-boss2_p3.wav" if music_key == "boss2_awake" else "res://assets/audio/music-%s.wav" % music_key
+		check(path == expected_path, "phase resolves to its authored movement " + music_key)
+		var stream: AudioStreamWAV = load(path)
+		check(stream != null and stream.get_length()>=60 and stream.get_length()<=120, "phase WAV duration " + music_key)
+		check(stream.loop_mode==AudioStreamWAV.LOOP_FORWARD, "native music loop " + music_key)
 	reset()
 	var normal_hits := count("hit_enemy")
 	var crits := count("crit")
@@ -247,6 +289,9 @@ func _test() -> void:
 	audio.detach_run()
 	await process_frame
 	# Let the Dummy mix thread retire stopped playbacks before engine shutdown.
+	for index: int in bus_snapshot:
+		AudioServer.set_bus_volume_db(index, bus_snapshot[index][0])
+		AudioServer.set_bus_mute(index, bus_snapshot[index][1])
 	await create_timer(.15).timeout
 	print("SFX_TEST checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

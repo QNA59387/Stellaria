@@ -12,3 +12,17 @@ CREATE TABLE IF NOT EXISTS scores (
 
 CREATE INDEX IF NOT EXISTS scores_event_score
   ON scores(event_id, score DESC, elapsed ASC, recorded_at ASC);
+
+CREATE TABLE IF NOT EXISTS performance_reports (
+  event_id TEXT NOT NULL,
+  report_id TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  ship TEXT NOT NULL,
+  duration REAL NOT NULL,
+  sample_count INTEGER NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY (event_id, report_id)
+);
+
+CREATE INDEX IF NOT EXISTS performance_event_recorded
+  ON performance_reports(event_id, recorded_at DESC);

@@ -84,9 +84,11 @@ func verify() -> void:
 	for time in range(0,900,7):
 		for flags: Array in [[false,false],[true,false],[false,true]]:
 			every_key = every_key and Music.key_for(time,flags[0],flags[1]) in Music.KEYS
-	check(every_key and Music.KEYS.size() == 12 and Music.IDLE_KEY in Music.KEYS,"every selected key is a known track (eight source tracks and four boss phases since 2026-10-22)")
+	check(every_key and Music.KEYS.size() == 13 and Music.IDLE_KEY in Music.KEYS and "pause" in Music.KEYS,"every selected key plus the calm pause movement is known")
 	for key: String in Music.KEYS:
 		check(FileAccess.file_exists(Music.stream_path(key)),"music file present for %s" % key)
+	check(Music.stream_path("early1") == "res://assets/audio/music-gameplay.wav" and Music.stream_path("late2") == Music.stream_path("early1"),"ordinary sectors share the authored gameplay loop")
+	check(Music.stream_path("boss2_awake") == Music.stream_path("boss2_p3"),"the awakening keeps the third and final boss movement")
 
 	# --- Director: one path, no restart while the key is unchanged.
 	var director := Music.new()
@@ -106,7 +108,7 @@ func verify() -> void:
 	s.boss_intro = 2.0
 	check(Music.key_for_state(s) == "boss1","boss track already plays during the intro")
 	s.paused = true
-	check(Music.key_for_state(s) == "boss1","pause keeps the boss track")
+	check(Music.key_for_state(s) == "pause","pause replaces the boss track with the calm pause movement")
 	s.paused = false; s.boss_intro = 0
 	Effects.damage(s,e,e.hp+1); s.tick(0,Vector2.ZERO,s.player,false)
 	check(Boss.current(s).is_empty() and Music.key_for_state(s) == "mid2","boss defeat returns to the sector track")
@@ -141,11 +143,11 @@ func verify() -> void:
 	check(visible_markers.size() == 1 and is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.5),"mid boss bar shows one marker at 50%")
 	check(marker_contrast(run,visible_markers[0]) > 0.25,"mid boss marker is not drawn in the bar fill colour")
 	run.state.paused = true; run._update_music()
-	check(run.music.key == "boss1" and run.music.switches == 2,"pause does not change or restart the track")
+	check(run.music.key == "pause" and run.music.switches == 3,"pause changes once to the calm pause track")
 	run.state.paused = false; run.state.boss_intro = 0
 	Effects.damage(run.state,e,e.hp+1); run.state.tick(0,Vector2.ZERO,run.state.player,false)
 	run._update_music(); run._update_hud()
-	check(run.music.key == "mid2" and run.music.switches == 3,"run returns to the sector track after the boss")
+	check(run.music.key == "mid2" and run.music.switches == 4,"resume then boss defeat returns to the sector track")
 	check(run.boss_markers.all(func(marker: ColorRect) -> bool: return not marker.visible),"markers hide without a boss")
 	run.state.discovered[13] = true; run._show_codex()
 	run.panel.book.select_id(13)
@@ -161,7 +163,7 @@ func verify() -> void:
 	check(is_equal_approx(visible_markers[0].position.x+1.5,run.boss_health.size.x*0.5),"final boss marker sits at 50% of the bar")
 	check(marker_contrast(run,visible_markers[0]) > 0.25,"final boss marker is not drawn in the bar fill colour")
 	run.state.finish(); run._update_music(); run._update_music()
-	check(run.music.key == "early1" and run.music.switches == 5,"death returns to early1 once")
+	check(run.music.key == "early1" and run.music.switches == 6,"death returns to early1 once")
 	check(audio_players(run) == 0,"still no audio player after the whole sequence")
 	run.queue_free(); await process_frame
 	print("BOSS_CODEX_MUSIC checks=%d failures=%d" % [checks,failures])

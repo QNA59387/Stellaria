@@ -43,6 +43,7 @@ class FakeRun extends RefCounted:
 	var started_at := "2026-10-12T10:00:00"
 	var ended_at := "2026-10-12T10:05:00"
 	var run_id := ""
+	var ship_id := "" # RunState before apply_ship; record_meta falls back to Orion.
 
 var checks := 0
 var failures := 0

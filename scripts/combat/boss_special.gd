@@ -130,7 +130,7 @@ static func _throw_rocks(s: RefCounted, dt: float) -> void:
 		if e.is_empty(): rock.erase("throw_owner"); continue
 		if bool(rock.get("thrown",false)):
 			rock.pos = Vector2(rock.pos)+Vector2(rock.throw_dir)*THROW_SPEED*dt
-			if s.player.distance_to(rock.pos) < float(rock.radius)+8.5:
+			if s.hit_center().distance_to(rock.pos) < float(rock.radius)+s.hit_radius():
 				s.hurt(ranged(s,e)*1.6)
 				s.effect.emit("boss_phase",rock.pos,Vector2.ZERO,float(rock.radius)+30.0)
 				s.enemies.erase(rock)
@@ -151,20 +151,20 @@ static func _throw_rocks(s: RefCounted, dt: float) -> void:
 				s.event.emit("boss_skill")
 
 ## The final boss's mini cutters (user request 2026-10-23): when the evolved form falls to half health it calls one mini 절단자
-## (5000 health). It aims, dashes at the ship, and at the end of the dash it is gone: an explosion stays where it ended and it splits
-## into two tiny ones (1000 health) that do the same, without splitting again. Dash reach and explosion size go with the size.
-# 2026-10-24: 0.85 of a 절단자, then two of 0.5 (they were far too small).
-const MINI_CUTTER := {"mini": {"health": 5000.0, "radius": 85.0, "reach": 620.0, "blast": 190.0, "aim": 0.85},
-	"tiny": {"health": 1000.0, "radius": 50.0, "reach": 430.0, "blast": 130.0, "aim": 0.65}}
+## It is a real scaled cutter rather than a placeholder enemy: the 85% body performs one cut, splits
+## into two 60% bodies, and those disappear after their own cuts. They cannot be targeted or damaged,
+## but their physical bodies still catch player shots. Their attacks use ordinary damage rules.
+const MINI_CUTTER := {"mini": {"radius": 85.0, "reach": 620.0, "aim": 0.85},
+	"tiny": {"radius": 60.0, "reach": 430.0, "aim": 0.65}}
 const MINI_DASH_SPEED := 1300.0
-const MINI_BLAST_DELAY := 0.5
 
 static func _spawn_mini_cutter(s: RefCounted, boss: Dictionary, size: String, at: Vector2) -> void:
 	var spec: Dictionary = MINI_CUTTER[size]
 	var cutter: Dictionary = s.spawn_enemy(at, 26)
 	cutter.mini_cutter = size; cutter.mini_owner = int(boss.id)
-	cutter.max_hp = float(spec.health); cutter.hp = cutter.max_hp; cutter.radius = float(spec.radius)
+	cutter.max_hp = 1.0; cutter.hp = 1.0; cutter.radius = float(spec.radius)
 	cutter.speed = 0.0; cutter.velocity = Vector2.ZERO; cutter.boss_summoned = true; cutter.entered = true
+	cutter.untargetable = true
 	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.player; cutter.dash = 0.0
 
 static func step_mini_cutters(s: RefCounted, dt: float) -> void:
@@ -189,19 +189,16 @@ static func step_mini_cutters(s: RefCounted, dt: float) -> void:
 		var old: Vector2 = cutter.pos
 		cutter.pos = Vector2(cutter.pos) + Vector2(cutter.velocity).normalized() * step
 		cutter.mc_left = float(cutter.mc_left) - step
-		if not bool(cutter.mc_hit) and Geometry2D.get_closest_point_to_segment(s.player, old, cutter.pos).distance_to(s.player) < float(cutter.radius) + 8.5:
+		if not bool(cutter.mc_hit) and Geometry2D.get_closest_point_to_segment(s.hit_center(), old, cutter.pos).distance_to(s.hit_center()) < float(cutter.radius) + s.hit_radius():
 			cutter.mc_hit = true
 			var owner_boss := owner(s, int(cutter.mini_owner))
 			s.hurt(ranged(s, owner_boss) * 1.3 if not owner_boss.is_empty() else 40.0)
 		var out: bool = not s.field.grow(-float(cutter.radius)).has_point(cutter.pos)
 		if float(cutter.mc_left) <= 0.0 or out:
 			cutter.pos = Vector2(cutter.pos).clamp(s.field.position + Vector2(30, 30), s.field.end - Vector2(30, 30))
-			var hurt: float = 40.0
 			var owner_boss := owner(s, int(cutter.mini_owner))
-			if not owner_boss.is_empty(): hurt = ranged(s, owner_boss) * 1.5
-			s.boss_zones.append({"owner": int(cutter.mini_owner), "shape": "ring", "pos": Vector2(cutter.pos), "inner": 0.0, "outer": float(spec.blast), "delay": MINI_BLAST_DELAY, "age": 0.0, "hit": false, "damage": hurt})
 			if String(cutter.mini_cutter) == "mini" and not owner_boss.is_empty():
-				var side: Vector2 = Vector2(cutter.velocity).normalized().orthogonal() * 46.0
+				var side: Vector2 = Vector2(cutter.velocity).normalized().orthogonal() * 56.0
 				_spawn_mini_cutter(s, owner_boss, "tiny", Vector2(cutter.pos) + side)
 				_spawn_mini_cutter(s, owner_boss, "tiny", Vector2(cutter.pos) - side)
 			s.enemies.erase(cutter)
@@ -246,7 +243,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		warp.life -= dt
 		if warp.life <= 0:
 			e.pos = warp.pos; e.velocity = Vector2.ZERO
-			if s.player.distance_to(e.pos) < e.radius+8.5+24: s.hurt(ranged(s,e))
+			if s.hit_center().distance_to(e.pos) < e.radius+s.hit_radius()+24: s.hurt(ranged(s,e))
 			s.effect.emit("boss_phase",e.pos,Vector2.ZERO,e.radius+55)
 			s.boss_teleports.erase(warp); s.event.emit("boss_skill")
 
@@ -256,7 +253,7 @@ static func advance_marks(s: RefCounted, dt: float) -> void:
 		mark.age += dt
 		if mark.age >= mark.delay and not mark.hit:
 			mark.hit = true
-			if s.player.distance_to(mark.pos) < mark.radius+8.5: s.hurt(mark.damage)
+			if s.hit_center().distance_to(mark.pos) < mark.radius+s.hit_radius(): s.hurt(mark.damage)
 			s.effect.emit("blast",mark.pos,Vector2.ZERO,mark.radius)
 		if mark.age >= mark.delay+0.45: s.boss_marks.erase(mark)
 
@@ -283,14 +280,14 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 		# The clock laser has a gap (a stretch of its length) the player can slip through.
 		var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
 		if h.get("clock",false) and s.BossMoves.covered(s,h.from,s.player): in_gap = true
-		if not in_gap and closest.distance_to(s.player) < 8.5+float(h.width)/2:
+		if not in_gap and closest.distance_to(s.hit_center()) < s.hit_radius()+float(h.width)/2:
 			s.hurt(h.damage); h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
 	return true
 
 static func constrain_player(s: RefCounted) -> void:
 	if s.boss_arena_radius < 700:
 		# The radius is kept in screen units and scaled to the field (the evolved final boss's is 1.5x).
-		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius*s.field_k()-8.5)
+		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius*s.field_k()-s.hit_radius())
 
 static func constrain_boss(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 14 or s.boss_arena_radius >= 700: return

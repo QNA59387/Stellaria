@@ -438,7 +438,9 @@ func _track_cards(run: Node, modal: String) -> void:
 		if tier >= 4 and age < start and not rolling.has(i):
 			rolling[i] = true
 			play_cue("card_roll")
-		# Run already stores the suspense-adjusted future flip timestamp.
+		# Run already stores the suspense-adjusted future flip timestamp.  This must be a
+		# sibling of the roll-start branch: while nested under `age < start` it could never
+		# become true, so neither the roll stop nor the actual reveal cues were reached.
 		if age >= start and not flipped.has(i):
 			flipped[i] = true
 			if tier >= 4: _stop_cue("card_roll")

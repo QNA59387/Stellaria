@@ -121,8 +121,16 @@ func verify() -> void:
 			for selection in 32:
 				if s.cards.is_empty(): break
 				s.choose_card(0)
-			s.advance_frame(1.0/60,Vector2.ZERO,s.player,false)
-			check(s.enemies.any(func(v: Dictionary) -> bool: return int(v.kind) not in [13,14] and not v.get("boss_summoned",false)),"ordinary spawning resumes after boss death")
+			# The final boss grants a five-second recovery window before ordinary spawns resume.
+			# Staged death completes first; the final boss then owns a five-second
+			# spawn grace. Close the three-pick reward that opens after the sequence.
+			for frame in 300: s.advance_frame(1.0 / 30.0,Vector2.ZERO,s.player,false)
+			for selection in 32:
+				if s.cards.is_empty(): break
+				s.choose_card(0)
+			s.advance_frame(0.1,Vector2.ZERO,s.player,false)
+			var resumed: bool = s.enemies.any(func(v: Dictionary) -> bool: return int(v.kind) not in [13,14] and not v.get("boss_summoned",false))
+			check(resumed,"ordinary spawning resumes after boss death (kind=%d elapsed=%.2f final_at=%.2f cards=%d dying=%s slot=%s)" % [kind, s.elapsed, s.final_boss_defeated_at, s.cards.size(), str(s.boss_dying), str(s.has_spawn_slot())])
 			var restarted := fresh()
 			check(restarted.boss_cores.is_empty() and restarted.pending_special_rewards.is_empty() and restarted.boss_intro == 0 and restarted.boss_arena_radius == 730,"restart has no inherited encounter state")
 	for kind in [13,14]:

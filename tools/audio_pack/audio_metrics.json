@@ -152,22 +152,82 @@
   {
     "id": "enemy_dash",
     "file": "02_위험/enemy_dash_01.wav",
-    "seconds": 0.12,
-    "peak_dbfs": -23.86,
-    "rms_dbfs": -31.92,
-    "dc": -1.514222886827257e-05,
+    "seconds": 0.32,
+    "peak_dbfs": -30.95,
+    "rms_dbfs": -45.33,
+    "dc": -1.473824183146159e-05,
     "clipped_samples": 0,
-    "sha256": "d589a88fbe33e840c482d1224071390f2cacd0d6090c9820c268712491fcdafb"
+    "sha256": "95f0141f75b6d7424362cb962da5bb0e7d8afa4591e0cd9c123f05be5be00bec"
+  },
+  {
+    "id": "enemy_dash",
+    "file": "02_위험/enemy_dash_02.wav",
+    "seconds": 0.34,
+    "peak_dbfs": -30.61,
+    "rms_dbfs": -45.29,
+    "dc": -1.5026915307138481e-05,
+    "clipped_samples": 0,
+    "sha256": "c87b99b13bbc351bdc0a88ba2a9f31513541c4be85934b29b3b94d7fd09523f1"
+  },
+  {
+    "id": "enemy_dash",
+    "file": "02_위험/enemy_dash_03.wav",
+    "seconds": 0.36,
+    "peak_dbfs": -29.76,
+    "rms_dbfs": -45.35,
+    "dc": -1.4932067305953414e-05,
+    "clipped_samples": 0,
+    "sha256": "f8efedda50ad751afa526b02f6bfaf97546817526a99bc7fda5f1f1ea4b0b113"
+  },
+  {
+    "id": "enemy_dash",
+    "file": "02_위험/enemy_dash_04.wav",
+    "seconds": 0.38,
+    "peak_dbfs": -29.71,
+    "rms_dbfs": -45.5,
+    "dc": -1.4972686767578124e-05,
+    "clipped_samples": 0,
+    "sha256": "6d434ae77310c712de9a3214d671670d8a22433632f89f5878aef0222176e875"
   },
   {
     "id": "rush",
     "file": "02_위험/rush_01.wav",
-    "seconds": 0.15,
-    "peak_dbfs": -22.85,
-    "rms_dbfs": -30.92,
-    "dc": -1.5263027615017362e-05,
+    "seconds": 0.32,
+    "peak_dbfs": -29.71,
+    "rms_dbfs": -44.46,
+    "dc": -1.5036265055338542e-05,
     "clipped_samples": 0,
-    "sha256": "9602b1fdeed24a07692caa8588a0eb9c27698d56a08789de1b96802b1f3f1497"
+    "sha256": "0e3b7eaca0b73a19c9af426cb662598f78dc61928fa412c1a8f4062304cdf9ce"
+  },
+  {
+    "id": "rush",
+    "file": "02_위험/rush_02.wav",
+    "seconds": 0.34,
+    "peak_dbfs": -29.79,
+    "rms_dbfs": -44.29,
+    "dc": -1.4953987271178002e-05,
+    "clipped_samples": 0,
+    "sha256": "9b811aca2ed606b2ca2907e47a62c5d86f1354ed549d09b0aaaedf92036aa84c"
+  },
+  {
+    "id": "rush",
+    "file": "02_위험/rush_03.wav",
+    "seconds": 0.36,
+    "peak_dbfs": -30.7,
+    "rms_dbfs": -44.15,
+    "dc": -1.4974452831127026e-05,
+    "clipped_samples": 0,
+    "sha256": "87edc516ebfec8ba3fc3d3622db28ff15891e0bfe964c57136cf91e13231a18a"
+  },
+  {
+    "id": "rush",
+    "file": "02_위험/rush_04.wav",
+    "seconds": 0.38,
+    "peak_dbfs": -29.72,
+    "rms_dbfs": -44.33,
+    "dc": -1.499443723444353e-05,
+    "clipped_samples": 0,
+    "sha256": "56cfe1c4053d05c92b6fdf3ca7115ff7ec67800e448054f19d8db97325f62c74"
   },
   {
     "id": "teleport",
@@ -638,5 +698,65 @@
     "dc": -1.529200871785482e-05,
     "clipped_samples": 0,
     "sha256": "ff51892f8a353f39cf74f2725b124bbbaf7c9cbc28bc3b75e997dead305004ce"
+  },
+  {
+    "id": "ultimate_orion",
+    "file": "04_특성스킬/ultimate_orion_01.wav",
+    "seconds": 1.1,
+    "peak_dbfs": -18.09,
+    "rms_dbfs": -31.22,
+    "dc": -1.3953122225674716e-05,
+    "clipped_samples": 0,
+    "sha256": "b906267b581880bba1e46ca7af3438f8e82b720a473597be4c53c3d952cb6056"
+  },
+  {
+    "id": "ultimate_flare",
+    "file": "04_특성스킬/ultimate_flare_01.wav",
+    "seconds": 1.6,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -33.39,
+    "dc": -2.058267593383789e-05,
+    "clipped_samples": 0,
+    "sha256": "61be157070aefedef68b28242555af196e42da18e7086a853cfb2399c8ab929a"
+  },
+  {
+    "id": "ultimate_splitter",
+    "file": "04_특성스킬/ultimate_splitter_01.wav",
+    "seconds": 1.25,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -36.21,
+    "dc": -1.4838155110677084e-05,
+    "clipped_samples": 0,
+    "sha256": "06e53f0043b1afcf30227e882ee48757ccf980bac496dc6cfb5f9928f5128eb4"
+  },
+  {
+    "id": "ultimate_titan",
+    "file": "04_특성스킬/ultimate_titan_01.wav",
+    "seconds": 1.15,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -33.63,
+    "dc": -1.380256984544837e-05,
+    "clipped_samples": 0,
+    "sha256": "bcb8382c8ed933f2b213420e3fa6681d9d7e41877e67aadeec5a742865057c96"
+  },
+  {
+    "id": "ultimate_swift",
+    "file": "04_특성스킬/ultimate_swift_01.wav",
+    "seconds": 1.35,
+    "peak_dbfs": -18.0,
+    "rms_dbfs": -33.64,
+    "dc": -1.0857287748360339e-05,
+    "clipped_samples": 0,
+    "sha256": "6f64b5c6bda219f9e753d39dd95efa3bf0a9e9af291729ae96a2613f9859d60a"
+  },
+  {
+    "id": "ultimate_piercer",
+    "file": "04_특성스킬/ultimate_piercer_01.wav",
+    "seconds": 1.7,
+    "peak_dbfs": -19.35,
+    "rms_dbfs": -31.22,
+    "dc": -1.4913596358953738e-05,
+    "clipped_samples": 0,
+    "sha256": "3ae1b24c35a1e80a715b31aa1ffa852557742e5d35f0972892675380e87f78da"
   }
 ]

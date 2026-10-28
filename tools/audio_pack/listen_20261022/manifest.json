@@ -1,0 +1,1052 @@
+{
+  "shoot": {
+    "label": "주포 · 네온 펄스",
+    "group": "01_무기",
+    "files": [
+      "01_무기/shoot_01.wav",
+      "01_무기/shoot_02.wav",
+      "01_무기/shoot_03.wav"
+    ],
+    "bus": "Shot",
+    "priority": 1,
+    "voices": 2,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -38,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-sf-sweep",
+    "lowpass_hz": null,
+    "selected_prototype": "R4-B",
+    "variant_policy": "identical auditioned B in each slot"
+  },
+  "drone": {
+    "label": "드론 · 가벼운 금속 펄스",
+    "group": "01_무기",
+    "files": [
+      "01_무기/drone_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 1,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -40,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "hit_enemy": {
+    "label": "적 명중 · 크리스탈 탭",
+    "group": "01_무기",
+    "files": [
+      "01_무기/hit_enemy_01.wav",
+      "01_무기/hit_enemy_02.wav",
+      "01_무기/hit_enemy_03.wav"
+    ],
+    "bus": "Hit",
+    "priority": 1,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -40,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-sf-sweep",
+    "lowpass_hz": null,
+    "selected_prototype": "R4-B",
+    "variant_policy": "identical auditioned B in each slot"
+  },
+  "crit": {
+    "label": "치명타 · 날카로운 탭",
+    "group": "01_무기",
+    "files": [
+      "01_무기/crit_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "kill": {
+    "label": "적 처치 · 작은 톡",
+    "group": "01_무기",
+    "files": [
+      "01_무기/kill_01.wav",
+      "01_무기/kill_02.wav",
+      "01_무기/kill_03.wav"
+    ],
+    "bus": "Hit",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -36,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-sf-sweep",
+    "lowpass_hz": null,
+    "selected_prototype": "R4-B",
+    "variant_policy": "identical auditioned B in each slot"
+  },
+  "enemy_shoot": {
+    "label": "적 발사 · 낮은 펄스",
+    "group": "02_위험",
+    "files": [
+      "02_위험/enemy_shoot_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "sniper": {
+    "label": "저격 발사 · 긴 에너지 탄",
+    "group": "02_위험",
+    "files": [
+      "02_위험/sniper_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "laser": {
+    "label": "적 레이저 · 절삭음",
+    "group": "02_위험",
+    "files": [
+      "02_위험/laser_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.35,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "dash": {
+    "label": "플레이어 대시 · 짧은 바람",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/dash_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "finite-motion-gesture",
+    "lowpass_hz": 2400
+  },
+  "enemy_dash": {
+    "label": "돌진 운석 · 슈욱",
+    "group": "02_위험",
+    "files": [
+      "02_위험/enemy_dash_01.wav",
+      "02_위험/enemy_dash_02.wav",
+      "02_위험/enemy_dash_03.wav",
+      "02_위험/enemy_dash_04.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 2,
+    "cooldown": 0.065,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -44,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "noise-whoosh",
+    "lowpass_hz": 2400,
+    "pitch_random": 0.04,
+    "voice_group": "whoosh",
+    "group_voices": 2
+  },
+  "rush": {
+    "label": "절단자 · 낮은 슈욱",
+    "group": "02_위험",
+    "files": [
+      "02_위험/rush_01.wav",
+      "02_위험/rush_02.wav",
+      "02_위험/rush_03.wav",
+      "02_위험/rush_04.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 2,
+    "cooldown": 0.065,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -43,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "noise-whoosh",
+    "lowpass_hz": 2400,
+    "pitch_random": 0.04,
+    "voice_group": "whoosh",
+    "group_voices": 2
+  },
+  "teleport": {
+    "label": "순간이동 · 공간 굴절",
+    "group": "02_위험",
+    "files": [
+      "02_위험/teleport_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.22,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "finite-motion-gesture",
+    "lowpass_hz": 2400
+  },
+  "explosion": {
+    "label": "폭발 · 둥근 충격",
+    "group": "02_위험",
+    "files": [
+      "02_위험/explosion_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "mine": {
+    "label": "공허지뢰 · 저음 파열",
+    "group": "02_위험",
+    "files": [
+      "02_위험/mine_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.3,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "wave": {
+    "label": "충격파 · 둥근 에너지 파동",
+    "group": "02_위험",
+    "files": [
+      "02_위험/wave_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.35,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "gravity_pull": {
+    "label": "중력 · 흡입 굴절",
+    "group": "02_위험",
+    "files": [
+      "02_위험/gravity_pull_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.7,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -34,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "hatch": {
+    "label": "부화 · 분리 신호",
+    "group": "02_위험",
+    "files": [
+      "02_위험/hatch_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.3,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "shield_cast": {
+    "label": "방어막 생성 · 에너지 상승",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/shield_cast_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.4,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "shield_hit": {
+    "label": "방어막 피격 · 유리 공명",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/shield_hit_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "shield_break": {
+    "label": "방어막 파괴 · 공명 붕괴",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/shield_break_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 0.4,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "hurt": {
+    "label": "플레이어 피격 · 둔한 충격",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/hurt_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-sf-sweep",
+    "lowpass_hz": null,
+    "selected_prototype": "R4-B",
+    "variant_policy": "identical auditioned B in each slot"
+  },
+  "burn": {
+    "label": "지속 화상 · 작은 두 박자",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/burn_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.45,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -38,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "parry": {
+    "label": "패링 · 밝은 반사음",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/parry_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "phase": {
+    "label": "회피 · 얇은 위상음",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/phase_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "finite-motion-gesture",
+    "lowpass_hz": 2400
+  },
+  "revive": {
+    "label": "부활 · 복구 코드",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/revive_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -28,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "death": {
+    "label": "플레이어 사망 · 코어 붕괴",
+    "group": "03_기동방어",
+    "files": [
+      "03_기동방어/death_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 7,
+    "voices": 1,
+    "cooldown": 1.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -27,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "chain": {
+    "label": "전기 연쇄 · 짧은 아크",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/chain_01.wav",
+      "04_특성스킬/chain_02.wav",
+      "04_특성스킬/chain_03.wav"
+    ],
+    "bus": "Shot",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -37,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "freeze": {
+    "label": "빙결 · 맑은 결정음",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/freeze_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.35,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "blast": {
+    "label": "폭발 특성 · 작은 충격",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/blast_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.22,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "nova": {
+    "label": "노바 · 에너지 확산",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/nova_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "singularity": {
+    "label": "특이점 · 낮은 흡입",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/singularity_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "sun": {
+    "label": "태양 광선 · 부드러운 빔",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/sun_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.45,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "judgment": {
+    "label": "심판 · 깊은 파열",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/judgment_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.7,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "execute": {
+    "label": "처형 · 절단 신호",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/execute_01.wav"
+    ],
+    "bus": "Shot",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.3,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "ultimate": {
+    "label": "궁극기 발동 · 코어 방출",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -28,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "ultimate_ready": {
+    "label": "궁극기 준비 · 3음 신호",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_ready_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 1,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "xp": {
+    "label": "경험치 · 작은 유리 방울",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/xp_01.wav",
+      "05_성장보상/xp_02.wav",
+      "05_성장보상/xp_03.wav"
+    ],
+    "bus": "Hit",
+    "priority": 1,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -40,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "buff": {
+    "label": "버프 획득 · 맑은 확인음",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/buff_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.3,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -32,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "levelup": {
+    "label": "레벨업 · 상승 아르페지오",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/levelup_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 0.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "card_deal": {
+    "label": "카드 등장 · 얇은 스윕",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/card_deal_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "card_flip": {
+    "label": "카드 뒤집기 · 짧은 스냅",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/card_flip_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -34,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "card_rare": {
+    "label": "고등급 공개 · 크리스탈 공명",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/card_rare_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "short-glass",
+    "lowpass_hz": 3200
+  },
+  "upgrade": {
+    "label": "강화 선택 · 확정 신호",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/upgrade_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "divine": {
+    "label": "특전·스페셜 선택 · 긴 확인음",
+    "group": "05_성장보상",
+    "files": [
+      "05_성장보상/divine_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 0.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "boss": {
+    "label": "보스 등장 · 경고 코드",
+    "group": "06_보스",
+    "files": [
+      "06_보스/boss_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 1.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -28,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "boss_skill": {
+    "label": "보스 패턴 예고 · 2음 경고",
+    "group": "06_보스",
+    "files": [
+      "06_보스/boss_skill_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 4,
+    "voices": 1,
+    "cooldown": 0.45,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -31,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "boss_laser": {
+    "label": "보스 빔 · 깊은 방출",
+    "group": "06_보스",
+    "files": [
+      "06_보스/boss_laser_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 5,
+    "voices": 1,
+    "cooldown": 0.4,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -29,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-pluck",
+    "lowpass_hz": 2400
+  },
+  "boss_phase": {
+    "label": "보스 전환 · 에너지 증폭",
+    "group": "06_보스",
+    "files": [
+      "06_보스/boss_phase_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 1,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -28,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "articulated-signal",
+    "lowpass_hz": 2400
+  },
+  "boss_defeated": {
+    "label": "보스 격파 · 붕괴와 해소",
+    "group": "06_보스",
+    "files": [
+      "06_보스/boss_defeated_01.wav"
+    ],
+    "bus": "Enemy",
+    "priority": 7,
+    "voices": 1,
+    "cooldown": 1.5,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -27,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "muted-impact",
+    "lowpass_hz": 1200
+  },
+  "ui_hover": {
+    "label": "버튼 포커스 · 작은 틱",
+    "group": "07_UI",
+    "files": [
+      "07_UI/ui_hover_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 1,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -39,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "ui_click": {
+    "label": "버튼 선택 · 부드러운 클릭",
+    "group": "07_UI",
+    "files": [
+      "07_UI/ui_click_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 2,
+    "voices": 1,
+    "cooldown": 0.16,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -34,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "ui_open": {
+    "label": "메뉴 열기 · 짧은 상승음",
+    "group": "07_UI",
+    "files": [
+      "07_UI/ui_open_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "ui_close": {
+    "label": "메뉴 닫기 · 짧은 하강음",
+    "group": "07_UI",
+    "files": [
+      "07_UI/ui_close_01.wav"
+    ],
+    "bus": "Hit",
+    "priority": 3,
+    "voices": 1,
+    "cooldown": 0.25,
+    "source": "original dry synthesis",
+    "target_active_rms_dbfs": -33,
+    "offline_pitch": null,
+    "revision": "clean-r3",
+    "family": "dry-tactile",
+    "lowpass_hz": 2400
+  },
+  "ambient": {
+    "label": "우주선 내부 · 아주 낮은 잔향",
+    "group": "08_환경",
+    "files": [
+      "08_환경/ambient_01.wav"
+    ],
+    "bus": "Ambient",
+    "priority": 0,
+    "voices": 1,
+    "cooldown": 3,
+    "source": "sci-fi-sounds/Audio/spaceEngineLow_000.ogg",
+    "target_active_rms_dbfs": -48,
+    "offline_pitch": 1,
+    "revision": "clean-r3",
+    "family": "disabled-ambient-source",
+    "lowpass_hz": 2400
+  },
+  "ultimate_orion": {
+    "label": "오리온 역행 · 되감기와 시계",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_orion_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_flare": {
+    "label": "플레어 태양 폭발 · 깊은 폭음과 불길",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_flare_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_splitter": {
+    "label": "스플리터 번개 폭풍 · 천둥",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_splitter_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_titan": {
+    "label": "타이탄 철벽 요새 · 금속 방어막",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_titan_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_swift": {
+    "label": "스위프트 절대영도 · 얼음 결정",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_swift_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_piercer": {
+    "label": "피어서 절대 균열 · 어두운 흡입",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_piercer_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  }
+}

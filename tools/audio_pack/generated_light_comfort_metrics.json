@@ -1,0 +1,291 @@
+{
+  "blackhole_collapse_01.wav": {
+    "source": {
+      "seconds": 1.8,
+      "peak": 0.3394775,
+      "rms": 0.062656
+    },
+    "comfort_master": {
+      "seconds": 1.2,
+      "peak": 0.03,
+      "rms": 0.0061073
+    },
+    "profile": {
+      "peak": 0.03,
+      "rms": 0.0065,
+      "seconds": 1.2,
+      "presence": 0.62
+    }
+  },
+  "blackhole_loop_01.wav": {
+    "source": {
+      "seconds": 1.15,
+      "peak": 0.1668701,
+      "rms": 0.0311743
+    },
+    "comfort_master": {
+      "seconds": 1.15,
+      "peak": 0.0183233,
+      "rms": 0.0038
+    },
+    "profile": {
+      "peak": 0.02,
+      "rms": 0.0038,
+      "seconds": null,
+      "presence": 0.58,
+      "loop": true
+    }
+  },
+  "boss_defeated_01.wav": {
+    "source": {
+      "seconds": 4.5,
+      "peak": 0.4682617,
+      "rms": 0.0791982
+    },
+    "comfort_master": {
+      "seconds": 1.25,
+      "peak": 0.036,
+      "rms": 0.0058171
+    },
+    "profile": {
+      "peak": 0.036,
+      "rms": 0.0075,
+      "seconds": 1.25,
+      "presence": 0.66
+    }
+  },
+  "boss_laser_01.wav": {
+    "source": {
+      "seconds": 0.95,
+      "peak": 0.467804,
+      "rms": 0.0629495
+    },
+    "comfort_master": {
+      "seconds": 0.95,
+      "peak": 0.032,
+      "rms": 0.0044848
+    },
+    "profile": {
+      "peak": 0.032,
+      "rms": 0.0065,
+      "seconds": 1.05,
+      "presence": 0.58
+    }
+  },
+  "boss_skill_01.wav": {
+    "source": {
+      "seconds": 0.85,
+      "peak": 0.184021,
+      "rms": 0.0392734
+    },
+    "comfort_master": {
+      "seconds": 0.85,
+      "peak": 0.0259226,
+      "rms": 0.006
+    },
+    "profile": {
+      "peak": 0.03,
+      "rms": 0.006,
+      "seconds": 0.95,
+      "presence": 0.56
+    }
+  },
+  "card_roll_clean_01.wav": {
+    "source": {
+      "seconds": 2.25,
+      "peak": 0.4799805,
+      "rms": 0.0581948
+    },
+    "comfort_master": {
+      "seconds": 0.8,
+      "peak": 0.026,
+      "rms": 0.003338
+    },
+    "profile": {
+      "peak": 0.026,
+      "rms": 0.0048,
+      "seconds": 0.8,
+      "presence": 0.68
+    }
+  },
+  "flame_clean_01.wav": {
+    "source": {
+      "seconds": 0.19,
+      "peak": 0.0519714,
+      "rms": 0.0114405
+    },
+    "comfort_master": {
+      "seconds": 0.19,
+      "peak": 0.02,
+      "rms": 0.0037296
+    },
+    "profile": {
+      "peak": 0.02,
+      "rms": 0.0038,
+      "seconds": 0.46,
+      "presence": 0.58
+    }
+  },
+  "hit_enemy_01.wav": {
+    "source": {
+      "seconds": 0.24,
+      "peak": 0.1115112,
+      "rms": 0.0192033
+    },
+    "comfort_master": {
+      "seconds": 0.24,
+      "peak": 0.0162572,
+      "rms": 0.0032
+    },
+    "profile": {
+      "peak": 0.018,
+      "rms": 0.0032,
+      "seconds": 0.24,
+      "presence": 0.54
+    }
+  },
+  "infected_death_01.wav": {
+    "source": {
+      "seconds": 1.0,
+      "peak": 0.2564392,
+      "rms": 0.0444624
+    },
+    "comfort_master": {
+      "seconds": 0.7,
+      "peak": 0.027,
+      "rms": 0.0051134
+    },
+    "profile": {
+      "peak": 0.027,
+      "rms": 0.0052,
+      "seconds": 0.7,
+      "presence": 0.58
+    }
+  },
+  "infected_emerge_01.wav": {
+    "source": {
+      "seconds": 1.2,
+      "peak": 0.3082275,
+      "rms": 0.0446551
+    },
+    "comfort_master": {
+      "seconds": 0.8,
+      "peak": 0.028,
+      "rms": 0.0051576
+    },
+    "profile": {
+      "peak": 0.028,
+      "rms": 0.0054,
+      "seconds": 0.8,
+      "presence": 0.58
+    }
+  },
+  "infected_rift_form_01.wav": {
+    "source": {
+      "seconds": 2.0,
+      "peak": 0.4876709,
+      "rms": 0.0558539
+    },
+    "comfort_master": {
+      "seconds": 1.0,
+      "peak": 0.03,
+      "rms": 0.00324
+    },
+    "profile": {
+      "peak": 0.03,
+      "rms": 0.0058,
+      "seconds": 1.0,
+      "presence": 0.56
+    }
+  },
+  "mine_01.wav": {
+    "source": {
+      "seconds": 1.15,
+      "peak": 0.2978516,
+      "rms": 0.0559681
+    },
+    "comfort_master": {
+      "seconds": 0.62,
+      "peak": 0.0207767,
+      "rms": 0.0045
+    },
+    "profile": {
+      "peak": 0.024,
+      "rms": 0.0045,
+      "seconds": 0.62,
+      "presence": 0.6
+    }
+  },
+  "projectile_curve_01.wav": {
+    "source": {
+      "seconds": 0.55,
+      "peak": 0.1378784,
+      "rms": 0.0207986
+    },
+    "comfort_master": {
+      "seconds": 0.48,
+      "peak": 0.021,
+      "rms": 0.00363
+    },
+    "profile": {
+      "peak": 0.021,
+      "rms": 0.0038,
+      "seconds": 0.48,
+      "presence": 0.54
+    }
+  },
+  "warning_lethal_01.wav": {
+    "source": {
+      "seconds": 0.95,
+      "peak": 0.3285828,
+      "rms": 0.0493456
+    },
+    "comfort_master": {
+      "seconds": 0.68,
+      "peak": 0.03,
+      "rms": 0.0048113
+    },
+    "profile": {
+      "peak": 0.03,
+      "rms": 0.0055,
+      "seconds": 0.68,
+      "presence": 0.52
+    }
+  },
+  "warning_general_01.wav": {
+    "source": {
+      "seconds": 0.75,
+      "peak": 0.1624756,
+      "rms": 0.0348961
+    },
+    "comfort_master": {
+      "seconds": 0.55,
+      "peak": 0.0193905,
+      "rms": 0.0045
+    },
+    "profile": {
+      "peak": 0.025,
+      "rms": 0.0045,
+      "seconds": 0.55,
+      "presence": 0.56
+    }
+  },
+  "wave_01.wav": {
+    "source": {
+      "seconds": 0.9,
+      "peak": 0.1991272,
+      "rms": 0.0394495
+    },
+    "comfort_master": {
+      "seconds": 0.66,
+      "peak": 0.0238416,
+      "rms": 0.0047
+    },
+    "profile": {
+      "peak": 0.025,
+      "rms": 0.0047,
+      "seconds": 0.66,
+      "presence": 0.6
+    }
+  }
+}

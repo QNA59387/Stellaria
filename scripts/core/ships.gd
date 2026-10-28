@@ -25,23 +25,23 @@ const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
 		"desc": "공격과 방어가 고른 입문용 기체.", "pros": "약점이 없어 어떤 카드와도 어울림", "cons": "특출난 강점도 없음",
-		"mods": {"crit": 0.05, "damage": 0.22, "hp": 50.0, "regen": 1.2, "shield": 50.0, "shield_regen": 0.6, "velocity": 0.0}, "cards": [],
-		"ultimate": {"name": "역행", "desc": "5초 전 자리로 돌아가 그때의 체력·보호막·스테미나를 되찾습니다. 출발·도착 지점에 충격파(공격력 21배, 밀침, 2초 감속), 도착 후 1초 무적."},
+		"mods": {"crit": 0.15, "damage": 0.35, "flat_damage": 8.0185185, "hp": 50.0, "regen": 1.2, "shield": 50.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.10, "velocity": 0.15}, "cards": [],
+		"ultimate": {"name": "역행", "desc": "5초 전 자리로 돌아가 그때의 체력·보호막·스테미나를 되찾습니다. 출발·도착 충격파가 적의 공격을 2초간 봉쇄하고, 도착 후 1초 무적이 됩니다."},
 		"style": {}},
 	{"id": "flare", "name": "플레어", "role": "화염형", "attr": "화염",
 		"desc": "탄이 적을 불태우는 화력형. 화염 속성으로 시작합니다.", "pros": "지속 피해와 높은 화력, 화염 카드가 처음부터 열림", "cons": "내구력과 보호막이 낮음",
-		"mods": {"crit": 0.03, "damage": 0.25, "rate": 0.15, "hp": -15.0, "shield": -5.0, "speed": -0.05, "incendiary": 2.0, "velocity": -0.10}, "cards": [],
+		"mods": {"crit": 0.03, "damage": 0.30, "rate": 0.22, "hp": -20.0, "shield": -5.0, "speed": -0.119047619, "incendiary": 2.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "태양 폭발", "desc": "8초 동안 화염 방사의 사거리가 30% 늘고 부채꼴이 30도 넓어집니다. 전방위 화염일 때는 사거리 30%와 화염 피해 30%가 늘어납니다."},
 		"style": {"hull": Color("fff1e6"), "neon": Color("ff7048"), "flame": Color("ff9a48"), "wing": 1.1}},
 	{"id": "splitter", "name": "스플리터", "role": "다중 사격형", "attr": "전기",
-		"desc": "처음부터 두 발씩 쏘고 번개가 이어지는 연사형. 한 발의 피해는 낮습니다. 전기 속성입니다.", "pros": "빠른 연사와 동시 사격으로 초반 정리가 쉬움", "cons": "한 발 한 발이 약하고 내구력이 낮음",
-		"mods": {"crit": 0.0, "damage": -0.2, "rate": 0.32, "hp": -30.0, "shield": -5.0, "shots": 1.0, "shock_shot": 1.0, "velocity": 0.20}, "cards": [],
-		"ultimate": {"name": "번개 폭풍", "desc": "3초 동안 무작위 적 셋에게 번개가 연달아 내리쳐 피해와 스턴을 줍니다."},
+		"desc": "한 번 공격할 때 잠시 뒤 한 번 더 발사하고, 주기적으로 4발씩 연발하는 사격형. 전기 속성입니다.", "pros": "빠른 연발과 주기적인 4발 사격으로 초반 정리가 쉬움", "cons": "한 발 한 발이 약하고 내구력이 낮음",
+		"mods": {"crit": 0.05, "damage": -0.10, "rate": 0.0, "hp": -20.0, "shield": 0.0, "shots": 0.0, "shock_shot": 1.0, "velocity": 0.25}, "cards": [],
+		"ultimate": {"name": "번개 폭풍", "desc": "3초 동안 번개가 연달아 내리치며 공격·이동 속도가 30% 증가하고, 모든 공격이 확정 치명타가 됩니다."},
 		"style": {"hull": Color("eafff1"), "neon": Color("7dff9c"), "flame": Color("7dffb0"), "wide": 1.15, "nose": 0.9}},
 	{"id": "titan", "name": "타이탄", "role": "방어형", "attr": "방벽",
 		"desc": "단단한 선체와 큰 보호막을 가진 느린 기체.", "pros": "체력과 보호막이 가장 높아 오래 버팀", "cons": "화력, 연사, 이동이 모두 낮음",
-		"mods": {"crit": 0.02, "damage": -0.10, "rate": -0.10, "hp": 100.0, "speed": -0.2, "special_dash": -1.0, "shield": 75.0, "shield_regen": 1.4, "regen": 2.0, "velocity": -0.20}, "cards": [],
-		"ultimate": {"name": "철벽 요새", "desc": "6초 동안 아무것도 나를 해치지 못하고 사격 대신 이동 속도 +30%로 들이받습니다. 막은 피해와 들이받기를 모아(최대 1000%) 마지막에 충격파로 돌려주고 보호막을 가득 채웁니다."},
+		"mods": {"crit": 0.03, "damage": 0.05, "rate": 0.25, "hp": 100.0, "speed": -0.10, "special_dash": -1.0, "shots": 2.0, "shield": 75.0, "shield_regen": 1.4, "regen": 2.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "철벽 요새", "desc": "3초 동안 아무것도 나를 해치지 못하고 사격 대신 이동 속도 +30%로 들이받습니다. 막은 피해와 들이받기를 모아(최대 1000%) 마지막에 충격파로 돌려주고 보호막을 가득 채웁니다."},
 		"style": {"hull": Color("d8e4f5"), "neon": Color("5aa8ff"), "flame": Color("78b8ff"), "wide": 1.45, "wing": 0.7, "nose": 0.85}},
 	{"id": "swift", "name": "스위프트", "role": "기동형", "attr": "빙결",
 		"desc": "빠르게 움직이며 쏘는 가벼운 기체. 탄이 닿는 곳에 냉기가 깔리고 대쉬를 한 번 더 쓸 수 있습니다. 빙결 속성입니다.", "pros": "이동과 연사가 빠르고 대쉬가 4칸", "cons": "체력이 낮고 한 발이 약함",
@@ -49,8 +49,8 @@ const SHIPS := [
 		"ultimate": {"name": "절대영도", "desc": "5초 동안 모든 적과 적 탄, 보스의 공격까지 완전히 멈춥니다."},
 		"style": {"hull": Color("fffbe0"), "neon": Color("ffe45c"), "flame": Color("ffd24a"), "wing": 1.3, "nose": 1.15, "wide": 0.85}},
 	{"id": "piercer", "name": "피어서", "role": "관통형", "attr": "흡수",
-		"desc": "느리지만 한 발이 강하고 적을 꿰뚫으며 처치로 체력을 되찾는 기체. 흡수 속성입니다.", "pros": "단일 대상 화력이 가장 높고 관통함", "cons": "연사가 느려 정리가 더딤",
-		"mods": {"crit": 0.15, "damage": 0.8, "rate": -0.3, "pierce": 1.0, "leech": 1.0, "velocity": 0.55}, "cards": [],
+		"desc": "느리지만 적을 연달아 꿰뚫을수록 강해지고 처치로 체력을 되찾는 다수전 기체. 흡수 속성입니다.", "pros": "적이 겹칠수록 관통 피해가 증폭되어 다수전에 강함", "cons": "적이 적거나 흩어지면 느린 연사 때문에 효율이 낮음",
+		"mods": {"crit": 0.15, "damage": 0.9, "rate": -0.15, "speed": 0.15, "pierce": 1.0, "leech": 1.0, "seeker": 1.0, "velocity": 0.65}, "cards": [],
 		"ultimate": {"name": "절대 균열", "desc": "내 위치에 영역을 만들어 4초 동안 0.25초마다 적의 최대 체력을 8%씩 깎고, 적 하나당 체력 1을 회복합니다. 보스는 한 번에 최대 25%씩 깎이며, 같은 보스에게 두 번 쓰면 그 보스가 죽을 때까지 궁극기가 잠깁니다."},
 		"style": {"hull": Color("efe6ff"), "neon": Color("b58cff"), "flame": Color("c8a4ff"), "wing": 0.8, "nose": 1.5, "wide": 0.9}},
 ]
@@ -93,16 +93,17 @@ static func preview(id: String, catalog: Dictionary) -> RefCounted:
 static func stat_values(s: RefCounted) -> Array:
 	# The ship's own gun counts (ShipKits): damage per shot, fire rate and pellets.
 	var kit: Dictionary = load("res://scripts/core/ship_kits.gd").weapon(String(s.ship_id))
-	var damage: float = s.base_damage * (1.0 + s.stat("damage")) * float(kit.damage)
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate)
-	var shots: float = 1.0 + s.stat("shots") + float(kit.pellets)
+	var weapon := preview_weapon(s)
+	var damage: float = weapon.damage
+	var rate: float = weapon.rate
+	var shots: float = weapon.shots
 	var rows: Array = [
-		{"name": "DPS", "value": damage * rate * shots, "text": "%.1f" % (damage * rate * shots), "better": 1},
+		{"name": "DPS", "value": weapon.dps, "text": "%.1f" % float(weapon.dps), "better": 1},
 		{"name": "최대 체력", "value": float(s.max_hp), "text": "%d" % int(s.max_hp), "better": 1},
 		{"name": "보호막", "value": float(s.stat("shield")), "text": "%d" % int(s.stat("shield")), "better": 1},
 		{"name": "공격력", "value": damage, "text": "%.1f" % damage, "better": 1},
 		{"name": "연사", "value": rate, "text": "초당 %.1f회" % rate, "better": 1},
-		{"name": "치명타 확률", "value": minf(0.8, 0.05 + s.stat("crit")), "text": "%d%%" % roundi(minf(0.8, 0.05 + s.stat("crit")) * 100.0), "better": 1},
+		{"name": "치명타 확률", "value": minf(1.0, 0.05 + s.stat("crit")), "text": "%d%%" % roundi(minf(1.0, 0.05 + s.stat("crit")) * 100.0), "better": 1},
 		{"name": "발사 탄수", "value": shots, "text": "%d발" % int(shots), "better": 1},
 		{"name": "관통", "value": 1.0 + s.stat("pierce"), "text": "%d회" % (1 + int(s.stat("pierce"))), "better": 1},
 		{"name": "이동 속도", "value": 210.0 * minf(2.2, 1.0 + s.stat("speed")), "text": "%d" % int(210.0 * minf(2.2, 1.0 + s.stat("speed"))), "better": 1},
@@ -123,21 +124,29 @@ static func stat_averages(catalog: Dictionary) -> Dictionary:
 
 ## The plain numbers of a ship at the start of a run, as [name, text] rows (shown on the selection screen).
 static func stat_lines(s: RefCounted) -> Array:
-	var damage: float = s.base_damage * (1.0 + s.stat("damage"))
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate"))
-	return [
-		["최대 체력", "%d" % int(s.max_hp)],
-		["보호막", "%d" % int(s.stat("shield"))],
-		["공격력", "%.1f" % damage],
-		["연사", "초당 %.1f회" % rate],
-		["치명타 확률", "%d%%" % roundi(minf(0.8, 0.05 + s.stat("crit")) * 100.0)],
-		["발사 탄수", "%d발" % (1 + int(s.stat("shots")))],
-		["관통", "%d회" % (1 + int(s.stat("pierce")))],
-		["이동 속도", "%d" % int(210.0 * minf(2.2, 1.0 + s.stat("speed")))],
-		["대쉬", "%d칸" % int(s.max_stamina() / 20.0)],
-		["체력 재생", "초당 %.1f" % s.hp_regen_rate()],
-		["보호막 재충전", "초당 %.2f" % s.shield_regen_rate()],
-	]
+	var result: Array = []
+	for row: Dictionary in stat_values(s):
+		if String(row.name) != "DPS": result.append([row.name, row.text])
+	return result
+
+## Uses the combat factors; conditional bonuses describe the supplied state only.
+static func preview_weapon(s: RefCounted) -> Dictionary:
+	var kits = load("res://scripts/core/ship_kits.gd")
+	var synergy = load("res://scripts/combat/synergy.gd")
+	var kit: Dictionary = kits.weapon(String(s.ship_id))
+	var damage: float = s.attack_damage() * float(kit.damage) * kits.attack_factor(s)
+	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate) * kits.rate_factor(s) * synergy.crisis_rate(s) * synergy.focus_rate_factor(s)
+	var shots: float = float(mini(7, 1 + int(s.stat("shots")))) + float(kit.pellets)
+	if String(s.start_upgrade) == "su_splitter_triple": shots += 1.0
+	var barrel_bonus := float(s.barrel_bonus_shots())
+	var weighted_shots: float = shots - barrel_bonus + barrel_bonus * float(s.barrel_damage_factor())
+	# Splitter pulls 1.7 times/s: every pull has two taps, and every fourth pull has
+	# three additional projectiles on both taps. Cards add their projectiles to every tap.
+	var effective_shots: float = 2.0 * weighted_shots + 1.5 if String(s.ship_id) == "splitter" and String(s.start_upgrade) != "su_splitter_triple" else weighted_shots
+	var follow_shots: float = weighted_shots + (0.75 if String(s.ship_id) == "splitter" and String(s.start_upgrade) != "su_splitter_triple" else 0.0)
+	if String(s.ship_id) == "splitter" and String(s.start_upgrade) == "su_splitter_triple": effective_shots = 2.0 * weighted_shots
+	var dps: float = s.flame_dps() if String(s.ship_id) == "flare" else damage * rate * (effective_shots + follow_shots * s.stat("double_tap") * float(s.double_tap_damage_factor()))
+	return {"damage": damage, "rate": rate, "shots": shots, "dps": dps}
 
 ## The six raw numbers behind the chart, their scores and the text shown in each tooltip, in AXES order.
 static func metrics(s: RefCounted) -> Array[Dictionary]:
@@ -154,13 +163,14 @@ static func metrics(s: RefCounted) -> Array[Dictionary]:
 ## The raw numbers behind each axis, before scaling against the other ships.
 static func raw_metrics(s: RefCounted) -> Array[Dictionary]:
 	var kit: Dictionary = load("res://scripts/core/ship_kits.gd").weapon(String(s.ship_id))
-	var damage: float = s.base_damage * (1.0 + s.stat("damage")) * float(kit.damage)
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate)
-	var shots: float = 1.0 + s.stat("shots") + float(kit.pellets)
-	var crit: float = 1.0 + minf(0.8, 0.05 + s.stat("crit"))
+	var weapon := preview_weapon(s)
+	var damage: float = weapon.damage
+	var rate: float = weapon.rate
+	var shots: float = weapon.shots
+	var crit: float = 1.0 + minf(1.0, 0.05 + s.stat("crit"))
 	# On one target: a shotgun lands all its pellets up close, a flame cone about half of its tongues.
 	var on_one: float = shots * (0.6 if String(s.ship_id) == "flare" else 1.0)
-	var single: float = damage * rate * on_one * crit
+	var single: float = float(weapon.dps) * (1.0 if String(s.ship_id) == "flare" else crit)
 	var pierce: float = minf(4.0, 1.0 + s.stat("pierce") + float(kit.get("pierce", 0)))
 	var spread: float = 1.0 + 0.25 * float(kit.spread) * (shots - 1.0)
 	var burn: float = 1.5 if s.stat("incendiary") > 0 or kit.has("ignite") else 1.0

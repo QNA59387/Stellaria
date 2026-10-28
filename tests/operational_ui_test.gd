@@ -78,7 +78,7 @@ func verify() -> void:
 	check(locked.size() == catalog.meteors.size() and locked.all(func(line: String) -> bool: return line.begins_with("???")),"an empty codex hides every meteor")
 	var found := Info.meteor_lines(catalog.meteors,{0:true,13:true})
 	check(found[0] == "일반  HP 24  속도 95  점수 100  첫 등장 0초","a discovered meteor shows its data; the list starts with the first to appear")
-	check("\n".join(found).contains("성간 파쇄자  HP 12500") and "\n".join(found).contains("1단계 (100~50%)") and found.count("???  /  직접 처치하면 해금") == catalog.meteors.size()-2,"a discovered boss adds its description, the rest stay locked")
+	check("\n".join(found).contains("성간 파쇄자  HP 5000") and "\n".join(found).contains("1단계 (100~50%)") and found.count("???  /  직접 처치하면 해금") == catalog.meteors.size()-2,"a discovered boss adds its description, the rest stay locked")
 	check(Info.buff_lines().size() == 10 and "\n".join(Info.buff_lines()).contains("강화 사격  —  10초 동안 공격력 +100%"),"buff codex lists eight buffs")
 	s.combo = 30
 	var combo := Info.combo_lines(s)
@@ -120,7 +120,7 @@ func verify() -> void:
 	press(KEY_P)
 	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("카드 등급"),"P opens the odds tab")
 	press(KEY_H)
-	check(run.modal_kind == "codex" and run.panel.book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 2,"H switches to the meteor codex (the two removed meteors are not listed)")
+	check(run.modal_kind == "codex" and run.panel.book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 3,"H switches to the meteor codex (the three removed meteors are not listed)")
 	press(KEY_ENTER)
 	check(not run.state.paused and run.modal_kind == "","ENTER on the focused continue button closes the panel")
 
@@ -241,14 +241,18 @@ func verify() -> void:
 	app.settings_path = work.path_join("missing-folder").path_join("settings.json")
 	check(not app.remember_discovered({6:true}) and app.discovered.has(6),"a failed write is reported and the discovery stays in memory")
 
-	# --- Main menu: no codex and no tutorial entry, the keys of those do nothing.
+	# --- Main menu: no codex; the tutorial prototype has its own entry and T shortcut.
 	app.settings_path = work.path_join("settings.json"); app.load_settings()
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); await process_frame
 	var menu_text := all_text(menu)
-	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and not menu_text.contains("튜토리얼"),"the menu offers play, ranking and settings, no codex and no tutorial")
-	press(KEY_H); press(KEY_T); press(KEY_ESCAPE); await process_frame
-	check(menu.get_node_or_null("Codex") == null and menu.entries.visible and menu.ranking == null,"H, T and ESC do nothing on the menu")
+	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and menu_text.contains("튜토리얼 체험"),"the menu offers play, tutorial, ranking and settings, with no codex")
+	press(KEY_H); await process_frame
+	check(menu.get_node_or_null("Codex") == null and menu.entries.visible,"H still does nothing on the menu")
+	press(KEY_T); await process_frame
+	check(menu.ship_select != null and bool(menu.ship_select.tutorial_preview),"T opens the tutorial pre-flight screen")
+	press(KEY_ESCAPE); await process_frame
+	check(menu.ship_select == null and menu.entries.visible,"ESC returns from tutorial pre-flight to the menu")
 	press(KEY_R)
 	check(menu.ranking != null,"R opens the ranking")
 	press(KEY_H)

@@ -19,10 +19,10 @@ func fresh(seed := 123) -> RefCounted:
 func run_checks() -> void:
 	catalog = root.get_node("App").source_catalog
 	var state = fresh()
-	check(state.pool.size() == 143, "all non-special catalog cards are available")
+	check(state.pool.size() == 125, "all active non-special catalog cards are available")
 	var by_tier := [0,0,0,0,0,0,0]
 	for card: Dictionary in state.pool: by_tier[int(card.tier)] += 1
-	check(by_tier == [12,16,25,35,29,14,12], "catalog tier counts")
+	check(by_tier == [12,15,19,30,24,14,11], "active catalog tier counts")
 	var probabilities: Array[float] = state.tier_probabilities()
 	var total := 0.0
 	for value: float in probabilities: total += value

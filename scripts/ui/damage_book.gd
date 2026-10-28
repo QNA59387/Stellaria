@@ -10,7 +10,7 @@ const Ships = preload("res://scripts/core/ships.gd")
 const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성", "궁극기"]
 ## Keys that no card carries.
 const FIXED := {
-	"main": ["무속성", "주포 사격"], "ram": ["무속성", "충돌"], "kind12": ["무속성", "폭발 운석의 폭발"],
+	"main": ["무속성", "주포 사격"], "ram": ["무속성", "충돌"], "chain": ["전기", "연쇄 번개"],
 	"buff_explosion": ["무속성", "폭발 버프"], "rebound": ["전기", "도탄"], "shrapnel": ["무속성", "파편탄"],
 }
 

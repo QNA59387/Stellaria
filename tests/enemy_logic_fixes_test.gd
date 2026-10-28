@@ -200,6 +200,7 @@ func verify() -> void:
 	for i in 310: tick(s,1.0/60)
 	check(s.enemies.filter(func(n: Dictionary) -> bool: return n.get("hatchling",false)).is_empty() and s.kills == 3 and s.enemies.has(nest),"hatchlings expire after ten seconds as three kills; the parent stays")
 	# Sniper (user rule): the aim follows the player until SNIPER_LOCK before the shot.
+	check(is_equal_approx(Special.SNIPER_LOCK,0.10),"sniper aim freezes for the requested final 0.1 seconds")
 	for moving: bool in [false,true]:
 		for late: bool in [false,true]:
 			s = fresh(700.0 if late else 100.0); s.hp = 1e9; s.player = Vector2(640,380)

@@ -1,6 +1,6 @@
 {
-  "cues": 54,
-  "wav_files": 64,
+  "cues": 60,
+  "wav_files": 76,
   "sample_rate": 48000,
   "format": "mono PCM16",
   "total_clipped": 0,

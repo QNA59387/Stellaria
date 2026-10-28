@@ -1,0 +1,541 @@
+{
+  "generated_utc": "2026-10-26T08:22:50.544Z",
+  "design": "lightweight high-pass, short tail, restrained level; boss defeat retains weight",
+  "cues": {
+    "shoot": {
+      "source_cue": "player_shot_light",
+      "highpass_hz": 260,
+      "target_rms_dbfs": -32,
+      "max_seconds": 0.24,
+      "files": [
+        {
+          "file": "09_generated_light/shoot_01.wav",
+          "source": "A_single_futuristic__#3-1793000553023.wav",
+          "seconds": 0.24,
+          "brightness": 0.16969,
+          "sha256": "7a760bd26bb4bcb0dc8da7881c2561ac8c655ccf9209d4c9dff5ab11102ba362"
+        },
+        {
+          "file": "09_generated_light/shoot_02.wav",
+          "source": "A_single_futuristic__#1-1793000535609.wav",
+          "seconds": 0.24,
+          "brightness": 0.09924,
+          "sha256": "97268ef4956e0454fe756e39afb73c2422e8fcf1085e7ce8baa57a343cf31daf"
+        },
+        {
+          "file": "09_generated_light/shoot_03.wav",
+          "source": "A_single_futuristic__#2-1793000539611.wav",
+          "seconds": 0.24,
+          "brightness": 0.0644,
+          "sha256": "2151e40e3ba1cfa708275378ccff35813938f81d565aa00ee7de34d1d511fd82"
+        }
+      ]
+    },
+    "drone": {
+      "source_cue": "player_shot_rapid",
+      "highpass_hz": 300,
+      "target_rms_dbfs": -34,
+      "max_seconds": 0.2,
+      "files": [
+        {
+          "file": "09_generated_light/drone_01.wav",
+          "source": "A_single_compact_rap_#4-1793000501982.wav",
+          "seconds": 0.2,
+          "brightness": 0.09673,
+          "sha256": "73e9abfb0e7b3ba80724df61c58f4754511f9c174d96f5e8750ffb5514dfec62"
+        }
+      ]
+    },
+    "hit_enemy": {
+      "source_cue": "hit_light",
+      "highpass_hz": 300,
+      "target_rms_dbfs": -34,
+      "max_seconds": 0.24,
+      "files": [
+        {
+          "file": "09_generated_light/hit_enemy_01.wav",
+          "source": "A_single_clean_energ_#1-1793000370528.wav",
+          "seconds": 0.24,
+          "brightness": 0.1162,
+          "sha256": "d36c0f0778f0361fc7a555b73c73ad3844a5c0ae5fbddab42867bbe015fcb2d9"
+        },
+        {
+          "file": "09_generated_light/hit_enemy_02.wav",
+          "source": "A_single_clean_energ_#3-1793000390932.wav",
+          "seconds": 0.24,
+          "brightness": 0.13211,
+          "sha256": "df7fb98f15dc24bde680e6a42d9db9d91bd40625c83102ad6c6bfdd059dc120c"
+        },
+        {
+          "file": "09_generated_light/hit_enemy_03.wav",
+          "source": "A_single_clean_energ_#2-1793000374528.wav",
+          "seconds": 0.24,
+          "brightness": 0.09221,
+          "sha256": "841d9f73477c14104001666ff88ff22cc6ec7d8462f6ab6b8ab4b60a2f1b0c0b"
+        }
+      ]
+    },
+    "hurt": {
+      "source_cue": "hit_heavy",
+      "highpass_hz": 180,
+      "target_rms_dbfs": -29,
+      "max_seconds": 0.38,
+      "files": [
+        {
+          "file": "09_generated_light/hurt_01.wav",
+          "source": "A_single_powerful_en_#3-1793000363087.wav",
+          "seconds": 0.38,
+          "brightness": 0.03132,
+          "sha256": "cc1c01f647a0d6ee2d6ea7a942bc32c50a702e4487eccccb9ef036efd3751f59"
+        }
+      ]
+    },
+    "enemy_dash": {
+      "source_cue": "enemy_dash",
+      "highpass_hz": 210,
+      "target_rms_dbfs": -31,
+      "max_seconds": 0.48,
+      "files": [
+        {
+          "file": "09_generated_light/enemy_dash_01.wav",
+          "source": "A_single_extremely_f_#1-1793000199038.wav",
+          "seconds": 0.48,
+          "brightness": 0.02528,
+          "sha256": "a4f060cd7d6f6f05736db0ba5c19ed2934a9c5a2cbefa8d92abb898c7681758b"
+        },
+        {
+          "file": "09_generated_light/enemy_dash_02.wav",
+          "source": "A_single_extremely_f_#4-1793000218919.wav",
+          "seconds": 0.48,
+          "brightness": 0.00762,
+          "sha256": "d5b612313e39672fded67b444166e9fc6880837018fb8466874deff1b09288f2"
+        },
+        {
+          "file": "09_generated_light/enemy_dash_03.wav",
+          "source": "A_single_extremely_f_#3-1793000219415.wav",
+          "seconds": 0.48,
+          "brightness": 0.01648,
+          "sha256": "c0993fb2864df8d5d2f13f6218588b30ef5a9874a5f87ec0d0536fdf09042998"
+        },
+        {
+          "file": "09_generated_light/enemy_dash_04.wav",
+          "source": "A_single_extremely_f_#2-1793000203121.wav",
+          "seconds": 0.48,
+          "brightness": 0.01936,
+          "sha256": "f734f1b73eb80a099f89114ac7936611faf2a6d80e3083dc735da308bea4bb53"
+        }
+      ]
+    },
+    "rush": {
+      "source_cue": "cutter_dash",
+      "highpass_hz": 170,
+      "target_rms_dbfs": -29,
+      "max_seconds": 0.58,
+      "files": [
+        {
+          "file": "09_generated_light/rush_01.wav",
+          "source": "A_spinning_futuristi_#3-1793000190933.wav",
+          "seconds": 0.58,
+          "brightness": 0.3904,
+          "sha256": "27c91ae368be9f02f82693f016ae5f7ceeb31d7cfd418a36ee355e05cb0b958e"
+        },
+        {
+          "file": "09_generated_light/rush_02.wav",
+          "source": "A_spinning_futuristi_#2-1793000191127.wav",
+          "seconds": 0.58,
+          "brightness": 0.25579,
+          "sha256": "33d2dffe461b9de4a8fa9f36afa4e95abdda46739dd750368714ec402a1b62cf"
+        },
+        {
+          "file": "09_generated_light/rush_03.wav",
+          "source": "A_spinning_futuristi_#4-1793000191019.wav",
+          "seconds": 0.58,
+          "brightness": 0.19209,
+          "sha256": "87a393db968683dfffc81d9604bf9d89f1193cc0164c7bd2f398b06ee6fb3422"
+        },
+        {
+          "file": "09_generated_light/rush_04.wav",
+          "source": "A_spinning_futuristi_#1-1793000190902.wav",
+          "seconds": 0.58,
+          "brightness": 0.08357,
+          "sha256": "b916908b93f6c74876c579a94932e39ac7d00ad2c0ead0d3fc5c429afc54900e"
+        }
+      ]
+    },
+    "teleport": {
+      "source_cue": "teleport",
+      "highpass_hz": 230,
+      "target_rms_dbfs": -29,
+      "max_seconds": 0.7,
+      "files": [
+        {
+          "file": "09_generated_light/teleport_01.wav",
+          "source": "A_single_neon_scienc_#3-1793000190428.wav",
+          "seconds": 0.7,
+          "brightness": 0.31908,
+          "sha256": "c39f6758ec3b691407818072eb17e28b97f84101ef5a2c79607c7251df6b38f7"
+        }
+      ]
+    },
+    "explosion": {
+      "source_cue": "explosion_small",
+      "highpass_hz": 120,
+      "target_rms_dbfs": -27,
+      "max_seconds": 0.75,
+      "files": [
+        {
+          "file": "09_generated_light/explosion_01.wav",
+          "source": "A_compact_science-fi_#2-1793000282033.wav",
+          "seconds": 0.75,
+          "brightness": 0.04553,
+          "sha256": "918005ce14d64aeb2e656d1fb292586b5dc2836e1011478e2065cbbd31d2835e"
+        }
+      ]
+    },
+    "mine": {
+      "source_cue": "explosion_large",
+      "highpass_hz": 90,
+      "target_rms_dbfs": -25,
+      "max_seconds": 1.15,
+      "files": [
+        {
+          "file": "09_generated_light/mine_01.wav",
+          "source": "A_large_futuristic_e_#3-1793000269917.wav",
+          "seconds": 1.15,
+          "brightness": 0.05652,
+          "sha256": "32dba8f64fb08d7f274e978e5d6715af9537a724058d2675b5cd5e4f310cfab0"
+        }
+      ]
+    },
+    "wave": {
+      "source_cue": "energy_wave",
+      "highpass_hz": 150,
+      "target_rms_dbfs": -28,
+      "max_seconds": 0.9,
+      "files": [
+        {
+          "file": "09_generated_light/wave_01.wav",
+          "source": "A_circular_science-f_#3-1792942013361.wav",
+          "seconds": 0.9,
+          "brightness": 0.33938,
+          "sha256": "ee6c86a741956c75c33e545ba35166a6aa4fbd11fab97a1cc40b923755525b39"
+        }
+      ]
+    },
+    "gravity_pull": {
+      "source_cue": "gravity_absorb",
+      "highpass_hz": 110,
+      "target_rms_dbfs": -29,
+      "max_seconds": 1.1,
+      "files": [
+        {
+          "file": "09_generated_light/gravity_pull_01.wav",
+          "source": "A_compact_black_hole_#3-1792942066024.wav",
+          "seconds": 1.1,
+          "brightness": 0.00434,
+          "sha256": "2a41ef763ca4c573dd386b48b3b7ddd5625987ee9a8721c3a9ab33a7a5c9f207"
+        }
+      ]
+    },
+    "shield_hit": {
+      "source_cue": "shield_hit",
+      "highpass_hz": 260,
+      "target_rms_dbfs": -30,
+      "max_seconds": 0.36,
+      "files": [
+        {
+          "file": "09_generated_light/shield_hit_01.wav",
+          "source": "A_single_futuristic__#2-1793000310039.wav",
+          "seconds": 0.36,
+          "brightness": 0.13661,
+          "sha256": "b2a7efb0d9a85469ebfff59490d5e1732aaefc8cb8002c187f1f3a9e02e6124c"
+        }
+      ]
+    },
+    "shield_break": {
+      "source_cue": "shield_break",
+      "highpass_hz": 160,
+      "target_rms_dbfs": -27,
+      "max_seconds": 0.85,
+      "files": [
+        {
+          "file": "09_generated_light/shield_break_01.wav",
+          "source": "A_futuristic_energy__#3-1792942197087.wav",
+          "seconds": 0.85,
+          "brightness": 0.39227,
+          "sha256": "0245602846995004a31ad3d8a4fb0fcde308e5419c04600abb817ebf2451600d"
+        }
+      ]
+    },
+    "sniper": {
+      "source_cue": "player_shot_heavy",
+      "highpass_hz": 170,
+      "target_rms_dbfs": -27,
+      "max_seconds": 0.55,
+      "files": [
+        {
+          "file": "09_generated_light/sniper_01.wav",
+          "source": "A_single_powerful_he_#4-1793000527497.wav",
+          "seconds": 0.55,
+          "brightness": 0.03312,
+          "sha256": "b77af5ff4ef449492d5968a8e120c8326a668acd09e56e0ce0ed0fecbb083855"
+        }
+      ]
+    },
+    "laser": {
+      "source_cue": "laser_fire",
+      "highpass_hz": 170,
+      "target_rms_dbfs": -27,
+      "max_seconds": 0.75,
+      "files": [
+        {
+          "file": "09_generated_light/laser_01.wav",
+          "source": "A_single_lethal_futu_#1-1792942017463.wav",
+          "seconds": 0.75,
+          "brightness": 0.03262,
+          "sha256": "565a229f45bca44d2a7fdfc7c32a0ec5a999753399eb66ec12083fa4d66ab137"
+        }
+      ]
+    },
+    "boss_skill": {
+      "source_cue": "warning_general",
+      "highpass_hz": 190,
+      "target_rms_dbfs": -28,
+      "max_seconds": 0.85,
+      "files": [
+        {
+          "file": "09_generated_light/boss_skill_01.wav",
+          "source": "A_clean_futuristic_e_#4-1793000476414.wav",
+          "seconds": 0.85,
+          "brightness": 0.5242,
+          "sha256": "2e7e72ba026cfb5d9de1134715e805bf21a99419cc3a529c0de54434df972959"
+        }
+      ]
+    },
+    "boss_laser": {
+      "source_cue": "laser_fire",
+      "highpass_hz": 110,
+      "target_rms_dbfs": -24,
+      "max_seconds": 0.95,
+      "files": [
+        {
+          "file": "09_generated_light/boss_laser_01.wav",
+          "source": "A_single_lethal_futu_#1-1792942017463.wav",
+          "seconds": 0.95,
+          "brightness": 0.03262,
+          "sha256": "e08e58caa2bc66612efac170457a06a3464e295a31cf67c2a60d0322636df28c"
+        }
+      ]
+    },
+    "boss_phase": {
+      "source_cue": "energy_charge",
+      "highpass_hz": 100,
+      "target_rms_dbfs": -25,
+      "max_seconds": 1.35,
+      "files": [
+        {
+          "file": "09_generated_light/boss_phase_01.wav",
+          "source": "A_futuristic_energy__#1-1793000427508.wav",
+          "seconds": 1.35,
+          "brightness": 0.15623,
+          "sha256": "3b676fe01003eea7790cb9661e979265a26aedeb51bf0510d10d025b383c3428"
+        }
+      ]
+    },
+    "boss_defeated": {
+      "source_cue": "boss_destruction",
+      "highpass_hz": 45,
+      "target_rms_dbfs": -22,
+      "max_seconds": 4.5,
+      "files": [
+        {
+          "file": "09_generated_light/boss_defeated_01.wav",
+          "source": "A_multi-layered_fina_#1-1793000227023.wav",
+          "seconds": 4.5,
+          "brightness": 0.11369,
+          "sha256": "fde197643b829cdd1b9369df8fbdf5dbaa6273b06adf9382543be7ad99e4ba07"
+        }
+      ]
+    },
+    "card_flip": {
+      "source_cue": "card_transform",
+      "highpass_hz": 300,
+      "target_rms_dbfs": -33,
+      "max_seconds": 0.48,
+      "files": [
+        {
+          "file": "09_generated_light/card_flip_01.wav",
+          "source": "A_futuristic_upgrade_#4-1792941844171.wav",
+          "seconds": 0.48,
+          "brightness": 0.27884,
+          "sha256": "23f523e06f1fde7c409da8108839c9d1e17430cfd33a77f13b4b1f5f6cb67848"
+        }
+      ]
+    },
+    "ui_click": {
+      "source_cue": "ui_interaction",
+      "highpass_hz": 360,
+      "target_rms_dbfs": -36,
+      "max_seconds": 0.16,
+      "files": [
+        {
+          "file": "09_generated_light/ui_click_01.wav",
+          "source": "A_clean_futuristic_n_#4-1792941975982.wav",
+          "seconds": 0.16,
+          "brightness": 2.79018,
+          "sha256": "7cf2ea27f69dd504cd447336a5d08f9eabda8baafec67fd7157df19c2667d100"
+        }
+      ]
+    },
+    "warning_general": {
+      "source_cue": "warning_general",
+      "highpass_hz": 220,
+      "target_rms_dbfs": -29,
+      "max_seconds": 0.75,
+      "files": [
+        {
+          "file": "09_generated_light/warning_general_01.wav",
+          "source": "A_clean_futuristic_e_#4-1793000476414.wav",
+          "seconds": 0.75,
+          "brightness": 0.5242,
+          "sha256": "36a53e212f93e8c36addab001033911d6169a319152f205530e2c2e6b06bf70c"
+        }
+      ]
+    },
+    "warning_lethal": {
+      "source_cue": "warning_lethal",
+      "highpass_hz": 180,
+      "target_rms_dbfs": -26,
+      "max_seconds": 0.95,
+      "files": [
+        {
+          "file": "09_generated_light/warning_lethal_01.wav",
+          "source": "A_highly_recognizabl_#2-1793000450424.wav",
+          "seconds": 0.95,
+          "brightness": 0.59634,
+          "sha256": "5f3945c7c72ec37d2c707c4e88f426bde3d881ea39a88c20f34aabb5609e4946"
+        }
+      ]
+    },
+    "infected_rift_form": {
+      "source_cue": "infected_rift_form",
+      "highpass_hz": 80,
+      "target_rms_dbfs": -25,
+      "max_seconds": 2,
+      "files": [
+        {
+          "file": "09_generated_light/infected_rift_form_01.wav",
+          "source": "A_violent_purple_cos_#1-1792942178561.wav",
+          "seconds": 2,
+          "brightness": 0.18513,
+          "sha256": "86ed532b3be1ca5aaef7367f1e45b5093f0c68727a424823e1c7d8a4d61a8d39"
+        }
+      ]
+    },
+    "infected_emerge": {
+      "source_cue": "infected_emerge",
+      "highpass_hz": 100,
+      "target_rms_dbfs": -27,
+      "max_seconds": 1.2,
+      "files": [
+        {
+          "file": "09_generated_light/infected_emerge_01.wav",
+          "source": "A_corrupted_alien_me_#2-1792942127566.wav",
+          "seconds": 1.2,
+          "brightness": 0.55619,
+          "sha256": "4b2be3a344725e9eae159ebe279053b4fe96fa66966f13eaec287a01f2a88525"
+        }
+      ]
+    },
+    "infected_death": {
+      "source_cue": "infected_death",
+      "highpass_hz": 120,
+      "target_rms_dbfs": -27,
+      "max_seconds": 1,
+      "files": [
+        {
+          "file": "09_generated_light/infected_death_01.wav",
+          "source": "A_corrupted_purple_e_#3-1792942113073.wav",
+          "seconds": 1,
+          "brightness": 0.20805,
+          "sha256": "61bad8575b1cbe0067f9617679396a8774df90adcd0919749c30cc14a1e2b093"
+        }
+      ]
+    },
+    "blackhole_loop": {
+      "source_cue": "blackhole_loop",
+      "highpass_hz": 70,
+      "target_rms_dbfs": -30,
+      "max_seconds": 1.15,
+      "files": [
+        {
+          "file": "09_generated_light/blackhole_loop_01.wav",
+          "source": "A_seamless_compact_a_#2-1792942028234.wav",
+          "seconds": 1.15,
+          "brightness": 0.34087,
+          "sha256": "edb20b2d35aa8754132343d5b74c47830ae2c1f7e3c0fbf024721eecee27a827"
+        }
+      ]
+    },
+    "blackhole_collapse": {
+      "source_cue": "blackhole_collapse",
+      "highpass_hz": 55,
+      "target_rms_dbfs": -24,
+      "max_seconds": 1.8,
+      "files": [
+        {
+          "file": "09_generated_light/blackhole_collapse_01.wav",
+          "source": "A_powerful_artificia_#2-1792942046561.wav",
+          "seconds": 1.8,
+          "brightness": 0.02768,
+          "sha256": "df0650f1e61ff5959418f8374979cf8cadb99591cede8947aafded744505db9c"
+        }
+      ]
+    },
+    "projectile_curve": {
+      "source_cue": "projectile_curve",
+      "highpass_hz": 260,
+      "target_rms_dbfs": -33,
+      "max_seconds": 0.55,
+      "files": [
+        {
+          "file": "09_generated_light/projectile_curve_01.wav",
+          "source": "A_futuristic_energy__#1-1792942012829.wav",
+          "seconds": 0.55,
+          "brightness": 0.52413,
+          "sha256": "7a79b941467e52a4921fa8cf668592a98f290b60cf15b369c3af804cec45c4ce"
+        }
+      ]
+    },
+    "crystal_break": {
+      "source_cue": "crystal_break",
+      "highpass_hz": 220,
+      "target_rms_dbfs": -28,
+      "max_seconds": 0.65,
+      "files": [
+        {
+          "file": "09_generated_light/crystal_break_01.wav",
+          "source": "A_large_alien_crysta_#3-1792942179059.wav",
+          "seconds": 0.65,
+          "brightness": 0.57441,
+          "sha256": "ced4f6b2f10730787a4870f36e3e44506a52ecaae1f6a0cdbd8caf4880cec2b3"
+        }
+      ]
+    },
+    "card_failure": {
+      "source_cue": "card_failure",
+      "highpass_hz": 320,
+      "target_rms_dbfs": -32,
+      "max_seconds": 0.35,
+      "files": [
+        {
+          "file": "09_generated_light/card_failure_01.wav",
+          "source": "A_futuristic_hologra_#2-1792941844172.wav",
+          "seconds": 0.35,
+          "brightness": 1.15792,
+          "sha256": "a5680529ffc7646f1bb1e504137f2e1410738446ce119b1ced9597ad31c37765"
+        }
+      ]
+    }
+  }
+}

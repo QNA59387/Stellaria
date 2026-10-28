@@ -129,8 +129,8 @@ func verify() -> void:
 	check(t.step == Tutorial.MOVE and t.moved == 0.0 and t.highlights().is_empty(),"a paused tutorial does not advance and is not shaded")
 	s.paused = false
 	# The safety net works at any step.
-	s.hp = 1.0; t.update(0.0)
-	check(s.hp == s.max_hp,"low health is restored")
+	s.hp = 0.0; t.update(0.0)
+	check(s.hp == 1.0,"tutorial hull is clamped at one instead of being refilled")
 
 	# --- Spotlight geometry.
 	var light := Spotlight.new()
@@ -163,7 +163,7 @@ func verify() -> void:
 	run._physics_process(1.0/60); await frames()
 	check(run.tutorial_step.text == "튜토리얼 1 / %d" % Tutorial.STEP_COUNT and run.tutorial_goal.text.contains("WASD") and run.spotlight.visible and run.spotlight.holes.size() == 1 and run.spotlight.holes[0].has_point(run.state.player),"the first goal is shown and the ship is lit")
 	check(run.spotlight.mouse_filter == Control.MOUSE_FILTER_IGNORE and run.spotlight.get_index() < run.overlay.get_index() and Rect2(0,0,1280,720).encloses(run.tutorial_box.get_global_rect()),"the shade ignores the mouse, sits below the modal layer, and the goal line is on screen")
-	var skip: Button = run.tutorial_box.find_child("SkipTutorial",true,false)
+	var skip: Button = run.find_child("SkipTutorial",true,false)
 	check(skip != null and skip.focus_mode == Control.FOCUS_NONE and Rect2(0,0,1280,720).encloses(skip.get_global_rect()),"a skip button is on screen and takes no keyboard focus")
 	press(KEY_ESCAPE); run._physics_process(1.0/60)
 	check(run.modal_kind == "pause" and not run.tutorial_box.visible and not run.spotlight.visible,"the pause panel hides goal line and shade")
@@ -199,7 +199,7 @@ func verify() -> void:
 	run = load("res://scenes/run.tscn").instantiate()
 	root.add_child(run); current_scene = run
 	run.set_physics_process(false); await frames()
-	run.tutorial_box.find_child("SkipTutorial",true,false).pressed.emit(); await frames()
+	run.find_child("SkipTutorial",true,false).pressed.emit(); await frames()
 	check(current_scene != run and current_scene.name == "Run" and current_scene.tutorial == null,"the skip button starts a real run")
 	current_scene.queue_free(); current_scene = null; await frames()
 	app.tutorial_mode = true
@@ -210,13 +210,14 @@ func verify() -> void:
 	check(current_scene != run and current_scene.name == "MainMenu" and not FileAccess.file_exists(app.score_store_path),"even a finished tutorial state shows no report")
 	current_scene.queue_free(); current_scene = null; await frames()
 
-	# --- The menu has no tutorial entry (user request 2026-10-18); the start entry clears the tutorial flag.
+	# --- The menu exposes the lightweight tutorial prototype; normal play still clears the flag.
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); current_scene = menu; await frames()
 	var labels: Array = menu.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
-	check(not labels.any(func(t: String) -> bool: return t.contains("튜토리얼")) and menu.open_button.has_focus(),"the menu offers no tutorial")
+	check(labels.any(func(t: String) -> bool: return t.contains("튜토리얼")) and menu.open_button.has_focus(),"the menu offers the tutorial prototype")
 	press(KEY_T); await frames()
-	check(current_scene == menu and not app.tutorial_mode,"T does nothing on the menu")
+	check(current_scene == menu and menu.ship_select != null and bool(menu.ship_select.tutorial_preview) and menu.ship_select.tutorial_hint.text.contains("속성"),"T opens the pre-flight tutorial with the attribute explanation")
+	menu.close_ship_select(); await frames()
 	menu.start_game(); await frames()
 	app.tutorial_mode = true
 	menu.ship_select.launch_button.pressed.emit(); await frames()

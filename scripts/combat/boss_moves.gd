@@ -55,7 +55,17 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 		20: _plan_clones(s, e, telegraph)
 		21: _plan_meteors(s, e, telegraph)
 		23: _plan_slashes(s, e, telegraph)
-	s.event.emit("boss_skill")
+	_emit_pattern_sound(s, id)
+
+## Pattern identity is carried by a short action cue instead of one repeated
+## warning siren.  These are presentation events only and never affect timing.
+static func _emit_pattern_sound(s: RefCounted, id: int) -> void:
+	if id in [1, 10, 13, 15]: s.event.emit("boss_laser")
+	elif id in [2, 22, 23, 24, 25]: s.event.emit("enemy_dash")
+	elif id in [3, 7, 8, 11, 18]: s.event.emit("wave")
+	elif id in [4, 12, 16, 17, 19, 21]: s.event.emit("blast")
+	elif id in [5, 14, 20]: s.event.emit("gravity_pull")
+	else: s.event.emit("teleport")
 
 ## Seconds a pattern keeps going after its telegraph.
 static func action_time(e: Dictionary, id: int) -> float:
@@ -339,7 +349,7 @@ static func _plan_aoe(s: RefCounted, e: Dictionary, telegraph: float) -> void:
 		s.boss_zones.append(zone)
 
 ## Whether `point` is inside a zone's shape.
-static func in_zone(zone: Dictionary, point: Vector2) -> bool:
+static func in_zone(zone: Dictionary, point: Vector2, margin: float = 8.5) -> bool:
 	var offset: Vector2 = point - Vector2(zone.pos)
 	match str(zone.shape):
 		"ring": return offset.length() >= float(zone.inner) and offset.length() <= float(zone.outer)
@@ -352,7 +362,7 @@ static func in_zone(zone: Dictionary, point: Vector2) -> bool:
 			var inside: float = wrapf(offset.angle() - float(zone.angle), -PI, PI)
 			return absf(inside) <= float(zone.spread) * 0.5
 		"meteor":
-			return offset.length() <= float(zone.radius) + 8.5
+			return offset.length() <= float(zone.radius) + margin
 		"collapse":
 			# Hit unless a shelter stands between the boss and the point.
 			for cover: Dictionary in zone.get("covers", []):
@@ -369,7 +379,7 @@ static func _advance_zones(s: RefCounted, dt: float) -> void:
 		zone.age = float(zone.age) + dt
 		if float(zone.age) >= float(zone.delay) and not zone.hit:
 			zone.hit = true
-			if in_zone(zone, s.player): s.hurt(float(zone.damage))
+			if in_zone(zone, s.hit_center(), s.hit_radius()): s.hurt(float(zone.damage))
 			if str(zone.shape) == "meteor": s.effect.emit("blast", zone.pos, Vector2.ZERO, float(zone.radius) * 1.3)
 			s.shake.emit(6.0, 0.2)
 			s.event.emit("blast")
@@ -570,10 +580,10 @@ static func _advance_fields(s: RefCounted, dt: float) -> void:
 			if float(field.charge) >= POOL_CHARGE:
 				field.charge = 0.0
 				s.effect.emit("boss_phase", field.pos, Vector2.ZERO, float(field.radius))
-				if Vector2(field.pos).distance_to(s.player) < float(field.radius) + 8.5 and not s.Synergy.status_warded(s): s.hurt(float(field.damage))
+				if Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius() and not s.Synergy.status_warded(s): s.hurt(float(field.damage))
 			continue
 		field.tick = maxf(0.0, float(field.tick) - dt)
-		if float(field.tick) <= 0.0 and Vector2(field.pos).distance_to(s.player) < float(field.radius) + 8.5:
+		if float(field.tick) <= 0.0 and Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius():
 			# Burning ground is a status effect: 상태 이상 차단 (방벽) ignores it while the shield holds.
 			if not s.Synergy.status_warded(s): s.hurt(float(field.damage))
 			field.tick = 0.5
@@ -767,7 +777,7 @@ static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
 		if not bool(wave.hit) and not dashing:
 			var line := wave_line(wave)
 			var nearest := Geometry2D.get_closest_point_to_segment(s.player, line[0], line[1])
-			if nearest.distance_to(s.player) < float(wave.width) * 0.5 + 8.5:
+			if nearest.distance_to(s.hit_center()) < float(wave.width) * 0.5 + s.hit_radius():
 				wave.hit = true
 				s.hurt(float(wave.damage))
 	for ring: Dictionary in s.boss_rings.duplicate():
@@ -778,7 +788,7 @@ static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
 		if not bool(ring.hit) and not dashing:
 			var off := absf(Vector2(s.player).distance_to(ring.pos) - float(ring.radius))
 			var inside_at_end := u >= 1.0 and Vector2(s.player).distance_to(ring.pos) < 40.0
-			if off < RING_WIDTH * 0.5 + 8.5 or inside_at_end:
+			if off < RING_WIDTH * 0.5 + s.hit_radius() or inside_at_end:
 				ring.hit = true
 				s.hurt(float(ring.damage))
 		if u >= 1.0 and float(ring.age) > CLOSE_TIME + 0.3: s.boss_rings.erase(ring)
@@ -822,7 +832,7 @@ static func _advance_slashes(s: RefCounted, dt: float) -> void:
 		if p >= 0.0 and not slash.hit:
 			var head: Vector2 = Vector2(slash.from).lerp(slash.to, p)
 			var nearest := Geometry2D.get_closest_point_to_segment(s.player, slash.from, head)
-			if nearest.distance_to(s.player) < float(slash.width) * 0.5 + 8.5:
+			if nearest.distance_to(s.hit_center()) < float(slash.width) * 0.5 + s.hit_radius():
 				slash.hit = true
 				s.hurt(float(slash.damage))
 			if p >= 1.0: slash.hit = true
@@ -831,4 +841,3 @@ static func _advance_slashes(s: RefCounted, dt: float) -> void:
 			s.shake.emit(8.0, 0.25)
 			s.event.emit("dash")
 		if float(slash.age) > float(slash.at) + SLASH_TIME + SLASH_LINGER: s.boss_slashes.erase(slash)
-

@@ -76,6 +76,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 	s.boss_charge_level = move_toward(s.boss_charge_level, target, CHARGE_FADE * dt)
 	for e: Dictionary in s.enemies:
 		if int(e.kind) not in BossPatterns.PHASE_PATTERNS: continue
+		if s.ult_freeze > 0.0: continue
 		var anim: Dictionary = e.get("anim", {})
 		if not anim.is_empty():
 			anim.t = float(anim.t) + dt
@@ -212,9 +213,19 @@ static func _transform_pose(e: Dictionary) -> Dictionary:
 	var r := float(e.get("radius", 40.0))
 	var grow := 1.0
 	if e.has("evolve_from") and float(e.get("evolve", 0.0)) > 0.0:
-		# The evolution (2026-10-23): the view pulls out first (run.gd), then the body swells into its new size while it bursts.
-		grow = lerpf(float(e.evolve_from), 1.0, smoothstep(0.30, 0.75, t))
-	return {"scale": grow * (1.0 + 0.25 * sin(t * PI)), "offset": Vector2(sin(t * 63.0), cos(t * 71.0)) * r * 0.05 * (1.0 - t), "glow": 1.0 - absf(t * 2.0 - 1.0), "crack": clampf(t * 1.5, 0.0, 1.0)}
+		# False execution: collapse and shake, stop completely for one beat, then tear open into phase 3.
+		var old_scale := float(e.evolve_from)
+		if t < 0.36:
+			var fall := smoothstep(0.0, 1.0, t / 0.36)
+			var tremble := Vector2(sin(t * 155.0), cos(t * 137.0)) * r * 0.055 * fall
+			return {"scale": old_scale * lerpf(1.0, 0.86, fall), "offset": tremble, "glow": 0.35 + 0.65 * fall, "crack": 0.35 + 0.65 * fall}
+		if t < 0.50:
+			return {"scale": old_scale * 0.86, "offset": Vector2.ZERO, "glow": 0.12, "crack": 1.0}
+		var wake := smoothstep(0.0, 1.0, (t - 0.50) / 0.34)
+		grow = lerpf(old_scale * 0.86, 1.0, wake)
+		var rupture := sin(clampf((t - 0.50) / 0.50, 0.0, 1.0) * PI)
+		return {"scale": grow * (1.0 + 0.20 * rupture), "offset": Vector2(sin(t * 83.0), cos(t * 91.0)) * r * 0.025 * (1.0 - wake), "glow": rupture, "crack": 1.0 - smoothstep(0.55, 0.92, t)}
+	return {"scale": 1.0 + 0.25 * sin(t * PI), "offset": Vector2(sin(t * 63.0), cos(t * 71.0)) * r * 0.05 * (1.0 - t), "glow": 1.0 - absf(t * 2.0 - 1.0), "crack": clampf(t * 1.5, 0.0, 1.0)}
 
 ## --- Moments ---
 

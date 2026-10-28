@@ -165,38 +165,50 @@
     "lowpass_hz": 2400
   },
   "enemy_dash": {
-    "label": "적 돌진 · 짧은 이동 신호",
+    "label": "돌진 운석 · 슈욱",
     "group": "02_위험",
     "files": [
-      "02_위험/enemy_dash_01.wav"
+      "02_위험/enemy_dash_01.wav",
+      "02_위험/enemy_dash_02.wav",
+      "02_위험/enemy_dash_03.wav",
+      "02_위험/enemy_dash_04.wav"
     ],
     "bus": "Enemy",
     "priority": 3,
-    "voices": 1,
-    "cooldown": 0.25,
-    "source": "original dry synthesis",
-    "target_active_rms_dbfs": -31,
+    "voices": 2,
+    "cooldown": 0.065,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -44,
     "offline_pitch": null,
-    "revision": "clean-r3",
-    "family": "finite-motion-gesture",
-    "lowpass_hz": 2400
+    "revision": "SFX-20261022",
+    "family": "noise-whoosh",
+    "lowpass_hz": 2400,
+    "pitch_random": 0.04,
+    "voice_group": "whoosh",
+    "group_voices": 2
   },
   "rush": {
-    "label": "연속 돌진 · 낮은 이동 신호",
+    "label": "절단자 · 낮은 슈욱",
     "group": "02_위험",
     "files": [
-      "02_위험/rush_01.wav"
+      "02_위험/rush_01.wav",
+      "02_위험/rush_02.wav",
+      "02_위험/rush_03.wav",
+      "02_위험/rush_04.wav"
     ],
     "bus": "Enemy",
     "priority": 3,
-    "voices": 1,
-    "cooldown": 0.3,
-    "source": "original dry synthesis",
-    "target_active_rms_dbfs": -30,
+    "voices": 2,
+    "cooldown": 0.065,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -43,
     "offline_pitch": null,
-    "revision": "clean-r3",
-    "family": "finite-motion-gesture",
-    "lowpass_hz": 2400
+    "revision": "SFX-20261022",
+    "family": "noise-whoosh",
+    "lowpass_hz": 2400,
+    "pitch_random": 0.04,
+    "voice_group": "whoosh",
+    "group_voices": 2
   },
   "teleport": {
     "label": "순간이동 · 공간 굴절",
@@ -934,5 +946,107 @@
     "revision": "clean-r3",
     "family": "disabled-ambient-source",
     "lowpass_hz": 2400
+  },
+  "ultimate_orion": {
+    "label": "오리온 역행 · 되감기와 시계",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_orion_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_flare": {
+    "label": "플레어 태양 폭발 · 깊은 폭음과 불길",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_flare_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_splitter": {
+    "label": "스플리터 번개 폭풍 · 천둥",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_splitter_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_titan": {
+    "label": "타이탄 철벽 요새 · 금속 방어막",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_titan_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_swift": {
+    "label": "스위프트 절대영도 · 얼음 결정",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_swift_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
+  },
+  "ultimate_piercer": {
+    "label": "피어서 절대 균열 · 어두운 흡입",
+    "group": "04_특성스킬",
+    "files": [
+      "04_특성스킬/ultimate_piercer_01.wav"
+    ],
+    "bus": "Shield",
+    "priority": 6,
+    "voices": 1,
+    "cooldown": 0.8,
+    "source": "original designed synthesis",
+    "target_active_rms_dbfs": -30,
+    "offline_pitch": null,
+    "revision": "SFX-20261022",
+    "family": "ultimate-designed",
+    "lowpass_hz": 4800
   }
 }

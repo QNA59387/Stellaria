@@ -76,11 +76,16 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 		"초당 수리  %.1f" % s.stat("regen"),
 		"쉴드  %.0f/%.0f" % [s.shield, s.stat("shield")],
 		"쉴드 충전  %.1f/초" % (0.5 + s.stat("shield_regen")),
+		"보호막 재충전 대기  %.1f초" % s.Synergy.shield_lock_time(s),
+		"대쉬 횟수  %d회" % int(floor(s.max_stamina() / s.CELL)),
+		"궁극기 충전 보너스  +%.0f%%" % (s.stat("ult_gain") * 100.0),
+		"탄환 속도  %.0f%%" % ((1.0 + s.stat("velocity")) * 100.0),
+		"탄환 크기  %.0f%%" % ((1.0 + s.stat("size")) * 100.0),
+		"도탄  %d회" % int(s.stat("bounce")),
 		"관통  %d" % int(s.stat("pierce")),
 		"경험치 보너스  %.0f%%" % (s.stat("xp") * 100),
 		"버프 드롭  %.1f%%" % (buff_drop_chance(s) * 100),
 		"경험치 수집  %s (+%s%%)" % [_plain(100 * (1 + s.stat("magnet"))), _plain(s.stat("magnet") * 100)],
-		"상자 감별  +%.0f점" % (s.stat("chest_luck") * 100),
 		"특수 효과  %s" % ("없음" if specials.is_empty() else ", ".join(specials)),
 	]
 	var running := status_lines(s)
@@ -100,11 +105,18 @@ static func sorted_cards(s: RefCounted) -> Array:
 
 ## Source tabs 2 and 3: owned cards, or the whole catalogue with the owned count.
 static func card_lines(s: RefCounted, rarities: Array, owned_only: bool) -> Array[String]:
+	var CardText = load("res://scripts/ui/card_text.gd")
 	var lines: Array[String] = []
 	for card: Dictionary in sorted_cards(s):
 		var count := int(s.owned.get(card.id, 0))
 		if owned_only and count == 0: continue
-		lines.append("[%s] %s  [%d/%d]  %s" % [rarities[int(card.tier)], card.name, count, int(card.cap), card.description])
+		var detail := String(CardText.live(s, card))
+		var current := String(CardText.note(s, card))
+		if current == "" and s.stats.has(String(card.get("effect", ""))):
+			var total := float(s.stat(String(card.effect)))
+			current = "현재 누적 %s" % (("%.1f%%" % (total * 100.0)) if String(card.get("description", "")).contains("%") and absf(float(card.get("value", 0.0))) <= 1.0 else _plain(total))
+		if current != "": detail += "  ·  " + current.replace(" → ", " / 다음 선택 ")
+		lines.append("[%s] %s  [%d/%d]  %s" % [rarities[int(card.tier)], card.name, count, int(card.cap), detail])
 	if lines.is_empty(): lines.append("아직 획득한 카드가 없습니다.")
 	return lines
 
@@ -168,17 +180,18 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 	lines.append("    " + "   ".join(parts))
 	return lines
 
-## The 특전 (perk) tab: every perk pair from the start, so the choice at levels 10 / 20 / 30 can be planned (user request 2026-10-16).
+## The 특전 list follows the gauge-based three-choice flow, not obsolete level gates.
 static func perk_lines(s: RefCounted) -> Array[String]:
 	var lines: Array[String] = ["특전 게이지가 가득 차면 ALT로 선택 창을 열어 두 특전 중 하나를 고릅니다 (판당 3번). 미리 보고 계획하세요.", ""]
 	var levels: Array = s.Synergy.PERK_PAIRS.keys()
 	levels.sort()
-	for level: int in levels:
+	for stage in levels.size():
+		var level: int = int(levels[stage])
 		var pair: Array = s.Synergy.PERK_PAIRS[level]
 		var chosen := false
 		for perk: Dictionary in pair:
 			if s.perks.has(perk.id): chosen = true
-		lines.append("Lv.%d%s" % [level, "   (이미 선택함)" if chosen else ("   (지금 레벨 %d)" % s.level if s.level < level else "   (선택 대기)")])
+		lines.append("%d번째 선택%s" % [stage + 1, "   (이미 선택함)" if chosen else "   (선택 대기)"])
 		for perk: Dictionary in pair:
 			var mark := "● " if s.perks.has(perk.id) else ("× " if chosen else "○ ")
 			lines.append("    %s%s  —  %s" % [mark, perk.name, perk.description])
