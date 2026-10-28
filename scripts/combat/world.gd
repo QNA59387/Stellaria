@@ -28,9 +28,10 @@ const ORDINARY_NAME_COLOUR := {1: Color(0.55, 0.95, 1.0), 0: Color(1.0, 0.62, 0.
 ## An amplified meteor (증폭 aura) turns hot crimson all over: its crystal, rim, sparks and the flash when it is empowered (user request 2026-10-16).
 const BUFFED := Color(1.0, 0.28, 0.14)
 const BUFFED_PALETTE := [Color(0.24, 0.03, 0.05), Color(1.0, 0.62, 0.42)]
-## Infected bodies use a saturated purple core with navy/near-black shadow faces.
-const INFECTED := Color("7418d6")
-const INFECTED_PALETTE := [Color("050713"), Color("35106f")]
+## Infection is intentionally much darker than ordinary violet effects: a near-black
+## plum body, blue-black shadow faces and a restrained purple rim.
+const INFECTED := Color("430769")
+const INFECTED_PALETTE := [Color("020107"), Color("190329")]
 ## Backdrop picture in assets/theme/ (without extension); see _build_backdrop.
 const BACKGROUND_NAME := "background"
 # Fast special meteors drawn as comets (pale body, magenta rim, long tail): 혜성, 절단자.
@@ -1933,6 +1934,7 @@ static func _silhouette(polys: Array, close: float = 3.0) -> Array:
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
 func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
+	if bool(enemy.get("mine_dead", false)): return # a killed void mine waiting to blow
 	var max_hp: float = float(enemy.max_hp)
 	var hp: float = clampf(float(enemy.hp), 0.0, max_hp)
 	var ghost: float = clampf(float(enemy.get("ghost", hp)), 0.0, max_hp)
@@ -2438,6 +2440,7 @@ func _perf_add(key: String, since: int) -> void:
 ## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
 func _draw_name(enemy: Dictionary, kind: int) -> void:
+	if bool(enemy.get("mine_dead", false)): return
 	var label := _meteor_name(kind)
 	if label == "": return
 	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else (ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color.WHITE))))
@@ -2906,22 +2909,19 @@ func _draw_world() -> void:
 		if kind == 10:
 			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
 			draw_arc(enemy.pos,Special.BUFF_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,false)
-			draw_arc(enemy.pos,enemy.radius+12,0,TAU*buff_progress,40,enemy_color,3,false)
-			# The field: a faint tint, a dashed ring turning slowly, motes drifting up through it and spokes closing in as the next cast nears.
+			# 2026-10-28 (user drawing): a ring grows from the crystal out to the field's edge over the charge, and the cast (buff_cast)
+			# bursts when it gets there -- instead of a small ring turning round the crystal.
+			var grow: float = float(enemy.radius) + (Special.BUFF_RADIUS - float(enemy.radius)) * buff_progress * buff_progress
+			draw_circle(enemy.pos, grow, Color(enemy_color, 0.05 + 0.07 * buff_progress))
+			draw_arc(enemy.pos, grow, 0.0, TAU, 72, Color(enemy_color.lightened(0.3), 0.45 + 0.5 * buff_progress), 2.0 + 3.0 * buff_progress, true)
+			draw_arc(enemy.pos, grow * 0.86, 0.0, TAU, 64, Color(enemy_color, 0.25 * buff_progress), 1.5, true)
+			# The field: a faint tint and motes drifting up through it.
 			draw_circle(enemy.pos, Special.BUFF_RADIUS, Color(enemy_color, 0.03 + 0.05 * buff_progress))
-			for dash_index in 28:
-				var dash_start: float = float(dash_index) * TAU / 28.0 + state.elapsed * 0.25
-				draw_arc(enemy.pos, Special.BUFF_RADIUS, dash_start, dash_start + 0.09, 4, Color(enemy_color, 0.35 + 0.4 * buff_progress), 2.0, false)
 			for mote_index in 10:
 				var mote_cycle: float = fposmod(state.elapsed * 0.4 + float(mote_index) * 0.1, 1.0)
 				var mote_angle: float = float(mote_index) * 2.4 + state.elapsed * 0.2
 				var mote_at: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(mote_angle) * Special.BUFF_RADIUS * (0.3 + 0.7 * fposmod(float(mote_index) * 0.37, 1.0)) + Vector2(0.0, -mote_cycle * 40.0)
 				draw_circle(mote_at, 2.4 * sin(mote_cycle * PI) + 0.6, Color(enemy_color.lightened(0.4), 0.7 * sin(mote_cycle * PI)))
-			if buff_progress > 0.6:
-				for spoke in 12:
-					var spoke_dir := Vector2.from_angle(float(spoke) * TAU / 12.0)
-					var spoke_in: float = Special.BUFF_RADIUS * (1.0 - (buff_progress - 0.6) * 1.2)
-					draw_line(enemy.pos + spoke_dir * spoke_in, enemy.pos + spoke_dir * (spoke_in + 16.0), Color(enemy_color.lightened(0.5), 0.8), 2.0, false)
 		if kind == 26:
 			var rush_direction: Vector2 = enemy.velocity.normalized() if enemy.velocity.length_squared() > 0 else enemy.pos.direction_to(enemy.get("aim",state.player))
 			if float(enemy.get("warning",0)) > 0:
@@ -3156,8 +3156,14 @@ func _draw_world() -> void:
 				draw_arc(badge_at, 13.0, 0.0, TAU, 24, Color(1, 1, 1, 0.95) if next_up else Color(color, 0.6), 2.5 if next_up else 1.5, true)
 				draw_string(UI_FONT, badge_at + Vector2(-13, 6), str(rank + 1), HORIZONTAL_ALIGNMENT_CENTER, 26, 17, Color(1, 1, 1) if next_up else Color(1, 1, 1, 0.55))
 				if not next_up: ready *= 0.45 # the later ones stay faint
-			draw_line(hazard.from,hazard.to,Color(color,0.20 + 0.30 * ready),3.0 + 5.0 * ready,false)
-			draw_line(hazard.from,hazard.to,Color(1,0.9,0.8,0.35 + 0.4 * ready),1.5,false)
+			# Preview the actual hit corridor, not a hairline.  The final-boss lasers use
+			# this same width for collision, so the player sees the whole unsafe strip.
+			var warn_dir: Vector2 = Vector2(hazard.from).direction_to(hazard.to)
+			var warn_side: Vector2 = warn_dir.orthogonal() * float(hazard.width) * 0.5
+			var corridor := PackedVector2Array([Vector2(hazard.from) + warn_side, Vector2(hazard.to) + warn_side, Vector2(hazard.to) - warn_side, Vector2(hazard.from) - warn_side])
+			draw_colored_polygon(corridor, Color(color, 0.07 + 0.13 * ready))
+			draw_line(Vector2(hazard.from) + warn_side, Vector2(hazard.to) + warn_side, Color(color.lerp(Color.WHITE, 0.35), 0.45 + 0.35 * ready), 2.0 + 2.0 * ready, false)
+			draw_line(Vector2(hazard.from) - warn_side, Vector2(hazard.to) - warn_side, Color(color.lerp(Color.WHITE, 0.35), 0.45 + 0.35 * ready), 2.0 + 2.0 * ready, false)
 			# Chevrons march down the warning line and speed up as it nears firing.
 			var chevron_dir: Vector2 = Vector2(hazard.from).direction_to(hazard.to)
 			var chevron_side: Vector2 = chevron_dir.orthogonal()
@@ -3294,10 +3300,12 @@ func _draw_world() -> void:
 				draw_line(flash.pos + dir * (6.0 + 22.0 * block), flash.pos + dir * (12.0 + 30.0 * block), Color(1, 0.9, 0.95, back), 2.5, false)
 			glows.append([flash.pos, 34.0, Color(1.0, 0.5, 0.8, 0.5 * back)])
 		elif flash.kind == "buff_cast":
-			# 증폭 casts: a crimson wave leaves the amplifier across its whole field, with rays, a second thinner wave behind it and a flash at its heart.
+			# 증폭 casts (2026-10-28): the charge ring has just reached the field's edge -- it bursts there: a white-hot flash of the whole
+			# field, the edge ring kicking outward, rays, and a second wave behind it.
 			var wave: float = clampf(1.0 - float(flash.life) / 1.1, 0.0, 1.0)
 			var gone: float = 1.0 - wave
-			var reach: float = float(flash.radius) * (0.08 + 0.92 * wave)
+			var reach: float = float(flash.radius) * (1.0 + 0.18 * wave)
+			if wave < 0.25: draw_circle(flash.pos, float(flash.radius), Color(1.0, 0.9, 0.85, 0.30 * (1.0 - wave / 0.25)))
 			draw_circle(flash.pos, reach, Color(BUFFED, 0.10 * gone))
 			draw_arc(flash.pos, reach, 0.0, TAU, 72, Color(1.0, 0.55, 0.4, 0.9 * gone), 6.0 * gone + 1.5, false)
 			draw_arc(flash.pos, reach * 0.78, 0.0, TAU, 72, Color(1.0, 0.85, 0.7, 0.6 * gone), 2.5, false)

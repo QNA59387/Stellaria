@@ -80,24 +80,24 @@ func verify() -> void:
 
 	# Amplifier ID10.
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10)
-	check(e.buff_timer == 5 and e.hp > 0 and e.radius >= 27.2 and e.radius <= 40.8,"amplifier state and catalog values initialize")
+	check(is_equal_approx(e.buff_timer, Special.BUFF_PERIOD) and e.hp > 0 and e.radius >= 27.2 and e.radius <= 40.8,"amplifier state and catalog values initialize")
 	check(Special.CONTACT_DAMAGE[10] == 16 and Special.COLORS[10] == Color("b373ff"),"amplifier source contact and color")
 	start = e.pos; Special.step(s,e,0.2,0.2)
 	check(e.pos != start,"amplifier moves at seventy-percent chase factor")
-	var target: Dictionary = s.spawn_enemy(Vector2(480,300),0)
+	var target: Dictionary = s.spawn_enemy(Vector2(300 + Special.BUFF_RADIUS - 1.0,300),0) # current values (2026-10-28 update)
 	target.max_hp = 100; target.hp = 50; target.speed = 100
-	Special.step_support(s,4.9)
-	check(int(target.get("buff_stacks",0)) == 0,"amplifier waits full five seconds")
+	Special.step_support(s,Special.BUFF_PERIOD - 0.1)
+	check(int(target.get("buff_stacks",0)) == 0,"amplifier waits its full period")
 	Special.step_support(s,0.1)
-	check(target.buff_stacks == 1 and target.max_hp == 115 and target.hp == 65,"amplifier adds fifteen-percent max and current health")
-	check(is_equal_approx(target.speed,108) and is_equal_approx(target.speed_factor,1.08),"amplifier adds eight-percent movement speed")
-	check(int(e.get("buff_stacks",0)) == 0 and is_equal_approx(e.buff_timer,5),"amplifier excludes itself and resets period")
+	check(target.buff_stacks == 1 and is_equal_approx(target.max_hp, 100.0 * (1.0 + Special.BUFF_HP)) and is_equal_approx(target.hp, 50.0 + 100.0 * Special.BUFF_HP),"amplifier adds BUFF_HP of max to max and current health")
+	check(is_equal_approx(target.speed,100.0 * (1.0 + Special.BUFF_SPEED)) and is_equal_approx(target.speed_factor,1.0 + Special.BUFF_SPEED),"amplifier adds BUFF_SPEED movement speed")
+	check(int(e.get("buff_stacks",0)) == 0 and is_equal_approx(e.buff_timer,Special.BUFF_PERIOD),"amplifier excludes itself and resets period")
 	var hp_after: float = target.hp; Special.step_support(s,5)
 	check(target.hp == hp_after and target.buff_stacks == 1,"amplifier buff is permanent and cannot stack")
-	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(480,300),0); e.buff_timer = 0.1
+	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(300 + Special.BUFF_RADIUS,300),0); e.buff_timer = 0.1
 	Special.step_support(s,0.1)
 	check(target.buff_stacks == 1,"amplifier includes exact radius boundary")
-	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(480.1,300),0); e.buff_timer = 0.1
+	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(300 + Special.BUFF_RADIUS + 0.1,300),0); e.buff_timer = 0.1
 	Special.step_support(s,0.1)
 	check(int(target.get("buff_stacks",0)) == 0,"amplifier excludes targets outside radius")
 	s = fresh(); var amp_a = s.spawn_enemy(Vector2(300,300),10); var amp_b = s.spawn_enemy(Vector2(320,300),10); target = s.spawn_enemy(Vector2(400,300),0)

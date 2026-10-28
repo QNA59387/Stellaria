@@ -47,7 +47,7 @@ const SNIPER_PERIOD := 2.52
 const SNIPER_LOCK := 0.10
 const SNIPER_BASE_SPEED := 7280.0
 const BUFF_RADIUS := 250.0
-const BUFF_PERIOD := 5.0
+const BUFF_PERIOD := 3.0 # 증폭 charges in 3 s (user 2026-10-28; was 5)
 const BUFF_SPEED := 0.15
 const BUFF_HP := 0.30
 const LENS_RADIUS := 200.0
@@ -458,6 +458,8 @@ static func spawn_infected_mine(s: RefCounted, e: Dictionary) -> void:
 
 static func arm_void_mine(e: Dictionary) -> void:
 	if bool(e.get("mine_detonated", false)): return
+	# Killed (not merely reached): it is dead and only its blast is left -- no health bar, no name (2026-10-28 user).
+	if float(e.hp) <= 0.0: e.mine_dead = true
 	# Repeated damage must not strand a pending mine outside its update loop.
 	e.hp = maxf(1.0, float(e.hp))
 	if bool(e.get("mine_pending", false)) or bool(e.get("mine_armed", false)): return
