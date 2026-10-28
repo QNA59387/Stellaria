@@ -34,5 +34,8 @@ func capture() -> void:
 	await create_timer(0.9).timeout
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://validation/%s-cards.png" % prefix)
+	await create_timer(0.4).timeout # the glitch keeps moving after the cards settle
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://validation/%s-cards-b.png" % prefix)
 	print("CAPTURED ", prefix)
 	quit()

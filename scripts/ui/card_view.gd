@@ -101,6 +101,9 @@ func _process(_dt: float) -> void:
 	var moving: bool = not is_equal_approx(before_lift, _lift) or not is_equal_approx(before_dim, _dim) or not is_equal_approx(before_reverse, _reverse)
 	_redraw_elapsed += _dt
 	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving
+	# A glitch card keeps moving (2026-10-28 user request: its glitch should animate), redrawn at 30 Hz only.
+	var glitchy: bool = index < run.state.cards.size() and (run.state.cards[index].has("glitch") or bool(run.state.cards[index].get("glitch_family", false)))
+	if glitchy and not active and _redraw_elapsed >= 1.0 / 30.0: active = true
 	# Animated cards used to redraw at 30 Hz even when the game was running at 60 Hz,
 	# which made flipping and hover motion feel like frame drops.
 	if hovered != _was_hovered or (_was_active and not active) or (active and _redraw_elapsed >= 1.0 / 60.0):
@@ -592,18 +595,36 @@ func _draw_glitch_rows(rect: Rect2, top: float, glitch: Dictionary) -> void:
 
 ## The glitch look: torn magenta/cyan slices that jump now and then over the plate, and 글리치 at the foot.
 func _draw_glitch_skin(rect: Rect2, glitch: Dictionary) -> void:
-	var t := float(run.card_age)
-	var beat := floori(t * 7.0)
-	if beat % 5 < 2:
-		for k in 3:
-			var h := fposmod(sin(float(beat * 13 + k * 7)) * 43758.5453, 1.0)
-			var y := rect.position.y + 20.0 + h * (rect.size.y - 40.0)
-			var shift := (fposmod(h * 91.0, 1.0) - 0.5) * 14.0
-			draw_rect(Rect2(rect.position.x + 6.0 + shift, y, rect.size.x - 12.0, 2.0 + 3.0 * h), Color(GLITCH_MARK, 0.35))
-			draw_rect(Rect2(rect.position.x + 6.0 - shift, y + 3.0, rect.size.x - 12.0, 1.5), Color(0.2, 0.95, 1.0, 0.3))
+	# Mild, always moving: a soft scan band sweeping down, a few torn slices that jump a few times a second,
+	# blinking pixel blocks at the edges and a colour-split 글리치 plate. Never covers the text for long.
+	var t := float(run.card_age) + float(index) * 0.37
+	var inner := rect.grow(-6.0)
+	var band_y := inner.position.y + fposmod(t * 0.45, 1.0) * inner.size.y
+	draw_rect(Rect2(inner.position.x, band_y, inner.size.x, 3.0), Color(GLITCH_MARK, 0.16))
+	draw_rect(Rect2(inner.position.x, band_y + 5.0, inner.size.x, 1.0), Color(0.2, 0.95, 1.0, 0.14))
+	var beat := floori(t * 6.0)
+	for k in 2:
+		var h := fposmod(sin(float(beat * 13 + k * 7)) * 43758.5453, 1.0)
+		if h < 0.35: continue # most beats show only one slice or none
+		var y := inner.position.y + 14.0 + fposmod(h * 7.3, 1.0) * (inner.size.y - 28.0)
+		var shift := (fposmod(h * 91.0, 1.0) - 0.5) * 10.0
+		var width := inner.size.x * (0.35 + 0.5 * fposmod(h * 3.7, 1.0))
+		var x := inner.position.x + fposmod(h * 17.0, 1.0) * (inner.size.x - width)
+		draw_rect(Rect2(x + shift, y, width, 2.0 + 2.0 * h), Color(GLITCH_MARK, 0.30))
+		draw_rect(Rect2(x - shift, y + 3.0, width * 0.8, 1.5), Color(0.2, 0.95, 1.0, 0.26))
+	for k in 6:
+		var p := fposmod(sin(float(floori(t * 3.0) * 31 + k * 11)) * 13758.5453, 1.0)
+		if p < 0.5: continue
+		var corner := Vector2(inner.position.x if k % 2 == 0 else inner.end.x - 6.0, inner.position.y + fposmod(p * 5.1, 1.0) * inner.size.y)
+		draw_rect(Rect2(corner, Vector2(4.0 + 3.0 * p, 3.0)), Color(GLITCH_MARK if k % 3 else Color(0.2, 0.95, 1.0), 0.55))
 	var mark_colour := GLITCH_MARK if glitch.is_empty() else (GLITCH_UP if bool(glitch.get("up", true)) else GLITCH_DOWN)
-	# 글리치 sits on the bottom edge of the plate, under the count line.
+	# 글리치 sits on the bottom edge of the plate, under the count line; its letters split into cyan/magenta now and then.
 	var plate := Rect2(rect.get_center().x - 34.0, rect.end.y - 4.0, 68.0, 20.0)
 	draw_rect(plate, Color(0.05, 0.02, 0.08, 0.95))
 	draw_rect(plate, mark_colour, false, 1.5)
-	draw_string(FONT_TITLE, Vector2(plate.position.x, plate.position.y + 15.0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, mark_colour)
+	var split := 1.5 if fposmod(t * 2.3, 1.0) < 0.25 else 0.0
+	var at := Vector2(plate.position.x, plate.position.y + 15.0)
+	if split > 0.0:
+		draw_string(FONT_TITLE, at + Vector2(-split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(0.2, 0.95, 1.0, 0.8))
+		draw_string(FONT_TITLE, at + Vector2(split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(GLITCH_MARK, 0.8))
+	draw_string(FONT_TITLE, at, "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, mark_colour)
