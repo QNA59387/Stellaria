@@ -2462,6 +2462,28 @@ func _bake_backdrop(picture: Texture2D, target: TextureRect) -> void:
 	target.material = null
 	port.queue_free()
 
+## Comet trails (2026-10-29 optimisation, crowds): the ribbons stay where they were laid and fade over eight seconds, so they are
+## drawn into their own canvas every other frame (1-1.5 ms with a few comets); their glow is carried over between redraws.
+var _trail_node: BodyNode
+var _trail_frame := -999
+func _draw_comet_trails(heads: Dictionary, fades: Dictionary) -> void:
+	if preview:
+		NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, heads, fades)
+		return
+	if _trail_node == null:
+		_trail_node = BodyNode.new()
+		_trail_node.show_behind_parent = true
+		add_child(_trail_node)
+	var frame := Engine.get_frames_drawn()
+	_replay_glow(_trail_node.glow, Transform2D.IDENTITY) # the last drawing's glow (the new one is collected after this frame's)
+	if frame - _trail_frame >= 2 or frame < _trail_frame:
+		_trail_frame = frame
+		var trails: Array = state.trails.duplicate()
+		var elapsed: float = state.elapsed
+		_trail_node.glow = NeonGem.empty_glow()
+		_trail_node.painter = func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw_trails(canvas, glow, trails, elapsed, heads, fades)
+		_trail_node.queue_redraw()
+
 ## A child drawn behind this node with its own shader.
 func _shader_layer(layer_name: String, shader_path: String, painter: Callable) -> Node2D:
 	var layer := Node2D.new()
@@ -2720,7 +2742,7 @@ func _draw_world() -> void:
 	# (A comet that dies leaves its trail tapering on in the trail itself, see SpecialEnemies.comet_death.)
 	var comet_fades := {}
 	var trails_t := Time.get_ticks_usec() if perf_on else 0
-	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
+	_draw_comet_trails(comet_heads, comet_fades)
 	if perf_on: _perf_add("comet_trails", trails_t)
 	for echo: Dictionary in state.infected_dash_echoes:
 		if float(echo.delay) > 0.0: continue

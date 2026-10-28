@@ -18,7 +18,7 @@ func _process(_dt: float) -> bool:
 			e.hp = 1e9; e.max_hp = 1e9
 	if frame > 5 and frame % 30 == 0 and s.enemies.size() > 1:
 		run.get_node("World").hit_glow[int(s.enemies[1].id)] = 0.24
-	if frame == 160:
+	if frame == 400:
 		root.get_texture().get_image().save_png("res://validation/opt_shot.png")
 		print("OPT_SHOT saved")
 		return true
