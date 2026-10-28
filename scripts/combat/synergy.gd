@@ -233,7 +233,7 @@ static func hp_hit_factor(s: RefCounted) -> float:
 
 ## Seconds a broken shield takes to come back (10, shortened by 재생성 대기 단축, never under 3).
 static func shield_lock_time(s: RefCounted) -> float:
-	return maxf(3.0, 10.0 - s.stat("barrier_wait"))
+	return maxf(5.0, 10.0 - s.stat("barrier_wait")) # a broken shield takes at least 5 s to return (2026-10-29 user; was 3)
 
 static func summon_scale(s: RefCounted) -> float:
 	return 1.0 + 0.35 * s.stat("summon_power") + 0.01 * s.stat("summon_dmg")

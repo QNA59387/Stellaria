@@ -1880,9 +1880,9 @@ func _apply_card_effects(card: Dictionary) -> void:
 			stats.damage = stat("damage") + 0.8
 			stats.regen = stat("regen") + 2.0
 		"nebula":
-			stats.shots = stat("shots") + 3
-			stats.rate = stat("rate") + 0.8
-			stats.speed = stat("speed") + 0.3
+			# 2026-10-29 (user): no extra shots any more -- attack speed +120%, movement +50%.
+			stats.rate = stat("rate") + 1.2
+			stats.speed = stat("speed") + 0.5
 		"aegis":
 			stats.shield = stat("shield") + 80
 			if shield_lock <= 0: shield = stat("shield")

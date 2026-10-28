@@ -43,34 +43,34 @@ const LINES := [
 	{"id": "shock_range", "attr": "전기", "name": "고압 전선", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 20, 30, 40, 55, 75], "text": "번개 연쇄 거리"},
 	{"id": "shock_dmg", "attr": "전기", "name": "과부하", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [15, 20, 30, 40, 55, 75, 100], "text": "번개 연쇄 피해"},
 	{"id": "shock_stun", "attr": "전기", "name": "신경 마비", "kind": "rarity", "unit": "초", "limit": 3.0, "values": [0.2, 0.3, 0.4, 0.5, 0.7, 0.9, 1.2], "text": "번개에 맞은 적 스턴 시간"},
-	{"id": "shock_hp", "attr": "전기", "name": "뇌격 분쇄", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 2, 3, 4, 5, 6, 8], "text": "번개에 맞은 적에게 현재 체력의 이 비율만큼 추가 피해 (일반 적 공격력 30배, 보스 3배까지)"},
+	{"id": "shock_hp", "attr": "전기", "name": "뇌격 분쇄", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 2, 3, 4, 5, 6, 8], "text": "번개 적중 시 현재 체력 비례 추가 피해\n일반 적: 공격력 30배 · 보스: 3배 제한"},
 	{"id": "barrier_max", "effect": "shield", "stat": "shield", "attr": "방벽", "name": "강화 방벽판", "kind": "rarity", "unit": "", "limit": 400.0, "values": [10, 16, 24, 34, 46, 62, 90], "text": "보호막 최대치"},
 	{"id": "barrier_charge", "attr": "방벽", "name": "방벽 재생로", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [10, 15, 22, 30, 40, 55, 80], "text": "보호막 재충전 속도"},
-	{"id": "barrier_wait", "attr": "방벽", "name": "신속 재구축", "kind": "rarity", "unit": "초", "limit": 7.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "깨진 보호막이 돌아오는 시간 단축"},
+	{"id": "barrier_wait", "attr": "방벽", "name": "신속 재구축", "kind": "rarity", "unit": "초", "limit": 5.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "깨진 보호막이 돌아오는 시간 단축"}, # never under 5 s (Synergy.shield_lock_time)
 	{"id": "barrier_atk", "attr": "방벽", "name": "공명 장갑", "kind": "rarity", "unit": "%", "limit": 600.0, "values": [23, 34, 49, 71, 101, 138, 188], "text": "보호막이 있는 동안 공격력"},
-	{"id": "barrier_invuln", "attr": "방벽", "name": "반응 장갑", "kind": "rarity", "unit": "초", "limit": 0.6, "values": [0.04, 0.06, 0.08, 0.11, 0.14, 0.18, 0.25], "text": "보호막이 막은 뒤 무적 시간"},
+	{"id": "barrier_invuln", "attr": "방벽", "name": "반응 장갑", "kind": "rarity", "unit": "초", "limit": 2.0, "values": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7], "text": "보호막이 막은 뒤 무적 시간"}, # 2026-10-29: 0.1 s from 일반, cap 2 s
 	{"id": "barrier_wave", "attr": "방벽", "name": "반격 파동", "kind": "rarity", "unit": "배", "limit": 100.0, "values": [4, 6, 9, 13, 18, 25, 36], "text": "보호막이 깨질 때 충격파(공격력 배수)"},
 	{"id": "hp_pct", "attr": "체력", "name": "생체 강화", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [4, 6, 9, 12, 16, 22, 30], "text": "최대 체력"},
 	{"id": "full_guard", "attr": "체력", "name": "완전무결", "kind": "rarity", "unit": "%", "limit": 90.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력이 가득일 때 받는 피해 감소"},
 	{"id": "full_atk", "attr": "체력", "name": "만전의 일격", "kind": "rarity", "unit": "%", "limit": 600.0, "values": [23, 34, 49, 71, 101, 138, 188], "text": "체력이 가득 찼을 때 공격력"},
 	{"id": "crisis_guard", "attr": "체력", "name": "최후의 방패", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력 30% 미만일 때 받는 피해 감소"},
-	{"id": "hurt_invuln", "attr": "체력", "name": "충격 흡수", "kind": "rarity", "unit": "초", "limit": 1.5, "values": [0.1, 0.15, 0.2, 0.3, 0.4, 0.55, 0.8], "text": "체력을 잃은 뒤 무적 시간"},
+	# 충격 흡수 (hurt_invuln) removed 2026-10-29 (user).
 	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [4, 5, 8, 11, 15, 19, 26], "text": "최대 체력 25당 공격력"},
 	{"id": "summon_count", "effect": "drone", "stat": "drone", "attr": "소환", "name": "편대 확장", "kind": "steps", "unit": "기", "limit": 7.0, "values": [1, 2, 3, 4], "text": "호위 드론"},
 	{"id": "summon_dmg", "attr": "소환", "name": "지휘 강화", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "소환체 피해"},
-	{"id": "summon_rate", "attr": "소환", "name": "편대 속사", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 17, 23, 30, 40, 55], "text": "드론 발사 속도"},
+	{"id": "summon_rate", "attr": "소환", "name": "편대 속사", "kind": "rarity", "unit": "%", "limit": 250.0, "values": [14, 20, 28, 38, 50, 66, 90], "text": "드론 발사 속도"}, # buffed 2026-10-29
 	{"id": "seeker_life", "attr": "소환", "name": "끈질긴 추적자", "kind": "rarity", "unit": "초", "limit": 8.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "추적 소환수 지속 시간"},
 	{"id": "seeker_speed", "attr": "소환", "name": "추적 가속", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 40, 55, 75], "text": "추적 소환수 속도"},
 	{"id": "seeker_dmg", "attr": "소환", "name": "맹독 송곳니", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "추적 소환수 피해"},
-	{"id": "summon_cmd", "attr": "소환", "name": "총사령관", "kind": "rarity", "unit": "%", "limit": 30.0, "values": [2, 3, 4, 5, 6, 8, 10], "text": "소환체 하나당 내 공격력"},
-	{"id": "kill_heal", "attr": "흡수", "name": "수확", "kind": "rarity", "unit": "", "limit": 12.0, "values": [0.3, 0.5, 0.8, 1.2, 1.8, 2.5, 4.0], "text": "적을 처치할 때 체력 회복"},
-	{"id": "regen", "attr": "흡수", "name": "나노 재생", "kind": "rarity", "unit": "", "limit": 20.0, "values": [0.2, 0.3, 0.5, 0.8, 1.2, 1.8, 3.0], "text": "초당 체력 재생"},
+	{"id": "summon_cmd", "attr": "소환", "name": "총사령관", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [3, 4, 6, 8, 10, 13, 16], "text": "소환체 하나당 내 공격력"}, # buffed 2026-10-29
+	{"id": "kill_heal", "attr": "흡수", "name": "수확", "kind": "rarity", "unit": "", "limit": 6.0, "values": [0.3, 0.4, 0.6, 0.8, 1.1, 1.5, 2.0], "text": "적을 처치할 때 체력 회복"}, # 신성 +2 (2026-10-29)
+	{"id": "regen", "attr": "흡수", "name": "나노 재생", "kind": "rarity", "unit": "", "limit": 30.0, "values": [0.4, 0.6, 0.9, 1.3, 1.9, 2.7, 4.0], "text": "초당 체력 재생"}, # buffed 2026-10-29
 	{"id": "exec_pct", "attr": "흡수", "name": "처형 선고", "kind": "rarity", "unit": "%", "limit": 40.0, "values": [3, 5, 8, 11, 15, 20, 26], "text": "체력이 이 비율 이하인 적을 즉시 처형 (보스 제외)"},
 	# `피의 대가` was an exact duplicate of `벼랑 끝 분노`; it is no longer offered.  Its runtime stat remains
 	# supported in Synergy so an older save that already owns it does not lose power.
-	{"id": "crisis_atk", "attr": "체력", "name": "벼랑 끝 분노", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [13, 19, 28, 38, 53, 73, 100], "text": "잃은 체력 1%당 표시 수치의 1/70만큼 공격력 증가 (체력 30% 이하에서 전부 적용)"},
-	{"id": "crisis_rate", "attr": "체력", "name": "벼랑 끝 질주", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 23, 31, 44, 60, 81], "text": "잃은 체력 1%당 표시 수치의 1/70만큼 공격 속도 증가 (체력 30% 이하에서 전부 적용)"},
-	{"id": "target_hp", "attr": "무속성", "name": "분쇄탄", "kind": "rarity", "unit": "%", "limit": 12.0, "values": [1, 2, 2, 3, 4, 5, 6], "text": "명중한 운석에 남은 체력 비례 추가 피해"},
+	{"id": "crisis_atk", "attr": "체력", "name": "벼랑 끝 분노", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [25, 38, 55, 75, 105, 145, 200], "text": "잃은 체력 비례 공격력"}, # buffed 2026-10-29; the 1%-step is in the underline
+	{"id": "crisis_rate", "attr": "체력", "name": "벼랑 끝 질주", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [20, 30, 45, 62, 88, 120, 160], "text": "잃은 체력 비례 공격 속도"}, # buffed 2026-10-29
+	# 분쇄탄 (target_hp) removed 2026-10-29: it overlapped 거물 사냥 and misled the advice (user).
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "적의 최대 체력 300마다 이 값만큼 피해 증가 (최대 체력 900 이상에서 이 값 × 3)"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
 	# 방벽 환산 (shield_scale) removed 2026-10-28 (user: overlapping cards, plan A): 강철 환산 and 거목 cover it.

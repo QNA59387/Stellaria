@@ -4,9 +4,9 @@ const PERIODS := {"nova":8.0, "sun":3.0, "judgment":8.0, "meteor":7.0, "singular
 ## Screen-wide damage was far too strong (user request 2026-10-23). It now scales with attack instead of fixed numbers:
 ## 천상의 심판 every 8 s (was 5 s, 1000 / boss 400 fixed): attack x12, bosses x4. 사건의 지평선 every 12 s (was 9 s): attack x12 (was x28).
 ## 우주 폭풍: 25% of attack a second per stack (was 60%).
-const JUDGMENT_HIT := 12.0
-const JUDGMENT_BOSS := 4.0
-const SINGULARITY_HIT := 12.0
+const JUDGMENT_HIT := 6.0 # 2026-10-29 nerf (was 12)
+const JUDGMENT_BOSS := 2.0 # (was 4)
+const SINGULARITY_HIT := 6.0 # 2026-10-29 nerf (was 12)
 const STORM_RATE := 0.25
 ## Burns go by maximum health; a boss (3000 / 15000) takes a tenth of the rate (balance 2026-10-23: 1%/s was 150 a second on the final boss).
 const BOSS_BURN := 0.1
@@ -299,7 +299,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 				if s.player.distance_to(bullet.pos) <= 250: s.hostile.erase(bullet)
 		visual(s,effect,s.player,250 if effect == "nova" else 500)
 		for enemy: Dictionary in s.enemies:
-			if effect == "sun" and absf(enemy.pos.x-s.player.x) >= 56.25+enemy.radius: continue
+			if effect == "sun" and absf(enemy.pos.x-s.player.x) >= SUN_HALF_WIDTH+enemy.radius: continue
 			if effect == "nova" and s.player.distance_to(enemy.pos) > 250+enemy.radius: continue
 			var amount: float = s.attack_damage()*5*s.stat(effect)
 			if effect == "judgment": amount = s.attack_damage()*(JUDGMENT_BOSS if int(enemy.kind) in [13,14] else JUDGMENT_HIT)
@@ -308,6 +308,7 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 			hit(s,effect,enemy,amount,true,true,"frost" if effect == "freeze" else "blast")
 
 const HOSTILE_SCALE := 1.4
+const SUN_HALF_WIDTH := 56.25 * 1.5 # 태양광선 50% wider (2026-10-29)
 
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():

@@ -1097,7 +1097,7 @@
       "tier": 3,
       "effect": "plasma",
       "value": 1,
-      "description": "탄 크기 +1\n탄 피해 +35%",
+      "description": "탄 크기 +25%\n탄 피해 +35%",
       "cap": 3
     },
     {
@@ -1135,7 +1135,7 @@
       "tier": 2,
       "effect": "knockback",
       "value": 1,
-      "description": "명중한 운석을 세게 밀쳐냄\n무거울수록 덜 밀림",
+      "description": "탄에 반중력 부여",
       "cap": 1
     },
     {
@@ -1181,7 +1181,7 @@
       "tier": 2,
       "effect": "homing",
       "value": 1,
-      "description": "탄이 조준한 운석을 따라감",
+      "description": "탄이 유도됨",
       "cap": 1
     },
     {
@@ -1209,7 +1209,7 @@
       "tier": 3,
       "effect": "orbit",
       "value": 1,
-      "description": "회전 위성 +1\n부딪히면 공격력 250% 피해",
+      "description": "회전 위성 +1",
       "cap": 3
     },
     {
@@ -1218,7 +1218,7 @@
       "tier": 3,
       "effect": "nova",
       "value": 1,
-      "description": "8초마다 주변 충격파 · 공격력 200%\n주변 적 탄 제거",
+      "description": "8초마다 충격파 생성",
       "cap": 3
     },
     {
@@ -1266,7 +1266,7 @@
       "tier": 5,
       "effect": "sun",
       "value": 1,
-      "description": "3초마다 위아래 광선 · 공격력 500%",
+      "description": "3초마다 직선 광선 · 공격력 500%",
       "cap": 2
     },
     {
@@ -1338,9 +1338,9 @@
       "tier": 6,
       "effect": "judgment",
       "value": 1,
-      "description": "8초마다 모든 운석에 공격력 1200% 피해",
+      "description": "8초마다 모든 운석에 공격력 600% 피해",
       "cap": 1,
-      "note": "보스 400%"
+      "note": "보스 200%"
     },
     {
       "id": "nebula",
@@ -1348,7 +1348,7 @@
       "tier": 6,
       "effect": "nebula",
       "value": 1,
-      "description": "발사 탄 수 +3\n공격 속도 +80%\n이동 속도 +30%",
+      "description": "공격 속도 +120%\n이동 속도 +50%",
       "cap": 1
     },
     {
@@ -1384,7 +1384,7 @@
       "tier": 6,
       "effect": "singularity",
       "value": 1,
-      "description": "12초마다 적 탄 모두 제거\n12초마다 모든 운석에 공격력 1200% 피해",
+      "description": "12초마다 적 탄 모두 제거\n12초마다 모든 운석에 공격력 600% 피해",
       "cap": 1
     },
     {

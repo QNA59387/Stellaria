@@ -3451,7 +3451,20 @@ func _draw_world() -> void:
 		elif flash.kind == "ult_bolt": _draw_ult_bolt(flash)
 		elif flash.kind == "void_burst": _draw_void_burst(flash)
 		elif flash.kind == "meteor_death": MeteorDeaths.draw(self, int(Vector2(flash.to).x), flash.pos, float(flash.radius) * DRAW_SCALE, 1.0 - clampf(float(flash.life) / 0.6, 0.0, 1.0), int(Vector2(flash.to).y), glows)
-		elif flash.kind == "sun": draw_rect(Rect2(flash.pos.x-56.25,0,112.5,720),Color(1,0.85,0.4,alpha*0.2))
+		elif flash.kind == "sun":
+			# 2026-10-29 (user): 50% wider and showier -- a hot white core inside a golden column, side rays, rising sparks.
+			var hw: float = state.Effects.SUN_HALF_WIDTH
+			var sx: float = float(flash.pos.x)
+			draw_rect(Rect2(sx - hw * 1.3, 0, hw * 2.6, 720), Color(1.0, 0.55, 0.15, alpha * 0.12))
+			draw_rect(Rect2(sx - hw, 0, hw * 2.0, 720), Color(1.0, 0.82, 0.35, alpha * 0.32))
+			draw_rect(Rect2(sx - hw * 0.35, 0, hw * 0.7, 720), Color(1.0, 0.97, 0.85, alpha * 0.75))
+			for side in [-1.0, 1.0]:
+				draw_line(Vector2(sx + side * hw, 0), Vector2(sx + side * hw, 720), Color(1.0, 0.9, 0.5, alpha * 0.9), 2.5)
+			for k in 18:
+				var sy: float = fposmod(float(k) * 61.0 - real_elapsed * 520.0, 760.0) - 20.0
+				var sxk: float = sx + sin(float(k) * 2.7) * hw * 0.9
+				draw_line(Vector2(sxk, sy), Vector2(sxk, sy + 22.0), Color(1.0, 0.95, 0.7, alpha * 0.8), 2.0)
+			glows.append([Vector2(sx, flash.pos.y), hw * 3.0, Color(1.0, 0.75, 0.3, alpha * 0.5)])
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,false)
 
 # --- 해킹 (2026-10-28) ---------------------------------------------------------------------------------------

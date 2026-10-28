@@ -288,11 +288,12 @@ func verify() -> void:
 	Effects.impact(s, {"damage": 10.0, "hit": {}}, large)
 	check(is_equal_approx(30.0 - small.hp, 10.0 * (1.0 + 0.2 * 0.1)) and is_equal_approx(900.0 - large.hp, 10.0 * (1.0 + 0.2 * 3.0)), "거물 사냥: more against a big target (x3 at 300 max health and up)")
 	s = fresh()
-	for id: String in ["crisis_atk", "crisis_rate", "target_hp", "big_hunter"]:
+	check(CardLines.line_by_id("target_hp").is_empty() and CardLines.line_by_id("hurt_invuln").is_empty(), "분쇄탄 and 충격 흡수 are gone (2026-10-29)")
+	for id: String in ["crisis_atk", "crisis_rate", "big_hunter"]:
 		check(CardLines.available(CardLines.line_by_id(id), s.stats, s.owned, 3), "%s is offered from the start (no source needed)" % id)
 	check(CardLines.line_by_id("blood_price").is_empty(), "the exact duplicate 피의 대가 is no longer offered")
-	check(String(CardLines.line_by_id("crisis_atk").text).contains("1/70") and String(CardLines.line_by_id("focus_rate").text).contains("최대 5중첩"), "conditional descriptions state their exact ramp and stack cap")
-	check(CardLines.line_by_id("target_hp").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
+	check(String(CardLines.line_by_id("crisis_atk").text).contains("잃은 체력") and String(CardLines.line_by_id("focus_rate").text).contains("최대 5중첩"), "conditional descriptions name their condition (the exact ramp is in the underline since 2026-10-29)")
+	check(CardLines.line_by_id("big_hunter").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
 	# --- Damage that grows with health and shield.
 	s = fresh(); s.max_hp = 160.0; s.stats["shield"] = 45.0; s.stats["body_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))

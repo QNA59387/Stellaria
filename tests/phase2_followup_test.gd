@@ -125,7 +125,7 @@ func verify() -> void:
 	take(s, "heart")
 	check(s.max_hp == 200 and s.hp == 200 and is_equal_approx(s.stat("damage"),0.8) and s.stat("regen") == 2, "heart applies all three stats")
 	take(s, "nebula")
-	check(s.stat("shots") == 3 and is_equal_approx(s.stat("rate"),0.8) and is_equal_approx(s.stat("speed"),0.3), "nebula applies all three stats")
+	check(s.stat("shots") == 0 and is_equal_approx(s.stat("rate"),1.2) and is_equal_approx(s.stat("speed"),0.5), "nebula: no extra shots, attack speed +120%, movement +50% (2026-10-29)")
 	s.shield_lock = 5
 	s.shield = 0
 	take(s, "aegis")
