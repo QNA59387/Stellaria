@@ -181,7 +181,7 @@ func verify() -> void:
 	ranking.begin_edit(target)
 	check(ranking.admin_state == "edit" and ranking.field.text == "11111 실패후재시도" and ranking.field.max_length == 24,"rename starts with the current name")
 	ranking.field.text_submitted.emit("   ")
-	check(ranking.admin_state == "edit" and ranking.message == "이름을 입력해주세요." and stored()[2].name == "11111 실패후재시도","an empty new name is refused")
+	check(ranking.admin_state == "edit" and ranking.message == "이름을 입력하세요." and stored()[2].name == "11111 실패후재시도","an empty new name is refused")
 	ranking.field.text_submitted.emit("11111 고친이름")
 	check(ranking.admin_state == "active" and stored()[2].name == "11111 고친이름" and stored()[2].score == 500 and ranking.row_buttons[2].text.contains("고친이름"),"the rename is stored and shown")
 	ranking.begin_delete(ranking.ranked()[2])

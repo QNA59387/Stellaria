@@ -15,6 +15,7 @@ const BASIC_KINDS := [0, 1, 2, 3]
 const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
+const Glitch = preload("res://scripts/core/glitch.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
 const BossFx = preload("res://scripts/combat/boss_fx.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
@@ -356,6 +357,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		if card.get("removed", false): continue # cut from the game (2026-10-23); the data stays for old saves
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
+	for card: Dictionary in Glitch.CARDS: pool.append(card) # 글리치 (2026-10-28), epic family cards
 
 ## Health regained per second: 0.5 for every ship (user rule 2026-10-16) plus the regeneration cards and bonuses.
 func hp_regen_rate() -> float:
@@ -1720,6 +1722,7 @@ func _apply_wish() -> void:
 	for card: Dictionary in available_cards():
 		if int(card.tier) == top: wished.append(card)
 	cards = CardRules.sample(wished, 3, rng)
+	Glitch.roll_offer(self, cards)
 	wish_tokens -= 1
 
 func choose_card(index: int) -> bool:
@@ -1840,9 +1843,12 @@ func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) 
 		if String(card.effect) in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
 		return true)
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
+	var drawn: Array[Dictionary]
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
-		return CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses)
-	return CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
+		drawn = CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses)
+	else: drawn = CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
+	Glitch.roll_offer(self, drawn) # rolled once here and kept in the offered copies
+	return drawn
 
 func set_attribute(group: String) -> bool:
 	if group not in CardLines.GROUPS: return false
@@ -1856,7 +1862,7 @@ func attribute_odds() -> Dictionary:
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
 	var available := CardRules.available(pool, owned, level, min_tier)
 	available = available.filter(func(card: Dictionary) -> bool:
-		return not ShipKits.excluded(ship_id, card))
+		return not ShipKits.excluded(ship_id, card) and Glitch.allowed(stats, card))
 	if stat("perk_laser") > 0.0:
 		available = available.filter(func(card: Dictionary) -> bool:
 			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])
@@ -2122,8 +2128,7 @@ func _grant_wish_card(stage: int) -> void:
 func reroll_level_cards() -> bool:
 	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or cards.is_empty(): return false
 	var previous := cards.duplicate()
-	var candidates := available_cards()
-	for card: Dictionary in previous: candidates.erase(card)
+	var candidates := available_cards().filter(func(card: Dictionary) -> bool: return not previous.any(func(old: Dictionary) -> bool: return Glitch.same(old, card)))
 	var replacement := draw_cards(candidates, 3)
 	if replacement.is_empty(): return false
 	cards = replacement
@@ -2138,10 +2143,12 @@ func reroll_level_card(index: int) -> bool:
 	var old: Dictionary = cards[index]
 	var candidates: Array[Dictionary] = []
 	for candidate: Dictionary in available_cards():
-		if int(candidate.tier) != int(old.tier) or cards.has(candidate): continue
+		if int(candidate.tier) != int(old.tier) or cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, candidate)): continue
 		candidates.append(candidate)
 	if candidates.is_empty(): return false
-	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var fresh: Array[Dictionary] = [candidates[rng.randi_range(0, candidates.size() - 1)]]
+	Glitch.roll_offer(self, fresh)
+	cards[index] = fresh[0]
 	level_rerolls_left -= 1
 	event.emit("upgrade")
 	return true
@@ -2153,10 +2160,12 @@ func reroll_card(index: int) -> bool:
 	var old: Dictionary = cards[index]
 	var candidates: Array[Dictionary] = []
 	for card: Dictionary in available_cards():
-		if cards.has(card) or (chest_choices and int(card.tier) != int(old.tier)): continue
+		if cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, card)) or (chest_choices and int(card.tier) != int(old.tier)): continue
 		candidates.append(card)
 	if candidates.is_empty(): return false
-	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
+	var fresh: Array[Dictionary] = [candidates[rng.randi_range(0, candidates.size() - 1)]]
+	Glitch.roll_offer(self, fresh)
+	cards[index] = fresh[0]
 	card_rerolls -= 1
 	event.emit("upgrade")
 	return true

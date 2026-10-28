@@ -143,7 +143,10 @@ const FEATURED_PITY_MAX := 2.0
 const FEATURED_CARD_FAMILY := {
 	"double": "barrel", "scatter": "barrel", "volley": "barrel",
 	"line:double_tap": "double_tap",
+	# 글리치 (2026-10-28): each epic glitch card has its own hidden weight.
+	"glitch_core": "glitch_core", "glitch_rate": "glitch_rate", "glitch_up": "glitch_up", "glitch_floor": "glitch_floor",
 }
+const FEATURED_FAMILIES := ["barrel", "double_tap", "glitch_core", "glitch_rate", "glitch_up", "glitch_floor"]
 
 static func featured_pity_key(family: String, tier: int) -> String:
 	return "%s@%d" % [family, tier]
@@ -158,9 +161,9 @@ static func featured_card_multiplier(card: Dictionary, pity: Dictionary) -> floa
 
 static func record_featured_rarity(card: Dictionary, pity: Dictionary) -> void:
 	var tier := int(card.get("tier", -1))
-	if tier < 4 or tier > 6: return
+	if tier < 3 or tier > 6: return
 	var appeared_family := String(FEATURED_CARD_FAMILY.get(String(card.get("id", "")), ""))
-	for family: String in ["barrel", "double_tap"]:
+	for family: String in FEATURED_FAMILIES:
 		# The family that appeared keeps its weight until the offer is settled (commit_featured_offer); a reroll is not a
 		# decision (user decision 2026-10-28), so a card rerolled away does not reset it.
 		if family == appeared_family: continue

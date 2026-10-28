@@ -14,6 +14,7 @@ const Visuals = preload("res://scripts/ui/visuals.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const AttrIcons = preload("res://scripts/ui/attr_icons.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
+const CardRules = preload("res://scripts/core/card_rules.gd")
 
 ## Rarity colours for tiers 0..7 (일반 희귀 레어 에픽 전설 신화 신성 스페셜): a vivid main colour and a
 ## second colour the card, its rim and the effects blend toward.
@@ -50,6 +51,11 @@ var _glow_style := StyleBoxFlat.new()
 ## 0..1 eased by the clock: how far this card is lifted (hovered) / pushed back (another is hovered).
 var _lift := 0.0
 var _dim := 0.0
+var _redraw_elapsed := 0.0
+var _was_hovered := false
+var _reverse := 0.0
+var _preview_revision_seen := -1
+var _was_active := false
 
 func _init() -> void:
 	custom_minimum_size = BOX
@@ -77,9 +83,32 @@ func _process(_dt: float) -> void:
 	# Reveal the card under the mouse as soon as it has been dealt.
 	if run.modal_kind == "cards" and run._needs_reveal(index) and run.card_age >= DEAL_STEP * float(index) + DEAL_TIME:
 		if _art_rect().has_point(get_local_mouse_position()): run.reveal_card(index)
+	var before_lift := _lift
+	var before_dim := _dim
+	var before_reverse := _reverse
+	if run.state.special_draw and int(run.special_preview_index) == index and int(run.special_preview_revision) != _preview_revision_seen:
+		_preview_revision_seen = int(run.special_preview_revision)
+		_reverse = 0.0
+	var reverse_target := 1.0 if run.state.special_draw and int(run.special_preview_index) == index else 0.0
+	_reverse = move_toward(_reverse, reverse_target, _dt / FLIP_TIME)
 	_update_emphasis(_dt)
-	queue_redraw()
-	glow_layer.queue_redraw()
+	# Once a card has settled it is static until the pointer reaches it. The old
+	# unconditional redraw rebuilt three dense vector cards every frame and was
+	# the main reason opening/drawing cards felt like a freeze.
+	var hovered := _art_rect().has_point(get_local_mouse_position())
+	var revealed: float = run.manual_reveals[index] if index < run.manual_reveals.size() else -1.0
+	var revealing: bool = revealed >= 0.0 and float(run.card_age) - revealed < FLIP_TIME + BURST_TIME
+	var moving: bool = not is_equal_approx(before_lift, _lift) or not is_equal_approx(before_dim, _dim) or not is_equal_approx(before_reverse, _reverse)
+	_redraw_elapsed += _dt
+	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving
+	# Animated cards used to redraw at 30 Hz even when the game was running at 60 Hz,
+	# which made flipping and hover motion feel like frame drops.
+	if hovered != _was_hovered or (_was_active and not active) or (active and _redraw_elapsed >= 1.0 / 60.0):
+		_redraw_elapsed = 0.0
+		queue_redraw()
+		glow_layer.queue_redraw()
+	_was_hovered = hovered
+	_was_active = active
 
 ## Once every card is turned, the one under the mouse grows and brightens, the other two shrink
 ## and darken, all eased over a fraction of a second (not a jump).
@@ -123,6 +152,8 @@ func _art_rect() -> Rect2:
 ## Animation numbers shared by the glow and the card: [dealt 0..1, flip 0..1 or -1 face down, seconds since the reveal or -1].
 func _phase() -> Array:
 	var t: float = run.card_age
+	if run.card_replaced_at is Dictionary and run.card_replaced_at.has(index):
+		t = maxf(0.0, t - float(run.card_replaced_at[index]))
 	var dealt := clampf((t - DEAL_STEP * float(index)) / DEAL_TIME, 0.0, 1.0)
 	dealt = 1.0 - pow(1.0 - dealt, 3.0)
 	var revealed: float = run.manual_reveals[index] if index < run.manual_reveals.size() else -1.0
@@ -165,14 +196,19 @@ func _draw_glow() -> void:
 	if fancy and dealt > 0.0:
 		# The special draw's steady show: slow god-rays and a ring that cycles through the colours, behind every card.
 		var spin: float = float(run.card_age)
-		for k in 7:
-			var angle := float(k) * TAU / 7.0 + spin * 0.45
+		for k in 3:
+			var angle := float(k) * TAU / 3.0 + spin * 0.45
 			glow_layer.draw_polygon(PackedVector2Array([centre, centre + Vector2.from_angle(angle - 0.08) * 360.0, centre + Vector2.from_angle(angle + 0.08) * 360.0]), PackedColorArray([Color(second, 0.26 * dealt), Color(colour, 0.0), Color(colour, 0.0)]))
 		var hue := fposmod(spin * 0.25 + float(index) * 0.21, 1.0)
 		if run.state.perk_draw: hue = 0.60 + 0.15 * (0.5 + 0.5 * sin(spin * 0.9 + float(index))) # perks stay in blue and violet
-		glow_layer.draw_arc(centre, 150.0, 0.0, TAU, 80, Color.from_hsv(hue, 0.55, 1.0, 0.6 * dealt), 4.0, true)
-		glow_layer.draw_arc(centre, 160.0 + 6.0 * sin(spin * 2.0), 0.0, TAU, 80, Color.from_hsv(fposmod(hue + (0.08 if run.state.perk_draw else 0.5), 1.0), 0.45, 1.0, 0.35 * dealt), 2.0, true)
-		for k in 12:
+		glow_layer.draw_arc(centre, 150.0, 0.0, TAU, 32, Color.from_hsv(hue, 0.55, 1.0, 0.6 * dealt), 4.0, true)
+		glow_layer.draw_arc(centre, 160.0 + 6.0 * sin(spin * 2.0), 0.0, TAU, 32, Color.from_hsv(fposmod(hue + (0.08 if run.state.perk_draw else 0.5), 1.0), 0.45, 1.0, 0.35 * dealt), 2.0, true)
+		# Each special stage adds one crisp orbit, so a stage increase is visible at a glance.
+		if run.state.special_draw:
+			var stage := int(run.state.owned.get(run.state.cards[index].id, 0)) + 1
+			for rank in clampi(stage, 1, 3):
+				glow_layer.draw_arc(centre, 170.0 + float(rank) * 8.0, spin * (0.35 + rank * 0.08), spin * (0.35 + rank * 0.08) + PI * 1.35, 48, Color(second, (0.35 + rank * 0.1) * dealt), 2.0 + rank, true)
+		for k in 6:
 			var cycle := fposmod(spin * 0.4 + _rand(k, 11), 1.0)
 			var mote := centre + Vector2((_rand(k, 12) - 0.5) * CARD.x * 1.4, CARD.y * 0.6 - cycle * CARD.y * 1.3)
 			Visuals.glow(glow_layer, mote, 7.0, Color(Color.from_hsv(fposmod(hue + float(k) * (0.012 if run.state.perk_draw else 0.08), 1.0), 0.4, 1.0), sin(cycle * PI) * 0.8 * dealt))
@@ -312,16 +348,36 @@ func _draw() -> void:
 	var centre := _center(dealt) + Vector2(0, lift) + _shake(since, tier) + rattle
 	var tilt := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI) * 0.03 * (1.0 if index % 2 == 0 else -1.0)
 	if charge > 0.0: tilt += 0.012 * sin(since * 57.0) * charge
-	draw_set_transform(centre, tilt, Vector2(maxf(0.02, squeeze) * grow, grow))
-	_xform = Transform2D(tilt, Vector2(maxf(0.02, squeeze) * grow, grow), 0.0, centre)
+	# RMB preview performs a full 360-degree turn, swapping to the preview face at
+	# the first edge and ending upright instead of leaving a mirrored half-turn.
+	var reverse_squeeze := absf(cos(_reverse * TAU))
+	draw_set_transform(centre, tilt, Vector2(maxf(0.02, squeeze * reverse_squeeze) * grow, grow))
+	_xform = Transform2D(tilt, Vector2(maxf(0.02, squeeze * reverse_squeeze) * grow, grow), 0.0, centre)
 	_terms.clear()
 	var rect := Rect2(-CARD * 0.5, CARD)
-	if flip < 0.5:
+	if run.state.special_draw and _reverse >= 0.25 and flip >= 0.5:
+		_draw_special_next(rect, card, tier, dealt)
+	elif flip < 0.5:
 		_draw_back(rect, tier, hovered, dealt, charge, beat)
 	else:
 		_draw_front(rect, card, tier, since)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_term_help()
+
+func _draw_special_next(rect: Rect2, card: Dictionary, tier: int, dealt: float) -> void:
+	# A real reverse side for special cards: the next-stage card is shown on the
+	# card itself instead of replacing the screen hint with a line of text.
+	_draw_back(rect, tier, false, dealt)
+	var colour: Color = TIER_COLORS[tier]
+	var stage := clampi(int(run.special_preview_stage), 1, int(card.cap))
+	var heading := "%d단계 미리보기" % stage
+	draw_string_outline(FONT_TITLE, Vector2(rect.position.x, rect.position.y + 58), heading, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 24, 5, Color(0,0,0,0.8))
+	draw_string(FONT_TITLE, Vector2(rect.position.x, rect.position.y + 58), heading, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 24, colour.lerp(Color.WHITE, 0.55))
+	draw_multiline_string(FONT_TITLE, Vector2(rect.position.x + 14, rect.position.y + 118), String(card.name), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 28, 26, 2, Color.WHITE)
+	var text := CardRules.special_effect_at(card, stage)
+	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 18, rect.position.y + 150, rect.size.x - 36, 105), text, 19, 13, Color(0.72,0.74,0.78), Color(0.82,0.82,0.82))
+	draw_rect(rect.grow(-5.0), Color(0.08, 0.08, 0.10, 0.30))
+	draw_string(FONT_NUM, Vector2(rect.position.x, rect.end.y - 18), "RMB  NEXT", HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 13, Color(0.68, 0.70, 0.76, 0.9))
 
 ## The outline of a chamfered plate, clockwise from the top edge.
 func _cut_points(rect: Rect2, inset: float = 0.0) -> PackedVector2Array:
@@ -455,9 +511,20 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	# A cap or condition goes under it, small and grey (user request 2026-10-23: no brackets inside the effect).
 	var note: String = load("res://scripts/ui/card_text.gd").note(run.state, card)
 	var note_lines: PackedStringArray = note.split("\n") if note != "" else PackedStringArray()
-	var text_bottom := foot_y - 26.0 - 18.0 * float(note_lines.size())
-	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), load("res://scripts/ui/card_text.gd").live(run.state, card), 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36), _terms)
+	# 글리치 (2026-10-28): a divider, the glitch's own line and the current glitch chance under the effect.
+	var glitch: Dictionary = card.get("glitch", {})
+	var glitch_family := bool(card.get("glitch_family", false))
+	var glitch_rows := 2 if not glitch.is_empty() else 0
+	var text_bottom := foot_y - 26.0 - 18.0 * float(note_lines.size()) - (30.0 if glitch_rows > 0 else 0.0)
+	var face_text: String = load("res://scripts/ui/card_text.gd").live(run.state, card)
+	if run.state.special_draw:
+		var current_stage := int(run.state.owned.get(card.id, 0))
+		face_text = CardRules.special_effect_at(card, mini(int(card.cap), current_stage + 1))
+		face_text += "\n" + CardRules.special_current_after_text(run.state, card)
+	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), face_text, 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36), _terms)
 	for n in note_lines.size(): draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0 + 18.0 * float(n)), note_lines[n], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))
+	if glitch_rows > 0: _draw_glitch_rows(rect, text_bottom + 18.0 * float(note_lines.size()) + 6.0, glitch)
+	if glitch_family or not glitch.is_empty(): _draw_glitch_skin(rect, glitch)
 	var cells := mini(cap, 10) if cap < 99 else 0 # no cap: no cells and no count (2026-10-24)
 	if cells > 0:
 		var cell_w := minf(16.0, (rect.size.x - 60.0) / float(cells))
@@ -501,3 +568,42 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		var clipped := PackedVector2Array()
 		for point: Vector2 in shine: clipped.append(Vector2(clampf(point.x, rect.position.x + 4.0, rect.end.x - 4.0), point.y))
 		draw_colored_polygon(clipped, Color(1, 1, 1, 0.30 * sin(sweep * PI)))
+
+const GLITCH_UP := Color(0.35, 1.0, 0.55)
+const GLITCH_DOWN := Color(1.0, 0.35, 0.35)
+const GLITCH_MARK := Color(1.0, 0.25, 0.85)
+
+## The glitch block: a divider, an arrow with the change (green up, red down) and the current glitch chance.
+func _draw_glitch_rows(rect: Rect2, top: float, glitch: Dictionary) -> void:
+	draw_line(Vector2(rect.position.x + 30.0, top), Vector2(rect.end.x - 30.0, top), Color(GLITCH_MARK, 0.7), 1.5, true)
+	var up := bool(glitch.get("up", true))
+	var colour := GLITCH_UP if up else GLITCH_DOWN
+	var label := "글리치 %+d%%" % int(glitch.get("pct", 0))
+	var odds := " · 등장 확률 %d%%" % roundi(load("res://scripts/core/glitch.gd").chance(run.state) * 100.0)
+	var font := get_theme_default_font()
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + font.get_string_size(odds, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+	var x := rect.get_center().x - (width + 18.0) * 0.5
+	var y := top + 19.0
+	var tip := Vector2(x + 6.0, y - 13.0) if up else Vector2(x + 6.0, y - 1.0)
+	var base_y := y - 2.0 if up else y - 12.0
+	draw_colored_polygon(PackedVector2Array([tip, Vector2(x, base_y), Vector2(x + 12.0, base_y)]), colour)
+	draw_string(font, Vector2(x + 18.0, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, colour)
+	draw_string(font, Vector2(x + 18.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x, y), odds, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.62, 0.66, 0.74))
+
+## The glitch look: torn magenta/cyan slices that jump now and then over the plate, and 글리치 at the foot.
+func _draw_glitch_skin(rect: Rect2, glitch: Dictionary) -> void:
+	var t := float(run.card_age)
+	var beat := floori(t * 7.0)
+	if beat % 5 < 2:
+		for k in 3:
+			var h := fposmod(sin(float(beat * 13 + k * 7)) * 43758.5453, 1.0)
+			var y := rect.position.y + 20.0 + h * (rect.size.y - 40.0)
+			var shift := (fposmod(h * 91.0, 1.0) - 0.5) * 14.0
+			draw_rect(Rect2(rect.position.x + 6.0 + shift, y, rect.size.x - 12.0, 2.0 + 3.0 * h), Color(GLITCH_MARK, 0.35))
+			draw_rect(Rect2(rect.position.x + 6.0 - shift, y + 3.0, rect.size.x - 12.0, 1.5), Color(0.2, 0.95, 1.0, 0.3))
+	var mark_colour := GLITCH_MARK if glitch.is_empty() else (GLITCH_UP if bool(glitch.get("up", true)) else GLITCH_DOWN)
+	# 글리치 sits on the bottom edge of the plate, under the count line.
+	var plate := Rect2(rect.get_center().x - 34.0, rect.end.y - 4.0, 68.0, 20.0)
+	draw_rect(plate, Color(0.05, 0.02, 0.08, 0.95))
+	draw_rect(plate, mark_colour, false, 1.5)
+	draw_string(FONT_TITLE, Vector2(plate.position.x, plate.position.y + 15.0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, mark_colour)
