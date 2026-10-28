@@ -1,4 +1,5 @@
 extends RefCounted
+const BalanceTelemetry = preload("res://scripts/meta/balance_telemetry.gd")
 ## The play-through profiler (user request 2026-10-24): switched on in the display settings (성능 기록), it records a run while the
 ## player plays -- every half second the frame rate, the frame time, game logic, each drawing pass, GPU time, draw calls and what is
 ## on the field (with the boss, its phase, the 절단자 and a running ultimate) -- and every frame slower than SPIKE_MS on its own.
@@ -11,13 +12,16 @@ const SLOW_FPS := 50.0
 var samples: Array[Dictionary] = []
 var spikes: Array[Dictionary] = []
 var started := ""
+var telemetry := BalanceTelemetry.new()
+var output_dir := "user://perf" # tests may redirect this to res://validation inside the workspace
 
 func _init() -> void:
 	started = Time.get_datetime_string_from_system(false).replace(":", "-")
 
 ## One window of the world's own timers (ms per frame by section), plus the logic, GPU and counts.
-func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: int, fps: float, frame_ms: float) -> void:
+func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: int, fps: float, frame_ms: float, engine: Dictionary = {}) -> void:
 	var s: RefCounted = world.state
+	telemetry.sample(s, maxf(0.0, frame_ms * 0.001 * maxf(1.0, fps * 0.5)))
 	var boss: Dictionary = s.BossFlow.current(s)
 	var context := "일반"
 	if not boss.is_empty(): context = "%s %d페이즈" % ["최종 보스" if int(boss.kind) == 14 else "중간 보스", int(boss.phase)]
@@ -25,7 +29,8 @@ func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: 
 	if s.ult_fortress > 0.0 or s.ult_freeze > 0.0 or s.ult_rewind > 0.0 or not s.ult_zone.is_empty(): context += " · 궁극기"
 	samples.append({"t": snappedf(float(s.elapsed), 0.1), "fps": snappedf(fps, 0.1), "frame_ms": snappedf(frame_ms, 0.01), "logic_ms": snappedf(logic, 0.01),
 		"gpu_ms": snappedf(gpu, 0.01), "draw_calls": draws, "sections": sections, "enemies": s.enemies.size(), "enemy_shots": s.hostile.size(),
-		"shots": s.bullets.size(), "gems": s.gems.size(), "boss_hazards": s.boss_hazards.size(), "quality": int(world.quality), "context": context})
+		"shots": s.bullets.size(), "seekers": s.seekers.size(), "fields": s.fields.size(), "gems": s.gems.size(), "boss_hazards": s.boss_hazards.size(),
+		"quality": int(world.quality), "context": context, "engine": engine})
 
 func spike(world: Node, ms: float) -> void:
 	var s: RefCounted = world.state
@@ -35,17 +40,41 @@ func spike(world: Node, ms: float) -> void:
 ## Writes the two files; returns the text report's path ("" when nothing was recorded).
 func save() -> String:
 	if samples.is_empty(): return ""
-	DirAccess.make_dir_recursive_absolute("user://perf")
-	var base := "user://perf/%s" % started
+	var perf_dir := ProjectSettings.globalize_path(output_dir)
+	if DirAccess.make_dir_recursive_absolute(perf_dir) != OK and not DirAccess.dir_exists_absolute(perf_dir): return ""
+	var base := ProjectSettings.globalize_path("%s/%s" % [output_dir, started])
 	var json := FileAccess.open(base + ".json", FileAccess.WRITE)
 	if json == null: return ""
-	json.store_string(JSON.stringify({"samples": samples, "spikes": spikes}, "\t"))
+	json.store_string(JSON.stringify({"samples": samples, "spikes": spikes, "balance": telemetry.export(), "performance_summary": performance_summary()}, "\t"))
 	json.close()
 	var text := FileAccess.open(base + ".txt", FileAccess.WRITE)
 	if text == null: return ""
 	text.store_string(report())
 	text.close()
-	return ProjectSettings.globalize_path(base + ".txt")
+	return base + ".txt"
+
+## Full machine-readable report sent through the same durable Cloudflare transport as rankings.
+## The local JSON/TXT files remain the source copy even when the network is unavailable.
+func cloud_payload(s: RefCounted) -> Dictionary:
+	if samples.is_empty(): return {}
+	var duration := maxf(0.0, float(samples[samples.size() - 1].t) - float(samples[0].t))
+	return {"version": 2, "id": "%s-%s" % [started, String(s.run_id).replace("/", "-")],
+		"created_at": started, "ship": String(s.ship_id), "duration": snappedf(duration, 0.1),
+		"summary": report(), "samples": samples.duplicate(true), "spikes": spikes.duplicate(true), "balance": telemetry.export(), "performance_summary": performance_summary()}
+
+func performance_summary() -> Dictionary:
+	if samples.is_empty(): return {}
+	var frames: Array[float] = []
+	var fps_values: Array[float] = []
+	for sample: Dictionary in samples:
+		frames.append(float(sample.frame_ms)); fps_values.append(float(sample.fps))
+	frames.sort(); fps_values.sort()
+	return {"frame_ms_p50": _percentile(frames, 0.50), "frame_ms_p95": _percentile(frames, 0.95), "frame_ms_p99": _percentile(frames, 0.99),
+		"fps_1pct_low": _percentile(fps_values, 0.01), "sample_count": samples.size()}
+
+static func _percentile(values: Array[float], part: float) -> float:
+	if values.is_empty(): return 0.0
+	return snappedf(values[clampi(roundi((values.size() - 1) * part), 0, values.size() - 1)], 0.01)
 
 ## The causes of one sample, ranked: each drawing pass, the logic, and the GPU time beyond the CPU's work.
 static func causes(sample: Dictionary) -> Array:
@@ -96,6 +125,16 @@ func report() -> String:
 	var ranked: Array = totals.keys()
 	ranked.sort_custom(func(a: String, b: String) -> bool: return float(totals[a]) > float(totals[b]))
 	for k in mini(5, ranked.size()): lines.append("%d. %s  %.2fms" % [k + 1, ranked[k], float(totals[ranked[k]]) / float(samples.size())])
+	lines.append("")
+	lines.append("[카드별 조건 충족률 · 획득 후 시간 기준]")
+	var card_rows: Array = telemetry.export().cards
+	var conditional := 0
+	for row: Dictionary in card_rows:
+		if String(row.condition_kind) == "unconditional_or_event": continue
+		conditional += 1
+		var damage_text := "기록 피해 %.0f" % float(row.damage) if String(row.get("damage_kind", "stat")) == "source" else "피해: 수치 카드(따로 측정 불가)"
+		lines.append("%s  %.1f%%  평균 강도 %.2f  %s" % [String(row.name), float(row.condition_pct), float(row.average_condition_strength), damage_text])
+	if conditional == 0: lines.append("조건형 보유 카드 없음")
 	lines.append("")
 	lines.append("[끊긴 순간 · %dms 넘는 프레임]" % int(SPIKE_MS))
 	if spikes.is_empty(): lines.append("없음")
