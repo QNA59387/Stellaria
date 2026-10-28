@@ -59,6 +59,33 @@ func verify() -> void:
 	check(share > 0.72 and share < 0.86, "neutral chosen: about 79%% neutral cards (%.3f)" % share)
 	var three: Array[Dictionary] = CardLines.draw(s.available_cards(), s.stats, s.owned, 20, "화염", 1.0, 3, s.rng)
 	check(three.size() == 3 and three[0].id != three[1].id and three[1].id != three[2].id, "three distinct cards")
+	var pity := {}
+	for i in 5: CardLines.record_featured_rarity({"id": "other_mythic", "tier": 5}, pity)
+	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 1.5) and is_equal_approx(CardLines.featured_multiplier("double_tap", 5, pity), 1.5), "잠긴 신화 단계도 동급 5회 누락 시 각각 1.5x를 저장")
+	for i in 8: CardLines.record_featured_rarity({"id": "other_mythic", "tier": 5}, pity)
+	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 2.0), "동급 누락 가중치는 최대 2x")
+	CardLines.record_featured_rarity({"id": "scatter", "tier": 5}, pity)
+	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 2.0), "appearing alone (e.g. rerolled away) does not reset the weight")
+	CardLines.commit_featured_offer([{"id": "scatter", "tier": 5}], pity)
+	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 1.0) and CardLines.featured_multiplier("double_tap", 5, pity) > 1.0, "등장한 카드의 해당 등급만 초기화되고 다른 카드 pity는 독립 유지")
+	var splitter := fresh()
+	splitter.apply_ship("splitter")
+	check(CardLines.available(CardLines.line_by_id("double_tap"), splitter.stats, splitter.owned, 20), "스플리터도 이중 격발 후속 사격을 뽑을 수 있음")
+	var delayed := CardLines.line_by_id("double_tap")
+	var delayed_legendary := CardLines.make_card(delayed, 0, 0.0)
+	var delayed_mythic := CardLines.make_card(delayed, 1, 1.0)
+	var delayed_divine := CardLines.make_card(delayed, 2, 2.0)
+	check([delayed_legendary.tier, delayed_mythic.tier, delayed_divine.tier] == [4, 5, 6] and [delayed_legendary.value, delayed_mythic.value, delayed_divine.value] == [1.0, 1.0, 2.0], "이중 격발은 전설 +1, 신화 +1, 신성 +2의 잠금 단계")
+	check(String(delayed_legendary.description).contains("피해 30%") and String(delayed_mythic.description).contains("피해 50%") and String(delayed_divine.description).contains("피해 100%") and not String(delayed_legendary.description).contains("0.0"), "후속탄 피해와 잠금 문구가 시간 수치 없이 단계별로 명시됨")
+	var barrel_state := fresh()
+	barrel_state.owned["double"] = 1; barrel_state.stats["shots"] = 1.0
+	var barrel_candidates: Array[Dictionary] = barrel_state.available_cards().filter(func(card: Dictionary) -> bool: return String(card.id) in ["double", "scatter", "volley"])
+	var mythic_barrel: Array[Dictionary] = barrel_state.draw_cards(barrel_candidates, 1, 5)
+	check(mythic_barrel.size() == 1 and String(mythic_barrel[0].id) == "scatter", "전설 포신 획득 후 같은 shots 효과 필터에 막히지 않고 신화 단계가 열림")
+	barrel_state.owned["scatter"] = 1; barrel_state.stats["shots"] = 2.0
+	barrel_candidates = barrel_state.available_cards().filter(func(card: Dictionary) -> bool: return String(card.id) in ["double", "scatter", "volley"])
+	var divine_barrel: Array[Dictionary] = barrel_state.draw_cards(barrel_candidates, 1, 6)
+	check(divine_barrel.size() == 1 and String(divine_barrel[0].id) == "volley" and float(divine_barrel[0].value) == 2.0, "신화 포신 획득 후 신성 +2 단계가 열림")
 	# --- Picking a line stacks and honours the five-pick limit.
 	s = fresh()
 	var line := CardLines.line_by_id("fire_burn")
@@ -133,7 +160,7 @@ func verify() -> void:
 	s.stats["frost_bullet"] = 40.0
 	check(Effects.motion_scale(s, Vector2(930, 400), true) < Effects.motion_scale(s, Vector2(930, 400), false) + 0.001, "탄 감속 also slows enemy shots in the zone")
 	s.stats["frost_count"] = 2.0
-	check(Synergy.zone_limit(s) == 10, "냉기 지대 수 raises the zone limit")
+	check(Synergy.zone_limit(s) == 3, "빙결 장판 starts at one and 다중 결빙 raises the limit")
 	s.stats["frost_rate"] = 50.0
 	check(is_equal_approx(Synergy.zone_rate(s), 0.5), "생성 간격 단축")
 	# --- 감전탄, chain lines and the stun.
@@ -198,6 +225,9 @@ func verify() -> void:
 	s.invincible = 0.0
 	s.hurt(10.0)
 	check(is_equal_approx(s.hp, 82.0), "no reduction once health is missing")
+	s = fresh(); s.max_hp = 100.0; s.hp = 100.0; s.shield = 0.0; s.stats["full_guard"] = 90.0
+	s.hurt(10.0)
+	check(is_equal_approx(s.hp, 99.0) and is_equal_approx(CardLines.line_by_id("full_guard").limit, 90.0), "완전무결 reaches the requested 90% cap on its full-health hit")
 	s = fresh(); s.max_hp = 100.0; s.hp = 20.0; s.shield = 0.0; s.stats["crisis_guard"] = 30.0; s.stats["hurt_invuln"] = 0.5
 	s.hurt(10.0)
 	check(is_equal_approx(s.hp, 13.0) and is_equal_approx(s.invincible, 1.5), "위기 방어 below 30% and 피격 무적")
@@ -207,7 +237,7 @@ func verify() -> void:
 	s.hp = 90.0
 	check(is_equal_approx(s.attack_damage(), plain_attack), "and not below")
 	s.max_hp = 200.0; s.hp = 150.0; s.stats["giant"] = 2.0
-	check(is_equal_approx(s.attack_damage(), plain_attack * 1.08), "거목: +2% per 50 max health")
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.16), "거목: +2% per 25 max health")
 	# --- The treasure meteor is back, with a trail, and pays experience.
 	s = fresh(); s.spawning = true; s.treasure_next = 0.0; s.spawn_timer = INF
 	s.tick(0.1, Vector2.ZERO, s.player, false)
@@ -260,14 +290,16 @@ func verify() -> void:
 	s = fresh()
 	for id: String in ["crisis_atk", "crisis_rate", "target_hp", "big_hunter"]:
 		check(CardLines.available(CardLines.line_by_id(id), s.stats, s.owned, 3), "%s is offered from the start (no source needed)" % id)
+	check(CardLines.line_by_id("blood_price").is_empty(), "the exact duplicate 피의 대가 is no longer offered")
+	check(String(CardLines.line_by_id("crisis_atk").text).contains("1/70") and String(CardLines.line_by_id("focus_rate").text).contains("최대 5중첩"), "conditional descriptions state their exact ramp and stack cap")
 	check(CardLines.line_by_id("target_hp").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
 	# --- Damage that grows with health and shield.
 	s = fresh(); s.max_hp = 160.0; s.stats["shield"] = 45.0; s.stats["body_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
-	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.1 * 2.05)), "강철 환산: +10% per 100 of max health plus shield")
+	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.1 * 20.5)), "강철 환산: +10% per 10 of max health plus shield")
 	s = fresh(); s.stats["shield"] = 75.0; s.stats["shield_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
-	check(is_equal_approx(s.attack_damage(), plain_attack * 1.3), "보호막 환산: +10% per 25 of shield")
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.75), "보호막 환산: +10% per 10 of shield")
 	s = fresh()
 	check(CardLines.available(CardLines.line_by_id("body_scale"), s.stats, s.owned, 3) and CardLines.available(CardLines.line_by_id("shield_scale"), s.stats, s.owned, 3), "both lines are offered from the start (neutral and 방벽)")
 	# --- Attribute choice on the state.

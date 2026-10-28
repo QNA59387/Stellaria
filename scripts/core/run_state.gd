@@ -12,7 +12,7 @@ signal damaged(at: Vector2, amount: float, tag: String, id: int, lethal: bool)
 
 const BASIC_KINDS := [0, 1, 2, 3]
 ## 11 (가속) was deleted on 2026-10-21 (user request); its data entry stays only so ids keep their places.
-const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+const IMPLEMENTED_KINDS := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
@@ -39,8 +39,19 @@ const BOUNDS := Rect2(18, 22, 1244, 674)
 const SCREEN := Rect2(0, 0, 1280, 720)
 const WIDE_FIELD := Rect2(-480, -270, 2240, 1260) # 1.75x (user request 2026-10-22: bigger; was 1.5x)
 const SPECIAL_CHEST_CHANCE := 0.01
-# User request 2026-10-15: one special card per draw (it was three picks per chest).
-const SPECIAL_PICKS := 1
+const INFECTED_CHANCE := 0.03
+const INFECTED_PITY := 100
+const INFECTED_CAP := 3
+const INFECTED_HEALTH := 10.0
+const INFECTED_DAMAGE := 2.0
+const INFECTED_SPEED := 1.3
+const INFECTED_SIZE := 1.15
+const INFECTED_SPAWN_GRACE := 5.0
+## Only skill-bearing, non-boss meteors can be infected. Basic bodies, treasure
+## and the post-boss cutter are deliberately absent.
+const INFECTED_KINDS := [4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25]
+# User request 2026-10-24: special rewards once again allow three picks per chest.
+const SPECIAL_PICKS := 3
 # Source config.DEATH_DURATION and the 0.28 slow-motion factor of Game.update.
 const DEATH_DURATION := 2.6
 const DEATH_TIME_SCALE := 0.28
@@ -53,13 +64,8 @@ var hp := 100.0
 var max_hp := 100.0
 var shield := 25.0
 var shield_lock := 0.0
-## The shield bubble (user request 2026-10-21): while the shield holds, hostile shots stop at the bubble drawn
-## round the ship (centre ahead of the ship's middle, see `hit_center`), not at the hull; once it breaks, the
-## hull's own 8.5 px circle takes over. `ship_scale` is App.ship_scale (the world sets it), so the bubble
-## the rules use is the one on screen. `shield_hit` is the ripple of the last blocked shot (1 -> 0) at `shield_hit_pos`.
+## One forgiving hull hitbox is used with or without shield. The bubble is visual only.
 const HULL_HIT := 8.5
-const BUBBLE_RADIUS := 33.0
-const BUBBLE_AHEAD := 5.5
 const HULL_DRAW := 1.18 * 1.3
 var ship_scale := 1.0
 var shield_hit := 0.0
@@ -165,11 +171,15 @@ var special_pool: Array[Dictionary] = []
 var special_draw := false
 var special_picks := 0
 var card_rerolls := 0
+var level_rerolls_left := 0
 var wish_tokens := 0
 var combo_guards := 0
 var owned: Dictionary = {}
 ## Line cards held per rarity ("line:<id>@<index>"), for CardLines.PER_TIER (2026-10-24); kept apart from `owned`.
 var line_picks: Dictionary = {}
+## Same-rarity misses for the staged barrel/delayed-fire families. Locked stages
+## accrue misses as well, so their multiplier is ready when they unlock.
+var featured_card_misses: Dictionary = {}
 var discovered: Dictionary = {}
 var elapsed := 0.0
 var score := 0
@@ -186,6 +196,7 @@ var death_timer := 0.0
 var death_pos := Vector2.ZERO
 var paused := false
 var spawn_timer := 0.0
+var infected_misses := 0
 var fire_timer := 0.0
 ## Seconds a waiting draw does NOT stop the game yet (the level-up moment plays while the fight goes on,
 ## user request 2026-10-21: only the card choice itself pauses).
@@ -221,7 +232,7 @@ var flame_puffs: Array[Dictionary] = []
 var flame_spawn := 0.0
 const FLAME_TICK := 0.12
 const FLAME_HALF_ANGLE := PI / 6.0 # a 60 degree cone
-const FLAME_PUFF_LIFE := 0.42
+const FLAME_PUFF_LIFE := 0.62
 var focus_hp_bonus := 0.0 # 오리온's 집중: the maximum health it adds right now (ShipKits.step)
 var volleys := 0
 var aim_assist := true
@@ -230,6 +241,10 @@ const ASSIST_REACH := 70.0
 var burst_left := 0
 var burst_timer := 0.0
 var burst_target := 0
+var burst_count := -1
+var burst_full_left := 0
+## Tutorial hits are real and visible, but the hull cannot drop below one.
+var tutorial_safe := false
 ## 집중 사격: the enemy hit last and how many hits in a row.
 var focus_id := 0
 var focus_stacks := 0
@@ -245,6 +260,7 @@ var luck_roulette := false
 var fields: Array[Dictionary] = []
 var trails: Array[Dictionary] = []
 var hostile: Array[Dictionary] = []
+var infected_dash_echoes: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
 # User rule (2026-10-12): hatchlings and summoned temporal meteors ("minions") lose
 # max_hp/MINION_LIFETIME per second, do not use ordinary spawn slots and have no count limit.
@@ -291,7 +307,7 @@ var mid_boss_started_at := -1.0
 var final_boss_started_at := -1.0
 var mid_boss_defeated_at := -1.0
 var final_boss_defeated_at := -1.0
-# Run time from which difficulty also grows 1% per second: set when the final boss falls.
+# Run time from which difficulty also grows 3% per second: set when the final boss falls.
 # The source comparisons preset it to the source's fixed 300 s.
 var surge_time := -1.0
 var final_due := -1.0
@@ -359,12 +375,35 @@ func heal(amount: float) -> float:
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
 
-## Time difficulty. It grows by `growth` per minute; from `surge_start` on (the run time at
-## which the final boss was defeated, negative while it lives) it also grows by 1% per second.
-## User decision 2026-10-13: the source starts that surge at a fixed 300 s instead.
+const PRE_FINAL_STAGE_SECONDS := 30.0
+const PRE_FINAL_STAGE_COUNT := 8
+const PRE_FINAL_HEALTH_MAX := 2.0
+const PRE_FINAL_DAMAGE_MAX := 1.35
+
+## Eight clearly separated pre-final-boss difficulty zones. Nominal meteor health reaches
+## exactly 2x at 3:30 and stays there through the final approach; damage rises more gently.
+## Once the final boss dies, both continue from their capped values at 3% per second.
+static func _pre_final_stage(time: float) -> int:
+	return clampi(floori(maxf(0.0, time) / PRE_FINAL_STAGE_SECONDS), 0, PRE_FINAL_STAGE_COUNT - 1)
+
+static func _staged_scale(time: float, maximum: float) -> float:
+	var progress := float(_pre_final_stage(time)) / float(PRE_FINAL_STAGE_COUNT - 1)
+	return lerpf(1.0, maximum, progress)
+
+static func health_difficulty(time: float, surge_start: float = -1.0) -> float:
+	if surge_start >= 0.0 and time > surge_start:
+		return PRE_FINAL_HEALTH_MAX * (1.0 + (time - surge_start) * 0.03)
+	return _staged_scale(time, PRE_FINAL_HEALTH_MAX)
+
+static func damage_difficulty(time: float, surge_start: float = -1.0) -> float:
+	if surge_start >= 0.0 and time > surge_start:
+		return PRE_FINAL_DAMAGE_MAX * (1.0 + (time - surge_start) * 0.03)
+	return _staged_scale(time, PRE_FINAL_DAMAGE_MAX)
+
+## Compatibility entry point used by combat modules: health callers use 0.18 and damage
+## callers use 0.12. Keeping this signature avoids duplicating scaling rules in every skill.
 static func difficulty(time: float, growth: float, surge_start: float = -1.0) -> float:
-	if surge_start < 0 or time <= surge_start: return 1.0 + time / 60.0 * growth
-	return (1.0 + surge_start / 60.0 * growth) * (1.0 + (time - surge_start) * 0.01)
+	return health_difficulty(time, surge_start) if growth >= 0.15 else damage_difficulty(time, surge_start)
 
 func threat(growth: float) -> float:
 	return difficulty(elapsed, growth, surge_time)
@@ -373,6 +412,7 @@ static func segment_hits(a: Vector2, b: Vector2, center: Vector2, radius: float)
 	return Geometry2D.get_closest_point_to_segment(center, a, b).distance_squared_to(center) <= radius * radius
 
 func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
+	hp = clampf(hp, 0.0, max_hp)
 	# Match Arcade Game.update's presentation gate while retaining tick() as the
 	# deterministic simulation entry point (like Arcade Game.tick).
 	if over or paused: return
@@ -404,6 +444,7 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 		var step := minf(remaining,1.0/60)
 		tick(step,movement,mouse,firing)
 		remaining -= step
+	hp = clampf(hp, 0.0, max_hp)
 
 func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
 	if over or paused: return
@@ -419,8 +460,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	else: elapsed += dt
 	var stage_before: String = encounter_stage
 	BossFlow.advance(self,dt)
-	BossSpecial.advance(self,dt)
-	if ult_freeze <= 0.0: BossFlow.advance_attacks(self,dt)
+	if ult_freeze <= 0.0:
+		BossSpecial.advance(self,dt)
+		BossFlow.advance_attacks(self,dt)
 	SpecialEnemies.step_support(self,dt)
 	for enemy: Dictionary in enemies:
 		_scale_enemy_health(enemy)
@@ -445,7 +487,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
 			event.emit("teleport")
 	if not dying:
+		var shield_was_locked := shield_lock > 0.0
 		shield_lock = maxf(0, shield_lock - dt)
+		if shield_was_locked and shield_lock <= 0.0 and stat("special_combo") > 0.0:
+			combo_guards = 1
+			event.emit("combo_guard")
 		if player_burn_ticks > 0:
 			player_burn_timer -= dt
 			if player_burn_timer <= 0:
@@ -461,7 +507,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		heal(hp_regen_rate() * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
-	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt)
+	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt * (2.5 if stat("perk_parry") > 0.0 else 1.0))
 	if not dying and not over and boss_intro <= 0.0: add_perk_gauge(PERK_PASSIVE * dt)
 	# (2026-10-23) A full perk gauge no longer stops the fight with a draw: the player opens the picker with ALT (run.gd, PerkPicker).
 	if auto_perk_draw and perk_ready() and cards.is_empty() and not dying and not over and special_delay <= 0.0: _open_perk_draw()
@@ -520,7 +566,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var manual := fire_mode == "manual"
 	if manual: reference = mouse
 	for enemy: Dictionary in enemies+boss_cores:
-		if enemy.hp > 0 and field.has_point(enemy.pos):
+		if enemy.hp > 0 and not bool(enemy.get("untargetable", false)) and field.has_point(enemy.pos):
 			var distance: float = maxf(0.0, reference.distance_to(enemy.pos) - float(enemy.radius) * 1.18) + reference.distance_to(enemy.pos) * 0.001
 			if manual and distance > (ASSIST_REACH if aim_assist else 0.5): continue # only what the cursor points at
 			if distance < closest:
@@ -540,27 +586,34 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
-		_volley(target, 1.0)
+		var fired_count := _volley(target, 1.0)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
-		burst_left = int(stat("double_tap")); burst_timer = 0.08; burst_target = int(target.id)
+		burst_left = int(stat("double_tap")) + (1 if ship_id == "splitter" else 0)
+		burst_timer = 0.07 if ship_id == "splitter" else 0.08
+		burst_target = int(target.id)
+		burst_count = fired_count
+		burst_full_left = 1 if ship_id == "splitter" else 0
 	Synergy.focus_cleanup(self)
 	if burst_left > 0 and not dying:
 		burst_timer -= dt
 		if burst_timer <= 0.0:
-			burst_left -= 1; burst_timer = 0.08
+			burst_left -= 1; burst_timer = 0.07 if ship_id == "splitter" else 0.08
 			var follow: Dictionary = {}
 			for enemy: Dictionary in enemies + boss_cores:
 				if int(enemy.id) == burst_target and enemy.hp > 0: follow = enemy
 			if follow.is_empty(): follow = target
 			if not follow.is_empty():
 				aim = player.direction_to(follow.pos)
-				_volley(follow, 0.7)
+				var follow_factor := 1.0 if burst_full_left > 0 else double_tap_damage_factor()
+				burst_full_left = maxi(0, burst_full_left - 1)
+				_volley(follow, follow_factor, burst_count, false, false)
 	spawn_timer -= dt
-	if spawning and spawn_timer <= 0:
+	var infected_grace: bool = final_boss_defeated_at >= 0.0 and elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE
+	if spawning and spawn_timer <= 0 and not infected_grace:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
 		# old pace over the first 150 s.
 		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0))
-		if has_spawn_slot(): spawn_enemy()
+		if has_spawn_slot(): spawn_enemy(Vector2.INF, -1, true)
 	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, 24)
@@ -572,20 +625,25 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			trails.erase(trail)
 			continue
 		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/SpecialEnemies.COMET_TRAIL_LIFE))
-		if player.distance_to(trail.pos) < 8.5+current_radius:
+		if hit_center().distance_to(trail.pos) < hit_radius()+current_radius:
 			hurt(25.0) # plain damage, no burning (user request 2026-10-22: about 20-30)
 	if over: return
 	# Source tick: move the player, resolve comet trails, then expand/hit shockwaves.
 	# Testing waves before movement both steals valid dodges and changes which
 	# concurrent hazard establishes the player's invincibility window.
 	SpecialEnemies.step_waves(self,dt)
+	SpecialEnemies.step_infected_dash_echoes(self, dt)
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
+		if enemy.hp <= 0 and int(enemy.kind) == 16 and not bool(enemy.get("mine_detonated", false)):
+			SpecialEnemies.arm_void_mine(enemy)
 		if enemy.hp <= 0 or ult_freeze > 0.0: continue # 절대영도: everything stands still
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
-			if float(enemy.get("dash", 0.0)) <= 0.0 and String(enemy.get("rush_stage", "")) != "dash": enemy.warning = 0.0
+			enemy.warning = 0.0
+			enemy.dash = 0.0
+			enemy.laser = 0.0
 		# Include enemies spawned during this tick; existing enemies are already
 		# scaled before burn. The stored scale makes this second call idempotent.
 		_scale_enemy_health(enemy)
@@ -603,7 +661,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if int(enemy.kind) in BossFlow.KINDS:
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
-		if SpecialEnemies.step(self, enemy, enemy_dt, dt): continue
+		if SpecialEnemies.step(self, enemy, enemy_dt, dt):
+			_infected_chase(enemy, enemy_dt)
+			continue
 		var combat_ready := EnemyCombat.advance(enemy, enemy_dt)
 		if enemy.kind == 24:
 			var trail: Array = enemy.get("trail", [])
@@ -678,6 +738,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullets.erase(bullet)
 				break
 			if victim.is_empty(): break
+			if bool(victim.get("untargetable", false)):
+				# Mini cutters have no health and cannot be selected, but their bodies can intercept shots.
+				bullets.erase(bullet)
+				feedback.emit("hit_enemy", previous.lerp(bullet.pos, first))
+				break
 			bullet.hit[victim.id] = true
 			if int(victim.id) < 0: BossSpecial.hit_core(self,victim,float(bullet.damage))
 			elif bullet.has("falloff"):
@@ -700,7 +765,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if over: return
 		if enemy.hp > 0 and is_minion(enemy):
 			# User decision (2026-10-13): a minion whose time runs out is an ordinary kill.
-			enemy.hp = float(enemy.hp)-float(enemy.max_hp)*dt/MINION_LIFETIME
+			enemy.hp = float(enemy.hp)-float(enemy.max_hp)*dt/float(enemy.get("minion_lifetime", MINION_LIFETIME))
+		if enemy.hp <= 0 and int(enemy.kind) == 16 and not bool(enemy.get("mine_detonated", false)):
+			SpecialEnemies.arm_void_mine(enemy)
+			continue
 		if enemy.hp <= 0 and int(enemy.kind) in BossFlow.KINDS and BossFlow.intercept_death(self,enemy): continue
 		if enemy.hp <= 0 and enemy.get("heal_crystal",false):
 			# A healing crystal of the final boss's last stand: broken, not a kill.
@@ -709,12 +777,14 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			continue
 		if enemy.hp <= 0:
 			enemies.erase(enemy)
+			if int(enemy.kind) == 15: event.emit("blackhole_collapse")
+			if bool(enemy.get("infected", false)): event.emit("infected_death")
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
 			_record_defeat(enemy)
 			# Source kill loop: the leech heal comes before the kind-12 kill explosion
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
 			heal(2 * stat("leech"))
-			Effects.on_kill(self, enemy, int(enemy.kind) == 12)
+			Effects.on_kill(self, enemy, false)
 			# Hatchlings give no ultimate or perk charge (user request 2026-10-22).
 			if not bool(enemy.get("hatchling", false)):
 				add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
@@ -722,10 +792,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			Synergy.on_kill(self, enemy)
 			Ultimates.on_kill(self, enemy)
 			ShipKits.on_kill(self, enemy)
-			SpecialEnemies.death_explosion(self, enemy)
 			SpecialEnemies.comet_death(self, enemy)
 			if over: return
-			if int(enemy.kind) == 12: Effects.finish_kill(self, enemy)
 			if enemy.kind == 24:
 				# No chest any more: a big shower of experience (about 1.2 level-ups) and a little health.
 				drop_boss_experience(enemy.pos, 1.2)
@@ -788,7 +856,7 @@ func _record_defeat(enemy: Dictionary) -> void:
 	max_combo = maxi(max_combo,combo)
 	combo_timer = 2.5
 	var definition: Dictionary = meteors[enemy.kind]
-	score += int(float(definition.score)*combo_multiplier(combo))
+	add_score(int(float(definition.score)*combo_multiplier(combo)))
 	# Timed self-detonation is not a player defeat and cannot unlock the codex.
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
@@ -804,8 +872,16 @@ func _drop_gem(enemy: Dictionary) -> void:
 	if is_minion(enemy) or bool(enemy.get("boss_summoned", false)): return
 	var gem_base := 180.0 if int(enemy.kind) in BossFlow.KINDS else (12.0 if int(enemy.kind) == 21 and int(enemy.get("hatch_count",0)) == 0 else 6.0) * ORDINARY_XP_BONUS
 	var value := int(gem_base*pow(1+elapsed/180,1.25))
+	# Infected enemies are dangerous variants, but deliberately give only twice the ordinary reward.
+	if bool(enemy.get("infected", false)): value *= 2
 	gems.append({"pos":enemy.pos,"value":value,"units":float(value)/xp_unit(),"age":0.0,
 		"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(70,150)+enemy.velocity*0.12,"attract":0.0})
+	if int(enemy.kind) == 15:
+		var stored := float(enemy.get("lens_absorbed_xp", 0.0))
+		var refund := int(stored * (0.60 if bool(enemy.get("infected", false)) else 0.80))
+		if refund > 0:
+			gems.append({"pos":enemy.pos,"value":refund,"units":float(refund)/xp_unit(),"age":0.0,
+				"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(90,170),"attract":0.0})
 	_maybe_drop_absorb(enemy.pos)
 
 ## One ordinary meteor's experience right now: the unit the gem grades count in (2026-10-24).
@@ -836,13 +912,14 @@ func absorb_chance_from(chance: float, at: Vector2) -> void:
 
 func _scale_enemy_health(enemy: Dictionary) -> void:
 	if enemy.hp <= 0: return
+	# After the final boss, difficulty is captured by spawn_enemy only.
+	# Cutters always keep their explicit spawn tier, even before the surge.
+	if int(enemy.kind) == 26 or final_boss_defeated_at >= 0.0 or surge_time >= 0.0: return
 	# User decision (2026-10-13): a boss keeps the health it entered with. The source rescales
 	# every living enemy, bosses included, so the bar total kept growing during the fight.
 	if int(enemy.kind) in BossFlow.KINDS: return
 	# The final boss's healing crystals keep the health they were made with (BossFinale).
 	if enemy.get("heal_crystal", false): return
-	# User request 2026-10-16: after the final boss falls the living enemies stop growing; only those that spawn later are built at the later time.
-	if surge_time >= 0.0: return
 	var desired := threat(0.18)
 	var previous := float(enemy.get("difficulty_scale",desired))
 	if desired <= previous: return
@@ -860,10 +937,10 @@ func _bump_enemies() -> void:
 	var count := enemies.size()
 	for i in count:
 		var a: Dictionary = enemies[i]
-		if _keeps_path(a): continue
 		for j in range(i + 1, count):
 			var b: Dictionary = enemies[j]
-			if _keeps_path(b): continue
+			var cutter_pair := int(a.kind) == 26 and int(b.kind) == 26
+			if not cutter_pair and (_keeps_path(a) or _keeps_path(b)): continue
 			var offset: Vector2 = b.pos - a.pos
 			var reach := float(a.radius) + float(b.radius)
 			var d2 := offset.length_squared()
@@ -908,13 +985,14 @@ func _resolve_enemy_contacts() -> void:
 		if over: return
 		if enemy.hp <= 0: continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
-		if SpecialEnemies.player_hits_satellite(enemy,player): hurt(amount)
+		if SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount)
 		if int(enemy.kind) == 13:
 			for shard_at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
-				if player.distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + 8.5: hurt(amount * 0.6)
-		var reach: float = (SpecialEnemies.DASH_MARGIN if int(enemy.kind) in SpecialEnemies.DASH_KINDS else 8.5) + enemy.radius
-		var body_hit: bool = player.distance_to(enemy.pos) < reach
-		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,player,reach)
+				if hit_center().distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + hit_radius(): hurt(amount * 0.6)
+		var player_radius := maxf(hit_radius(), SpecialEnemies.DASH_MARGIN) if int(enemy.kind) in SpecialEnemies.DASH_KINDS else hit_radius()
+		var reach: float = player_radius + enemy.radius
+		var body_hit: bool = hit_center().distance_to(enemy.pos) < reach
+		var swept_hit: bool = enemy.get("swept_contact",false) and segment_hits(enemy.previous_pos,enemy.pos,hit_center(),reach)
 		if body_hit or swept_hit:
 			var solid: bool = int(enemy.kind) not in [4,5,26] and dash_time <= 0.0
 			# Solid bodies (user decision 2026-10-24): one exchange per contact -- the ship takes the body hit, the meteor the ram --
@@ -960,11 +1038,11 @@ func shield_up() -> bool:
 
 ## The centre of what hostile shots hit: the bubble's while the shield holds, else the ship's.
 func hit_center() -> Vector2:
-	return player + aim * BUBBLE_AHEAD * HULL_DRAW * ship_scale if shield_up() else player
+	return player
 
 ## The radius of what hostile shots hit: the bubble while the shield holds, else the hull.
 func hit_radius() -> float:
-	return BUBBLE_RADIUS * HULL_DRAW * ship_scale if shield_up() else HULL_HIT
+	return HULL_HIT * HULL_DRAW * ship_scale
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:
@@ -986,12 +1064,17 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	event.emit("dash")
 	return true
 
-func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
+func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool = false) -> Dictionary:
 	uid += 1
 	if kind < 0:
 		if at != Vector2.INF: kind = 0
 		else:
 			kind = EnemyCombat.roll_kind(self)
+	var infected_spawn := allow_infected and _roll_infected_spawn()
+	# Infection is a replacement roll over every ordinary spawn. If the base
+	# roll selected a non-skill body, replace it with a skill-bearing kind.
+	if infected_spawn and kind not in INFECTED_KINDS:
+		kind = INFECTED_KINDS[rng.randi_range(0, INFECTED_KINDS.size() - 1)]
 	if at == Vector2.INF:
 		match rng.randi_range(0, 3):
 			0: at = Vector2(-45, rng.randf_range(100, 680))
@@ -1001,8 +1084,8 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	var meteor: Dictionary = meteors[kind]
 	var is_boss := kind in BossFlow.KINDS
 	var size_factor := 1.0 if is_boss else rng.randf_range(0.8, 1.2)
-	var health_scale := threat(0.18)*(0.8 if elapsed < 60 else 1.0)
-	var health := float(meteor.hp) * size_factor * health_scale * 0.271 * (1.25 if kind == 15 else 1.0)
+	var health_scale := threat(0.18)
+	var health := float(meteor.hp) * size_factor * health_scale * (1.25 if kind == 15 else 1.0)
 	if is_boss: health *= 1.5
 	# User rule 2026-10-16: round, fixed boss health - 3000 for the mid boss, 15000 for the final boss.
 	if kind == 13: health = BossFlow.MID_BOSS_HEALTH
@@ -1016,7 +1099,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	SpecialEnemies.initialize(enemy,float(enemy.speed)/(float(meteor.speed)*1.65*speed_scale))
 	if is_boss: BossFlow.initialize(enemy)
 	if kind == 23:
-		var satellite_health := 55.0*threat(0.18)*(0.8 if elapsed < 60 else 1.0)
+		var satellite_health := 55.0*threat(0.18)
 		enemy.satellites = [satellite_health,satellite_health,satellite_health]
 	if kind == 26:
 		# User request 2026-10-15: a fixed 100,000 hp.
@@ -1029,8 +1112,50 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1) -> Dictionary:
 	if kind == 24:
 		enemy.treasure_lifetime = rng.randf_range(7.0, 9.0)
 		enemy.velocity = at.direction_to(Vector2(1280, 720) - at) * enemy.speed
+	if infected_spawn:
+		enemy.infected = true
+		enemy.max_hp = float(enemy.max_hp) * INFECTED_HEALTH
+		enemy.hp = enemy.max_hp
+		enemy.speed = float(enemy.speed) * INFECTED_SPEED
+		enemy.radius = float(enemy.radius) * INFECTED_SIZE
+		enemy.damage_scale = INFECTED_DAMAGE
+		SpecialEnemies.apply_infected(enemy)
+		event.emit("infected_rift_form")
 	enemies.append(enemy)
+	# The infected system can set this flag before appending or emit the rift cue
+	# while staging its portal; keeping the hook here avoids coupling audio to its AI.
+	if bool(enemy.get("infected", false)): event.emit("infected_emerge")
 	return enemy
+
+func infected_count() -> int:
+	var count := 0
+	for enemy: Dictionary in enemies:
+		if enemy.hp > 0.0 and bool(enemy.get("infected", false)): count += 1
+	return count
+
+func _roll_infected_spawn() -> bool:
+	if final_boss_defeated_at < 0.0 or elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE: return false
+	if infected_count() >= INFECTED_CAP: return false
+	var chosen: bool = infected_misses >= INFECTED_PITY - 1 or rng.randf() < INFECTED_CHANCE
+	if chosen:
+		infected_misses = 0
+		return true
+	infected_misses += 1
+	return false
+
+## Infected enemies do not use spacing/orbit AI between their skill actions:
+## they bear straight down on the player. Teleports and active dash/laser
+## sequences keep their authored movement.
+func _infected_chase(enemy: Dictionary, dt: float) -> void:
+	if not bool(enemy.get("infected", false)) or dt <= 0.0: return
+	if float(enemy.get("warning", 0.0)) > 0.0 or float(enemy.get("dash", 0.0)) > 0.0 or float(enemy.get("laser", 0.0)) > 0.0: return
+	if String(enemy.get("rush_stage", "")) == "dash": return
+	var from: Vector2 = enemy.previous_pos
+	# A teleport or other authored displacement is never overwritten.
+	if from.distance_to(enemy.pos) > float(enemy.speed) * dt * 2.0 + 8.0: return
+	var desired := from.direction_to(player) * float(enemy.speed)
+	enemy.pos = from + desired * dt
+	enemy.velocity = desired
 
 static func is_minion(enemy: Dictionary) -> bool:
 	return enemy.get("summoned",false) or enemy.get("hatchling",false)
@@ -1064,7 +1189,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		feedback.emit("phase", player)
 		return
 	if ult_fortress > 0.0:
-		ult_absorbed += amount # 철벽 요새: stored, not taken
+		ult_absorbed += amount * Ultimates.FORTRESS_STORE_MULTIPLIER # blocked damage becomes 250% stored release power
 		return
 	if invincible > 0: return
 	amount = ShipKits.focus_guard(self, amount) # 완벽주의자: the first hit in focus is halved
@@ -1086,7 +1211,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			shield_lock = Synergy.shield_lock_time(self)
 			event.emit("shield_break")
 			Synergy.on_shield_break(self)
-			# 비상 요새: the shield breaking from 1+ to 0 starts a 1.5 s fortress (once per break).
+			# 비상 요새: the shield breaking from 1+ to 0 starts a 1.0 s fortress (once per break).
 			if StartUpgrades.active(self, "su_titan_emergency") and ult_fortress <= 0.0:
 				ult_fortress = StartUpgrades.value(self, "su_titan_emergency", "fortress_time", 0.0)
 				ult_absorbed = 0.0
@@ -1097,7 +1222,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	amount *= Synergy.hp_hit_factor(self)
 	if lethal: amount = maxf(amount, hp)
 	shake.emit(5.0, 0.25)
-	hp = maxf(0, hp - amount)
+	hp = maxf(1.0 if tutorial_safe else 0.0, hp - amount)
 	ShipKits.on_hurt(self)
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
@@ -1171,47 +1296,157 @@ func flame_dps() -> float:
 	var rate := 2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
 	if ult_fire > 0.0 and StartUpgrades.active(self, "su_flare_ring"): rate *= Ultimates.FIRE_RING_DAMAGE # 태양 폭발 with 전방위 화염
 	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets)) * 0.8 # a stream lands more than flying tongues did
-	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate
+	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate * (1.0 + 0.7 * stat("double_tap"))
+
+func flame_rate_factor() -> float:
+	var kit: Dictionary = ShipKits.weapon("flare")
+	return minf(3.0, minf(4.0, 1.0 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self))
+
+## One flame ray, split at the first wall when the reflection perk is active.
+## The two segments always share the original range; reflecting never creates a
+## second full-range cone, which previously produced the huge overlapping fan.
+func flame_ray_segments(direction: Vector2) -> Array[Dictionary]:
+	var ray := direction.normalized() if direction.length_squared() > 0.0 else Vector2.UP
+	var reach := flame_reach()
+	var result: Array[Dictionary] = []
+	if stat("perk_bounce") <= 0.0 or StartUpgrades.active(self, "su_flare_ring"):
+		result.append({"from": player, "to": player + ray * reach, "reflected": false})
+		return result
+	var box := (bounce_box if bounce_box.has_area() else field).grow(-4.0)
+	var tx := INF if absf(ray.x) < 0.0001 else ((box.end.x if ray.x > 0.0 else box.position.x) - player.x) / ray.x
+	var ty := INF if absf(ray.y) < 0.0001 else ((box.end.y if ray.y > 0.0 else box.position.y) - player.y) / ray.y
+	var travel := minf(tx if tx > 0.0 else INF, ty if ty > 0.0 else INF)
+	if travel >= reach or is_inf(travel):
+		result.append({"from": player, "to": player + ray * reach, "reflected": false})
+		return result
+	var wall := player + ray * travel
+	var reflected := ray
+	if tx < ty: reflected.x *= -1.0
+	else: reflected.y *= -1.0
+	result.append({"from": player, "to": wall, "reflected": false})
+	result.append({"from": wall, "to": wall + reflected * (reach - travel), "reflected": true})
+	return result
+
+## The visual laser fan and its hit test use the exact same five-degree rays.
+func flame_fan_directions() -> Array[Vector2]:
+	var facing := aim.normalized() if aim.length_squared() > 0.0 else Vector2.UP
+	var half := PI if StartUpgrades.active(self, "su_flare_ring") else flame_half_angle()
+	var count := maxi(1, ceili(half * 2.0 / deg_to_rad(5.0)))
+	var directions: Array[Vector2] = []
+	for index in count + (0 if half >= PI else 1):
+		var fraction := float(index) / float(count)
+		directions.append(facing.rotated(lerpf(-half, half, fraction)))
+	return directions
+
+func flame_reflection() -> Dictionary:
+	var direction := aim.normalized() if aim.length_squared() > 0.0 else Vector2.UP
+	var segments := flame_ray_segments(direction)
+	if segments.size() < 2: return {}
+	var reflected: Dictionary = segments[1]
+	return {"wall": reflected.from, "direction": Vector2(reflected.from).direction_to(reflected.to), "reach": Vector2(reflected.from).distance_to(reflected.to)}
+
+func _flame_segment_covers(segment: Dictionary, at: Vector2, radius: float) -> bool:
+	var start: Vector2 = segment.from
+	var finish: Vector2 = segment.to
+	var delta := finish - start
+	if delta.length_squared() <= 0.0001: return start.distance_to(at) <= radius
+	var along := clampf((at - start).dot(delta) / delta.length_squared(), 0.0, 1.0)
+	return (start + delta * along).distance_to(at) <= radius + 3.0
+
+func flame_laser_hits(at: Vector2, radius: float) -> Dictionary:
+	var direct := false
+	var reflected := false
+	for direction in flame_fan_directions():
+		for segment: Dictionary in flame_ray_segments(direction):
+			if not _flame_segment_covers(segment, at, radius): continue
+			if bool(segment.reflected): reflected = true
+			else: direct = true
+	return {"direct": direct, "reflected": reflected}
+
+func flame_reflected_covers(at: Vector2, radius: float) -> bool:
+	for direction in flame_fan_directions():
+		var segments := flame_ray_segments(direction)
+		if segments.size() >= 2 and _flame_segment_covers(segments[1], at, radius): return true
+	return false
 
 func flame_covers(at: Vector2, radius: float) -> bool:
 	var offset := at - player
 	if offset.length() - radius > flame_reach(): return false
 	if StartUpgrades.active(self, "su_flare_ring"): return true
 	var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
-	return absf(facing.angle_to(offset)) <= flame_half_angle() + atan2(radius, maxf(1.0, offset.length()))
+	if absf(facing.angle_to(offset)) > flame_half_angle() + atan2(radius, maxf(1.0, offset.length())): return false
+	# Stop the primary flame at the wall instead of burning through it underneath
+	# the reflected graphics.
+	return _flame_segment_covers(flame_ray_segments(offset)[0], at, radius)
 
 func _flamethrower(dt: float) -> void:
 	# The picture: puffs born at the nozzle drift out to the reach and fade; a capped pool, fewer on the low graphics levels.
 	for puff: Dictionary in flame_puffs.duplicate():
 		puff.age = float(puff.age) + dt
+		var edge: Rect2 = (bounce_box if bounce_box.has_area() else field).grow(-4.0)
+		var next: Vector2 = Vector2(puff.pos) + Vector2(puff.vel) * dt
+		if stat("perk_bounce") > 0.0 and not bool(puff.get("bounced", false)):
+			if next.x < edge.position.x or next.x > edge.end.x:
+				puff.vel.x *= -1.0; puff.bounced = true
+			if next.y < edge.position.y or next.y > edge.end.y:
+				puff.vel.y *= -1.0; puff.bounced = true
+		if bool(puff.get("returning", false)) and not bool(puff.get("turned", false)) and float(puff.age) >= FLAME_PUFF_LIFE:
+			puff.turned = true; puff.return_age = 0.0
+			puff.vel = Vector2(puff.pos).direction_to(player) * Vector2(puff.vel).length()
+		if bool(puff.get("turned", false)):
+			puff.return_age = float(puff.get("return_age", 0.0)) + dt
+			var step := Vector2(puff.vel).length() * dt
+			puff.vel = Vector2(puff.pos).direction_to(player) * Vector2(puff.vel).length()
+			if Vector2(puff.pos).distance_to(player) <= step + 12.0:
+				flame_puffs.erase(puff); continue
 		puff.pos = Vector2(puff.pos) + Vector2(puff.vel) * dt
-		if float(puff.age) >= FLAME_PUFF_LIFE: flame_puffs.erase(puff)
+		if (not bool(puff.get("returning", false)) and float(puff.age) >= FLAME_PUFF_LIFE) or float(puff.get("return_age", 0.0)) >= FLAME_PUFF_LIFE * 2.0:
+			flame_puffs.erase(puff)
 	if not flame_on:
 		flame_tick = 0.0
 		return
 	var ring: bool = StartUpgrades.active(self, "su_flare_ring")
-	flame_spawn += dt * (90.0 if ring else 45.0)
+	var laser_flame := stat("perk_laser") > 0.0
+	if laser_flame: flame_puffs.clear()
+	else: flame_spawn += dt * (90.0 if ring else 32.0) * flame_rate_factor()
 	var cap := 70 if ring else 36
-	while flame_spawn >= 1.0:
+	while not laser_flame and flame_spawn >= 1.0:
 		flame_spawn -= 1.0
 		if flame_puffs.size() >= cap: flame_puffs.pop_front()
 		var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
 		var direction := Vector2.from_angle(rng.randf() * TAU) if ring else facing.rotated(rng.randf_range(-flame_half_angle(), flame_half_angle()) * 0.9)
 		var speed := flame_reach() / FLAME_PUFF_LIFE * rng.randf_range(0.85, 1.05)
-		flame_puffs.append({"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0, "seed": rng.randf()})
+		flame_puffs.append({"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0, "seed": rng.randf(), "returning": stat("perk_boomerang") > 0.0, "turned": false, "bounced": false, "return_age": 0.0})
 	# The damage: steady ticks to everything inside.
 	flame_tick += dt
 	if flame_tick < FLAME_TICK: return
 	var span := flame_tick
 	flame_tick = 0.0
 	var amount := flame_dps() * span
-	for enemy: Dictionary in enemies + boss_cores:
-		if enemy.hp <= 0 or not flame_covers(enemy.pos, float(enemy.radius)): continue
-		var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
-		var dealt := amount * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
+	var covered: Array[Dictionary] = []
+	for candidate: Dictionary in enemies + boss_cores:
+		if candidate.hp <= 0: continue
+		var candidate_hits: Dictionary = flame_laser_hits(candidate.pos, float(candidate.radius)) if laser_flame else {}
+		var candidate_direct: bool = bool(candidate_hits.direct) if laser_flame else flame_covers(candidate.pos, float(candidate.radius))
+		var candidate_reflected: bool = bool(candidate_hits.reflected) if laser_flame else flame_reflected_covers(candidate.pos, float(candidate.radius))
+		if candidate_direct or candidate_reflected: covered.append({"enemy": candidate, "direct": candidate_direct, "reflected": candidate_reflected})
+	var ring_factor := 1.0
+	if ring: ring_factor += StartUpgrades.value(self, "su_flare_ring", "enemy_damage", 0.05) * float(covered.size())
+	for entry: Dictionary in covered:
+		var enemy: Dictionary = entry.enemy
+		var direct: bool = bool(entry.direct)
+		var reflected: bool = bool(entry.reflected)
+		# Returning flame crosses the same path once more at full (100%) damage.
+		# Laser is a perk bonus: the ordinary Flare DPS remains the baseline and the
+		# perk's +30% is added on top instead of dividing that baseline among rays.
+		# A wall-reflected segment retains the reflection perk's +50% modifier.
+		var path_damage := amount * ring_factor * (1.3 if laser_flame else 1.0) * (2.0 if stat("perk_boomerang") > 0.0 else 1.0)
+		if reflected and not direct: path_damage *= 1.5
+		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit"))
+		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)
 		else: Effects.impact(self, {"damage": dealt, "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0, "crit": crit, "flame": true}, enemy)
-	event.emit("shoot")
+	event.emit("laser" if laser_flame else "flame_shoot")
 
 ## 전방위 화염: each ring grows from the ship to the cone's reach over its time and burns every enemy it passes, once.
 func _step_flame_rings(dt: float) -> void:
@@ -1229,30 +1464,54 @@ func _step_flame_rings(dt: float) -> void:
 				else: Effects.impact(self, flame, enemy)
 		if float(ring.age) >= float(ring.time): flame_rings.erase(ring)
 
-func _volley(target: Dictionary, factor: float) -> void:
+func barrel_stage() -> int:
+	if int(owned.get("volley", 0)) > 0: return 3
+	if int(owned.get("scatter", 0)) > 0: return 2
+	if int(owned.get("double", 0)) > 0: return 1
+	return 0
+
+func barrel_bonus_shots() -> int:
+	return [0, 1, 2, 4][barrel_stage()]
+
+func barrel_damage_factor() -> float:
+	return [1.0, 0.3, 0.5, 1.0][barrel_stage()]
+
+func double_tap_damage_factor() -> float:
+	return [1.0, 0.3, 0.5, 1.0][clampi(int(owned.get("line:double_tap", 0)), 0, 3)]
+
+func _volley(target: Dictionary, factor: float, count_override: int = -1, count_cycle: bool = true, allow_special: bool = true) -> int:
 	var kit: Dictionary = ShipKits.weapon(ship_id)
-	var count := mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
-	if ShipKits.beam_volley(self):
+	var count := count_override
+	if count < 0: count = mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
+	if allow_special and count_cycle and ShipKits.beam_volley(self):
 		# 녹뢰 광선 (2026-10-24): this volley is the laser alone, not its shots.
 		ShipKits.splitter_beam(self, attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self))
-		event.emit("shoot")
-		return
-	swift_attacks += 1
-	var accel_pair: bool = StartUpgrades.active(self, "su_swift_twin") and swift_attacks % 2 == 0
-	if StartUpgrades.active(self, "su_flare_ring"):
+		event.emit("laser") # every-fifth special beam has its own sound
+		return count
+	if allow_special: swift_attacks += 1
+	var accel_pair: bool = allow_special and StartUpgrades.active(self, "su_swift_twin") and swift_attacks % 2 == 0
+	if allow_special and StartUpgrades.active(self, "su_flare_ring"):
 		# 전방위 화염: the cone becomes a ring of flame round the ship, same reach, same damage per enemy.
 		var reach: float = 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life)
 		flame_rings.append({"r": 0.0, "reach": reach, "time": StartUpgrades.value(self, "su_flare_ring", "ring_time", 0.4), "age": 0.0, "hit": {}, "damage": attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self) * float(count) * 0.5})
-		event.emit("shoot")
-		return
+		event.emit("flame_shoot")
+		return count
 	var shot_base := attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self)
+	var bullet_start := bullets.size()
 	var side := aim.orthogonal()
 	var centre := player + aim * 20
 	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
 	var near := centre.distance_to(target_at) < CONVERGE_MIN
+	var barrel_added := mini(count, barrel_bonus_shots())
+	var ordinary_count := count - barrel_added
 	for i in count:
 		var amount := attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self)
-		var crit := rng.randf() < minf(0.8, 0.05 + stat("crit"))
+		if i >= ordinary_count: amount *= barrel_damage_factor()
+		# 번개 폭풍: 지속 중에는 주포와 주포에서 파생된 레이저/분신탄까지 모두 확정 치명타.
+		var disrupt_cycle := allow_special and (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
+		var disrupt_shot := allow_special and StartUpgrades.active(self, "su_orion_twin") and ship_id == "orion" and disrupt_cycle
+		if disrupt_shot: amount *= StartUpgrades.value(self, "su_orion_twin", "damage_factor", 1.0)
+		var crit := disrupt_shot or (ship_id == "splitter" and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit"))
 		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
@@ -1261,7 +1520,7 @@ func _volley(target: Dictionary, factor: float) -> void:
 		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
 		if accel_pair:
 			# 쌍열 가속탄 (2026-10-24): the plain shot down the middle plus two shots from the sides that start slow and speed up.
-			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
+			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit, disrupt_shot)
 			var up: Dictionary = StartUpgrades.find("su_swift_twin")
 			for k in 2:
 				fire_bullet(origin + side * (16.0 if k == 0 else -16.0), heading.rotated(fan), amount, int(target.id), false, crit)
@@ -1271,12 +1530,20 @@ func _volley(target: Dictionary, factor: float) -> void:
 				shot.accel = (top - Vector2(shot.velocity).length()) / float(up.ramp); shot.max_speed = top
 				shot.accel_shot = true
 		else:
-			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit)
-		if stat("perk_mirror") > 0:
+			_fire_main(origin, heading.rotated(fan), amount, int(target.id), crit, disrupt_shot)
+		if allow_special and stat("perk_mirror") > 0:
 			var ghost := mirror_position()
-			_fire_main(ghost, ghost.direction_to(target_at).rotated(fan), amount * 0.7, int(target.id), crit)
-	ShipKits.splitter_beam(self, shot_base)
-	event.emit("shoot")
+			_fire_main(ghost, ghost.direction_to(target_at).rotated(fan), amount * 0.7, int(target.id), crit, disrupt_shot)
+	if allow_special and count_cycle: ShipKits.splitter_beam(self, shot_base)
+	var disrupt_sound := false
+	for new_bullet: Dictionary in bullets.slice(bullet_start):
+		if bool(new_bullet.get("disrupt", false)): disrupt_sound = true; break
+	var shot_cue := "shoot"
+	if disrupt_sound: shot_cue = "disrupt_shot"
+	elif accel_pair: shot_cue = "swift_accel"
+	elif String(ship_id) == "splitter" and int(volleys) % 4 == 0: shot_cue = "splitter_burst"
+	event.emit(shot_cue)
+	return count
 
 ## How much bigger the field is than the screen (1, or 1.5 for the evolved final boss).
 func field_k() -> float:
@@ -1312,13 +1579,14 @@ func mirror_position() -> Vector2:
 	return (bounds.position + bounds.end - player).clamp(bounds.position, bounds.end)
 
 ## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
-func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false) -> void:
+func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false, force_disrupt: bool = false) -> void:
 	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount, crit)
-	else: fire_bullet(at, direction, amount, target_id, false, crit)
+	else: fire_bullet(at, direction, amount, target_id, false, crit, force_disrupt)
 
-func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false) -> void:
+func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
 	if bullets.size() >= 180: return
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": amount * (1 + 0.35 * stat("plasma")), "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var shot_damage := amount * (1 + 0.35 * stat("plasma"))
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	if not drone:
 		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.
@@ -1329,9 +1597,14 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
 		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
 		if kit.has("pierce"): bullet.pierce = maxi(int(bullet.pierce), int(kit.pierce)) # 플레어's flame passes through
-		# 피어서's lance bounces off the field's walls (user request 2026-10-23).
-		if int(kit.get("bounce", 0)) > 0: bullet.bounce_left = maxi(int(bullet.bounce_left), int(kit.bounce))
+		# Piercer's built-in bounce and the wall-bounce perk are separate sources.
+		# A Piercer that owns the perk therefore bounces twice, not max(1, 1) once.
+		if int(kit.get("bounce", 0)) > 0: bullet.bounce_left = int(bullet.bounce_left) + int(kit.bounce)
 		bullet.style = ship_id
+		# The third Orion shot is identifiable before impact: its own projectile
+		# picture and firing cue communicate the coming radius-50 disruption.
+		if StartUpgrades.active(self, "su_orion_twin") and String(ship_id) == "orion":
+			bullet.disrupt = force_disrupt or (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
 	bullets.append(bullet)
 	shots_fired += 1
 
@@ -1406,7 +1679,7 @@ func finish() -> void:
 	chest_choices = false
 	special_draw = false
 	chest_selected = -1
-	score += int(elapsed) * 10
+	add_score(int(elapsed) * 10)
 	finished.emit()
 
 func _check_level() -> void:
@@ -1424,8 +1697,13 @@ func _check_level() -> void:
 	# The perks come from the perk gauge now (2026-10-22), not from levels 10/20/30; the special cards come from the bosses.
 	luck_roulette = false # the every-10-levels x10 draw is gone (user request 2026-10-23: it had no animation)
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
-	_apply_wish()
+	level_rerolls_left = int(stat("special_reroll"))
 	if not cards.is_empty(): cards_requested.emit()
+
+func add_score(base: int) -> void:
+	var multiplier := stat("special_score")
+	if multiplier <= 0.0: multiplier = 1.0
+	score += roundi(float(base) * multiplier)
 
 func _apply_wish() -> void:
 	# Source Game.tick level-up: a wish replaces the normal draw with up to three
@@ -1549,15 +1827,21 @@ func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) 
 	# 타이탄 is never offered homing (user report 2026-10-23: its five pellets converged on one point and hit as one).
 	if ship_id == "titan": available = available.filter(func(card: Dictionary) -> bool: return String(card.get("effect", "")) != "homing")
 	available = available.filter(func(card: Dictionary) -> bool: return not ShipKits.excluded(ship_id, card))
+	# Transformative perks replace projectile behaviour. Do not offer stats that
+	# cannot affect the resulting hitscan/infinite-speed attack.
+	if stat("perk_laser") > 0.0:
+		available = available.filter(func(card: Dictionary) -> bool:
+			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])
 	# A one-of card is not offered when the ship already has its effect (2026-10-24: 스위프트 starts with 빙결탄 and was offered the
-	# cold-zone cards); the two cold-zone makers count as one.
+	# cold-zone cards); the two cold-zone makers count as one.  The staged barrel
+	# chain is the deliberate exception: every stage raises the same `shots` stat.
 	available = available.filter(func(card: Dictionary) -> bool:
-		if int(card.get("cap", 0)) == 1 and stat(String(card.effect)) > 0: return false
+		if String(card.id) not in ["double", "scatter", "volley"] and int(card.get("cap", 0)) == 1 and stat(String(card.effect)) > 0: return false
 		if String(card.effect) in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
 		return true)
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
-		return CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng)
+		return CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses)
 	return CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
 
 func set_attribute(group: String) -> bool:
@@ -1570,7 +1854,13 @@ func attribute_odds() -> Dictionary:
 	return CardLines.odds(attribute)
 
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
-	return CardRules.available(pool, owned, level, min_tier)
+	var available := CardRules.available(pool, owned, level, min_tier)
+	available = available.filter(func(card: Dictionary) -> bool:
+		return not ShipKits.excluded(ship_id, card))
+	if stat("perk_laser") > 0.0:
+		available = available.filter(func(card: Dictionary) -> bool:
+			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])
+	return available
 
 func luck_multiplier(roulette: bool = false) -> float:
 	return (1.0 + floorf(elapsed / 60.0) * 0.2 + stat("luck")) * (10.0 if roulette else 1.0)
@@ -1618,7 +1908,15 @@ func open_chest(tier: int) -> bool:
 ## The perk gauge: `amount` points toward the next perk (nothing after the third).
 func add_perk_gauge(amount: float) -> void:
 	if not perks_enabled or perk_tier >= PERK_COSTS.size() or amount <= 0.0: return
-	perk_gauge = minf(float(PERK_COSTS[perk_tier]), perk_gauge + amount)
+	var remaining_cost := 0.0
+	for tier in range(perk_tier, PERK_COSTS.size()): remaining_cost += float(PERK_COSTS[tier])
+	perk_gauge = minf(remaining_cost, perk_gauge + amount)
+
+func _consume_perk_charge() -> void:
+	if perk_tier >= PERK_COSTS.size(): return
+	perk_gauge = maxf(0.0, perk_gauge - float(PERK_COSTS[perk_tier]))
+	perk_tier += 1
+	if perk_tier >= PERK_COSTS.size(): perk_gauge = 0.0
 
 func perk_ready() -> bool:
 	return perk_tier < PERK_COSTS.size() and perk_gauge >= float(PERK_COSTS[perk_tier]) - 0.001
@@ -1642,8 +1940,7 @@ func perk_choices() -> Array[Dictionary]:
 	if over or dying or not perk_ready(): return []
 	var pair := Synergy.perk_pair(perk_level_key(), owned)
 	if pair.is_empty():
-		perk_tier += 1
-		perk_gauge = 0.0
+		_consume_perk_charge()
 	return pair
 
 ## Takes perk `index` of the pair on offer without any draw window (the ALT picker; the fight keeps going).
@@ -1653,8 +1950,7 @@ func take_perk(index: int) -> bool:
 	var perk: Dictionary = pair[index]
 	owned[perk.id] = 1
 	perks[perk.id] = true
-	perk_gauge = 0.0
-	perk_tier += 1
+	_consume_perk_charge()
 	stats[perk.effect] = 1.0
 	high_cards += 1
 	event.emit("divine")
@@ -1665,8 +1961,7 @@ func _open_perk_draw() -> bool:
 	if not perk_ready(): return false
 	var pair := Synergy.perk_pair(perk_level_key(), owned)
 	if pair.is_empty():
-		perk_tier += 1 # that pair was taken already: on to the next
-		perk_gauge = 0.0
+		_consume_perk_charge()
 		return false
 	cards = pair
 	perk_draw = true
@@ -1681,8 +1976,7 @@ func apply_perk(index: int) -> bool:
 	var perk: Dictionary = cards[index]
 	owned[perk.id] = 1
 	perks[perk.id] = true
-	perk_gauge = 0.0
-	perk_tier += 1
+	_consume_perk_charge()
 	stats[perk.effect] = 1.0
 	high_cards += 1
 	event.emit("divine")
@@ -1716,7 +2010,7 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount * Ultimates.charge_rate(ship_id if ship_id != "" else "orion") * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else "orion") * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
 
 func ult_ready() -> bool:
 	return ult_charge >= Ultimates.MAX - 0.0001
@@ -1758,20 +2052,36 @@ func apply_special(index: int) -> bool:
 	var card: Dictionary = cards[index]
 	var stage := int(owned.get(card.id, 0))
 	if stage >= int(card.cap): return false
-	owned[card.id] = stage + 1
+	var next_stage := stage + 1
+	owned[card.id] = next_stage
 	high_cards += 1
-	stats[card.effect] = stat(card.effect) + float(card.value)
 	match String(card.effect):
+		"damage":
+			_apply_special_delta("damage", stage, next_stage)
+			_apply_special_delta("rate", stage, next_stage)
+		"crit":
+			_apply_special_delta("crit", stage, next_stage)
+			_apply_special_delta("crit_dmg", stage, next_stage)
 		"hp":
-			max_hp += float(card.value)
-			hp = minf(max_hp, hp + float(card.value))
+			var gain := _apply_special_delta("hp", stage, next_stage)
+			max_hp += gain
+			hp = minf(max_hp, hp + gain)
+			_apply_special_delta("regen", stage, next_stage)
 		"shield":
-			if shield_lock <= 0: shield = stat("shield")
-		"special_dash": stamina = minf(max_stamina(), stamina + CELL)
-		"special_score": score = round_half_even(score * 3, 2)
-		"special_combo": combo_guards += 1
-		"special_reroll": card_rerolls += 1
-		"special_wish": wish_tokens += 1
+			var gain := _apply_special_delta("shield", stage, next_stage)
+			if shield_lock <= 0: shield = minf(stat("shield"), shield + gain)
+			_apply_special_delta("shield_regen", stage, next_stage)
+		"special_dash":
+			_apply_special_delta("special_dash", stage, next_stage)
+			stamina = minf(max_stamina(), stamina + CELL)
+		"special_score": stats.special_score = CardRules.special_total("special_score", next_stage)
+		"special_combo": stats.special_combo = 1.0
+		"special_reroll":
+			stats.special_reroll = CardRules.special_total("special_reroll", next_stage)
+			level_rerolls_left = int(stats.special_reroll)
+		"special_wish": _grant_wish_card(next_stage)
+		_:
+			_apply_special_delta(String(card.effect), stage, next_stage)
 	special_picks += 1
 	event.emit("divine")
 	var replacements := CardRules.special_choices(special_pool, owned, rng)
@@ -1791,6 +2101,51 @@ func apply_special(index: int) -> bool:
 		cards[i] = replacement
 	return true
 
+func _apply_special_delta(effect: String, old_stage: int, new_stage: int) -> float:
+	var delta := CardRules.special_total(effect, new_stage) - CardRules.special_total(effect, old_stage)
+	stats[effect] = stat(effect) + delta
+	return delta
+
+func _grant_wish_card(stage: int) -> void:
+	var target_tier := clampi(stage + 2, 3, 5) # 에픽 → 전설 → 신화
+	var candidates: Array[Dictionary] = []
+	for candidate: Dictionary in available_cards():
+		if int(candidate.tier) == target_tier: candidates.append(candidate)
+	if candidates.is_empty(): return
+	var reward: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	owned[reward.id] = int(owned.get(reward.id, 0)) + 1
+	stats[reward.effect] = stat(reward.effect) + float(reward.value)
+	_apply_card_effects(reward)
+	high_cards += 1
+	event.emit("wish_grant")
+
+func reroll_level_cards() -> bool:
+	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or cards.is_empty(): return false
+	var previous := cards.duplicate()
+	var candidates := available_cards()
+	for card: Dictionary in previous: candidates.erase(card)
+	var replacement := draw_cards(candidates, 3)
+	if replacement.is_empty(): return false
+	cards = replacement
+	level_rerolls_left -= 1
+	event.emit("upgrade")
+	return true
+
+func reroll_level_card(index: int) -> bool:
+	# The special reroll perk refreshes one chosen level-up card while preserving
+	# its exact rarity.  Other offered cards are excluded to keep all three distinct.
+	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return false
+	var old: Dictionary = cards[index]
+	var candidates: Array[Dictionary] = []
+	for candidate: Dictionary in available_cards():
+		if int(candidate.tier) != int(old.tier) or cards.has(candidate): continue
+		candidates.append(candidate)
+	if candidates.is_empty(): return false
+	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
+	level_rerolls_left -= 1
+	event.emit("upgrade")
+	return true
+
 func reroll_card(index: int) -> bool:
 	# Source reroll_card: never inside a special draw; a chest reroll keeps the tier;
 	# an invalid index or an empty replacement pool costs nothing.
@@ -1807,6 +2162,7 @@ func reroll_card(index: int) -> bool:
 	return true
 
 func _close_draw() -> void:
+	CardLines.commit_featured_offer(cards, featured_card_misses)
 	cards.clear()
 	perk_draw = false
 	chest_choices = false
