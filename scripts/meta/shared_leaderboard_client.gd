@@ -38,6 +38,7 @@ func setup(config_path: String = "user://leaderboard.json", state_folder: String
 		return
 	_http = HTTPRequest.new()
 	_http.timeout = 8.0
+	_http.use_threads = true # 2026-10-29: the TLS handshake ran on the main thread, a 40 ms frame mid-run for every upload
 	_http.max_redirects = 0 # Never forward the event token to a redirected host.
 	_http.body_size_limit = 8 * 1024 * 1024
 	_http.request_completed.connect(_on_request_completed)
@@ -108,7 +109,15 @@ func admin_change(run_id: String, new_name: String = "") -> bool:
 	call_deferred("_pump")
 	return true
 
+var _perf_waiting := false
+func _in_run() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and scene.scene_file_path == "res://scenes/run.tscn"
+
 func _process(delta: float) -> void:
+	if _perf_waiting and not busy and not _in_run():
+		_perf_waiting = false
+		_pump()
 	if watching and not busy and next_retry_msec == 0:
 		_poll_left -= delta
 		if _poll_left <= 0.0:
@@ -132,6 +141,9 @@ func _pump() -> void:
 		_request_kind = "post"
 		_request_id = String(row.get("id", ""))
 		_send(HTTPClient.METHOD_POST, "/scores", JSON.stringify(row))
+	elif not state.perf_pending.is_empty() and _in_run():
+		# 2026-10-29: a performance report is megabytes of JSON -- built and sent mid-run it cost a 50-80 ms frame. Wait for the menu.
+		_perf_waiting = true
 	elif not state.perf_pending.is_empty():
 		var report: Dictionary = state.first_performance()
 		_request_kind = "performance_post"

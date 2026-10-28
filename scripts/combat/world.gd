@@ -257,7 +257,8 @@ func _exit_tree() -> void:
 		if path != "":
 			App.last_perf_report = path
 			print("PERF_REPORT ", path)
-			if not cloud_report.is_empty(): App.queue_performance_report(cloud_report)
+			# Runs under a minute (quick tests, a start and quit) are kept locally only (2026-10-29).
+			if not cloud_report.is_empty() and float(cloud_report.duration) >= 60.0: App.queue_performance_report(cloud_report)
 		recorder = null
 	if quality >= 2: get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 
@@ -1538,6 +1539,7 @@ class BodyNode extends Node2D:
 var _execute_at := 0.0
 var _bodies: Dictionary = {} # id -> {node, at, frame}
 var _body_every := 1
+var _body_cache_on := false
 var _bodies_seen: Dictionary = {}
 
 func _body_frame_start() -> void:
@@ -1545,6 +1547,9 @@ func _body_frame_start() -> void:
 	if state != null: count = state.enemies.size()
 	_body_every = 1 if count < 15 else (2 if count < 30 else (3 if count < 45 else 4)) # O6: thicker crowds redraw less often
 	if quality >= 1: _body_every = 1 if count < 8 else (2 if count < 20 else (3 if count < 35 else 4))
+	# 2026-10-29 optimisation: from five meteors the bodies are cached too, redrawn every other frame (motion stays smooth: the
+	# cached body moves and turns with its meteor every frame). Real play mostly has 5-15 meteors, where every body was redrawn.
+	_body_cache_on = _body_every > 1 or count >= 5
 	# Gone meteors lose their canvases.
 	for id: int in _bodies.keys():
 		if not _bodies_seen.has(id):
@@ -1585,7 +1590,7 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 		body_node.painter = painter
 		body_node.queue_redraw()
 		return true
-	if direct or _body_every <= 1:
+	if direct or not _body_cache_on:
 		if not entry.is_empty(): (entry.node as Node2D).visible = false; entry.frame = -999
 		return false
 	if entry.is_empty():
@@ -1597,7 +1602,7 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 	var node: BodyNode = entry.node
 	node.visible = true
 	var frame := Engine.get_frames_drawn()
-	var every := _body_every * 2
+	var every := maxi(2, _body_every * 2)
 	if frame - int(entry.frame) >= every:
 		entry.frame = frame
 		entry.at = Vector2(enemy.pos)
