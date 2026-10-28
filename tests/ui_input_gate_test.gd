@@ -138,7 +138,7 @@ func verify() -> void:
 	press(KEY_ESCAPE); await frames()
 	check(menu.ranking == null and menu.open_button.has_focus(),"ESC closes the ranking only")
 	# Focus decides what ENTER does on the menu.
-	press(KEY_DOWN)
+	press(KEY_DOWN); press(KEY_DOWN) # 튜토리얼 체험 sits between (2026-10-27)
 	check(focus_owner() == find_button(menu,"랭킹"),"DOWN moves to the ranking entry")
 	press(KEY_ENTER); await frames()
 	check(menu.ranking != null and started_scene() == "","ENTER on the ranking entry opens the ranking, not the game")
@@ -151,6 +151,7 @@ func verify() -> void:
 	var stored_all := true
 	for i in 40: stored_all = stored_all and bool(store.save("101%02d 참가자%d" % [i,i],1000+i*10,60.0+i,"gate-%d" % i,{}).ok)
 	check(stored_all,"fixture: forty records stored in the temporary folder")
+	await frames() # the menu needs a frame after the last ESC before it takes a click (tutorial entry, 2026-10-27)
 	click(find_button(menu,"랭킹")); await frames()
 	check(menu.ranking != null and menu.ranking.row_buttons.size() == 40,"the ranking entry answers a mouse click")
 	var footer := find_button(menu.ranking,"메인 메뉴")
@@ -309,11 +310,12 @@ func verify() -> void:
 	run.state.queue_special_draw(); await frames()
 	check(run.state.special_draw and run.modal_kind == "cards" and run.card_buttons.size() == 3 and fits(run.modal_column),"fixture: special draw (an ordinary face-down draw), on screen")
 	total = after
-	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); await frames()
-	click(run.card_buttons[0]); await frames()
+	for pick in 3:
+		run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); await frames()
+		click(run.card_buttons[0]); await frames()
 	after = 0
 	for count: int in run.state.owned.values(): after += count
-	check(run.state.cards.is_empty() and after == total + 1 and run.modal_kind == "" and not run.state.paused,"the special draw ends with one pick")
+	check(run.state.cards.is_empty() and after >= total + 3 and run.modal_kind == "" and not run.state.paused,"the special draw applies all three picks")
 
 	# ---------------------------------------------------------------- Chest
 	check(run.state.open_chest(0) and run.modal_kind == "cards" and run.state.chest_choices,"fixture: a chest is open")
@@ -338,9 +340,10 @@ func verify() -> void:
 	for code: Key in [KEY_Q,KEY_ENTER,KEY_SPACE,KEY_1]: press(code)
 	click(run.card_buttons[0])
 	check(run.state.special_picks == 0 and run.modal_kind == "cards" and not run.state.paused,"nothing acts while the special cards are being revealed")
-	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud()
-	click(run.card_buttons[0]); await frames()
-	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"a special card answers a mouse click: one pick closes the draw and the game goes on")
+	for pick in 3:
+		run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); await frames()
+		click(run.card_buttons[0]); await frames()
+	check(not run.state.special_draw and run.state.cards.is_empty() and run.modal_kind == "" and not run.overlay.visible and not run.state.paused,"three special picks close the draw and the game goes on")
 
 	# ---------------------------------------------------------------- Death sequence and result
 	run.state.start_death()
