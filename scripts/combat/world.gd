@@ -380,7 +380,12 @@ func _process(dt: float) -> void:
 		for point: Dictionary in engine_trail: point.age = float(point.age) + dt
 		while not engine_trail.is_empty() and float(engine_trail[0].age) > ENGINE_TRAIL_TIME: engine_trail.pop_front()
 		if not engine_trail.is_empty() and Vector2(engine_trail[engine_trail.size() - 1].pos).distance_to(state.player) > 80.0: engine_trail.clear() # a jump
-		if not state.dying: engine_trail.append({"pos": Vector2(state.player), "aim": Vector2(state.aim), "age": 0.0})
+		# At most 60 points a second (2026-10-29 optimisation): at 140 FPS a point every frame made the trail 70 points long.
+		# A newer frame inside the same 1/60 s moves the newest point instead.
+		if not state.dying:
+			if not engine_trail.is_empty() and float(engine_trail[engine_trail.size() - 1].age) < 1.0 / 60.0 and engine_trail.size() > 1:
+				engine_trail[engine_trail.size() - 1].pos = Vector2(state.player); engine_trail[engine_trail.size() - 1].aim = Vector2(state.aim)
+			else: engine_trail.append({"pos": Vector2(state.player), "aim": Vector2(state.aim), "age": 0.0})
 		for burst: Dictionary in dash_bursts.duplicate():
 			burst.life = float(burst.life) - dt
 			if float(burst.life) <= 0.0: dash_bursts.erase(burst)
@@ -1585,10 +1590,16 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 		var body_node: BodyNode = entry.node
 		if body_node.material == null: body_node.material = _infected_material()
 		body_node.visible = true
-		body_node.transform = Transform2D.IDENTITY
-		body_node.glow = NeonGem.empty_glow()
-		body_node.painter = painter
-		body_node.queue_redraw()
+		var now := Engine.get_frames_drawn()
+		# Redrawn every other frame like the cached bodies (2026-10-29 optimisation), every frame while traced (aimed, hit).
+		if direct or now - int(entry.frame) >= 2 or now < int(entry.frame):
+			entry.frame = now; entry.at = Vector2(enemy.pos); entry.turn = turn
+			body_node.transform = Transform2D.IDENTITY
+			body_node.glow = NeonGem.empty_glow()
+			body_node.painter = painter
+			body_node.queue_redraw()
+		else:
+			body_node.transform = Transform2D(turn - float(entry.turn), Vector2(enemy.pos)) * Transform2D(0.0, -Vector2(entry.at)) # (its glow was never shown)
 		return true
 	if direct or not _body_cache_on:
 		if not entry.is_empty(): (entry.node as Node2D).visible = false; entry.frame = -999
@@ -1896,7 +1907,7 @@ const TARGET_REACH := {13: 2.15, 14: 1.9, 16: 1.6, 15: 2.6, 21: 1.6, 17: 2.4, 19
 
 ## The enemy under the aim: the outline lies exactly on the meteor's own rim (the outer edges of every crystal it is made of, the edges that sit
 ## inside another crystal left out), in the colour of the ship, over a faint tint and a glow (user request 2026-10-16/17).
-func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
+func _draw_target_outline(enemy: Dictionary, polys: Array) -> PackedVector2Array:
 	if polys.is_empty():
 		# Nothing was drawn to follow (a kind with its own routine): an irregular outline hugging its size.
 		var blob := PackedVector2Array()
@@ -1904,9 +1915,7 @@ func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
 			var angle: float = float(i) * TAU / 14.0
 			blob.append(enemy.pos + Vector2.from_angle(angle) * float(enemy.radius) * DRAW_SCALE * (1.0 + 0.07 * sin(float(int(enemy.id)) + float(i) * 2.3)))
 		polys = [blob]
-	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
 	# One coherent green contour for every ship (user request 2026-10-20), no fill over the body.
-	var line_colour := TARGET_GREEN
 	# Only the outer silhouette (user request 2026-10-20, with a sketch): the pieces are merged into
 	# one shape and its holes dropped, so no line runs inside the body where pieces meet or leave gaps.
 	var outer := _silhouette(polys, clampf(float(enemy.radius) * 0.18, 3.0, 16.0))
@@ -1920,8 +1929,34 @@ func _draw_target_outline(enemy: Dictionary, polys: Array) -> void:
 		for k in poly.size():
 			edges.append(poly[k])
 			edges.append(poly[(k + 1) % poly.size()])
-	contours.append([edges, line_colour, pulse])
-	for k in range(0, edges.size(), 10): glows.append([edges[k], minf(18.0, float(enemy.radius) * 0.35), Color(line_colour, 0.14)])
+	_target_edges(enemy, edges)
+	return edges
+
+func _target_edges(enemy: Dictionary, edges: PackedVector2Array) -> void:
+	var pulse: float = 0.5 + 0.5 * sin(state.elapsed * 6.0)
+	contours.append([edges, TARGET_GREEN, pulse])
+	for k in range(0, edges.size(), 10): glows.append([edges[k], minf(18.0, float(enemy.radius) * 0.35), Color(TARGET_GREEN, 0.14)])
+
+## Traced shapes kept between traces: id -> {polys, edges (both relative to the meteor), turn, frame}.
+const SHAPE_EVERY := 3
+var _shapes: Dictionary = {}
+func _shape_stale(enemy: Dictionary) -> bool:
+	var kept: Dictionary = _shapes.get(int(enemy.id), {})
+	return kept.is_empty() or Engine.get_frames_drawn() - int(kept.frame) >= SHAPE_EVERY
+
+func _keep_shape(enemy: Dictionary, polys: Array, edges: PackedVector2Array) -> void:
+	if _shapes.size() > 64: _shapes.clear()
+	var back := Transform2D(0.0, -Vector2(enemy.pos))
+	var rel: Array = []
+	for poly: PackedVector2Array in polys: rel.append(back * poly)
+	_shapes[int(enemy.id)] = {"polys": rel, "edges": back * edges, "turn": float(enemy.get("rotation", 0.0)), "frame": Engine.get_frames_drawn()}
+
+func _kept_shape(enemy: Dictionary) -> Dictionary:
+	var kept: Dictionary = _shapes[int(enemy.id)]
+	var move := Transform2D(float(enemy.get("rotation", 0.0)) - float(kept.turn), Vector2(enemy.pos))
+	var polys: Array = []
+	for poly: PackedVector2Array in kept.polys: polys.append(move * poly)
+	return {"polys": polys, "edges": move * PackedVector2Array(kept.edges)}
 
 ## The contours of this frame, on the layer above the glow.
 func _draw_contours() -> void:
@@ -2653,7 +2688,9 @@ func _draw_world() -> void:
 			comet_motion[int(comet.id)] = Vector2(comet.velocity)
 	# (A comet that dies leaves its trail tapering on in the trail itself, see SpecialEnemies.comet_death.)
 	var comet_fades := {}
+	var trails_t := Time.get_ticks_usec() if perf_on else 0
 	NeonKinds.draw_trails(self, neon_lines, state.trails, state.elapsed, comet_heads, comet_fades)
+	if perf_on: _perf_add("comet_trails", trails_t)
 	for echo: Dictionary in state.infected_dash_echoes:
 		if float(echo.delay) > 0.0: continue
 		var echo_alpha := clampf(float(echo.life) * 3.0, 0.15, 0.75)
@@ -2745,7 +2782,10 @@ func _draw_world() -> void:
 		# Performance (O1, 2026-10-22): a coat reads the body from a cache refreshed every COAT_REFRESH frames; only then is it captured.
 		var coat_fresh: bool = chilled and _coat_stale(enemy)
 		if chilled: _coated_now += 1
-		if targeted or flashing or coat_fresh:
+		# 2026-10-29 optimisation: the traced shape of an aimed or flashing meteor is kept for SHAPE_EVERY frames and moved with it in
+		# between -- tracing (a direct redraw, capture, silhouette merge) every frame cost the final boss 3.4 ms a frame.
+		var shape_due: bool = (targeted or flashing) and _shape_stale(enemy)
+		if shape_due or coat_fresh:
 			NeonGem.capture = true
 			NeonGem.best_area = 0.0
 			NeonGem.best_rim = PackedVector2Array()
@@ -2798,7 +2838,7 @@ func _draw_world() -> void:
 				# Boss body animation slot (BossFx.pose): each pattern moves the body its own way.
 				var pose: Dictionary = state.BossFx.pose(enemy)
 				at += pose.offset; drawn *= float(pose.scale); spin += float(pose.spin)
-			if kind in state.BossFlow.KINDS or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part), spin):
+			if kind in state.BossFlow.KINDS or not _cache_body(enemy, shape_due or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonKinds.draw(canvas, glow, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part), spin):
 				NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
 			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
 		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
@@ -2809,7 +2849,7 @@ func _draw_world() -> void:
 			var dashing := float(enemy.get("dash", 0.0)) > 0
 			# Dashing and charging bodies change every frame (afterimages, trembling): those are drawn directly.
 			var dash_colour := enemy_color if infected else Color(0, 0, 0, 0)
-			if charging or dashing or not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false, dash_colour), heading):
+			if charging or dashing or not _cache_body(enemy, shape_due or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false, dash_colour), heading):
 				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing, dash_colour)
 		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
@@ -2838,14 +2878,21 @@ func _draw_world() -> void:
 				var gem_at := Vector2(enemy.pos) + shake
 				var body_colour := BUFFED if buffed else (INFECTED if infected else Color(0, 0, 0, 0))
 				var body_palette: Array = BUFFED_PALETTE if buffed else (INFECTED_PALETTE if infected else [])
-				if not _cache_body(enemy, targeted or flashing or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, body_colour, body_palette), turn):
+				if not _cache_body(enemy, shape_due or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonGem.draw(canvas, glow, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, body_colour, body_palette), turn):
 					NeonGem.draw(self, neon_lines, gem_at, float(enemy.radius) * DRAW_SCALE, turn, ORDINARY_CLASS[kind], int(enemy.id), hit_part, body_colour, body_palette)
 			else:
 				# Round special kinds keep their own colour on the shape set of their size.
 				MeteorShapes.append(rock_mesh, Vector2(enemy.pos) + shake, float(enemy.radius) * DRAW_SCALE, MeteorShapes.size_class(float(enemy.radius)), int(enemy.id), turn, enemy_color, hit_part, star_light)
 		if perf_on: _perf_add("body", body_t)
 		var after_t := Time.get_ticks_usec() if perf_on else 0
-		if targeted or flashing or coat_fresh:
+		if not shape_due and not coat_fresh and (targeted or flashing):
+			var kept := _kept_shape(enemy)
+			if flashing and kind not in state.BossFlow.KINDS:
+				var flash_now: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0, 1)
+				for poly: PackedVector2Array in kept.polys: draw_colored_polygon(poly, Color(1, 1, 1, (0.25 if enemy.get("test_dummy", false) else 0.80) * sqrt(flash_now)))
+				glows.append([enemy.pos, float(enemy.radius) * 2.2, Color(1, 1, 1, 0.35 * flash_now)])
+			if targeted and not enemy.get("test_dummy", false): _target_edges(enemy, kept.edges)
+		if shape_due or coat_fresh:
 			NeonGem.capture = false
 			NeonCut.capturing = false
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
@@ -2874,7 +2921,9 @@ func _draw_world() -> void:
 					for poly: PackedVector2Array in polys:
 						if not Geometry2D.triangulate_polygon(poly).is_empty(): draw_colored_polygon(poly, Color(1, 1, 1, (0.25 if enemy.get("test_dummy", false) else 0.80) * sqrt(flash_part))) # the dummy is hit nonstop: a light flash keeps its steel readable
 				glows.append([enemy.pos, float(enemy.radius) * (2.2 if kind not in state.BossFlow.KINDS else 1.2), Color(1, 1, 1, (0.35 if kind not in state.BossFlow.KINDS else 0.12) * flash_part)])
-			if targeted and not enemy.get("test_dummy", false): _draw_target_outline(enemy, polys)
+			var edges := PackedVector2Array()
+			if targeted and not enemy.get("test_dummy", false): edges = _draw_target_outline(enemy, polys)
+			if shape_due: _keep_shape(enemy, polys, edges)
 		if perf_on: _perf_add("outline_flash", after_t)
 		if int(enemy.id) == int(state.focus_id) and enemy.hp > 0 and state.Synergy.focus_active(state): _draw_focus_mark(enemy)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
