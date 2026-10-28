@@ -34,6 +34,7 @@ var ship_id := "orion"
 var hits: Array = [] # [time, amount]
 var readout: Label
 var upgrade := "" # the starting upgrade being tried (F)
+const SPAWN_FLASH := 0.7 # the arrival burst (2026-10-28: longer, showier)
 var respawn_left := 0.0 # > 0 while the dummy is dead
 var spawn_flash := 0.0 # the arrival burst
 var hud: Control
@@ -175,7 +176,7 @@ func _physics_process(dt: float) -> void:
 		respawn_left -= dt
 		if respawn_left <= 0.0:
 			_spawn_dummy()
-			spawn_flash = 0.4
+			spawn_flash = SPAWN_FLASH
 	elif not state.enemies.has(dummy) or float(dummy.hp) <= 0.0:
 		respawn_left = RESPAWN
 	else:
@@ -313,12 +314,44 @@ func _draw_hud() -> void:
 			var spark := spot + Vector2.from_angle(float(i) * 2.4 + done * 9.0 + phase * 2.0) * reach
 			hud.draw_circle(spark, (1.2 + 1.6 * phase) * k, Color(0.6, 0.9, 1.0, 0.85 * sin(phase * PI)))
 		hud.draw_arc(spot, r * (2.2 - 1.2 * done), 0.0, TAU, 48, Color(0.5, 0.85, 1.0, 0.35 * done), 1.5 * k)
+		# 2026-10-28 (user: still too simple): a summoning sigil -- two hexagons turning against each other with rune ticks,
+		# streaks of light drawn in from all sides, and a pillar of light rising over the last second.
+		var now_t := Time.get_ticks_msec() * 0.001
+		for ring in 2:
+			var hex := PackedVector2Array()
+			var turn := now_t * (1.2 if ring == 0 else -0.8)
+			var size := r * (1.55 + 0.35 * float(ring))
+			for i in 7: hex.append(spot + Vector2.from_angle(turn + float(i) * TAU / 6.0) * size)
+			hud.draw_polyline(hex, Color(0.55, 0.9, 1.0, (0.25 + 0.45 * done) * (1.0 if ring == 0 else 0.7)), 1.5 * k, true)
+			for i in 6:
+				var at := spot + Vector2.from_angle(turn + (float(i) + 0.5) * TAU / 6.0) * size * 0.92
+				hud.draw_line(at, at + Vector2.from_angle(turn + (float(i) + 0.5) * TAU / 6.0) * 6.0 * k, Color(0.8, 0.97, 1.0, 0.5 + 0.4 * done), 2.0 * k)
+		for i in 10:
+			var phase2 := fposmod(now_t * 1.6 + float(i) * 0.137, 1.0)
+			var dir := Vector2.from_angle(float(i) * TAU / 10.0 + 0.3)
+			var outer := spot + dir * r * (3.2 - 2.4 * phase2)
+			hud.draw_line(outer, outer - dir * r * 0.5 * phase2, Color(0.7, 0.95, 1.0, 0.7 * sin(phase2 * PI) * (0.4 + 0.6 * done)), 2.0 * k, true)
+		if done > 0.66:
+			var rise := (done - 0.66) / 0.34
+			var width := r * (0.25 + 0.5 * rise)
+			hud.draw_rect(Rect2(spot.x - width * 0.5, spot.y - r * 5.0 * rise, width, r * 5.0 * rise), Color(0.75, 0.95, 1.0, 0.18 + 0.25 * rise))
+			hud.draw_rect(Rect2(spot.x - width * 0.15, spot.y - r * 5.0 * rise, width * 0.3, r * 5.0 * rise), Color(1, 1, 1, 0.35 * rise))
 	if spawn_flash > 0.0:
-		# The arrival: a white burst and a ring that opens out.
+		# The arrival: a white flash, two rings opening out, a shock of shards and the sigil breaking outward.
 		var spot2 := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
-		var u := 1.0 - spawn_flash / 0.4
-		hud.draw_circle(spot2, 30.0 * k * (0.4 + 0.6 * u), Color(1, 1, 1, 0.7 * (1.0 - u)))
-		hud.draw_arc(spot2, 30.0 * k * (0.6 + 1.4 * u), 0.0, TAU, 48, Color(0.7, 0.95, 1.0, 0.9 * (1.0 - u)), 3.0 * k)
+		var u := 1.0 - spawn_flash / SPAWN_FLASH
+		hud.draw_circle(spot2, 34.0 * k * (0.4 + 0.8 * u), Color(1, 1, 1, 0.8 * (1.0 - u) * (1.0 - u)))
+		for ring in 2:
+			var ru := clampf(u * 1.3 - 0.2 * float(ring), 0.0, 1.0)
+			hud.draw_arc(spot2, 30.0 * k * (0.6 + 2.2 * ru), 0.0, TAU, 56, Color(0.7, 0.95, 1.0, 0.9 * (1.0 - ru)), (4.0 - float(ring)) * k * (1.0 - ru) + k, true)
+		for i in 16:
+			var d := Vector2.from_angle(float(i) * TAU / 16.0 + 0.2 * float(i % 3))
+			var start := spot2 + d * 30.0 * k * (0.5 + 2.0 * u)
+			hud.draw_line(start, start + d * 12.0 * k * (1.0 - u), Color(0.85, 0.98, 1.0, 1.0 - u), 2.5 * k, true)
+		for i in 6:
+			var a0 := float(i) * TAU / 6.0
+			var piece := spot2 + Vector2.from_angle(a0) * 30.0 * k * (1.5 + 2.5 * u)
+			hud.draw_line(piece, piece + Vector2.from_angle(a0 + PI * 0.5) * 14.0 * k, Color(0.55, 0.9, 1.0, 0.8 * (1.0 - u)), 2.0 * k, true)
 
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:

@@ -605,13 +605,14 @@ func _draw_rewind_preview() -> void:
 	if log.size() < 2: return
 	# 2026-10-28 user request: long dashes that stay where they were laid (each sample keeps its own number, so the pattern does
 	# not crawl as the oldest samples drop off), not a row of dots.
-	for i in log.size() - 1:
+	# 2026-10-28: each dash is one polyline (no brighter overlaps where pieces met) and half as long: 1.5 samples, then 3.5 open.
+	for i in log.size() - 2:
 		var a: Dictionary = log[i]
-		var b: Dictionary = log[i + 1]
-		if int(a.get("n", i)) % 5 >= 3: continue # three samples drawn, two left open
+		if int(a.get("n", i)) % 5 != 0: continue
+		var b: Vector2 = Vector2(log[i + 1].pos)
+		var dash := PackedVector2Array([Vector2(a.pos), b, b.lerp(Vector2(log[i + 2].pos), 0.5)])
 		var alpha := 0.30 + 0.40 * float(i) / float(log.size() - 1)
-		var wide := 3.0 if bool(a.get("dashing", false)) else 2.0
-		draw_line(Vector2(a.pos), Vector2(b.pos), Color(0.55, 0.82, 1.0, alpha), wide, true)
+		draw_polyline(dash, Color(0.55, 0.82, 1.0, alpha), 3.0 if bool(a.get("dashing", false)) else 2.0, false)
 	var destination: Dictionary = log[0]
 	var ghost_at := Vector2(destination.pos)
 	var ghost_aim := Vector2(destination.get("aim", state.aim))
