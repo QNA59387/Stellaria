@@ -4,6 +4,7 @@ const State = preload("res://scripts/core/run_state.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
+const ShipKits = preload("res://scripts/core/ship_kits.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: call_deferred("verify")
@@ -57,15 +58,27 @@ func verify() -> void:
 	check(unknown.ship_id == "orion", "an unknown ship falls back to the default")
 	# --- Individual rules.
 	s = fresh("flare")
-	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and Ships.metrics(s)[0].score >= Ships.metrics(fresh("orion"))[0].score, "플레어: fire, ignition cards, firepower at least 오리온's")
+	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and is_equal_approx(s.max_hp, 80.0) and int(210.0 * (1.0 + s.stat("speed"))) == 185, "플레어: fire, 80 health and speed 185")
 	s = fresh("splitter")
-	check(s.stat("shots") == 1.0 and s.stat("rate") > 0.3, "스플리터: fires two bullets from the start and fast")
+	check(s.stat("shots") == 0.0 and is_equal_approx(2.0 * float(ShipKits.weapon("splitter").rate), 1.7) and is_equal_approx(0.05 + s.stat("crit"), 0.10), "스플리터: 1.7 attacks/s and 10% critical chance")
+	var split_pattern := []
+	for i in 4: split_pattern.append(1 + ShipKits.extra_shots(s))
+	check(split_pattern == [1, 1, 1, 4], "스플리터 trait: three normal taps then a four-projectile tap %s" % str(split_pattern))
 	s = fresh("titan")
 	check(is_equal_approx(s.max_hp, 200.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 200 health (2026-10-23 handoff), two dash cells, barrier, a bigger shield")
 	s = fresh("swift")
 	check(is_equal_approx(s.max_stamina(), 80.0) and s.stat("speed") > 0.4, "스위프트: four dash cells and fast")
 	s = fresh("piercer")
-	check(s.stat("pierce") == 1.0 and s.attack_damage() > fresh("orion").attack_damage() * 1.25, "피어서: pierce and a strong single shot")
+	var seeker_card: Dictionary = {}
+	for candidate: Dictionary in catalog.upgrades:
+		if String(candidate.id) == "seeker": seeker_card = candidate; break
+	check(s.stat("pierce") == 1.0 and s.stat("seeker") == 1.0, "피어서: pierce and the full seeker source effect are built in")
+	check(not seeker_card.is_empty() and ShipKits.excluded("piercer", seeker_card) and not s.available_cards().has(seeker_card), "피어서 is never offered the seeker source card again")
+	check(is_equal_approx(float(ShipKits.weapon("piercer").damage), 2.3 * 0.90), "피어서 lance direct damage is reduced by 10 percent without changing summon damage")
+	var piercer_victim: Dictionary = s.spawn_enemy(Vector2(900, 400), 0)
+	s.enemies.erase(piercer_victim)
+	Synergy.on_kill(s, piercer_victim)
+	check(s.seekers.size() == 1, "피어서 kill uses the existing seeker card spawn with no simultaneous cap")
 	# --- Settings.
 	var app: Node = root.get_node("App")
 	check(app.selected_ship == "orion", "the default choice is the default ship")
@@ -89,7 +102,8 @@ func verify() -> void:
 	s = fresh("titan")
 	check(s.ult_charge == 0.0 and not s.ult_ready() and not s.try_ultimate(), "an ultimate starts empty and cannot fire")
 	s.tick(10.0, Vector2.ZERO, s.player, false)
-	check(s.ult_charge > 10.0 and s.ult_charge < 15.0, "it charges while flying, 1.4/s by the ship's rate since the handoff (%.1f)" % s.ult_charge)
+	var expected_titan_charge: float = s.Ultimates.PASSIVE_RATE * s.Ultimates.charge_rate("titan") * 10.0
+	check(is_equal_approx(s.ult_charge, expected_titan_charge), "Titan gauge keeps the restored 0.90 ship rate; 250%% applies to stored fortress damage, not gauge charge (%.1f)" % s.ult_charge)
 	var before: float = s.ult_charge
 	var victim: Dictionary = s.spawn_enemy(Vector2(900, 500), 0)
 	victim.hp = 0.0

@@ -5,7 +5,7 @@ const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 ##
 ##   오리온   standard twin shots            trait 집중: 3 s without being hit -> attack +30%, max health +30%, speed +15% (until the next hit)
 ##   플레어   fireballs                       trait 불씨: hitting a burning enemy adds 0.3 s to its burn (up to 8 s)
-##   스플리터 wide spread                     trait 분열: every 5th volley has 2 more shots
+##   스플리터 two taps 0.07 s apart           trait 분열: after three 1+1 attacks, the fourth is 4+4
 ##   타이탄   shotgun: 5 heavy pellets       trait 장갑: contact damage taken x0.4, ramming deals 6x attack once per contact; hit -> +30% speed for 2 s
 ##            (2026-10-23: a narrower fan, no range limit; each pellet does 10 at the base attack up close, falling to 5 by 245 px and staying 5)
 ##   스위프트 rapid taps: twice as fast, light trait 질주: a kill gives 4 stamina
@@ -17,25 +17,29 @@ const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 ## max_speed: the cap for an accelerating shot.
 const WEAPONS := {
 	# 오리온 raised 2026-10-23 (the user: plain, the lowest damage, a weak ultimate): +35% damage, +10% rate.
-	"orion": {"rate": 1.1, "damage": 1.35, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"orion": {"rate": 1.1, "damage": 1.15, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	# 플레어 as Brawl Stars' Ember (user request 2026-10-23): a short cone of flame, five tongues that pass through every enemy and set it
 	# alight; short reach, so it has to come close.
-	"flare": {"rate": 1.1, "damage": 0.6, "pellets": 4, "spread": 2.2, "speed": 1.5, "radius": 10.0, "life": 0.6, "accel": 0.0, "max_speed": 0.0, "pierce": 99, "ignite": 2.5},
-	"splitter": {"rate": 1.0, "damage": 0.9, "pellets": 0, "spread": 1.8, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"flare": {"rate": 1.1, "damage": 0.6, "pellets": 4, "spread": 2.2, "speed": 1.5, "radius": 10.0, "life": 0.65, "accel": 0.0, "max_speed": 0.0, "pierce": 99, "ignite": 2.5},
+	# 1.7 trigger pulls/s; every pull has its own 0.07 s follow-up in RunState.
+	"splitter": {"rate": 0.85, "damage": 0.9, "pellets": 0, "spread": 1.8, "speed": 1.0, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"titan": {"rate": 0.6, "damage": 10.0 / 10.5, # the user's 10 -> 5 per pellet stays at the new base attack 10.5
 		 "pellets": 4, "spread": 1.1, "speed": 1.45, "radius": 7.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "falloff": [110.0, 245.0, 0.5]},
-	"swift": {"rate": 2.0, "damage": 0.55, "pellets": 0, "spread": 0.7, "speed": 1.3, "radius": 3.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	"piercer": {"rate": 0.8, "damage": 1.3, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
+	"swift": {"rate": 2.0, "damage": 0.80, "pellets": 0, "spread": 0.7, "speed": 1.3, "radius": 3.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	# The Piercer carries the full seeker source-card effect by default, so its own lance is reduced (summon damage unchanged).
+	# 2026-10-28 (Claude, user delegated): 10%, not 15% -- seekers need kills and add nothing against a boss, where 15% left
+	# single-target DPS at 62.4 against Orion's 91.6; crowds still gain about 10% from the seekers.
+	"piercer": {"rate": 0.8, "damage": 2.3 * 0.90, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
 }
 
 ## The text shown on the selection screen.
 const TRAITS := {
 	"orion": ["집중", "3초 동안 맞지 않으면 공격력 +30%, 최대 체력 +30%, 이동 속도 +15% (맞을 때까지)"],
 	"flare": ["불씨", "불꽃이 닿으면 2.5초 불붙임, 불타는 적을 맞히면 화상 시간 +0.3초 (최대 8초)"],
-	"splitter": ["분열", "5번째 사격마다 탄 2발 추가"],
+	"splitter": ["분열", "두 발씩 연발하며, 네 번째 공격은 4발씩 두 번 연발"],
 	"titan": ["장갑", "충돌 피해 60% 감소, 들이받으면 공격력 6배 피해 (닿을 때 한 번), 맞으면 2초간 이동 속도 +30%"],
 	"swift": ["질주", "처치 시 스테미나 +4, 얼어 있는 적에게 피해 +30%"],
-	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%"],
+	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
@@ -47,12 +51,17 @@ static func weapon(ship_id: String) -> Dictionary:
 
 ## Cards a ship is never offered (2026-10-23: they do nothing for it); the codex lists them under 사용 불가능 for that ship.
 const EXCLUDED := {
-	"flare": ["seek", "rebound", "arc", "pierce", "plasma", "knockback"],
+	"flare": ["seek", "rebound", "arc", "pierce", "plasma", "knockback", "incendiary",
+		"velocity_0", "velocity_1", "velocity_2", "velocity_3", "velocity_4"],
 	"titan": ["seek"],
-	"piercer": ["pierce"],
+	"piercer": ["pierce", "seeker"],
 }
 
 static func excluded(ship_id: String, card: Dictionary) -> bool:
+	var effect := String(card.get("effect", ""))
+	if ship_id == "flare" and effect in ["velocity", "incendiary", "pierce", "homing", "plasma", "knockback"]: return true
+	if ship_id == "piercer" and effect in ["pierce", "seeker"]: return true
+	if ship_id == "titan" and effect == "homing": return true
 	return String(card.get("id", "")) in EXCLUDED.get(ship_id, [])
 
 ## Moves an accelerating shot's speed on (the piercer's lance).
@@ -69,7 +78,9 @@ static func focused(s: RefCounted) -> bool:
 
 static func attack_factor(s: RefCounted) -> float:
 	# 완벽주의자 makes the focus +50% in all (not +30% and +50% on top).
-	return StartUpgrades.value(s, "su_orion_perfect", "focus_attack", 1.3) if focused(s) else 1.0
+	var factor := StartUpgrades.value(s, "su_orion_perfect", "focus_attack", 1.3) if focused(s) else 1.0
+	if StartUpgrades.active(s, "su_swift_combo"): factor *= StartUpgrades.value(s, "su_swift_combo", "damage_factor", 0.9)
+	return factor
 
 ## The fire-rate factor of the trait and the starting upgrade (완벽주의자 in focus, 광속 콤보 by the combo).
 static func rate_factor(s: RefCounted) -> float:
@@ -79,6 +90,7 @@ static func rate_factor(s: RefCounted) -> float:
 		var up: Dictionary = StartUpgrades.find("su_swift_combo")
 		var steps := mini(int(up.combo_max), int(s.combo) / int(up.combo_step))
 		factor *= 1.0 + float(up.combo_rate) * float(steps)
+	if String(s.ship_id) == "splitter" and float(s.ult_storm) > 0.0: factor *= 1.3
 	return factor
 
 ## 완벽주의자: the first hit taken in focus is halved (the hit then ends the focus as usual).
@@ -87,12 +99,15 @@ static func focus_guard(s: RefCounted, amount: float) -> float:
 	return amount
 
 static func speed_factor(s: RefCounted) -> float:
-	if float(s.ult_fortress) > 0.0: return 1.3 # 철벽 요새: +30% speed to ram with (2026-10-23)
-	if focused(s): return 1.15
+	var factor := 1.0
+	if float(s.ult_fortress) > 0.0: factor = 1.3 # 철벽 요새: +30% speed to ram with (2026-10-23)
+	elif focused(s): factor = 1.15
 	if StartUpgrades.active(s, "su_swift_cruise"):
 		var up: Dictionary = StartUpgrades.find("su_swift_cruise")
-		return 1.0 + float(up.ramp_speed) * clampf(float(s.cruise_time) / float(up.ramp_time), 0.0, 1.0)
-	return 1.3 if String(s.ship_id) == "titan" and float(s.trait_speed_until) > float(s.elapsed) else 1.0
+		factor = 1.0 + float(up.ramp_speed) * clampf(float(s.cruise_time) / float(up.ramp_time), 0.0, 1.0)
+	elif String(s.ship_id) == "titan" and float(s.trait_speed_until) > float(s.elapsed): factor = 1.3
+	if String(s.ship_id) == "splitter" and float(s.ult_storm) > 0.0: factor *= 1.3
+	return factor
 
 ## Each tick: 오리온's 집중 adds 30% maximum health while it holds (regeneration fills it) and takes it back when hit.
 static func step(s: RefCounted) -> void:
@@ -149,6 +164,16 @@ static func _chain_blast(s: RefCounted, dead: Dictionary) -> void:
 
 ## A hit by one of the ship's own shots: the flare's ember and the piercer's growing lance.
 static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
+	# 집중 교란: 주포의 세 번째 명중마다 맞은 지점 반경 75의 운석은
+	# 이동/충돌은 유지하고 공격만 1초 봉쇄한다.
+	if StartUpgrades.active(s, "su_orion_twin") and bool(bullet.get("disrupt", false)):
+		var up: Dictionary = StartUpgrades.find("su_orion_twin")
+		for target: Dictionary in s.enemies:
+			if target.hp <= 0 or Vector2(target.pos).distance_to(enemy.pos) > float(up.disrupt_radius): continue
+			var duration := 0.5 if int(target.kind) in [13, 14] or bool(target.get("boss", false)) else float(up.disrupt_time)
+			target.seal_until = maxf(float(target.get("seal_until", 0.0)), float(s.elapsed) + duration)
+			target.seal_length = maxf(float(target.get("seal_length", 0.0)), duration)
+			_interrupt_attacks(s, target)
 	match String(s.ship_id):
 		"flare":
 			# The flame sets what it touches alight (최대 체력 비례 base burn, card_effects BURN_MAX_HP).
@@ -165,17 +190,6 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 				bullet.radius = float(bullet.base_radius) * (1.0 + minf(float(up.pierce_size_max), float(up.pierce_size) * float(bullet.pierced)))
 			else:
 				bullet.damage = float(bullet.damage) * PIERCE_GROWTH
-	# 쌍성 포격: a shot that hits sends a half-damage shot at the nearest other enemy (never from such a shot).
-	if StartUpgrades.active(s, "su_orion_twin") and String(bullet.get("src", "main")) != "twin":
-		var near: Dictionary = {}
-		var best := INF
-		for other: Dictionary in s.enemies:
-			if other.hp <= 0 or int(other.id) == int(enemy.id): continue
-			var d: float = Vector2(other.pos).distance_squared_to(enemy.pos)
-			if d < best: best = d; near = other
-		if near.is_empty(): near = enemy
-		var toward: Vector2 = Vector2(enemy.pos).direction_to(near.pos) if near != enemy else Vector2(bullet.velocity).normalized()
-		s.Effects.secondary(s, Vector2(enemy.pos) + toward * (float(enemy.radius) + 6.0), toward * 520.0, float(bullet.damage) * StartUpgrades.value(s, "su_orion_twin", "twin_share", 0.0), 0, "twin")
 	# 집중 연소: the same enemy burned again and again takes up to +80% (a gap or another target starts over).
 	if StartUpgrades.active(s, "su_flare_focus"):
 		var up: Dictionary = StartUpgrades.find("su_flare_focus")
@@ -184,6 +198,17 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 		var bonus: float = minf(float(up.focus_max), float(up.focus_step) * float(enemy.get("flare_focus", 0)))
 		enemy.flare_focus = int(enemy.get("flare_focus", 0)) + 1
 		if bonus > 0.0: s.Effects.hit(s, "main", enemy, float(bullet.damage) * bonus, false, true, "burn")
+
+static func _interrupt_attacks(s: RefCounted, target: Dictionary) -> void:
+	# Movement remains available, but every active attack state stops immediately.
+	target.warning = 0.0; target.dash = 0.0; target.laser = 0.0
+	target.attack = maxf(float(target.get("attack", 0.0)), 0.3)
+	for key: String in ["pattern", "pattern_step", "move_id", "charge", "beam"]: target.erase(key)
+	var uid := int(target.id)
+	for collection_name: String in ["pending_boss_volleys", "boss_hazards", "boss_marks", "boss_zones", "boss_fields", "boss_teleports", "boss_clones", "boss_slashes"]:
+		var collection: Array = s.get(collection_name)
+		for item: Dictionary in collection.duplicate():
+			if int(item.get("owner", item.get("boss_id", -999999))) == uid: collection.erase(item)
 
 ## 스위프트 (2026-10-23): frozen or chilled enemies (in a cold zone, frozen, or under 절대영도) take FROZEN_BONUS more from its hits.
 const FROZEN_BONUS := 1.3
@@ -199,8 +224,10 @@ const PIERCE_GROWTH := 1.15
 static func extra_shots(s: RefCounted) -> int:
 	if String(s.ship_id) != "splitter": return 0
 	s.volleys = int(s.volleys) + 1
-	if StartUpgrades.active(s, "su_splitter_triple"): return int(StartUpgrades.find("su_splitter_triple").shots) - 2
-	return 2 if int(s.volleys) % 5 == 0 else 0
+	var base_count := 1 + int(s.stat("shots"))
+	if StartUpgrades.active(s, "su_splitter_triple"): return maxi(0, int(StartUpgrades.find("su_splitter_triple").shots) - base_count)
+	# Trait: three ordinary two-tap attacks, then one two-tap attack with four projectiles per tap.
+	return 3 if int(s.volleys) % 4 == 0 else 0
 
 ## 녹뢰 광선: every fifth attack (volley, not bullet) a green beam through every enemy on the aim line. It is a sure critical whose
 ## final damage is 250% of the shot with the base critical multiplier; critical-damage cards raise it further (the base multiplier is
