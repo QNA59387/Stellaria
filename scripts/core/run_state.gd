@@ -498,6 +498,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			spawnling.summoned = true
 			spawnling.max_hp = float(spawnling.max_hp)*SUMMON_HEALTH; spawnling.hp = spawnling.max_hp
 			spawnling.radius = float(spawnling.radius)*SUMMON_SIZE
+			if bool(warning.get("mini", false)):
+				spawnling.mini = true
+				spawnling.infected = true # drawn in the infected colours; it shoots one ordinary summoned volley
+				spawnling.radius = float(spawnling.radius) * 0.75
 			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
 			event.emit("teleport")
 	if not dying:
@@ -1209,10 +1213,10 @@ func has_spawn_slot() -> bool:
 func has_minion_slot() -> bool:
 	return minion_count() + temporal_summons.size() < MINION_CAP
 
-func queue_temporal_summon(at: Vector2) -> void:
-	# User rule (2026-10-12): every hit summons; the 10 s lifetime bounds the crowd.
+func queue_temporal_summon(at: Vector2, mini: bool = false) -> void:
+	# User rule (2026-10-12): every hit summons; the 10 s lifetime bounds the crowd. `mini`: from an infected shot (2026-10-29).
 	if BossFlow.fighting(self) or not has_minion_slot(): return
-	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8})
+	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8,"mini":mini})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.

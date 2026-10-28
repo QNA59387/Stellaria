@@ -343,7 +343,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				s.shield_hit_pos = s.shield_draw_center()+s.shield_draw_center().direction_to(bullet.pos)*s.shield_draw_radius() # the ripple on the drawn rim
 				s.shield_hit = 1.0
 			# Only the original 시공 도약's shots call up a copy; a copy's own shots do not split again (2026-10-29 user).
-			if bool(bullet.get("temporal",false)) and not bool(bullet.get("no_summon",false)): s.queue_temporal_summon(s.player)
+			if bool(bullet.get("temporal",false)) and not bool(bullet.get("no_summon",false)): s.queue_temporal_summon(s.player, bool(bullet.get("void_rift",false)))
 			# Meteor shots hit 1.4x harder since 2026-10-22 (user: no tension); boss shots are set in BossFlow.RANGED_DAMAGE.
 			s.hurt(float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE), bool(bullet.get("lethal",false)))
 			s.hostile.erase(bullet)

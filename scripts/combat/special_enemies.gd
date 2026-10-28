@@ -360,6 +360,10 @@ static func death_explosion(s: RefCounted, e: Dictionary) -> void:
 
 static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: float = -1.0) -> void:
 	if warning_dt < 0: warning_dt = dt
+	if bool(e.get("mini", false)):
+		# 2026-10-29: a mini 시공 도약 from an infected shot loses a third of its health a second (3 s) and attacks once.
+		e.hp = float(e.hp) - float(e.max_hp) * 0.33 * dt
+		if float(e.hp) <= 0.0: e.hp = 0.0; e.last_damage_source = "self"; return
 	e.attack -= dt
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
@@ -384,6 +388,7 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 			e.velocity = Vector2.ZERO
 			s.effect.emit("temporal_arrive",e.pos,Vector2.ZERO,75)
 			fire_temporal_volley(s,e)
+			if bool(e.get("mini", false)): e.attack = INF # one attack only
 			s.event.emit("teleport")
 
 static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
@@ -395,7 +400,7 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 		var angle := i*TAU/count
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
 			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":7.0,
-			"source":19,"age":0.0,"temporal":true,"no_summon":bool(e.get("summoned",false)),"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
+			"source":19,"age":0.0,"temporal":true,"no_summon":bool(e.get("summoned",false)),"void_rift":infected and not bool(e.get("mini",false)),"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
 	s.event.emit("pulse_core_shot")
 

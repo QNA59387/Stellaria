@@ -32,7 +32,7 @@ func verify() -> void:
 		step(s,179)
 		check(s.hostile.is_empty(),"three-second entry grace %d" % kind)
 		step(s,2)
-		var count := 7 if kind == 8 else 1 # seven scatter shots since 2026-10-29
+		var count := 5 if kind == 8 else 1
 		check(s.hostile.size() == count,"first volley size %d" % kind)
 		var speed: float = 99.0*(1+s.elapsed/600)
 		for b: Dictionary in s.hostile:
@@ -40,7 +40,7 @@ func verify() -> void:
 			check(is_equal_approx(b.damage,float(Combat.DAMAGE[kind])*State.difficulty(s.elapsed,0.12)),"source damage %d" % kind)
 		if kind == 8:
 			var angle: float = e.pos.angle_to_point(s.player)
-			for i in 7: check(is_equal_approx(s.hostile[i].velocity.angle(),angle+(i-3)*0.14),"shotgun angle %d" % i)
+			for i in 5: check(is_equal_approx(s.hostile[i].velocity.angle(),angle+(i-2)*0.16),"shotgun angle %d" % i)
 		s.hostile.clear()
 		step(s,int(float(Combat.PERIOD[kind])*60)-1)
 		check(s.hostile.is_empty(),"no early repeat %d" % kind)

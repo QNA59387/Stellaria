@@ -1566,6 +1566,24 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 	var id := int(enemy.id)
 	_bodies_seen[id] = true
 	var entry: Dictionary = _bodies.get(id, {})
+	# 2026-10-29 (user): every infected meteor wears the infected comet's colours -- its whole body is drawn on its own canvas,
+	# every frame, through a recolouring shader (black -> deep violet -> violet -> pale lilac by brightness), so no kind keeps
+	# its own colours with only a purple part.
+	if bool(enemy.get("infected", false)) or bool(enemy.get("infected_spawned_mine", false)):
+		if entry.is_empty():
+			var infected_node := BodyNode.new()
+			infected_node.show_behind_parent = true
+			add_child(infected_node)
+			entry = {"node": infected_node, "at": Vector2(enemy.pos), "frame": -999, "turn": turn}
+			_bodies[id] = entry
+		var body_node: BodyNode = entry.node
+		if body_node.material == null: body_node.material = _infected_material()
+		body_node.visible = true
+		body_node.transform = Transform2D.IDENTITY
+		body_node.glow = NeonGem.empty_glow()
+		body_node.painter = painter
+		body_node.queue_redraw()
+		return true
 	if direct or _body_every <= 1:
 		if not entry.is_empty(): (entry.node as Node2D).visible = false; entry.frame = -999
 		return false
@@ -1591,6 +1609,24 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 		node.transform = Transform2D(turn - float(entry.turn), Vector2(enemy.pos)) * Transform2D(0.0, -Vector2(entry.at))
 		_replay_glow(node.glow, node.transform)
 	return true
+
+var _infected_shader: ShaderMaterial
+func _infected_material() -> ShaderMaterial:
+	if _infected_shader != null: return _infected_shader
+	var shader := Shader.new()
+	shader.code = """shader_type canvas_item;
+void fragment() {
+	float l = clamp(dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)) * 0.85, 0.0, 1.0);
+	vec3 c0 = vec3(0.008, 0.004, 0.027);
+	vec3 c1 = vec3(0.098, 0.012, 0.161);
+	vec3 c2 = vec3(0.475, 0.141, 0.910);
+	vec3 c3 = vec3(0.66, 0.40, 1.0);
+	vec3 col = l < 0.5 ? mix(c0, c1, l / 0.5) : (l < 0.85 ? mix(c1, c2, (l - 0.5) / 0.35) : mix(c2, c3, (l - 0.85) / 0.15));
+	COLOR = vec4(col, COLOR.a);
+}"""
+	_infected_shader = ShaderMaterial.new()
+	_infected_shader.shader = shader
+	return _infected_shader
 
 ## Adds a cached body's glow to this frame's, moved by `by`.
 func _replay_glow(glow: Dictionary, move: Transform2D) -> void:
@@ -3072,6 +3108,26 @@ func _draw_world() -> void:
 	if perf_on: _perf_add("sec_my_shots_impacts", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_hack(glows)
 	for bullet: Dictionary in state.hostile:
+		if bool(bullet.get("void_rift", false)):
+			# 2026-10-29: the infected 시공 도약's shot -- a torn violet rift: a black eye inside a turning four-pointed violet star,
+			# a ring of space-time dashes and a ribbon trailing behind; a hit opens a mini 시공 도약.
+			var rp: Vector2 = bullet.pos
+			var rv: Vector2 = Vector2(bullet.velocity).normalized() if Vector2(bullet.velocity).length_squared() > 1.0 else Vector2.RIGHT
+			var spin_r: float = real_elapsed * 5.0 + float(bullet.get("age", 0.0)) * 3.0
+			var ribbon := PackedVector2Array([rp, rp - rv * 18.0 + rv.orthogonal() * sin(real_elapsed * 14.0) * 5.0, rp - rv * 34.0])
+			draw_polyline_colors(ribbon, PackedColorArray([Color(0.75, 0.35, 1.0, 0.9), Color(0.45, 0.12, 0.85, 0.5), Color(0.2, 0.04, 0.4, 0.0)]), 5.0, true)
+			var star := PackedVector2Array()
+			for k in 8:
+				star.append(rp + Vector2.from_angle(spin_r + float(k) * TAU / 8.0) * (13.0 if k % 2 == 0 else 5.0))
+			draw_colored_polygon(star, Color(0.47, 0.14, 0.91))
+			star.append(star[0])
+			draw_polyline(star, Color(0.85, 0.7, 1.0), 1.5, true)
+			for k in 6:
+				var a0: float = -spin_r * 0.7 + float(k) * TAU / 6.0
+				draw_arc(rp, 17.0, a0, a0 + 0.5, 4, Color(0.75, 0.45, 1.0, 0.8), 1.5, true)
+			draw_circle(rp, 4.0, Color(0.02, 0.0, 0.05))
+			glows.append([rp, 30.0, Color(0.55, 0.2, 1.0, 0.6)])
+			continue
 		var boss_source := int(bullet.get("source", 0))
 		if boss_source == 22:
 			# 저격 탄: a long tapered streak of light behind the bolt, a bright core inside it, fading afterimages and a hot glow.
