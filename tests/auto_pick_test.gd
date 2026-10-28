@@ -1,5 +1,5 @@
 extends SceneTree
-## Cards left alone for 20 s are chosen for the player (2026-10-24).
+## Card choices warn for the final ten seconds and automatically choose at 60 seconds.
 var checks := 0
 var failures := 0
 func check(ok: bool, what: String) -> void:
@@ -22,11 +22,14 @@ func go() -> void:
 		if run.modal_kind == "cards": break
 	check(run.modal_kind == "cards" and not s.cards.is_empty(), "a level-up opens the cards")
 	var owned_before: int = s.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-	run.card_age = 19.9
-	run._physics_process(0.05)
-	check(not s.cards.is_empty(), "not yet at 19.95 s")
+	run.card_age = 50.1
+	run._physics_process(0.1)
+	check(run.card_hint.text.contains("자동 선택까지 10초") and run.card_hint.text.contains("카드를 선택하세요"), "the last ten seconds show an explicit selection warning")
+	run.card_age = 59.9
 	run._physics_process(0.2)
+	check(s.cards.is_empty(), "a card is automatically selected after 60 seconds (2026-10-29)")
+	run._physics_process(1.0)
 	var owned_after: int = s.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-	check(s.cards.is_empty() and owned_after == owned_before + 1 and run.modal_kind == "", "at 20 s a card is chosen for the player")
+	check(owned_after == owned_before + 1 and run.modal_kind == "", "automatic choice applies exactly one card and closes the draw")
 	print("AUTO_PICK checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

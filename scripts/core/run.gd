@@ -78,7 +78,7 @@ var buff_peaks: Dictionary = {}
 var overlay: PanelContainer
 var modal_column: VBoxContainer
 var modal_kind := ""
-const CARD_AUTO_PICK_TIME := 30.0
+const CARD_AUTO_PICK_TIME := 60.0 # 2026-10-29 user (was 30)
 const CARD_AUTO_WARNING_TIME := 10.0
 var panel := PanelView.new()
 var give_up_confirm := false
@@ -418,11 +418,19 @@ func _physics_process(dt: float) -> void:
 		modal_kind = ""
 		if not state.cards.is_empty() and not state.over: _show_cards()
 	# Reveal clocks stand still while the pause panel covers the cards.
+	if modal_kind != "cards" or state.cards.is_empty(): _card_warn_edge(false, 0.0)
 	if modal_kind != "cards": pass
 	elif not state.cards.is_empty() and modal_kind == "cards":
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 		var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
+		var warn_now: bool = left <= CARD_AUTO_WARNING_TIME and not state.special_draw and not state.chest_choices
+		# 2026-10-29: the last ten seconds -- a warning cue once and a red pulse round the screen's edge.
+		if warn_now and not card_warned:
+			card_warned = true
+			var sound := get_node_or_null("/root/StellariaAudio")
+			if sound != null: sound.play_cue("warning_general")
+		_card_warn_edge(warn_now, left)
 		if card_hint != null and left <= CARD_AUTO_WARNING_TIME and not state.special_draw:
 			card_hint.text = "⚠  자동 선택까지 %.0f초  ·  카드를 선택하세요" % ceil(left)
 			card_hint.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24) if left > 3.0 else Color(1.0, 0.28, 0.24))
@@ -1337,6 +1345,7 @@ func _show_cards() -> void:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
 		card_key = key
 		card_age = 0.0
+		card_warned = false
 		card_hold_from_open = _choice_input_held()
 		manual_reveals.clear()
 		card_replaced_at.clear()
@@ -1433,6 +1442,34 @@ func _show_cards() -> void:
 		modal_column.add_child(chest_reveal_label)
 		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
 		chest_confirm_button.disabled = true
+
+var card_warned := false
+var card_warn_layer: Control
+
+## The red edge of the last ten seconds of a card choice: pulses faster as the time runs out.
+func _card_warn_edge(on: bool, left: float) -> void:
+	if card_warn_layer == null or not is_instance_valid(card_warn_layer):
+		if not on: return
+		card_warn_layer = Control.new()
+		card_warn_layer.name = "CardWarnEdge"
+		card_warn_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		card_warn_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card_warn_layer.draw.connect(func() -> void:
+			var r := card_warn_layer.get_rect()
+			var a: float = float(card_warn_layer.get_meta("alpha", 0.0))
+			for k in 6:
+				var w := 6.0 + 10.0 * float(k)
+				var c := Color(1.0, 0.1, 0.1, a * (0.32 - 0.05 * float(k)))
+				card_warn_layer.draw_rect(Rect2(0, 0, r.size.x, w), c)
+				card_warn_layer.draw_rect(Rect2(0, r.size.y - w, r.size.x, w), c)
+				card_warn_layer.draw_rect(Rect2(0, 0, w, r.size.y), c)
+				card_warn_layer.draw_rect(Rect2(r.size.x - w, 0, w, r.size.y), c))
+		overlay.get_parent().add_child(card_warn_layer) # beside the modal, not inside its container layout
+	card_warn_layer.visible = on
+	if not on: return
+	var speed := 2.0 + (CARD_AUTO_WARNING_TIME - left) * 0.5
+	card_warn_layer.set_meta("alpha", 0.55 + 0.45 * sin(card_age * TAU * speed * 0.5))
+	card_warn_layer.queue_redraw()
 
 func _special_ready() -> bool:
 	return special_card_age >= SPECIAL_REVEAL_START + SPECIAL_REVEAL_STEP * maxi(0, state.cards.size() - 1) + SPECIAL_REVEAL_TIME
