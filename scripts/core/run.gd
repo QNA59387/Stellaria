@@ -24,6 +24,7 @@ const PerkPanel = preload("res://scripts/ui/perk_panel.gd")
 const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const PerkPicker = preload("res://scripts/ui/perk_picker.gd")
 const CardValue = preload("res://scripts/core/card_value.gd")
+const CardRules = preload("res://scripts/core/card_rules.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
@@ -42,6 +43,7 @@ var health: Control
 var shield_bar: Control
 var experience: Control
 var parry_chip: Control
+var combo_guard_chip: Label
 var pause_button: Button
 var light_pause: Control
 var fire_button: Button
@@ -76,6 +78,8 @@ var buff_peaks: Dictionary = {}
 var overlay: PanelContainer
 var modal_column: VBoxContainer
 var modal_kind := ""
+const CARD_AUTO_PICK_TIME := 30.0
+const CARD_AUTO_WARNING_TIME := 10.0
 var panel := PanelView.new()
 var give_up_confirm := false
 var stamina_bar: Control
@@ -85,6 +89,7 @@ var shield_note: Label
 var attribute_panel: Control
 var perk_panel: Control
 var perk_picker: Control
+var last_rusher_id := 0
 var _perk_paused := false # the pause the open perk picker holds
 ## The card advice of the open draw (CardValue.recommend): {best, results}; the card faces read it (2026-10-23).
 var card_advice: Dictionary = {}
@@ -97,6 +102,7 @@ var spotlight: Control
 var tutorial_box: PanelContainer
 var tutorial_step: Label
 var tutorial_goal: Label
+var tutorial_skip_button: Button
 var chest_reveal_label: Label
 var chest_confirm_button: Button
 var audio: Dictionary = {}
@@ -106,6 +112,15 @@ var result_input: LineEdit
 var result_message: Label
 var music := MusicDirector.new()
 var music_player: AudioStreamPlayer
+var music_next_player: AudioStreamPlayer
+var music_path := ""
+var music_pending_path := ""
+var music_fading_path := ""
+var music_switch_delay := 0.0
+var music_fade_age := -1.0
+const MUSIC_BPM := 132.0
+const MUSIC_BAR_SECONDS := 4.0 * 60.0 / MUSIC_BPM
+const MUSIC_CROSSFADE_SECONDS := 1.6
 var boss_markers: Array[ColorRect] = []
 var death_fade: ColorRect
 var death_fx: Control
@@ -119,6 +134,9 @@ const SPECIAL_REVEAL_TIME := 0.6
 const BOSS_MARKER_COLORS := {13:Color8(255,218,150),14:Color8(255,190,220)}
 var special_card_age := 0.0
 var special_card_key := ""
+var special_preview_index := -1
+var special_preview_stage := 0
+var special_preview_revision := 0
 var special_hint: Label
 var special_buttons: Array[Button] = []
 # Source main.py card_reveal_age/cards_ready for a level-up draw: card i starts at
@@ -142,15 +160,15 @@ var levelup_fx: Node2D
 var levelup_last_end := -100.0
 var card_key := ""
 var manual_reveals: Array[float] = []
+var card_replaced_at := {}
 var card_hint: Label
 var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
-	if tutorial == null:
-		state.apply_ship(App.selected_ship)
-		# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
-		if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
+	state.apply_ship(App.selected_ship)
+	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
+	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)
@@ -246,27 +264,133 @@ func _build_audio() -> void:
 		return
 	# SFX owns its bounded pool and state hooks; do not create duplicate legacy players.
 	get_node("/root/StellariaAudio").attach_run(self)
-	# One music player for the whole run; MusicDirector decides the track.
+	# Two synchronized players allow a phase track to enter on the next bar
+	# while the old movement leaves through an equal-power crossfade.
 	music_player = AudioStreamPlayer.new()
 	music_player.name = "Music"
 	music_player.volume_db = linear_to_db(MusicDirector.VOLUME)
 	music_player.bus = "Music"
-	music_player.finished.connect(music_player.play)
 	add_child(music_player)
+	music_next_player = AudioStreamPlayer.new()
+	music_next_player.name = "MusicNext"
+	music_next_player.volume_db = -80.0
+	music_next_player.bus = "Music"
+	add_child(music_next_player)
 	if not music.key.is_empty(): _play_music()
+	# 플레어's flame (2026-10-28 user: the per-tick cue broke up and was loud): one quiet seamless loop while the flame burns.
+	if ResourceLoader.exists(FLAME_LOOP_PATH):
+		var source: AudioStream = load(FLAME_LOOP_PATH)
+		if source is AudioStreamWAV:
+			var wav := source.duplicate() as AudioStreamWAV
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+			source = wav
+		flame_loop = AudioStreamPlayer.new()
+		flame_loop.name = "FlameLoop"
+		flame_loop.stream = source
+		flame_loop.bus = "Shot" if AudioServer.get_bus_index("Shot") >= 0 else "Master"
+		flame_loop.volume_db = -80.0
+		add_child(flame_loop)
 
-func _update_music() -> void:
+const FLAME_LOOP_PATH := "res://assets/audio/sfx/09_generated_light/flame_loop_01.wav"
+const FLAME_LOOP_DB := -17.0
+var flame_loop: AudioStreamPlayer
+
+## Fades the flame loop in while the flame burns (and the game runs), out otherwise.
+func _step_flame_loop(dt: float) -> void:
+	if flame_loop == null or not is_instance_valid(flame_loop): return
+	var on: bool = state.flame_on and not get_tree().paused and modal_kind == ""
+	var level := db_to_linear(flame_loop.volume_db)
+	level = move_toward(level, db_to_linear(FLAME_LOOP_DB) if on else 0.0, dt * (4.0 if on else 3.0) * db_to_linear(FLAME_LOOP_DB))
+	flame_loop.volume_db = linear_to_db(maxf(level, 0.00001))
+	if level > 0.0005 and not flame_loop.playing: flame_loop.play()
+	elif level <= 0.0005 and flame_loop.playing: flame_loop.stop()
+
+func _update_music(dt := 0.0) -> void:
+	_step_flame_loop(dt)
 	# Polled every frame like source on_update; request() is true only on a real change.
 	if music.request(MusicDirector.key_for_state(state)): _play_music()
-	# A boss's heavy telegraph lowers the music (BossFx charge, design section 5).
-	if is_instance_valid(music_player): music_player.volume_db = linear_to_db(MusicDirector.VOLUME) + State.BossFx.music_duck_db(state)
+	_step_music_transition(dt)
 
 func _play_music() -> void:
 	if not is_instance_valid(music_player): return # Headless tests: selection only, no audio.
 	var path := MusicDirector.stream_path(music.key)
-	music_player.stop()
-	music_player.stream = load(path) if ResourceLoader.exists(path) else null
-	if music_player.stream != null: music_player.play()
+	# Sector keys may change while resolving to the same authored normal track.
+	# Keep its playhead instead of restarting it every minute.
+	if path == music_path:
+		# Resuming during the pause crossfade returns to the still-playing source
+		# instead of allowing the stale pause destination to finish afterwards.
+		if not music_pending_path.is_empty() or music_fade_age >= 0.0:
+			music_pending_path = ""
+			music_fading_path = ""
+			music_switch_delay = 0.0
+			music_fade_age = -1.0
+			if is_instance_valid(music_next_player):
+				music_next_player.stop()
+				music_next_player.stream = null
+			music_player.volume_db = _music_volume(1.0, music_path)
+		return
+	if path == music_pending_path or path == music_fading_path: return
+	if music_path.is_empty() or not music_player.playing:
+		music_player.stream = _looping_music_stream(path)
+		music_path = path
+		if music_player.stream != null: music_player.play()
+		return
+	music_pending_path = path
+	var within_bar := fposmod(music_player.get_playback_position(), MUSIC_BAR_SECONDS)
+	music_switch_delay = MUSIC_BAR_SECONDS - within_bar
+	# ESC feedback must be immediate; boss phase changes retain bar alignment.
+	if music.key == "pause": music_switch_delay = 0.0
+	if music_switch_delay < 0.06 or music_switch_delay > MUSIC_BAR_SECONDS - 0.06:
+		music_switch_delay = 0.0
+
+func _looping_music_stream(path: String) -> AudioStream:
+	if not ResourceLoader.exists(path): return null
+	var stream: AudioStream = load(path)
+	if stream is AudioStreamWAV:
+		var wav := stream.duplicate() as AudioStreamWAV
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
+		stream = wav
+	return stream
+
+func _music_volume(factor: float, path: String = music_path) -> float:
+	if factor <= 0.0001: return -80.0
+	return linear_to_db(MusicDirector.VOLUME * MusicDirector.path_gain(path) * factor) + State.BossFx.music_duck_db(state)
+
+func _step_music_transition(dt: float) -> void:
+	if not is_instance_valid(music_player): return
+	if not music_pending_path.is_empty() and music_fade_age < 0.0:
+		music_switch_delay -= dt
+		if music_switch_delay <= 0.0:
+			music_next_player.stream = _looping_music_stream(music_pending_path)
+			if music_next_player.stream != null:
+				music_fading_path = music_pending_path
+				music_pending_path = ""
+				music_next_player.volume_db = -80.0
+				music_next_player.play()
+				music_fade_age = 0.0
+			else:
+				music_pending_path = ""
+	if music_fade_age >= 0.0:
+		music_fade_age += dt
+		var u := clampf(music_fade_age / MUSIC_CROSSFADE_SECONDS, 0.0, 1.0)
+		# Equal-power curves avoid the audible dip of two linear fades.
+		music_player.volume_db = _music_volume(cos(u * PI * 0.5), music_path)
+		music_next_player.volume_db = _music_volume(sin(u * PI * 0.5), music_fading_path)
+		if u >= 1.0:
+			music_player.stop()
+			music_player.stream = null
+			var old_player := music_player
+			music_player = music_next_player
+			music_next_player = old_player
+			music_path = music_fading_path
+			music_fading_path = ""
+			music_fade_age = -1.0
+	else:
+		music_player.volume_db = _music_volume(1.0)
 
 func _release_audio() -> void:
 	var sound := get_node_or_null("/root/StellariaAudio")
@@ -274,6 +398,9 @@ func _release_audio() -> void:
 	if is_instance_valid(music_player):
 		music_player.stop()
 		music_player.stream = null
+	if is_instance_valid(music_next_player):
+		music_next_player.stop()
+		music_next_player.stream = null
 	for player: AudioStreamPlayer in audio.values():
 		player.stop()
 		player.stream = null
@@ -295,8 +422,16 @@ func _physics_process(dt: float) -> void:
 	elif not state.cards.is_empty() and modal_kind == "cards":
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
-		_auto_pick_clock()
-	_update_music()
+		var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
+		if card_hint != null and left <= CARD_AUTO_WARNING_TIME:
+			card_hint.text = "%.0f초 후 자동 선택" % ceil(left)
+		if card_age >= CARD_AUTO_PICK_TIME and not state.chest_choices:
+			reveal_all_cards()
+			for i in state.cards.size():
+				if _card_pickable(i):
+					_select_card(i)
+					break
+	_update_music(dt)
 	var logic_from := Time.get_ticks_usec()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
 	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
@@ -324,13 +459,18 @@ func _input(event: InputEvent) -> void:
 ## evolution a push in on the boss, a hold while it bursts, then the pull back out (user request 2026-10-21).
 var cam_zoom := 1.0
 var cam_centre := Vector2(640, 360)
+var boss_camera_was_dying := false
+var boss_camera_return := 0.0
 
 func _update_camera(dt: float) -> void:
 	var field: Rect2 = state.field
 	var zoom := State.SCREEN.size.x / field.size.x
 	var centre := field.get_center()
 	var boss: Dictionary = State.BossFlow.current(state)
-	if not state.boss_dying.is_empty():
+	var dying_now := not state.boss_dying.is_empty()
+	if boss_camera_was_dying and not dying_now: boss_camera_return = 1.2
+	boss_camera_was_dying = dying_now
+	if dying_now:
 		# The death (2026-10-24): the view closes in on the body as it whitens, and lets go when it bursts.
 		var u_die: float = clampf(float(state.boss_dying.t) / State.BossFlow.DEATH_BODY, 0.0, 1.0)
 		var follow_die := 1.0 - exp(-3.0 * dt)
@@ -342,6 +482,12 @@ func _update_camera(dt: float) -> void:
 		var t := 1.0 - float(boss.evolve) / State.BossFlow.EVOLVE_TIME
 		var u := smoothstep(0.0, 1.0, t / 0.28)
 		cam_zoom = lerpf(1.0, zoom, u); cam_centre = Vector2(640, 360).lerp(centre, u)
+	elif boss_camera_return > 0.0:
+		# Once the centred death burst is over, settle on the ship before releasing the cinematic camera.
+		boss_camera_return = maxf(0.0, boss_camera_return-dt)
+		var follow_ship := 1.0-exp(-5.5*dt)
+		cam_zoom = lerpf(cam_zoom, zoom, follow_ship)
+		cam_centre = cam_centre.lerp(Vector2(state.player), follow_ship)
 	else:
 		var follow := 1.0 - exp(-4.0 * dt)
 		cam_zoom = lerpf(cam_zoom, zoom, follow); cam_centre = cam_centre.lerp(centre, follow)
@@ -451,9 +597,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("ultimate") and not event.is_echo():
 		state.try_ultimate()
 		get_viewport().set_input_as_handled()
-	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("reroll_card") and state.stat("perk_parry") > 0:
-		state.try_parry()
-		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and state.fire_mode != "manual" and event.is_action_pressed("move_to_pointer"):
 		var bounds: Rect2 = state.player_bounds()
 		state.destination = get_global_mouse_position().clamp(bounds.position, bounds.end)
@@ -558,6 +701,13 @@ func _build_ui() -> void:
 	parry_chip.position = Vector2(912, 634)
 	parry_chip.hide()
 	root.add_child(parry_chip)
+	combo_guard_chip = Label.new()
+	combo_guard_chip.position = Vector2(958, 642)
+	combo_guard_chip.add_theme_font_size_override("font_size", 24)
+	combo_guard_chip.add_theme_color_override("font_color", Color("77e8ff"))
+	combo_guard_chip.tooltip_text = "콤보 보호\n보호막 재충전이 시작될 때 1회 충전됩니다. 피해로 콤보가 끊길 상황을 한 번 막습니다."
+	combo_guard_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(combo_guard_chip)
 	# One small pause cap in the bottom right corner for the mouse (the key row is gone, user request 2026-10-18).
 	pause_button = Button.new()
 	pause_button.name = "PauseButton"
@@ -962,7 +1112,6 @@ func _update_hud() -> void:
 	_sync_icons(skill_row, skill_icons, skill_icon_entries())
 	buff_plate.visible = not buff_icons.is_empty()
 	attribute_panel.update_odds(state.attribute)
-	perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 6.0
 	perk_panel.update_gauge(state.perk_part(), state.perk_tier)
 	perk_panel.update_perks(state.perks, state.perk_tier)
 	if perk_picker != null:
@@ -975,9 +1124,12 @@ func _update_hud() -> void:
 		elif not perk_picker.open and _perk_paused:
 			_perk_paused = false
 			if modal_kind == "": state.paused = false
-	parry_chip.visible = state.stat("perk_parry") > 0 and tutorial == null
+	# 궁극 가속은 지속 효과라 예전 패링 쿨다운 칩을 표시하지 않는다.
+	parry_chip.visible = false
 	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)
+	combo_guard_chip.visible = state.stat("special_combo") > 0.0 and tutorial == null
+	combo_guard_chip.text = "◆" if state.combo_guards > 0 else "◇"
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
 	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
 	ult_gauge.locked = state.Ultimates.locked(state)
@@ -987,7 +1139,24 @@ func _update_hud() -> void:
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
 	var boss: Dictionary = State.BossFlow.current(state)
-	var rusher: Dictionary = State.BossFlow.current_rusher(state) if boss.is_empty() else {}
+	var rusher: Dictionary = {}
+	var infected_lenses: Array[Dictionary] = []
+	for candidate: Dictionary in state.enemies:
+		if int(candidate.kind) == 15 and bool(candidate.get("infected", false)) and float(candidate.hp) > 0.0:
+			infected_lenses.append(candidate)
+	if boss.is_empty() and state.target_id != 0:
+		for candidate: Dictionary in state.enemies:
+			if int(candidate.id) == state.target_id and int(candidate.kind) == 26 and candidate.hp > 0.0:
+				rusher = candidate
+				last_rusher_id = int(candidate.id)
+				break
+	# 조준이 일반 적으로 옮겨져도 마지막으로 조준했던 절단자의 막대는 유지한다.
+	if boss.is_empty() and rusher.is_empty() and last_rusher_id != 0:
+		for candidate: Dictionary in state.enemies:
+			if int(candidate.id) == last_rusher_id and int(candidate.kind) == 26 and candidate.hp > 0.0:
+				rusher = candidate
+				break
+		if rusher.is_empty(): last_rusher_id = 0
 	boss_status.visible = not state.over
 	death_fade.visible = state.dying
 	if state.dying:
@@ -996,14 +1165,38 @@ func _update_hud() -> void:
 		death_fx.set("progress", progress)
 		death_fx.set("age", State.DEATH_DURATION-state.death_timer)
 	boss_label.text = State.BossFlow.status_text(state)
+	# Outside a boss fight this is the missing arrival countdown. During a fight
+	# the boss bar itself already contains name, phase and HP.
+	boss_label.visible = boss.is_empty() and not state.over
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
-	# Every living 절단자 (at most three) gets a bar of its own; the first one shares the boss bar.
-	var rush_list: Array[Dictionary] = []
-	if boss.is_empty(): rush_list = State.BossFlow.rushers(state)
-	for i in mini(rush_list.size(), State.BossFlow.MAX_RUSHERS):
-		var rush_bar: BossBar = boss_health if i == 0 else _extra_rush_bar(i - 1)
-		var one: Dictionary = rush_list[i]
+	# 절단자는 현재 조준 중인 한 마리만 주 막대에 표시하고, 감염 블랙홀은 별도 보라색 막대를 갖는다.
+	for extra: BossBar in rush_bars: extra.visible = false
+	for i in infected_lenses.size():
+		var lens: Dictionary = infected_lenses[i]
+		var lens_bar := _extra_rush_bar(i)
+		lens_bar.visible = true
+		lens_bar.max_value = float(lens.max_hp)
+		lens_bar.value = maxf(0.0, float(lens.hp))
+		lens_bar.ghost_value = float(lens.get("ghost", lens.hp))
+		lens_bar.self_modulate = Color.WHITE
+		lens_bar.boss_name = "감염된 블랙홀"
+		lens_bar.epithet = "흡수 %d · 크기 +%d%%" % [int(lens.get("lens_absorbed", 0)), roundi((float(lens.radius) / maxf(1.0, float(lens.get("lens_base_radius", lens.radius))) - 1.0) * 100.0)]
+		lens_bar.style = "eye"
+		lens_bar.phase = 1
+		lens_bar.phases = 1
+		lens_bar.accent = Color("c65cff")
+		lens_bar.marks = []
+		lens_bar.bar_index = 1
+		lens_bar.bars = 1
+		lens_bar.cut = float(lens.get("ult_cut", 0.0))
+		lens_bar.origin = float(lens.get("ult_origin", 0.0))
+		lens_bar.transform = 0.0
+		lens_bar.crystals = -1
+		lens_bar.heal_flash = 0.0
+	if boss.is_empty() and not rusher.is_empty():
+		var rush_bar: BossBar = boss_health
+		var one: Dictionary = rusher
 		rush_bar.visible = true
 		rush_bar.max_value = one.max_hp
 		rush_bar.value = maxf(0, one.hp)
@@ -1018,7 +1211,6 @@ func _update_hud() -> void:
 		rush_bar.accent = Color(1.0, 0.30, 0.78)
 		rush_bar.marks = []
 		rush_bar.ghost_value = float(one.get("ghost", one.hp))
-	for i in rush_bars.size(): rush_bars[i].visible = i + 1 < rush_list.size()
 	if not boss.is_empty():
 		boss_health.max_value = boss.max_hp
 		boss_health.value = maxf(0,boss.hp)
@@ -1041,6 +1233,9 @@ func _update_hud() -> void:
 		# self_modulate tints the bar only. `modulate` would also tint the child phase
 		# markers with the fill colour and hide them on the filled part of the bar.
 		boss_health.self_modulate = Color.WHITE # the bar colours itself by `accent`; the tint turned its white loss pink (2026-10-24)
+	if boss_health.visible:
+		var player_screen := get_viewport().canvas_transform * state.player
+		boss_health.self_modulate.a = 0.22 if boss_health.get_global_rect().grow(10.0).has_point(player_screen) else 1.0
 	var thresholds: Array = [] if boss.is_empty() else State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)]
 	for i in boss_markers.size():
 		boss_markers[i].visible = i < thresholds.size()
@@ -1065,7 +1260,7 @@ func _update_hud() -> void:
 			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
 	if is_instance_valid(special_hint) and state.special_draw:
 		var revealed := _special_ready()
-		special_hint.text = "스페셜 카드 한 장을 선택하세요" if revealed else "스페셜 카드 공개 중…"
+		special_hint.text = "스페셜 카드 선택 · %d / %d" % [state.special_picks, State.SPECIAL_PICKS] if revealed else "스페셜 카드 공개 중…"
 		for button: Button in special_buttons:
 			if is_instance_valid(button): button.disabled = not revealed
 
@@ -1104,16 +1299,27 @@ func _show_cards() -> void:
 		levelup_last_end = Time.get_ticks_msec() * 0.001
 	_clear_modal("cards")
 	special_card_key = ""
+	special_preview_index = -1
+	special_preview_stage = 0
 	var key := "%d:%s:%s:%s:" % [state.level,state.chest_choices,state.special_draw,state.perk_draw]
-	for shown_card: Dictionary in state.cards: key += String(shown_card.id) + ","
-	if key != card_key:
+	for shown_card: Dictionary in state.cards:
+		# One special chest is one three-pick sequence. Stage increases update the
+		# face without replaying the full card-deal animation after every pick.
+		key += "%s%s," % [String(shown_card.id), "" if state.special_draw else "@%d" % int(state.owned.get(shown_card.id, 0))]
+	var continuing_special: bool = state.special_draw and state.special_picks > 0 and not card_key.is_empty()
+	if key != card_key and not continuing_special:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
 		card_key = key
 		card_age = 0.0
 		card_hold_from_open = _choice_input_held()
 		manual_reveals.clear()
+		card_replaced_at.clear()
 		for i in state.cards.size(): manual_reveals.append(-1.0)
 		card_advice = CardValue.recommend(state, state.cards) if not state.chest_choices else {}
+	elif continuing_special:
+		card_key = key
+		manual_reveals.clear()
+		for i in state.cards.size(): manual_reveals.append(card_age - CardView.FLIP_TIME - CardView.BURST_TIME)
 	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
 	var tag := "PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP")
 	ReportStyle.heading(modal_column, title, "%s  ·  LV.%d" % [tag, state.level])
@@ -1139,13 +1345,16 @@ func _show_cards() -> void:
 		var face := "%d   [%s] %s   [%d/%d]\n%s" % [i + 1, tier_names[tier], card.name, int(state.owned.get(card.id, 0)), int(card.cap), description]
 		if _needs_reveal(i) and not basic: face = "%d   ???\n클릭 또는 %d 키로 공개" % [i + 1, i + 1]
 		var button: Button
+		var view: CardView = null
 		if basic:
 			# User request 2026-10-15: the basic draw shows three face-down cards that turn over under the
 			# mouse. CardView draws them; this transparent button over each one keeps click, key, focus,
 			# right-click reroll and the locked/unlocked state exactly where the rules had them.
-			var view := CardView.new()
+			view = CardView.new()
 			view.run = self
 			view.index = i
+			if not state.special_draw and state.stat("special_reroll") > 0.0:
+				view.custom_minimum_size.y = 394.0
 			card_row.add_child(view)
 			button = _button(view, face, _select_card.bind(i))
 			button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1155,10 +1364,26 @@ func _show_cards() -> void:
 		else:
 			button = _button(modal_column, face, _select_card.bind(i))
 			button.custom_minimum_size.y = 84
-		button.disabled = state.chest_selected >= 0 or (not _real_chest() and not _card_pickable(i) and not _needs_reveal(i))
+			button.disabled = state.chest_selected >= 0 or (not _real_chest() and not _card_pickable(i) and not _needs_reveal(i))
+		button.tooltip_text = ""
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
+		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
+			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
+			reroll.position = Vector2(94, 350)
+			reroll.size = Vector2(56, 38)
+			reroll.custom_minimum_size = Vector2(56, 38)
+			reroll.disabled = state.level_rerolls_left <= 0
+			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침"
 		if i == 0: button.grab_focus()
+	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
+		var reroll_row := HBoxContainer.new()
+		reroll_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		modal_column.add_child(reroll_row)
+		var remaining := Label.new()
+		remaining.text = "새로고침 %d회 남음" % state.level_rerolls_left
+		remaining.add_theme_font_size_override("font_size", 18)
+		reroll_row.add_child(remaining)
 	if state.chest_choices and state.chest_selected >= 0:
 		chest_reveal_label = Label.new()
 		chest_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1171,9 +1396,38 @@ func _special_ready() -> bool:
 
 func _card_gui_input(event: InputEvent, index: int) -> void:
 	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
-	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.reroll_card(index):
+	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.special_draw and index >= 0 and index < state.cards.size():
+		var card: Dictionary = state.cards[index]
+		var cap := int(card.cap)
+		var owned_stage := int(state.owned.get(card.id, 0))
+		if special_preview_index != index:
+			special_preview_index = index
+			special_preview_stage = mini(cap, owned_stage + 1)
+		else:
+			special_preview_stage = special_preview_stage % cap + 1
+		special_preview_revision += 1
+		special_card_key = "%d단계 미리보기 · 우클릭으로 다음 단계" % special_preview_stage
+		card_hint.text = special_card_key
+		for button: Button in card_buttons:
+			var view := button.get_parent()
+			if view is CardView: view.queue_redraw()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("reroll_card") and not event.is_echo() and state.reroll_card(index):
 		get_viewport().set_input_as_handled()
 		_show_cards()
+
+func _reroll_level_cards() -> void:
+	if state.reroll_level_cards(): _show_cards()
+
+func _reroll_level_card(index: int) -> void:
+	var previous_age := card_age
+	var previous_reveals := manual_reveals.duplicate()
+	if not state.reroll_level_card(index): return
+	_show_cards()
+	card_age = previous_age
+	manual_reveals = previous_reveals
+	if index < manual_reveals.size(): manual_reveals[index] = -1.0
+	card_replaced_at[index] = previous_age
 
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
@@ -1228,6 +1482,7 @@ func _card_keys() -> String:
 	return " / ".join(keys)
 
 func _card_help_text(_pickable: bool) -> String:
+	if state.special_draw: return special_card_key if not special_card_key.is_empty() else "우클릭으로 다음 단계 효과 보기"
 	return "우클릭 재추첨 %d회" % state.card_rerolls if state.card_rerolls > 0 else ""
 
 ## Whether a choice may be made now (see CARD_GATE_DELAY).
@@ -1240,38 +1495,6 @@ func _choice_input_held() -> bool:
 	for action: String in CARD_GATE_KEYS:
 		if InputMap.has_action(action) and Input.is_action_pressed(action): return true
 	return false
-
-## Cards left unchosen for AUTO_PICK s are chosen for the player (user request 2026-10-24): the recommended card (CardValue), else the
-## first; the last AUTO_WARN s are counted down under the cards.
-const AUTO_PICK := 20.0
-const AUTO_WARN := 10.0
-func _auto_pick_clock() -> void:
-	if card_hint != null and is_instance_valid(card_hint):
-		var left := AUTO_PICK - card_age
-		if left <= AUTO_WARN: card_hint.text = "%d초 후 추천 카드 자동 선택" % ceili(maxf(0.0, left))
-	if card_age < AUTO_PICK or state.cards.is_empty(): return
-	var best := int(card_advice.get("best", -1)) if card_advice is Dictionary else -1
-	if best < 0 or best >= state.cards.size():
-		best = 0
-		var results: Array = CardValue.recommend(state, state.cards).get("results", [])
-		var top := -INF
-		for i in results.size():
-			if float(results[i].get("score", 0.0)) > top: top = float(results[i].score); best = i
-	if _real_chest():
-		if state.chest_selected < 0: state.select_chest_card(best)
-		state.chest_reveal_timer = 99.0
-		if state.confirm_chest_card() and state.cards.is_empty():
-			overlay.hide()
-			modal_kind = ""
-		else: _show_cards()
-		return
-	if state.choose_card(best) and state.cards.is_empty():
-		card_key = ""
-		overlay.hide()
-		modal_kind = ""
-	elif not state.cards.is_empty():
-		card_key = ""
-		_show_cards()
 
 func _select_card(index: int) -> void:
 	if modal_kind != "cards": return # nothing is chosen while the level-up moment plays or a panel covers the cards
@@ -1286,10 +1509,22 @@ func _select_card(index: int) -> void:
 		return
 	if not card_gate_open(): return
 	if not _card_pickable(index): return
-	if state.choose_card(index) and state.cards.is_empty():
-		card_key = ""
-		overlay.hide()
-		modal_kind = ""
+	var previous_ids: Array[String] = []
+	for offered: Dictionary in state.cards: previous_ids.append(String(offered.id))
+	if state.choose_card(index):
+		if state.cards.is_empty():
+			card_key = ""
+			overlay.hide()
+			modal_kind = ""
+		elif state.special_draw:
+			_show_cards()
+			for changed in mini(previous_ids.size(), state.cards.size()):
+				if previous_ids[changed] == String(state.cards[changed].id): continue
+				if changed < manual_reveals.size(): manual_reveals[changed] = -1.0
+				card_replaced_at[changed] = card_age
+	elif state.special_draw:
+		var sound := get_node_or_null("/root/StellariaAudio")
+		if sound != null: sound.play_cue("card_failure")
 
 func _confirm_chest_card() -> void:
 	if card_hold_from_open: return # a press held since the chest opened never confirms
@@ -1463,18 +1698,23 @@ func _build_tutorial_ui(root: Control) -> void:
 	tutorial_goal.add_theme_font_size_override("font_size", 21)
 	tutorial_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(tutorial_goal)
-	var skip := Button.new()
-	skip.name = "SkipTutorial"
-	skip.text = "건너뛰고 출격"
-	skip.focus_mode = Control.FOCUS_NONE
-	skip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	skip.pressed.connect(_leave_tutorial.bind(true))
-	row.add_child(skip)
+	# Repeat players can leave from a fixed top-right button; it is no longer
+	# buried in the bottom instruction strip.
+	tutorial_skip_button = Button.new()
+	tutorial_skip_button.name = "SkipTutorial"
+	tutorial_skip_button.text = "건너뛰고 출격"
+	tutorial_skip_button.focus_mode = Control.FOCUS_NONE
+	# Below the score plate so the two controls never overlap at 1280x720.
+	tutorial_skip_button.position = Vector2(1082, 92)
+	tutorial_skip_button.size = Vector2(176, 44)
+	tutorial_skip_button.pressed.connect(_leave_tutorial.bind(true))
+	root.add_child(tutorial_skip_button)
 
 func _update_tutorial() -> void:
 	if not is_instance_valid(tutorial_box): return
 	# The pause panel fills the screen; the goal line returns when it closes.
 	tutorial_box.visible = not PanelView.is_panel(modal_kind) and modal_kind != "give_up"
+	if tutorial_skip_button != null: tutorial_skip_button.visible = tutorial_box.visible
 	tutorial_step.text = tutorial.progress()
 	tutorial_goal.text = tutorial.goal() if tutorial.note == "" else tutorial.note
 	spotlight.show_holes(tutorial_holes())

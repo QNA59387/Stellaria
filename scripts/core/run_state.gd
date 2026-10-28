@@ -1460,7 +1460,8 @@ func _flamethrower(dt: float) -> void:
 		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)
 		else: Effects.impact(self, {"damage": dealt, "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0, "crit": crit, "flame": true}, enemy)
-	event.emit("laser" if laser_flame else "flame_shoot")
+	# The flame itself is a continuous loop in Run (2026-10-28 user: the repeated short cue broke up and was loud); the laser keeps its cue.
+	if laser_flame: event.emit("laser")
 
 ## 전방위 화염: each ring grows from the ship to the cone's reach over its time and burns every enemy it passes, once.
 func _step_flame_rings(dt: float) -> void:

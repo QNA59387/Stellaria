@@ -83,6 +83,7 @@ var impacts: Array[Dictionary] = []
 var hit_glow: Dictionary = {}
 ## Comets that have just died: id -> {pos, since}; their last head fades out (see _draw).
 var comet_ghosts: Dictionary = {}
+var _rewind_ghost_since := -1.0 # when Orion's rewind afterimage began to form (2026-10-28)
 ## The ship's recent engine positions for its short flame trail: {pos, aim, age} (user request 2026-10-21).
 var engine_trail: Array[Dictionary] = []
 const ENGINE_TRAIL_TIME := 0.5
@@ -600,29 +601,53 @@ func _draw_rewind() -> void:
 ## While Orion is holding a ready ultimate, show exactly where the five-second rewind will end.
 ## Sparse dots keep the route readable during combat; dash samples are brighter and larger.
 func _draw_rewind_preview() -> void:
-	if preview or state.ship_id != "orion" or not state.ult_ready() or state.ult_rewind > 0.0: return
+	if preview or state.ship_id != "orion" or not state.ult_ready() or state.ult_rewind > 0.0:
+		_rewind_ghost_since = -1.0
+		return
 	var log: Array = state.rewind_log
-	if log.size() < 2: return
+	# Like Tracer's Recall (2026-10-28 user): the afterimage appears only once five whole seconds lie behind the ship, and it
+	# materialises rather than popping in.
+	if log.size() < int(state.Ultimates.REWIND_SPAN / state.Ultimates.REWIND_STEP):
+		_rewind_ghost_since = -1.0
+		return
+	if _rewind_ghost_since < 0.0: _rewind_ghost_since = real_elapsed
+	var appear: float = clampf((real_elapsed - _rewind_ghost_since) / 0.7, 0.0, 1.0)
 	# 2026-10-28 user request: long dashes that stay where they were laid (each sample keeps its own number, so the pattern does
 	# not crawl as the oldest samples drop off), not a row of dots.
 	# 2026-10-28: each dash is one polyline (no brighter overlaps where pieces met) and half as long: 1.5 samples, then 3.5 open.
+	# Gaps halved too (2026-10-28): 1.5 samples drawn, 1.5 open.
 	for i in log.size() - 2:
 		var a: Dictionary = log[i]
-		if int(a.get("n", i)) % 5 != 0: continue
+		if int(a.get("n", i)) % 3 != 0: continue
 		var b: Vector2 = Vector2(log[i + 1].pos)
 		var dash := PackedVector2Array([Vector2(a.pos), b, b.lerp(Vector2(log[i + 2].pos), 0.5)])
-		var alpha := 0.30 + 0.40 * float(i) / float(log.size() - 1)
+		# The route draws itself from the ghost toward the ship while the ghost forms.
+		var drawn := clampf(appear * 1.6 - float(i) / float(log.size()) * 0.6, 0.0, 1.0)
+		if drawn <= 0.0: continue
+		var alpha := (0.30 + 0.40 * float(i) / float(log.size() - 1)) * drawn
 		draw_polyline(dash, Color(0.55, 0.82, 1.0, alpha), 3.0 if bool(a.get("dashing", false)) else 2.0, false)
 	var destination: Dictionary = log[0]
 	var ghost_at := Vector2(destination.pos)
 	var ghost_aim := Vector2(destination.get("aim", state.aim))
 	if ghost_aim.length_squared() < 0.001: ghost_aim = state.aim
-	var ghost_style: Dictionary = state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale, "ghost": Color(0.50, 0.78, 1.0, 0.34)})
-	draw_set_transform(ghost_at, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
+	# Forming (0.7 s): light motes spiral in, a ring closes from wide to its place, the hull fades in from a bright outline and
+	# settles from a slightly larger size; a short flash marks the moment it is whole.
+	if appear < 1.0:
+		for k in 16:
+			var phase: float = clampf(appear * 1.3 - float(k % 4) * 0.08, 0.0, 1.0)
+			var mote: Vector2 = ghost_at + Vector2.from_angle(float(k) * TAU / 16.0 + appear * 4.0) * (90.0 * (1.0 - phase) + 6.0)
+			draw_circle(mote, 2.6 * (1.0 - phase) + 1.0, Color(0.75, 0.93, 1.0, 0.85 * sin(phase * PI) + 0.1))
+		draw_arc(ghost_at, lerpf(95.0, 34.0, appear), 0.0, TAU, 48, Color(0.70, 0.90, 1.0, 0.25 + 0.4 * appear), 2.0 + 2.0 * (1.0 - appear), true)
+	var size: float = 1.3 * (1.0 + 0.25 * (1.0 - appear) * (1.0 - appear))
+	var ghost_style: Dictionary = state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale, "ghost": Color(0.50, 0.78, 1.0, 0.34 * appear)})
+	draw_set_transform(ghost_at, 0.0, Vector2.ONE * DRAW_SCALE * size)
 	Visuals.ship(self, Vector2.ZERO, ghost_aim.angle(), real_elapsed, false, bool(destination.get("dashing", false)) or Vector2(destination.get("velocity", Vector2.ZERO)).length_squared() > 400.0, ghost_style)
 	draw_set_transform(Vector2.ZERO)
-	var pulse := 2.5 * sin(real_elapsed * 6.0)
-	draw_arc(ghost_at, 34.0 + pulse, 0.0, TAU, 40, Color(0.70, 0.90, 1.0, 0.65), 2.0, false)
+	var flash: float = clampf(1.0 - absf(appear - 0.9) / 0.1, 0.0, 1.0) if appear < 1.0 else 0.0
+	if flash > 0.0: draw_circle(ghost_at, 30.0, Color(0.85, 0.96, 1.0, 0.35 * flash))
+	if appear >= 1.0:
+		var pulse := 2.5 * sin(real_elapsed * 6.0)
+		draw_arc(ghost_at, 34.0 + pulse, 0.0, TAU, 40, Color(0.70, 0.90, 1.0, 0.65), 2.0, false)
 
 ## The shield breaking (2026-10-22: it vanished all at once): the rim splits into twelve pieces that drift out, turn and sink
 ## as they fade over 0.6 s, the body's last light dies away and a few glass splinters fall.
@@ -1354,7 +1379,7 @@ func _draw_flame_area() -> void:
 	# Primary flame fill. With reflection, every sampled boundary ray is clipped
 	# independently at its first wall, so the fire never draws through the arena.
 	var fill := PackedVector2Array([at])
-	var fill_colours := PackedColorArray([Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), (0.08 if ring else 0.45) * show)])
+	var fill_colours := PackedColorArray([Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), (0.30 if ring else 0.45) * show)])
 	for k in (steps if ring else steps + 1):
 		var direction := Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps)))
 		var endpoint := at + direction * reach
@@ -1362,7 +1387,7 @@ func _draw_flame_area() -> void:
 			var ray_segments: Array = state.flame_ray_segments(direction)
 			endpoint = Vector2((ray_segments[0] as Dictionary).to)
 		fill.append(endpoint)
-		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), (0.035 if ring else 0.22) * show))
+		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), (0.16 if ring else 0.22) * show)) # 2026-10-28: the ring showed only its flames
 	if ring:
 		var indices := PackedInt32Array()
 		for k in steps: indices.append_array(PackedInt32Array([0, k + 1, (k + 1) % steps + 1]))
@@ -1392,14 +1417,14 @@ func _draw_flame_area() -> void:
 			draw_circle(pulse_at, 2.8, Color(1.0, 0.9, 0.52, 0.58 * show))
 	else:
 		# The unreflected flame keeps its broad rolling bands and hot rim.
-		for k in (0 if ring else 4):
+		for k in (3 if ring else 4): # the ring rolls too (2026-10-28 user: its area had vanished), a little softer
 			var phase := fposmod(t * 2.6 + float(k) * 0.25, 2.0 if state.stat("perk_boomerang") > 0.0 else 1.0)
 			var u := 1.0 - absf(phase - 1.0) if state.stat("perk_boomerang") > 0.0 else phase
 			var r := reach * (0.15 + 0.85 * u)
 			var tone := Color(1.0, 0.85, 0.4).lerp(Color(1.0, 0.25, 0.05), u).lerp(deep, red)
-			draw_arc(at, r, a0, a1, steps, Color(tone, 0.55 * (1.0 - u) * show), 6.0 + 10.0 * u, false)
-		draw_arc(at, reach, a0, a1, steps, Color(Color(1.0, 0.75, 0.35).lerp(deep, red * 0.7), (0.28 if ring else 0.9) * show), 1.5 if ring else 2.5, false)
-	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(Color(1.0, 0.45, 0.12).lerp(deep, red), (0.06 if ring else 0.30) * show)])
+			draw_arc(at, r, a0, a1, steps, Color(tone, (0.38 if ring else 0.55) * (1.0 - u) * show), 6.0 + 10.0 * u, false)
+		draw_arc(at, reach, a0, a1, steps, Color(Color(1.0, 0.75, 0.35).lerp(deep, red * 0.7), (0.75 if ring else 0.9) * show), 2.5, false)
+	glows.append([at + Vector2.from_angle(facing) * reach * (0.0 if ring else 0.45), reach * 0.7, Color(Color(1.0, 0.45, 0.12).lerp(deep, red), (0.18 if ring else 0.30) * show)])
 
 ## Light meteors for integrated graphics (2026-10-23: the school laptop is GPU-bound, and the GPU cost is the many small faceted shapes
 ## and ~1,200 draw calls, not the pixel count -- 720p saved only ~30%). On the lowest quality level every meteor but the bosses is a

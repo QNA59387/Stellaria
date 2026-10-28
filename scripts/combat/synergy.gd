@@ -450,6 +450,15 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 		_beam_segment(s, corner, heading, exit[0], segment_damage, shot, procs)
 		s.beams.append({"from": corner, "to": corner + heading * float(exit[0]), "life": 0.16, "max": 0.16})
 		start = corner
+	# 돌아오는 탄 (2026-10-28 user): after its bounces the beam turns at the next wall back toward the ship and stops on reaching it.
+	if s.stat("perk_boomerang") > 0:
+		var turn_at: Vector2 = start + heading * float(exit[0])
+		var home: Vector2 = s.player
+		var back: Vector2 = turn_at.direction_to(home)
+		var reach: float = turn_at.distance_to(home)
+		if reach > 1.0:
+			_beam_segment(s, turn_at, back, reach, segment_damage, shot, procs)
+			s.beams.append({"from": turn_at, "to": home, "life": 0.16, "max": 0.16})
 	s.shots_fired += 1
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:

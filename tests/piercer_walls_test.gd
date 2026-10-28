@@ -61,5 +61,9 @@ func verify() -> void:
 	check(s.bullets.filter(func(b: Dictionary) -> bool: return bool(b.get("split", false))).size() == 2, "laser + 굴절 분열: two pieces at the first wall")
 	var last: Dictionary = s.beams[0]
 	check(is_equal_approx(Vector2(last.to).y, s.field.position.y) or is_equal_approx(Vector2(last.to).x, s.field.end.x), "the beam reaches the field edge")
+	# Laser + 돌아오는 탄: bounce, then from the next wall straight back to the ship, ending there.
+	s = fresh(); s.stats["perk_laser"] = 1.0; s.stats["perk_boomerang"] = 1.0
+	Synergy.fire_beam(s, Vector2(640, 360), Vector2(1, -0.5).normalized(), 10.0)
+	check(s.beams.size() == 3 and Vector2(s.beams[2].to) == s.player, "laser + return: two walls, then back to the ship and no further")
 	print("PIERCER_WALLS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

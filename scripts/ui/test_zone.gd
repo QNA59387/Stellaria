@@ -190,7 +190,8 @@ func _physics_process(dt: float) -> void:
 	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 60)) # the whole zone (2026-10-24: it could not go below the HUD line)
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
-	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt)
+	# 궁극 가속 speeds the test refill too (2026-10-28 user), as it does the run's passive charge.
+	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt * (2.5 if state.stat("perk_parry") > 0.0 else 1.0))
 	if state.perk_tier < state.PERK_COSTS.size():
 		state.perk_gauge = float(state.PERK_COSTS[state.perk_tier])
 	perk_picker.refresh(state.perk_choices(), state.perk_tier, dt)

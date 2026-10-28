@@ -13,6 +13,7 @@ func capture() -> void:
 	for i in 330:
 		var t := float(i) / 60.0
 		s.player = Vector2(640, 420) + Vector2(cos(t * 1.4) * 260.0, sin(t * 2.2) * 130.0)
+		if run.modal_kind == "pause": run._resume() # a hidden window loses focus and the run pauses itself
 		await physics_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://validation/20261028-rewind-preview.png")
