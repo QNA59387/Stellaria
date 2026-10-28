@@ -259,7 +259,7 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 			_quad(tri_points, tri_colours, Vector2(x0 + slant, y0), Vector2(reach + slant, y0), Vector2(reach + slant, y0 + 1.0), Vector2(x0 + slant, y0 + 1.0), Color(1, 1, 1, 0.55))
 	if not tri_points.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(c.get_canvas_item(), order(tri_points.size()), tri_points, tri_colours)
-	if cut > 0.0: corrupted(c, Rect2(left + Vector2(width, 0), Vector2(full_width - width, height)), time)
+	if cut > 0.0: corrupted(c, Rect2(left + Vector2(width, 0), Vector2(full_width - width, height)), time, slant)
 	width = full_width
 	var edge := Color(1.0, 0.86, 0.35, 0.95) if targeted else Color(0.70, 0.78, 0.90, 0.55)
 	var rim := PackedVector2Array([left + Vector2(slant - 2.0, -2.0), left + Vector2(width + 2.0, -2.0), left + Vector2(width - slant + 2.0, height + 2.0), left + Vector2(-2.0, height + 2.0), left + Vector2(slant - 2.0, -2.0)])
@@ -270,9 +270,12 @@ static func draw_segmented(c: CanvasItem, left: Vector2, width: float, height: f
 ## Maximum health taken away (user request 2026-10-21, like the anti-heal of Overwatch): a dark violet
 ## stretch with diagonal stripes drifting through it, a hot magenta seam where it meets the live bar
 ## and a faint pulse, so the lost maximum reads as corrupted rather than empty.
-static func corrupted(c: CanvasItem, rect: Rect2, time: float) -> void:
+static func corrupted(c: CanvasItem, rect: Rect2, time: float, slant: float = 0.0) -> void:
 	if rect.size.x < 1.0: return
-	c.draw_rect(rect, Color(0.16, 0.02, 0.20, 0.95))
+	# 2026-10-28 (user): leaned like the bar itself -- every point is sheared by `slant` at the top, nothing at the bottom.
+	var lean := func(p: Vector2) -> Vector2: return p + Vector2(slant * (rect.end.y - p.y) / maxf(1.0, rect.size.y), 0.0)
+	var shape := PackedVector2Array([lean.call(rect.position), lean.call(Vector2(rect.end.x, rect.position.y)), rect.end, Vector2(rect.position.x, rect.end.y)])
+	c.draw_colored_polygon(shape, Color(0.16, 0.02, 0.20, 0.95))
 	var pulse := 0.5 + 0.5 * sin(time * 4.0)
 	var step := 6.0
 	var shift := fposmod(time * 14.0, step)
@@ -280,8 +283,20 @@ static func corrupted(c: CanvasItem, rect: Rect2, time: float) -> void:
 	while x < rect.end.x:
 		var a := Vector2(maxf(rect.position.x, x), rect.end.y)
 		var b := Vector2(minf(rect.end.x, x + rect.size.y), rect.position.y)
-		if b.x > a.x: c.draw_line(Vector2(a.x, rect.end.y - (a.x - x)), Vector2(b.x, rect.end.y - (b.x - x)), Color(0.72, 0.18, 0.86, 0.55 + 0.2 * pulse), 1.6, false)
+		if b.x > a.x: c.draw_line(lean.call(Vector2(a.x, rect.end.y - (a.x - x))), lean.call(Vector2(b.x, rect.end.y - (b.x - x))), Color(0.72, 0.18, 0.86, 0.55 + 0.2 * pulse), 1.6, false)
 		x += step
-	c.draw_line(rect.position, Vector2(rect.position.x, rect.end.y), Color(1.0, 0.35, 0.95, 0.95), 2.0)
-	c.draw_rect(rect, Color(0.75, 0.25, 0.95, 0.35 + 0.25 * pulse), false, 1.0)
+	c.draw_line(lean.call(rect.position), Vector2(rect.position.x, rect.end.y), Color(1.0, 0.35, 0.95, 0.95), 2.0)
+	shape.append(shape[0])
+	c.draw_polyline(shape, Color(0.75, 0.25, 0.95, 0.35 + 0.25 * pulse), 1.0)
+
+## The execute zone (2026-10-28 user): the part of the bar under the execute line, tinted red like health being lost, leaned like
+## the bar, with a slanted red line at its edge.
+static func execute_zone(c: CanvasItem, left: Vector2, width: float, height: float, part: float, health_part: float, slant: float = 3.0) -> void:
+	if part <= 0.0: return
+	var x := width * clampf(part, 0.0, 1.0)
+	var fill := width * clampf(minf(part, health_part), 0.0, 1.0) # only the health actually inside the zone turns red
+	if fill > 0.5:
+		var zone := PackedVector2Array([left + Vector2(slant, 0), left + Vector2(fill + slant, 0), left + Vector2(fill, height), left + Vector2(0, height)])
+		c.draw_colored_polygon(zone, Color(1.0, 0.16, 0.26, 0.88))
+	c.draw_line(left + Vector2(x + slant + slant * 4.0 / height, -4), left + Vector2(x - slant * 4.0 / height, height + 4), Color("ff3355"), 2.0, true)
 

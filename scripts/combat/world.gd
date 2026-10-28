@@ -1971,15 +1971,14 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, cut, state.elapsed)
 	var execute_at: float = _execute_at
 	if execute_at > 0.0:
-		var notch: Vector2 = left + Vector2(width * execute_at, 0)
-		draw_line(notch + Vector2(0, -4), notch + Vector2(0, height + 4), Color("ff4466"), 2.0)
+		EnemyBars.execute_zone(self, left, width, height, execute_at, hp / max_hp) # red, leaned like the bar (2026-10-28)
+		var notch: Vector2 = left + Vector2(width * execute_at + 3.0, 0)
 		var skull := PackedVector2Array([notch + Vector2(-3, -7), notch + Vector2(3, -7), notch + Vector2(0, -3)])
 		draw_colored_polygon(skull, Color("ff4466"))
 	if targeted and not enemy.get("test_dummy", false):
 		var label := "%d / %d" % [ceili(hp), ceili(max_hp)]
 		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
-		if execute_at > 0.0: draw_string(UI_FONT, left + Vector2(width + 6, height), "처형 %d%%" % roundi(execute_at * 100.0), HORIZONTAL_ALIGNMENT_LEFT, 80, 13, Color("ff8aa0"))
 
 ## The test zone's dummy (user request 2026-10-23): an angular steel target, not a meteor -- an octagonal armour block cut
 ## into lit facets around a raised centre plate, bright bevel edges, bolts on the rim and a red target mark.
