@@ -42,6 +42,8 @@ const SCREEN := Rect2(0, 0, 1280, 720)
 const WIDE_FIELD := Rect2(-480, -270, 2240, 1260) # 1.75x (user request 2026-10-22: bigger; was 1.5x)
 const SPECIAL_CHEST_CHANCE := 0.01
 const INFECTED_CHANCE := 0.03
+## Each 절단자 that has arrived adds this to the infected chance (user 2026-10-29: 3% + 0.1% per cutter).
+const INFECTED_CHANCE_PER_CUTTER := 0.001
 const INFECTED_PITY := 100
 const INFECTED_CAP := 3
 const INFECTED_HEALTH := 10.0
@@ -1175,7 +1177,7 @@ func infected_count() -> int:
 func _roll_infected_spawn() -> bool:
 	if final_boss_defeated_at < 0.0 or elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE: return false
 	if infected_count() >= INFECTED_CAP: return false
-	var chosen: bool = infected_misses >= INFECTED_PITY - 1 or rng.randf() < INFECTED_CHANCE
+	var chosen: bool = infected_misses >= INFECTED_PITY - 1 or rng.randf() < infected_chance()
 	if chosen:
 		infected_misses = 0
 		return true
@@ -2309,3 +2311,7 @@ static func combo_multiplier(count: int) -> float:
 	for i in thresholds.size():
 		if count >= thresholds[i]: result = values[i]
 	return result
+
+## The chance a spawn is infected: 3% plus 0.1% for every 절단자 that has arrived this run.
+func infected_chance() -> float:
+	return INFECTED_CHANCE + INFECTED_CHANCE_PER_CUTTER * float(rush_spawned)

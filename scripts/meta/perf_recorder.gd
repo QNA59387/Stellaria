@@ -76,9 +76,26 @@ func save() -> String:
 func cloud_payload(s: RefCounted) -> Dictionary:
 	if samples.is_empty() or String(s.ship_id) == "": return {} # no ship (menus, previews): the server would refuse it
 	var duration := maxf(0.0, float(samples[samples.size() - 1].t) - float(samples[0].t))
-	return {"version": 2, "id": "%s-%s" % [started, String(s.run_id).replace("/", "-")],
+	var payload := {"version": 2, "id": "%s-%s" % [started, String(s.run_id).replace("/", "-")],
 		"created_at": started, "ship": String(s.ship_id), "duration": snappedf(duration, 0.1),
 		"summary": report(), "result": result, "samples": samples.duplicate(true), "spikes": spikes.duplicate(true), "balance": telemetry.export(), "performance_summary": performance_summary()}
+	# The server's database keeps at most about 2 MB a row (2026-10-29: long runs, 3-4 MB, were refused and lost). Over CLOUD_BYTES
+	# the uploaded copy keeps every slow sample and thins the rest, then drops the engine counters; the local files stay whole.
+	var keep := 2
+	while JSON.stringify(payload).length() > CLOUD_BYTES and keep <= 64:
+		var thinned: Array = []
+		for i in samples.size():
+			var sample: Dictionary = samples[i]
+			if i % keep == 0 or float(sample.fps) < SLOW_FPS:
+				var copy := sample.duplicate()
+				if keep >= 8: copy.erase("engine")
+				thinned.append(copy)
+		payload.samples = thinned
+		payload.thinned = keep
+		keep *= 2
+	return payload
+
+const CLOUD_BYTES := 1500000
 
 func performance_summary() -> Dictionary:
 	if samples.is_empty(): return {}
