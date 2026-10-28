@@ -78,8 +78,23 @@ func _ready() -> void:
 	glow_layer.draw.connect(_draw_glow)
 	add_child(glow_layer)
 
+const GREY_SHADER := "shader_type canvas_item;
+void fragment() { float g = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)); COLOR = vec4(vec3(g * 0.55), COLOR.a); }"
+
 func _process(_dt: float) -> void:
 	if run == null or index >= run.state.cards.size(): return
+	# A card broken by 등급 상승 turns black and white (2026-10-28).
+	var broken: bool = bool(run.state.cards[index].get("destroyed", false))
+	if broken and material == null:
+		var grey := ShaderMaterial.new()
+		grey.shader = Shader.new()
+		grey.shader.code = GREY_SHADER
+		material = grey
+		glow_layer.visible = false # no coloured halo round a broken card
+		queue_redraw()
+	elif not broken and material != null:
+		material = null
+		glow_layer.visible = true
 	# Reveal the card under the mouse as soon as it has been dealt.
 	if run.modal_kind == "cards" and run._needs_reveal(index) and run.card_age >= DEAL_STEP * float(index) + DEAL_TIME:
 		if _art_rect().has_point(get_local_mouse_position()): run.reveal_card(index)

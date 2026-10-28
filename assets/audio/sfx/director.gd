@@ -2,23 +2,56 @@ extends Node
 ## Isolated presentation adapter: never changes simulation or saved volume settings.
 ## Run delegates only SFX here; Music is left untouched.
 const Library = preload("res://assets/audio/sfx/library.gd")
+const Overrides = preload("res://assets/audio/sfx/library_overrides.gd")
 const MIX_BUS := "StellariaSFX"
-const MAX_VOICES := 8
+const MAX_VOICES := 4
 const AMBIENCE_ENABLED := false # Human feedback: persistent engine buzz is distracting.
-const HEADROOM_DB := -3.0
+const HEADROOM_DB := -6.0
+# Late-game skills used to pile several already-dense renders on top of the
+# boss mix.  Keep warning cues readable, but give heavy rewards/skills/boss
+# layers their own headroom so the second half does not grow louder by design.
+const CUE_GAIN_DB := {
+	# Frequently repeated generated cues need extra space below music and major feedback.
+	"shoot": -0.5, "flame_shoot": -1.0, "drone": -4.0, "hit_enemy": -4.0, "hurt": -3.0,
+	"enemy_single_shot": -5.0, "enemy_rapid_shot": -6.0, "enemy_scatter_shot": -5.5, "pulse_core_shot": -5.0,
+	"dash": -3.0, "enemy_dash": -3.0, "rush": -3.0, "teleport": -4.0,
+	"mine": -4.0, "wave": -4.0, "gravity_pull": -5.0,
+	"shield_hit": -3.5, "shield_break": -3.0, "sniper": -3.0, "laser": -4.0,
+	"projectile_curve": -4.0, "crystal_break": -3.5, "card_failure": -3.0,
+	"warning_general": -3.0, "warning_lethal": -2.0, "warning_sniper": -7.0,
+	"infected_rift_form": -4.0, "infected_emerge": -4.0,
+	"chain": -3.0, "freeze": -3.5, "blast": -4.0, "nova": -4.5,
+	"singularity": -5.0, "sun": -4.0, "judgment": -4.5, "execute": -3.5,
+	"ultimate_orion": -4.0, "ultimate_flare": -4.0, "ultimate_splitter": -4.0,
+	"ultimate_titan": -5.0, "ultimate_swift": -4.0, "ultimate_piercer": -4.0,
+	"boss": -4.5, "boss_skill": -5.0, "boss_laser": -4.5,
+	"boss_phase": -4.0, "boss_defeated": -3.0,
+	"levelup": -2.5, "card_rare": -2.5, "upgrade": -2.5, "divine": -3.0,
+	"explosion": -3.5, "blackhole_loop": -7.0, "blackhole_collapse": -4.0, "infected_death": -3.0,
+	"ship_special": -4.0,
+}
 const EVENT_MAP := {
-	"shoot":"shoot", "enemy_shoot":"enemy_shoot", "sniper":"sniper", "laser":"laser",
+	"shoot":"shoot", "flame_shoot":"flame_shoot", "enemy_shoot":"enemy_shoot", "sniper":"sniper", "laser":"laser",
+	"enemy_single_shot":"enemy_single_shot", "enemy_rapid_shot":"enemy_rapid_shot", "enemy_scatter_shot":"enemy_scatter_shot", "pulse_core_shot":"pulse_core_shot",
 	"shield_cast":"shield_cast", "shield_break":"shield_break", "hit":"hurt", "kill":"kill", "xp":"xp",
 	"rush":"rush", "teleport":"teleport", "explosion":"explosion", "mine":"mine", "wave":"wave",
-	"gravity_pull":"gravity_pull", "hatch":"hatch", "ultimate":"ultimate", "parry":"parry",
-	"upgrade":"upgrade", "divine":"divine", "boss":"boss", "boss_skill":"boss_skill",
+	"gravity_pull":"blackhole_loop", "blackhole_collapse":"blackhole_collapse", "hatch":"hatch", "parry":"parry",
+	"warning_general":"warning_general", "warning_lethal":"warning_lethal", "warning_sniper":"warning_sniper", "projectile_curve":"projectile_curve",
+	"infected_rift_form":"infected_rift_form", "infected_emerge":"infected_emerge", "infected_death":"infected_death",
+	"enemy_dash":"enemy_dash", "disrupt_shot":"orion_disrupt",
+	"swift_accel":"ship_special", "splitter_burst":"ship_special",
+	"ultimate_orion":"ultimate_orion", "ultimate_flare":"ultimate_flare",
+	"ultimate_splitter":"ultimate_splitter", "ultimate_titan":"ultimate_titan",
+	"ultimate_swift":"ultimate_swift", "ultimate_piercer":"ultimate_piercer",
+	"upgrade":"upgrade", "divine":"divine",
+	"card_upgrade_success":"divine", "card_upgrade_fail":"shield_hit", "card_upgrade_break":"crystal_break", # 등급 상승 (2026-10-28) "boss":"boss", "boss_skill":"boss_skill",
 	"boss_laser":"boss_laser", "blast":"blast", "boss_phase":"boss_phase", "boss_roar":"boss_phase",
 }
 const EFFECT_MAP := {
 	"chain":"chain", "freeze":"freeze", "blast":"blast", "meteor":"blast", "nova":"nova",
 	"singularity":"singularity", "sun":"sun", "judgment":"judgment", "execute":"execute",
 	"gravity":"gravity_pull", "buff":"buff", "shard_block":"shield_hit",
-	"ultimate":"ultimate", "enemy_explosion":"explosion", "satellite_break":"shield_break",
+	"enemy_explosion":"explosion", "satellite_break":"crystal_break",
 	"temporal_warning":"boss_skill", "mine_armed":"boss_skill", "pulse_core":"wave",
 }
 const FEEDBACK_MAP := {
@@ -42,13 +75,14 @@ var last_paused := false
 var last_card_key := ""
 var flipped := {}
 var rare_revealed := {}
+var rolling := {}
 var death_until := 0.0
 var celebration_until := 0.0
 var hit_pending := false
 var crit_pending := false
 var ambient_voice: AudioStreamPlayer
 var last_preview := -100.0
-var observed_dash := 0.0
+var audio_rng := RandomNumberGenerator.new() # Never consume gameplay or global RNG.
 var hover_ref: WeakRef
 var last_panel_tab := -1
 const PANEL_KINDS := ["pause", "codex", "probability", "card_catalog", "panel"]
@@ -60,6 +94,7 @@ func _ready() -> void:
 		set_process(false)
 		return
 	_ensure_buses()
+	audio_rng.randomize()
 	get_tree().node_added.connect(_node_added)
 	_scan(get_tree().root)
 
@@ -103,7 +138,8 @@ func preview(category: String) -> void:
 	last_preview = _now()
 	last_play["ui_click"] = _now()
 	var player := AudioStreamPlayer.new()
-	player.stream = Library.CUES.ui_click.streams[0]
+	var preview_streams: Array = Overrides.CUES.get("ui_click", Library.CUES.ui_click.streams)
+	player.stream = preview_streams[0]
 	player.bus = MIX_BUS
 	player.volume_db = HEADROOM_DB + (_category_db(category) if category != "Master" else 0.0)
 	add_child(player)
@@ -118,8 +154,6 @@ func preview(category: String) -> void:
 func _button_hover(ref: WeakRef) -> void:
 	var button: BaseButton = ref.get_ref()
 	if is_instance_valid(button) and button.is_visible_in_tree() and not button.disabled:
-		# Transparent card hit targets have their own flip/reveal sounds.
-		if state != null and not state.cards.is_empty(): return
 		if hover_ref != null and hover_ref.get_ref() == button: return
 		hover_ref = ref
 		_retrigger_ui("ui_hover")
@@ -161,7 +195,9 @@ func _button_press(ref: WeakRef) -> void:
 	play_cue("ui_click")
 
 func attach_run(run: Node) -> void:
-	if run_ref != null and run_ref.get_ref() == run: return
+	# TestZone keeps the same node while replacing its RunState whenever a ship
+	# or starting upgrade changes. Reconnect when that state object changed.
+	if run_ref != null and run_ref.get_ref() == run and state == run.get("state"): return
 	detach_run()
 	run_ref = weakref(run)
 	state = run.get("state")
@@ -174,7 +210,6 @@ func attach_run(run: Node) -> void:
 	last_ult_ready = bool(state.ult_ready())
 	last_drone_timer = float(state.drone_timer)
 	last_shots = int(state.shots_fired)
-	observed_dash = float(state.dash_time)
 	last_modal = str(run.get("modal_kind"))
 	last_panel_tab = _panel_tab(run)
 	last_paused = bool(state.paused)
@@ -228,17 +263,29 @@ func _category_db(bus_name: String) -> float:
 	return AudioServer.get_bus_volume_db(index)
 
 func play_cue(key: String) -> bool:
-	if not enabled or not Library.CUES.has(key): return false
-	var cue: Dictionary = Library.CUES[key]
+	if not enabled: return false
+	var cue: Dictionary = {}
+	if Library.CUES.has(key):
+		cue = Library.CUES[key].duplicate()
+		if Overrides.CUES.has(key): cue.streams = Overrides.CUES[key]
+	elif Overrides.NEW_CUES.has(key):
+		cue = Overrides.NEW_CUES[key].duplicate()
+	else:
+		return false
 	var now := _now()
 	if now - float(last_play.get(key, -100.0)) < float(cue.cooldown): return false
 	if _category_db(str(cue.bus)) <= -70.0: return false
 	if state != null and (bool(state.dying) or bool(state.over)) and int(cue.priority) < 5 and not key.begins_with("ui_"): return false
 	_cleanup()
 	var same := 0
+	var group_count := 0
+	var group := str(cue.get("voice_group", ""))
 	for voice: Dictionary in voices:
 		if voice.key == key: same += 1
+		var voice_cue: Dictionary = Library.CUES.get(voice.key, Overrides.NEW_CUES.get(voice.key, {}))
+		if not group.is_empty() and str(voice_cue.get("voice_group", "")) == group: group_count += 1
 	if same >= int(cue.voices): return false
+	if not group.is_empty() and group_count >= int(cue.group_voices): return false
 	if voices.size() >= MAX_VOICES:
 		var victim := -1
 		var priority := int(cue.priority)
@@ -254,11 +301,16 @@ func play_cue(key: String) -> bool:
 	var variant: int = int(variants.get(key, 0)) % cue.streams.size()
 	variants[key] = variant + 1
 	player.stream = cue.streams[variant]
+	if cue.has("pitch"):
+		player.pitch_scale = float(cue.pitch)
+	if cue.has("pitch_random"):
+		player.pitch_scale *= audio_rng.randf_range(1.0-float(cue.pitch_random), 1.0+float(cue.pitch_random))
 	player.bus = MIX_BUS
-	player.volume_db = HEADROOM_DB + _category_db(str(cue.bus))
+	var cue_gain := float(CUE_GAIN_DB.get(key, 0.0))
+	player.volume_db = HEADROOM_DB + cue_gain + _category_db(str(cue.bus))
 	player.name = "SFX_" + key
 	add_child(player)
-	voices.append({"player":player, "key":key, "category":str(cue.bus), "priority":int(cue.priority)})
+	voices.append({"player":player, "key":key, "category":str(cue.bus), "priority":int(cue.priority), "gain":cue_gain})
 	last_play[key] = now
 	played_counts[key] = int(played_counts.get(key, 0)) + 1
 	player.play()
@@ -271,6 +323,13 @@ func _cleanup() -> void:
 			if is_instance_valid(player): player.queue_free()
 			voices.remove_at(i)
 
+func _stop_cue(key: String) -> void:
+	for i in range(voices.size() - 1, -1, -1):
+		if String(voices[i].key) != key: continue
+		voices[i].player.stop()
+		voices[i].player.queue_free()
+		voices.remove_at(i)
+
 func stop_all() -> void:
 	for voice: Dictionary in voices:
 		if is_instance_valid(voice.player):
@@ -280,9 +339,9 @@ func stop_all() -> void:
 
 func _on_event(kind: String) -> void:
 	if kind == "dash":
-		var player_dash := state != null and float(state.dash_time) > observed_dash
-		if state != null: observed_dash = float(state.dash_time)
-		play_cue("dash" if player_dash else "enemy_dash")
+		play_cue("dash") # Enemy launches now have their own explicit enemy_dash event.
+	elif kind == "ultimate":
+		return # Shared event immediately precedes ultimate_<ship>; no duplicate attack.
 	elif kind == "boss_defeated":
 		celebration_until = _now() + 1.5
 		play_cue("boss_defeated")
@@ -315,7 +374,7 @@ func _update_ambient() -> void:
 func _process(_dt: float) -> void:
 	_cleanup()
 	for voice: Dictionary in voices:
-		voice.player.volume_db = HEADROOM_DB + (_category_db(voice.category) if voice.category != "Master" else 0.0)
+		voice.player.volume_db = HEADROOM_DB + float(voice.get("gain", 0.0)) + (_category_db(voice.category) if voice.category != "Master" else 0.0)
 	if run_ref == null: return
 	var run: Node = run_ref.get_ref()
 	if not is_instance_valid(run):
@@ -337,7 +396,6 @@ func _process(_dt: float) -> void:
 		play_cue("drone")
 	last_drone_timer = float(state.drone_timer)
 	last_shots = int(state.shots_fired)
-	observed_dash = float(state.dash_time)
 	var modal := str(run.get("modal_kind"))
 	if bool(state.paused) and not last_paused:
 		# Do not let sustained shots/lasers hang across a pause or a card draw.
@@ -360,12 +418,14 @@ func _track_cards(run: Node, modal: String) -> void:
 	if modal != "cards":
 		flipped.clear()
 		rare_revealed.clear()
+		rolling.clear()
 		last_card_key = ""
 		return
 	var card_key := str(run.get("card_key"))
 	if card_key != last_card_key:
 		flipped.clear()
 		rare_revealed.clear()
+		rolling.clear()
 		last_card_key = card_key
 	var reveals: Variant = run.get("manual_reveals")
 	if not reveals is Array: return
@@ -374,11 +434,15 @@ func _track_cards(run: Node, modal: String) -> void:
 	for i in mini(reveals.size(), cards.size()):
 		var start := float(reveals[i])
 		if start < 0: continue
+		var tier := clampi(int(cards[i].get("tier", 0)), 0, 7)
+		if tier >= 4 and age < start and not rolling.has(i):
+			rolling[i] = true
+			play_cue("card_roll")
 		# Run already stores the suspense-adjusted future flip timestamp.
 		if age >= start and not flipped.has(i):
 			flipped[i] = true
-			play_cue("card_flip")
-		var tier := clampi(int(cards[i].get("tier", 0)), 0, 7)
+			if tier >= 4: _stop_cue("card_roll")
+			play_cue("card_reveal_%d" % tier)
 		if tier >= 4 and age >= start + .16 and not rare_revealed.has(i):
 			rare_revealed[i] = true
 			play_cue("card_rare")

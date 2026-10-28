@@ -6,20 +6,36 @@ const WEIGHTS := [474.0, 250.0, 150.0, 94.0, 42.0, 7.0, 1.0]
 const DIVINE_LEVEL := 1
 const SPECIAL_STAGES := {
 	"special_reroll": ["선택 재추첨 1회", "선택 재추첨 2회", "선택 재추첨 3회"],
-	"special_score": ["현재 점수 ×1.5", "현재 점수 ×2.25", "현재 점수 ×3.38"],
-	"special_wish": ["다음 뽑기 전설 선택", "다음 뽑기 신화 선택", "다음 뽑기 신성 선택"],
-	"special_combo": ["콤보 보호 1회", "콤보 보호 2회", "콤보 보호 3회"],
-	"damage": ["공격력 +40%", "공격력 +80%", "공격력 +120%"],
-	"rate": ["공격 속도 +35%", "공격 속도 +70%", "공격 속도 +105%"],
-	"crit": ["치명타 +12%p", "치명타 +24%p", "치명타 +36%p"],
-	"hp": ["최대 체력 +80", "최대 체력 +160", "최대 체력 +240"],
-	"shield": ["보호막 +70", "보호막 +140", "보호막 +210"],
-	"special_dash": ["대쉬 +1칸", "대쉬 +2칸"],
-	"xp": ["경험치 +21%", "경험치 +42%", "경험치 +63%"],
-	"magnet": ["수집 반경 +60%", "수집 반경 +120%"],
-	"slow": ["적 속도 -8%", "적 속도 -16%", "적 속도 -24%"],
-	"shield_regen": ["보호막 충전 초당 +0.5", "보호막 충전 초당 +1", "보호막 충전 초당 +1.5"],
+	"special_upgrade": ["등급 상승 시도 1회", "등급 상승 시도 2회", "등급 상승 시도 3회"],
+	"special_choice": ["카드 선택지 4장"],
+	"special_score": ["모든 점수 ×1.25", "모든 점수 ×1.4", "모든 점수 ×1.5"],
+	"special_wish": ["즉시 에픽 카드 1장", "즉시 전설 카드 1장", "즉시 신화 카드 1장"],
+	"special_combo": ["보호막 재충전마다 콤보 보호 1회"],
+	"damage": ["공격력 +20%\n공격 속도 +20%", "공격력 +25%\n공격 속도 +25%", "공격력 +30%\n공격 속도 +30%"],
+	"crit": ["치명타 확률 +10%\n치명타 피해 +30%", "치명타 확률 +15%\n치명타 피해 +50%", "치명타 확률 +20%\n치명타 피해 +75%"],
+	"hp": ["최대 체력 +75 · 재생 +1", "최대 체력 +100 · 재생 +2", "최대 체력 +150 · 재생 +3"],
+	"shield": ["보호막 +30 · 재생 +1", "보호막 +50 · 재생 +2", "보호막 +75 · 재생 +3"],
+	"special_dash": ["대쉬 +1칸"],
+	"xp": ["경험치 +30%", "경험치 +50%", "경험치 +75%"],
+	"magnet": ["수집 반경 +50%", "수집 반경 +75%", "수집 반경 +100%"],
+	"slow": ["모든 운석 속도 -10%", "모든 운석 속도 -15%", "모든 운석 속도 -25%"],
+	"barrier_wait": ["보호막 재생 대기 시간 -2초"],
+	"ult_gain": ["궁극기 충전량 +15%", "궁극기 충전량 +40%", "궁극기 충전량 +70%"],
 }
+const SPECIAL_TOTALS := {
+	"special_reroll": [1.0, 2.0, 3.0], "special_score": [1.25, 1.4, 1.5],
+	"damage": [0.20, 0.25, 0.30], "rate": [0.20, 0.25, 0.30],
+	"crit": [0.10, 0.15, 0.20], "crit_dmg": [30.0, 50.0, 75.0],
+	"hp": [75.0, 100.0, 150.0], "regen": [1.0, 2.0, 3.0],
+	"shield": [30.0, 50.0, 75.0], "shield_regen": [1.0, 2.0, 3.0],
+	"special_dash": [1.0], "xp": [0.30, 0.50, 0.75],
+	"magnet": [0.50, 0.75, 1.0], "slow": [0.10, 0.15, 0.25], "barrier_wait": [2.0],
+	"ult_gain": [0.15, 0.40, 0.70],
+}
+
+static func special_total(effect: String, stage: int) -> float:
+	var values: Array = SPECIAL_TOTALS.get(effect, [])
+	return 0.0 if stage <= 0 or values.is_empty() else float(values[mini(stage, values.size()) - 1])
 
 static func available(pool: Array[Dictionary], owned: Dictionary, level: int, min_tier: int = 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -43,8 +59,22 @@ static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, 
 	# upgrades.py special_choices: tier-7 cards below their stage cap, at most three.
 	var open: Array[Dictionary] = []
 	for card: Dictionary in special_pool:
+		if bool(card.get("removed", false)): continue
 		if int(owned.get(card.id, 0)) < int(card.cap): open.append(card)
-	return sample(open, 3, rng)
+	# 2026-10-28 (user): one of the three core specials -- 선택 재구성, 등급 상승, 선택지 확장 -- is always offered while any of
+	# them can still be taken; the rest come from the whole open pool and the order is shuffled.
+	var core := open.filter(func(card: Dictionary) -> bool: return String(card.id) in CORE_SPECIALS)
+	if core.is_empty(): return sample(open, 3, rng)
+	var guaranteed: Dictionary = core[rng.randi_range(0, core.size() - 1)]
+	var rest := open.filter(func(card: Dictionary) -> bool: return card != guaranteed)
+	var result: Array[Dictionary] = [guaranteed]
+	result.append_array(sample(rest, 2, rng))
+	for i in range(result.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap: Dictionary = result[i]; result[i] = result[j]; result[j] = swap
+	return result
+
+const CORE_SPECIALS := ["special_reroll", "special_upgrade", "special_choice"]
 
 static func special_stage_text(card: Dictionary, stage: int) -> String:
 	# upgrades.py special_stage_text.
@@ -54,6 +84,32 @@ static func special_stage_text(card: Dictionary, stage: int) -> String:
 	var current: String = "미보유" if stage == 0 else values[stage - 1]
 	var next_value: String = "최대 단계" if stage >= cap else values[stage]
 	return "%d단계: %s  →  %d단계: %s" % [stage, current, mini(cap, stage + 1), next_value]
+
+static func special_effect_at(card: Dictionary, stage: int) -> String:
+	var values: Array = SPECIAL_STAGES.get(String(card.effect), ["1단계", "2단계", "3단계"])
+	if values.is_empty(): return ""
+	return String(values[clampi(stage, 1, mini(int(card.cap), values.size())) - 1])
+
+static func special_current_after_text(state, card: Dictionary) -> String:
+	var effect := String(card.effect)
+	var stage := int(state.owned.get(card.id, 0))
+	var next_stage := mini(int(card.cap), stage + 1)
+	var delta := special_total(effect, next_stage) - special_total(effect, stage)
+	match effect:
+		"shield":
+			var regen_delta := special_total("shield_regen", next_stage) - special_total("shield_regen", stage)
+			return "현재 보호막 %.0f → %.0f\n보호막 재생 %.1f → %.1f" % [state.stat("shield"), state.stat("shield") + delta, state.stat("shield_regen"), state.stat("shield_regen") + regen_delta]
+		"hp":
+			var regen_delta := special_total("regen", next_stage) - special_total("regen", stage)
+			return "현재 최대 체력 %.0f → %.0f\n체력 재생 %.1f → %.1f" % [state.max_hp, state.max_hp + delta, state.stat("regen"), state.stat("regen") + regen_delta]
+		"damage":
+			var rate_delta := special_total("rate", next_stage) - special_total("rate", stage)
+			return "현재 공격력 +%.0f%% → +%.0f%%\n공격 속도 +%.0f%% → +%.0f%%" % [state.stat("damage") * 100.0, (state.stat("damage") + delta) * 100.0, state.stat("rate") * 100.0, (state.stat("rate") + rate_delta) * 100.0]
+		"crit":
+			var crit_dmg_delta := special_total("crit_dmg", next_stage) - special_total("crit_dmg", stage)
+			return "현재 치명타 확률 %.0f%% → %.0f%%\n치명타 피해 %.0f%% → %.0f%%" % [state.stat("crit") * 100.0, (state.stat("crit") + delta) * 100.0, state.stat("crit_dmg"), state.stat("crit_dmg") + crit_dmg_delta]
+		_:
+			return "현재 %d단계 → 선택 후 %d단계" % [stage, next_stage]
 
 static func counts_for(pool: Array[Dictionary]) -> Array[int]:
 	var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]

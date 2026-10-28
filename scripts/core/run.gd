@@ -1367,7 +1367,7 @@ func _show_cards() -> void:
 			view = CardView.new()
 			view.run = self
 			view.index = i
-			if not state.special_draw and state.stat("special_reroll") > 0.0:
+			if not state.special_draw and (state.stat("special_reroll") > 0.0 or state.stat("special_upgrade") > 0.0):
 				view.custom_minimum_size.y = 394.0
 			card_row.add_child(view)
 			button = _button(view, face, _select_card.bind(i))
@@ -1389,6 +1389,15 @@ func _show_cards() -> void:
 			reroll.custom_minimum_size = Vector2(56, 38)
 			reroll.disabled = state.level_rerolls_left <= 0
 			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침"
+		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
+			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
+			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
+			lift.position = Vector2(94 if state.stat("special_reroll") <= 0.0 else 160, 350)
+			lift.size = Vector2(56, 38)
+			lift.custom_minimum_size = Vector2(56, 38)
+			var target_card: Dictionary = state.cards[i]
+			lift.disabled = state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
+			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%)"
 		if i == 0: button.grab_focus()
 	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
 		var reroll_row := HBoxContainer.new()
@@ -1398,6 +1407,12 @@ func _show_cards() -> void:
 		remaining.text = "새로고침 %d회 남음" % state.level_rerolls_left
 		remaining.add_theme_font_size_override("font_size", 18)
 		reroll_row.add_child(remaining)
+	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
+		var lift_left := Label.new()
+		lift_left.text = "등급 상승 %d회 남음" % state.level_upgrades_left
+		lift_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lift_left.add_theme_font_size_override("font_size", 18)
+		modal_column.add_child(lift_left)
 	if state.chest_choices and state.chest_selected >= 0:
 		chest_reveal_label = Label.new()
 		chest_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1443,6 +1458,24 @@ func _reroll_level_card(index: int) -> void:
 	if index < manual_reveals.size(): manual_reveals[index] = -1.0
 	card_replaced_at[index] = previous_age
 
+## 등급 상승 on one card: success turns it over again as its new self; a fail or a break keeps it face up (a break greys it).
+func _upgrade_level_card(index: int) -> void:
+	var previous_age := card_age
+	var previous_reveals := manual_reveals.duplicate()
+	var previous_ids := state.cards.map(func(c: Dictionary) -> String: return String(c.id))
+	var result := state.upgrade_level_card(index)
+	if result == "": return
+	var redrawn: bool = state.cards.map(func(c: Dictionary) -> String: return String(c.id)) != previous_ids and result == "break"
+	_show_cards()
+	if redrawn: return # every card broke: a fresh offer with its own reveal
+	card_age = previous_age
+	manual_reveals = previous_reveals
+	if result == "success" and index < manual_reveals.size():
+		manual_reveals[index] = -1.0
+		card_replaced_at[index] = previous_age
+	if card_hint != null and is_instance_valid(card_hint):
+		card_hint.text = {"success": "등급 상승 성공!", "fail": "등급 상승 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
 	return (state.luck_roulette or _is_basic_draw()) and not _real_chest() and index >= 0 and index < manual_reveals.size() and manual_reveals[index] < 0
@@ -1471,6 +1504,7 @@ func reveal_all_cards() -> void:
 ## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
 func _card_pickable(index: int) -> bool:
 	if state.cards.is_empty(): return false
+	if index >= 0 and index < state.cards.size() and bool(state.cards[index].get("destroyed", false)): return false # broken by 등급 상승
 	if _real_chest(): return true
 	if _is_basic_draw():
 		return index >= 0 and index < manual_reveals.size() and manual_reveals[index] >= 0 and card_age - manual_reveals[index] >= CardView.FLIP_TIME

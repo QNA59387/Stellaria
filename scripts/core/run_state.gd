@@ -362,6 +362,11 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		if card.get("removed", false): continue # cut from the game (2026-10-23); the data stays for old saves
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
+	# 2026-10-28 (user design): two core specials beside 선택 재구성.
+	special_pool.append({"id": "special_upgrade", "name": "등급 상승", "tier": 7, "effect": "special_upgrade", "value": 0, "cap": 3,
+		"description": "레벨 업 카드의 등급을 올리는 시도 1회", "note": "성공 60% · 실패 25% · 파괴 15% · 단계당 +1회"})
+	special_pool.append({"id": "special_choice", "name": "선택지 확장", "tier": 7, "effect": "special_choice", "value": 0, "cap": 1,
+		"description": "레벨 업 카드 선택지 3장 → 4장"})
 	for card: Dictionary in Glitch.CARDS: pool.append(card) # 글리치 (2026-10-28), epic family cards
 	for card: Dictionary in Hack.CARDS: pool.append(card) # 해킹 (2026-10-28), its own attribute group
 
@@ -1711,8 +1716,9 @@ func _check_level() -> void:
 	draw_count += 1
 	# The perks come from the perk gauge now (2026-10-22), not from levels 10/20/30; the special cards come from the bosses.
 	luck_roulette = false # the every-10-levels x10 draw is gone (user request 2026-10-23: it had no animation)
-	cards = draw_cards(available_cards(2 if luck_roulette else 0), 3)
+	cards = draw_cards(available_cards(2 if luck_roulette else 0), offer_size())
 	level_rerolls_left = int(stat("special_reroll"))
+	level_upgrades_left = int(stat("special_upgrade"))
 	if not cards.is_empty(): cards_requested.emit()
 
 func add_score(base: int) -> void:
@@ -1738,6 +1744,45 @@ func _apply_wish() -> void:
 	Glitch.roll_offer(self, cards)
 	wish_tokens -= 1
 
+## 선택지 확장 (2026-10-28 user design): four cards a level-up instead of three.
+func offer_size() -> int:
+	return 4 if stat("special_choice") > 0.0 else 3
+
+## 등급 상승 (2026-10-28 user design): on a level-up offer the player may try to raise one card's rarity, `special_upgrade` tries
+## per level-up (1, 2, 3 by stage). 60%: the card becomes a random card one rarity higher; 25%: nothing changes; 15%: the card
+## breaks, turns grey and cannot be chosen (user, same day: 30/10 -> 25/15). Returns "success" / "fail" / "break", or "" when the try was not possible.
+const UPGRADE_SUCCESS := 0.60
+const UPGRADE_FAIL := 0.25
+var level_upgrades_left := 0
+func upgrade_level_card(index: int) -> String:
+	if over or level_upgrades_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return ""
+	var card: Dictionary = cards[index]
+	if bool(card.get("destroyed", false)) or int(card.tier) >= 6: return ""
+	level_upgrades_left -= 1
+	var roll := rng.randf()
+	var result := "success" if roll < UPGRADE_SUCCESS else ("fail" if roll < UPGRADE_SUCCESS + UPGRADE_FAIL else "break")
+	if result == "success":
+		var candidates: Array[Dictionary] = []
+		for candidate: Dictionary in available_cards():
+			if int(candidate.tier) != int(card.tier) + 1: continue
+			if cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, candidate)): continue
+			candidates.append(candidate)
+		if candidates.is_empty():
+			result = "fail" # nothing one rarity higher is left to become: it stays as it was
+		else:
+			var fresh: Array[Dictionary] = [candidates[rng.randi_range(0, candidates.size() - 1)]]
+			Glitch.roll_offer(self, fresh)
+			cards[index] = fresh[0]
+	elif result == "break":
+		var broken := card.duplicate(true)
+		broken.destroyed = true
+		cards[index] = broken
+		# Every card broken: a fresh offer, so a level-up never locks.
+		if cards.all(func(c: Dictionary) -> bool: return bool(c.get("destroyed", false))):
+			cards = draw_cards(available_cards(), offer_size())
+	event.emit("card_upgrade_" + result)
+	return result
+
 func choose_card(index: int) -> bool:
 	# Compatibility path for deterministic bots: first input selects, the same
 	# input confirms only after the reveal timer. The UI uses the explicit APIs.
@@ -1752,6 +1797,7 @@ func choose_card(index: int) -> bool:
 func _apply_card(index: int) -> bool:
 	if over or index < 0 or index >= cards.size(): return false
 	var card: Dictionary = cards[index]
+	if bool(card.get("destroyed", false)): return false # broken by 등급 상승: grey, not choosable
 	if int(owned.get(card.id, 0)) >= int(card.cap): return false
 	owned[card.id] = int(owned.get(card.id, 0)) + 1
 	if card.has("line_id"): # a line card also counts toward its rarity's cap (CardLines.PER_TIER)
@@ -2099,6 +2145,8 @@ func apply_special(index: int) -> bool:
 			stats.special_reroll = CardRules.special_total("special_reroll", next_stage)
 			level_rerolls_left = int(stats.special_reroll)
 		"special_wish": _grant_wish_card(next_stage)
+		"special_upgrade": stats.special_upgrade = float(next_stage) # 1, 2, 3 tries a level-up
+		"special_choice": stats.special_choice = 1.0
 		_:
 			_apply_special_delta(String(card.effect), stage, next_stage)
 	special_picks += 1
@@ -2142,7 +2190,7 @@ func reroll_level_cards() -> bool:
 	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or cards.is_empty(): return false
 	var previous := cards.duplicate()
 	var candidates := available_cards().filter(func(card: Dictionary) -> bool: return not previous.any(func(old: Dictionary) -> bool: return Glitch.same(old, card)))
-	var replacement := draw_cards(candidates, 3)
+	var replacement := draw_cards(candidates, offer_size())
 	if replacement.is_empty(): return false
 	cards = replacement
 	level_rerolls_left -= 1

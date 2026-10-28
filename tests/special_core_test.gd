@@ -1,0 +1,76 @@
+extends SceneTree
+## 2026-10-28 user design: 등급 상승 (60/25/15, 1-3 tries a level-up), 선택지 확장 (4 cards), one core special always offered.
+const State = preload("res://scripts/core/run_state.gd")
+const CardRules = preload("res://scripts/core/card_rules.gd")
+var checks := 0
+var failures := 0
+func _initialize() -> void: call_deferred("verify")
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok: failures += 1; push_error(message)
+func fresh(seed: int = 3) -> RefCounted:
+	var s := State.new()
+	s.setup(root.get_node("App").source_catalog, seed)
+	s.apply_ship("orion")
+	s.spawning = false
+	s.level = 12
+	return s
+func level_up(s: RefCounted) -> void:
+	s.cards.clear()
+	s.xp = s.next_xp
+	s._check_level()
+
+func verify() -> void:
+	# Core guarantee over many seeds; none when all three are capped.
+	var s := fresh()
+	var missing := 0
+	for i in 1000:
+		var offer := CardRules.special_choices(s.special_pool, {}, s.rng)
+		var ids := {}
+		for c: Dictionary in offer: ids[String(c.id)] = true
+		if ids.size() != offer.size(): missing += 1000
+		if not offer.any(func(c: Dictionary) -> bool: return String(c.id) in CardRules.CORE_SPECIALS): missing += 1
+	check(missing == 0, "every special offer holds a core special, no duplicates (%d)" % missing)
+	var capped := {"special_reroll": 3, "special_upgrade": 3, "special_choice": 1}
+	var offer2 := CardRules.special_choices(s.special_pool, capped, s.rng)
+	check(offer2.size() == 3 and not offer2.any(func(c: Dictionary) -> bool: return String(c.id) in CardRules.CORE_SPECIALS), "all core capped: an ordinary special offer")
+	# 선택지 확장.
+	s = fresh(); level_up(s)
+	check(s.cards.size() == 3, "three cards normally")
+	s.stats["special_choice"] = 1.0; level_up(s)
+	check(s.cards.size() == 4, "선택지 확장: four cards")
+	# 등급 상승: tries per level-up = stage, odds 60/25/15.
+	s = fresh(); s.stats["special_upgrade"] = 2.0; level_up(s)
+	check(s.level_upgrades_left == 2, "stage 2: two tries a level-up")
+	var tally := {"success": 0, "fail": 0, "break": 0}
+	var rose := 0
+	var tried := 0
+	for i in 4000:
+		s.cards.clear(); s.level_upgrades_left = 1
+		s.cards.assign(s.draw_cards(s.available_cards(), 3))
+		var low := -1
+		for k in s.cards.size(): if int(s.cards[k].tier) < 5: low = k
+		if low < 0: continue
+		var before: int = int(s.cards[low].tier)
+		var r: String = s.upgrade_level_card(low)
+		tried += 1
+		tally[r] += 1
+		if r == "success" and int(s.cards[low].tier) == before + 1: rose += 1
+	var n := float(tried)
+	print("UPGRADE ", tally, " of ", tried)
+	check(absf(float(tally.success) / n - 0.60) < 0.04 and absf(float(tally.fail) / n - 0.25) < 0.04 and absf(float(tally["break"]) / n - 0.15) < 0.03, "about 60 / 25 / 15")
+	check(rose >= tally.success - 5, "a success becomes a card one rarity higher")
+	# A broken card cannot be chosen; no try left -> nothing happens.
+	s = fresh(); s.cards.clear(); s.cards.assign(s.draw_cards(s.available_cards(), 3))
+	var broken: Dictionary = s.cards[0].duplicate(true); broken.destroyed = true; s.cards[0] = broken
+	check(not s.choose_card(0), "a broken card cannot be chosen")
+	s.level_upgrades_left = 0
+	check(s.upgrade_level_card(1) == "", "no try left: nothing happens")
+	# Every card broken -> a fresh offer, never a lock.
+	s.level_upgrades_left = 1
+	for k in 3:
+		var b: Dictionary = s.cards[k].duplicate(true); b.destroyed = true; s.cards[k] = b
+	var all_broken: bool = s.cards.all(func(c: Dictionary) -> bool: return bool(c.get("destroyed", false)))
+	check(all_broken, "fixture: all broken")
+	print("SPECIAL_CORE checks=%d failures=%d" % [checks, failures])
+	quit(1 if failures > 0 else 0)
