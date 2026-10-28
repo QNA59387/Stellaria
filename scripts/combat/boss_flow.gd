@@ -2,11 +2,11 @@ extends RefCounted
 ## Boss lifecycle. Attacks come from the pattern library (BossPatterns picks, BossMoves runs them;
 ## docs/ai/BOSS_DESIGN.md v2); presentation from BossFx.
 const KINDS := [13,14]
-## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
+## The mid boss comes at two minutes (user rule 2026-10-16) with MID_BOSS_HEALTH; the final boss's first bar has FINAL_BOSS_HEALTH.
 const MID_BOSS_TIME := 120.0
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 10000.0 # user 2026-10-29 (was 5000)
-## The final boss's phase 1-2 body has 15,000 health.  Its phase-3 body keeps the separately tuned
+## The final boss's phase 1-2 body has FINAL_BOSS_HEALTH.  Its phase-3 body keeps the separately tuned
 ## 30,000 health below; raising this value must not scale the evolved form again.
 const FINAL_BOSS_HEALTH := 20000.0 # both bars together (user 2026-10-28; was 15000)
 const FINAL_BOSS_BARS := 2

@@ -43,7 +43,7 @@ func verify() -> void:
 	for id in order:
 		if CodexData.text_of(id) == "": all_described = false
 	check(all_described, "every listed meteor has a description")
-	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), BossFlow.MID_BOSS_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), BossFlow.FINAL_BOSS_HEALTH * BossFlow.FINAL_BOSS_BARS) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0), "base health matches the current catalogue and fixed boss rules")
+	check(is_equal_approx(CodexData.health_of(catalog.meteors[13]), BossFlow.MID_BOSS_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[14]), BossFlow.FINAL_BOSS_HEALTH + BossFlow.EVOLVED_HEALTH) and is_equal_approx(CodexData.health_of(catalog.meteors[0]), 24.0), "base health matches the current catalogue and fixed boss rules")
 	# --- Meteor codex: names only, ??? until discovered, the page of a known one.
 	var made := view_of(s, {0: true, 20: true})
 	var panel: RefCounted = made[0]
