@@ -326,10 +326,13 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 			s.seekers.erase(seeker)
 
 # --- Absorb ---------------------------------------------------------------------------------------------
-## Health fraction at or under which a hit executes (0 = none). `rank` is the 공허 처형탄 stage.
+## Health fraction at or under which a hit executes (0 = none). `rank` is the 처형 stage.
 static func execute_threshold(s: RefCounted, rank: float) -> float:
-	var base := minf(0.3, 0.10 + 0.05 * rank) if rank > 0 else 0.0
-	return minf(0.4, base + 0.01 * s.stat("exec_pct"))
+	# Only two copies are offered: the first establishes a useful 25% identity and the second
+	# is the deliberate 50% cap.  Other execute-threshold bonuses still contribute but can
+	# never break that cap.
+	var base := minf(0.5, 0.25 * rank) if rank > 0 else 0.0
+	return minf(0.5, base + 0.01 * s.stat("exec_pct"))
 
 # --- Perks (specialties chosen at level 10, 20, 30; the same for every ship) -------------------------------
 const PERK_PAIRS := {
@@ -343,7 +346,7 @@ const PERK_PAIRS := {
 	],
 	30: [
 		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저 (피해 130%, 무한 관통), 벽 반사 시 피해 +50%", "note": "돌아오는 탄·벽 반사탄 미적용"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "치명 피해를 막고 체력 50%로 부활, 적 탄 제거 + 공격력 40배 폭발", "note": "120초마다 충전"},
+		{"id": "perk_lastword", "name": "최후의 반격", "description": "치명 피해를 막고 체력 50%로 부활, 적 탄 제거 + 공격력 40배 폭발", "note": "한 판에 한 번"},
 	],
 }
 

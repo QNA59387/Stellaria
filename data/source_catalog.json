@@ -509,7 +509,7 @@
       "value": 0.05,
       "description": "치명타 확률 +5%",
       "cap": 5,
-      "note": "최대 80%"
+      "note": "최대 100%"
     },
     {
       "id": "repair_0",
@@ -619,7 +619,7 @@
       "value": 0.07,
       "description": "치명타 확률 +7%",
       "cap": 5,
-      "note": "최대 80%"
+      "note": "최대 100%"
     },
     {
       "id": "repair_1",
@@ -729,7 +729,7 @@
       "value": 0.12,
       "description": "치명타 확률 +12%",
       "cap": 5,
-      "note": "최대 80%"
+      "note": "최대 100%"
     },
     {
       "id": "repair_2",
@@ -839,7 +839,7 @@
       "value": 0.16,
       "description": "치명타 확률 +16%",
       "cap": 5,
-      "note": "최대 80%"
+      "note": "최대 100%"
     },
     {
       "id": "repair_3",
@@ -949,7 +949,7 @@
       "value": 0.22,
       "description": "치명타 확률 +22%",
       "cap": 5,
-      "note": "최대 80%"
+      "note": "최대 100%"
     },
     {
       "id": "repair_4",
@@ -1062,7 +1062,7 @@
       "effect": "missile",
       "value": 1,
       "description": "명중 시 폭발",
-      "cap": 3
+      "cap": 1
     },
     {
       "id": "freeze",
@@ -1121,13 +1121,13 @@
     },
     {
       "id": "execute",
-      "name": "공허 처형탄",
+      "name": "처형",
       "tier": 4,
       "effect": "execute",
       "value": 1,
-      "description": "체력 15% 이하 운석 즉시 처치",
-      "cap": 3,
-      "note": "보스 제외 · 최대 30%"
+      "description": "처형 기준 25% → 50%",
+      "cap": 2,
+      "note": "기준 이하 운석 즉시 처치 · 보스 제외"
     },
     {
       "id": "knockback",
@@ -1514,9 +1514,9 @@
       "tier": 7,
       "effect": "special_reroll",
       "value": 0,
-      "description": "레벨 업마다 전체 재추첨 1회",
+      "description": "레벨 업마다 카드 1장 새로고침 1회",
       "cap": 3,
-      "note": "아래 새로고침 버튼 · 단계당 +1회"
+      "note": "각 카드 아래 새로고침 버튼 · 공유 횟수 · 단계당 +1회"
     },
     {
       "id": "special_score",

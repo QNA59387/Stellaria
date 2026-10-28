@@ -3417,12 +3417,24 @@ func _draw_hack(glows: Array) -> void:
 		var half: float = sqrt(maxf(0.0, r * r - pow(y - float(enemy.pos.y), 2.0)))
 		draw_line(Vector2(enemy.pos.x - half, y), Vector2(enemy.pos.x + half, y), Color(HACK_GLOW, 0.6), 1.5)
 	for shot: Dictionary in state.hack_shots:
+		# 2026-10-28 (user: as distinct as Orion's disruption shot): a dark core inside a turning, broken hexagon of circuit light,
+		# a cyan/magenta split, and a trail of square glitch pixels -- nothing else in the game looks like it.
 		var dir: Vector2 = Vector2(shot.velocity).normalized()
 		var p: Vector2 = shot.pos
-		draw_line(p - dir * 26.0, p, Color(HACK_GLOW, 0.5), 5.0, true)
-		draw_colored_polygon(PackedVector2Array([p + dir * 9.0, p + dir.orthogonal() * 6.0, p - dir * 7.0, p - dir.orthogonal() * 6.0]), HACK_DEEP.lightened(0.15))
-		draw_polyline(PackedVector2Array([p + dir * 9.0, p + dir.orthogonal() * 6.0, p - dir * 7.0, p - dir.orthogonal() * 6.0, p + dir * 9.0]), HACK_GLOW, 1.5, true)
-		glows.append([p, 22.0, Color(HACK_GLOW, 0.55)])
+		var turn: float = real_elapsed * 6.0 + float(shot.get("target", 0))
+		for k in 6:
+			var back: float = 10.0 + 9.0 * float(k)
+			var jitter: Vector2 = dir.orthogonal() * sin(real_elapsed * 40.0 + float(k) * 2.1) * 3.0
+			var size: float = 5.0 - 0.6 * float(k)
+			draw_rect(Rect2(p - dir * back + jitter - Vector2(size, size) * 0.5, Vector2(size, size)), Color(HACK_GLOW if k % 2 == 0 else Color(0.3, 0.9, 1.0), 0.75 - 0.11 * float(k)))
+		draw_circle(p, 11.0, Color(0.03, 0.01, 0.08, 0.92))
+		for k in 6:
+			var a0: float = turn + float(k) * TAU / 6.0
+			draw_line(p + Vector2.from_angle(a0) * 12.0, p + Vector2.from_angle(a0 + TAU / 6.0 * 0.62) * 12.0, HACK_GLOW, 2.5, true)
+		draw_arc(p + Vector2(1.5, 0), 7.0, 0.0, TAU, 16, Color(0.3, 0.9, 1.0, 0.7), 1.5, true)
+		draw_arc(p - Vector2(1.5, 0), 7.0, 0.0, TAU, 16, Color(1.0, 0.3, 0.85, 0.7), 1.5, true)
+		draw_circle(p, 3.0, Color(0.9, 0.75, 1.0))
+		glows.append([p, 34.0, Color(HACK_GLOW, 0.7)])
 	for bullet: Dictionary in state.ally_shots:
 		var v: Vector2 = Vector2(bullet.velocity).normalized()
 		var r2: float = float(bullet.get("radius", 5.0))

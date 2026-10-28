@@ -54,6 +54,7 @@ var _dim := 0.0
 var _redraw_elapsed := 0.0
 var _was_hovered := false
 var _reverse := 0.0
+var _preview_stage := 0 # > 0 while the RMB preview shows that stage's front (greyscale)
 var _preview_revision_seen := -1
 var _was_active := false
 
@@ -84,7 +85,7 @@ void fragment() { float g = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)); COLOR = vec4
 func _process(_dt: float) -> void:
 	if run == null or index >= run.state.cards.size(): return
 	# A card broken by 등급 상승 turns black and white (2026-10-28).
-	var broken: bool = bool(run.state.cards[index].get("destroyed", false))
+	var broken: bool = bool(run.state.cards[index].get("destroyed", false)) or (run.state.special_draw and _reverse >= 0.25)
 	if broken and material == null:
 		var grey := ShaderMaterial.new()
 		grey.shader = Shader.new()
@@ -373,9 +374,9 @@ func _draw() -> void:
 	_xform = Transform2D(tilt, Vector2(maxf(0.02, squeeze * reverse_squeeze) * grow, grow), 0.0, centre)
 	_terms.clear()
 	var rect := Rect2(-CARD * 0.5, CARD)
-	if run.state.special_draw and _reverse >= 0.25 and flip >= 0.5:
-		_draw_special_next(rect, card, tier, dealt)
-	elif flip < 0.5:
+	# The RMB preview turns the card round and shows its FRONT for the previewed stage, in black and white (2026-10-28 user: no back).
+	_preview_stage = clampi(int(run.special_preview_stage), 1, int(card.cap)) if run.state.special_draw and _reverse >= 0.25 and flip >= 0.5 else 0
+	if flip < 0.5:
 		_draw_back(rect, tier, hovered, dealt, charge, beat)
 	else:
 		_draw_front(rect, card, tier, since)
@@ -528,6 +529,12 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	var text_top := rect.position.y + (166.0 if attributed else 150.0)
 	# A cap or condition goes under it, small and grey (user request 2026-10-23: no brackets inside the effect).
 	var note: String = load("res://scripts/ui/card_text.gd").note(run.state, card)
+	if run.state.special_draw:
+		# 2026-10-28 (user: too cluttered): the effect in large type, and only for a staged card one grey line per number from now to
+		# after this stage; a one-of card (cap 1) shows just its effect. The catalog note ("현재 25 -> 25") is not used here.
+		note = ""
+		if int(card.cap) > 1 and _preview_stage <= 0:
+			note = CardRules.special_current_after_text(run.state, card).replace("현재 ", "")
 	var note_lines: PackedStringArray = note.split("\n") if note != "" else PackedStringArray()
 	# 글리치 (2026-10-28): a divider, the glitch's own line and the current glitch chance under the effect.
 	var glitch: Dictionary = card.get("glitch", {})
@@ -537,8 +544,9 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	var face_text: String = load("res://scripts/ui/card_text.gd").live(run.state, card)
 	if run.state.special_draw:
 		var current_stage := int(run.state.owned.get(card.id, 0))
-		face_text = CardRules.special_effect_at(card, mini(int(card.cap), current_stage + 1))
-		face_text += "\n" + CardRules.special_current_after_text(run.state, card)
+		var shown_stage := _preview_stage if _preview_stage > 0 else mini(int(card.cap), current_stage + 1)
+		face_text = CardRules.special_effect_at(card, shown_stage)
+		if _preview_stage > 0: face_text = "%d단계\n%s" % [shown_stage, face_text]
 	TextFit.draw(self, get_theme_default_font(), Rect2(rect.position.x + 16.0, text_top, rect.size.x - 32.0, text_bottom - text_top), face_text, 21, 13, Color(0.90, 0.94, 1.0), Color(1.0, 0.84, 0.36), _terms)
 	for n in note_lines.size(): draw_string(get_theme_default_font(), Vector2(rect.position.x, text_bottom + 14.0 + 18.0 * float(n)), note_lines[n], HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 14, Color(0.62, 0.66, 0.74))
 	if glitch_rows > 0: _draw_glitch_rows(rect, text_bottom + 18.0 * float(note_lines.size()) + 6.0, glitch)

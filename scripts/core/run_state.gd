@@ -175,6 +175,7 @@ var special_picks := 0
 var card_rerolls := 0
 var level_rerolls_left := 0
 var wish_tokens := 0
+var last_wish_reward: Dictionary = {}
 var combo_guards := 0
 var owned: Dictionary = {}
 ## Line cards held per rarity ("line:<id>@<index>"), for CardLines.PER_TIER (2026-10-24); kept apart from `owned`.
@@ -550,7 +551,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			cruise_idle += dt
 			if cruise_idle > StartUpgrades.value(self, "su_swift_cruise", "grace", 0.25): cruise_time = 0.0
 	ShipKits.step(self)
-	if last_word_used and elapsed >= last_word_ready_at: last_word_used = false # 최후의 반격 recharged
+	# 최후의 반격 works once a run (user 2026-10-28; it recharged every LAST_WORD_RECHARGE s).
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if not dying and ult_rewind <= 0.0:
@@ -2222,22 +2223,12 @@ func _grant_wish_card(stage: int) -> void:
 		if int(candidate.tier) == target_tier: candidates.append(candidate)
 	if candidates.is_empty(): return
 	var reward: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
+	last_wish_reward = reward.duplicate(true)
 	owned[reward.id] = int(owned.get(reward.id, 0)) + 1
 	stats[reward.effect] = stat(reward.effect) + float(reward.value)
 	_apply_card_effects(reward)
 	high_cards += 1
 	event.emit("wish_grant")
-
-func reroll_level_cards() -> bool:
-	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or cards.is_empty(): return false
-	var previous := cards.duplicate()
-	var candidates := available_cards().filter(func(card: Dictionary) -> bool: return not previous.any(func(old: Dictionary) -> bool: return Glitch.same(old, card)))
-	var replacement := draw_cards(candidates, offer_size())
-	if replacement.is_empty(): return false
-	cards = replacement
-	level_rerolls_left -= 1
-	event.emit("upgrade")
-	return true
 
 func reroll_level_card(index: int) -> bool:
 	# The special reroll perk refreshes one chosen level-up card while preserving

@@ -423,9 +423,12 @@ func _physics_process(dt: float) -> void:
 		card_age += dt # the special draw plays like the ordinary one
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 		var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
-		if card_hint != null and left <= CARD_AUTO_WARNING_TIME:
-			card_hint.text = "%.0f초 후 자동 선택" % ceil(left)
-		if card_age >= CARD_AUTO_PICK_TIME and not state.chest_choices:
+		if card_hint != null and left <= CARD_AUTO_WARNING_TIME and not state.special_draw:
+			card_hint.text = "⚠  자동 선택까지 %.0f초  ·  카드를 선택하세요" % ceil(left)
+			card_hint.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24) if left > 3.0 else Color(1.0, 0.28, 0.24))
+			card_hint.add_theme_color_override("font_outline_color", Color(0.05, 0.01, 0.01, 0.95))
+			card_hint.add_theme_constant_override("outline_size", 6)
+		if card_age >= CARD_AUTO_PICK_TIME and not state.chest_choices and not state.special_draw: # specials have no time limit (2026-10-28)
 			reveal_all_cards()
 			for i in state.cards.size():
 				if _card_pickable(i):
@@ -1273,7 +1276,12 @@ func _update_hud() -> void:
 		chest_confirm_button.disabled = remaining > 0
 	if not state.cards.is_empty() and not _real_chest() and is_instance_valid(card_hint):
 		var pickable := _cards_ready()
-		card_hint.text = _card_help_text(pickable)
+		var auto_left := CARD_AUTO_PICK_TIME - card_age
+		if auto_left > CARD_AUTO_WARNING_TIME:
+			card_hint.text = _card_help_text(pickable)
+			card_hint.remove_theme_color_override("font_color")
+			card_hint.remove_theme_color_override("font_outline_color")
+			card_hint.remove_theme_constant_override("outline_size")
 		for i in card_buttons.size():
 			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
 	if is_instance_valid(special_hint) and state.special_draw:
@@ -1388,19 +1396,21 @@ func _show_cards() -> void:
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
 			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
-			reroll.position = Vector2(94, 350)
+			# Centre the complete control group under the card: one button at 94,
+			# two 56 px buttons with a 10 px gap at 61/127.
+			reroll.position = Vector2(61 if state.stat("special_upgrade") > 0.0 else 94, 350)
 			reroll.size = Vector2(56, 38)
 			reroll.custom_minimum_size = Vector2(56, 38)
-			reroll.disabled = state.level_rerolls_left <= 0
+			reroll.disabled = state.level_rerolls_left <= 0 or not _card_pickable(i)
 			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
-			lift.position = Vector2(94 if state.stat("special_reroll") <= 0.0 else 160, 350)
+			lift.position = Vector2(94 if state.stat("special_reroll") <= 0.0 else 127, 350)
 			lift.size = Vector2(56, 38)
 			lift.custom_minimum_size = Vector2(56, 38)
 			var target_card: Dictionary = state.cards[i]
-			lift.disabled = state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
+			lift.disabled = state.level_upgrades_left <= 0 or not _card_pickable(i) or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
 			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%)"
 		if i == 0: button.grab_focus()
 	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
@@ -1408,7 +1418,7 @@ func _show_cards() -> void:
 		reroll_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		modal_column.add_child(reroll_row)
 		var remaining := Label.new()
-		remaining.text = "새로고침 %d회 남음" % state.level_rerolls_left
+		remaining.text = "개별 새로고침 총 %d회 남음" % state.level_rerolls_left
 		remaining.add_theme_font_size_override("font_size", 18)
 		reroll_row.add_child(remaining)
 	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
@@ -1449,9 +1459,6 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		get_viewport().set_input_as_handled()
 		_show_cards()
 
-func _reroll_level_cards() -> void:
-	if state.reroll_level_cards(): _show_cards()
-
 func _reroll_level_card(index: int) -> void:
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
@@ -1459,7 +1466,10 @@ func _reroll_level_card(index: int) -> void:
 	_show_cards()
 	card_age = previous_age
 	manual_reveals = previous_reveals
-	if index < manual_reveals.size(): manual_reveals[index] = -1.0
+	# A replacement still slides in and flips, but does so automatically.  Previously it
+	# stayed face-down until the pointer left the button and re-entered the card, then also
+	# replayed the high-rarity suspense (legendary felt broken rather than dramatic).
+	if index < manual_reveals.size(): manual_reveals[index] = previous_age + CardView.DEAL_TIME
 	card_replaced_at[index] = previous_age
 
 ## 등급 상승 on one card: success turns it over again as its new self; a fail or a break keeps it face up (a break greys it).
@@ -1475,8 +1485,13 @@ func _upgrade_level_card(index: int) -> void:
 	card_age = previous_age
 	manual_reveals = previous_reveals
 	if result == "success" and index < manual_reveals.size():
-		manual_reveals[index] = -1.0
+		manual_reveals[index] = previous_age + CardView.DEAL_TIME
 		card_replaced_at[index] = previous_age
+	elif index < manual_reveals.size():
+		# Failure and destruction must remain readable.  Older input could activate the
+		# control while its card was still face-down, leaving an unknown but clickable card.
+		manual_reveals[index] = minf(manual_reveals[index], card_age - CardView.FLIP_TIME - 0.01) if manual_reveals[index] >= 0.0 else card_age - CardView.FLIP_TIME - 0.01
+		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
 		card_hint.text = {"success": "등급 상승 성공!", "fail": "등급 상승 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
 
@@ -1572,7 +1587,9 @@ func _select_card(index: int) -> void:
 			_show_cards()
 			for changed in mini(previous_ids.size(), state.cards.size()):
 				if previous_ids[changed] == String(state.cards[changed].id): continue
-				if changed < manual_reveals.size(): manual_reveals[changed] = -1.0
+				# The new card is dealt, held back with its drum roll and turned over like any reveal (2026-10-28: it stayed face down,
+				# with only its sound). Its clock runs from card_replaced_at, so the reveal time is relative to that moment.
+				if changed < manual_reveals.size(): manual_reveals[changed] = CardView.DEAL_TIME + CardView.suspense_time(int(state.cards[changed].tier))
 				card_replaced_at[changed] = card_age
 	elif state.special_draw:
 		var sound := get_node_or_null("/root/StellariaAudio")

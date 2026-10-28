@@ -14,6 +14,7 @@ const HACK_LENGTH := 5
 const POWER := [0.30, 0.50, 0.75] # the extra damage share by 해킹 출력 stage (final values, not added up)
 const SHOT_SPEED := 620.0
 const BOUNCES := 3
+const HIT_SHARE := 0.25
 const BOUNCE_REACH := 420.0
 const BLAST_RADIUS := 160.0
 const BOSS_KINDS := [13, 14, 24, 26] # bosses, the treasure meteor and the cutters
@@ -112,6 +113,8 @@ static func step(s: RefCounted, dt: float) -> void:
 				break
 		if struck.is_empty(): continue
 		shot.hit[int(struck.id)] = true
+		# The shot's own hit (2026-10-28 user): 25% of the attack on what it hacks, the full attack on a boss it cannot hack.
+		s.Effects.hit(s, "hack", struck, s.attack_damage() * (1.0 if int(struck.kind) in BOSS_KINDS else HIT_SHARE), true, true, "")
 		if int(struck.kind) in BOSS_KINDS:
 			s.hack_shots.erase(shot)
 			s.effect.emit("hack_fizzle", struck.pos, Vector2.ZERO, 30.0)

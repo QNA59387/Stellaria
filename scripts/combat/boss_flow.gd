@@ -8,7 +8,7 @@ const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const MID_BOSS_HEALTH := 5000.0
 ## The final boss's phase 1-2 body has 15,000 health.  Its phase-3 body keeps the separately tuned
 ## 30,000 health below; raising this value must not scale the evolved form again.
-const FINAL_BOSS_HEALTH := 15000.0
+const FINAL_BOSS_HEALTH := 20000.0 # both bars together (user 2026-10-28; was 15000)
 const FINAL_BOSS_BARS := 2
 const TRANSFORM_TIME := 3.0
 ## The evolution (user request 2026-10-21): when the first bar empties the final boss bursts, the view
@@ -457,5 +457,8 @@ static func status_text(s: RefCounted) -> String:
 		return "다음 절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_boss_defeated_at >= 0:
 		return "절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
-	if s.final_due >= 0: return "최종 보스까지 %d초" % ceili(maxf(0,s.final_due-s.elapsed))
-	return "중간 보스까지 %d초" % ceili(maxf(0,MID_BOSS_TIME-s.elapsed))
+	if s.final_due >= 0:
+		var final_left := ceili(s.final_due - s.elapsed)
+		return "최종 보스 접근 중" if final_left <= 0 else "최종 보스까지 %d초" % final_left
+	var mid_left := ceili(MID_BOSS_TIME - s.elapsed)
+	return "중간 보스 접근 중" if mid_left <= 0 else "중간 보스까지 %d초" % mid_left
