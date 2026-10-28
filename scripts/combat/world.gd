@@ -2695,7 +2695,36 @@ var real_elapsed := 0.0
 var _frozen_at := -1.0
 var _frozen_looks: Dictionary = {}
 
+## Vulkan warm-up (2026-10-29): on a machine's first run Vulkan builds each kind of drawing (line, polygon, arc, text, texture...)
+## the first time it is used, a 30-40 ms frame mid-run. The first world frame draws one of each far off screen; later runs read
+## the built pipelines from the disk cache anyway.
+var _warmed := false
+func _warm_pipelines() -> void:
+	_warmed = true
+	var o := Vector2(-20000.0, -20000.0)
+	var c := Color(1, 1, 1, 0.02)
+	var tri := PackedVector2Array([o, o + Vector2(4, 0), o + Vector2(2, 4)])
+	draw_rect(Rect2(o, Vector2(4, 4)), c)
+	draw_rect(Rect2(o, Vector2(4, 4)), c, false, 2.0)
+	draw_line(o, o + Vector2(5, 5), c, 2.0, false)
+	draw_line(o, o + Vector2(5, 5), c, 2.0, true)
+	draw_line(o, o + Vector2(5, 5), c, -1.0)
+	draw_polyline(tri, c, 2.0, false)
+	draw_polyline(tri, c, 2.0, true)
+	draw_polyline_colors(tri, PackedColorArray([c, c, c]), 1.0, false)
+	draw_multiline(PackedVector2Array([o, o + Vector2(4, 0)]), c, 2.0)
+	draw_circle(o, 3.0, c)
+	draw_circle(o, 3.0, c, false, 1.0, true)
+	draw_arc(o, 5.0, 0.0, TAU, 12, c, 2.0, false)
+	draw_arc(o, 5.0, 0.0, TAU, 12, c, 2.0, true)
+	draw_colored_polygon(tri, c)
+	draw_polygon(tri, PackedColorArray([c, c, c]))
+	draw_string(UI_FONT, o, "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, c)
+	draw_string_outline(UI_FONT, o, "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, c)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), PackedInt32Array([0, 1, 2]), tri, PackedColorArray([c, c, c]))
+
 func _draw() -> void:
+	if not _warmed and not preview: _warm_pipelines()
 	real_elapsed = float(state.elapsed) if state != null else 0.0
 	if state != null and float(state.ult_freeze) > 0.0:
 		if _frozen_at < 0.0: _frozen_at = real_elapsed

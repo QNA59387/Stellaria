@@ -462,6 +462,17 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 		remaining -= step
 	hp = clampf(hp, 0.0, max_hp)
 
+## Section timer for the CPU profiler (2026-10-29): off in play; tests switch prof_on to see where a tick goes.
+var prof_on := false
+var prof: Dictionary = {}
+var _prof_at := 0
+var _prof_label := ""
+func _prof_mark(label: String) -> void:
+	var now := Time.get_ticks_usec()
+	if _prof_label != "": prof[_prof_label] = float(prof.get(_prof_label, 0.0)) + float(now - _prof_at)
+	_prof_label = label
+	_prof_at = now
+
 func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
 	if over or paused: return
 	if not cards.is_empty() and draw_hold <= 0.0: # a draw waiting out the level-up moment does not stop the fight
@@ -475,11 +486,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		destination = Vector2.INF
 	else: elapsed += dt
 	var stage_before: String = encounter_stage
+	if prof_on: _prof_mark("boss")
 	BossFlow.advance(self,dt)
 	if ult_freeze <= 0.0:
 		BossSpecial.advance(self,dt)
 		BossFlow.advance_attacks(self,dt)
 	SpecialEnemies.step_support(self,dt)
+	if prof_on: _prof_mark("enemy_pre")
 	for enemy: Dictionary in enemies:
 		_scale_enemy_health(enemy)
 	Effects.advance_status(self, dt)
@@ -491,6 +504,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# The source spawns a boss after this countdown, so the entrance grace is still whole.
 	if encounter_stage != stage_before and encounter_stage in ["mid_boss","final_boss"]: invincible = maxf(invincible,2.5)
 	if over: return
+	if prof_on: _prof_mark("temporal")
 	for warning: Dictionary in temporal_summons.duplicate():
 		warning.life = maxf(0,float(warning.life)-dt)
 		if warning.life <= 0.000001:
@@ -539,6 +553,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		# A parry that blocked nothing gives its wait back (user request 2026-10-23).
 		if parry_time <= 0.0 and not parry_landed: parry_cd = minf(parry_cd, Synergy.PARRY_FAIL_GAP)
 	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
+	if prof_on: _prof_mark("perks_seekers_hack")
 	Synergy.step_perks(self, dt)
 	Synergy.step_seekers(self, dt)
 	Hack.step(self, dt)
@@ -580,6 +595,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# The target: the enemy whose drawn body is nearest the mouse (or the ship, `target_mode`) -- by
 	# distance to its edge, not its centre, so the one under the cursor is chosen at once even beside a
 	# big meteor (user report 2026-10-21: the gun kept to the old target until it died).
+	if prof_on: _prof_mark("targeting")
 	var target: Dictionary = {}
 	var closest := INF
 	var reference: Vector2 = player if target_mode == "ship" else mouse
@@ -608,6 +624,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	ShipKits.step_echoes(self, dt)
 	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
+	if prof_on: _prof_mark("firing")
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
 		var fired_count := _volley(target, 1.0)
@@ -632,6 +649,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				var follow_factor := 1.0 if burst_full_left > 0 else double_tap_damage_factor()
 				burst_full_left = maxi(0, burst_full_left - 1)
 				_volley(follow, follow_factor, burst_count, false, false)
+	if prof_on: _prof_mark("spawning")
 	spawn_timer -= dt
 	var infected_grace: bool = final_boss_defeated_at >= 0.0 and elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE
 	if spawning and spawn_timer <= 0 and not infected_grace:
@@ -643,6 +661,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, 24)
 		treasure_next = elapsed + rng.randf_range(35, 50)
+	if prof_on: _prof_mark("trails")
 	var trail_scale := maxf(0.3,1-stat("slow"))
 	for trail: Dictionary in trails.duplicate():
 		trail.life -= dt*trail_scale
@@ -658,6 +677,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# concurrent hazard establishes the player's invincibility window.
 	SpecialEnemies.step_waves(self,dt)
 	SpecialEnemies.step_infected_dash_echoes(self, dt)
+	if prof_on: _prof_mark("enemy_move")
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp <= 0 and int(enemy.kind) == 16 and not bool(enemy.get("mine_detonated", false)):
@@ -706,15 +726,19 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		enemy.rotation += dt * 0.3
 		if combat_ready: EnemyCombat.fire(self, enemy)
 	if over: return
+	if prof_on: _prof_mark("bump_contain_contact")
 	_bump_enemies()
 	_contain_enemies()
 	_resolve_enemy_contacts()
 	if over: return
+	if prof_on: _prof_mark("skills_flames_prisms")
 	Effects.skills(self, dt, target, mouse)
 	_step_flame_rings(dt)
 	SpecialEnemies.step_prisms(self,dt)
 	if over: return
+	if prof_on: _prof_mark("grid")
 	_grid_build()
+	if prof_on: _prof_mark("bullets")
 	for bullet: Dictionary in bullets.duplicate():
 		if bool(bullet.get("boomerang", false)) and Synergy.boomerang_step(self, bullet, dt): continue
 		Effects.steer(self, bullet, dt)
@@ -785,7 +809,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				break
 		var returning := bool(bullet.get("returning", false))
 		if (bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) and (not returning or bullet.age >= 12.0)) or (not returning and not cull_rect().has_point(bullet.pos)): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
+	if prof_on: _prof_mark("hostile")
 	if ult_freeze <= 0.0: Effects.hostile_step(self, dt)
+	if prof_on: _prof_mark("enemy_post")
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp > 0 and is_minion(enemy):
@@ -838,8 +864,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			# the rush meteor are exempt; nothing is removed above the screen.
 			enemies.erase(enemy)
 	if over: return
+	if prof_on: _prof_mark("pickups")
 	Effects.pickups(self, dt)
 	Progression.tick_merges(self, dt)
+	if prof_on: _prof_mark("gems_chests")
 	for gem: Dictionary in gems.duplicate():
 		gem.age = float(gem.get("age", 0.0)) + dt
 		var previous: Vector2 = gem.pos
@@ -964,12 +992,13 @@ func _bump_enemies() -> void:
 		var a: Dictionary = enemies[i]
 		for j in range(i + 1, count):
 			var b: Dictionary = enemies[j]
-			var cutter_pair := int(a.kind) == 26 and int(b.kind) == 26
-			if not cutter_pair and (_keeps_path(a) or _keeps_path(b)): continue
+			# Distance first (2026-10-29 optimisation): most pairs are apart, and the path test is a function call per meteor.
 			var offset: Vector2 = b.pos - a.pos
 			var reach := float(a.radius) + float(b.radius)
 			var d2 := offset.length_squared()
 			if d2 >= reach * reach: continue
+			var cutter_pair := int(a.kind) == 26 and int(b.kind) == 26
+			if not cutter_pair and (_keeps_path(a) or _keeps_path(b)): continue
 			var d := sqrt(d2)
 			var normal: Vector2 = offset / d if d > 0.001 else Vector2.from_angle(float(i * 7 + j) * 0.7)
 			var mass_a := float(a.radius) * float(a.radius)
@@ -986,10 +1015,10 @@ func _bump_enemies() -> void:
 ## Once a meteor or a boss has come in through the edge it cannot leave again (user request 2026-10-16): it is held inside the playfield and
 ## bounces off the edge. The treasure meteor and the 절단자 (rush body) are exempt: crossing and leaving the screen is what they do.
 func _contain_enemies() -> void:
+	var area := play_rect() # once a tick, not per meteor (2026-10-29)
 	for e: Dictionary in enemies:
 		if e.hp <= 0 or int(e.kind) in [24, 26] or bool(e.get("thrown", false)): continue # a thrown rock flies out
 		var reach: float = float(e.radius) * 0.6
-		var area := play_rect()
 		var inside: bool = e.pos.x > area.position.x + reach and e.pos.x < area.end.x - reach and e.pos.y > area.position.y + reach and e.pos.y < area.end.y - reach
 		if not bool(e.get("entered", false)):
 			if inside: e.entered = true
@@ -1006,9 +1035,15 @@ func _keeps_path(e: Dictionary) -> bool:
 func _resolve_enemy_contacts() -> void:
 	# Source engine.py checks contact before player skills/projectiles and death
 	# settlement. Enemy recoil is per tick, even when the player is invulnerable.
+	var centre := hit_center()
+	var ship_radius := hit_radius()
 	for enemy: Dictionary in enemies:
 		if over: return
 		if enemy.hp <= 0: continue
+		# Far meteors are skipped before any damage is worked out (2026-10-29 optimisation). The widest reach is a satellite
+		# ring or a crusher shard, both within a few radii of the body; a swept dash is checked along its path below.
+		var near: bool = centre.distance_to(enemy.pos) < float(enemy.radius) * 4.0 + 260.0 + ship_radius
+		if not near and not bool(enemy.get("swept_contact", false)): continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
 		if SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount)
 		if int(enemy.kind) == 13:

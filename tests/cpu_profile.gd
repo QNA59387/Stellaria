@@ -67,6 +67,7 @@ func _process(dt: float) -> bool:
 	# The simulation, timed (the run's physics is off).
 	var t := Time.get_ticks_usec()
 	s.advance_frame(1.0 / 60.0, Vector2(sin(frames * 0.03), cos(frames * 0.02)) * 0.6, s.player + Vector2(0, -300), true)
+	if s.prof_on: s._prof_mark("")
 	var sim := Time.get_ticks_usec() - t
 	var ready: bool = frames >= 150 and (mode not in ["mid", "final", "final3"] or s.BossFlow.fighting(s))
 	if ready and mode == "final3":
@@ -75,6 +76,7 @@ func _process(dt: float) -> bool:
 	if start_at < 0 and ready:
 		start_at = frames
 		if world: world.perf = {}
+		s.prof_on = true; s.prof = {}
 		sums = {}
 	if frames > 3000 and start_at < 0:
 		print("BOSS never appeared"); quit(); return false
@@ -102,6 +104,9 @@ func _process(dt: float) -> bool:
 		print("SCENE %s ship %s enemies %d hostile %d bullets %d draw_calls %d" % [mode, String(s.ship_id), s.enemies.size(), s.hostile.size(), s.bullets.size(), int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 		var keys: Array = sums.keys(); keys.sort()
 		for k: String in keys: print("  %-44s %6.2f ms/frame" % [k, float(sums[k]) / n])
+		for k: String in s.prof:
+			var v := float(s.prof[k]) / 1000.0 / n
+			if v >= 0.03: print("  sim.%-40s %6.2f ms/frame" % [k, v])
 		if world:
 			var wk: Array = wsums.keys(); wk.sort()
 			for k: String in wk:
