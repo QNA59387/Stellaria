@@ -622,7 +622,7 @@ func _draw_glitch_skin(rect: Rect2, glitch: Dictionary) -> void:
 ## 글리치 on the bottom edge, always purple, drawn last so nothing covers it; its letters split into cyan/magenta now and then.
 func _draw_glitch_plate(rect: Rect2) -> void:
 	var t := float(run.card_age) + float(index) * 0.37
-	var plate := Rect2(rect.get_center().x - 34.0, rect.end.y - 4.0, 68.0, 20.0)
+	var plate := Rect2(rect.get_center().x - 34.0, rect.end.y + 1.5, 68.0, 20.0) # its top sits on the card's bottom line
 	draw_rect(plate, Color(0.05, 0.02, 0.08, 1.0))
 	draw_rect(plate, GLITCH_MARK, false, 1.5)
 	var split := 1.5 if fposmod(t * 2.3, 1.0) < 0.25 else 0.0
