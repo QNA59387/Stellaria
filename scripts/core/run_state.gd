@@ -367,7 +367,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 	special_pool.append({"id": "special_upgrade", "name": "등급 상승", "tier": 7, "effect": "special_upgrade", "value": 0, "cap": 3,
 		"description": "레벨 업 카드의 등급을 올리는 시도 1회", "note": "성공 60% · 실패 25% · 파괴 15% · 단계당 +1회"})
 	special_pool.append({"id": "special_choice", "name": "선택지 확장", "tier": 7, "effect": "special_choice", "value": 0, "cap": 1,
-		"description": "레벨 업 카드 선택지 3장 → 4장"})
+		"description": "카드 선택지 4장으로 증가", "note": "현재 3장 → 4장"})
 	for card: Dictionary in Glitch.CARDS: pool.append(card) # 글리치 (2026-10-28), epic family cards
 	for card: Dictionary in Hack.CARDS: pool.append(card) # 해킹 (2026-10-28), its own attribute group
 
@@ -1653,13 +1653,13 @@ func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
 	if bullets.size() >= 180: return
 	var shot_damage := amount * (1 + 0.35 * stat("plasma"))
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4 + stat("plasma"), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	if not drone:
 		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.
 		var kit: Dictionary = ShipKits.weapon(ship_id)
 		bullet.velocity = Vector2(bullet.velocity) * float(kit.speed)
-		bullet.radius = float(kit.radius) + stat("plasma")
+		bullet.radius = float(kit.radius) * bullet_size_factor()
 		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
 		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
@@ -1790,6 +1790,10 @@ func _apply_wish() -> void:
 	cards = CardRules.sample(wished, 3, rng)
 	Glitch.roll_offer(self, cards)
 	wish_tokens -= 1
+
+## Shot size as a factor (2026-10-29 user: in percent, not +1): 중입자 플라즈마 +25% a rank, the 탄두 확장 line its own percent.
+func bullet_size_factor() -> float:
+	return 1.0 + 0.25 * stat("plasma") + 0.01 * stat("bullet_size")
 
 ## 선택지 확장 (2026-10-28 user design): four cards a level-up instead of three.
 func offer_size() -> int:

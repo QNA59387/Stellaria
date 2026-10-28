@@ -110,7 +110,7 @@ static func draw_motif(canvas: CanvasItem, group: String, rect: Rect2, time: flo
 			for row in 9:
 				for column in 6:
 					var centre := rect.position + Vector2(10.0 + float(column) * size * 1.5, 26.0 + float(row) * size * 0.88 + (size * 0.44 if column % 2 == 1 else 0.0))
-					if not rect.grow(-6.0).has_point(centre): continue
+					if not rect.grow(-6.0 - size * 0.5).has_point(centre): continue # the whole hexagon stays inside the card (2026-10-29)
 					var pulse := 0.5 + 0.5 * sin(time * 1.4 - float(row + column) * 0.5)
 					var hex := PackedVector2Array()
 					for i in 7: hex.append(centre + Vector2.from_angle(float(i) * TAU / 6.0) * size * 0.5)

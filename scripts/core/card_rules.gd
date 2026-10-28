@@ -5,9 +5,9 @@ extends RefCounted
 const WEIGHTS := [474.0, 250.0, 150.0, 94.0, 42.0, 7.0, 1.0]
 const DIVINE_LEVEL := 1
 const SPECIAL_STAGES := {
-	"special_reroll": ["선택 재추첨 1회", "선택 재추첨 2회", "선택 재추첨 3회"],
+	"special_reroll": ["카드 1장 새로고침 1회", "카드 1장 새로고침 2회", "카드 1장 새로고침 3회"],
 	"special_upgrade": ["등급 상승 시도 1회", "등급 상승 시도 2회", "등급 상승 시도 3회"],
-	"special_choice": ["카드 선택지 4장"],
+	"special_choice": ["카드 선택지 4장으로 증가"],
 	"special_score": ["모든 점수 ×1.25", "모든 점수 ×1.4", "모든 점수 ×1.5"],
 	"special_wish": ["즉시 에픽 카드 1장", "즉시 전설 카드 1장", "즉시 신화 카드 1장"],
 	"special_combo": ["보호막 재충전마다 콤보 보호 1회"],
@@ -96,6 +96,23 @@ static func special_current_after_text(state, card: Dictionary) -> String:
 	var next_stage := mini(int(card.cap), stage + 1)
 	var delta := special_total(effect, next_stage) - special_total(effect, stage)
 	match effect:
+		"special_reroll":
+			return "현재 새로고침 %d회 → %d회" % [roundi(state.stat("special_reroll")), roundi(special_total(effect, next_stage))]
+		"special_upgrade":
+			return "현재 등급 상승 %d회 → %d회" % [roundi(state.stat("special_upgrade")), next_stage]
+		"special_choice":
+			return "현재 선택지 %d장 → 4장" % state.offer_size()
+		"special_score":
+			var current_score: float = float(state.stat("special_score"))
+			if current_score <= 0.0: current_score = 1.0
+			return "현재 점수 ×%s → ×%s" % [_compact_multiplier(current_score), _compact_multiplier(special_total(effect, next_stage))]
+		"special_wish":
+			var tiers := ["없음", "에픽 카드", "전설 카드", "신화 카드"]
+			var line := "현재 %s → 즉시 %s 1장 획득" % [tiers[clampi(stage, 0, 3)], tiers[clampi(next_stage, 1, 3)]]
+			if not state.last_wish_reward.is_empty(): line += "\n최근 획득: %s" % String(state.last_wish_reward.get("name", state.last_wish_reward.get("id", "카드")))
+			return line
+		"special_combo":
+			return "현재 없음 → 보호막 재충전마다 콤보 보호 1회"
 		"shield":
 			var regen_delta := special_total("shield_regen", next_stage) - special_total("shield_regen", stage)
 			return "현재 보호막 %.0f → %.0f\n보호막 재생 %.1f → %.1f" % [state.stat("shield"), state.stat("shield") + delta, state.stat("shield_regen"), state.stat("shield_regen") + regen_delta]
@@ -107,9 +124,22 @@ static func special_current_after_text(state, card: Dictionary) -> String:
 			return "현재 공격력 +%.0f%% → +%.0f%%\n공격 속도 +%.0f%% → +%.0f%%" % [state.stat("damage") * 100.0, (state.stat("damage") + delta) * 100.0, state.stat("rate") * 100.0, (state.stat("rate") + rate_delta) * 100.0]
 		"crit":
 			var crit_dmg_delta := special_total("crit_dmg", next_stage) - special_total("crit_dmg", stage)
-			return "현재 치명타 확률 %.0f%% → %.0f%%\n치명타 피해 %.0f%% → %.0f%%" % [state.stat("crit") * 100.0, (state.stat("crit") + delta) * 100.0, state.stat("crit_dmg"), state.stat("crit_dmg") + crit_dmg_delta]
+			return "현재 치명타 확률 %.0f%% → %.0f%%\n치명타 피해 %.0f%% → %.0f%%" % [minf(1.0, 0.05 + state.stat("crit")) * 100.0, minf(1.0, 0.05 + state.stat("crit") + delta) * 100.0, 200.0 + state.stat("crit_dmg"), 200.0 + state.stat("crit_dmg") + crit_dmg_delta]
+		"special_dash":
+			var current_dashes := roundi(state.max_stamina() / state.CELL)
+			return "현재 대쉬 %d회 → %d회" % [current_dashes, current_dashes + roundi(delta)]
+		"xp", "magnet", "ult_gain":
+			return "현재 %.0f%% → %.0f%%" % [(1.0 + state.stat(effect)) * 100.0, (1.0 + state.stat(effect) + delta) * 100.0]
+		"slow":
+			return "현재 운석 속도 %.0f%% → %.0f%%" % [(1.0 - state.stat("slow")) * 100.0, (1.0 - state.stat("slow") - delta) * 100.0]
+		"break_invuln":
+			return "현재 없음 → 보호막 파괴 시 1초 무적"
 		_:
 			return "현재 %d단계 → 선택 후 %d단계" % [stage, next_stage]
+
+static func _compact_multiplier(value: float) -> String:
+	var rounded := snappedf(value, 0.01)
+	return "%.0f" % rounded if is_equal_approx(rounded, roundf(rounded)) else ("%.2f" % rounded).trim_suffix("0")
 
 static func counts_for(pool: Array[Dictionary]) -> Array[int]:
 	var counts: Array[int] = [0, 0, 0, 0, 0, 0, 0]

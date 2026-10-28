@@ -43,7 +43,7 @@ const LINES := [
 	{"id": "shock_range", "attr": "전기", "name": "고압 전선", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 20, 30, 40, 55, 75], "text": "번개 연쇄 거리"},
 	{"id": "shock_dmg", "attr": "전기", "name": "과부하", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [15, 20, 30, 40, 55, 75, 100], "text": "번개 연쇄 피해"},
 	{"id": "shock_stun", "attr": "전기", "name": "신경 마비", "kind": "rarity", "unit": "초", "limit": 3.0, "values": [0.2, 0.3, 0.4, 0.5, 0.7, 0.9, 1.2], "text": "번개에 맞은 적 스턴 시간"},
-	{"id": "shock_hp", "attr": "전기", "name": "뇌격 분쇄", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 2, 3, 4, 5, 6, 8], "text": "번개 적중 시 현재 체력 비례 추가 피해\n일반 적: 공격력 30배 · 보스: 3배 제한"},
+	{"id": "shock_hp", "attr": "전기", "name": "뇌격 분쇄", "kind": "rarity", "unit": "%", "limit": 15.0, "values": [1, 2, 3, 4, 5, 6, 8], "text": "번개 적중 시 체력 비례 피해"},
 	{"id": "barrier_max", "effect": "shield", "stat": "shield", "attr": "방벽", "name": "강화 방벽판", "kind": "rarity", "unit": "", "limit": 400.0, "values": [10, 16, 24, 34, 46, 62, 90], "text": "보호막 최대치"},
 	{"id": "barrier_charge", "attr": "방벽", "name": "방벽 재생로", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [10, 15, 22, 30, 40, 55, 80], "text": "보호막 재충전 속도"},
 	{"id": "barrier_wait", "attr": "방벽", "name": "신속 재구축", "kind": "rarity", "unit": "초", "limit": 5.0, "values": [0.5, 0.8, 1.1, 1.5, 2.0, 2.6, 3.5], "text": "깨진 보호막이 돌아오는 시간 단축"}, # never under 5 s (Synergy.shield_lock_time)
@@ -71,7 +71,8 @@ const LINES := [
 	{"id": "crisis_atk", "attr": "체력", "name": "벼랑 끝 분노", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [25, 38, 55, 75, 105, 145, 200], "text": "잃은 체력 비례 공격력"}, # buffed 2026-10-29; the 1%-step is in the underline
 	{"id": "crisis_rate", "attr": "체력", "name": "벼랑 끝 질주", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [20, 30, 45, 62, 88, 120, 160], "text": "잃은 체력 비례 공격 속도"}, # buffed 2026-10-29
 	# 분쇄탄 (target_hp) removed 2026-10-29: it overlapped 거물 사냥 and misled the advice (user).
-	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "적의 최대 체력 300마다 이 값만큼 피해 증가 (최대 체력 900 이상에서 이 값 × 3)"},
+	{"id": "bullet_size", "attr": "무속성", "name": "탄두 확장", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 16, 22, 30, 40, 55], "text": "탄 크기"}, # 2026-10-29 (user)
+	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "큰 운석에게 피해 증가"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
 	# 방벽 환산 (shield_scale) removed 2026-10-28 (user: overlapping cards, plan A): 강철 환산 and 거목 cover it.
 	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.

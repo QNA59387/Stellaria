@@ -16,6 +16,11 @@ const SHOCK := Color("9f7bff")    # violet
 const SUMMON := Color("36b6ff")   # azure
 const GROWTH := Color("a6b8ff")   # periwinkle: experience, luck, drops
 const SPECIAL := Color("ffffff")  # white bold-ish words (부활, 무적)
+const FOCUS := Color("55e6ff")    # cyan: ship focus/lock-on mechanics
+const EXECUTE := Color("ff5a6e")  # 처형 words (2026-10-29: its words and numbers were the same gold)
+const MYTHIC := Color("ff3f6c")   # [신화]
+const DIVINE := Color("6ff6ff")   # [신성]
+const LOCKED := Color("8a8f9c")   # an unlock line (쌍열 포신 잠금 해제)
 
 const PHRASES := {
 	"최대 체력": HEALTH, "초당 체력": HEALTH, "초당 수리": HEALTH, "체력 회복": HEALTH, "최대 보호막": SHIELD, "보호막 재충전": SHIELD,
@@ -23,6 +28,8 @@ const PHRASES := {
 	"탄 크기": ATTACK, "탄 피해": ATTACK, "보스 피해": ATTACK, "경험치 획득량": GROWTH, "경험치 흡수": GROWTH, "카드 행운": GROWTH,
 	"버프 드롭": GROWTH, "카드 다시": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT, "치명타 피해": CRIT, "번개 연쇄": SHOCK,
 	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON, "소환체 피해": SUMMON, "적 탄": SHIELD,
+	"처형 기준": EXECUTE, "추가 탄환": ATTACK, "쌍열 포신": LOCKED, "잠금 해제": LOCKED, "운석 속도": ICE, "직선 광선": SPECIAL,
+	"잃은 체력": HEALTH, "체력 비례": HEALTH, "큰 운석에게": ATTACK,
 }
 const WORDS := {
 	"공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
@@ -30,6 +37,7 @@ const WORDS := {
 	"보호막": SHIELD, "보호막이": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "회복": HEALTH, "수리": HEALTH, "흡혈": HEALTH,
 	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "냉기": ICE, "느리게": ICE, "감속": ICE,
 	"부활": SPECIAL, "무적": SPECIAL, "충격파": SPECIAL, "광선": SPECIAL, "유도탄": SPECIAL, "밀쳐냄": SPECIAL, "경험치": GROWTH,
+	"집중": FOCUS, "대쉬": MOVE, "대시": MOVE, "유도됨": SPECIAL, "반중력": SPECIAL, "처형": EXECUTE, "[신화]": MYTHIC, "[신성]": DIVINE,
 }
 const PUNCTUATION := ",.():·+"
 
@@ -86,6 +94,17 @@ static func keyword_colour(word: String) -> Variant:
 ## Status words that get an underline and a hover explanation (user request 2026-10-24): the word's first token and how many
 ## words it spans.
 const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1, "관통": 1, "처치": 0}
+## 2026-10-29 (user: underline almost every key word, the details live in the hover): [first word, second word or "", term].
+## Two-word terms come first so 공격 속도 wins over 공격력-like prefixes.
+const MORE_TERMS := [
+	["호위", "드론", "호위 드론"], ["회전", "위성", "회전 위성"], ["처형", "기준", "처형 기준"], ["추가", "탄환", "추가 탄환"],
+	["보스", "피해", "보스 피해"], ["운석", "속도", "운석 속도"], ["직선", "광선", "직선 광선"], ["잃은", "체력", "잃은 체력"],
+	["체력", "비례", "체력 비례"], ["큰", "운석에게", "큰 운석"], ["탄", "크기", "탄 크기"], ["공격", "속도", "공격 속도"],
+	["이동", "속도", "이동 속도"], ["최대", "체력", "최대 체력"], ["최대", "보호막", "최대 보호막"], ["치명타", "확률", "치명타 확률"],
+	["치명타", "피해", "치명타 피해"], ["탄환", "속도", "탄환 속도"], ["경험치", "흡수", "경험치 흡수"],
+	["유도됨", "", "유도"], ["반중력", "", "반중력"], ["중력구", "", "중력구"], ["충격파", "", "충격파"], ["무적", "", "무적"],
+	["공격력", "", "공격력"], ["보호막", "", "보호막"], ["부활", "", "부활"],
+]
 
 ## [term, span] when the word at `k` starts a term, else [].
 static func term_at(words: PackedStringArray, k: int) -> Array:
@@ -98,6 +117,11 @@ static func term_at(words: PackedStringArray, k: int) -> Array:
 	if bare.begins_with("관통"): return ["관통", 1]
 	if bare == "가까운" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("운석에게"): return ["가까운", 1] # 근접 사격's reach only
 	if bare.begins_with("집중"): return ["집중", 1]
+	for entry: Array in MORE_TERMS:
+		if String(entry[1]) == "":
+			if bare.begins_with(String(entry[0])) and bare.length() <= String(entry[0]).length() + 2: return [String(entry[2]), 1]
+		elif bare == String(entry[0]) and k + 1 < words.size() and _strip(words[k + 1]).begins_with(String(entry[1])):
+			return [String(entry[2]), 2]
 	return []
 
 ## What a term does, with the numbers as they stand now (`s` may be null: the base numbers).
@@ -123,6 +147,42 @@ static func explain(s: RefCounted, term: String) -> String:
 켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
 		"가까운":
 			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
+		"호위 드론": return "기체를 따라다니며 가까운 운석을 쏘는 소환체.\n최대 7기."
+		"회전 위성": return "기체 주위를 도는 위성.\n닿은 운석에 공격력 250% 피해."
+		"중력구": return "기체 주위를 도는 구체.\n가까이 온 적 탄을 흡수합니다. 최대 4개."
+		"충격파": return "기체 주위 250 거리의 운석에 공격력 200% 피해,\n그 안의 적 탄을 지웁니다."
+		"처형 기준":
+			var cut: float = s.Synergy.execute_threshold(s, maxf(1.0, s.stat("execute"))) if s != null else 0.25
+			return "체력이 이 비율 이하인 운석을 즉시 처치합니다 (지금 %d%%).\n보스는 제외." % roundi(cut * 100.0)
+		"추가 탄환": return "쌍열 포신·이중 격발로 늘어난 탄.\n단계마다 피해 30% → 50% → 100%."
+		"보스 피해": return "보스에게 주는 피해만 늘어납니다."
+		"운석 속도": return "모든 운석이 느려집니다."
+		"직선 광선":
+			var width := roundi(s.Effects.SUN_HALF_WIDTH * 2.0) if s != null else 169
+			return "기체가 있는 세로줄 전체(너비 %d)를 태웁니다." % width
+		"잃은 체력":
+			var atk: float = s.stat("crisis_atk") / 70.0 if s != null else 0.0
+			var rate: float = s.stat("crisis_rate") / 70.0 if s != null else 0.0
+			return "잃은 체력 1%%마다 공격력 +%s%%, 공격 속도 +%s%%.\n체력 30%% 이하에서 최대." % ["%.2f" % atk, "%.2f" % rate]
+		"체력 비례": return "번개에 맞은 운석의 남은 체력에 비례한 추가 피해.\n일반 운석은 공격력 30배, 보스는 3배까지."
+		"큰 운석": return "운석의 최대 체력 300마다 표시 수치만큼 피해 증가.\n최대 체력 900 이상에서 3배."
+		"탄 크기": return "탄이 커져서 맞히기 쉬워집니다."
+		"공격 속도": return "1초에 공격하는 횟수가 늘어납니다."
+		"이동 속도": return "기체가 더 빨리 움직입니다."
+		"최대 체력": return "체력의 최대치. 0이 되면 격추됩니다."
+		"최대 보호막": return "보호막의 최대치. 체력보다 먼저 피해를 받습니다."
+		"치명타 확률": return "공격이 치명타가 될 확률. 최대 100%."
+		"치명타 피해": return "치명타가 주는 피해 배율. 기본 200%."
+		"탄환 속도": return "탄이 더 빨리 날아갑니다."
+		"경험치 흡수": return "경험치를 끌어오는 거리가 늘어납니다."
+		"유도": return "탄이 조준한 운석을 따라 휘어 날아갑니다."
+		"반중력": return "맞은 운석을 세게 밀쳐냅니다.\n무거운 운석일수록 덜 밀립니다."
+		"무적": return "어떤 피해도 받지 않습니다. 즉사 공격도 막습니다."
+		"공격력": return "모든 공격의 기본 피해."
+		"보호막":
+			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
+			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
+		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
 	return ""
 
 ## Line cards whose stat sits on a base the game already has (2026-10-24: 탄 감속 read "현재 0%" while cold zones already slow
@@ -201,7 +261,7 @@ static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
 		"velocity": return pct.call(1.0 + s.stat("velocity"), 1.0 + s.stat("velocity") + value)
 		"xp": return pct.call(1.0 + s.stat("xp"), 1.0 + s.stat("xp") + value)
 		"magnet": return pct.call(1.0 + s.stat("magnet"), 1.0 + s.stat("magnet") + value)
-		"crit": return pct.call(minf(0.8, 0.05 + s.stat("crit")), minf(0.8, 0.05 + s.stat("crit") + value))
+		"crit": return pct.call(minf(1.0, 0.05 + s.stat("crit")), minf(1.0, 0.05 + s.stat("crit") + value))
 		"crit_dmg": return "현재 %d%% → %d%%" % [roundi(200.0 + s.stat("crit_dmg")), roundi(200.0 + s.stat("crit_dmg") + value)]
 		"fire_power": return "현재 화상 %d%% → %d%%" % [roundi(s.Synergy.burn_scale(s) * 100.0), roundi((s.Synergy.burn_scale(s) + 0.15 * value) * 100.0)]
 		"hp": return "현재 %d → %d" % [roundi(float(s.max_hp)), roundi(float(s.max_hp) + value)]

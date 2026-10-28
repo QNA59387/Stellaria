@@ -11,6 +11,7 @@ static func _is_key(word: String) -> bool:
 	return false
 
 const GLUE := "\u00a0" # joins a stat name to its number so a line never breaks between them (2026-10-24, rule A)
+const TERM_UNDERLINE_WIDTH := 1.5 # 관통 표기를 기준으로 모든 설명 용어의 밑줄을 통일
 
 ## The words of a paragraph with each number glued to up to three words before it (stopping at a comma), as long as the unit fits.
 static func _glued(font: Font, paragraph: String, width: float, size: int) -> PackedStringArray:
@@ -51,12 +52,29 @@ static func lines(font: Font, text: String, width: float, size: int) -> Array[St
 	return out
 
 ## `hits` (optional) collects [Rect2, term] for the underlined terms (CardText.TERMS) so the caller can explain them on hover.
+static func term_span(font: Font, word: String, token: String, size: int) -> Vector2:
+	var start := word.find(token)
+	if start < 0: return Vector2.ZERO
+	var left := font.get_string_size(word.substr(0, start), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return Vector2(left, left + font.get_string_size(token, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+
 static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, largest: int, smallest: int, colour: Color, accent: Color, hits: Variant = null) -> void:
 	var size := largest
 	var wrapped := lines(font, text, box.size.x, size)
 	while size > smallest and float(wrapped.size()) * float(size) * 1.32 > box.size.y:
 		size -= 1
 		wrapped = lines(font, text, box.size.x, size)
+	# 2026-10-29 (user: lines broke awkwardly): when a slightly smaller size (up to 4 px) keeps every line of the text whole,
+	# use it rather than wrapping a line onto a stray second one.
+	var paragraphs := text.split("
+").size()
+	if wrapped.size() > paragraphs:
+		for smaller in range(size - 1, maxi(smallest, size - 4) - 1, -1):
+			var tried := lines(font, text, box.size.x, smaller)
+			if tried.size() == paragraphs:
+				size = smaller
+				wrapped = tried
+				break
 	var step := float(size) * 1.32
 	var y := box.position.y + float(size)
 	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -71,7 +89,9 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 		for k in words.size():
 			if under_left == 0 and hits is Array:
 				var term: Array = CardText.term_at(words, k)
-				if not term.is_empty(): under_term = String(term[0]); under_left = int(term[1]); under_start = x
+				if not term.is_empty():
+					under_term = String(term[0]); under_left = int(term[1])
+					under_start = x + term_span(font, words[k], under_term.get_slice(" ", 0), size).x
 			var word := words[k]
 			var tint: Color = accent if _is_key(word) else (tints[k] if tints[k] != null else colour)
 			# Brackets, commas and dots stay in the plain colour (2026-10-24: a bracket took the number's gold).
@@ -84,12 +104,12 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 				if String(piece[0]) == "": continue
 				canvas.draw_string(font, Vector2(piece_x, y), String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(piece[1], colour.a))
 				piece_x += font.get_string_size(String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			var word_end := x + font.get_string_size(CardText.split_marks(word)[0] + CardText.split_marks(word)[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			var word_end := x + term_span(font, word, under_term.get_slice(" ", under_term.get_slice_count(" ") - 1), size).y if under_left == 1 else x
 			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
 			if under_left > 0:
 				under_left -= 1
 				if under_left == 0:
 					# The term's underline (dotted feel: a thin line in its colour) and its hover box.
-					canvas.draw_line(Vector2(under_start, y + 3.0), Vector2(word_end, y + 3.0), Color(tint, 0.85 * colour.a), 1.5)
+					canvas.draw_line(Vector2(under_start, y + 3.0), Vector2(word_end, y + 3.0), Color(tint, 0.85 * colour.a), TERM_UNDERLINE_WIDTH, true)
 					(hits as Array).append([Rect2(under_start, y - float(size), word_end - under_start, float(size) + 6.0), under_term])
 		y += step

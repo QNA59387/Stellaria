@@ -1153,7 +1153,7 @@
       "tier": 4,
       "effect": "shots",
       "value": 1,
-      "description": "추가 탄환 +1발 (총 +1발)\n모든 추가 탄환 피해 30%\n[신화] 쌍열 포신 잠금 해제",
+      "description": "추가 탄환 +1\n추가 탄환 피해 30%\n[신화] 쌍열 포신 잠금 해제",
       "cap": 1
     },
     {
@@ -1411,7 +1411,7 @@
       "tier": 5,
       "effect": "shots",
       "value": 1,
-      "description": "추가 탄환 +1발 (총 +2발)\n모든 추가 탄환 피해 50%\n[신성] 쌍열 포신 잠금 해제",
+      "description": "추가 탄환 +1\n추가 탄환 피해 50%\n[신성] 쌍열 포신 잠금 해제",
       "cap": 1,
       "requires": "double"
     },
@@ -1421,7 +1421,7 @@
       "tier": 6,
       "effect": "shots",
       "value": 2,
-      "description": "추가 탄환 +2발 (총 +4발)\n모든 추가 탄환 피해 100%\n최종 단계",
+      "description": "추가 탄환 +2\n추가 탄환 피해 100%",
       "cap": 1,
       "requires": "scatter"
     },
