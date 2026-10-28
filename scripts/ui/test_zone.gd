@@ -12,6 +12,8 @@ const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const SegBar = preload("res://scripts/ui/seg_bar.gd")
 const StaminaBar = preload("res://scripts/ui/stamina_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
+const PerkPicker = preload("res://scripts/ui/perk_picker.gd")
+const AudioDirector = preload("res://assets/audio/sfx/director.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const RESPAWN := 3.0
 
@@ -43,6 +45,9 @@ var stamina_bar: Control
 var ult_gauge: Control
 var health_text: Label
 var shield_text: Label
+var perk_picker: Control
+var audio: Node
+var modal_kind := "" # AudioDirector reads the same property from a real Run.
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -52,6 +57,7 @@ func _init() -> void:
 	name = "TestZone"
 	stretch = true
 	stretch_shrink = 1
+	clip_contents = true # the compact perk overlay must never spill into the ship screen
 	custom_minimum_size = BOX * OVERSAMPLE
 	scale = Vector2.ONE / OVERSAMPLE
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -80,31 +86,33 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	readout.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
 	readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(readout)
-	var keys := Label.new()
-	keys.text = "WASD · Q 대쉬 · Space 궁극기 · F 업그레이드"
-	keys.position = Vector2(8, BOX.y - 24.0) * OVERSAMPLE
-	keys.size = Vector2(BOX.x - 16.0, 20.0) * OVERSAMPLE
-	keys.add_theme_font_size_override("font_size", int(13 * OVERSAMPLE))
-	keys.add_theme_color_override("font_color", Color(0.75, 0.82, 0.92, 0.85))
-	keys.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-	keys.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
-	keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(keys)
 	hud = Control.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.size = BOX * OVERSAMPLE
 	hud.draw.connect(_draw_hud)
 	add_child(hud)
 	_build_run_hud()
+	perk_picker = PerkPicker.new()
+	perk_picker.compact_preview = true
+	perk_picker.scale = Vector2(0.72, 0.72)
+	# With TestZone's final 0.5 scale this puts the prompt immediately above
+	# the copied health plate instead of halfway up the preview.
+	perk_picker.position = Vector2(-150, 5)
+	perk_picker.picked.connect(func(index: int) -> void: if state != null: state.take_perk(index))
+	add_child(perk_picker)
+	audio = AudioDirector.new()
+	audio.name = "TestSFX"
+	add_child(audio)
 	choose(id)
 
 ## Starts the zone over with ship `id`.
 func choose(id: String, keep_upgrade: bool = false) -> void:
+	var ship_changed := id != ship_id
+	if ship_changed and perk_picker != null:
+		perk_picker.reset_context()
+		modal_kind = ""
 	if not keep_upgrade: upgrade = ""
 	ship_id = id
-	if world != null:
-		view.remove_child(world)
-		world.queue_free()
 	state = State.new()
 	state.setup(catalog, 7)
 	state.apply_ship(id)
@@ -114,17 +122,26 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	state.player = CENTRE + Vector2(0, 100)
 	state.target_mode = "ship"
 	# Walls at the edge of what the zone shows (2026-10-24: bouncing shots flew to the far field walls and came back late).
-	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW) # only the shots' walls: the field itself stays the screen (its bounds scale with it)
+	# Use the visible play rim, not the hidden overscan edge. This also leaves
+	# enough travel for Flare's cone to visibly reflect inside the preview.
+	# 2026-10-28 (user): the walls are the shown edge itself -- a laser bent 30 px short of it.
+	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW)
 	state.ult_charge = 100.0
 	state.start_upgrade = upgrade
+	# Test mode exposes each perk immediately; choosing one advances to the next pair.
+	state.perk_gauge = float(state.PERK_COSTS[state.perk_tier])
 	_spawn_dummy()
 	state.damaged.connect(func(_at: Vector2, amount: float, _tag: String, id_hit: int, _lethal: bool) -> void:
 		if amount > 0.0 and int(id_hit) == int(dummy.id): hits.append([Time.get_ticks_msec() * 0.001, amount]))
 	upgrade_changed.emit(upgrade)
-	world = World.new()
-	world.name = "World"
-	view.add_child(world)
-	world.bind(state)
+	if world == null:
+		world = World.new()
+		world.name = "World"
+		view.add_child(world)
+		world.bind(state)
+	else:
+		world.reset_preview(state)
+	if audio != null: audio.attach_run(self)
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE, 0.0, -(CENTRE - VIEW * 0.5))
 	hits.clear()
 
@@ -173,6 +190,9 @@ func _physics_process(dt: float) -> void:
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
 	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt)
+	if state.perk_tier < state.PERK_COSTS.size():
+		state.perk_gauge = float(state.PERK_COSTS[state.perk_tier])
+	perk_picker.refresh(state.perk_choices(), state.perk_tier, dt)
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
@@ -182,6 +202,12 @@ func _physics_process(dt: float) -> void:
 		var ship_at: Vector2 = (state.player - (CENTRE - VIEW * 0.5)) * (BOX * OVERSAMPLE / VIEW)
 		var hud_area := Rect2(hud_root.position, Vector2(600, 96) * hud_root.scale).grow(20.0 * OVERSAMPLE)
 		hud_root.modulate.a = move_toward(hud_root.modulate.a, 0.3 if hud_area.has_point(ship_at) else 1.0, dt * 4.0)
+		# The prompt and open cards live in this same preview layer. They follow
+		# the HUD's overlap rule instead of remaining opaque over the ship.
+		var perk_local: Rect2 = perk_picker.occlusion_rect()
+		var perk_area := Rect2(perk_picker.position + perk_local.position * perk_picker.scale, perk_local.size * perk_picker.scale).grow(12.0 * OVERSAMPLE)
+		var perk_blocked := not perk_local.size.is_zero_approx() and perk_area.has_point(ship_at)
+		perk_picker.modulate.a = move_toward(perk_picker.modulate.a, 0.3 if perk_blocked else 1.0, dt * 4.0)
 	hud.queue_redraw()
 
 ## The run's HUD (run.gd): the ultimate gauge left of a plate holding the health and shield bars and the stamina bar, at the run's
@@ -303,6 +329,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif (event as InputEventKey).physical_keycode == KEY_F:
 			cycle_upgrade()
+			get_viewport().set_input_as_handled()
+		elif (event as InputEventKey).physical_keycode == KEY_ALT:
+			perk_picker.toggle()
+			get_viewport().set_input_as_handled()
+		elif perk_picker.open and (event as InputEventKey).physical_keycode in [KEY_1, KEY_2]:
+			perk_picker.take_key(0 if (event as InputEventKey).physical_keycode == KEY_1 else 1)
 			get_viewport().set_input_as_handled()
 		elif (event as InputEventKey).physical_keycode == KEY_Q:
 			var move := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))

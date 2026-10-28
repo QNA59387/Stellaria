@@ -373,28 +373,42 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	# 굴절 분열 (피어서): the shot that bounces is replaced by two shots of 75% each, splitting apart, starting at half speed and
 	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
 	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)):
-		var up: Dictionary = s.StartUpgrades.find("su_piercer_refract")
-		# 2026-10-23: slower at first (10%), topping out at 60% of the lance's own top speed with every speed card counted;
-		# the pieces do not pierce, and the split flashes.
-		var speed: float = Vector2(bullet.velocity).length()
-		var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity")) * float(up.top_share)
-		for side in [-1.0, 1.0]:
-			var piece: Dictionary = bullet.duplicate(true)
-			piece.split = true
-			piece.damage = float(bullet.damage) * float(up.split_share)
-			piece.velocity = Vector2(bullet.velocity).rotated(float(up.split_angle) * side).normalized() * speed * float(up.start_speed)
-			piece.accel = maxf(600.0, float(bullet.get("accel", 0.0)))
-			piece.max_speed = top
-			piece.bounce_left = 1
-			piece.radius = float(bullet.get("radius", 5.0)) * 0.55 # small (2026-10-24)
-			piece.pierce = 0
-			piece.hit = {}
-			s.bullets.append(piece)
+		refract_pieces(s, bullet, bullet.pos, bullet.velocity)
+		# 2026-10-28 (user): the lance itself lives on when it still has work -- a returning shot comes back, a shot with another
+		# wall bounce (반사탄) bounces on -- and it splits only at its first wall.
+		if bool(bullet.get("boomerang", false)) or int(bullet.bounce_left) > 0:
+			bullet.split = true
+			bullet.hit = {}
+			bullet.target_id = 0
+			return false
 		return true
 	bullet.damage = float(bullet.damage) * 1.5
 	bullet.hit = {}
 	bullet.target_id = 0
 	return false
+
+## 굴절 분열's two pieces leaving a wall at `at` (a shot's bounce or a laser's corner): 150% each, slow at first, no pierce.
+static func refract_pieces(s: RefCounted, bullet: Dictionary, at: Vector2, velocity: Vector2) -> void:
+	var up: Dictionary = s.StartUpgrades.find("su_piercer_refract")
+	# 2026-10-23: slower at first (10%), topping out at 60% of the lance's own top speed with every speed card counted;
+	# the pieces do not pierce, and the split flashes.
+	var speed: float = maxf(Vector2(velocity).length(), 300.0)
+	var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity")) * float(up.top_share)
+	for side in [-1.0, 1.0]:
+		var piece: Dictionary = bullet.duplicate(true)
+		piece.pos = at
+		piece.split = true
+		piece.boomerang = false # the pieces fly on; only the lance comes back
+		piece.returning = false
+		piece.damage = float(bullet.damage) * float(up.split_share)
+		piece.velocity = Vector2(velocity).rotated(float(up.split_angle) * side).normalized() * speed * float(up.start_speed)
+		piece.accel = maxf(600.0, float(bullet.get("accel", 0.0)))
+		piece.max_speed = top
+		piece.bounce_left = 1
+		piece.radius = float(bullet.get("radius", 5.0)) * 0.55 # small (2026-10-24)
+		piece.pierce = 0
+		piece.hit = {}
+		s.bullets.append(piece)
 
 ## Distance along `direction` from `from` to the edge of the field, and whether the edge hit is a side wall.
 static func ray_exit(field: Rect2, from: Vector2, direction: Vector2) -> Array:
@@ -418,14 +432,24 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 	var first := ray_exit(beam_field, from, direction)
 	var length: float = first[0]
 	_beam_segment(s, from, direction, length, base, shot, procs)
-	var corner: Vector2 = from + direction * length
-	var bounced := direction
-	if bool(first[1]): bounced.x = -bounced.x
-	else: bounced.y = -bounced.y
-	var second := ray_exit(beam_field, corner, bounced)
-	_beam_segment(s, corner, bounced, second[0], base * 1.5, shot, procs)
-	s.beams.append({"from": from, "to": corner, "life": 0.16, "max": 0.16})
-	s.beams.append({"from": corner, "to": corner + bounced * float(second[0]), "life": 0.16, "max": 0.16})
+	s.beams.append({"from": from, "to": from + direction * length, "life": 0.16, "max": 0.16})
+	# 2026-10-28 (user): 반사탄 adds a second wall bounce to the beam too, and 굴절 분열 splits two pieces off at its first wall.
+	var bounces := 1 + (1 if s.stat("perk_bounce") > 0 else 0)
+	var start: Vector2 = from
+	var heading := direction
+	var exit: Array = first
+	var segment_damage := base
+	for k in bounces:
+		var corner: Vector2 = start + heading * float(exit[0])
+		if k == 0 and s.StartUpgrades.active(s, "su_piercer_refract"):
+			refract_pieces(s, {"damage": amount, "radius": 5.0, "crit": crit, "age": 0.0, "hit": {}, "style": String(s.ship_id)}, corner, heading * 600.0)
+		if bool(exit[1]): heading.x = -heading.x
+		else: heading.y = -heading.y
+		exit = ray_exit(beam_field, corner, heading)
+		segment_damage *= 1.5
+		_beam_segment(s, corner, heading, exit[0], segment_damage, shot, procs)
+		s.beams.append({"from": corner, "to": corner + heading * float(exit[0]), "life": 0.16, "max": 0.16})
+		start = corner
 	s.shots_fired += 1
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:
@@ -462,7 +486,11 @@ static func boomerang_turn(bullet: Dictionary) -> void:
 
 static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool:
 	# A shot that still has a wall bounce bounces first (굴절 분열 splits there), then returns (2026-10-24: both apply together).
-	if not bool(bullet.get("returning", false)) and ((not (s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)).grow(-4.0).has_point(bullet.pos) and int(bullet.get("bounce_left", 0)) <= 0) or float(bullet.age) >= 5.0):
+	# 2026-10-28 fix: a shot that has just bounced sits on the wall; it only turns at a wall it is flying into, so the bounce shows
+	# and the next wall (or the end of its pierce) sends it back.
+	var box: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
+	var at_wall: bool = not box.grow(-4.0).has_point(bullet.pos) and Vector2(bullet.velocity).dot(box.get_center() - Vector2(bullet.pos)) < 0.0
+	if not bool(bullet.get("returning", false)) and ((at_wall and int(bullet.get("bounce_left", 0)) <= 0) or float(bullet.age) >= 5.0):
 		boomerang_turn(bullet)
 	if not bool(bullet.get("returning", false)): return false
 	var speed: float = maxf(bullet.velocity.length(), 300.0) * 1.15
