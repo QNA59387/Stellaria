@@ -811,6 +811,20 @@ func _build_ui() -> void:
 	boss_label.add_theme_font_size_override("font_size",18)
 	boss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_label.visible = false # the bar already shows name, phase and health (user request 2026-10-20)
+	# The countdown sits on its own small plate (2026-10-28, 13절: it floated as bare text): dark glass, a cyan rim, cut corners.
+	boss_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.02, 0.06, 0.14, 0.82)
+	plate.border_color = Color(0.35, 0.85, 1.0, 0.75)
+	plate.set_border_width_all(1)
+	plate.border_width_bottom = 2
+	plate.set_corner_radius_all(3)
+	plate.corner_detail = 1
+	plate.content_margin_left = 22; plate.content_margin_right = 22
+	plate.content_margin_top = 4; plate.content_margin_bottom = 5
+	plate.shadow_color = Color(0.2, 0.7, 1.0, 0.18); plate.shadow_size = 6
+	boss_label.add_theme_stylebox_override("normal", plate)
+	boss_label.add_theme_color_override("font_color", Color(0.86, 0.95, 1.0))
 	boss_status.add_child(boss_label)
 	boss_health = BossBar.new()
 	boss_health.name = "BossHealth"
