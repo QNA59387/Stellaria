@@ -372,12 +372,12 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	bullet.bounce_left = int(bullet.bounce_left) - 1
 	# 굴절 분열 (피어서): the shot that bounces is replaced by two shots of 75% each, splitting apart, starting at half speed and
 	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
-	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)):
+	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)) and not bool(bullet.get("refracted", false)):
 		refract_pieces(s, bullet, bullet.pos, bullet.velocity)
 		# 2026-10-28 (user): the lance itself lives on when it still has work -- a returning shot comes back, a shot with another
 		# wall bounce (반사탄) bounces on -- and it splits only at its first wall.
 		if bool(bullet.get("boomerang", false)) or int(bullet.bounce_left) > 0:
-			bullet.split = true
+			bullet.refracted = true # splits no more, but stays the lance (`split` would draw it as a piece)
 			bullet.hit = {}
 			bullet.target_id = 0
 			return false

@@ -23,7 +23,7 @@ func fly(s: RefCounted, frames: int = 600) -> Dictionary:
 	s.bullets.clear()
 	s.fire_bullet(Vector2(640, 360), Vector2.RIGHT, 10.0)
 	var lance: Dictionary = s.bullets[0]
-	var seen := {"bounced": false, "returned": false, "pieces": 0, "lance_alive_after_split": false}
+	var seen := {"bounced": false, "returned": false, "pieces": 0, "lance_alive_after_split": false, "lance_drawn_as_piece": false}
 	var last_vx: float = lance.velocity.x
 	for f in frames:
 		s.tick(1.0 / 60.0, Vector2.ZERO, Vector2(640, 0), false)
@@ -34,6 +34,7 @@ func fly(s: RefCounted, frames: int = 600) -> Dictionary:
 		var pieces := 0
 		for b: Dictionary in s.bullets:
 			if b != lance and bool(b.get("split", false)): pieces += 1
+		if bool(lance.get("split", false)): seen.lance_drawn_as_piece = true
 		seen.pieces = maxi(int(seen.pieces), pieces)
 		if pieces > 0: seen.lance_alive_after_split = true
 	return seen
@@ -46,7 +47,7 @@ func verify() -> void:
 	# 굴절 분열 + 돌아오는 탄: two pieces split off and the lance itself returns.
 	s = fresh("su_piercer_refract"); s.stats["perk_boomerang"] = 1.0
 	r = fly(s)
-	check(r.pieces == 2 and r.lance_alive_after_split and r.returned, "refract + return: two pieces and the lance comes back (%s)" % str(r))
+	check(r.pieces == 2 and r.lance_alive_after_split and r.returned and not r.lance_drawn_as_piece, "refract + return: two pieces and the lance comes back (%s)" % str(r))
 	# 굴절 분열 + 반사탄: splits at the first wall only, the lance bounces on.
 	s = fresh("su_piercer_refract"); s.stats["perk_bounce"] = 1.0
 	r = fly(s)
