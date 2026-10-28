@@ -85,7 +85,8 @@ void fragment() { float g = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)); COLOR = vec4
 func _process(_dt: float) -> void:
 	if run == null or index >= run.state.cards.size(): return
 	# A card broken by 등급 상승 turns black and white (2026-10-28).
-	var broken: bool = bool(run.state.cards[index].get("destroyed", false)) or (run.state.special_draw and _reverse >= 0.25)
+	var fx_on: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH
+	var broken: bool = (bool(run.state.cards[index].get("destroyed", false)) and not fx_on) or (run.state.special_draw and _reverse >= 0.25)
 	if broken and material == null:
 		var grey := ShaderMaterial.new()
 		grey.shader = Shader.new()
@@ -116,7 +117,8 @@ func _process(_dt: float) -> void:
 	var revealing: bool = revealed >= 0.0 and float(run.card_age) - revealed < FLIP_TIME + BURST_TIME
 	var moving: bool = not is_equal_approx(before_lift, _lift) or not is_equal_approx(before_dim, _dim) or not is_equal_approx(before_reverse, _reverse)
 	_redraw_elapsed += _dt
-	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving
+	var upgrading: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < 1.6
+	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving or upgrading
 	# A glitch card keeps moving (2026-10-28 user request: its glitch should animate), redrawn at 30 Hz only.
 	var glitchy: bool = index < run.state.cards.size() and (run.state.cards[index].has("glitch") or bool(run.state.cards[index].get("glitch_family", false)))
 	if glitchy and not active and _redraw_elapsed >= 1.0 / 30.0: active = true
@@ -183,6 +185,9 @@ func _is_perk() -> bool:
 	return index >= 0 and index < run.state.cards.size() and bool(run.state.cards[index].get("perk", false))
 
 func _tier() -> int:
+	var fx: Dictionary = run.upgrade_fx
+	if not fx.is_empty() and int(fx.index) == index and fx.has("before") and float(run.card_age) - float(fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH:
+		return clampi(int(fx.before.tier), 0, TIER_COLORS.size() - 1) # the old rarity until the flash
 	return clampi(int(run.state.cards[index].tier), 0, TIER_COLORS.size() - 1)
 
 func _center(dealt: float) -> Vector2:
@@ -351,6 +356,10 @@ func _draw() -> void:
 	var flip: float = phase[1]
 	var since: float = phase[2]
 	var card: Dictionary = run.state.cards[index]
+	# While 등급 상승 is still whitening or flashing, the old card is shown; the new one appears as the colour clears.
+	var fx: Dictionary = run.upgrade_fx
+	if not fx.is_empty() and int(fx.index) == index and float(run.card_age) - float(fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH and fx.has("before"):
+		card = fx.before
 	var tier := _tier()
 	var hovered := _art_rect().has_point(get_local_mouse_position()) and dealt >= 1.0
 	var swing := 0.0 if flip < 0.0 or flip >= 1.0 else sin(flip * PI)
@@ -380,6 +389,7 @@ func _draw() -> void:
 		_draw_back(rect, tier, hovered, dealt, charge, beat)
 	else:
 		_draw_front(rect, card, tier, since)
+	_draw_upgrade_fx(rect)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_term_help()
 
@@ -654,3 +664,30 @@ func _draw_glitch_plate(rect: Rect2) -> void:
 		draw_string(FONT_TITLE, at + Vector2(-split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(0.2, 0.95, 1.0, 0.8))
 		draw_string(FONT_TITLE, at + Vector2(split, 0), "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, Color(1.0, 0.6, 0.95, 0.8))
 	draw_string(FONT_TITLE, at, "글리치", HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 13, GLITCH_MARK)
+
+## 등급 상승 (2026-10-29 user): the card fills with white ("이이잉"), and once white it flashes green (success), red (fail) or
+## black (break) before clearing to show what it became. Drawn over the card in its own transform.
+func _draw_upgrade_fx(rect: Rect2) -> void:
+	var fx: Dictionary = run.upgrade_fx
+	if fx.is_empty() or int(fx.index) != index: return
+	var t: float = float(run.card_age) - float(fx.start)
+	var charge: float = run.UPGRADE_CHARGE
+	var flash: float = run.UPGRADE_FLASH
+	var clear: float = run.UPGRADE_CLEAR
+	if t > charge + flash + clear: return
+	var shape := _cut_points(rect)
+	if t < charge:
+		var u := t / charge
+		draw_colored_polygon(shape, Color(1, 1, 1, 0.92 * u * u))
+		var y := rect.end.y - rect.size.y * u
+		draw_line(Vector2(rect.position.x + 6.0, y), Vector2(rect.end.x - 6.0, y), Color(1, 1, 1, 0.9), 3.0, true)
+		draw_polyline(_closed(shape), Color(1, 1, 1, 0.5 + 0.5 * u), 2.0 + 4.0 * u + sin(t * 60.0) * u, true)
+		return
+	var colour: Color = {"success": Color(0.25, 1.0, 0.45), "fail": Color(1.0, 0.25, 0.25), "break": Color(0.02, 0.02, 0.03)}.get(String(fx.result), Color.WHITE)
+	if t < charge + flash:
+		var f := (t - charge) / flash
+		draw_colored_polygon(shape, Color(1, 1, 1, 0.92).lerp(colour, minf(1.0, f * 3.0)))
+		draw_polyline(_closed(shape), colour.lightened(0.3), 5.0, true)
+		return
+	var fade := 1.0 - (t - charge - flash) / clear
+	draw_colored_polygon(shape, Color(colour, 0.85 * fade))

@@ -1473,10 +1473,18 @@ func _reroll_level_card(index: int) -> void:
 	card_replaced_at[index] = previous_age
 
 ## 등급 상승 on one card: success turns it over again as its new self; a fail or a break keeps it face up (a break greys it).
+## The running 등급 상승 effect on one card: {index, start (card_age), result}; CardView draws it.
+var upgrade_fx: Dictionary = {}
+const UPGRADE_CHARGE := 0.8
+const UPGRADE_FLASH := 0.35
+const UPGRADE_CLEAR := 0.35
+
 func _upgrade_level_card(index: int) -> void:
+	if not upgrade_fx.is_empty() and card_age - float(upgrade_fx.start) < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return # one at a time
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	var previous_ids := state.cards.map(func(c: Dictionary) -> String: return String(c.id))
+	var before: Dictionary = state.cards[index] if index >= 0 and index < state.cards.size() else {}
 	var result := state.upgrade_level_card(index)
 	if result == "": return
 	var redrawn: bool = state.cards.map(func(c: Dictionary) -> String: return String(c.id)) != previous_ids and result == "break"
@@ -1484,10 +1492,10 @@ func _upgrade_level_card(index: int) -> void:
 	if redrawn: return # every card broke: a fresh offer with its own reveal
 	card_age = previous_age
 	manual_reveals = previous_reveals
-	if result == "success" and index < manual_reveals.size():
-		manual_reveals[index] = previous_age + CardView.DEAL_TIME
-		card_replaced_at[index] = previous_age
-	elif index < manual_reveals.size():
+	# 2026-10-29 (user): no re-deal -- the card stays face up, whitens over UPGRADE_CHARGE s, flashes the result colour
+	# (green success, red fail, black break) and clears onto what it became.
+	upgrade_fx = {"index": index, "start": card_age, "result": result, "before": before}
+	if index < manual_reveals.size():
 		# Failure and destruction must remain readable.  Older input could activate the
 		# control while its card was still face-down, leaving an unknown but clickable card.
 		manual_reveals[index] = minf(manual_reveals[index], card_age - CardView.FLIP_TIME - 0.01) if manual_reveals[index] >= 0.0 else card_age - CardView.FLIP_TIME - 0.01

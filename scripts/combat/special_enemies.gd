@@ -395,7 +395,7 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 		var angle := i*TAU/count
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
 			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":7.0,
-			"source":19,"age":0.0,"temporal":true,"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
+			"source":19,"age":0.0,"temporal":true,"no_summon":bool(e.get("summoned",false)),"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
 	s.event.emit("pulse_core_shot")
 
@@ -688,8 +688,10 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			target.speed = float(target.speed)*(1.0+BUFF_SPEED)
 			target.speed_factor = float(target.get("speed_factor",1.0))*(1.0+BUFF_SPEED)
 			s.effect.emit("enemy_buff",target.pos,amplifier.pos,float(target.radius)+12.0)
-		s.effect.emit("buff_cast",amplifier.pos,Vector2.ZERO,BUFF_RADIUS)
-		s.event.emit("shield_cast")
+		# The infected one reaches the whole screen every second: its field is drawn over everything instead of a burst each time.
+		if not bool(amplifier.get("infected",false)):
+			s.effect.emit("buff_cast",amplifier.pos,Vector2.ZERO,BUFF_RADIUS)
+			s.event.emit("shield_cast")
 	for lens: Dictionary in living:
 		if int(lens.kind) != 15 or float(s.ult_freeze) > 0.0: continue # 절대영도: the lens stands still too
 		lens.lens_sound_timer = maxf(0,float(lens.get("lens_sound_timer",0))-dt)

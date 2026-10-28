@@ -5,7 +5,7 @@ const KINDS := [6, 7, 8]
 const MAX_COMETS := 2
 const DAMAGE := {6: 8.0, 7: 6.0, 8: 7.0}
 # User request 2026-10-15: 연사 (7) fires at 0.8x the speed, so its period is 0.6 / 0.8 = 0.75 s.
-const PERIOD := {6: 2.0, 7: 0.75, 8: 2.0}
+const PERIOD := {6: 2.0, 7: 0.5, 8: 2.0} # 연사 faster (2026-10-29 user; was 0.75)
 
 static func roll_kind(s: RefCounted) -> int:
 	var opening_count := 0
@@ -77,13 +77,13 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 	var origin: Vector2 = Muzzle.origin(int(e.kind), e.pos, float(e.radius), e.pos + Vector2.from_angle(angle) * 100.0)
 	if int(e.kind) == 8:
 		if bool(e.get("infected", false)):
-			# Twelve curved lanes, 24 degrees apart. Alternating curvature keeps
+			# Sixteen curved lanes, 22.5 degrees apart (2026-10-29: more shots; was 12). Alternating curvature keeps
 			# the gaps moving without collapsing every shot onto one point.
-			for i in 12:
-				var bullet := shot(s, e, angle + deg_to_rad((float(i) - 5.5) * 24.0), origin)
+			for i in 16:
+				var bullet := shot(s, e, angle + deg_to_rad((float(i) - 7.5) * 22.5), origin)
 				if not bullet.is_empty(): bullet.curve_rate = deg_to_rad(34.0) * (-1.0 if i % 2 == 0 else 1.0)
 		else:
-			for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
+			for i in range(-3, 4): shot(s, e, angle + i * 0.14, origin) # seven shots (2026-10-29; was five)
 	else: shot(s, e, angle, origin)
 	if hacked:
 		for bullet: Dictionary in s.hostile.slice(before): s.Hack.make_ally(s, e, bullet, s.Effects.HOSTILE_SCALE)

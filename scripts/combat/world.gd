@@ -2907,19 +2907,23 @@ func _draw_world() -> void:
 			glows.append([enemy.pos, 60.0 + 30.0 * progress, Color(lane, 0.25)])
 		if kind == 10:
 			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
-			draw_arc(enemy.pos,Special.BUFF_RADIUS,0,TAU,72,Color(enemy_color,0.26),1,false)
+			# The infected one reaches every meteor on screen (2026-10-29 user): its field covers the whole screen, steady, no growing ring.
+			var field_r: float = 1500.0 if bool(enemy.get("infected", false)) else Special.BUFF_RADIUS
+			if bool(enemy.get("infected", false)): buff_progress = 0.6
+			draw_arc(enemy.pos,field_r,0,TAU,72,Color(enemy_color,0.26),1,false)
 			# 2026-10-28 (user drawing): a ring grows from the crystal out to the field's edge over the charge, and the cast (buff_cast)
 			# bursts when it gets there -- instead of a small ring turning round the crystal.
-			var grow: float = float(enemy.radius) + (Special.BUFF_RADIUS - float(enemy.radius)) * buff_progress * buff_progress
-			draw_circle(enemy.pos, grow, Color(enemy_color, 0.05 + 0.07 * buff_progress))
-			draw_arc(enemy.pos, grow, 0.0, TAU, 72, Color(enemy_color.lightened(0.3), 0.45 + 0.5 * buff_progress), 2.0 + 3.0 * buff_progress, true)
-			draw_arc(enemy.pos, grow * 0.86, 0.0, TAU, 64, Color(enemy_color, 0.25 * buff_progress), 1.5, true)
+			if not bool(enemy.get("infected", false)): # the infected one is a steady field only
+				var grow: float = float(enemy.radius) + (field_r - float(enemy.radius)) * buff_progress * buff_progress
+				draw_circle(enemy.pos, grow, Color(enemy_color, 0.05 + 0.07 * buff_progress))
+				draw_arc(enemy.pos, grow, 0.0, TAU, 72, Color(enemy_color.lightened(0.3), 0.45 + 0.5 * buff_progress), 2.0 + 3.0 * buff_progress, true)
+				draw_arc(enemy.pos, grow * 0.86, 0.0, TAU, 64, Color(enemy_color, 0.25 * buff_progress), 1.5, true)
 			# The field: a faint tint and motes drifting up through it.
-			draw_circle(enemy.pos, Special.BUFF_RADIUS, Color(enemy_color, 0.03 + 0.05 * buff_progress))
+			draw_circle(enemy.pos, field_r, Color(enemy_color, 0.03 + 0.05 * buff_progress))
 			for mote_index in 10:
 				var mote_cycle: float = fposmod(state.elapsed * 0.4 + float(mote_index) * 0.1, 1.0)
 				var mote_angle: float = float(mote_index) * 2.4 + state.elapsed * 0.2
-				var mote_at: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(mote_angle) * Special.BUFF_RADIUS * (0.3 + 0.7 * fposmod(float(mote_index) * 0.37, 1.0)) + Vector2(0.0, -mote_cycle * 40.0)
+				var mote_at: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(mote_angle) * field_r * (0.3 + 0.7 * fposmod(float(mote_index) * 0.37, 1.0)) + Vector2(0.0, -mote_cycle * 40.0)
 				draw_circle(mote_at, 2.4 * sin(mote_cycle * PI) + 0.6, Color(enemy_color.lightened(0.4), 0.7 * sin(mote_cycle * PI)))
 		if kind == 26:
 			var rush_direction: Vector2 = enemy.velocity.normalized() if enemy.velocity.length_squared() > 0 else enemy.pos.direction_to(enemy.get("aim",state.player))
