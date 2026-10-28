@@ -57,12 +57,15 @@ func _process(_dt: float) -> void:
 		(material as ShaderMaterial).set_shader_parameter("sample_uv", position / viewport_size)
 
 func _draw() -> void:
+	# Every outline first, then every colour stroke: where two arms meet, the second arm's outline no longer cuts into the first
+	# arm's colour (2026-10-28 user report).
 	for stroke: Array in STROKES:
 		var corner := Vector2(float(stroke[0]), float(stroke[1]))
 		var tip := corner + Vector2(float(stroke[2]), float(stroke[3]))
 		var along := (tip - corner).normalized()
-		# The outline: a dark stroke a little longer and wider than the colour, so it rims the ends as well as the sides.
 		draw_line(corner - along * 1.5, tip + along * 1.5, Color.BLACK, 5.5)
-		draw_line(corner, tip, Color.RED, 2.5)
-	draw_circle(Vector2.ZERO, 3.4, Color.BLACK, true, -1.0, true)
-	draw_circle(Vector2.ZERO, 2.0, Color.GREEN, true, -1.0, true)
+	draw_circle(Vector2.ZERO, 4.0, Color.BLACK, true, -1.0, true) # the centre dot's own outline
+	for stroke: Array in STROKES:
+		var corner := Vector2(float(stroke[0]), float(stroke[1]))
+		draw_line(corner, corner + Vector2(float(stroke[2]), float(stroke[3])), Color.RED, 2.5)
+	draw_circle(Vector2.ZERO, 2.2, Color.GREEN, true, -1.0, true)

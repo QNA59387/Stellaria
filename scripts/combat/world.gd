@@ -603,13 +603,15 @@ func _draw_rewind_preview() -> void:
 	if preview or state.ship_id != "orion" or not state.ult_ready() or state.ult_rewind > 0.0: return
 	var log: Array = state.rewind_log
 	if log.size() < 2: return
-	var step := maxi(1, int(round(float(log.size()) / 28.0)))
-	for i in range(0, log.size(), step):
-		var sample: Dictionary = log[i]
-		var dash_sample := bool(sample.get("dashing", false))
-		var alpha := 0.22 + 0.36 * float(i) / float(log.size() - 1)
-		draw_circle(Vector2(sample.pos), 3.2 if dash_sample else 2.0, Color(0.55, 0.82, 1.0, alpha))
-		if dash_sample: draw_arc(Vector2(sample.pos), 6.5, 0.0, TAU, 12, Color(0.8, 0.94, 1.0, alpha * 0.85), 1.2, false)
+	# 2026-10-28 user request: long dashes that stay where they were laid (each sample keeps its own number, so the pattern does
+	# not crawl as the oldest samples drop off), not a row of dots.
+	for i in log.size() - 1:
+		var a: Dictionary = log[i]
+		var b: Dictionary = log[i + 1]
+		if int(a.get("n", i)) % 5 >= 3: continue # three samples drawn, two left open
+		var alpha := 0.30 + 0.40 * float(i) / float(log.size() - 1)
+		var wide := 3.0 if bool(a.get("dashing", false)) else 2.0
+		draw_line(Vector2(a.pos), Vector2(b.pos), Color(0.55, 0.82, 1.0, alpha), wide, true)
 	var destination: Dictionary = log[0]
 	var ghost_at := Vector2(destination.pos)
 	var ghost_aim := Vector2(destination.get("aim", state.aim))
@@ -620,8 +622,6 @@ func _draw_rewind_preview() -> void:
 	draw_set_transform(Vector2.ZERO)
 	var pulse := 2.5 * sin(real_elapsed * 6.0)
 	draw_arc(ghost_at, 34.0 + pulse, 0.0, TAU, 40, Color(0.70, 0.90, 1.0, 0.65), 2.0, false)
-	draw_string_outline(UI_FONT, ghost_at + Vector2(-54.0, -42.0), "5초 전", HORIZONTAL_ALIGNMENT_CENTER, 108.0, 15, 4, Color(0.02, 0.05, 0.12, 0.9))
-	draw_string(UI_FONT, ghost_at + Vector2(-54.0, -42.0), "5초 전", HORIZONTAL_ALIGNMENT_CENTER, 108.0, 15, Color(0.72, 0.91, 1.0, 0.85))
 
 ## The shield breaking (2026-10-22: it vanished all at once): the rim splits into twelve pieces that drift out, turn and sink
 ## as they fade over 0.6 s, the body's last light dies away and a few glass splinters fall.

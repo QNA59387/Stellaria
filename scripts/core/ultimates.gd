@@ -90,7 +90,9 @@ static func record(s: RefCounted, dt: float) -> void:
 	s.rewind_clock += dt
 	if s.rewind_clock < REWIND_STEP: return
 	s.rewind_clock = 0.0
-	s.rewind_log.append(snapshot(s))
+	var sample := snapshot(s)
+	sample.n = roundi(float(s.elapsed) / REWIND_STEP) # a fixed sample number: the preview's dashes stay where they were laid
+	s.rewind_log.append(sample)
 	while s.rewind_log.size() > int(REWIND_SPAN / REWIND_STEP): s.rewind_log.pop_front()
 
 static func _orion(s: RefCounted) -> void:
