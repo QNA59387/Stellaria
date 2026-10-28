@@ -72,9 +72,9 @@ export function validateScore(value) {
   return { row: JSON.parse(text), text };
 }
 
-async function readBody(request) {
+async function readBody(request, limit = 32768) {
   const length = Number(request.headers.get("content-length") || 0);
-  if (length > 32768) return null;
+  if (length > limit) return null;
   if (!request.body) return null;
   const reader = request.body.getReader();
   const chunks = [];
@@ -84,7 +84,7 @@ async function readBody(request) {
       const { done, value } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > 32768) { await reader.cancel(); return null; }
+      if (size > limit) { await reader.cancel(); return null; }
       chunks.push(value);
     }
     const bytes = new Uint8Array(size);
@@ -93,6 +93,55 @@ async function readBody(request) {
     return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   } catch { return null; }
   finally { reader.releaseLock(); }
+}
+
+function validatePerformance(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const id = typeof value.id === "string" ? value.id : "";
+  const ship = typeof value.ship === "string" ? value.ship : "";
+  if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(id)) return null;
+  if (!["orion", "flare", "splitter", "titan", "swift", "piercer"].includes(ship)) return null;
+  if (!Array.isArray(value.samples) || value.samples.length < 1 || value.samples.length > 5000) return null;
+  if (!Array.isArray(value.spikes) || value.spikes.length > 500) return null;
+  if (typeof value.summary !== "string" || value.summary.length > 65536 || /[\u0000]/.test(value.summary)) return null;
+  const duration = Number(value.duration);
+  if (!Number.isFinite(duration) || duration < 0 || duration > 86400) return null;
+  const row = { version: 1, id, ship, duration, created_at: typeof value.created_at === "string" ? value.created_at.slice(0, 40) : "", summary: value.summary, samples: value.samples, spikes: value.spikes };
+  const text = JSON.stringify(row);
+  // Full runs commonly reach 1.2-2.5 MiB. Keep the original sample stream so
+  // a later bottleneck analysis can inspect the exact run rather than a lossy
+  // summary, while still bounding storage and request amplification.
+  if (new TextEncoder().encode(text).length > 4 * 1024 * 1024) return null;
+  return { row, text };
+}
+
+async function savePerformance(request, env, event) {
+  const valid = validatePerformance(await readBody(request, 4 * 1024 * 1024));
+  if (!valid) return json(400, { error: "Invalid performance report" });
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO performance_reports
+     (event_id, report_id, recorded_at, ship, duration, sample_count, payload)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).bind(event, valid.row.id, now, valid.row.ship, valid.row.duration, valid.row.samples.length, valid.text).run();
+  return json(200, { id: valid.row.id, saved: true });
+}
+
+async function listPerformance(env, event) {
+  const result = await env.DB.prepare(
+    `SELECT report_id AS id, recorded_at, ship, duration, sample_count
+     FROM performance_reports WHERE event_id = ? ORDER BY recorded_at DESC LIMIT 200`
+  ).bind(event).all();
+  return json(200, { reports: result.results || [] });
+}
+
+async function getPerformance(env, event, id) {
+  const row = await env.DB.prepare(
+    "SELECT payload FROM performance_reports WHERE event_id = ? AND report_id = ?"
+  ).bind(event, id).first();
+  if (!row) return json(404, { error: "Not found" });
+  try { return json(200, JSON.parse(row.payload)); }
+  catch { return json(500, { error: "Damaged report" }); }
 }
 
 async function listScores(env, event) {
@@ -123,7 +172,11 @@ async function saveScore(request, env, event) {
 
 function isAdmin(request, env) {
   const secret = env.ADMIN_TOKEN || "";
-  return secret.length >= 32 && request.headers.get("x-admin-token") === secret;
+  if (secret.length >= 32 && request.headers.get("x-admin-token") === secret) return true;
+  // 2026-10-28 (user): anyone who knows the ranking's admin PIN may rename or delete, from any computer.
+  // ADMIN_PIN is a Worker secret; without it only the token works.
+  const pin = env.ADMIN_PIN || "";
+  return pin.length >= 4 && request.headers.get("x-admin-pin") === pin;
 }
 
 async function adminMutation(request, env, event) {
@@ -153,9 +206,17 @@ export default {
     try {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json(200, { ok: true });
-    if (url.pathname !== "/scores") return json(404, { error: "Not found" });
+    if (url.pathname !== "/scores" && url.pathname !== "/performance" && !url.pathname.startsWith("/performance/")) return json(404, { error: "Not found" });
     const auth = eventFor(request, env);
     if (auth.error) return auth.error;
+    if (url.pathname === "/performance" && request.method === "GET") return await listPerformance(env, auth.event);
+    if (url.pathname === "/performance" && request.method === "POST") return await savePerformance(request, env, auth.event);
+    if (url.pathname.startsWith("/performance/") && request.method === "GET") {
+      const id = decodeURIComponent(url.pathname.slice("/performance/".length));
+      if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(id)) return json(400, { error: "Invalid id" });
+      return await getPerformance(env, auth.event, id);
+    }
+    if (url.pathname !== "/scores") return json(404, { error: "Not found" });
     if (request.method === "GET") return await listScores(env, auth.event);
     if (request.method === "POST") return await saveScore(request, env, auth.event);
     if (request.method === "PATCH" || request.method === "DELETE") return await adminMutation(request, env, auth.event);

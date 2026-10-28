@@ -137,3 +137,13 @@ test("remote mutations require the separate admin secret", async () => {
   const afterRetry = await worker.fetch(new Request("https://example.test/scores", {headers:common}), env);
   assert.deepEqual((await afterRetry.json()).rows, [], "late offline retry cannot resurrect an admin-deleted run");
 });
+
+test("anyone with the admin PIN may rename (2026-10-28)", async () => {
+  const env = { DB: new FakeDB(), EVENT_TOKENS: JSON.stringify({ alpha: "token-a" }), ADMIN_PIN: "1128" };
+  const common = { "x-event-id": "alpha", authorization: "Bearer token-a", "content-type": "application/json" };
+  await worker.fetch(new Request("https://example.test/scores", { method: "POST", headers: common, body: JSON.stringify({ id: "p", name: "원래", score: 1, time: 1 }) }), env);
+  const wrong = await worker.fetch(new Request("https://example.test/scores", { method: "PATCH", headers: { ...common, "x-admin-pin": "0000" }, body: JSON.stringify({ id: "p", name: "x" }) }), env);
+  assert.equal(wrong.status, 403);
+  const right = await worker.fetch(new Request("https://example.test/scores", { method: "PATCH", headers: { ...common, "x-admin-pin": "1128" }, body: JSON.stringify({ id: "p", name: "수정" }) }), env);
+  assert.equal(right.status, 200);
+});

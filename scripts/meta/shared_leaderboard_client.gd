@@ -27,6 +27,7 @@ var _admin_token := ""
 var _admin_queue: Array[Dictionary] = []
 var watching := false # a ranking screen is open: poll
 var _poll_left := 0.0
+var last_sync_at := ""
 
 func setup(config_path: String = "user://leaderboard.json", state_folder: String = "") -> void:
 	_retry_rng.randomize()
@@ -59,6 +60,17 @@ func queue_score(row: Dictionary) -> bool:
 	rows_changed.emit()
 	return true
 
+func queue_performance(report: Dictionary) -> bool:
+	if state == null or not state.enabled: return false
+	if not state.enqueue_performance(report):
+		_set_status("성능 기록은 로컬 저장됐지만 공유 전송 대기 파일을 쓰지 못했습니다.")
+		return false
+	_set_status("성능 기록 보관 완료 · Cloudflare 전송 대기")
+	retry_attempt = 0
+	next_retry_msec = 0
+	call_deferred("_pump")
+	return true
+
 func merged_rows(local_rows: Array) -> Array:
 	return state.merged(local_rows) if state != null and state.enabled else local_rows
 
@@ -83,8 +95,11 @@ static func _read_admin_token() -> String:
 			if text.length() >= 32: return text
 	return ""
 
+## The PIN typed into the ranking (2026-10-28 user: anyone who knows it may administer, on any computer). Kept in memory only.
+var admin_pin := ""
+
 func can_admin() -> bool:
-	return is_enabled() and _admin_token != ""
+	return is_enabled() and (_admin_token != "" or admin_pin != "")
 
 ## Rename (name != "") or delete a shared row for every computer; the answer comes as admin_finished.
 func admin_change(run_id: String, new_name: String = "") -> bool:
@@ -94,7 +109,7 @@ func admin_change(run_id: String, new_name: String = "") -> bool:
 	return true
 
 func _process(delta: float) -> void:
-	if watching and not busy:
+	if watching and not busy and next_retry_msec == 0:
 		_poll_left -= delta
 		if _poll_left <= 0.0:
 			_poll_left = POLL_SECONDS
@@ -117,6 +132,11 @@ func _pump() -> void:
 		_request_kind = "post"
 		_request_id = String(row.get("id", ""))
 		_send(HTTPClient.METHOD_POST, "/scores", JSON.stringify(row))
+	elif not state.perf_pending.is_empty():
+		var report: Dictionary = state.first_performance()
+		_request_kind = "performance_post"
+		_request_id = String(report.get("id", ""))
+		_send(HTTPClient.METHOD_POST, "/performance", JSON.stringify(report))
 	elif refresh_after_upload:
 		refresh_after_upload = false
 		_request_kind = "get"
@@ -126,7 +146,9 @@ func _pump() -> void:
 func _send(method: int, route: String, body: String = "") -> void:
 	busy = true
 	var headers := ["Accept: application/json", "Authorization: Bearer " + state.token, "X-Event-ID: " + state.event_id]
-	if _request_kind == "admin": headers.append("X-Admin-Token: " + _admin_token)
+	if _request_kind == "admin":
+		if _admin_token != "": headers.append("X-Admin-Token: " + _admin_token)
+		if admin_pin != "": headers.append("X-Admin-Pin: " + admin_pin)
 	if body != "": headers.append("Content-Type: application/json")
 	var error := _http.request(state.url + route, headers, method, body)
 	if error != OK:
@@ -168,16 +190,17 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 	if json.parse(body.get_string_from_utf8()) != OK or not json.data is Dictionary:
 		_retry("공유 서버 응답이 올바르지 않습니다 · 자동 재시도 중")
 		return
-	if _request_kind == "post":
+	if _request_kind in ["post", "performance_post"]:
 		if not json.data.get("id") is String or json.data.id != _request_id or not json.data.get("saved") is bool or not json.data.saved:
 			_retry("공유 서버 저장 확인 응답이 올바르지 않습니다 · 자동 재시도 중")
 			return
-		if not state.acknowledge(_request_id):
+		var acknowledged: bool = state.acknowledge(_request_id) if _request_kind == "post" else state.acknowledge_performance(_request_id)
+		if not acknowledged:
 			_retry("공유 저장 확인을 기록하지 못했습니다 · 다시 확인합니다")
 			return
-		refresh_after_upload = true
+		if _request_kind == "post": refresh_after_upload = true
 		retry_attempt = 0
-		_set_status("공유 전송 완료" if state.pending.is_empty() else "공유 전송 중 · %d개 남음" % state.pending.size())
+		_set_status("Cloudflare 성능 기록 전송 완료" if _request_kind == "performance_post" else ("공유 전송 완료" if state.pending.is_empty() else "공유 전송 중 · %d개 남음" % state.pending.size()))
 		rows_changed.emit()
 		_pump()
 	else:
@@ -190,6 +213,7 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 			return
 		retry_attempt = 0
 		next_retry_msec = 0
+		last_sync_at = Time.get_time_string_from_system()
 		_set_status("공유 연결됨")
 		rows_changed.emit()
 		_pump() # A new score may have been queued while GET was in flight.
@@ -204,6 +228,12 @@ func _retry(message: String) -> void:
 	retry_attempt = mini(retry_attempt + 1, RETRY_SECONDS.size() - 1)
 
 func _set_status(value: String) -> void:
+	if state != null and state.enabled:
+		value += " · 서버 기록 %d개" % state.cached_rows.size()
+		if last_sync_at != "": value += " · 갱신 " + last_sync_at
+		else: value += " · 저장된 목록 (연결 확인 중)"
+		if not state.pending.is_empty(): value += " · 미전송 %d개 (랭킹 미반영)" % state.pending.size()
+		if not state.perf_pending.is_empty(): value += " · 성능 기록 미전송 %d개" % state.perf_pending.size()
 	if state != null and not state.rejected.is_empty():
 		value += " · 전송 거부 %d개 별도 보관" % state.rejected.size()
 	if status == value: return

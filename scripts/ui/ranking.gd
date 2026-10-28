@@ -46,6 +46,7 @@ func setup(score_path: String, source_catalog: Dictionary, shared_client: Node =
 	show_shared = true # the ranking always opens on the shared (전체) list (2026-10-24)
 	if shared != null:
 		shared.watching = true # fresh rows every few seconds while this screen is open
+		shared.call_deferred("refresh")
 		if not shared.is_connected("admin_finished", _on_admin_finished): shared.connect("admin_finished", _on_admin_finished)
 		if not shared.is_connected("rows_changed", _on_shared_rows_changed): shared.connect("rows_changed", _on_shared_rows_changed)
 		if not shared.is_connected("status_changed", _on_shared_status_changed): shared.connect("status_changed", _on_shared_status_changed)
@@ -75,6 +76,13 @@ func _reload_rows() -> void:
 
 func _on_shared_rows_changed() -> void:
 	_reload_rows()
+	if detail_row != null:
+		var detail_id := String(detail_row.get("id", ""))
+		detail_row = null
+		for row: Dictionary in rows:
+			if String(row.get("id", "")) == detail_id:
+				detail_row = row
+				break
 	if admin_state in ["pin", "edit", "delete"]: return
 	if is_inside_tree(): render()
 
@@ -120,6 +128,7 @@ func request_admin() -> void:
 func submit_pin(text: String) -> void:
 	if text == ADMIN_PIN:
 		admin_state = "active"
+		if shared != null: shared.admin_pin = text # the server checks the same PIN, so shared rows can be changed from here
 		message = ""
 	else: message = "PIN이 올바르지 않습니다."
 	render()
@@ -307,6 +316,9 @@ func render() -> void:
 	_title("랭킹", 40, "LEADERBOARD")
 	if shared != null:
 		var sync_note := _label(String(shared.status), 15)
+		sync_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if shared.is_enabled():
+			sync_note.tooltip_text = "서버: %s\n행사: %s\n미전송 기록은 서버 확인 후 전체 랭킹에 표시됩니다." % [shared.state.url, shared.state.event_id]
 		sync_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sync_note.add_theme_color_override("font_color", Color(0.52, 0.83, 0.92))
 	if store.warning != "":
