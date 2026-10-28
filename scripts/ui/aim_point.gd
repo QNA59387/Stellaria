@@ -8,7 +8,7 @@ extends Node2D
 ## visible. It follows the mouse position, not the target or the aim direction (as in the source).
 ## Leaving the run scene gives the system cursor back.
 
-const STROKES := [[-9, -9, 5, 0], [-9, -9, 0, 5], [9, -9, -5, 0], [9, -9, 0, 5], [-9, 9, 5, 0], [-9, 9, 0, -5], [9, 9, -5, 0], [9, 9, 0, -5]]
+const STROKES := [[-13, -13, 8, 0], [-13, -13, 0, 8], [13, -13, -8, 0], [13, -13, 0, 8], [-13, 13, 8, 0], [-13, 13, 0, -8], [13, 13, -8, 0], [13, 13, 0, -8]] # 2026-10-28: larger
 
 const CONTRAST_SHADER := """
 shader_type canvas_item;
@@ -29,7 +29,8 @@ void fragment() {
 	else if (bg.b > bg.r) accent = vec3(1.00, 0.78, 0.18); // amber over blue/purple
 	// Red input is the adaptive corner accent; green input is the fixed-colour centre dot (2026-10-28 user request:
 	// only the corners change colour, no outline).
-	vec3 result = COLOR.g > 0.5 ? vec3(1.0) : accent;
+	// Black input is the dark outline (2026-10-28 user request: a clear outline again).
+	vec3 result = COLOR.g > 0.5 ? vec3(1.0) : (COLOR.r > 0.5 ? accent : vec3(0.02, 0.02, 0.06));
 	COLOR = vec4(result, COLOR.a);
 }
 """
@@ -59,5 +60,9 @@ func _draw() -> void:
 	for stroke: Array in STROKES:
 		var corner := Vector2(float(stroke[0]), float(stroke[1]))
 		var tip := corner + Vector2(float(stroke[2]), float(stroke[3]))
-		draw_line(corner, tip, Color.RED, 2.0, true)
-	draw_circle(Vector2.ZERO, 1.6, Color.GREEN, true, -1.0, true)
+		var along := (tip - corner).normalized()
+		# The outline: a dark stroke a little longer and wider than the colour, so it rims the ends as well as the sides.
+		draw_line(corner - along * 1.5, tip + along * 1.5, Color.BLACK, 5.5)
+		draw_line(corner, tip, Color.RED, 2.5)
+	draw_circle(Vector2.ZERO, 3.4, Color.BLACK, true, -1.0, true)
+	draw_circle(Vector2.ZERO, 2.0, Color.GREEN, true, -1.0, true)
