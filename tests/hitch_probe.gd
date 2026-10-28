@@ -19,7 +19,7 @@ func _process(_dt: float) -> bool:
 	var ms := (now - last) / 1000.0
 	last = now
 	frame += 1
-	if ms > 25.0 and frame > 1: print("HITCH frame=%d ms=%.1f after=%s modal=%s age=%.2f fx=%s proc=%.1f" % [frame, ms, events.get(frame - 1, ""), run.modal_kind, float(run.card_age), str(run.levelup_fx.playing()) if run.levelup_fx != null else "-", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0])
+	if ms > 25.0 and frame > 1: print("HITCH frame=%d ms=%.1f after=%s modal=%s age=%.2f fx=%s proc=%.1f en=%d sh=%d gem=%d" % [frame, ms, events.get(frame - 1, ""), run.modal_kind, float(run.card_age), str(run.levelup_fx.playing()) if run.levelup_fx != null else "-", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, run.state.enemies.size(), run.state.bullets.size(), run.state.gems.size()])
 	var s: RefCounted = run.state
 	if frame == 60:
 		s.spawning = true

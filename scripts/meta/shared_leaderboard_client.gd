@@ -149,6 +149,10 @@ func _pump() -> void:
 		_request_kind = "performance_post"
 		_request_id = String(report.get("id", ""))
 		_send(HTTPClient.METHOD_POST, "/performance", JSON.stringify(report))
+	elif refresh_after_upload and _in_run():
+		# 2026-10-29: the whole ranking (about 600 KB) was fetched, parsed and cached mid-run -- a 40 ms frame early in each run.
+		# Nothing in a run shows it; it is fetched back in the menu.
+		_perf_waiting = true
 	elif refresh_after_upload:
 		refresh_after_upload = false
 		_request_kind = "get"
