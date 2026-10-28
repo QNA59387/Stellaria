@@ -5,7 +5,7 @@ const KINDS := [13,14]
 ## The mid boss comes at two minutes (user rule 2026-10-16) with exactly 3000 health; the final boss has 15000.
 const MID_BOSS_TIME := 120.0
 const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
-const MID_BOSS_HEALTH := 5000.0
+const MID_BOSS_HEALTH := 10000.0 # user 2026-10-29 (was 5000)
 ## The final boss's phase 1-2 body has 15,000 health.  Its phase-3 body keeps the separately tuned
 ## 30,000 health below; raising this value must not scale the evolved form again.
 const FINAL_BOSS_HEALTH := 20000.0 # both bars together (user 2026-10-28; was 15000)

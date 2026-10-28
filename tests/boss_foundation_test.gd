@@ -37,7 +37,7 @@ func verify() -> void:
 	check(s.hostile.is_empty() and s.temporal_summons.is_empty() and s.mine_zones.is_empty() and s.waves.is_empty() and s.trails.is_empty() and s.prism_waves.is_empty(),"entrance clears ordinary hazards and reservations")
 	check(s.kills == 0,"the waiting is not a defeat")
 	check(s.mid_boss_spawned and s.encounter_stage == "mid_boss","mid encounter state is explicit")
-	check(is_equal_approx(e.max_hp,3000.0) and e.radius == 57,"mid boss: fixed radius and exactly 3000 health")
+	check(is_equal_approx(e.max_hp,10000.0) and e.radius == 57,"mid boss: fixed radius and exactly 10000 health (2026-10-29)")
 	check(s.invincible >= 2.5 and s.boss_intro == 2.2,"source intro and player grace")
 	check(Boss.begin(s,14).is_empty(),"cannot create concurrent bosses")
 	s.spawn_timer = 0; s.treasure_next = 0
@@ -105,7 +105,7 @@ func verify() -> void:
 	check(s.enemies.is_empty(),"rush does not start early and treasure stops after final entrance %s" % [s.enemies.map(func(x: Dictionary) -> int: return int(x.kind))])
 	s.elapsed = 430; tick(s)
 	check(s.enemies.size() == 1 and s.enemies[0].kind == 26,"first post-final rush naturally spawns")
-	check(is_equal_approx(s.rush_next,430+30.0),"after the first 절단자 the next comes 30 s later (then 25, 20, 15, 10, 5 s)")
+	check(is_equal_approx(s.rush_next,430+25.0),"after the first 절단자 the next comes 25 s later (then 20, 15, 10, 5 s)")
 	var deadline: float = s.rush_next
 	tick(s)
 	check(s.enemies.size() == 1 and s.rush_next == deadline,"rush schedule cannot duplicate per tick")
