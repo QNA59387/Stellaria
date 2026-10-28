@@ -6,7 +6,7 @@ extends RefCounted
 ##                         on arrival 1 s invincible, enemies close by pushed away and enemy shots close by wiped.
 ##   플레어  태양 폭발    : a huge blast hurts everything on screen and sets it burning for 8 s; the burning spread when one dies.
 ##   스플리터 번개 폭풍    : for 3 s lightning keeps striking random enemies (three every 0.15 s), stunning them.
-##   타이탄  철벽 요새    : 6 s in which nothing can hurt the ship; the damage it would have taken is stored and goes out as a shockwave.
+##   타이탄  철벽 요새    : 3 s in which nothing can hurt the ship; the damage it would have taken is stored and goes out as a shockwave.
 ##   스위프트 절대영도    : 5 s in which every enemy, enemy shot and boss attack stands still (bosses too).
 ##   피어서  절대 균열    : a field at the ship's position (it stays there) that cuts enemies' maximum health by 5% every 0.25 s down to
 ##                         -50% (-25% for bosses) and returns 1 health to the ship for each enemy cut per tick.
@@ -21,12 +21,15 @@ const GUARD_TIME := 4.0
 ## 철벽 요새's charge (user request 2026-10-22): the stored damage as a share of the ship's maximum health; 100% = its max health.
 ## The shockwave grows with it up to FORTRESS_CAP (1000% since 2026-10-23; it used to be unlimited, 16,000 by tanking on purpose).
 const FORTRESS_CAP := 10.0 # 1000% (user request 2026-10-23)
+## Damage blocked during 철벽 요새 is converted into stored release power at 250%.
+## This changes the stored percentage, not the rate at which the ultimate gauge fills.
+const FORTRESS_STORE_MULTIPLIER := 2.5
 ## Ramming during 철벽 요새: while touching an enemy the ram repeats every FORTRESS_RAM_GAP s and each adds FORTRESS_RAM_CHARGE
-## (40% each; 0.35 fell just short with frame timing), so hugging enemies for the whole 6 s reaches 1000% (the user wants it reachable).
+## (40% each; 0.35 fell just short with frame timing), so continuous contact during the current 3 s duration reaches about 600%.
 const FORTRESS_RAM_GAP := 0.2
 const FORTRESS_RAM_CHARGE := 0.40
 ## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
-const CHARGE_RATE := {"orion": 1.15, "flare": 0.85, "splitter": 1.0, "titan": 0.9, "swift": 0.75, "piercer": 0.95}
+const CHARGE_RATE := {"orion": 1.30, "flare": 0.85, "splitter": 1.0, "titan": 0.90, "swift": 0.75, "piercer": 0.95}
 ## 태양 폭발's buffs while it burns (user request 2026-10-22).
 const FIRE_RATE_BONUS := 0.3
 const FIRE_SPEED_BONUS := 0.25
@@ -49,7 +52,7 @@ const REWIND_SLOW := 0.5
 const REWIND_SLOW_TIME := 2.0
 const FIRE_TIME := 8.0
 const STORM_TIME := 3.0
-const FORTRESS_TIME := 6.0
+const FORTRESS_TIME := 3.0
 const FREEZE_TIME := 5.0
 const ZONE_TIME := 4.0
 const ZONE_RADIUS := 300.0
@@ -79,7 +82,7 @@ static func activate(s: RefCounted, ship_id: String) -> void:
 
 ## What the rewind brings back, sampled every REWIND_STEP while flying (RunState.tick).
 static func snapshot(s: RefCounted) -> Dictionary:
-	return {"pos": Vector2(s.player), "hp": float(s.hp), "shield": float(s.shield), "shield_lock": float(s.shield_lock), "stamina": float(s.stamina), "parry_cd": float(s.parry_cd)}
+	return {"pos": Vector2(s.player), "aim": Vector2(s.aim), "velocity": Vector2(s.velocity), "dashing": float(s.dash_time) > 0.0, "hp": float(s.hp), "shield": float(s.shield), "shield_lock": float(s.shield_lock), "stamina": float(s.stamina), "parry_cd": float(s.parry_cd)}
 
 ## Records the ship's state for the rewind (only the 오리온 needs it, but it is cheap).
 static func record(s: RefCounted, dt: float) -> void:
@@ -151,10 +154,12 @@ static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 		if distance > reach + float(enemy.radius): continue
 		s.Effects.hit(s, "ult", enemy, amount, true, true, "")
 		enemy.rewind_slow_until = float(s.elapsed) + REWIND_SLOW_TIME
+		var boss_hit: bool = int(enemy.kind) in [13, 14]
+		var seal_time := 2.0
 		if s.StartUpgrades.active(s, "su_orion_collapse"):
-			var boss_hit: bool = int(enemy.kind) in [13, 14]
-			enemy.seal_until = float(s.elapsed) + s.StartUpgrades.value(s, "su_orion_collapse", "seal_boss" if boss_hit else "seal", 0.0)
-			enemy.seal_length = enemy.seal_until - float(s.elapsed)
+			seal_time = s.StartUpgrades.value(s, "su_orion_collapse", "seal_boss" if boss_hit else "seal", seal_time)
+		enemy.seal_until = maxf(float(enemy.get("seal_until", 0.0)), float(s.elapsed) + seal_time)
+		enemy.seal_length = enemy.seal_until - float(s.elapsed)
 		if int(enemy.kind) in [13, 14]: continue
 		var away := offset.normalized() if distance > 0.01 else Vector2.UP
 		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
@@ -248,6 +253,7 @@ static func _step_echoes(s: RefCounted, dt: float) -> void:
 		var amount: float = float(enemy.echo_rate) * step
 		enemy.max_hp = maxf(1.0, float(enemy.max_hp) - amount)
 		enemy.hp = float(enemy.hp) - amount
+		enemy.last_damage_source = "ult" # a kill by the drain is the ultimate's, not a summon's
 		enemy.ghost = float(enemy.hp)
 
 ## 0.. FORTRESS_CAP: the stored damage over the ship's maximum health.
@@ -306,6 +312,7 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 		enemy.ult_cut = cut + step
 		enemy.max_hp = maxf(1.0, float(enemy.max_hp) - amount)
 		enemy.hp = float(enemy.hp) - amount
+		enemy.last_damage_source = "ult"
 		enemy.ghost = float(enemy.hp)
 		if not boss and float(enemy.ult_cut) >= 0.9999:
 			enemy.hp = 0.0

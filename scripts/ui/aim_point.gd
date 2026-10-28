@@ -1,19 +1,47 @@
 extends Node2D
 ## The aiming point, as in the source game (main.py on_draw, restored 2026-10-20 at the user's
-## request): the system cursor is hidden and a small red pointer is drawn at the mouse -- the four
-## corners of a 20 px square (arms of 6 px, 2 px wide) and a centre dot, colour (255, 72, 86). The
+## request): the system cursor is hidden and a hollow aiming reticle is drawn at the mouse. Its
+## dark outer stroke stays precise while the thin inner stroke selects one stable contrasting
+## accent from the screen below it, so it remains visible over red enemies and crowded effects. The
 ## source draws it last in every state, so here it lives on its own canvas layer above every panel
 ## and shows during play, pause, the card choice and the end screen alike; only one pointer is ever
 ## visible. It follows the mouse position, not the target or the aim direction (as in the source).
 ## Leaving the run scene gives the system cursor back.
 
-const COLOUR := Color8(255, 72, 86)
-## [corner x, corner y, arm x, arm y] for the eight strokes, from the source (y flipped for Godot).
-const STROKES := [[-10, -10, 6, 0], [-10, -10, 0, 6], [10, -10, -6, 0], [10, -10, 0, 6], [-10, 10, 6, 0], [-10, 10, 0, -6], [10, 10, -6, 0], [10, 10, 0, -6]]
+const STROKES := [[-9, -9, 5, 0], [-9, -9, 0, 5], [9, -9, -5, 0], [9, -9, 0, 5], [-9, 9, 5, 0], [-9, 9, 0, -5], [9, 9, -5, 0], [9, 9, 0, -5]]
+
+const CONTRAST_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear;
+uniform vec2 sample_uv = vec2(0.5);
+void fragment() {
+	vec2 px = SCREEN_PIXEL_SIZE * 5.0;
+	vec3 bg = texture(screen_texture, sample_uv).rgb;
+	bg += texture(screen_texture, sample_uv + vec2(px.x, 0.0)).rgb;
+	bg += texture(screen_texture, sample_uv - vec2(px.x, 0.0)).rgb;
+	bg += texture(screen_texture, sample_uv + vec2(0.0, px.y)).rgb;
+	bg += texture(screen_texture, sample_uv - vec2(0.0, px.y)).rgb;
+	bg *= 0.2;
+	// Choose a small fixed palette instead of inverting every fragment.  This keeps
+	// the reticle still and legible rather than producing noisy white flicker.
+	vec3 accent = vec3(0.20, 0.95, 1.00); // cyan over red/orange
+	if (bg.g >= bg.r && bg.g >= bg.b) accent = vec3(1.00, 0.34, 0.86); // magenta over green
+	else if (bg.b > bg.r) accent = vec3(1.00, 0.78, 0.18); // amber over blue/purple
+	// Red input is the adaptive corner accent; green input is the fixed-colour centre dot (2026-10-28 user request:
+	// only the corners change colour, no outline).
+	vec3 result = COLOR.g > 0.5 ? vec3(1.0) : accent;
+	COLOR = vec4(result, COLOR.a);
+}
+"""
 
 var run # the run scene (scripts/core/run.gd)
 
 func _ready() -> void:
+	var shader := Shader.new()
+	shader.code = CONTRAST_SHADER
+	var shader_material := ShaderMaterial.new()
+	shader_material.shader = shader
+	material = shader_material
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 
 func _exit_tree() -> void:
@@ -22,10 +50,14 @@ func _exit_tree() -> void:
 func _process(_dt: float) -> void:
 	# Every state of the run shows it; keep the system pointer hidden (a panel or focus change must not bring it back).
 	if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
-	position = get_viewport().get_mouse_position() # the picture never changes: moving the node is enough (no redraw, 2026-10-23)
+	position = get_viewport().get_mouse_position()
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x > 0.0 and viewport_size.y > 0.0:
+		(material as ShaderMaterial).set_shader_parameter("sample_uv", position / viewport_size)
 
 func _draw() -> void:
 	for stroke: Array in STROKES:
 		var corner := Vector2(float(stroke[0]), float(stroke[1]))
-		draw_line(corner, corner + Vector2(float(stroke[2]), float(stroke[3])), COLOUR, 2.0)
-	draw_circle(Vector2.ZERO, 1.5, COLOUR, true, -1.0, false)
+		var tip := corner + Vector2(float(stroke[2]), float(stroke[3]))
+		draw_line(corner, tip, Color.RED, 2.0, true)
+	draw_circle(Vector2.ZERO, 1.6, Color.GREEN, true, -1.0, true)

@@ -7,7 +7,7 @@ const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const MINE_SPIN := 1.3
 const COMET_TRAIL_LIFE := 8.0
 const TRAIL_CAP := 900
-const KINDS := [4, 5, 9, 10, 12, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
+const KINDS := [4, 5, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25, 26]
 const DASH_KINDS := [4, 5]
 ## Half-width a dashing ?뚯쭊 / ?곗뇙 ?뚯쭊 adds to its own radius for contact and for the danger lane
 ## (was 8.5 for contact and 16 for the lane; user asked 2026-10-15 for the lane to be as wide as the
@@ -15,19 +15,23 @@ const DASH_KINDS := [4, 5]
 const DASH_MARGIN := 0.0
 ## Seconds of warning before a 시공 도약 leaps.
 const TEMPORAL_WARNING := 1.0
+const INFECTED_TEMPORAL_WARNING := 0.7
 const CONTACT_DAMAGE := {4:34.0, 5:30.0, 9:20.0, 10:16.0, 12:26.0, 15:18.0, 16:22.0, 17:18.0, 18:26.0, 19:18.0, 20:22.0, 21:20.0, 22:16.0, 23:20.0, 25:24.0, 26:75.0}
-const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 12:Color("ff5d82"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
+const COLORS := {4:Color("ff8f37"), 5:Color("ff5f46"), 9:Color("ff64c0"), 10:Color("b373ff"), 15:Color("5ae597"), 16:Color("479fff"), 17:Color("b373ff"), 18:Color("ffbd47"), 19:Color("b373ff"), 20:Color("ffb750"), 21:Color("8be573"), 22:Color("ff5866"), 23:Color("479fff"), 25:Color("84daff"), 26:Color("ff3c3c")}
 const EXPLOSION_RADIUS := 150.0
 const EXPLOSION_DAMAGE := 28.0
 const TEMPORAL_BULLET_COUNT := 10
 const SUMMONED_BULLET_COUNT := 5
 const TEMPORAL_BULLET_DAMAGE := 10.0
 const MINE_RADIUS := 80.0
+const INFECTED_MINE_BLAST_RADIUS := 150.0
+const INFECTED_MINE_BASE_HP := 1000.0 / 3.0 * 10.0
 const MINE_DAMAGE := 28.0
 const PULSE_RADIUS := 190.0
 const PULSE_DAMAGE := 32.0
 const PULSE_BULLET_COUNT := 24
-const WAVE_RADIUS := 200.0
+const WAVE_RADIUS := 275.0
+const INFECTED_WAVE_RADIUS := 1800.0
 const WAVE_DAMAGE := 28.0
 const WAVE_SPEED := 160.0
 const LASER_DAMAGE := 32.0
@@ -38,12 +42,14 @@ const SNIPER_WARNING := 0.805
 const SNIPER_PERIOD := 2.52
 # User rule (2026-10-12): the aim follows the player until this long before the shot, so a
 # player who is moving is narrowly missed and one who stands still is hit.
-const SNIPER_LOCK := 0.06
+# Once this much warning time remains the aim is frozen.  The projectile is
+# fired at that stored point, giving the player a real 0.1 s sidestep window.
+const SNIPER_LOCK := 0.10
 const SNIPER_BASE_SPEED := 7280.0
-const BUFF_RADIUS := 180.0
+const BUFF_RADIUS := 250.0
 const BUFF_PERIOD := 5.0
-const BUFF_SPEED := 0.08
-const BUFF_HP := 0.15
+const BUFF_SPEED := 0.15
+const BUFF_HP := 0.30
 const LENS_RADIUS := 200.0
 const SHIELD_RADIUS := 100.0
 const SHIELD_PERIOD := 2.0
@@ -54,6 +60,10 @@ const SHIELD_ARC := deg_to_rad(100.0)
 ## drops one every two seconds (was three at a time every 5.625 s).
 const HATCH_TOTAL := 5
 const HATCH_INTERVAL := 2.0
+const INFECTED_HATCH_TOTAL := 10
+const INFECTED_HATCH_INTERVAL := 1.0
+const INFECTED_HATCH_RELOAD := 3.0
+const INFECTED_HATCH_BASE_HP := 300.0 / 3.0 * 10.0
 const PRISM_LIFETIME := 6.5
 ## Prism rings (user request 2026-10-22): the first attack sends one hexagon, the second two, from the third on three; each ring
 ## starts fast and slows down, and it is gone once it has spread PRISM_RANGE px from the prism.
@@ -88,10 +98,15 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 		return
 	if int(e.kind) == 15:
 		e.lens_sound_timer = 0.0
+		e.lens_absorbed = 0
+		e.lens_absorbed_xp = 0.0
+		e.lens_base_radius = float(e.radius)
+		e.lens_base_hp = float(e.max_hp)
 		return
 	if int(e.kind) == 17:
 		e.prism_age = 0.0
 		e.screen_time = 0.0
+		e.prism_first = false
 		return
 	if int(e.kind) == 23:
 		e.satellites = [55.0,55.0,55.0]
@@ -103,12 +118,6 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 		e.warning = 0.0
 		e.dash = 0.0
 		return
-	if int(e.kind) == 12:
-		e.attack = 0.0
-		e.screen_time = 0.0
-		e.warning = 0.0
-		e.exploded = false
-		return
 	if int(e.kind) == 19:
 		e.screen_time = 0.0
 		e.warning = 0.0
@@ -117,6 +126,9 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 	if int(e.kind) == 16:
 		e.screen_time = 0.0
 		e.warning = 0.0
+		e.mine_armed = false
+		e.mine_pending = false
+		e.mine_detonated = false
 		return
 	if int(e.kind) == 18:
 		e.screen_time = 0.0
@@ -148,11 +160,51 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 	e.aim = e.pos
 	e.speed_factor = speed_factor
 
+static func apply_infected(e: Dictionary) -> void:
+	match int(e.kind):
+		15:
+			e.max_hp = float(e.max_hp) * 3.0
+			e.hp = e.max_hp
+			# Infection is applied after initialize(), so growth must start from the final infected body and HP.
+			e.lens_base_radius = float(e.radius)
+			e.lens_base_hp = float(e.max_hp)
+		16:
+			e.max_hp = float(e.max_hp) * 6.0 # +500% on top of the infected baseline
+			e.hp = e.max_hp
+			e.speed = float(e.speed) * 1.3
+			e.infected_mine_timer = 1.0
+			e.attack = INF
+		21:
+			e.infected_hatch_charges = INFECTED_HATCH_TOTAL
+			e.infected_hatch_reload = 0.0
+			e.attack = INFECTED_HATCH_INTERVAL
+		22:
+			e.max_hp = float(e.max_hp) * 2.0
+			e.hp = e.max_hp
+			e.sniper_chain = 0
+		23:
+			# Three staggered defence rings. Each ring has three plates and every plate survives three hits.
+			e.satellites = [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+		17:
+			e.max_hp = float(e.max_hp) * 2.5
+			e.hp = e.max_hp
+		9:
+			e.laser_pause = 0.0
+		19:
+			# The temporal blast and its body both grow another 20% beyond the common infected size.
+			e.radius = float(e.radius) * 1.2
+
 static func duration(kind: int) -> float:
 	return (0.336 * 0.7 if kind == 5 else 0.72) * 0.625
 
+static func dash_duration(e: Dictionary) -> float:
+	return duration(int(e.kind)) * (0.65 if bool(e.get("infected", false)) else 1.0)
+
+static func dash_speed(e: Dictionary) -> float:
+	return 1560.0 * float(e.speed_factor) * (2.0 if bool(e.get("infected", false)) else 1.0)
+
 static func dash_length(e: Dictionary) -> float:
-	return 1560.0 * float(e.speed_factor) * duration(int(e.kind))
+	return dash_speed(e) * dash_duration(e)
 
 static func drift(e: Dictionary, desired: Vector2, dt: float, response: float = 1.5) -> void:
 	var decay := exp(-response*dt)
@@ -164,9 +216,6 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	if e.hp <= 0: return true
 	if raw_dt < 0: raw_dt = dt
 	# dt is already adjusted by global and local slow in RunState; never scale twice.
-	if int(e.kind) == 12:
-		step_explosive(s,e,dt)
-		return true
 	if int(e.kind) == 9:
 		step_laser(s,e,dt,raw_dt)
 		return true
@@ -199,7 +248,9 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		step_shockwave(s,e,dt,raw_dt)
 		return true
 	if int(e.kind) == 20:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt,0.85)
+		var comet_speed := 1.4 if bool(e.get("infected", false)) else 0.7
+		var comet_turn := 2.125 if bool(e.get("infected", false)) else 0.85
+		drift(e,e.pos.direction_to(s.player)*float(e.speed)*comet_speed,dt,comet_turn)
 		e.rotation += dt*0.3
 		emit_comet_trail(s,e)
 		return true
@@ -208,6 +259,9 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		return true
 	e.attack -= dt
 	if int(e.kind) == 21:
+		if bool(e.get("infected", false)):
+			step_infected_hatcher(s,e,dt)
+			return true
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 		if e.attack <= 0 and int(e.hatch_count) < HATCH_TOTAL:
 			# Drop the next circling small meteor where it is now.
@@ -228,7 +282,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 			e.velocity *= 0.12
 			if int(e.kind) == 5:
 				e.dash_left = 1
-				e.attack = 0.45
+				e.attack = 0.225 if bool(e.get("infected", false)) else 0.45
 			else: e.attack = 0.30 if e.dash_left > 0 else 2.6
 		return true
 	var lead := 0.45 if int(e.kind) == 5 else (0.30 if e.dash_left > 0 else 0.85)
@@ -240,8 +294,10 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 			else:
 				if e.dash_left == 0: e.dash_left = 1
 				e.dash_left -= 1
-			e.velocity = e.pos.direction_to(e.aim)*1560.0*float(e.speed_factor)
-			e.dash = duration(int(e.kind))
+			e.velocity = e.pos.direction_to(e.aim) * dash_speed(e)
+			e.dash = dash_duration(e)
+			if bool(e.get("infected", false)) and int(e.kind) == 4:
+				s.infected_dash_echoes.append({"delay":0.3, "pos":Vector2(e.pos), "velocity":Vector2(e.velocity) * 0.35, "life":float(e.dash) / 0.35, "radius":float(e.radius), "damage":CONTACT_DAMAGE[4] * s.threat(0.12) * float(e.get("damage_scale", 1.0)), "hit":false})
 			s.event.emit("enemy_dash") # its own key since 2026-10-22 (the player's dash keeps "dash")
 	elif e.attack <= lead and inside and e.screen_time >= 0.15:
 		e.aim = s.player
@@ -251,6 +307,19 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*(0.5 if e.attack > lead else 1.0),dt)
 	return true
 
+static func step_infected_dash_echoes(s: RefCounted, dt: float) -> void:
+	for echo: Dictionary in s.infected_dash_echoes.duplicate():
+		if float(echo.delay) > 0.0:
+			echo.delay = maxf(0.0, float(echo.delay) - dt)
+			continue
+		var travel := minf(dt, float(echo.life))
+		var previous: Vector2 = echo.pos
+		echo.pos = Vector2(echo.pos) + Vector2(echo.velocity) * travel
+		echo.life = maxf(0.0, float(echo.life) - travel)
+		if not bool(echo.hit) and s.segment_hits(previous, echo.pos, s.hit_center(), float(echo.radius) + s.hit_radius()):
+			echo.hit = true
+			s.hurt(float(echo.damage))
+		if float(echo.life) <= 0.0: s.infected_dash_echoes.erase(echo)
 static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.attack -= dt
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
@@ -274,6 +343,7 @@ static func explode(s: RefCounted, e: Dictionary) -> void:
 		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 	e.exploded = true
 	e.hp = 0.0
+	e.last_damage_source = "self" # self-destruct: no summon kill heal
 	s.event.emit("explosion")
 
 static func death_explosion(s: RefCounted, e: Dictionary) -> void:
@@ -293,18 +363,19 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 	drift(e,Vector2.ZERO if e.warning > 0 else e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 	# User request 2026-10-15: one second after it shows on screen it leaps (the warning is that second);
 	# afterwards it leaps again every three seconds.
-	if e.warning <= 0 and inside and (not bool(e.get("warped_once", false)) or e.attack <= TEMPORAL_WARNING):
+	var warning_length := INFECTED_TEMPORAL_WARNING if bool(e.get("infected", false)) else TEMPORAL_WARNING
+	if e.warning <= 0 and inside and (not bool(e.get("warped_once", false)) or e.attack <= warning_length):
 		# Arcade offset (cos age, sin age) in y-up space; clamp x 35..1245, Arcade y 35..620.
 		var age := float(e.age)
 		e.aim = (s.player+Vector2(cos(age),-sin(age))*150.0).clamp(Vector2(35,100),Vector2(1245,685))
-		e.warning = TEMPORAL_WARNING
+		e.warning = warning_length
 		e.warped_once = true
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0:
 			s.effect.emit("temporal_depart",e.pos,e.aim,45)
 			e.pos = e.aim
-			e.attack = 3.0
+			e.attack = 0.2 + INFECTED_TEMPORAL_WARNING if bool(e.get("infected", false)) else 3.0
 			e.velocity = Vector2.ZERO
 			s.effect.emit("temporal_arrive",e.pos,Vector2.ZERO,75)
 			fire_temporal_volley(s,e)
@@ -312,32 +383,85 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 
 static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
-	var count := SUMMONED_BULLET_COUNT if e.get("summoned",false) else TEMPORAL_BULLET_COUNT
+	var infected := bool(e.get("infected", false))
+	var count := 12 if infected else (SUMMONED_BULLET_COUNT if e.get("summoned",false) else TEMPORAL_BULLET_COUNT)
 	for i in count:
 		if s.hostile.size() >= 240: break
 		var angle := i*TAU/count
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
-			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12),"radius":7.0,
-			"source":19,"age":0.0,"temporal":true,"retarget_at":lerpf(1.0,2.0,float(i)/float(count-1)),
+			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":7.0,
+			"source":19,"age":0.0,"temporal":true,"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
-	s.event.emit("enemy_shoot")
+	s.event.emit("pulse_core_shot")
 
 static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
-	e.attack -= dt
+	# Approach normally and finish a mine-laying wind-up already in progress.
+	# Once detonation is requested it stops, turns white for one second, then bursts.
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
-	e.screen_time = float(e.screen_time)+dt if inside else 0.0
-	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-	# User request 2026-10-15: the mine tumbles as it comes (it had no rotation at all).
-	e.rotation = float(e.get("rotation",0.0))+dt*MINE_SPIN
-	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
-		e.warning = 0.35
-		e.attack = 3.0
-	if e.warning > 0:
-		e.warning = maxf(0,float(e.warning)-dt)
-		if e.warning == 0 and s.mine_zones.size() < 24:
-			s.mine_zones.append({"pos":e.pos,"age":0.0,"burst":2,"burst_at":0.0,"hits":0,
-				"damage":MINE_DAMAGE*s.threat(0.12),"instant":true})
-			s.effect.emit("mine_armed",e.pos,Vector2.ZERO,MINE_RADIUS)
+	if bool(e.get("infected",false)) and not bool(e.get("infected_spawned_mine",false)):
+		e.infected_mine_timer = float(e.get("infected_mine_timer",1.0))-dt
+		if e.infected_mine_timer <= 0.0:
+			e.infected_mine_timer += 1.0
+			spawn_infected_mine(s,e)
+	if bool(e.get("infected_spawned_mine",false)) and not bool(e.get("mine_pending",false)):
+		e.hp = float(e.hp)-float(e.max_hp)*0.10*dt
+		e.velocity = Vector2.ZERO
+		if e.hp <= 0.0:
+			arm_void_mine(e)
+			return
+	if not bool(e.get("mine_pending", false)):
+		e.attack = float(e.attack) - dt
+		e.screen_time = float(e.screen_time) + dt if inside else 0.0
+		drift(e, e.pos.direction_to(s.player) * float(e.speed) * 0.7, dt)
+		e.rotation = float(e.get("rotation", 0.0)) + dt * MINE_SPIN
+	if not bool(e.get("mine_pending", false)) and e.pos.distance_to(s.player) <= MINE_RADIUS:
+		arm_void_mine(e)
+	if float(e.warning) > 0.0 and not bool(e.get("mine_armed", false)):
+		e.warning = maxf(0.0, float(e.warning) - dt)
+	if bool(e.get("mine_pending", false)) and not bool(e.get("mine_armed", false)) and float(e.warning) <= 0.0:
+		e.mine_armed = true
+		e.warning = 1.0
+		e.velocity = Vector2.ZERO
+	if not bool(e.get("mine_armed", false)): return
+	e.warning = maxf(0.0, float(e.warning) - dt)
+	if e.warning > 0.0: return
+	var blast_radius := mine_blast_radius(e)
+	s.effect.emit("mine_burst", e.pos, Vector2.ZERO, blast_radius)
+	s.event.emit("mine")
+	if e.pos.distance_to(s.hit_center()) <= blast_radius + s.hit_radius():
+		s.invincible = 0.0
+		s.hurt(MINE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
+	e.mine_detonated = true
+	e.hp = 0.0
+	e.last_damage_source = "self"
+
+static func mine_blast_radius(e: Dictionary) -> float:
+	return INFECTED_MINE_BLAST_RADIUS if bool(e.get("infected",false)) or bool(e.get("infected_spawned_mine",false)) else MINE_RADIUS
+
+static func spawn_infected_mine(s: RefCounted, e: Dictionary) -> void:
+	if s.BossFlow.fighting(s) or not s.has_minion_slot(): return
+	var mine: Dictionary = s.spawn_enemy(e.pos,16)
+	mine.infected_spawned_mine = true
+	mine.hatchling = true
+	mine.minion_lifetime = 1000000.0 # its own 10% max-health decay is authoritative
+	mine.max_hp = INFECTED_MINE_BASE_HP*s.threat(0.18)
+	mine.hp = mine.max_hp
+	mine.speed = 0.0
+	mine.velocity = Vector2.ZERO
+	mine.attack = INF
+	mine.damage_scale = 2.0
+
+static func arm_void_mine(e: Dictionary) -> void:
+	if bool(e.get("mine_detonated", false)): return
+	# Repeated damage must not strand a pending mine outside its update loop.
+	e.hp = maxf(1.0, float(e.hp))
+	if bool(e.get("mine_pending", false)) or bool(e.get("mine_armed", false)): return
+	e.mine_pending = true
+	e.hp = maxf(1.0, float(e.hp))
+	if float(e.get("warning", 0.0)) <= 0.0:
+		e.mine_armed = true
+		e.warning = 1.0
+		e.velocity = Vector2.ZERO
 
 static func step_mines(s: RefCounted, dt: float) -> void:
 	for zone: Dictionary in s.mine_zones.duplicate():
@@ -346,7 +470,7 @@ static func step_mines(s: RefCounted, dt: float) -> void:
 			zone.burst = int(zone.burst)-1
 			zone.burst_at = float(zone.burst_at)+0.16
 			var before: float = s.hp+s.shield
-			if zone.pos.distance_to(s.player) <= MINE_RADIUS+8.5:
+			if zone.pos.distance_to(s.hit_center()) <= MINE_RADIUS+s.hit_radius():
 				s.invincible = 0.0
 				s.hurt(float(zone.damage))
 			if s.hp+s.shield < before: zone.hits = int(zone.hits)+1
@@ -364,24 +488,28 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 	# It turns like a solid (user request 2026-10-18).
 	e.rotation = float(e.get("rotation",0.0))+dt*0.45
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
-		e.warning = 0.9
-		e.attack = 3.4
+		e.warning = 0.5 if bool(e.get("infected", false)) else 0.9
+		e.attack = 2.0 if bool(e.get("infected", false)) else 3.4
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0:
 			s.effect.emit("pulse_core",e.pos,Vector2.ZERO,PULSE_RADIUS)
-			if e.pos.distance_to(s.player) < PULSE_RADIUS:
+			if not bool(e.get("infected", false)) and e.pos.distance_to(s.player) < PULSE_RADIUS:
 				s.hurt(PULSE_DAMAGE*s.threat(0.12))
 			fire_pulse_volley(s,e)
 
 static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
-	for i in PULSE_BULLET_COUNT:
+	var infected := bool(e.get("infected", false))
+	var count := 11 if infected else PULSE_BULLET_COUNT
+	var base_angle: float = Vector2(e.pos).angle_to_point(Vector2(s.player))
+	for i in count:
 		if s.hostile.size() >= 240: break
-		var angle := i*TAU/PULSE_BULLET_COUNT
+		# An 80-degree fan with gentle steering narrows safe space without collapsing into one point.
+		var angle: float = base_angle + deg_to_rad((float(i) - float(count - 1) * 0.5) * 8.0) if infected else float(i)*TAU/float(PULSE_BULLET_COUNT)
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
-			"damage":PULSE_DAMAGE*s.threat(0.12),"radius":5.0,
-			"source":18,"age":0.0})
+			"damage":PULSE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":5.0,
+			"source":18,"age":0.0,"homing_timer":1.2 if infected else 0.0})
 	s.event.emit("enemy_shoot")
 
 static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
@@ -390,6 +518,12 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	if int(e.get("wave_bursts", 0)) > 0:
+		e.wave_burst_timer = float(e.get("wave_burst_timer", 0.7)) - raw_dt
+		if e.wave_burst_timer <= 0.0:
+			e.wave_burst_timer += 0.7
+			e.wave_bursts = int(e.wave_bursts) - 1
+			emit_shockwave(s, e, true)
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
 		e.warning = 1.0
 		e.attack = 4.0
@@ -397,21 +531,40 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 		# Source warning uses only the global slow; local freeze fields affect movement/cooldown.
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
-		if e.warning == 0 and s.waves.size() < 24:
-			s.waves.append({"pos":e.pos,"radius":float(e.radius),"limit":WAVE_RADIUS,"hit":false})
-			s.effect.emit("shockwave",e.pos,Vector2.ZERO,WAVE_RADIUS)
-			s.event.emit("wave")
+		if e.warning == 0:
+			var infected := bool(e.get("infected", false))
+			emit_shockwave(s, e, infected)
+			if infected:
+				e.wave_bursts = 2
+				e.wave_burst_timer = 0.7
+
+static func emit_shockwave(s: RefCounted, e: Dictionary, infected: bool) -> void:
+	if s.waves.size() >= 24: return
+	var limit := INFECTED_WAVE_RADIUS if infected else WAVE_RADIUS
+	s.waves.append({"pos":e.pos,"radius":float(e.radius),"limit":limit,"hit":false,
+		"damage":WAVE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0))})
+	s.effect.emit("shockwave",e.pos,Vector2.ZERO,limit)
+	s.event.emit("wave")
 
 static func step_waves(s: RefCounted, dt: float) -> void:
 	var wave_dt := dt*maxf(0.3,1.0-s.stat("slow"))
 	for wave: Dictionary in s.waves.duplicate():
 		var old_radius: float = float(wave.radius)
-		wave.radius = minf(float(wave.limit),old_radius+WAVE_SPEED*wave_dt)
-		var distance: float = wave.pos.distance_to(s.player)
-		if not bool(wave.hit) and old_radius-8.5-6.0 <= distance and distance <= float(wave.radius)+8.5+6.0:
-			s.hurt(WAVE_DAMAGE*s.threat(0.12))
+		if float(wave.get("fade", 0.0)) > 0.0:
+			wave.fade = maxf(0.0, float(wave.fade) - dt)
+			if wave.fade <= 0.0: s.waves.erase(wave)
+			continue
+		if float(wave.get("hold", 0.0)) > 0.0:
+			wave.hold = maxf(0.0, float(wave.hold) - dt)
+			if wave.hold <= 0.0: wave.fade = 0.55
+		else:
+			wave.radius = minf(float(wave.limit),float(wave.radius)+WAVE_SPEED*wave_dt)
+			if float(wave.radius) >= float(wave.limit): wave.hold = 1.0
+		var distance: float = wave.pos.distance_to(s.hit_center())
+		if not bool(wave.hit) and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
+			# The dash crosses a wave safely even without the dash-invulnerability upgrade.
+			if float(s.dash_time) <= 0.0: s.hurt(float(wave.get("damage",WAVE_DAMAGE*s.threat(0.12))))
 			wave.hit = true
-		if float(wave.radius) >= float(wave.limit): s.waves.erase(wave)
 
 static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
@@ -419,24 +572,38 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var global_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
-	var desired: Vector2 = e.pos.direction_to(s.player)*float(e.speed)*0.7 if e.warning <= 0 and e.laser <= 0 else Vector2.ZERO
+	var infected := bool(e.get("infected", false))
+	var desired: Vector2 = e.pos.direction_to(s.player)*float(e.speed)*0.7 if e.warning <= 0 and e.laser <= 0 and float(e.get("laser_pause",0.0)) <= 0.0 else Vector2.ZERO
 	drift(e,desired,dt)
+	if infected and float(e.get("laser_pause",0.0)) > 0.0:
+		e.laser_pause = maxf(0.0, float(e.laser_pause)-global_dt)
+		if e.laser_pause == 0.0:
+			e.aim = s.player
+			e.warning = 0.6
+			s.event.emit("warning_lethal")
+		return
 	if e.warning <= 0 and e.laser <= 0:
 		if e.attack <= LASER_WARNING and inside and e.screen_time >= 3.0:
-			e.aim = s.player
-			e.warning = LASER_WARNING
+			if infected:
+				e.laser_pause = 0.5
+				e.attack = INF
+			else:
+				e.aim = s.player
+				e.warning = LASER_WARNING
+				s.event.emit("warning_general")
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-global_dt)
 		if e.warning == 0:
-			e.laser = LASER_DURATION
+			e.laser = 0.08 if infected else LASER_DURATION
 			e.attack = 3.0
 			s.event.emit("laser")
 	if e.laser > 0:
 		e.laser = maxf(0,float(e.laser)-global_dt)
 		var direction: Vector2 = e.pos.direction_to(e.aim)
 		var offset: Vector2 = s.player-e.pos
-		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < 8.5+7.0:
-			s.hurt(LASER_DAMAGE*s.threat(0.12))
+		var muzzle_half_width := maxf(4.0,float(e.radius)*0.22) if infected else 7.0
+		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
+			s.hurt(LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),infected)
 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
@@ -449,20 +616,43 @@ static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float =
 	if e.warning <= 0:
 		if e.attack <= 0 and inside and e.screen_time >= 3.0:
 			e.aim = s.player
-			e.warning = SNIPER_WARNING
-			e.attack = SNIPER_PERIOD
+			e.sniper_chain = 0
+			e.warning = 1.0 if bool(e.get("infected",false)) else SNIPER_WARNING
+			e.attack = INF if bool(e.get("infected",false)) else SNIPER_PERIOD
+			s.event.emit("warning_sniper")
 	if e.warning > 0:
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning > SNIPER_LOCK: e.aim = s.player
-		if e.warning == 0: fire_sniper(s,e)
+		if e.warning == 0:
+			fire_sniper(s,e)
+			if bool(e.get("infected",false)):
+				e.sniper_chain = int(e.get("sniper_chain",0))+1
+				if int(e.sniper_chain) < 4:
+					e.aim = s.player
+					e.warning = [0.8,0.5,0.3][int(e.sniper_chain)-1]
+					s.event.emit("warning_sniper")
+				else:
+					e.attack = SNIPER_PERIOD
 
 static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
-		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0})
+		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":bool(e.get("infected",false))})
 	s.event.emit("sniper")
+
+static func _feed_lens(lens: Dictionary, count: int = 1) -> void:
+	var absorbed := mini(1000, int(lens.get("lens_absorbed", 0)) + count)
+	lens.lens_absorbed = absorbed
+	# One swallowed object adds 0.1% size, capped at +100%. Every +1% size adds +0.5% max HP.
+	var growth := minf(1.0, float(absorbed) * 0.001)
+	var old_max := float(lens.max_hp)
+	var base_radius := float(lens.get("lens_base_radius", lens.radius))
+	var base_hp := float(lens.get("lens_base_hp", lens.max_hp))
+	lens.radius = base_radius * (1.0 + growth)
+	lens.max_hp = base_hp * (1.0 + growth * 0.5)
+	lens.hp = minf(float(lens.max_hp), float(lens.hp) + maxf(0.0, float(lens.max_hp) - old_max))
 
 static func step_support(s: RefCounted, dt: float) -> void:
 	var living: Array[Dictionary] = []
@@ -476,11 +666,13 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			enemy.ally_shields = shields
 	for amplifier: Dictionary in living:
 		if int(amplifier.kind) != 10: continue
-		amplifier.buff_timer = float(amplifier.get("buff_timer",BUFF_PERIOD))-dt
+		var buff_period := 1.0 if bool(amplifier.get("infected",false)) else BUFF_PERIOD
+		amplifier.buff_timer = float(amplifier.get("buff_timer",buff_period))-dt
 		if amplifier.buff_timer > 0: continue
-		amplifier.buff_timer = float(amplifier.buff_timer)+BUFF_PERIOD
+		amplifier.buff_timer = float(amplifier.buff_timer)+buff_period
 		for target: Dictionary in living:
-			if int(target.kind) in [10,13,14,26] or amplifier.pos.distance_to(target.pos) > BUFF_RADIUS: continue
+			if int(target.kind) in [10,13,14,26]: continue
+			if not bool(amplifier.get("infected",false)) and amplifier.pos.distance_to(target.pos) > BUFF_RADIUS: continue
 			if int(target.get("buff_stacks",0)) > 0: continue
 			target.buff_stacks = 1
 			var extra: float = float(target.max_hp)*BUFF_HP
@@ -495,28 +687,39 @@ static func step_support(s: RefCounted, dt: float) -> void:
 		if int(lens.kind) != 15 or float(s.ult_freeze) > 0.0: continue # 절대영도: the lens stands still too
 		lens.lens_sound_timer = maxf(0,float(lens.get("lens_sound_timer",0))-dt)
 		var pulled := false
-		for bullet: Dictionary in s.bullets:
-			var offset: Vector2 = lens.pos-bullet.pos
-			var distance := offset.length()
-			if distance <= 1 or distance >= LENS_RADIUS: continue
-			var blocked := false
-			for blocker: Dictionary in living:
-				if blocker == lens: continue
-				var projection: float = Vector2(blocker.pos-bullet.pos).dot(offset)/maxf(1,distance*distance)
-				if projection <= 0 or projection >= 1: continue
-				var nearest: Vector2 = bullet.pos+offset*projection
-				if blocker.pos.distance_to(nearest) < float(blocker.radius)+float(bullet.get("radius",4)):
-					blocked = true
-					break
-			if not blocked:
-				var current := maxf(260,bullet.velocity.length())
-				var desired := minf(820,current*1.06)
-				bullet.velocity = bullet.velocity.lerp(offset.normalized()*desired,1-exp(-4.2*dt))
-				bullet.target_id = int(lens.id)
-				bullet.launch_angle = bullet.velocity.angle()
-			else:
-				var strength := 1500*pow(1-distance/LENS_RADIUS,2)+350
-				bullet.velocity += offset.normalized()*strength*dt
+		var growth_scale := float(lens.radius) / maxf(1.0, float(lens.get("lens_base_radius", lens.radius)))
+		var absorb_radius := LENS_RADIUS * growth_scale
+		# Both versions swallow experience. Only the infected lens bends player shots;
+		# those shots remain alive, collide normally and deal their full damage.
+		for gem: Dictionary in s.gems.duplicate():
+			if Vector2(lens.pos).distance_to(Vector2(gem.pos)) > absorb_radius: continue
+			lens.lens_absorbed_xp = float(lens.get("lens_absorbed_xp", 0.0)) + float(gem.get("value", 0.0))
+			s.gems.erase(gem)
+			_feed_lens(lens)
+			pulled = true
+		if bool(lens.get("infected", false)):
+			for bullet: Dictionary in s.bullets:
+				var offset: Vector2 = Vector2(lens.pos) - Vector2(bullet.pos)
+				if offset.length() > absorb_radius or offset.length_squared() <= 0.0001: continue
+				var velocity: Vector2 = Vector2(bullet.get("velocity", Vector2.ZERO))
+				var speed := maxf(1.0, velocity.length())
+				var pull := clampf(dt * lerpf(2.5, 7.0, 1.0 - offset.length() / absorb_radius), 0.0, 0.55)
+				bullet.velocity = velocity.lerp(offset.normalized() * speed, pull)
+				pulled = true
+		# Only the infected lens consumes hostile shots, healing for 1000% of their damage.
+		# This check runs before projectile movement, so very fast sniper shots can still cross the field between checks.
+		if bool(lens.get("infected", false)):
+			for bullet: Dictionary in s.hostile.duplicate():
+				if Vector2(lens.pos).distance_to(Vector2(bullet.pos)) > absorb_radius: continue
+				lens.hp = minf(float(lens.max_hp), float(lens.hp) + float(bullet.get("damage", 0.0)) * 10.0)
+				s.hostile.erase(bullet)
+				_feed_lens(lens)
+				pulled = true
+		# A noticeable nuisance, but weaker than normal movement so the player can always escape.
+		var player_offset: Vector2 = Vector2(lens.pos) - Vector2(s.player)
+		if player_offset.length() > 1.0 and player_offset.length() < absorb_radius * 1.25:
+			var pull_ratio := 1.0 - player_offset.length() / (absorb_radius * 1.25)
+			s.player_knock += player_offset.normalized() * (170.0 + 230.0 * pull_ratio) * dt
 			pulled = true
 		# Feeding (user request 2026-10-21): rises fast while shots are being pulled in, falls slowly; the
 		# drawing turns the disc faster and brighter with it. `spin` is the disc's accumulated turn.
@@ -542,7 +745,11 @@ static func step_prism_enemy(s: RefCounted, e: Dictionary, dt: float, raw_dt: fl
 	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
 	e.screen_time = float(e.get("screen_time",0))+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-	if e.attack <= 0 and inside and e.screen_time >= 3.0:
+	if not bool(e.get("prism_first", false)) and inside and e.screen_time >= 0.5:
+		emit_prism(s,e)
+		e.prism_first = true
+		e.attack = 10.0
+	elif bool(e.get("prism_first", false)) and e.attack <= 0 and inside:
 		emit_prism(s,e)
 		e.attack = 10.0
 
@@ -558,12 +765,14 @@ static func emit_prism(s: RefCounted, e: Dictionary) -> void:
 	var owned := 0
 	for edge: Dictionary in s.prism_waves:
 		if int(edge.owner) == int(e.id): owned += 1
-	if owned >= 18 or s.prism_waves.size() >= 216: return
+	var infected := bool(e.get("infected", false))
+	if owned >= (60 if infected else 18) or s.prism_waves.size() >= 216: return
 	e.prism_casts = int(e.get("prism_casts", 0)) + 1
-	for tier in mini(3, int(e.prism_casts)):
-		var hp: float = [2.0,3.0,4.5][tier]*maxf(1,float(e.max_hp)/100.0)
+	var ring_count := 5 if infected else mini(3, int(e.prism_casts))
+	for tier in ring_count:
+		var hp: float = (2.0 + float(tier) * 1.25)*maxf(1,float(e.max_hp)/100.0)
 		for side in 6:
-			var edge := {"owner":int(e.id),"tier":tier,"side":side,"radius":float(e.radius)*[0.5,0.75,1.0][tier],"hp":hp,"age":0.0}
+			var edge := {"owner":int(e.id),"tier":tier,"side":side,"radius":float(e.radius)*(0.5+0.25*float(tier)),"hp":hp,"age":0.0,"infected":infected}
 			var line := prism_line(e,edge)
 			edge.a = line[0]; edge.b = line[1]; edge.old_a = line[0]; edge.old_b = line[1]
 			s.prism_waves.append(edge)
@@ -574,13 +783,17 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 	for enemy: Dictionary in s.enemies:
 		if int(enemy.kind) == 17 and enemy.hp > 0: owners[int(enemy.id)] = enemy
 	for edge: Dictionary in s.prism_waves.duplicate():
-		if edge.hp <= 0 or edge.age >= PRISM_LIFETIME or not owners.has(int(edge.owner)):
+		var infected := bool(edge.get("infected", false))
+		var lifetime := PRISM_LIFETIME * (2.0 if infected else 1.0)
+		if edge.hp <= 0 or edge.age >= lifetime or not owners.has(int(edge.owner)):
 			s.prism_waves.erase(edge)
 			continue
 		edge.age = float(edge.age)+dt
 		# Fast at first, slowing down: 2.6x the old speed at the start, decaying.
-		edge.radius = float(edge.radius)+[19.5,29.25,48.75][int(edge.tier)]*2.6*exp(-0.35*float(edge.age))*dt
-		if float(edge.radius) > PRISM_RANGE:
+		var tier_speed := 19.5 * (1.0 + 0.5 * float(edge.tier))
+		edge.radius = float(edge.radius)+tier_speed*2.6*exp(-0.35*float(edge.age))*dt*(0.5 if infected else 1.0)
+		var max_range := PRISM_RANGE * (1.3 if infected else 1.0)
+		if float(edge.radius) > max_range:
 			s.prism_waves.erase(edge)
 			continue
 		edge.old_a = edge.a; edge.old_b = edge.b
@@ -610,6 +823,7 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 static func boss_shards(e: Dictionary, elapsed: float) -> Array[Vector2]:
 	var result: Array[Vector2] = []
 	if int(e.kind) != 13 or e.hp <= 0: return result
+	elapsed = float(e.get("age", 0.0))
 	var count := 3
 	var orbit := float(e.radius) * 2.008
 	for i in count: result.append(e.pos + Vector2.from_angle(elapsed * 0.75 + float(i) * TAU / float(count)) * orbit)
@@ -620,9 +834,14 @@ static func boss_shard_radius(e: Dictionary) -> float:
 
 static func satellite_position(e: Dictionary, index: int) -> Vector3:
 	var satellites: Array = e.get("satellites",[])
-	var angle := float(e.age)*1.8+index*TAU/maxi(1,satellites.size())
+	var infected_orbit := bool(e.get("infected", false)) and satellites.size() >= 9
+	var layer := index / 3 if infected_orbit else 0
+	var slot := index % 3 if infected_orbit else index
+	# Each outer ring is rotated into the gaps of the previous ring.
+	var angle := float(e.age) * 1.8 + slot * TAU / 3.0 + (float(layer) * PI / 3.0 if infected_orbit else 0.0)
+	var distance := float(e.radius) + 18.0 + (float(layer) * (plate_half_width(e) * 2.0 + 8.0) if infected_orbit else 0.0)
 	# Negated: the source orbits counter-clockwise in y-up space.
-	var position: Vector2 = e.pos+Vector2.from_angle(-angle)*(float(e.radius)+18)
+	var position: Vector2 = e.pos+Vector2.from_angle(-angle)*distance
 	return Vector3(position.x,position.y,float(e.radius)*0.28)
 
 static func intercept_satellite(s: RefCounted, bullet: Dictionary, previous: Vector2) -> bool:
@@ -647,20 +866,20 @@ static func first_satellite_contact(s: RefCounted, bullet: Dictionary, previous:
 	return result
 
 static func hit_satellite(s: RefCounted, bullet: Dictionary, contact: Dictionary) -> void:
-	# User rule (2026-10-15): a shield plate breaks on the first shot it blocks and never comes back
-	# (it had 55 health that damage wore down). The break is shown by the "satellite_break" effect.
 	var satellites: Array = contact.enemy.satellites
-	satellites[int(contact.index)] = 0.0
+	var index := int(contact.index)
+	# Ordinary plates break at once; infected plates crack twice and break on the third impact.
+	satellites[index] = maxf(0.0, float(satellites[index]) - (1.0 if bool(contact.enemy.get("infected", false)) else float(satellites[index])))
 	var plate := satellite_position(contact.enemy,int(contact.index))
-	s.effect.emit("satellite_break",Vector2(plate.x,plate.y),Vector2.ZERO,float(contact.enemy.radius))
+	s.effect.emit("satellite_break" if float(satellites[index]) <= 0.0 else "shield_hit",Vector2(plate.x,plate.y),Vector2.ZERO,float(contact.enemy.radius))
 	s.feedback.emit("hit_enemy",contact.center)
 
-static func player_hits_satellite(e: Dictionary, player: Vector2) -> bool:
+static func player_hits_satellite(e: Dictionary, player: Vector2, player_radius: float = 8.5) -> bool:
 	if int(e.kind) != 23 or e.hp <= 0: return false
 	var satellites: Array = e.get("satellites",[])
 	for index in satellites.size():
 		if float(satellites[index]) <= 0: continue
-		if in_plate(e,index,player,8.5): return true
+		if in_plate(e,index,player,player_radius): return true
 	return false
 
 ## Half the thickness of a shield plate.
@@ -742,7 +961,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if e.rush_stage == "exit":
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
-	if Geometry2D.get_closest_point_to_segment(s.player,old,e.pos).distance_to(s.player) < float(e.radius)+8.5:
+	if Geometry2D.get_closest_point_to_segment(s.hit_center(),old,e.pos).distance_to(s.hit_center()) < float(e.radius)+s.hit_radius():
 		s.hurt(75.0*s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
@@ -764,17 +983,44 @@ static func hatch_at(s: RefCounted, e: Dictionary, position: Vector2) -> void:
 	var child: Dictionary = s.spawn_enemy(position,1)
 	child.hatchling = true
 
+static func step_infected_hatcher(s: RefCounted, e: Dictionary, dt: float) -> void:
+	var distance: float = e.pos.distance_to(s.player)
+	var direction: Vector2 = Vector2(e.pos).direction_to(s.player)
+	var spacing := 1.0 if distance > 470.0 else (-0.8 if distance < 330.0 else 0.0)
+	drift(e,direction*float(e.speed)*spacing,dt,2.0)
+	if int(e.get("infected_hatch_charges",0)) <= 0:
+		e.infected_hatch_reload = maxf(0.0,float(e.get("infected_hatch_reload",INFECTED_HATCH_RELOAD))-dt)
+		if e.infected_hatch_reload <= 0.0:
+			e.infected_hatch_charges = INFECTED_HATCH_TOTAL
+			e.attack = INFECTED_HATCH_INTERVAL
+		return
+	if e.attack > 0.0: return
+	if not s.has_minion_slot():
+		e.attack = 0.2
+		return
+	var child: Dictionary = s.spawn_enemy(e.pos,1)
+	child.hatchling = true
+	child.minion_lifetime = 5.0
+	child.max_hp = INFECTED_HATCH_BASE_HP*s.threat(0.18)
+	child.hp = child.max_hp
+	child.speed = float(child.speed)*1.5
+	e.infected_hatch_charges = int(e.infected_hatch_charges)-1
+	e.attack = INFECTED_HATCH_INTERVAL
+	if int(e.infected_hatch_charges) <= 0: e.infected_hatch_reload = INFECTED_HATCH_RELOAD
+	s.feedback.emit("hatch",e.pos)
+	s.event.emit("hatch")
+
 static func emit_comet_trail(s: RefCounted, e: Dictionary) -> void:
 	if not bool(e.trail_started):
 		e.trail_started = true
 		e.trail_pos = e.pos
 		if s.trails.size() < TRAIL_CAP:
-			s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id)})
+			s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id),"infected":bool(e.get("infected", false))})
 	var spacing := maxf(16,float(e.radius)*1.35)
 	var travel: float = e.trail_pos.distance_to(e.pos)
 	while travel >= spacing and s.trails.size() < TRAIL_CAP:
 		e.trail_pos = e.trail_pos.move_toward(e.pos,spacing)
-		s.trails.append({"pos":e.trail_pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id)})
+		s.trails.append({"pos":e.trail_pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id),"infected":bool(e.get("infected", false))})
 		travel = e.trail_pos.distance_to(e.pos)
 
 ## Where plate `index` of the observer lies now: [centre angle, half angle]. The same numbers as the drawing in neon_kinds `_observer`.
@@ -803,7 +1049,7 @@ static func eye_plate_contact(s: RefCounted, e: Dictionary, a: Vector2, b: Vecto
 		var angle := offset.angle()
 		for index in plates.size():
 			if float(plates[index]) <= 0.0: continue
-			var arc := eye_plate_arc(float(s.elapsed), index)
+			var arc := eye_plate_arc(float(e.get("age", 0.0)), index)
 			if absf(angle_difference(float(arc[0]), angle)) <= float(arc[1]): return [t, index]
 	return [INF, -1]
 
@@ -823,7 +1069,7 @@ static func comet_death(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 20 or not bool(e.get("trail_started", false)): return
 	var last: Vector2 = e.get("trail_pos", e.pos)
 	if last.distance_to(e.pos) > 2.0 and s.trails.size() < TRAIL_CAP:
-		s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id),"end":true})
+		s.trails.append({"pos":e.pos,"radius":float(e.radius),"life":COMET_TRAIL_LIFE,"owner":int(e.id),"end":true,"infected":bool(e.get("infected", false))})
 	elif not s.trails.is_empty() and int(s.trails[-1].get("owner", -1)) == int(e.id):
 		s.trails[-1].end = true
 	e.trail_started = false # nothing may extend it any more

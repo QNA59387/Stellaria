@@ -18,6 +18,7 @@ const BUFF_NAMES := {"explosion":"폭발","repair":"수리","phase":"무적","ra
 const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF,2.0,1.45,1.6,2.8,1.3,1.25,2.25,1.35,4.8,0.9,2.15,7.2]
 
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
+	if bool(enemy.get("untargetable", false)): return
 	if enemy.hp <= 0 or amount <= 0: return
 	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy) or s.BossFinale.active(enemy) or bool(enemy.get("awakened",false))):
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
@@ -42,6 +43,9 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	enemy.ghost_wait = 0.55
 	s.note_damage(minf(amount,maxf(0.0,float(enemy.hp)))) # what the pause panel's damage record counts (the health really taken)
 	if int(enemy.kind) in [13,14]: s.add_perk_gauge(minf(amount,maxf(0.0,float(enemy.hp)))/maxf(1.0,float(enemy.max_hp))*s.PERK_BOSS_SHARE) # the perk gauge
+	# Keep the actual final damage source on the enemy until the death loop runs.
+	# `dmg_source` itself is temporary and is restored after every hit.
+	enemy.last_damage_source = String(s.dmg_source)
 	enemy.hp -= amount
 	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
 
@@ -170,6 +174,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if threshold > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < threshold:
 		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.
 		enemy.hp = 0.0
+		enemy.last_damage_source = String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")) # the executing shot owns the kill
 		s.damaged.emit(enemy.pos,0.0,"execute",int(enemy.id),true)
 		visual(s,"execute",enemy.pos,enemy.radius*2)
 	rank = float(bullet.get("knockback",0))
@@ -240,7 +245,7 @@ static func step_falling_stars(s: RefCounted, dt: float) -> void:
 		visual(s, "star_impact", star.to, STAR_RADIUS)
 		s.shake.emit(2.5, 0.12)
 
-const ORBIT_HIT := 2.5
+const ORBIT_HIT := 2.5 # 회전 위성 직접 충돌: 카드 설명대로 공격력의 250%
 ## 근접 사격's "close": within this distance of the ship (drawn as a blue ring while the card is held).
 const CLOSE_RANGE := 260.0
 const ORBIT_GAP := 0.6
@@ -305,6 +310,8 @@ const HOSTILE_SCALE := 1.4
 static func hostile_step(s: RefCounted, dt: float) -> void:
 	for bullet: Dictionary in s.hostile.duplicate():
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
+		if float(bullet.get("curve_rate", 0.0)) != 0.0:
+			bullet.velocity = Vector2(bullet.velocity).rotated(float(bullet.curve_rate) * dt)
 		if float(bullet.get("homing_timer",0)) > 0:
 			bullet.homing_timer = maxf(0,float(bullet.homing_timer)-dt)
 			var current: float = bullet.velocity.angle()
@@ -335,7 +342,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				s.shield_hit = 1.0
 			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
 			# Meteor shots hit 1.4x harder since 2026-10-22 (user: no tension); boss shots are set in BossFlow.RANGED_DAMAGE.
-			s.hurt(float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE))
+			s.hurt(float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE), bool(bullet.get("lethal",false)))
 			s.hostile.erase(bullet)
 			continue
 		var count := mini(4,int(s.stat("gravity")))

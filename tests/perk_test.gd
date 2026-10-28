@@ -3,6 +3,7 @@ extends SceneTree
 const State = preload("res://scripts/core/run_state.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
+const Ultimates = preload("res://scripts/core/ultimates.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
 const Boss = preload("res://scripts/combat/boss_flow.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
@@ -43,9 +44,9 @@ func verify() -> void:
 	s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
 	check(s.perk_draw and s.cards.size() == 2 and not s.special_draw, "a full gauge offers two perks")
 	check(s.cards[0].id == "perk_dash" and s.cards[1].id == "perk_parry", "the first pair is fixed")
-	check(s.apply_perk(0) and s.perks.has("perk_dash") and not s.perk_draw and s.cards.is_empty() and s.perk_tier == 1 and s.perk_gauge == 0.0, "picking a perk closes the draw and empties the gauge")
+	check(s.apply_perk(0) and s.perks.has("perk_dash") and not s.perk_draw and s.cards.is_empty() and s.perk_tier == 1 and s.perk_gauge > 3.9 and s.perk_gauge < 4.2, "picking a perk closes the draw and carries charge earned past the threshold")
 	s.add_perk_gauge(1000.0)
-	check(is_equal_approx(s.perk_gauge, 150.0), "the second perk costs 150 and the gauge stops there")
+	check(is_equal_approx(s.perk_gauge, 370.0), "stored charge is bounded by the remaining second and third perk costs")
 	s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
 	check(s.perk_draw and s.cards[0].id == "perk_boomerang" and s.cards[1].id == "perk_bounce", "perk two: bullet-path perks")
 	s.apply_perk(1)
@@ -62,21 +63,17 @@ func verify() -> void:
 	s = fresh(); s.stats["perk_dash"] = 1.0; s.stamina = 60.0
 	s.try_dash(Vector2.RIGHT, Vector2.ZERO)
 	check(s.invincible >= State.DASH_TIME, "the dash grants invulnerability")
-	# --- 패링.
+	# --- 궁극 가속: passive charge only, no former parry action.
 	s = fresh(); s.stats["perk_parry"] = 1.0
-	var foe := target(s, Vector2(900, 400))
-	s.hostile.append({"pos": Vector2(660, 400), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
-	s.hostile.append({"pos": Vector2(1100, 100), "velocity": Vector2(-50, 0), "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
-	check(s.try_parry() and s.hostile.size() == 2 and s.bullets.is_empty(), "parry returns nothing (2026-10-24)")
-	s.hurt(10.0)
-	check(s.parry_time > 0.0 and is_equal_approx(s.parry_time, Synergy.PARRY_WINDOW) and s.parry_landed and not s.try_parry(), "a 0.5 s window that blocks a hit, then a cooldown")
-	s.parry_cd = 0.0
-	check(s.try_parry(), "ready again once the cooldown is over")
-	s = fresh()
-	check(not s.try_parry(), "no parry without the perk")
+	var charge_before: float = float(s.ult_charge)
+	for i in 60: s.tick(1.0 / 60.0, Vector2.ZERO, s.player, false)
+	check(not s.try_parry() and is_equal_approx(s.parry_time, 0.0), "궁극 가속 grants no active parry")
+	var gained: float = float(s.ult_charge) - charge_before
+	var expected_gain: float = Ultimates.PASSIVE_RATE * 2.5 * Ultimates.charge_rate("orion")
+	check(is_equal_approx(gained, expected_gain), "궁극 가속 grants +150%% automatic charge only (%.3f / %.3f)" % [gained, expected_gain])
 	# --- 돌아오는 탄.
 	s = fresh(); s.stats["perk_boomerang"] = 1.0
-	foe = target(s, Vector2(1100, 100))
+	var foe := target(s, Vector2(1100, 100))
 	s.fire_bullet(Vector2(620, 400), Vector2.RIGHT, 100.0)
 	var bullet: Dictionary = s.bullets[0]
 	check(bool(bullet.boomerang), "the bullet is a boomerang")
@@ -84,7 +81,7 @@ func verify() -> void:
 	for i in 60:
 		s.tick(0.05, Vector2.ZERO, s.player, false)
 		if bool(bullet.get("returning", false)): break
-	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), sent * 0.6), "it turns back at 60% damage (2026-10-23)")
+	check(bool(bullet.get("returning", false)) and is_equal_approx(float(bullet.damage), sent) and int(bullet.pierce) >= 1_000_000, "it turns back at full damage with unlimited penetration")
 	for i in 80: s.tick(0.05, Vector2.ZERO, s.player, false)
 	check(not s.bullets.has(bullet), "and is gone once it is back at the ship")
 	# --- 벽 반사탄.
@@ -143,8 +140,9 @@ func verify() -> void:
 	check(s.special_pending == 1 and not s.special_draw, "a fallen boss queues the special draw behind its death sequence")
 	for i in int((Boss.DEATH_BODY + 3.2) * 30.0): s.tick(1.0 / 30.0, Vector2.ZERO, s.player, false)
 	check(s.special_draw and s.cards.size() == 3, "which opens after the death sequence")
-	s.apply_special(0)
-	check(not s.special_draw, "one pick closes it")
+	check(s.apply_special(0) and s.special_draw, "the first special pick remains open for the three-pick reward")
+	check(s.apply_special(0) and s.special_draw, "the second special pick also remains open")
+	check(s.apply_special(0) and not s.special_draw, "the third special pick closes it")
 	s = fresh(); s.level = 5
 	level_up(s)
 	check(not s.cards.is_empty() and not s.special_draw, "an ordinary draw is open")
@@ -166,13 +164,38 @@ func verify() -> void:
 		Synergy.step_seekers(s, 0.05)
 		guard += 1
 	check(second.hp < 1000000.0, "the seeker hunts the next enemy")
-	s.stats["seeker_max"] = 2.0
-	for i in 12: Synergy.spawn_seeker(s, Vector2(100, 100), 0)
-	check(s.seekers.size() == Synergy.seeker_cap(s) and Synergy.seeker_cap(s) == 8, "seekers are capped (4 + 2 per rank + the line)")
+	# A summon must land the actual killing blow to heal one.  A main-gun kill
+	# does not inherit credit from an earlier summon hit.
+	s = fresh(); s.hp = 50.0
+	for summon_source: String in ["drone", "orbit", "seeker"]:
+		var summon_victim := target(s, Vector2(900, 400)); summon_victim.hp = 1.0
+		Effects.hit(s, summon_source, summon_victim, 2.0)
+		s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(is_equal_approx(s.hp, 53.0), "drone, orbit and seeker killing blows each restore one health")
+	var main_victim := target(s, Vector2(900, 400)); main_victim.hp = 1.0
+	Effects.hit(s, "main", main_victim, 2.0)
+	s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(is_equal_approx(s.hp, 53.0), "a non-summon killing blow does not trigger summon healing")
+	# 2026-10-28 review: kills that zero health directly (execute, ultimate drain, self-destruct) are not the earlier summon's.
+	var executed := target(s, Vector2(900, 400))
+	Effects.hit(s, "seeker", executed, 10.0)
+	executed.hp = executed.max_hp * 0.01
+	Effects.impact(s, {"damage": 0.0, "execute": 1.0}, executed)
+	s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(executed.hp <= 0 and is_equal_approx(s.hp, 53.0), "a main-shot execute after a seeker hit does not heal")
+	var drained := target(s, Vector2(900, 400))
+	Effects.hit(s, "orbit", drained, 10.0)
+	drained.echo_drain = 1.0; drained.echo_rate = drained.hp * 2.0
+	Ultimates._step_echoes(s, 0.6)
+	s.tick(0.0, Vector2.ZERO, s.player, false)
+	check(drained.hp <= 0 and is_equal_approx(s.hp, 53.0), "an ultimate drain kill after an orbit hit does not heal")
+	s.stats["seeker"] = 1.0
+	for i in 20: Synergy.spawn_seeker(s, Vector2(100, 100), 0)
+	check(s.seekers.size() == 20, "tracking summons have no simultaneous-count cap")
 	var before: int = s.seekers.size()
 	s.seekers.clear()
 	Synergy.spawn_seeker(s, Vector2(100, 100), 3)
-	check(s.seekers.is_empty() and before == 8, "chains stop after three links")
+	check(s.seekers.is_empty() and before == 20, "chains still stop after three links")
 	s = fresh(); s.stats["summon_cmd"] = 10.0; s.stats["drone"] = 2.0
 	var plain: float = s.base_damage * (1 + s.stat("damage"))
 	check(is_equal_approx(s.attack_damage(), plain * 1.2), "지휘: +10% per summon")
