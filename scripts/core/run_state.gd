@@ -1063,10 +1063,10 @@ func hit_center() -> Vector2:
 func hit_radius() -> float:
 	return HULL_HIT * HULL_DRAW * ship_scale
 ## The shield bubble as drawn (2026-10-28 user: too small, different for every ship, the 타이탄's off centre). Measured from each
-## ship's picture (alpha centroid ahead of the ship's point, and the radius holding 97% of the hull), in the picture's units; the
+## ship's picture (the smallest circle holding the whole hull: its centre ahead of the ship's point, its radius), in picture units; the
 ## hitbox itself stays the hull's at the ship's point.
-const SHIELD_LOOK := {"orion": [5.7, 24.1], "flare": [7.6, 22.6], "splitter": [8.3, 24.5], "titan": [12.1, 28.9], "swift": [6.4, 23.6], "piercer": [4.9, 22.8]}
-const SHIELD_MARGIN := 1.15 # a little room round the hull
+const SHIELD_LOOK := {"orion": [7.2, 28.5], "flare": [8.5, 27.3], "splitter": [8.3, 29.1], "titan": [11.0, 31.0], "swift": [7.9, 27.8], "piercer": [8.4, 27.4]} # smallest circle holding every hull pixel (wing and nose tips too)
+const SHIELD_MARGIN := 1.08 # a little room round the outermost tip
 const SHIELD_SCALE := 2.3 # kept for the hit ripple's direction scale
 
 func shield_draw_center() -> Vector2:
