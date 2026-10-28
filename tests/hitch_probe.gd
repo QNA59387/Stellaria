@@ -33,7 +33,12 @@ func _process(_dt: float) -> bool:
 	if frame == 600:
 		for id in 3: s.spawn_enemy(Vector2.INF, 10 + id, true)
 		events[frame] = "infected spawned"
-	if frame == 800:
+	# Every kind once, one every 15 frames (first-use costs per kind).
+	if frame >= 620 and frame < 620 + 27 * 15 and (frame - 620) % 15 == 0:
+		var kind := (frame - 620) / 15
+		if kind not in [13, 14]: s.spawn_enemy(Vector2.INF, kind)
+		events[frame] = "kind %d" % kind
+	if frame == 1100:
 		print("HITCH_DONE")
 		return true
 	return false
