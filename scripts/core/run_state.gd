@@ -1328,6 +1328,19 @@ func flame_ray_segments(direction: Vector2) -> Array[Dictionary]:
 	var ray := direction.normalized() if direction.length_squared() > 0.0 else Vector2.UP
 	var reach := flame_reach()
 	var result: Array[Dictionary] = []
+	if stat("perk_laser") > 0.0:
+		# 레이저 (2026-10-28 user): unlimited reach -- each ray runs to the wall, and with 벽 반사탄 on to the next wall.
+		var wall_box := (bounce_box if bounce_box.has_area() else field).grow(-4.0)
+		var first: Array = Synergy.ray_exit(wall_box, player, ray)
+		var wall_at: Vector2 = player + ray * float(first[0])
+		result.append({"from": player, "to": wall_at, "reflected": false})
+		if stat("perk_bounce") > 0.0 and not StartUpgrades.active(self, "su_flare_ring"):
+			var back := ray
+			if bool(first[1]): back.x = -back.x
+			else: back.y = -back.y
+			var second: Array = Synergy.ray_exit(wall_box, wall_at, back)
+			result.append({"from": wall_at, "to": wall_at + back * float(second[0]), "reflected": true})
+		return result
 	if stat("perk_bounce") <= 0.0 or StartUpgrades.active(self, "su_flare_ring"):
 		result.append({"from": player, "to": player + ray * reach, "reflected": false})
 		return result
@@ -1375,12 +1388,24 @@ func _flame_segment_covers(segment: Dictionary, at: Vector2, radius: float) -> b
 func flame_laser_hits(at: Vector2, radius: float) -> Dictionary:
 	var direct := false
 	var reflected := false
+	var rays := 0
 	for direction in flame_fan_directions():
+		var touched := false
 		for segment: Dictionary in flame_ray_segments(direction):
 			if not _flame_segment_covers(segment, at, radius): continue
+			touched = true
 			if bool(segment.reflected): reflected = true
 			else: direct = true
-	return {"direct": direct, "reflected": reflected}
+		if touched: rays += 1
+	return {"direct": direct, "reflected": reflected, "rays": rays}
+
+## 레이저 per-ray damage (2026-10-28 user: each ray adds damage, balanced): the first ray counts fully, each further ray on the
+## same enemy +25%, at most 2x. Rays are 5 degrees apart, so a big or close enemy takes several; an unbounded sum made a
+## point-blank boss take ten rays' worth.
+const LASER_RAY_STEP := 0.25
+const LASER_RAY_MAX := 2.0
+static func laser_ray_factor(rays: int) -> float:
+	return minf(LASER_RAY_MAX, 1.0 + LASER_RAY_STEP * float(maxi(0, rays - 1)))
 
 func flame_reflected_covers(at: Vector2, radius: float) -> bool:
 	for direction in flame_fan_directions():
@@ -1448,7 +1473,7 @@ func _flamethrower(dt: float) -> void:
 		var candidate_hits: Dictionary = flame_laser_hits(candidate.pos, float(candidate.radius)) if laser_flame else {}
 		var candidate_direct: bool = bool(candidate_hits.direct) if laser_flame else flame_covers(candidate.pos, float(candidate.radius))
 		var candidate_reflected: bool = bool(candidate_hits.reflected) if laser_flame else flame_reflected_covers(candidate.pos, float(candidate.radius))
-		if candidate_direct or candidate_reflected: covered.append({"enemy": candidate, "direct": candidate_direct, "reflected": candidate_reflected})
+		if candidate_direct or candidate_reflected: covered.append({"enemy": candidate, "direct": candidate_direct, "reflected": candidate_reflected, "rays": int(candidate_hits.get("rays", 1)) if laser_flame else 1})
 	var ring_factor := 1.0
 	if ring: ring_factor += StartUpgrades.value(self, "su_flare_ring", "enemy_damage", 0.05) * float(covered.size())
 	for entry: Dictionary in covered:
@@ -1461,6 +1486,7 @@ func _flamethrower(dt: float) -> void:
 		# A wall-reflected segment retains the reflection perk's +50% modifier.
 		var path_damage := amount * ring_factor * (1.3 if laser_flame else 1.0) * (2.0 if stat("perk_boomerang") > 0.0 else 1.0)
 		if reflected and not direct: path_damage *= 1.5
+		if laser_flame: path_damage *= laser_ray_factor(int(entry.rays))
 		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit"))
 		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)

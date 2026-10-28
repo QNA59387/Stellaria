@@ -1396,25 +1396,24 @@ func _draw_flame_area() -> void:
 		draw_polygon(fill, fill_colours)
 
 	if bounce:
-		# A restrained reflected trail per ray replaces the old overlapping cone.
-		# The travelling pulse uses a triangular phase for 돌아오는 탄, so its
-		# visible wave follows the same path back instead of disappearing midway.
-		var pulse_phase := fposmod(t * 1.8, 2.0 if state.stat("perk_boomerang") > 0.0 else 1.0)
-		var pulse_u := 1.0 - absf(pulse_phase - 1.0) if state.stat("perk_boomerang") > 0.0 else pulse_phase
-		for direction: Vector2 in state.flame_fan_directions():
-			var segments: Array = state.flame_ray_segments(direction)
-			if segments.size() < 2: continue
-			var first: Dictionary = segments[0]
-			var second: Dictionary = segments[1]
-			draw_line(second.from, second.to, Color(1.0, 0.28, 0.05, 0.16 * show), 10.0, true)
-			draw_line(second.from, second.to, Color(1.0, 0.7, 0.22, 0.34 * show), 2.0, true)
-			var len_a := Vector2(first.from).distance_to(first.to)
-			var len_b := Vector2(second.from).distance_to(second.to)
-			var distance := (len_a + len_b) * pulse_u
-			var pulse_at: Vector2
-			if distance <= len_a: pulse_at = Vector2(first.from).lerp(first.to, distance / maxf(1.0, len_a))
-			else: pulse_at = Vector2(second.from).lerp(second.to, (distance - len_a) / maxf(1.0, len_b))
-			draw_circle(pulse_at, 2.8, Color(1.0, 0.9, 0.52, 0.58 * show))
+		# 2026-10-28 (user: the reflection still looked odd -- a comb of thick stripes): the reflected flame is one filled sheet like
+		# the primary, quad by quad between neighbouring reflected rays that left the same wall, hot at the wall and fading to the
+		# end; only a faint rim marks its far edge.
+		var rays: Array = []
+		for direction: Vector2 in state.flame_fan_directions(): rays.append(state.flame_ray_segments(direction))
+		var hot := Color(Color(1.0, 0.55, 0.15).lerp(deep, red * 0.6), 0.30 * show)
+		var cold := Color(Color(1.0, 0.25, 0.06).lerp(deep, red), 0.0)
+		for k in rays.size() - 1:
+			var ra: Array = rays[k]
+			var rb: Array = rays[k + 1]
+			if ra.size() < 2 or rb.size() < 2: continue
+			var sa: Dictionary = ra[1]
+			var sb: Dictionary = rb[1]
+			# Same wall only: a pair split by a corner would draw a sheet across the corner.
+			var same_wall: bool = absf(Vector2(sa.from).x - Vector2(sb.from).x) < 1.0 or absf(Vector2(sa.from).y - Vector2(sb.from).y) < 1.0
+			if not same_wall: continue
+			draw_polygon(PackedVector2Array([sa.from, sa.to, sb.to, sb.from]), PackedColorArray([hot, cold, cold, hot]))
+			draw_line(sa.to, sb.to, Color(1.0, 0.7, 0.3, 0.22 * show), 1.5, true)
 	else:
 		# The unreflected flame keeps its broad rolling bands and hot rim.
 		for k in (3 if ring else 4): # the ring rolls too (2026-10-28 user: its area had vanished), a little softer
@@ -1498,6 +1497,14 @@ func _draw_start_upgrade_marks() -> void:
 		# A tongue, not a ball: a streak along its flight, thick and hot, with a rounded head.
 		var head: Vector2 = Vector2(puff.pos) + wobble
 		var tail: Vector2 = head - Vector2(puff.vel) * 0.05 * (1.0 + u)
+		if bool(puff.get("bounced", false)):
+			# A reflected tongue's tail would reach back through the wall: fold it at the wall like a mirror (2026-10-28), so the
+			# tongue bends there instead of poking out or being flattened against it.
+			var wall_box: Rect2 = (state.bounce_box if state.bounce_box.has_area() else Rect2(state.field)).grow(-4.0)
+			if tail.x < wall_box.position.x: tail.x = 2.0 * wall_box.position.x - tail.x
+			elif tail.x > wall_box.end.x: tail.x = 2.0 * wall_box.end.x - tail.x
+			if tail.y < wall_box.position.y: tail.y = 2.0 * wall_box.position.y - tail.y
+			elif tail.y > wall_box.end.y: tail.y = 2.0 * wall_box.end.y - tail.y
 		draw_line(tail, head, Color(core, 0.5 * (1.0 - u * u)), size * 1.1, false)
 		draw_circle(head, size * 0.55, Color(core, 0.55 * (1.0 - u * u)))
 		if u < 0.55: draw_line(tail.lerp(head, 0.4), head, Color(1.0, 0.95, 0.75, 0.7 * (1.0 - u / 0.55)), size * 0.4, false)
