@@ -182,6 +182,14 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		rows_changed.emit()
 		_pump()
 		return
+	# 2026-10-28: a performance report the server refuses for good (an empty ship from an old build) is dropped -- it blocked the
+	# queue's head for days, and with the queue full every new report was lost. The local JSON/TXT stays on this PC.
+	if result == HTTPRequest.RESULT_SUCCESS and _request_kind == "performance_post" and response_code in [400, 413, 422]:
+		state.acknowledge_performance(_request_id)
+		retry_attempt = 0
+		_set_status("서버가 받지 않는 성능 기록 1개를 건너뛰었습니다 (로컬 파일은 보관)")
+		_pump()
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
 		var message := "공유 인증을 확인해주세요." if response_code in [401, 403] else "공유 연결 끊김 · 자동 재시도 중"
 		_retry(message)

@@ -56,7 +56,7 @@ func save() -> String:
 ## Full machine-readable report sent through the same durable Cloudflare transport as rankings.
 ## The local JSON/TXT files remain the source copy even when the network is unavailable.
 func cloud_payload(s: RefCounted) -> Dictionary:
-	if samples.is_empty(): return {}
+	if samples.is_empty() or String(s.ship_id) == "": return {} # no ship (menus, previews): the server would refuse it
 	var duration := maxf(0.0, float(samples[samples.size() - 1].t) - float(samples[0].t))
 	return {"version": 2, "id": "%s-%s" % [started, String(s.run_id).replace("/", "-")],
 		"created_at": started, "ship": String(s.ship_id), "duration": snappedf(duration, 0.1),

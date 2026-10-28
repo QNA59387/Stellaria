@@ -106,7 +106,10 @@ function validatePerformance(value) {
   if (typeof value.summary !== "string" || value.summary.length > 65536 || /[\u0000]/.test(value.summary)) return null;
   const duration = Number(value.duration);
   if (!Number.isFinite(duration) || duration < 0 || duration > 86400) return null;
-  const row = { version: 1, id, ship, duration, created_at: typeof value.created_at === "string" ? value.created_at.slice(0, 40) : "", summary: value.summary, samples: value.samples, spikes: value.spikes };
+  const row = { version: Number(value.version) === 2 ? 2 : 1, id, ship, duration, created_at: typeof value.created_at === "string" ? value.created_at.slice(0, 40) : "", summary: value.summary, samples: value.samples, spikes: value.spikes };
+  // Version 2 (2026-10-28): keep the balance telemetry and the frame-time summary, which were dropped before.
+  if (value.balance && typeof value.balance === "object" && !Array.isArray(value.balance)) row.balance = value.balance;
+  if (value.performance_summary && typeof value.performance_summary === "object" && !Array.isArray(value.performance_summary)) row.performance_summary = value.performance_summary;
   const text = JSON.stringify(row);
   // Full runs commonly reach 1.2-2.5 MiB. Keep the original sample stream so
   // a later bottleneck analysis can inspect the exact run rather than a lossy

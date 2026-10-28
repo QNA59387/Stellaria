@@ -5,6 +5,7 @@ extends RefCounted
 const CONFIG_NAME := "leaderboard.json"
 const MAX_PENDING := 2000
 const MAX_CACHE := 2000
+const MAX_PERF_PENDING := 32
 
 var config_path: String
 var storage_dir: String
@@ -14,7 +15,9 @@ var event_id := ""
 var token := ""
 var outbox_path := ""
 var cache_path := ""
+var perf_outbox_path := ""
 var pending: Dictionary = {}
+var perf_pending: Dictionary = {}
 var rejected: Dictionary = {}
 var cached_rows: Array = []
 var warning := ""
@@ -57,6 +60,7 @@ func _load_config() -> void:
 	var namespace_id := _sha256(url + "|" + event_id).left(16)
 	outbox_path = storage_dir.path_join("score-outbox-%s.json" % namespace_id)
 	cache_path = storage_dir.path_join("score-cache-%s.json" % namespace_id)
+	perf_outbox_path = storage_dir.path_join("performance-outbox-%s.json" % namespace_id)
 
 func _load_state() -> void:
 	# Recover the last complete generation if interrupted between the two renames.
@@ -92,6 +96,44 @@ func _load_state() -> void:
 		for row: Variant in cache:
 			if _valid_row(row): cached_rows.append(row)
 	elif FileAccess.file_exists(cache_path): warning = "공유 랭킹 캐시가 손상되어 다시 받습니다."
+	var perf_queue: Variant = _read_json(perf_outbox_path) if FileAccess.file_exists(perf_outbox_path) else {}
+	if perf_queue is Dictionary:
+		var raw_perf: Variant = perf_queue.get("pending", perf_queue)
+		if raw_perf is Dictionary:
+			for key: Variant in raw_perf:
+				if key is String and raw_perf[key] is Dictionary and String(raw_perf[key].get("id", "")) == key:
+					perf_pending[key] = raw_perf[key]
+				else: warning = "성능 기록 전송 대기 파일 일부를 읽지 못했습니다."
+	elif FileAccess.file_exists(perf_outbox_path): warning = "성능 기록 전송 대기 파일을 읽을 수 없습니다."
+
+func enqueue_performance(report: Dictionary) -> bool:
+	if not enabled or not report.get("id") is String or String(report.id).is_empty(): return false
+	var id := String(report.id)
+	if perf_pending.has(id): return true
+	var next := perf_pending.duplicate(true)
+	# Full: the oldest report gives way to the newest (2026-10-28: a full queue silently dropped every new run).
+	while next.size() >= MAX_PERF_PENDING:
+		var keys := next.keys()
+		keys.sort()
+		next.erase(keys[0])
+	next[id] = report.duplicate(true)
+	if not _write_json(perf_outbox_path, {"version": 1, "pending": next}): return false
+	perf_pending = next
+	return true
+
+func first_performance() -> Dictionary:
+	if perf_pending.is_empty(): return {}
+	var keys := perf_pending.keys()
+	keys.sort()
+	return perf_pending[keys[0]]
+
+func acknowledge_performance(id: String) -> bool:
+	if not perf_pending.has(id): return true
+	var next := perf_pending.duplicate(true)
+	next.erase(id)
+	if not _write_json(perf_outbox_path, {"version": 1, "pending": next}): return false
+	perf_pending = next
+	return true
 
 func enqueue(row: Dictionary) -> bool:
 	if not enabled or not queue_writable or not _valid_row(row): return false
@@ -144,26 +186,13 @@ func first_pending() -> Dictionary:
 	keys.sort()
 	return pending[keys[0]]
 
-func merged(local_rows: Array) -> Array:
+func merged(_local_rows: Array) -> Array:
 	var by_id := {}
 	for value: Variant in cached_rows:
 		if value is Dictionary: by_id[String(value.get("id", ""))] = value.duplicate(true)
-	# Local records contain detailed event statistics omitted by older servers.
-	for value: Variant in local_rows:
-		if not value is Dictionary: continue
-		var run_id := String(value.get("id", ""))
-		if run_id == "": continue
-		if by_id.has(run_id):
-			var enriched: Dictionary = value.duplicate(true)
-			enriched.erase("badge_orders") # A local award ordinal is not a global ordinal.
-			enriched.merge(by_id[run_id], true)
-			by_id[run_id] = enriched
-	# Unsubmitted historical/local records do not belong to this event. In
-	# particular a remote deletion must not reappear from the local score store.
-	for key: Variant in pending:
-		if not by_id.has(key):
-			by_id[String(key)] = pending[key].duplicate(true)
-			by_id[String(key)].erase("badge_orders")
+	# Shared rankings must be the same server snapshot on every PC. Pending rows
+	# remain durable in the outbox, but never masquerade as server-confirmed ranks.
+	# Do not enrich old server reports with details available on only one PC.
 	var rows: Array = by_id.values()
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if int(a.get("score", 0)) != int(b.get("score", 0)): return int(a.get("score", 0)) > int(b.get("score", 0))
