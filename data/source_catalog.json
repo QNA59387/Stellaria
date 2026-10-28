@@ -252,7 +252,7 @@
     {
       "id": 13,
       "name": "성간 파쇄자",
-      "hp": 12500,
+      "hp": 5000,
       "speed": 85,
       "radius": 57,
       "score": 8000,
@@ -1089,7 +1089,7 @@
       "effect": "incendiary",
       "value": 1,
       "description": "명중 시 화상 3.5초",
-      "cap": 3
+      "cap": 1
     },
     {
       "id": "plasma",
@@ -1153,7 +1153,7 @@
       "tier": 4,
       "effect": "shots",
       "value": 1,
-      "description": "발사 탄 수 +1",
+      "description": "추가 탄환 +1발 (총 +1발)\n모든 추가 탄환 피해 30%\n[신화] 쌍열 포신 잠금 해제",
       "cap": 1
     },
     {
@@ -1233,6 +1233,7 @@
     },
     {
       "id": "rage",
+      "removed": true,
       "name": "최후의 저항",
       "tier": 3,
       "effect": "rage",
@@ -1406,21 +1407,21 @@
     },
     {
       "id": "scatter",
-      "name": "삼열 포신",
+      "name": "쌍열 포신",
       "tier": 5,
       "effect": "shots",
       "value": 1,
-      "description": "발사 탄 수 +1",
+      "description": "추가 탄환 +1발 (총 +2발)\n모든 추가 탄환 피해 50%\n[신성] 쌍열 포신 잠금 해제",
       "cap": 1,
       "requires": "double"
     },
     {
       "id": "volley",
-      "name": "사열 포신",
+      "name": "쌍열 포신",
       "tier": 6,
       "effect": "shots",
-      "value": 1,
-      "description": "발사 탄 수 +1",
+      "value": 2,
+      "description": "추가 탄환 +2발 (총 +4발)\n모든 추가 탄환 피해 100%\n최종 단계",
       "cap": 1,
       "requires": "scatter"
     },
@@ -1512,18 +1513,18 @@
       "name": "선택 재구성",
       "tier": 7,
       "effect": "special_reroll",
-      "value": 1,
-      "description": "카드 다시 뽑기 +1",
+      "value": 0,
+      "description": "레벨 업마다 전체 재추첨 1회",
       "cap": 3,
-      "note": "카드 우클릭"
+      "note": "아래 새로고침 버튼 · 단계당 +1회"
     },
     {
       "id": "special_score",
       "name": "점수 증폭",
       "tier": 7,
       "effect": "special_score",
-      "value": 0.5,
-      "description": "현재 점수 ×1.5",
+      "value": 0,
+      "description": "이후 획득하는 모든 점수 ×1.25",
       "cap": 3
     },
     {
@@ -1531,8 +1532,8 @@
       "name": "소원 성취",
       "tier": 7,
       "effect": "special_wish",
-      "value": 1,
-      "description": "다음 레벨 업: 전설 이상 카드 3장",
+      "value": 0,
+      "description": "즉시 에픽 카드 1장 획득",
       "cap": 3
     },
     {
@@ -1541,16 +1542,16 @@
       "tier": 7,
       "effect": "special_combo",
       "value": 1,
-      "description": "콤보 보호 1회",
-      "cap": 3
+      "description": "보호막 재충전 완료 시 콤보 보호 1회",
+      "cap": 1
     },
     {
       "id": "special_power",
       "name": "한계 돌파",
       "tier": 7,
       "effect": "damage",
-      "value": 0.4,
-      "description": "공격력 +40%",
+      "value": 0,
+      "description": "공격력 +20% · 공격 속도 +20%",
       "cap": 3
     },
     {
@@ -1560,25 +1561,26 @@
       "effect": "rate",
       "value": 0.35,
       "description": "공격 속도 +35%",
-      "cap": 3
+      "cap": 3,
+      "removed": true
     },
     {
       "id": "special_crit",
       "name": "치명 각성",
       "tier": 7,
       "effect": "crit",
-      "value": 0.12,
-      "description": "치명타 확률 +12%",
+      "value": 0,
+      "description": "치명타 확률 +10%\n치명타 피해 +30%",
       "cap": 3,
-      "note": "최대 80%"
+      "note": "치명타 확률 최대 100%"
     },
     {
       "id": "special_fortress",
       "name": "불굴의 선체",
       "tier": 7,
       "effect": "hp",
-      "value": 80,
-      "description": "최대 체력 +80",
+      "value": 0,
+      "description": "최대 체력 +75 · 체력 재생 +1",
       "cap": 3
     },
     {
@@ -1586,8 +1588,8 @@
       "name": "성벽 방벽",
       "tier": 7,
       "effect": "shield",
-      "value": 70,
-      "description": "최대 보호막 +70",
+      "value": 0,
+      "description": "최대 보호막 +30 · 보호막 재생 +1",
       "cap": 3
     },
     {
@@ -1597,15 +1599,15 @@
       "effect": "special_dash",
       "value": 1,
       "description": "대쉬 횟수 +1",
-      "cap": 2
+      "cap": 1
     },
     {
       "id": "special_harvest",
       "name": "풍요의 별",
       "tier": 7,
       "effect": "xp",
-      "value": 0.21,
-      "description": "경험치 획득량 +21%",
+      "value": 0,
+      "description": "경험치 획득량 +30%",
       "cap": 3
     },
     {
@@ -1613,27 +1615,37 @@
       "name": "중력 수확",
       "tier": 7,
       "effect": "magnet",
-      "value": 0.6,
-      "description": "경험치 흡수 범위 +60%",
-      "cap": 2
+      "value": 0,
+      "description": "경험치 흡수 범위 +50%",
+      "cap": 3
     },
     {
       "id": "special_time",
       "name": "시간 지연",
       "tier": 7,
       "effect": "slow",
-      "value": 0.08,
-      "description": "모든 운석 속도 -8%",
+      "value": 0,
+      "description": "모든 운석 속도 -10%",
       "cap": 3
     },
     {
       "id": "special_recover",
-      "name": "재생의 빛",
+      "name": "긴급 재구축",
       "tier": 7,
-      "effect": "shield_regen",
-      "value": 0.5,
-      "description": "보호막 재충전 +0.5/초",
-      "cap": 3
+      "effect": "break_invuln",
+      "value": 0,
+      "description": "보호막이 깨지면 1초 무적",
+      "cap": 1
+    },
+    {
+      "id": "special_ultimate_charge",
+      "name": "성핵 충전",
+      "tier": 7,
+      "effect": "ult_gain",
+      "value": 0,
+      "description": "궁극기 충전량 +15%",
+      "cap": 3,
+      "note": "단계별 +15% · +25% · +30% (총 +70%)"
     },
     {
       "id": "weakpoint",

@@ -250,6 +250,7 @@ static func shield_regen_scale(s: RefCounted) -> float:
 
 ## The shield has just broken: 방벽 폭발 hits everything close.
 static func on_shield_break(s: RefCounted) -> void:
+	if s.stat("break_invuln") > 0: s.invincible = maxf(float(s.invincible), s.stat("break_invuln")) # 긴급 재구축 (2026-10-28)
 	var power: float = 8.0 * s.stat("barrier_burst") + s.stat("barrier_wave")
 	if power <= 0: return
 	for enemy: Dictionary in s.enemies:

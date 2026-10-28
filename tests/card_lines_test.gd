@@ -301,7 +301,7 @@ func verify() -> void:
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
 	check(is_equal_approx(s.attack_damage(), plain_attack * 1.75), "보호막 환산: +10% per 10 of shield")
 	s = fresh()
-	check(CardLines.available(CardLines.line_by_id("body_scale"), s.stats, s.owned, 3) and CardLines.available(CardLines.line_by_id("shield_scale"), s.stats, s.owned, 3), "both lines are offered from the start (neutral and 방벽)")
+	check(CardLines.available(CardLines.line_by_id("body_scale"), s.stats, s.owned, 3) and CardLines.line_by_id("shield_scale").is_empty(), "강철 환산 is offered from the start; 방벽 환산 is gone (plan A, 2026-10-28)")
 	# --- Attribute choice on the state.
 	s = fresh()
 	check(s.attribute == "무속성" and s.set_attribute("화염") and s.attribute == "화염" and not s.set_attribute("없음"), "attribute choice")

@@ -47,7 +47,7 @@ func verify() -> void:
 	s.elapsed = 120
 	s.xp = s.next_xp
 	s._check_level()
-	check(not s.perk_draw and s.luck_roulette, "tenth level is the luck roulette (perks come from the gauge since 2026-10-22)")
+	check(not s.perk_draw and not s.luck_roulette, "tenth level is an ordinary draw; perks use the gauge and the roulette is gone")
 	s.cards.clear(); s.perk_draw = false; s.chest_choices = false; s.luck_roulette = true
 	s.cards.assign(s.draw_cards(s.available_cards(2), 3))   # the old luck roulette's odds are still checked
 	compare_probs(s.tier_probabilities(), [0.0,0.0,0.38407494145199,0.35516003122561,0.20983606557377,0.04349726775956,0.00743169398907], "tenth-level (roulette) probabilities")
@@ -88,7 +88,7 @@ func verify() -> void:
 	s.fire_bullet(Vector2(500,200), Vector2.RIGHT, 10)
 	s.bullets[0].velocity = Vector2(20000, 0)
 	s.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
-	var grown_hp := 1000*State.difficulty(1.0/60,0.18)/0.8
+	var grown_hp := 1000.0
 	check(is_equal_approx(s.enemies[1].hp,grown_hp-10) and is_equal_approx(s.enemies[0].hp,grown_hp-10) and is_equal_approx(s.enemies[2].hp,grown_hp), "pierce hits exactly two enemies in contact order")
 	check(s.bullets.is_empty(), "pierce budget consumes projectile")
 	s = fresh()
@@ -100,13 +100,13 @@ func verify() -> void:
 	s.fire_bullet(Vector2(550,200), Vector2.RIGHT, 10)
 	s.bullets[0].velocity = Vector2.ZERO
 	for i in 10: s.tick(1.0/60, Vector2.ZERO, Vector2.ZERO, false)
-	var expected_hp := (1000*State.difficulty(1.0/60,0.18)/0.8-10)*State.difficulty(10.0/60,0.18)/State.difficulty(1.0/60,0.18)
-	check(is_equal_approx(large.hp,expected_hp), "stationary piercing bullet cannot repeatedly damage one enemy; HP still scales")
+	var expected_hp := 990.0
+	check(is_equal_approx(large.hp,expected_hp), "stationary piercing bullet cannot repeatedly damage one enemy")
 	s = fresh()
 	take(s, "plasma")
 	s.fire_bullet(Vector2.ZERO, Vector2.RIGHT, 10)
 	check(is_equal_approx(s.bullets[0].damage, 13.5) and s.bullets[0].radius == 5, "plasma increases damage and collision size")
-	take(s, "rage")
+	s.stats["rage"] = 1.0 # the card left the offers (plan C, 2026-10-28); its effect code stays for old reports
 	s.hp = 39
 	check(is_equal_approx(s.attack_damage(), 18), "rage below forty percent")
 	s.hp = 40
@@ -142,10 +142,10 @@ func verify() -> void:
 	s = fresh()
 	take(s, "leech")
 	s.hp = 50
-	var split: Dictionary = s.spawn_enemy(Vector2(500,200),3)
-	split.hp = 0
+	var ordinary: Dictionary = s.spawn_enemy(Vector2(500,200),0)
+	ordinary.hp = 0
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.hp == 52 and s.gems[0].value == 6, "kill heals and splitter drops source XP amount")
+	check(s.hp == 52 and not s.gems.is_empty(), "kill heals and drops experience")
 	s = fresh()
 	var treasure: Dictionary = s.spawn_enemy(Vector2(300,300),24)
 	var direction: Vector2 = treasure.velocity

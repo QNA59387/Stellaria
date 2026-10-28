@@ -72,5 +72,9 @@ func verify() -> void:
 		var b: Dictionary = s.cards[k].duplicate(true); b.destroyed = true; s.cards[k] = b
 	var all_broken: bool = s.cards.all(func(c: Dictionary) -> bool: return bool(c.get("destroyed", false)))
 	check(all_broken, "fixture: all broken")
+	# 긴급 재구축 now: one second of invulnerability when the shield breaks (plan B, 2026-10-28).
+	s = fresh(); s.stats["break_invuln"] = 1.0; s.invincible = 0.0
+	s.Synergy.on_shield_break(s)
+	check(s.invincible >= 1.0, "긴급 재구축: the shield breaking gives 1 s of invulnerability")
 	print("SPECIAL_CORE checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

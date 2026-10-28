@@ -73,7 +73,7 @@ const LINES := [
 	{"id": "target_hp", "attr": "무속성", "name": "분쇄탄", "kind": "rarity", "unit": "%", "limit": 12.0, "values": [1, 2, 2, 3, 4, 5, 6], "text": "명중한 운석에 남은 체력 비례 추가 피해"},
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "적의 최대 체력 300마다 이 값만큼 피해 증가 (최대 체력 900 이상에서 이 값 × 3)"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
-	{"id": "shield_scale", "attr": "방벽", "name": "방벽 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 보호막 10마다 공격력"},
+	# 방벽 환산 (shield_scale) removed 2026-10-28 (user: overlapping cards, plan A): 강철 환산 and 거목 cover it.
 	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.
 	{"id": "barrier_ward", "attr": "방벽", "name": "정화 방벽", "kind": "steps", "unit": "", "limit": 1.0, "values": [1], "text": "보호막이 있는 동안 화상·장판 같은 상태 이상 피해 무효"},
 	{"id": "double_tap", "attr": "무속성", "name": "이중 격발", "kind": "ascension", "unit": "회", "limit": 4.0, "values": [1, 1, 2], "text": "한 번 공격할 때 잠시 뒤 한 번 더 발사"},
