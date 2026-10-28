@@ -22,11 +22,23 @@ void fragment() {
 	bg += texture(screen_texture, sample_uv + vec2(0.0, px.y)).rgb;
 	bg += texture(screen_texture, sample_uv - vec2(0.0, px.y)).rgb;
 	bg *= 0.2;
-	// Choose a small fixed palette instead of inverting every fragment.  This keeps
-	// the reticle still and legible rather than producing noisy white flicker.
-	vec3 accent = vec3(0.20, 0.95, 1.00); // cyan over red/orange
-	if (bg.g >= bg.r && bg.g >= bg.b) accent = vec3(1.00, 0.34, 0.86); // magenta over green
-	else if (bg.b > bg.r) accent = vec3(1.00, 0.78, 0.18); // amber over blue/purple
+	// 2026-10-28 (user: the colour jumped between a few fixed ones): a continuous complementary hue -- red gives cyan, green
+	// magenta, blue amber, and every colour between them its own in-between -- blended toward amber as the background loses
+	// colour, so the corners glide through intermediate colours instead of switching.
+	float hi = max(bg.r, max(bg.g, bg.b));
+	float lo = min(bg.r, min(bg.g, bg.b));
+	float chroma = hi - lo;
+	float hue = 0.0;
+	if (chroma > 0.0001) {
+		if (hi == bg.r) hue = mod((bg.g - bg.b) / chroma, 6.0);
+		else if (hi == bg.g) hue = (bg.b - bg.r) / chroma + 2.0;
+		else hue = (bg.r - bg.g) / chroma + 4.0;
+		hue /= 6.0;
+	}
+	float h = fract(hue + 0.5);
+	vec3 complement = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
+	complement = mix(vec3(1.0), complement, 0.85); // bright, a little pastel so it reads on dark and light alike
+	vec3 accent = mix(vec3(1.00, 0.78, 0.18), complement, smoothstep(0.08, 0.35, chroma));
 	// Red input is the adaptive corner accent; green input is the fixed-colour centre dot (2026-10-28 user request:
 	// only the corners change colour, no outline).
 	// Black input is the dark outline (2026-10-28 user request: a clear outline again).
