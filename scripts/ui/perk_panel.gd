@@ -8,10 +8,10 @@ const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 
-const WIDTH := 266.0
-const HEADER := 30.0
-const GAUGE := 22.0
-const ROW := 52.0
+const WIDTH := 340.0
+const HEADER := 38.0
+const GAUGE := 26.0
+const ROW := 60.0
 const ACCENT := Color(0.40, 0.58, 1.0)
 const SECOND := Color(0.68, 0.45, 1.0)
 
@@ -28,13 +28,15 @@ var gauge_tier := 0
 func _init() -> void:
 	name = "PerkPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2(1280.0 - WIDTH - 14.0, 126.0)
+	# Keep the collapsed selector directly above the central vitals plate.  The
+	# old right-side placement disappeared among enemies and edge warnings.
+	position = Vector2(470.0, 516.0)
 	size = Vector2(WIDTH, HEADER)
 	header = Button.new()
 	header.name = "PerkHeader"
 	header.focus_mode = Control.FOCUS_NONE
 	header.size = Vector2(WIDTH, HEADER)
-	header.add_theme_font_size_override("font_size", 15)
+	header.add_theme_font_size_override("font_size", 18)
 	header.add_theme_color_override("font_color", ACCENT.lightened(0.25))
 	header.pressed.connect(toggle)
 	add_child(header)
@@ -48,7 +50,8 @@ func _init() -> void:
 	size.y = HEADER + 3.0 + GAUGE
 	body = Control.new()
 	body.name = "PerkBody"
-	body.position = Vector2(0, HEADER + GAUGE + 7.0)
+	# Unfold upward so the perk list never covers the health/shield bars (or downward when placed at the top, open_down).
+	body.position = Vector2(0, -(ROW * 3.0 + 16.0))
 	body.size = Vector2(WIDTH, ROW * 3.0 + 10.0)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.visible = false
@@ -64,7 +67,7 @@ func _init() -> void:
 		var tag := Label.new()
 		tag.text = "특전 %d" % (row + 1)
 		tag.position = Vector2(8, 5.0 + ROW * row + 14.0)
-		tag.add_theme_font_size_override("font_size", 13)
+		tag.add_theme_font_size_override("font_size", 15)
 		tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(tag)
@@ -73,17 +76,18 @@ func _init() -> void:
 			var perk: Dictionary = pair[column]
 			var slot := Button.new()
 			slot.name = "Perk_" + String(perk.id)
-			slot.position = Vector2(54.0 + 104.0 * column, 5.0 + ROW * row)
-			slot.size = Vector2(100, ROW - 6.0)
+			slot.position = Vector2(66.0 + 134.0 * column, 5.0 + ROW * row)
+			slot.size = Vector2(128, ROW - 6.0)
 			slot.focus_mode = Control.FOCUS_NONE
 			slot.clip_text = true
-			slot.add_theme_font_size_override("font_size", 14)
+			slot.add_theme_font_size_override("font_size", 16)
 			slot.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			slot.expand_icon = true
 			slot.add_theme_constant_override("icon_max_width", 30)
 			slot.text = " " + String(perk.name)
-			slot.tooltip_text = String(perk.name) + "\n" + String(perk.description)
-			var path := "res://assets/perks/%s.png" % String(perk.id)
+			slot.tooltip_text = ""
+			var path := "res://assets/perks/%s.svg" % String(perk.id)
+			if not ResourceLoader.exists(path): path = "res://assets/perks/%s.png" % String(perk.id)
 			if ResourceLoader.exists(path): slot.icon = load(path)
 			body.add_child(slot)
 			slots[String(perk.id)] = {"button": slot, "level": level}
@@ -91,10 +95,13 @@ func _init() -> void:
 func toggle() -> void:
 	set_expanded(not expanded)
 
+var open_down := false # placed at the top right (2026-10-28): the list unfolds below the gauge
+
 func set_expanded(value: bool) -> void:
 	expanded = value
 	body.visible = value
-	size.y = HEADER + 3.0 + GAUGE + (4.0 + body.size.y if value else 0.0)
+	if open_down: body.position = Vector2(0, HEADER + 3.0 + GAUGE + 6.0)
+	size.y = HEADER + 3.0 + GAUGE
 
 ## The gauge toward the next perk: `part` 0..1, `tier` perks taken so far.
 func update_gauge(part: float, tier: int) -> void:

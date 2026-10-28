@@ -340,7 +340,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
 		if not s.dying and s.segment_hits(previous,bullet.pos,s.hit_center(),s.hit_radius()+radius):
 			if s.shield_up():
-				s.shield_hit_pos = s.hit_center()+s.hit_center().direction_to(bullet.pos)*s.hit_radius()
+				s.shield_hit_pos = s.hit_center()+s.hit_center().direction_to(bullet.pos)*s.hit_radius()*s.SHIELD_SCALE # the ripple on the drawn rim
 				s.shield_hit = 1.0
 			if bool(bullet.get("temporal",false)): s.queue_temporal_summon(s.player)
 			# Meteor shots hit 1.4x harder since 2026-10-22 (user: no tension); boss shots are set in BossFlow.RANGED_DAMAGE.

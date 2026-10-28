@@ -1062,6 +1062,8 @@ func hit_center() -> Vector2:
 ## The radius of what hostile shots hit: the bubble while the shield holds, else the hull.
 func hit_radius() -> float:
 	return HULL_HIT * HULL_DRAW * ship_scale
+## The shield bubble's drawn size over the hitbox (2026-10-28 user: it looked tiny; the hitbox itself stays the hull's).
+const SHIELD_SCALE := 2.3
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:

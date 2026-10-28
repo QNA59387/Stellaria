@@ -768,6 +768,9 @@ func _build_ui() -> void:
 	root.add_child(attribute_panel)
 	perk_panel = PerkPanel.new()
 	perk_panel.visible = tutorial == null
+	# 2026-10-28 (user): under the attribute window on the right, opening downward; _update_hud keeps it below the window.
+	perk_panel.position = Vector2(1280.0 - PerkPanel.WIDTH - 14.0, 128.0)
+	perk_panel.open_down = true
 	state.perks_enabled = tutorial == null # no perk draws in the tutorial
 	root.add_child(perk_panel)
 	# The Overwatch-style perk picker (ALT), above the HUD in the lower middle (2026-10-23).
@@ -801,7 +804,7 @@ func _build_ui() -> void:
 	boss_status = VBoxContainer.new()
 	boss_status.name = "BossStatus"
 	boss_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	boss_status.offset_left = 240; boss_status.offset_right = -300
+	boss_status.offset_left = 270; boss_status.offset_right = -270 # centred under the clock (2026-10-28: it sat 30 px left)
 	boss_status.offset_top = 70; boss_status.offset_bottom = 190
 	boss_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(boss_status)
@@ -1118,6 +1121,7 @@ func _update_hud() -> void:
 	experience_text.text = "LV %d" % state.level
 	level_text.text = "Lv %d" % state.level
 	clock_text.text = "%02d:%02d" % [int(state.elapsed / 60), int(state.elapsed) % 60]
+	if perk_panel != null and attribute_panel != null: perk_panel.position.y = attribute_panel.position.y + attribute_panel.size.y + 8.0
 	score_text.text = "SCORE  %s" % Badges.with_commas(state.score)
 	combo_text.text = "COMBO  %d   ×%s" % [state.combo, Badges.number_text(state.combo_multiplier(state.combo))] if state.combo > 0 else "KILLS  %d" % state.kills
 	combo_bar.value = state.combo_timer
