@@ -2352,6 +2352,23 @@ static func combo_multiplier(count: int) -> float:
 		if count >= thresholds[i]: result = values[i]
 	return result
 
+## TEMPORARY test tool (codex 테스트 소환, 2026-10-29): one meteor of `kind` above the ship, optionally infected exactly as a
+## natural infected spawn is. Bosses are refused.
+func spawn_test_enemy(kind: int, infected: bool) -> Dictionary:
+	if kind in BossFlow.KINDS or kind < 0 or kind >= meteors.size(): return {}
+	var at := (player + Vector2(rng.randf_range(-200.0, 200.0), -260.0)).clamp(Vector2(80, 80), Vector2(1200, 640))
+	var enemy: Dictionary = spawn_enemy(at, kind)
+	if enemy.is_empty() or not infected or bool(enemy.get("infected", false)): return enemy
+	enemy.infected = true
+	enemy.max_hp = float(enemy.max_hp) * INFECTED_HEALTH
+	enemy.hp = enemy.max_hp
+	enemy.speed = float(enemy.speed) * INFECTED_SPEED
+	enemy.radius = float(enemy.radius) * INFECTED_SIZE
+	enemy.damage_scale = INFECTED_DAMAGE
+	SpecialEnemies.apply_infected(enemy)
+	event.emit("infected_rift_form")
+	return enemy
+
 ## The chance a spawn is infected: 3% plus 0.1% for every 절단자 that has arrived this run.
 func infected_chance() -> float:
 	return INFECTED_CHANCE + INFECTED_CHANCE_PER_CUTTER * float(rush_spawned)

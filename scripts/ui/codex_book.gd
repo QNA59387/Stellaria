@@ -461,11 +461,30 @@ func _rule(colour: Color) -> Control:
 	rule.color = Color(colour, 0.5)
 	return rule
 
+## TEMPORARY test tool (user request 2026-10-29): summon the meteor of this page into the run, plain or infected. Not for bosses.
+## Remove before release.
+func _test_summon_row(kind: int) -> void:
+	var s: RefCounted = view.state
+	if s == null or not view.in_run or kind in s.BossFlow.KINDS: return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	var note := Rich.label("테스트 소환 · %s" % String(view.catalog.meteors[kind].name), 16) # named even while the page is ??? (test only)
+	row.add_child(note)
+	for infected in [false, true]:
+		var b := Button.new()
+		b.text = "감염체 소환" if infected else "소환"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(130, 36)
+		b.pressed.connect(func() -> void: s.spawn_test_enemy(kind, infected))
+		row.add_child(b)
+	page_box.add_child(row)
+
 func _meteor_page(entry: Dictionary) -> void:
 	var kind: int = entry.id
 	var can_infect := CodexData.infected_available(kind)
 	var showing_infected := can_infect and infected_view
 	var colour: Color = Color("a64dff") if showing_infected else entry.colour
+	_test_summon_row(kind)
 	if not bool(entry.known):
 		page_box.add_child(_title("???", colour, 40))
 		page_box.add_child(Rich.label("아직 관측하지 못한 운석입니다.\n화면에서 마주치면 기록이 열립니다.", 20))
