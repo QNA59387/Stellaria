@@ -26,10 +26,29 @@ static func markup(text: String) -> String:
 	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
 	var words := out.replace(NL, " " + NL + " ").split(" ")
 	var tints: Array = CardText.colours(words)
+	# 2026-10-29 (user): the codex underlines the same terms the cards do, in their colour, with the explanation on hover (`label`).
+	var opens := {}
+	var closes := {}
+	var plain := text.replace(NL, " " + NL + " ").split(" ")
+	if plain.size() == words.size():
+		var k := 0
+		while k < plain.size():
+			var term: Array = CardText.term_at(plain, k) if plain[k] != NL and plain[k] != "" else []
+			if term.is_empty():
+				k += 1
+				continue
+			var span: int = mini(int(term[1]), plain.size() - k)
+			var colour: Color = CardText.term_colour(String(term[0]), tints, k, span)
+			for j in range(k, k + span): if tints[j] == null: tints[j] = colour
+			opens[k] = String(term[0])
+			closes[k + span - 1] = true
+			k += span
 	for i in words.size():
-		if words[i].contains("[") or tints[i] == null: continue
-		var parts: Array[String] = CardText.split_marks(words[i]) # brackets and commas keep the plain colour
-		words[i] = "%s[color=#%s]%s[/color]%s" % [parts[0], (tints[i] as Color).to_html(false), parts[1], parts[2]]
+		if not words[i].contains("[") and tints[i] != null:
+			var parts: Array[String] = CardText.split_marks(words[i]) # brackets and commas keep the plain colour
+			words[i] = "%s[color=#%s]%s[/color]%s" % [parts[0], (tints[i] as Color).to_html(false), parts[1], parts[2]]
+		if opens.has(i): words[i] = "[url=%s][u]%s" % [opens[i], words[i]]
+		if closes.has(i): words[i] = "%s[/u][/url]" % words[i]
 	return _glue(" ".join(words).replace(" " + NL + " ", NL))
 
 const NL := "\n"
@@ -38,9 +57,12 @@ const NL := "\n"
 static func _glue(text: String) -> String:
 	var out := ""
 	var previous := 0
+	var in_tag := false # nothing is glued inside a tag (a [url=term] must keep its term as written)
 	for i in text.length():
 		var code := text.unicode_at(i)
-		var syllable := code >= 0xAC00 and code <= 0xD7A3
+		if text[i] == "[": in_tag = true
+		elif text[i] == "]": in_tag = false
+		var syllable := code >= 0xAC00 and code <= 0xD7A3 and not in_tag
 		if syllable and previous != 0: out += char(0x2060)
 		out += text[i]
 		previous = code if syllable else 0
@@ -62,4 +84,11 @@ static func label(text: String, size: int = 19) -> RichTextLabel:
 	rich.add_theme_color_override("default_color", Color(0.86, 0.92, 0.98))
 	rich.add_theme_constant_override("line_separation", 5)
 	rich.text = markup(text)
+	# Underlined terms explain themselves on hover (the label passes every other mouse event on).
+	rich.meta_underlined = false
+	rich.mouse_filter = Control.MOUSE_FILTER_PASS
+	rich.meta_hover_started.connect(func(meta: Variant) -> void:
+		var CardText: GDScript = load("res://scripts/ui/card_text.gd")
+		rich.tooltip_text = String(CardText.explain(null, String(meta))))
+	rich.meta_hover_ended.connect(func(_meta: Variant) -> void: rich.tooltip_text = "")
 	return rich
