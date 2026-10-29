@@ -60,7 +60,7 @@ static func hit(s: RefCounted, source: String, enemy: Dictionary, amount: float,
 static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp > 0 and int(enemy.id) != excluded and at.distance_to(enemy.pos) < radius: result.append(enemy)
+		if enemy.hp > 0 and int(enemy.id) != excluded and not bool(enemy.get("untargetable", false)) and at.distance_to(enemy.pos) < radius: result.append(enemy)
 	result.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return at.distance_squared_to(a.pos) < at.distance_squared_to(b.pos))
 	return result
 

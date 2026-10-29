@@ -74,6 +74,13 @@ func verify() -> void:
 	check(s.hp == 78,"source contact damage is 22")
 	e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
 	check(s.discovered.has(16),"direct kill unlocks void mine codex entry")
+	# 2026-10-29 (user): a killed mine is no target, takes no damage (no numbers) and lets shots through.
+	s = fresh(); e = s.spawn_enemy(Vector2(640, 200),16); e.hp = 0.0; Special.arm_void_mine(e)
+	check(bool(e.get("mine_dead", false)) and bool(e.get("untargetable", false)), "a killed mine is marked untargetable")
+	var hits := [0]
+	s.damaged.connect(func(_a, _b, _c, _d, _e) -> void: hits[0] += 1)
+	s.Effects.hit(s, "test", e, 50.0)
+	check(hits[0] == 0, "a killed mine shows no damage numbers")
 	s = fresh(); s.elapsed = 74.9
 	var early: Dictionary = {}
 	for i in 1500: early[int(EnemyCombat.roll_kind(s))] = true

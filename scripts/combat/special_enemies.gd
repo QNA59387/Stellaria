@@ -482,7 +482,10 @@ static func spawn_infected_mine(s: RefCounted, e: Dictionary) -> void:
 static func arm_void_mine(e: Dictionary) -> void:
 	if bool(e.get("mine_detonated", false)): return
 	# Killed (not merely reached): it is dead and only its blast is left -- no health bar, no name (2026-10-28 user).
-	if float(e.hp) <= 0.0: e.mine_dead = true
+	# 2026-10-29 (user): from then on nothing aims at it, nothing damages it (no numbers) and shots pass through it.
+	if float(e.hp) <= 0.0:
+		e.mine_dead = true
+		e.untargetable = true
 	# Repeated damage must not strand a pending mine outside its update loop.
 	e.hp = maxf(1.0, float(e.hp))
 	if bool(e.get("mine_pending", false)) or bool(e.get("mine_armed", false)): return

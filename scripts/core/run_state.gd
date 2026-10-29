@@ -768,7 +768,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			var victim: Dictionary = {}
 			var first := INF
 			for enemy: Dictionary in _grid_near(previous, bullet.pos, float(bullet.get("radius", 4))):
-				if enemy.hp <= 0 or bullet.hit.has(enemy.id): continue
+				if enemy.hp <= 0 or bullet.hit.has(enemy.id) or bool(enemy.get("mine_dead", false)): continue # a killed mine lets shots through
 				var contact := segment_contact(previous, bullet.pos, enemy.pos, float(enemy.radius) + float(bullet.get("radius", 4)) + (10 if int(enemy.kind) == 24 else 0))
 				if contact < first:
 					first = contact
