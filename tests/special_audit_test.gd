@@ -89,5 +89,22 @@ func run() -> void:
 		s.apply_ship(ship)
 		for card: Dictionary in specials: take(s, card)
 		fight(s, "all specials on " + ship)
+	# 선택지 확장 is in every draw until taken (user 2026-10-29); afterwards draws go on without it.
+	var always := true
+	for k in 50:
+		var s := fresh(500 + k)
+		s._open_special_chest()
+		if not s.cards.any(func(c: Dictionary) -> bool: return String(c.id) == "special_choice"): always = false
+	check(always, "선택지 확장 is offered in every draw until taken")
+	var with_core := true
+	for k in 50:
+		var s := fresh(700 + k)
+		s._open_special_chest()
+		if not s.cards.any(func(c: Dictionary) -> bool: return String(c.id) in ["special_reroll", "special_upgrade"]): with_core = false
+	check(with_core, "one of 선택 재구성 / 등급 상승 comes beside it")
+	var taken := fresh(600)
+	for card: Dictionary in taken.special_pool: if String(card.id) == "special_choice": take(taken, card)
+	taken._open_special_chest()
+	check(not taken.cards.is_empty() and not taken.cards.any(func(c: Dictionary) -> bool: return String(c.id) == "special_choice"), "once taken it no longer comes")
 	print("SPECIAL_AUDIT checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

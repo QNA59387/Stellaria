@@ -1500,6 +1500,10 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
+	# A special card with one level only has no further level to show: it does not turn over (user 2026-10-29).
+	if event.is_action_pressed("reroll_card") and state.special_draw and index >= 0 and index < state.cards.size() and int(state.cards[index].cap) <= 1:
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.special_draw and index >= 0 and index < state.cards.size():
 		var card: Dictionary = state.cards[index]
 		var cap := int(card.cap)

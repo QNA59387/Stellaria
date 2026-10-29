@@ -10,6 +10,7 @@ const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const GuideStage = preload("res://scripts/ui/guide_stage.gd")
 const ControlsSettings = preload("res://scripts/ui/controls_settings.gd")
 const PANEL := Vector2(1210, 650)
+const SPECIAL_SCALE := 0.64
 const SHOT_CROPS := {"cards": Rect2(240, 90, 800, 520), "perk": Rect2(270, 140, 740, 460), "upgrade": Rect2(100, 140, 1080, 340),
 	"boss": Rect2(280, 30, 720, 660), "codex": Rect2(200, 60, 990, 640), "esc": Rect2(150, 80, 980, 620), "special": Rect2(200, 100, 880, 520)}
 const ART := Vector2(600, 450)
@@ -63,12 +64,13 @@ const PAGES := [
 	["보스", "live:boss", [], [
 		"[[2분]]이 지나면 중간 보스가 나타납니다. 위쪽 체력 바를 보며 싸우세요.",
 		"중간 보스를 쓰러뜨리고 2분 뒤 [[최종 보스]]가 나타납니다. 어떤 모습인지는 직접 만나 보세요."]],
-	["스페셜 카드", "shot:special", [], [
-		"보스를 쓰러뜨리면 [[스페셜 카드]] 뽑기가 열립니다.",
-		"한 번에 [[3번]] 고르며, 고를 때마다 그 자리에 [[새 카드]]가 뒤집혀 나옵니다.",
-		"[[등급 상승]]·[[선택지 확장]]처럼 판 전체를 바꾸는 강력한 효과입니다.
-고르는 [[시간 제한은 없습니다]].
-[[우클릭]]으로 다음 단계 효과를 볼 수 있습니다."]],
+	["스페셜 카드", "special_draw", [], [
+		"판 전체를 바꾸는 [[강력한 효과]]입니다. [[보스를 처치]]하면 나옵니다.",
+		"한 번에 [[3번]] 고르며, 고르는 [[시간 제한은 없습니다]].",
+		"카드는 최대 [[3레벨]]로 나뉘며, [[1레벨]]뿐인 카드도 있습니다.",
+		"[[우클릭]]으로 다음 레벨 능력을 확인합니다.\n미리보기 중에 [[좌클릭]]하면 원래 단계로 돌아갑니다.",
+		"왼쪽 카드를 직접 뒤집고 골라 보세요."],
+		["우클릭 다음 레벨 보기 · 좌클릭 선택"]],
 	["도감과 일시 정지", "shot:codex", ["{help}", "{light_pause}", "{pause_codex}"], [
 		"[[{help}]] 운석 도감에는 [[이번 판에 만난 운석]]만 나옵니다. 아직 못 본 운석은 ???입니다.",
 		"[[{light_pause}]] 일시 정지는 싸우는 도중에 [[잠깐 멈추고]] 카드나 운석 설명을 천천히 읽을 때 쓰는 도구입니다.",
@@ -146,7 +148,7 @@ func _layout() -> void:
 	_buttons.next.text = "출격 준비  ▶" if page == PAGES.size() - 1 else "다음  ▶"
 	if _stage != null:
 		_stage.position = _art_rect().position
-		_stage.size = ART
+		_stage.size = ART / _stage.scale.x
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and not _buttons.is_empty(): _layout()
@@ -161,6 +163,11 @@ func _show_page() -> void:
 		_stage = GuideStage.new(art.trim_prefix("live:"), ART)
 		add_child(_stage)
 		move_child(_stage, 0)
+	elif art == "special_draw":
+		# A real special draw with the game's own cards, shrunk into the picture.
+		_stage = load("res://scripts/ui/guide_special_draw.gd").new()
+		_stage.scale = Vector2.ONE * SPECIAL_SCALE
+		add_child(_stage)
 	if _gauge != null:
 		_gauge.queue_free()
 		_gauge = null
@@ -350,7 +357,8 @@ func _draw_prompt() -> void:
 	var entry: Array = PAGES[page]
 	if entry.size() <= 4 or _stage == null: return
 	var art := _art_rect()
-	var text := _fill(String(entry[4][0]))
+	var live_hint: Variant = _stage.get("hint")
+	var text := _fill(String(live_hint) if live_hint != null else String(entry[4][0]))
 	var band := Rect2(Vector2(art.position.x, art.end.y - 48.0), Vector2(art.size.x, 48.0))
 	_prompt.draw_rect(band, Color(0.0, 0.0, 0.0, 0.62))
 	_prompt.draw_string(Fonts.ui_bold(), band.position + Vector2(0, 32), "▶ " + text, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 22, GOLD)

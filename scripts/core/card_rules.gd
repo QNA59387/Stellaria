@@ -65,10 +65,15 @@ static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, 
 	# them can still be taken; the rest come from the whole open pool and the order is shuffled.
 	var core := open.filter(func(card: Dictionary) -> bool: return String(card.id) in CORE_SPECIALS)
 	if core.is_empty(): return sample(open, 3, rng)
-	var guaranteed: Dictionary = core[rng.randi_range(0, core.size() - 1)]
-	var rest := open.filter(func(card: Dictionary) -> bool: return card != guaranteed)
-	var result: Array[Dictionary] = [guaranteed]
-	result.append_array(sample(rest, 2, rng))
+	# 2026-10-29 (user): 선택지 확장 is offered in every draw until it is taken, and one of the other two core specials (선택 재구성,
+	# 등급 상승) beside it while either can still be taken; the third card comes from the rest.
+	var result: Array[Dictionary] = []
+	var choice := core.filter(func(card: Dictionary) -> bool: return String(card.id) == "special_choice")
+	var others := core.filter(func(card: Dictionary) -> bool: return String(card.id) != "special_choice")
+	if not choice.is_empty(): result.append(choice[0])
+	if not others.is_empty(): result.append(others[rng.randi_range(0, others.size() - 1)])
+	var rest := open.filter(func(card: Dictionary) -> bool: return not result.has(card))
+	result.append_array(sample(rest, 3 - result.size(), rng))
 	for i in range(result.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var swap: Dictionary = result[i]; result[i] = result[j]; result[j] = swap
