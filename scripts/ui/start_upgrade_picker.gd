@@ -41,6 +41,10 @@ func _process(dt: float) -> void:
 	var mouse := get_local_mouse_position()
 	var under := _card_at(mouse) if _t > _arrive(choices.size() - 1) else -1
 	if under >= 0 or _t <= _arrive(choices.size() - 1) or not _row_rect().has_point(mouse): hovered = under
+	# The mouse chooses by pointing (2026-10-30 user): the card under it becomes the chosen one, a click or Enter confirms it.
+	if under >= 0 and under != marked:
+		marked = under
+		queue_redraw()
 	tooltip_text = ""
 	for hit: Array in _terms:
 		if (hit[0] as Rect2).has_point(get_local_mouse_position()): tooltip_text = "%s\n%s" % [hit[1], load("res://scripts/ui/card_text.gd").explain(null, String(hit[1]))]

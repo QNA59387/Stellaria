@@ -1286,6 +1286,9 @@ func queue_temporal_summon(at: Vector2, mini: bool = false) -> void:
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
+	# A boundless hit (infected 레이저/저격, INF) is no bigger than all the ship has: the shield still stops it once, and nothing
+	# downstream (stored fortress power, records) sees infinity (2026-10-30).
+	if is_inf(amount): amount = max_hp + maxf(0.0, shield) + 1.0
 	if parry_time > 0.0:
 		# 패링's window blocks almost any hit (lasers, zones, bodies too; only shots are returned).
 		parry_landed = true

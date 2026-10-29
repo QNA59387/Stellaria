@@ -643,7 +643,8 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		var offset: Vector2 = s.player-e.pos
 		var muzzle_half_width := maxf(4.0,float(e.radius)*0.22) if infected else 7.0
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
-			s.hurt(LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),infected)
+			# Infected: a boundless hit, not a kill through the shield -- a shield still stops it once (2026-10-30 user).
+			s.hurt(INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
@@ -679,7 +680,7 @@ static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
-		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":bool(e.get("infected",false))})
+		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":false,"boundless":bool(e.get("infected",false))})
 	s.event.emit("sniper")
 
 static func _feed_lens(lens: Dictionary, count: int = 1) -> void:
