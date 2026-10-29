@@ -37,7 +37,10 @@ func open(ship_id: String, display_name: String) -> void:
 func _process(dt: float) -> void:
 	if not visible: return
 	_t += dt
-	hovered = _card_at(get_local_mouse_position()) if _t > _arrive(choices.size() - 1) else -1
+	# Crossing the gap between two cards keeps the last card lit (2026-10-29 user: every card flashed bright for a frame in between).
+	var mouse := get_local_mouse_position()
+	var under := _card_at(mouse) if _t > _arrive(choices.size() - 1) else -1
+	if under >= 0 or _t <= _arrive(choices.size() - 1) or not _row_rect().has_point(mouse): hovered = under
 	tooltip_text = ""
 	for hit: Array in _terms:
 		if (hit[0] as Rect2).has_point(get_local_mouse_position()): tooltip_text = "%s\n%s" % [hit[1], load("res://scripts/ui/card_text.gd").explain(null, String(hit[1]))]
@@ -51,6 +54,13 @@ func _arrive(i: int) -> float:
 func _rect(i: int) -> Rect2:
 	var total := CARD.x * 3.0 + GAP * 2.0
 	return Rect2(Vector2(640.0 - total * 0.5 + float(i) * (CARD.x + GAP), 270.0), CARD)
+
+## The cards and the gaps between them.
+func _row_rect() -> Rect2:
+	if choices.is_empty(): return Rect2()
+	var box := _rect(0)
+	for i in range(1, choices.size()): box = box.merge(_rect(i))
+	return box
 
 func _card_at(point: Vector2) -> int:
 	for i in choices.size():
