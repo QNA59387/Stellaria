@@ -23,7 +23,7 @@ const ROLE := {0: "chase", 1: "chase", 2: "chase", 15: "chase", 25: "chase", 19:
 const BAND := {6: [300.0, 450.0], 7: [280.0, 420.0], 8: [190.0, 310.0], 9: [380.0, 520.0], 22: [450.0, 600.0], 18: [300.0, 460.0],
 	17: [280.0, 440.0]}
 const SKIP := [4, 5, 13, 14, 16, 24, 26]
-const DECIDE := 0.28 # seconds between decisions (staggered per meteor)
+const DECIDE := 0.45 # seconds between decisions (staggered per meteor); 0.28 until 2026-10-30 (perf, user)
 const RANDOMNESS := 0.28 # softmax temperature: lower is cleverer, higher wanders more
 const AMP_REACH := 520.0
 const AMP_TAKERS := 3
