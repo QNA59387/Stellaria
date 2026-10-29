@@ -183,8 +183,8 @@ static func apply_infected(e: Dictionary) -> void:
 			e.hp = e.max_hp
 			e.sniper_chain = 0
 		23:
-			# Three staggered defence rings. Each ring has three plates and every plate survives three hits.
-			e.satellites = [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]
+			# Three staggered defence rings. Each ring has three plates and every plate breaks on its second hit.
+			e.satellites = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0] # two impacts each (user 2026-10-29, was three)
 		17:
 			e.max_hp = float(e.max_hp) * 2.5
 			e.hp = e.max_hp
@@ -882,7 +882,7 @@ static func first_satellite_contact(s: RefCounted, bullet: Dictionary, previous:
 static func hit_satellite(s: RefCounted, bullet: Dictionary, contact: Dictionary) -> void:
 	var satellites: Array = contact.enemy.satellites
 	var index := int(contact.index)
-	# Ordinary plates break at once; infected plates crack twice and break on the third impact.
+	# Ordinary plates break at once; infected plates crack once and break on the second impact.
 	satellites[index] = maxf(0.0, float(satellites[index]) - (1.0 if bool(contact.enemy.get("infected", false)) else float(satellites[index])))
 	var plate := satellite_position(contact.enemy,int(contact.index))
 	s.effect.emit("satellite_break" if float(satellites[index]) <= 0.0 else "shield_hit",Vector2(plate.x,plate.y),Vector2.ZERO,float(contact.enemy.radius))
