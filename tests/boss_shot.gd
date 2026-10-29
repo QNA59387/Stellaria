@@ -12,6 +12,8 @@ func _process(_dt: float) -> bool:
 	frame += 1
 	var s: RefCounted = run.state
 	if frame == 5:
+		var app := root.get_node("App")
+		app.show_fps = false; app.fps_mode = "off"; app.perf_record = false
 		s.hp = 1e6; s.max_hp = 1e6
 		s.elapsed = 400.0; s.mid_boss_spawned = true; s.final_due = s.elapsed + 1.0
 	if frame > 5:
@@ -23,6 +25,7 @@ func _process(_dt: float) -> bool:
 	if shots >= 0:
 		root.get_texture().get_image().save_png("res://validation/boss_shot_%d.png" % shots)
 		shots += 1
+		if shots == 1: root.get_texture().get_image().save_png("res://assets/guide/boss.png") # the game guide's boss picture
 		if shots == 4:
 			print("BOSS_SHOT done ", s.BossFx.playing(s.BossFlow.current(s)))
 			return true
