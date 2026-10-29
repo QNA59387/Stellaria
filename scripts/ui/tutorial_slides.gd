@@ -11,7 +11,7 @@ const GuideStage = preload("res://scripts/ui/guide_stage.gd")
 const ControlsSettings = preload("res://scripts/ui/controls_settings.gd")
 const PANEL := Vector2(1210, 650)
 const SHOT_CROPS := {"cards": Rect2(240, 90, 800, 520), "perk": Rect2(270, 140, 740, 460), "upgrade": Rect2(100, 140, 1080, 340),
-	"boss": Rect2(280, 30, 720, 660), "codex": Rect2(200, 60, 990, 640), "esc": Rect2(150, 80, 980, 620)}
+	"boss": Rect2(280, 30, 720, 660), "codex": Rect2(200, 60, 990, 640), "esc": Rect2(150, 80, 980, 620), "special": Rect2(200, 100, 880, 520)}
 const ART := Vector2(600, 450)
 const CYAN := Color(0.33, 0.9, 1.0)
 const GOLD := Color(1.0, 0.82, 0.36)
@@ -63,6 +63,12 @@ const PAGES := [
 	["보스", "live:boss", [], [
 		"[[2분]]이 지나면 중간 보스가 나타납니다. 위쪽 체력 바를 보며 싸우세요.",
 		"중간 보스를 쓰러뜨리고 2분 뒤 [[최종 보스]]가 나타납니다. 어떤 모습인지는 직접 만나 보세요."]],
+	["스페셜 카드", "shot:special", [], [
+		"보스를 쓰러뜨리면 [[스페셜 카드]] 뽑기가 열립니다.",
+		"한 번에 [[3번]] 고르며, 고를 때마다 그 자리에 [[새 카드]]가 뒤집혀 나옵니다.",
+		"[[등급 상승]]·[[선택지 확장]]처럼 판 전체를 바꾸는 강력한 효과입니다.
+고르는 [[시간 제한은 없습니다]].
+[[우클릭]]으로 다음 단계 효과를 볼 수 있습니다."]],
 	["도감과 일시 정지", "shot:codex", ["{help}", "{light_pause}", "{pause_codex}"], [
 		"[[{help}]] 운석 도감에는 [[이번 판에 만난 운석]]만 나옵니다. 아직 못 본 운석은 ???입니다.",
 		"[[{light_pause}]] 일시 정지는 싸우는 도중에 [[잠깐 멈추고]] 카드나 운석 설명을 천천히 읽을 때 쓰는 도구입니다.",

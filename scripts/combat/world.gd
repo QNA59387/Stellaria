@@ -66,6 +66,7 @@ var contours: Array = []
 ## The drawn body of each chilled enemy this frame (id -> its crystal polygons), so its ice fits the body (2026-10-21).
 var ice_shapes: Dictionary = {}
 var hit_numbers := HitNumbers.new()
+var full_hit_numbers := false # the game guide shows a shield hit's whole damage
 var number_font: Font
 var glow_back_layer: Node2D
 # Behind this node's own drawing: all meteor bodies of the frame as one mesh (with the weak
@@ -182,8 +183,9 @@ func _connect_state_signals() -> void:
 	state.damaged.connect(func(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> void:
 		var record := hit_numbers.add(at + Vector2(0, -float(state.enemy_radius(id)) - 6.0), amount, tag, id, lethal)
 		if tag == "crit" and not record.is_empty(): _add_impact(at))
-	state.player_hurt.connect(func(at: Vector2, amount: float, on_shield: bool) -> void:
-		hit_numbers.add(at + Vector2(0, -34.0), amount, "player_shield" if on_shield else "player_hp", -2, false))
+	# In play a shield hit shows what the shield lost (30 of a 999 hit on a shield of 30); the game guide shows the whole hit.
+	state.player_hurt.connect(func(at: Vector2, amount: float, on_shield: bool, absorbed: float) -> void:
+		hit_numbers.add(at + Vector2(0, -34.0), amount if full_hit_numbers else absorbed, "player_shield" if on_shield else "player_hp", -2, false))
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		if kind == "hit_enemy":
 			_add_impact(at)

@@ -96,6 +96,7 @@ func _start() -> void:
 		world = World.new()
 		world.name = "World"
 		view.add_child(world)
+		world.full_hit_numbers = true
 		world.bind(state)
 	else:
 		world.reset_preview(state)
