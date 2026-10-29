@@ -931,12 +931,23 @@ func _draw_storm(t: float) -> void:
 	var centre: Vector2 = state.storm.pos
 	var radius: float = maxf(1.0, float(state.storm.radius))
 	var steps := 96
+	# One triangle batch (2026-10-29 optimisation: 96 separate polygons were 96 draw calls).
+	var shade := Color(0.12, 0.0, 0.14, 0.55)
+	var points := PackedVector2Array()
+	points.resize(steps * 6)
 	for i in steps:
-		var a0 := float(i) * TAU / float(steps)
-		var a1 := float(i + 1) * TAU / float(steps)
-		var d0 := Vector2.from_angle(a0)
-		var d1 := Vector2.from_angle(a1)
-		draw_colored_polygon(PackedVector2Array([centre + d0 * radius, centre + d0 * 4000.0, centre + d1 * 4000.0, centre + d1 * radius]), Color(0.12, 0.0, 0.14, 0.55))
+		var d0 := Vector2.from_angle(float(i) * TAU / float(steps))
+		var d1 := Vector2.from_angle(float(i + 1) * TAU / float(steps))
+		var a := centre + d0 * radius
+		var b := centre + d0 * 4000.0
+		var c := centre + d1 * 4000.0
+		var d := centre + d1 * radius
+		points[i * 6] = a; points[i * 6 + 1] = b; points[i * 6 + 2] = c
+		points[i * 6 + 3] = a; points[i * 6 + 4] = c; points[i * 6 + 5] = d
+	var shades := PackedColorArray()
+	shades.resize(points.size())
+	shades.fill(shade)
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(points.size()), points, shades)
 	draw_arc(centre, radius, 0.0, TAU, 128, Color(0.7, 0.3, 1.0, 0.9), 5.0, false)
 	draw_arc(centre, radius, 0.0, TAU, 128, Color(1, 0.9, 1, 0.8), 1.5, false)
 	var tick := int(t / 0.07)
@@ -1109,10 +1120,17 @@ func _draw_vignette(col: Color, depth: float) -> void:
 	var x1 := view.end.x
 	var y1 := view.end.y
 	depth *= view.size.x / 1280.0
-	draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y0 + depth), Vector2(x0, y0 + depth)]), PackedColorArray([col, col, clear, clear]))
-	draw_polygon(PackedVector2Array([Vector2(x0, y1), Vector2(x1, y1), Vector2(x1, y1 - depth), Vector2(x0, y1 - depth)]), PackedColorArray([col, col, clear, clear]))
-	draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x0, y1), Vector2(x0 + depth, y1), Vector2(x0 + depth, y0)]), PackedColorArray([col, col, clear, clear]))
-	draw_polygon(PackedVector2Array([Vector2(x1, y0), Vector2(x1, y1), Vector2(x1 - depth, y1), Vector2(x1 - depth, y0)]), PackedColorArray([col, col, clear, clear]))
+	# The four edge bands as one triangle batch (2026-10-29 optimisation, was four polygons).
+	var quads := [[Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y0 + depth), Vector2(x0, y0 + depth)],
+		[Vector2(x0, y1), Vector2(x1, y1), Vector2(x1, y1 - depth), Vector2(x0, y1 - depth)],
+		[Vector2(x0, y0), Vector2(x0, y1), Vector2(x0 + depth, y1), Vector2(x0 + depth, y0)],
+		[Vector2(x1, y0), Vector2(x1, y1), Vector2(x1 - depth, y1), Vector2(x1 - depth, y0)]]
+	var points := PackedVector2Array()
+	var shades := PackedColorArray()
+	for q: Array in quads:
+		points.append_array(PackedVector2Array([q[0], q[1], q[2], q[0], q[2], q[3]]))
+		shades.append_array(PackedColorArray([col, col, clear, col, clear, clear]))
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(points.size()), points, shades)
 
 ## The final boss's corner sweeps: a warning band across the corner, a rush body crossing it, then the wiped corner glowing as a danger zone.
 func _draw_corner_sweeps() -> void:
@@ -1940,7 +1958,7 @@ func _target_edges(enemy: Dictionary, edges: PackedVector2Array) -> void:
 ## Traced shapes kept between traces: id -> {polys, edges (both relative to the meteor), turn, frame}.
 const SHAPE_EVERY := 3
 var _shapes: Dictionary = {}
-const BOSS_SHAPE_EVERY := 5 # a boss is aimed at almost all fight long and its trace is the costliest (2026-10-29)
+const BOSS_SHAPE_EVERY := 8 # a boss is aimed at almost all fight long and its trace is the costliest (2026-10-29)
 func _shape_stale(enemy: Dictionary) -> bool:
 	var kept: Dictionary = _shapes.get(int(enemy.id), {})
 	var every := BOSS_SHAPE_EVERY if int(enemy.kind) in state.BossFlow.KINDS else SHAPE_EVERY
