@@ -28,9 +28,9 @@ const CARDS := [
 		"description": "해킹된 적의 추가 피해 강화\n공격력의 30% → 50% → 75%"},
 	{"id": "hack_max", "name": "다중 접속", "tier": 5, "effect": "hack_max", "value": 1.0, "cap": 1, "description": "동시 해킹 +1명"},
 	{"id": "hack_bounce", "name": "연쇄 침투", "tier": 6, "effect": "hack_bounce", "value": 1.0, "cap": 1,
-		"description": "해킹탄이 최대 3번 튕기며\n맞은 적을 모두 해킹", "note": "동시 해킹 한도를 넘을 수 있음"},
+		"description": "해킹탄이 최대 3번 튕기며\n맞은 적을 모두 해킹"},
 	{"id": "hack_blast", "name": "논리 폭탄", "tier": 6, "effect": "hack_blast", "value": 1.0, "cap": 1,
-		"description": "해킹탄이 터지며\n주위 적을 모두 해킹", "note": "동시 해킹 한도를 넘을 수 있음"},
+		"description": "해킹탄이 터지며\n주위 적을 모두 해킹"},
 ]
 
 static func allowed(stats: Dictionary, card: Dictionary) -> bool:

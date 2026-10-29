@@ -5,6 +5,11 @@ extends RefCounted
 
 const CardText = preload("res://scripts/ui/card_text.gd")
 
+## The text of a term inside `word`: the term's own word, or (an alias such as 느리게 for 감속, 불타는 for 화상) the word's first part.
+static func _key_in(word: String, key: String) -> String:
+	if word.contains(key): return key
+	return CardText._strip(word.get_slice(char(0xA0), 0))
+
 static func _is_key(word: String) -> bool:
 	for c in word:
 		if c >= "0" and c <= "9": return true
@@ -92,7 +97,7 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 				var term: Array = CardText.term_at(words, k)
 				if not term.is_empty():
 					under_term = String(term[0]); under_left = int(term[1])
-					under_start = x + term_span(font, words[k], under_term.get_slice(" ", 0), size).x
+					under_start = x + term_span(font, words[k], _key_in(words[k], under_term.get_slice(" ", 0)), size).x
 					under_tint = CardText.term_colour(under_term, tints, k, int(term[1]))
 			var word := words[k]
 			var tint: Color = accent if _is_key(word) else (tints[k] if tints[k] != null else colour)
@@ -103,11 +108,22 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 			# A key word keeps its colour only on the key itself: 체력의 -> 체력 green, 의 plain (2026-10-24).
 			var keep := parts[1].length() if _is_key(word) or tints[k] == null or under_left > 0 else CardText.key_length(parts[1])
 			var pieces: Array = [[parts[0], colour], [parts[1].substr(0, keep), tint], [parts[1].substr(keep), colour], [parts[2], colour]]
+			if word.contains(GLUE):
+				# Words glued to a number (2026-10-29 user: "4초마다 운석을 55%" was all gold): only the parts with digits are gold,
+				# the others keep their own colour (or the term's).
+				pieces = []
+				var glued := word.split(GLUE)
+				for g in glued.size():
+					var part: String = glued[g]
+					var own: Variant = CardText.keyword_colour(part)
+					var part_tint: Color = accent if _is_key(part) else (under_tint if under_left > 0 and under_tint != null else (own if own != null else colour))
+					pieces.append([part, part_tint])
+					if g < glued.size() - 1: pieces.append([GLUE, colour])
 			for piece: Array in pieces:
 				if String(piece[0]) == "": continue
 				canvas.draw_string(font, Vector2(piece_x, y), String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(piece[1], colour.a))
 				piece_x += font.get_string_size(String(piece[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			var word_end := x + term_span(font, word, under_term.get_slice(" ", under_term.get_slice_count(" ") - 1), size).y if under_left == 1 else x
+			var word_end := x + term_span(font, word, _key_in(word, under_term.get_slice(" ", under_term.get_slice_count(" ") - 1)), size).y if under_left == 1 else x
 			x += font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + space
 			if under_left > 0:
 				under_left -= 1

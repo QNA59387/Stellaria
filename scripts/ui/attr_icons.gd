@@ -107,9 +107,10 @@ static func draw_motif(canvas: CanvasItem, group: String, rect: Rect2, time: flo
 				canvas.draw_circle(base, 1.2, Color(col, a * 3.0 * fade))
 		"방벽":
 			var size := 22.0
-			for row in 9:
-				for column in 6:
-					var centre := rect.position + Vector2(10.0 + float(column) * size * 1.5, 26.0 + float(row) * size * 0.88 + (size * 0.44 if column % 2 == 1 else 0.0))
+			# Laid out from the card's middle so it is mirror-symmetric (2026-10-29 user).
+			for row in range(-6, 7):
+				for column in range(-4, 5):
+					var centre := rect.get_center() + Vector2(float(column) * size * 1.5, float(row) * size * 0.88 + (size * 0.44 if absi(column) % 2 == 1 else 0.0))
 					if not rect.grow(-6.0 - size * 0.5).has_point(centre): continue # the whole hexagon stays inside the card (2026-10-29)
 					var pulse := 0.5 + 0.5 * sin(time * 1.4 - float(row + column) * 0.5)
 					var hex := PackedVector2Array()

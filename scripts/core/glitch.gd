@@ -24,7 +24,7 @@ const CARDS := [
 	{"id": "glitch_up", "name": "상승 편향", "tier": 3, "effect": "glitch_up", "value": 0.10, "cap": 2, "glitch_family": true,
 		"description": "글리치 상승 확률 +10%"},
 	{"id": "glitch_floor", "name": "진폭 하한", "tier": 3, "effect": "glitch_floor", "value": 10.0, "cap": 2, "glitch_family": true,
-		"description": "글리치 최소 변동 폭 +10%\n상승·감소 모두 (약한 보너스도, 약한 감소도 사라짐)"},
+		"description": "글리치 최소 변동 폭 +10%\n상승·감소 모두"},
 ]
 
 static func is_family(card: Dictionary) -> bool:

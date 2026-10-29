@@ -15,7 +15,7 @@ const ICE := Color("6cc6ff")      # frost blue (2026-10-29 user: 빙결 reads bl
 const SHOCK := Color("9f7bff")    # violet
 const SUMMON := Color("36b6ff")   # azure
 const GROWTH := Color("a6b8ff")   # periwinkle: experience, luck, drops
-const SPECIAL := Color("ffffff")  # white bold-ish words (부활, 무적)
+const SPECIAL := Color("f0a0ff")  # orchid: special mechanics (부활, 무적, 반중력, 유도, 해킹, 글리치); was white (2026-10-29 user)
 const FOCUS := Color("55e6ff")    # cyan: ship focus/lock-on mechanics
 const EXECUTE := Color("ff5a6e")  # 처형 words (2026-10-29: its words and numbers were the same gold)
 const MYTHIC := Color("ff3f6c")   # [신화]
@@ -32,7 +32,7 @@ const PHRASES := {
 	"잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
 }
 const WORDS := {
-	"공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
+	"해킹": SPECIAL, "글리치": SPECIAL, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
 	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "유성": FIRE,
 	"보호막": SHIELD, "보호막이": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "회복": HEALTH, "수리": HEALTH, "흡혈": HEALTH,
 	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "냉기": ICE, "느리게": ICE, "감속": ICE,
@@ -97,6 +97,16 @@ const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1,
 ## 2026-10-29 (user: underline almost every key word, the details live in the hover): [first word, second word or "", term].
 ## Two-word terms come first so 공격 속도 wins over 공격력-like prefixes.
 const MORE_TERMS := [
+	# 2026-10-29 (user: every stat a card names is underlined): the remaining stats and mechanics.
+	["경험치", "획득량", "경험치 획득량"], ["버프", "드롭", "버프 드롭"], ["카드", "행운", "카드 행운"], ["초당", "체력", "초당 체력 회복"],
+	["체력", "회복", "체력 회복"], ["수집", "반경", "수집 반경"], ["보호막", "재충전", "보호막 재충전"], ["추적", "소환수", "추적 소환수"],
+	["받는", "피해", "받는 피해"], ["적", "탄", "적 탄"], ["궁극기", "충전량", "궁극기 충전량"], ["등급", "상승", "등급 상승"],
+	["콤보", "보호", "콤보 보호"], ["연속", "명중", "연속 명중"], ["후속", "발사", "후속 발사"],
+	["불타는", "", "화상"], ["불타던", "", "화상"], ["감속", "", "감속"], ["느리게", "", "감속"], ["번개", "", "번개"], ["소환체", "", "소환체"],
+	["소환수", "", "추적 소환수"], ["처형", "", "처형"], ["폭발", "", "폭발"], ["유성", "", "유성"], ["재충전", "", "보호막 재충전"],
+	["해킹", "", "해킹"], ["글리치", "", "글리치"], ["대쉬", "", "대쉬"], ["재생", "", "체력 회복"], ["새로고침", "", "새로고침"],
+	["선택지", "", "선택지"], ["스턴", "", "스턴"],
+	["탄", "피해", "탄 피해"], ["드론", "", "호위 드론"], ["불이", "", "화상"], ["회복", "", "체력 회복"],
 	["호위", "드론", "호위 드론"], ["회전", "위성", "회전 위성"], ["처형", "기준", "처형 기준"], ["추가", "탄환", "추가 탄환"],
 	["보스", "피해", "보스 피해"], ["운석", "속도", "운석 속도"], ["직선", "광선", "직선 광선"], ["잃은", "체력", "잃은 체력"],
 	["체력", "비례", "체력 비례"], ["탄", "크기", "탄 크기"], ["공격", "속도", "공격 속도"],
@@ -104,6 +114,7 @@ const MORE_TERMS := [
 	["치명타", "피해", "치명타 피해"], ["탄환", "속도", "탄환 속도"], ["경험치", "흡수", "경험치 흡수"],
 	["유도됨", "", "유도"], ["반중력", "", "반중력"], ["중력구", "", "중력구"], ["충격파", "", "충격파"], ["무적", "", "무적"],
 	["공격력", "", "공격력"], ["보호막", "", "보호막"], ["부활", "", "부활"],
+	["체력", "", "체력"], ["피해", "", "피해"]
 ]
 
 ## The colour an underlined term is drawn in: the first coloured word inside it, else its phrase or first word's colour, else the attack
@@ -119,6 +130,18 @@ static func term_colour(term: String, tints: Array, k: int, span: int) -> Color:
 
 ## [term, span] when the word at `k` starts a term, else [].
 static func term_at(words: PackedStringArray, k: int) -> Array:
+	# A number is glued to the words before it with no-break spaces (TextFit): look through those too, then count the span in words.
+	var flat := PackedStringArray()
+	var owner: Array[int] = []
+	for j in range(k, mini(words.size(), k + 4)):
+		for part: String in words[j].split(char(0xA0)):
+			flat.append(part)
+			owner.append(j)
+	var found := _term_flat(flat, 0)
+	if found.is_empty(): return []
+	return [found[0], owner[mini(int(found[1]), owner.size()) - 1] - k + 1]
+
+static func _term_flat(words: PackedStringArray, k: int) -> Array:
 	var bare := _strip(words[k])
 	if bare.begins_with("화상"): return ["화상", 1]
 	if bare == "냉기" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("지대"): return ["냉기 지대", 2]
@@ -174,6 +197,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			var width := roundi(s.Effects.SUN_HALF_WIDTH * 2.0) if s != null else 169
 			return "기체가 있는 세로줄 전체(너비 %d)를 태웁니다." % width
 		"잃은 체력":
+			if s == null: return "체력을 잃을수록 공격력과 공격 속도가 오릅니다. 체력 30% 이하에서 최대."
 			var atk: float = s.stat("crisis_atk") / 70.0 if s != null else 0.0
 			var rate: float = s.stat("crisis_rate") / 70.0 if s != null else 0.0
 			return "잃은 체력 1%%마다 공격력 +%s%%, 공격 속도 +%s%%.\n체력 30%% 이하에서 최대." % ["%.2f" % atk, "%.2f" % rate]
@@ -182,7 +206,7 @@ static func explain(s: RefCounted, term: String) -> String:
 		"탄 크기": return "탄이 커져서 맞히기 쉬워집니다."
 		"공격 속도": return "1초에 공격하는 횟수가 늘어납니다."
 		"이동 속도": return "기체가 더 빨리 움직입니다."
-		"최대 체력": return "체력의 최대치. 0이 되면 격추됩니다."
+		"최대 체력": return "체력의 최대치. 0이 되면 사망합니다."
 		"최대 보호막": return "보호막의 최대치. 체력보다 먼저 피해를 받습니다."
 		"치명타 확률": return "공격이 치명타가 될 확률. 최대 100%."
 		"치명타 피해": return "치명타가 주는 피해 배율. 기본 200%."
@@ -196,6 +220,37 @@ static func explain(s: RefCounted, term: String) -> String:
 			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
 			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
 		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
+		"경험치 획득량": return "운석과 경험치 구슬에서 얻는 경험치가 늘어 레벨이 빨리 오릅니다."
+		"버프 드롭": return "운석을 부술 때 버프 아이템(가속·다중 사격·관통 등)이 떨어질 확률입니다.
+최대 8%."
+		"카드 행운": return "레벨 업 카드에서 높은 등급이 나올 확률이 오릅니다."
+		"초당 체력 회복", "체력 회복": return "체력이 저절로 차오릅니다. 최대 체력을 넘지는 않습니다."
+		"수집 반경": return "경험치 구슬을 끌어당기는 거리입니다."
+		"보호막 재충전": return "깨지거나 깎인 보호막이 다시 차오르는 속도입니다."
+		"추적 소환수": return "운석을 처치한 자리에서 생겨 가까운 운석을 쫓아가 공격하는 작은 소환수입니다."
+		"소환체": return "드론, 회전 위성, 추적 소환수처럼 기체를 돕는 모든 소환체입니다."
+		"받는 피해": return "이 운석이 받는 피해가 늘어납니다."
+		"적 탄": return "운석이 쏜 탄환입니다. 보호막이나 체력을 깎습니다."
+		"궁극기 충전량": return "운석을 처치하고 피해를 줄 때 차는 궁극기 게이지 양이 늘어납니다."
+		"등급 상승": return "레벨 업 카드 한 장의 등급을 올려 봅니다.
+성공 60% · 그대로 25% · 파괴 15%."
+		"새로고침": return "레벨 업 카드 한 장을 같은 등급의 다른 카드로 바꿉니다. 카드에 마우스를 두고 R."
+		"선택지": return "레벨 업 때 고를 수 있는 카드 수입니다."
+		"콤보 보호": return "피해를 받아도 콤보가 한 번 끊기지 않습니다."
+		"연속 명중": return "같은 운석을 계속 맞힐 때마다 쌓입니다. 다른 운석을 맞히면 처음부터 다시 쌓입니다."
+		"후속 발사": return "공격할 때 잠시 뒤 탄환을 한 번 더 쏩니다."
+		"감속": return "운석이 느려집니다. 여러 감속이 겹쳐도 최대 90%까지입니다."
+		"번개": return "번개는 맞은 운석에서 가까운 운석으로 이어지며 피해를 줍니다."
+		"처형": return "체력이 기준 이하로 떨어진 운석을 바로 처치합니다. 보스는 제외입니다."
+		"폭발": return "맞은 자리 둘레의 운석에게도 피해를 줍니다."
+		"유성": return "하늘에서 떨어져 떨어진 자리 둘레에 큰 피해를 줍니다."
+		"해킹": return "해킹탄에 맞은 운석은 잠시 아군이 되어 다른 운석을 공격합니다. 보스는 해킹되지 않습니다."
+		"글리치": return "레벨 업 카드의 수치가 무작위로 오르거나 내려간 카드입니다."
+		"대쉬": return "짧게 돌진합니다. 칸이 많을수록 연달아 쓸 수 있습니다."
+		"스턴": return "운석이 잠시 멈추고 공격하지 못합니다."
+		"체력": return "기체의 체력입니다. 0이 되면 사망합니다. 보호막이 먼저 피해를 받습니다."
+		"피해": return "운석에게 주는 피해입니다."
+		"탄 피해": return "기체의 탄환 한 발이 주는 피해입니다."
 	return ""
 
 ## Line cards whose stat sits on a base the game already has (2026-10-24: 탄 감속 read "현재 0%" while cold zones already slow
