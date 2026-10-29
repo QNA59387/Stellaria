@@ -357,9 +357,11 @@ static func key_name(code: int) -> String:
 
 ## Sets the first key of `action` to `code` (the second key, if any, stays). A key another rebindable action had is handed to it in
 ## exchange, so no two of them share a key. Saved and applied at once.
-func set_key(action: String, code: int) -> void:
+## `slot` picks which of the action's keys changes (the movement keys have two set apart: 0 the letter key, 1 the arrow; user 2026-10-29).
+func set_key(action: String, code: int, slot: int = 0) -> void:
 	var mine: Array = keys_of(action).duplicate()
-	var old: int = int(mine[0]) if not mine.is_empty() else 0
+	slot = clampi(slot, 0, mine.size())
+	var old: int = int(mine[slot]) if slot < mine.size() else 0
 	for entry: Array in REBINDABLE:
 		var other := String(entry[0])
 		if other == action: continue
@@ -369,9 +371,12 @@ func set_key(action: String, code: int) -> void:
 			if old != 0: theirs[at] = old
 			else: theirs.remove_at(at)
 			key_overrides[other] = theirs
-	if mine.is_empty(): mine.append(code)
-	else: mine[0] = code
-	if mine.count(code) > 1: mine = [code]
+	var other_slot := mine.find(code)
+	if other_slot >= 0 and other_slot != slot:
+		if old != 0: mine[other_slot] = old # the key moves within the action: the two keys swap
+		else: mine.remove_at(other_slot)
+	if slot >= mine.size(): mine.append(code)
+	else: mine[slot] = code
 	key_overrides[action] = mine
 	_save_keys()
 	_apply_keys()

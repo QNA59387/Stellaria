@@ -147,9 +147,24 @@ func _slider(title: String, about: String, low: float, high: float, value: float
 		number.text = "%d" % roundi(v)
 		on_change.call(v))
 
+const MOVES := ["move_up", "move_down", "move_left", "move_right"]
+
 func _key_row(action: String, title: String, about: String) -> void:
 	var row := _row(title, about)
 	var keys: Array = _app().keys_of(action)
+	if action in MOVES:
+		# Two keys set apart (user 2026-10-29): the letter key and the arrow, each changed on its own.
+		for slot in 2:
+			var tag := "%s|%d" % [action, slot]
+			var shown: String = _app().key_name(int(keys[slot])) if slot < keys.size() else "-"
+			var cell := _button(("WASD  " if slot == 0 else "방향키  ") + shown if _waiting != tag else "새 키를 누르세요…", func() -> void:
+				_waiting = tag
+				_build())
+			cell.name = "Key_%s_%d" % [action, slot]
+			cell.custom_minimum_size = Vector2(132, 42)
+			if _waiting == tag: cell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+			row.add_child(cell)
+		return
 	var names: Array = []
 	for code: int in keys: names.append(_app().key_name(code))
 	var b := _button(" / ".join(PackedStringArray(names)) if _waiting != action else "새 키를 누르세요…", func() -> void:
@@ -166,7 +181,9 @@ func _input(event: InputEvent) -> void:
 	var code: int = (event as InputEventKey).physical_keycode
 	var action := _waiting
 	_waiting = ""
-	if code != KEY_ESCAPE: _app().set_key(action, code)
+	if code != KEY_ESCAPE:
+		if action.contains("|"): _app().set_key(action.get_slice("|", 0), code, int(action.get_slice("|", 1)))
+		else: _app().set_key(action, code)
 	_build()
 
 ## True while a key is being changed (the panel then leaves ESC alone).

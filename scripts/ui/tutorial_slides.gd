@@ -26,7 +26,7 @@ const DIM := Color(0.62, 0.68, 0.78)
 ## 2026-10-29 rewrite (user): the game's own pictures, attributes are the ship's, the game stops while a perk is chosen, a dash is not
 ## invincible, 사망 instead of 격추, no enemy spoilers, 조작 키 second, practice for the ultimate and the dash, the boss unseen.
 const PAGES := [
-	["이동과 사격", "live:move", ["{move_up}", "{move_left}", "{move_down}", "{move_right}", "좌클릭"], [
+	["이동과 사격", "live:move", ["{move_up}", "{move_left}", "{move_down}", "{move_right}", "↑←↓→", "좌클릭"], [
 		"[[{move_up}{move_left}{move_down}{move_right}]] 또는 방향키로 움직입니다.\n[[좌클릭]]한 곳으로도 이동합니다.",
 		"사격은 [[자동]]입니다.\n기본은 [[마우스 기준]](조준점에서 가까운 적)입니다.\n[[ESC → 조작 탭]]에서 [[기체 기준]](기체에서 가까운 적)으로 바꿀 수 있습니다.",
 		"부순 운석이 떨어뜨린 [[경험치 구슬]]을 모으면\n레벨이 오릅니다."]],
