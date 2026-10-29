@@ -99,7 +99,7 @@ const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1,
 const MORE_TERMS := [
 	# 2026-10-29 (user: every stat a card names is underlined): the remaining stats and mechanics.
 	["광역", "피해", "광역 피해"],
-	["경험치", "획득량", "경험치 획득량"], ["버프", "드롭", "버프 드롭"], ["카드", "행운", "카드 행운"], ["초당", "체력", "초당 체력 회복"],
+	["경험치", "획득량", "경험치 획득량"], ["버프", "드롭", "버프 드롭"], ["카드", "행운", "카드 행운"], ["초당", "체력", "체력 회복"],
 	["체력", "회복", "체력 회복"], ["수집", "반경", "수집 반경"], ["보호막", "재충전", "보호막 재충전"], ["추적", "소환수", "추적 소환수"],
 	["받는", "피해", "받는 피해"], ["적", "탄", "적 탄"], ["궁극기", "충전량", "궁극기 충전량"], ["등급", "상승", "등급 상승"],
 	["콤보", "보호", "콤보 보호"], ["연속", "명중", "연속 명중"], ["후속", "발사", "후속 발사"],
@@ -172,16 +172,18 @@ static func explain(s: RefCounted, term: String) -> String:
 			var per: float = s.Synergy.burn_scale(s) if s != null else 1.0
 			return "불이 붙은 운석은 초당 최대 체력의 %s%% 피해를 받습니다.\n보스는 %s%%만 받습니다." % [_pct(per), _pct(per * 0.2)]
 		"냉기 지대":
-			var slow: float = s.Synergy.zone_power(s, 0.25) if s != null else 0.25
-			return "안에 들어온 운석이 %d%% 느려집니다." % roundi(slow * 100.0)
+			return _zone_text(s)
 		"번개 연쇄":
 			return "맞은 운석에서 가까운 운석으로 번개가 이어집니다.\n+1마다 한 번 더 이어집니다."
 		"도탄":
-			return "맞은 뒤 가까운 다른 운석으로 튕겨 나갑니다.\n+1마다 한 번 더 튕깁니다."
+			var bounces: int = int(s.stat("rebound")) if s != null else 0
+			return "맞은 뒤 가까운 다른 운석으로 튕겨 나갑니다.\n한 번 튕길 때마다 피해 45%%\n현재 %d번" % bounces
 		"파편":
-			return "맞은 자리에서 사방으로 파편이 튑니다."
+			var pieces: int = mini(8, 2 + 2 * int(s.stat("shrapnel"))) if s != null else 4
+			return "맞은 자리에서 사방으로 파편이 튑니다.\n파편 %d개 · 한 개마다 피해 24%%" % pieces
 		"관통":
-			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다."
+			var through: int = int(s.stat("pierce")) if s != null else 0
+			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다.\n현재 %d개" % through
 		"집중":
 			return "오리온의 특성. 3초 동안 맞지 않으면 켜지고 맞으면 꺼집니다.\n켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
 		"가까운":
@@ -223,7 +225,9 @@ static func explain(s: RefCounted, term: String) -> String:
 			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
 			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
 		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
-		"광역 피해": return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다. 피해는 공격력에 비례합니다."
+		"광역 피해":
+			var attack: float = s.attack_damage() if s != null else 10.0
+			return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다.\n광역 피해 100%%는 공격력만큼의 피해입니다.\n현재 공격력 %s" % _pct(attack)
 		"경험치 획득량":
 			var gain: float = 1.0 + (s.stat("xp") if s != null else 0.0)
 			return "운석과 경험치 구슬에서 얻는 경험치입니다.\n현재 %d%%" % roundi(gain * 100.0)
@@ -231,12 +235,16 @@ static func explain(s: RefCounted, term: String) -> String:
 			var drop: float = minf(0.08, 0.01 + (s.stat("buff_drop") if s != null else 0.0))
 			return "운석을 부술 때 버프 아이템이 떨어질 확률입니다.\n(가속·다중 사격·관통 등)\n현재 %s%% · 최대 8%%" % _pct(drop * 100.0)
 		"카드 행운": return "레벨 업 카드에서 높은 등급이 나올 확률이 오릅니다."
-		"초당 체력 회복", "체력 회복": return "체력이 저절로 차오릅니다. 최대 체력을 넘지는 않습니다."
+		"체력 회복", "초당 체력 회복":
+			var regen: float = s.hp_regen_rate() if s != null else 0.5
+			return "체력이 저절로 차오릅니다. 최대 체력을 넘지는 않습니다.\n현재 초당 %s" % _pct(regen)
 		"수집 반경":
 			var reach: float = 1.0 + (s.stat("magnet") if s != null else 0.0)
 			return "경험치 구슬을 끌어당기는 거리입니다.\n현재 %d%%" % roundi(reach * 100.0)
 		"보호막 재충전": return "깨지거나 깎인 보호막이 다시 차오르는 속도입니다."
-		"추적 소환수": return "운석을 처치한 자리에서 생겨\n가까운 운석을 쫓아가 공격합니다."
+		"추적 소환수":
+			var share: float = 150.0 * (s.Synergy.summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")) if s != null else 1.0)
+			return "운석을 처치한 자리에서 생겨\n가까운 운석을 쫓아가 공격합니다.\n한 번에 공격력 %d%% 피해" % roundi(share)
 		"소환체": return "기체를 돕는 모든 소환체입니다.\n(드론·회전 위성·추적 소환수 등)"
 		"받는 피해": return "이 운석이 받는 피해가 늘어납니다."
 		"적 탄": return "운석이 쏜 탄환입니다. 보호막이나 체력을 깎습니다."
@@ -369,3 +377,17 @@ static func live(s: RefCounted, card: Dictionary) -> String:
 ## A percent without trailing zeros (1.0 -> "1", 0.2 -> "0.2").
 static func _pct(v: float) -> String:
 	return ("%.1f" % v).trim_suffix(".0")
+
+## The cold zones as they are now (or as the first card makes them): slow, radius and time, for 빙결 장판 and 빙결탄.
+static func _zone_text(s: RefCounted) -> String:
+	var Syn: GDScript = load("res://scripts/combat/synergy.gd")
+	var scale: float = Syn.field_scale(s) if s != null else 1.0
+	var freeze_rank: int = clampi(int(s.stat("freeze")) if s != null else 0, 1, 3)
+	var shot_rank: float = maxf(1.0, s.stat("frost_shot") if s != null else 1.0)
+	var pad_slow: float = Syn.zone_power(s, minf(0.9, (0.30 + 0.12 * float(freeze_rank)) * 1.30)) if s != null else minf(0.9, 0.42 * 1.30)
+	var shot_slow: float = Syn.zone_power(s, 0.25) if s != null else 0.25
+	var pad_life: float = Syn.zone_life(s, 3.4) if s != null else 3.4
+	var shot_life: float = Syn.zone_life(s, 2.0) if s != null else 2.0
+	var pad_r: float = (110.0 + 30.0 * float(freeze_rank)) * 0.75 * scale
+	var shot_r: float = (62.0 + 8.0 * shot_rank) * scale
+	return "안에 들어온 운석이 느려집니다." + "\n빙결 장판: 감속 %d%% · 반경 %d · %s초" % [roundi(pad_slow * 100.0), roundi(pad_r), _pct(pad_life)] + "\n빙결탄: 감속 %d%% · 반경 %d · %s초" % [roundi(shot_slow * 100.0), roundi(shot_r), _pct(shot_life)]
