@@ -8,8 +8,8 @@ const HudPlate = preload("res://scripts/ui/hud_plate.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
 
-const WIDTH := 340.0
-const HEADER := 38.0
+const WIDTH := 266.0 # the 기체 속성 panel's width (2026-10-30 user: the two were far apart in size; was 340)
+const HEADER := 30.0 # as the 기체 속성 header (was 38)
 const GAUGE := 26.0
 const ROW := 60.0
 const ACCENT := Color(0.40, 0.58, 1.0)
@@ -65,8 +65,8 @@ func _init() -> void:
 	for row in levels.size():
 		var level: int = levels[row]
 		var tag := Label.new()
-		tag.text = "특전 %d" % (row + 1)
-		tag.position = Vector2(8, 5.0 + ROW * row + 14.0)
+		tag.text = str(row + 1) # just the number: the panel is 266 wide now (2026-10-30)
+		tag.position = Vector2(10, 5.0 + ROW * row + 14.0)
 		tag.add_theme_font_size_override("font_size", 15)
 		tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,15 +76,16 @@ func _init() -> void:
 			var perk: Dictionary = pair[column]
 			var slot := Button.new()
 			slot.name = "Perk_" + String(perk.id)
-			slot.position = Vector2(66.0 + 134.0 * column, 5.0 + ROW * row)
-			slot.size = Vector2(128, ROW - 6.0)
+			var slot_w := (WIDTH - 28.0 - 10.0) / 2.0 # two slots beside the level number, sized to the panel
+			slot.position = Vector2(28.0 + (slot_w + 4.0) * column, 5.0 + ROW * row)
+			slot.size = Vector2(slot_w, ROW - 6.0)
 			slot.focus_mode = Control.FOCUS_NONE
-			slot.clip_text = true
-			slot.add_theme_font_size_override("font_size", 16)
+			slot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART # a long name takes two lines instead of being cut
+			slot.add_theme_font_size_override("font_size", 13)
 			slot.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			slot.expand_icon = true
-			slot.add_theme_constant_override("icon_max_width", 30)
-			slot.text = " " + String(perk.name)
+			slot.add_theme_constant_override("icon_max_width", 26)
+			slot.text = String(perk.name)
 			slot.tooltip_text = ""
 			var path := "res://assets/perks/%s.svg" % String(perk.id)
 			if not ResourceLoader.exists(path): path = "res://assets/perks/%s.png" % String(perk.id)

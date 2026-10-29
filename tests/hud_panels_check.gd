@@ -9,9 +9,12 @@ func go() -> void:
 	run.state.spawning = false
 	run.state.perk_gauge = float(run.state.PERK_COSTS[0]) * 0.45
 	var attr: Node = run.find_child("AttributeHeader", true, false).get_parent()
-	pass # attribute grid left closed so the perk gauge shows
+	pass
 	for i in 20: await process_frame
-	root.get_texture().get_image().get_region(Rect2i(1150, 100, 770, 360)).save_png("res://validation/hud_attr.png")
-	root.get_texture().get_image().get_region(Rect2i(1100, 20, 820, 460)).save_png("res://validation/hud_perk.png")
+	root.get_texture().get_image().get_region(Rect2i(1300, 150, 620, 260)).save_png("res://validation/hud_perk.png")
+	var perks: Node = run.find_child("PerkHeader", true, false).get_parent()
+	if perks.has_method("toggle"): perks.toggle()
+	for i in 20: await process_frame
+	root.get_texture().get_image().get_region(Rect2i(1300, 150, 620, 520)).save_png("res://validation/hud_perk_open.png")
 	print("HUDP done")
 	quit()
