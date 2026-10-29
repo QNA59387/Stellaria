@@ -38,12 +38,12 @@ func verify() -> void:
 	check(e.hatch_count == 1 and s.enemies.size() == 20,"hatchlings are outside the ordinary cap (user rule 2026-10-12)")
 	s = fresh(); e = s.spawn_enemy(Vector2(250,220),21); e.hp = 0
 	s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.gems.size() == 1 and s.gems[0].value == 12,"early kill doubles parent XP")
+	check(s.gems.size() == 1 and is_equal_approx(float(s.gems[0].value), 12.0 * s.ORDINARY_XP_BONUS),"early kill doubles parent XP (12 x the ordinary XP bonus)")
 	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 2,"death creates two hatchlings")
 	check(s.discovered.has(21) and s.kills == 1,"direct parent kill unlocks codex")
 	s = fresh(); e = s.spawn_enemy(Vector2(250,220),21); e.speed = 0
 	Special.step(s,e,Special.HATCH_INTERVAL); e.hp = 0; s.tick(0,Vector2.ZERO,Vector2.ZERO,false)
-	check(s.gems[0].value == 6,"post-hatch kill has normal XP")
+	check(is_equal_approx(float(s.gems[0].value), 6.0 * s.ORDINARY_XP_BONUS),"post-hatch kill has normal XP (6 x the bonus)")
 	check(s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 3,"death children add to living hatchlings")
 	s = fresh(); s.elapsed = 54.9
 	var early_kinds: Dictionary = {}

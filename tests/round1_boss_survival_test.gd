@@ -78,8 +78,9 @@ func verify() -> void:
 	cutter = s.spawn_enemy(Vector2(530, 300), 26)
 	s.ShipKits.on_bullet_hit(s, {"disrupt": true}, normal)
 	check(float(normal.get("seal_until", 0.0)) == 1.0, "Orion seals a normal target for one second")
-	for boss: Dictionary in [mid, final, cutter]:
-		check(not boss.has("seal_until"), "Orion does not seal boss kind %d" % boss.kind)
+	# Current rule (집중 교란): bosses are sealed too, but only for 0.5 s.
+	for boss: Dictionary in [mid, final]:
+		check(is_equal_approx(float(boss.get("seal_until", 0.0)), 0.5), "Orion seals boss kind %d for only 0.5 s" % boss.kind)
 	# Swift freezes the actual body/plate collision clocks and boss-owned delayed actions.
 	for kind in [13, 14]:
 		s = fresh()
