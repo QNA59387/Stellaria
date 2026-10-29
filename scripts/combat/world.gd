@@ -434,6 +434,7 @@ static func _shield_tone(part: float) -> Color:
 	if part > 0.25: return Color(1.0, 0.66, 0.30).lerp(Color(0.55, 0.95, 0.95), (part - 0.25) / 0.35)
 	return Color(1.0, 0.30, 0.22).lerp(Color(1.0, 0.66, 0.30), part / 0.25)
 
+const _HEX := [Vector2(1, 0), Vector2(0.5, 0.8660254), Vector2(-0.5, 0.8660254), Vector2(-1, 0), Vector2(-0.5, -0.8660254), Vector2(0.5, -0.8660254), Vector2(1, 0)]
 func _draw_shield(at: Vector2, r: float) -> void:
 	var part: float = clampf(_shield_shown, 0.0, 1.0)
 	var t: float = float(real_elapsed)
@@ -449,6 +450,8 @@ func _draw_shield(at: Vector2, r: float) -> void:
 		draw_arc(at, r * (0.70 + 0.30 * u), 0.0, TAU, 64, Color(tone, (0.02 + 0.07 * u * u) * flicker), r * 0.07, false)
 	# The lattice: hexagon cells, clearer near the rim; each cell has its own point of wear where it goes out.
 	var cell := r * 0.22
+	var hex_lines := PackedVector2Array()
+	var hex_colours := PackedColorArray()
 	for row in range(-5, 6):
 		for col in range(-5, 6):
 			var centre := Vector2(float(col) * cell * 1.5, float(row) * cell * 1.732 + (cell * 0.866 if col % 2 != 0 else 0.0))
@@ -461,10 +464,15 @@ func _draw_shield(at: Vector2, r: float) -> void:
 			var near_hit := 0.0
 			if hit > 0.0: near_hit = hit * clampf(1.0 - (at + centre).distance_to(state.shield_hit_pos) / (r * 0.8), 0.0, 1.0)
 			var a := (0.04 + 0.22 * d * d + 0.35 * sweep + 0.8 * near_hit) * flicker * fade_out
-			var hexagon := PackedVector2Array()
 			var squeeze := 1.0 - 0.35 * d * d
-			for i in 7: hexagon.append(at + centre * (1.0 - 0.12 * d * d) + Vector2.from_angle(float(i) * TAU / 6.0) * cell * 0.92 * squeeze)
-			draw_polyline(hexagon, Color(tone.lerp(Color.WHITE, 0.3 + 0.5 * near_hit), a), 1.0, false)
+			var middle := at + centre * (1.0 - 0.12 * d * d)
+			var cell_colour := Color(tone.lerp(Color.WHITE, 0.3 + 0.5 * near_hit), a)
+			for i in 6:
+				hex_lines.append(middle + _HEX[i] * cell * 0.92 * squeeze)
+				hex_lines.append(middle + _HEX[i + 1] * cell * 0.92 * squeeze)
+				hex_colours.append(cell_colour)
+	# Every cell's edges in one batch (2026-10-29 optimisation: one polyline per cell was ~80 draw calls).
+	if not hex_lines.is_empty(): draw_multiline_colors(hex_lines, hex_colours, 1.0)
 	# Cracks, one per 12% lost, in a fixed order round the bubble; the newest grows in from the rim.
 	var cracks := wear / 0.12
 	for k in mini(8, ceili(cracks)):
@@ -1993,16 +2001,27 @@ func _cache_boss(enemy: Dictionary, painter: Callable, at: Vector2, drawn: float
 		node.transform = Transform2D(spin - float(entry.turn), Vector2(grow, grow), 0.0, at) * Transform2D(0.0, -Vector2(entry.at))
 		_replay_glow(node.glow, node.transform)
 
+## Where a meteor's drawing stands now: [centre, turn, scale]. A boss adds its pose (pattern motions move, turn and swell it), so a
+## kept outline follows those too between traces.
+func _shape_frame(enemy: Dictionary) -> Array:
+	if int(enemy.kind) in state.BossFlow.KINDS:
+		var pose: Dictionary = state.BossFx.pose(enemy)
+		return [Vector2(enemy.pos) + Vector2(pose.offset), float(enemy.get("rotation", 0.0)) + float(pose.spin), float(pose.scale)]
+	return [Vector2(enemy.pos), float(enemy.get("rotation", 0.0)), 1.0]
+
 func _keep_shape(enemy: Dictionary, polys: Array, edges: PackedVector2Array) -> void:
 	if _shapes.size() > 64: _shapes.clear()
-	var back := Transform2D(0.0, -Vector2(enemy.pos))
+	var now := _shape_frame(enemy)
+	var back := Transform2D(0.0, -Vector2(now[0]))
 	var rel: Array = []
 	for poly: PackedVector2Array in polys: rel.append(back * poly)
-	_shapes[int(enemy.id)] = {"polys": rel, "edges": back * edges, "turn": float(enemy.get("rotation", 0.0)), "frame": Engine.get_frames_drawn()}
+	_shapes[int(enemy.id)] = {"polys": rel, "edges": back * edges, "turn": float(now[1]), "scale": float(now[2]), "frame": Engine.get_frames_drawn()}
 
 func _kept_shape(enemy: Dictionary) -> Dictionary:
 	var kept: Dictionary = _shapes[int(enemy.id)]
-	var move := Transform2D(float(enemy.get("rotation", 0.0)) - float(kept.turn), Vector2(enemy.pos))
+	var now := _shape_frame(enemy)
+	var grow := float(now[2]) / maxf(0.001, float(kept.get("scale", 1.0)))
+	var move := Transform2D(float(now[1]) - float(kept.turn), Vector2(grow, grow), 0.0, Vector2(now[0]))
 	var polys: Array = []
 	for poly: PackedVector2Array in kept.polys: polys.append(move * poly)
 	return {"polys": polys, "edges": move * PackedVector2Array(kept.edges)}
@@ -2586,6 +2605,7 @@ func _perf_add(key: String, since: int) -> void:
 
 ## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
+var _name_lines: Dictionary = {}
 func _draw_name(enemy: Dictionary, kind: int) -> void:
 	if bool(enemy.get("mine_dead", false)): return
 	var label := _meteor_name(kind)
@@ -2593,8 +2613,17 @@ func _draw_name(enemy: Dictionary, kind: int) -> void:
 	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else (ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color.WHITE))))
 	var at: Vector2 = Vector2(enemy.pos) + Vector2(-60, float(enemy.radius) * DRAW_SCALE + 21)
 	# The shared field font (Fonts.ui_bold, IBM Plex Sans KR) at a size that keeps Korean legible.
-	draw_string_outline(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 4, Color(0.02, 0.01, 0.06, 0.88))
-	draw_string(UI_FONT, at, label, HORIZONTAL_ALIGNMENT_CENTER, 120, 13, colour.lerp(Color.WHITE, 0.25))
+	# Shaped once per name and kept (2026-10-29 optimisation: draw_string shaped the text again every frame for every meteor).
+	var line: TextLine = _name_lines.get(label)
+	if line == null:
+		line = TextLine.new()
+		line.add_string(label, UI_FONT, 13)
+		line.width = 120.0
+		line.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name_lines[label] = line
+	var top := at - Vector2(0.0, line.get_line_ascent())
+	line.draw_outline(get_canvas_item(), top, 4, Color(0.02, 0.01, 0.06, 0.88))
+	line.draw(get_canvas_item(), top, colour.lerp(Color.WHITE, 0.25))
 
 ## A meteor kind's name from the data, found by the entry's own id (not its place in the list).
 func _meteor_name(kind: int) -> String:
