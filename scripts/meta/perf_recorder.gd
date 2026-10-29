@@ -37,7 +37,7 @@ func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: 
 	samples.append({"t": snappedf(float(s.elapsed), 0.1), "fps": snappedf(fps, 0.1), "frame_ms": snappedf(frame_ms, 0.01), "logic_ms": snappedf(logic, 0.01),
 		"gpu_ms": snappedf(gpu, 0.01), "draw_calls": draws, "sections": sections, "enemies": s.enemies.size(), "enemy_shots": s.hostile.size(),
 		"shots": s.bullets.size(), "seekers": s.seekers.size(), "fields": s.fields.size(), "gems": s.gems.size(), "boss_hazards": s.boss_hazards.size(),
-		"quality": int(world.quality), "context": context, "engine": engine})
+		"quality": int(world.quality), "graphics": String(world.get_tree().root.get_node("App").graphics), "context": context, "engine": engine}) # graphics: auto / high / low
 
 func spike(world: Node, ms: float) -> void:
 	var s: RefCounted = world.state

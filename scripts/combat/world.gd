@@ -60,6 +60,10 @@ var glows: Array = []
 var neon_lines := NeonGem.empty_glow()
 var glow_layer: Node2D
 var number_layer: Node2D
+## Meteor names gathered while the world draws, then drawn together on their own layer (2026-10-29 optimisation: text drawn
+## between the bodies broke the draw batches, one draw call per name piece). Each entry: [top-left, TextLine, colour].
+var name_layer: Node2D
+var _names: Array = []
 var contour_layer: Node2D
 ## The contours to draw this frame: [edges, colour, pulse].
 var contours: Array = []
@@ -136,6 +140,13 @@ func bind(run_state: RefCounted) -> void:
 	add_child(contour_layer)
 	# Damage indicators sit on top of everything, above the additive glow.
 	number_font = Visuals.number_font(UI_FONT)
+	name_layer = Node2D.new()
+	name_layer.name = "Names"
+	name_layer.draw.connect(func() -> void:
+		var item := name_layer.get_canvas_item()
+		for entry: Array in _names: (entry[1] as TextLine).draw_outline(item, entry[0], 4, Color(0.02, 0.01, 0.06, 0.88))
+		for entry: Array in _names: (entry[1] as TextLine).draw(item, entry[0], entry[2]))
+	add_child(name_layer)
 	number_layer = Node2D.new()
 	number_layer.name = "HitNumbers"
 	number_layer.z_index = 40
@@ -420,6 +431,7 @@ func _process(dt: float) -> void:
 	hit_numbers.step(dt)
 	queue_redraw()
 	if number_layer != null: number_layer.queue_redraw()
+	if name_layer != null: name_layer.queue_redraw()
 	if glow_layer != null: glow_layer.queue_redraw()
 	if contour_layer != null: contour_layer.queue_redraw()
 	if glow_back_layer != null: glow_back_layer.queue_redraw()
@@ -2637,9 +2649,7 @@ func _draw_name(enemy: Dictionary, kind: int) -> void:
 		line.width = 120.0
 		line.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_name_lines[label] = line
-	var top := at - Vector2(0.0, line.get_line_ascent())
-	line.draw_outline(get_canvas_item(), top, 4, Color(0.02, 0.01, 0.06, 0.88))
-	line.draw(get_canvas_item(), top, colour.lerp(Color.WHITE, 0.25))
+	_names.append([at - Vector2(0.0, line.get_line_ascent()), line, colour.lerp(Color.WHITE, 0.25)])
 
 ## A meteor kind's name from the data, found by the entry's own id (not its place in the list).
 func _meteor_name(kind: int) -> String:
@@ -2812,6 +2822,7 @@ func _draw_world() -> void:
 		for id: int in _coat_cache.keys():
 			if not alive.has(id): _coat_cache.erase(id)
 	glows.clear()
+	_names.clear()
 	contours.clear()
 	ice_shapes.clear()
 	neon_lines = NeonGem.empty_glow()
