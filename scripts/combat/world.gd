@@ -227,7 +227,7 @@ func _connect_state_signals() -> void:
 ## it steps back up. 0 full; 1 no MSAA, bodies and coats cached from 8 enemies; 2 also one glow pass and the plain coat look;
 ## 3 also the whole game drawn at 1280 x 720 and scaled up.
 var quality := 0
-## Parts left undrawn to measure what they cost (tests/perf_bench_check.gd only): "hazards", "overlay".
+## Parts left undrawn to measure what they cost (bench scripts only): "hazards", "overlay", "bars", "status".
 var bench_skip: Array = []
 var quality_auto := true # the perf probe turns it off to measure a fixed level
 var _quality_time := 0.0
@@ -3231,10 +3231,10 @@ func _draw_world() -> void:
 			draw_circle(shield_pos,10,Color("38495f"))
 			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,false)
 		var bar_t := Time.get_ticks_usec() if perf_on else 0
-		_draw_enemy_bar(enemy, kind)
+		if not bench_skip.has("bars"): _draw_enemy_bar(enemy, kind)
 		if perf_on: _perf_add("bars", bar_t)
 		var status_t := Time.get_ticks_usec() if perf_on else 0
-		_draw_status(enemy)
+		if not bench_skip.has("status"): _draw_status(enemy)
 		if perf_on:
 			_perf_add("status", status_t)
 			_perf_add("kind_%d" % kind, perf_t)
