@@ -1158,7 +1158,9 @@ func _update_hud() -> void:
 	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]
 	# The recharge notice is Korean, which the number font lacks: it gets the display font and sits on the middle of the bar.
-	shield_text.add_theme_font_override("font", Fonts.ui_bold() if state.shield_lock > 0 else number_font)
+	var shield_font: Font = Fonts.ui_bold() if state.shield_lock > 0 else number_font
+	if shield_text.get_theme_font("font") != shield_font:
+		shield_text.add_theme_font_override("font", shield_font)
 	shield_text.offset_top = -1.0 if state.shield_lock > 0 else 2.0
 	shield_text.offset_bottom = -1.0 if state.shield_lock > 0 else 2.0
 	experience_text.text = "LV %d" % state.level
@@ -1232,7 +1234,9 @@ func _update_hud() -> void:
 	if not boss.is_empty() and state.boss_intro > 0: boss_label.text = "BOSS 출현 · "+boss_label.text
 	boss_health.visible = not boss.is_empty() or not rusher.is_empty()
 	# 절단자는 현재 조준 중인 한 마리만 주 막대에 표시하고, 감염 블랙홀은 별도 보라색 막대를 갖는다.
-	for extra: BossBar in rush_bars: extra.visible = false
+	# Do not hide/show active bars every physics tick: visibility_changed resets
+	# their intro, damage history and cached layout even though the same lens remains.
+	for i in range(infected_lenses.size(), rush_bars.size()): rush_bars[i].visible = false
 	for i in infected_lenses.size():
 		var lens: Dictionary = infected_lenses[i]
 		var lens_bar := _extra_rush_bar(i)
@@ -1282,7 +1286,8 @@ func _update_hud() -> void:
 		bar.phase = int(boss.phase)
 		bar.phases = int(State.BossFlow.PHASES[int(boss.kind)])
 		bar.accent = State.BossFlow.COLORS[int(boss.kind)]
-		bar.marks = State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)].duplicate()
+		if bar.marks != State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)]:
+			bar.marks = State.BossFlow.PHASE_THRESHOLDS[int(boss.kind)].duplicate()
 		bar.ghost_value = float(boss.get("ghost", boss.hp))
 		bar.bar_index = int(boss.get("bar", 1))
 		bar.cut = float(boss.get("ult_cut", 0.0))
@@ -1319,9 +1324,9 @@ func _update_hud() -> void:
 		var auto_left := CARD_AUTO_PICK_TIME - card_age
 		if auto_left > CARD_AUTO_WARNING_TIME:
 			card_hint.text = _card_help_text(pickable)
-			card_hint.remove_theme_color_override("font_color")
-			card_hint.remove_theme_color_override("font_outline_color")
-			card_hint.remove_theme_constant_override("outline_size")
+			if card_hint.has_theme_color_override("font_color"): card_hint.remove_theme_color_override("font_color")
+			if card_hint.has_theme_color_override("font_outline_color"): card_hint.remove_theme_color_override("font_outline_color")
+			if card_hint.has_theme_constant_override("outline_size"): card_hint.remove_theme_constant_override("outline_size")
 		for i in card_buttons.size():
 			if is_instance_valid(card_buttons[i]): card_buttons[i].disabled = not _card_pickable(i) and not _needs_reveal(i)
 	if is_instance_valid(special_hint) and state.special_draw:
@@ -1710,7 +1715,11 @@ func _select_card(index: int) -> void:
 	if not _card_pickable(index): return
 	var previous_ids: Array[String] = []
 	for offered: Dictionary in state.cards: previous_ids.append(String(offered.id))
+	var special_pick: Dictionary = state.cards[index] if state.special_draw and index >= 0 and index < state.cards.size() else {}
+	var picked_at := Vector2.ZERO
+	if not special_pick.is_empty() and index < card_buttons.size() and is_instance_valid(card_buttons[index]): picked_at = card_buttons[index].get_global_rect().get_center()
 	if state.choose_card(index):
+		if not special_pick.is_empty(): _special_gain_fx(special_pick, picked_at)
 		if state.cards.is_empty():
 			card_key = ""
 			overlay.hide()
@@ -1726,6 +1735,17 @@ func _select_card(index: int) -> void:
 	elif state.special_draw:
 		var sound := get_node_or_null("/root/StellariaAudio")
 		if sound != null: sound.play_cue("card_failure")
+
+## The special card just taken flies off with a flash, rays, sparks and a ring (SpecialGainFx), with the divine chime.
+func _special_gain_fx(card: Dictionary, at: Vector2) -> void:
+	var fx: Control = preload("res://scripts/ui/special_gain_fx.gd").new()
+	fx.from = at if at != Vector2.ZERO else get_viewport().get_visible_rect().size * 0.5
+	fx.title = String(card.get("name", "스페셜 카드"))
+	var stage := int(state.owned.get(card.id, 0))
+	fx.stage_text = "%d단계" % stage if int(card.get("cap", 1)) > 1 else ""
+	overlay.get_parent().add_child(fx)
+	var sound := get_node_or_null("/root/StellariaAudio")
+	if sound != null: sound.play_cue("divine")
 
 func _confirm_chest_card() -> void:
 	if card_hold_from_open: return # a press held since the chest opened never confirms
