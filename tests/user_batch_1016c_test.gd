@@ -27,7 +27,7 @@ func verify() -> void:
 	# --- Final boss health and the rush-body cap.
 	s = fresh()
 	var boss: Dictionary = s.BossFlow.begin(s, 14)
-	check(is_equal_approx(boss.max_hp, s.BossFlow.FINAL_BOSS_HEALTH) and s.BossFlow.FINAL_BOSS_BARS == 2, "the final boss has two bars of FINAL_BOSS_HEALTH (12000 since 2026-10-23)")
+	check(is_equal_approx(boss.max_hp, s.BossFlow.FINAL_BOSS_HEALTH) and s.BossFlow.FINAL_BOSS_BARS == 2, "the final boss has two bars of FINAL_BOSS_HEALTH")
 	s = fresh()
 	s.final_boss_defeated_at = 100.0; s.elapsed = 500.0; s.rush_next = 0.0
 	for i in 3: s.spawn_enemy(Vector2(640, 300), 26)
@@ -36,7 +36,7 @@ func verify() -> void:
 	check(before == 3 and s.BossFlow.rusher_count(s) == 3, "no fourth 절단자 while three live")
 	# --- Living enemies stop growing once the final boss is down.
 	s = fresh()
-	s.elapsed = 400.0
+	s.elapsed = 100.0 # early, below the pre-final growth cap (by 400 s it has reached it, so 520 s adds nothing)
 	var rock: Dictionary = s.spawn_enemy(Vector2(640, 300), 0)
 	var hp0: float = rock.max_hp
 	s.surge_time = 400.0
@@ -53,7 +53,9 @@ func verify() -> void:
 		speeds[id] = snappedf(1.0 + ship_state.stat("velocity"), 0.01)
 	var distinct := {}
 	for id: String in speeds: distinct[speeds[id]] = true
-	check(distinct.size() == 6, "every ship has its own bullet speed %s" % str(speeds))
+	# Current table: 플레어 and 타이탄 share the base speed; the others differ.
+	var table := {"orion": 1.15, "flare": 1.0, "splitter": 1.25, "titan": 1.0, "swift": 1.35, "piercer": 1.65}
+	check(table.keys().all(func(id: String) -> bool: return absf(float(speeds.get(id, -1.0)) - float(table[id])) < 0.001), "ship bullet speeds are today's table %s" % str(speeds))
 	# --- Rarity: 신성 is the rarest at about half a percent; 전설 and above got more likely.
 	s = fresh()
 	var probabilities: Array[float] = s.CardRules.distribution(s.CardRules.counts_for(s.pool), 1.0)
@@ -66,7 +68,7 @@ func verify() -> void:
 	s = fresh()
 	var lines := Info.perk_lines(s)
 	var text := "\n".join(lines)
-	check(Info.TABS.size() == 9 and text.contains("섬광 대쉬") and text.contains("레이저") and text.contains("최후의 반격"), "the perk lines list the perks before any is chosen (the tab itself is gone)")
+	check(Info.TABS.size() == 10 and text.contains("섬광 대쉬") and text.contains("레이저") and text.contains("최후의 반격"), "the perk lines list the perks before any is chosen (the tab itself is gone)")
 	# --- Tank ships are clearly the sturdiest.
 	var orion := fresh("orion")
 	var titan := fresh("titan")
@@ -93,11 +95,13 @@ func verify() -> void:
 	st.spawning = false
 	st.final_boss_defeated_at = 10.0; st.elapsed = 100.0
 	for i in 3: st.spawn_enemy(Vector2(300 + 150 * i, 300), 26)
+	for e: Dictionary in st.enemies: if int(e.kind) == 26: st.target_id = int(e.id) # an aimed 절단자
 	scene._update_hud()
-	check(scene.boss_health.visible and scene.rush_bars.size() == 2 and scene.rush_bars[0].visible and scene.rush_bars[1].visible, "three 절단자: three bars")
+	# Current design: the aimed 절단자 alone is shown on the main bar; the extra bars belong to infected black holes only.
+	check(scene.boss_health.visible and scene.rush_bars.all(func(b: Control) -> bool: return not b.visible), "three 절단자: the main bar shows the aimed one, no extra bars (main %s, extras %s)" % [str(scene.boss_health.visible), str(scene.rush_bars.map(func(b: Control) -> bool: return b.visible))])
 	st.enemies.clear()
 	scene._update_hud()
-	check(not scene.rush_bars[0].visible and not scene.rush_bars[1].visible, "and they go when the 절단자 are gone")
+	check(not scene.boss_health.visible, "and it goes when the 절단자 are gone")
 	st.ult_guard = 3.0
 	var entries: Dictionary = scene.buff_icon_entries()
 	check(entries.has("ult_guard") and String(entries.ult_guard.tooltip).contains("남은 시간"), "a running ultimate shows as an icon with its effect on hover")

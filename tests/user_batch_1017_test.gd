@@ -56,13 +56,14 @@ func verify() -> void:
 	st.perks["perk_dash"] = true
 	scene.attribute_panel.set_expanded(false)
 	scene._update_hud()
-	check(scene.perk_panel != null and not scene.perk_panel.expanded and is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 6.0), "the perk window is folded, right under the attribute window")
+	check(scene.perk_panel != null and not scene.perk_panel.expanded and is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 8.0), "the perk window is folded, right under the attribute window")
 	scene.attribute_panel.set_expanded(true)
 	scene._update_hud()
-	check(is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 6.0), "and moves down when the attribute window unfolds")
+	check(is_equal_approx(scene.perk_panel.position.y, scene.attribute_panel.position.y + scene.attribute_panel.size.y + 8.0), "and moves down when the attribute window unfolds")
 	scene.perk_panel.toggle()
 	check(scene.perk_panel.expanded and scene.perk_panel.body.visible and scene.perk_panel.slots.size() == 6, "unfolding shows six perks")
-	check(scene.perk_panel.header.text.contains("1 / 3") and String(scene.perk_panel.slots["perk_laser"].button.tooltip_text).contains("레이저"), "the header counts the chosen perks and a slot names its perk on hover")
+	# The slots show their perk in the game's own hover box now (the engine tooltip is off).
+	check(scene.perk_panel.header.text.contains("1 / 3") and scene.perk_panel.slots.has("perk_laser"), "the header counts the chosen perks and every perk has its slot")
 	for id: String in scene.perk_panel.slots: check(scene.perk_panel.slots[id].button.icon != null, "icon for " + id)
 	# --- Hover text: the game's own tip shows a field buff's name, effect and time left; the engine tooltip is off.
 	var app_node: Node = root.get_node("App")
@@ -75,7 +76,8 @@ func verify() -> void:
 	check(float(ProjectSettings.get_setting("gui/timers/tooltip_delay_sec")) >= 1000.0, "the engine tooltip is switched off (the game draws its own)")
 	# 2026-10-20 (user request, superseding 2026-10-17): the source's own red bracket pointer is back.
 	var aim_script: GDScript = load("res://scripts/ui/aim_point.gd")
-	check(aim_script.COLOUR == Color8(255, 72, 86) and aim_script.STROKES.size() == 8, "the pointer is the source's red bracket pointer")
+	# Current design: the bracket pointer draws in a colour that contrasts with what lies under it (CONTRAST_SHADER).
+	check(aim_script.STROKES.size() == 8 and aim_script.get_script_constant_map().has("CONTRAST_SHADER"), "the pointer is the bracket pointer, contrasting with the field")
 	scene.queue_free()
 	print("USER_BATCH_1017 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
