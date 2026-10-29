@@ -11,7 +11,8 @@ func _initialize() -> void:
 func click(at: Vector2, button: int) -> void:
 	for pressed in [true, false]:
 		var e := InputEventMouseButton.new()
-		e.button_index = button; e.pressed = pressed; e.position = at; e.global_position = at
+		var w: Vector2 = root.get_final_transform() * at # viewport -> window pixels (the window may be scaled up)
+		e.button_index = button; e.pressed = pressed; e.position = w; e.global_position = w
 		Input.parse_input_event(e)
 func centre(i: int) -> Vector2:
 	var v: Control = draw._views[i]
@@ -32,7 +33,7 @@ func _process(_dt: float) -> bool:
 	if frame == 200:
 		root.get_texture().get_image().save_png("res://validation/guide/special_live.png")
 		var k := index_with(true)
-		var m := InputEventMouseMotion.new(); m.position = centre(k); m.global_position = centre(k); Input.parse_input_event(m)
+		var m := InputEventMouseMotion.new(); m.position = root.get_final_transform() * centre(k); m.global_position = m.position; Input.parse_input_event(m)
 		click(centre(k), MOUSE_BUTTON_RIGHT)
 	if frame == 260:
 		if draw.special_preview_index < 0: fails += 1; push_error("right click previews a card with levels")
