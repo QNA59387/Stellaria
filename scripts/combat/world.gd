@@ -2852,13 +2852,13 @@ func _draw_world() -> void:
 		# A shockwave you can read at a glance: a wide pale band trailing the front, a thick bright ring,
 		# a white-hot edge and a bloom, all moving with the front.
 		var front: float = float(wave.radius)
-		var wave_alpha := clampf(float(wave.get("fade", 0.55)) / 0.55, 0.0, 1.0) if wave.has("fade") else 1.0
+		var wave_alpha: float = Special.wave_alpha(wave) if not wave.has("fade") else clampf(float(wave.fade) / 0.55, 0.0, 1.0)
 		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(0.40,0.70,1.0,0.22 * wave_alpha),26,false)
 		draw_arc(wave.pos,front,0,TAU,72,Color(0.40,0.78,1.0,0.95 * wave_alpha),9,false)
 		draw_arc(wave.pos,front,0,TAU,72,Color(0.92,0.98,1.0,wave_alpha),3,false)
 		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(0.55,0.82,1.0,0.65 * wave_alpha),2,false)
-		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
-		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45)])
+		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(0.4,0.8,1,0.45 * wave_alpha)])
+		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45 * wave_alpha)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
 		# The last 3 s (2026-10-24): a slow blink -- long on, long off (0.8 s a beat, 0.5 s at the very end) -- "pick me up now".

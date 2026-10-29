@@ -53,7 +53,7 @@ func verify() -> void:
 	check(is_equal_approx(float(s.waves[0].radius),82.0) and s.hp == 100,"wave expands at 160 per second before reaching player")
 	Special.step_waves(s,0.55)
 	check(is_equal_approx(float(s.waves[0].radius),170.0) and s.hp == 72,"crossing ring deals source ranged damage once")
-	Special.step_waves(s,0.2)
+	Special.step_waves(s,0.1)
 	check(s.hp == 72 and bool(s.waves[0].hit),"spent wave cannot damage twice")
 	s = fresh(); s.stats.slow = 0.5; s.fields.append({"pos":Vector2(300,300),"radius":500.0,"power":0.9,"life":10.0})
 	s.waves.append({"pos":Vector2(300,300),"radius":50.0,"limit":200.0,"hit":false}); Special.step_waves(s,0.2)
@@ -61,9 +61,9 @@ func verify() -> void:
 	s = fresh(); s.player = Vector2(300,300); s.waves.append({"pos":Vector2(300,300),"radius":50.0,"limit":200.0,"hit":false}); Special.step_waves(s,0.1)
 	check(s.hp == 100,"player behind the expanding ring is safe")
 	s.waves[0].radius = 196.0; Special.step_waves(s,0.1)
-	check(not s.waves.is_empty() and is_equal_approx(float(s.waves[0].radius), 200.0), "wave stops at its limit")
-	for k in 20: Special.step_waves(s,0.1) # it holds a moment, then fades out
-	check(s.waves.is_empty(),"then it fades and is gone")
+	check(s.waves.is_empty(), "the wave is gone at its full reach (2026-10-29: no standing ring)")
+	var faded := {"radius": 200.0 - Special.WAVE_SPEED * 0.25, "limit": 200.0}
+	check(is_equal_approx(Special.wave_alpha({"radius": 50.0, "limit": 200.0}), 1.0) and is_equal_approx(Special.wave_alpha(faded), 0.5), "the ring fades over its last 0.5 s of travel")
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),25); s.waves.append({"pos":e.pos,"radius":50.0,"limit":200.0,"hit":false}); e.hp = 0
 	Special.step_waves(s,0.1)
 	check(s.waves.size() == 1 and float(s.waves[0].radius) > 50,"emitted wave persists after owner death")

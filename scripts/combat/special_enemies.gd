@@ -576,6 +576,13 @@ static func emit_shockwave(s: RefCounted, e: Dictionary, infected: bool) -> void
 	s.effect.emit("shockwave",e.pos,Vector2.ZERO,limit)
 	s.event.emit("wave")
 
+const WAVE_FADE_TIME := 0.5
+
+## How visible a shockwave ring is: full until its last WAVE_FADE_TIME s of travel, then down to nothing at its reach.
+static func wave_alpha(wave: Dictionary) -> float:
+	var left: float = (float(wave.limit) - float(wave.radius)) / WAVE_SPEED
+	return clampf(left / WAVE_FADE_TIME, 0.0, 1.0)
+
 static func step_waves(s: RefCounted, dt: float) -> void:
 	var wave_dt := dt*maxf(0.3,1.0-s.stat("slow"))
 	for wave: Dictionary in s.waves.duplicate():
@@ -584,14 +591,14 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 			wave.fade = maxf(0.0, float(wave.fade) - dt)
 			if wave.fade <= 0.0: s.waves.erase(wave)
 			continue
-		if float(wave.get("hold", 0.0)) > 0.0:
-			wave.hold = maxf(0.0, float(wave.hold) - dt)
-			if wave.hold <= 0.0: wave.fade = 0.55
-		else:
-			wave.radius = minf(float(wave.limit),float(wave.radius)+WAVE_SPEED*wave_dt)
-			if float(wave.radius) >= float(wave.limit): wave.hold = 1.0
+		# 2026-10-29 (user): the ring fades over its last WAVE_FADE_TIME s of travel and is gone at its full reach (it used to stand
+		# there for 1 s and then fade); it stops hurting once it is mostly faded.
+		wave.radius = minf(float(wave.limit),float(wave.radius)+WAVE_SPEED*wave_dt)
+		if float(wave.radius) >= float(wave.limit):
+			s.waves.erase(wave)
+			continue
 		var distance: float = wave.pos.distance_to(s.hit_center())
-		if not bool(wave.hit) and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
+		if not bool(wave.hit) and wave_alpha(wave) > 0.35 and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
 			# The dash crosses a wave safely even without the dash-invulnerability upgrade.
 			if float(s.dash_time) <= 0.0: s.hurt(float(wave.get("damage",WAVE_DAMAGE*s.threat(0.12))))
 			wave.hit = true
