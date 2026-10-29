@@ -392,8 +392,10 @@ func _draw() -> void:
 	_draw_upgrade_fx(rect)
 	# 등급 상승 available on this card (user 2026-10-29): a strong pulsing green frame round it.
 	if run.has_method("card_can_lift") and run.card_can_lift(index):
-		var pulse := 0.6 + 0.4 * sin(float(run.card_age) * 5.0)
-		for k in 3: draw_rect(rect.grow(3.0 + 3.0 * float(k)), Color(LIFT_GREEN, (0.75 - 0.22 * float(k)) * pulse), false, 3.0 - float(k) * 0.5)
+		var pulse := 0.8 + 0.2 * sin(float(run.card_age) * 5.0)
+		draw_rect(rect.grow(14.0), Color(LIFT_GREEN, 0.18 * pulse), false, 10.0)
+		draw_rect(rect.grow(9.0), Color(LIFT_GREEN, 0.45 * pulse), false, 5.0)
+		draw_rect(rect.grow(6.0), Color(LIFT_GREEN.lightened(0.3), pulse), false, 3.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_term_help()
 
