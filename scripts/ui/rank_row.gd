@@ -3,9 +3,10 @@ extends Button
 ## the entry number small and the name in bold, the record on the right in gold, the grade as a round medal. `text` keeps the whole line as words.
 
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const Medal = preload("res://scripts/ui/medal.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
-const PODIUM := [Color(1.0, 0.78, 0.25), Color(0.82, 0.88, 0.96), Color(0.86, 0.52, 0.3)]
+const PODIUM := [Color(1.0, 0.78, 0.25), Color(0.74, 0.8, 0.9), Color(0.86, 0.52, 0.3)]
 const GOLD_TEXT := Color(1.0, 0.9, 0.55)
 
 var place := 1
@@ -86,48 +87,46 @@ func _draw() -> void:
 			var band := PackedVector2Array([Vector2(cx - 30.0, size.y), Vector2(cx + 10.0, 0), Vector2(cx + 50.0, 0), Vector2(cx + 10.0, size.y)])
 			var clipped := Geometry2D.intersect_polygons(band, _shape())
 			for piece: PackedVector2Array in clipped: draw_colored_polygon(piece, Color(1, 1, 1, 0.09 if place == 1 else 0.06))
+	# Names and records in the place's metal; from 4th pure white (the silver is a cooler, blue-grey tone with its plaque and frame).
+	var metal: Color = accent.lightened(0.3) if podium else Color.WHITE
 	var ui := Fonts.ui_bold()
 	var name_size := 23 if podium else 21
 	var baseline := (size.y - ui.get_height(name_size)) * 0.5 + ui.get_ascent(name_size)
-	# The place.
-	var place_size := 28 if podium else 22
+	# The place: the podium's on a round plaque of its metal (1 gold, 2 silver, 3 bronze, user 2026-10-29), from 4th a plain white number.
+	var place_size := 24 if podium else 22
 	var place_text := str(place)
 	var place_width := FONT_NUM.get_string_size(place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size).x
 	var place_base := (size.y - FONT_NUM.get_height(place_size)) * 0.5 + FONT_NUM.get_ascent(place_size)
+	var plaque := Vector2(48.0, size.y * 0.5)
+	if podium:
+		draw_circle(plaque, 19.0, accent.darkened(0.55))
+		draw_circle(plaque, 17.0, accent)
+		draw_circle(plaque + Vector2(-3, -4), 12.0, accent.lightened(0.25))
+		draw_arc(plaque, 17.0, -2.7, -0.9, 12, Color(1, 1, 1, 0.65), 2.0, true)
+		draw_string(FONT_NUM, Vector2(plaque.x - place_width * 0.5, place_base), place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size, accent.darkened(0.7))
+	else:
+		draw_string(FONT_NUM, Vector2(plaque.x - place_width * 0.5, place_base), place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size, Color.WHITE)
 	if place == 1:
-		# A small crown over the 1.
-		var c := Vector2(48.0, place_base - FONT_NUM.get_ascent(place_size) - 3.0)
-		var crown := PackedVector2Array([c + Vector2(-11, 4), c + Vector2(-11, -5), c + Vector2(-5.5, -1), c + Vector2(0, -8), c + Vector2(5.5, -1), c + Vector2(11, -5), c + Vector2(11, 4)])
-		draw_colored_polygon(crown, accent.lightened(0.2))
-		draw_polyline(crown + PackedVector2Array([crown[0]]), accent.darkened(0.4), 1.0, true)
-		place_base += 4.0
-	draw_string(FONT_NUM, Vector2(48.0 - place_width * 0.5, place_base), place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size, accent.lightened(0.25) if podium else Color(0.72, 0.84, 0.95))
+		# A small crown on top of the plaque.
+		var c := plaque + Vector2(0, -20)
+		var crown := PackedVector2Array([c + Vector2(-10, 4), c + Vector2(-10, -5), c + Vector2(-5, -1), c + Vector2(0, -8), c + Vector2(5, -1), c + Vector2(10, -5), c + Vector2(10, 4)])
+		draw_colored_polygon(crown, accent.lightened(0.3))
+		draw_polyline(crown + PackedVector2Array([crown[0]]), accent.darkened(0.5), 1.0, true)
 	# The entry number and the name.
 	var x := 92.0
 	if entry_id != "":
 		var id_base := (size.y - FONT_NUM.get_height(14)) * 0.5 + FONT_NUM.get_ascent(14)
 		draw_string(FONT_NUM, Vector2(x, id_base), entry_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 0.62, 0.76))
 		x += FONT_NUM.get_string_size(entry_id, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 14.0
-	draw_string(ui, Vector2(x, baseline), player, HORIZONTAL_ALIGNMENT_LEFT, maxf(60.0, size.x * 0.4 - x), name_size, Color.WHITE if lit or podium else Color(0.86, 0.92, 0.98))
+	draw_string(ui, Vector2(x, baseline), player, HORIZONTAL_ALIGNMENT_LEFT, maxf(60.0, size.x * 0.4 - x), name_size, metal)
 	# The grade medal at the right edge, the order of a gold one before it.
-	var medal_centre := Vector2(size.x - 34.0, size.y * 0.5)
-	if tier > 0:
-		draw_circle(medal_centre, 17.0, Color(tier_colour.darkened(0.55), 1.0))
-		draw_circle(medal_centre, 14.5, tier_colour)
-		draw_arc(medal_centre, 14.5, -2.6, -0.6, 12, Color(1, 1, 1, 0.55), 2.0, true)
-	else:
-		draw_arc(medal_centre, 15.0, 0.0, TAU, 24, Color(tier_colour, 0.8), 1.5, true)
-	if tier > 0:
-		var star := PackedVector2Array()
-		for k in 10:
-			star.append(medal_centre + Vector2.from_angle(-PI * 0.5 + float(k) * PI / 5.0) * (9.0 if k % 2 == 0 else 4.0))
-		draw_colored_polygon(star, tier_colour.darkened(0.45))
-		draw_polyline(star + PackedVector2Array([star[0]]), tier_colour.lightened(0.5), 1.0, true)
+	var medal_centre := Vector2(size.x - 34.0, size.y * 0.5 - 4.0)
+	Medal.paint(self, medal_centre, 14.0, tier, tier_colour, 1.0 if lit else 0.0)
 	var right := size.x - 72.0
 	if order >= 0 and tier >= 3:
 		var tag := "#%d" % order
 		var tag_width := FONT_NUM.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_string(FONT_NUM, Vector2(right - tag_width, (size.y - FONT_NUM.get_height(14)) * 0.5 + FONT_NUM.get_ascent(14)), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.78, 0.3))
 		right -= tag_width + 16.0
-	var left := _value(right, baseline, value_text, 22, GOLD_TEXT)
+	var left := _value(right, baseline, value_text, 22, metal)
 	if extra_text != "": _value(left - 26.0, baseline + 1.0, extra_text, 17, Color(0.56, 0.68, 0.8))
