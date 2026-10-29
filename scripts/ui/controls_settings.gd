@@ -47,6 +47,9 @@ func _build() -> void:
 		app.assist_reach = v
 		app.remember_setting("assist_reach", v)
 		if state != null: state.assist_reach = v)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 28) # room between the two sections (user 2026-10-29)
+	_body.add_child(gap)
 	_section("키 설정")
 	var note := _label("바꿀 키를 누른 뒤 새 키를 누르세요. ESC는 취소입니다. 다른 동작이 쓰던 키는 서로 바뀝니다.", 15, DIM)
 	_body.add_child(note)

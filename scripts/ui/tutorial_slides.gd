@@ -19,25 +19,28 @@ const RED := Color(1.0, 0.32, 0.36)
 const TEXT := Color(0.9, 0.94, 1.0)
 const DIM := Color(0.62, 0.68, 0.78)
 
-## [title, art, keys, lines]. art is "live:<scene>" (a staged scene in the real game, GuideStage), "shot:<name>" (a screenshot of the
-## game's own screen, assets/guide/) or "keys" (every key). In keys and lines {action} becomes that action's key as bound now, and
-## [[...]] marks the words shown in gold. 2026-10-29 rewrite (user): the game's own pictures, attributes are the ship's, the game
-## stops while a perk is chosen, a dash is not invincible, 사망 instead of 격추, no enemy spoilers.
+## [title, art, keys, lines, practice]. art is "live:<scene>" (the real game, GuideStage), "shot:<name>" (a screenshot of the game's
+## own screen, assets/guide/) or "keys" (every key). In keys and lines {action} becomes that action's key as bound now, [[...]] is gold
+## and <<RRGGBB:...>> is that colour. practice (optional): [what to do, what shows once it is done] -- the player tries it on the page.
+## 2026-10-29 rewrite (user): the game's own pictures, attributes are the ship's, the game stops while a perk is chosen, a dash is not
+## invincible, 사망 instead of 격추, no enemy spoilers, 조작 키 second, practice for the ultimate and the dash, the boss unseen.
 const PAGES := [
-	["이동과 사격", "live:move", ["{move_up}", "{move_left}", "{move_down}", "{move_right}", "마우스 클릭"], [
-		"[[{move_up}{move_left}{move_down}{move_right}]] 또는 방향키로 움직입니다. 마우스로 클릭한 곳으로도 이동합니다.",
-		"사격은 [[자동]]입니다. 조준 기준은 [[기체 기준]](기체에서 가까운 적)과 [[마우스 기준]](커서에서 가까운 적) 중에 고릅니다.",
+	["이동과 사격", "live:move", ["{move_up}", "{move_left}", "{move_down}", "{move_right}", "좌클릭"], [
+		"[[{move_up}{move_left}{move_down}{move_right}]] 또는 방향키로 움직입니다. [[좌클릭]]한 곳으로도 이동합니다.",
+		"사격은 [[자동]]입니다. 기본은 [[마우스 기준]](커서에서 가까운 적)이며, 설정의 [[조작 탭]]에서 [[기체 기준]](기체에서 가까운 적)으로 바꿀 수 있습니다.",
 		"부순 운석이 떨어뜨린 [[경험치 구슬]]을 모으면 레벨이 오릅니다."]],
+	["조작 키와 조작 탭", "keys", [], [
+		"모든 키는 [[ESC 메뉴의 조작 탭]]이나 오른쪽 [[키 설정하기]]에서 바꿀 수 있습니다.",
+		"조작 탭에서는 [[조준 기준]](마우스·기체), [[자동 발사]] 켜기·끄기를 정합니다.",
+		"자동 발사를 끄면 [[좌클릭]]을 누르고 있는 동안 쏘며, [[에임 보정]]이 커서 근처의 적을 초록 윤곽선으로 잡아 줍니다. 보정 [[감도]]도 바꿀 수 있습니다."]],
 	["카드", "shot:cards", ["{select_card_1}", "{select_card_2}", "{select_card_3}"], [
 		"레벨이 오를 때마다 카드 [[3장]] 중 1장을 고릅니다. 숫자 키나 클릭으로 고릅니다.",
 		"[[60초]] 안에 고르지 않으면 자동으로 골라집니다. 마지막 10초에는 경고가 울립니다.",
 		"카드의 [[밑줄 친 단어]]에 마우스를 올리면 자세한 설명이 나옵니다."]],
 	["속성", "shot:attribute", ["{attribute}"], [
 		"속성은 [[기체마다 정해져]] 있습니다. 그 속성의 카드가 [[가장 자주]] 나옵니다.",
+		"오리온 <<7dff9c:체력>> · 플레어 <<ff7048:화염>> · 스플리터 <<ffe45c:전기>> · 타이탄 <<5aa8ff:방벽>> · 스위프트 <<7fe0ff:빙결>> · 피어서 <<ff5c8a:흡수>>",
 		"[[{attribute}]]로 속성 창을 열면 속성별 카드 확률을 볼 수 있습니다."]],
-	["조작 키", "keys", [], [
-		"모든 키는 [[ESC 메뉴의 조작 탭]]이나 오른쪽 [[키 설정하기]]에서 바꿀 수 있습니다.",
-		"조작 탭에서는 [[조준 기준]], [[자동 발사]] 켜기·끄기, [[에임 보정]]과 그 감도도 정합니다."]],
 	["기본 업그레이드", "shot:upgrade", [], [
 		"기체를 고르고 [[출격]]을 누르면, 기체마다 준비된 [[시작 업그레이드 3개]] 중 하나를 고릅니다.",
 		"고른 업그레이드는 [[그 판에만]] 적용됩니다. 판마다 새로 고를 수 있습니다."]],
@@ -46,19 +49,21 @@ const PAGES := [
 		"특전을 고르는 동안에는 [[게임이 멈춥니다]].",
 		"[[{perk_panel}]]로 고른 특전과 그 [[설명]]을 볼 수 있습니다."]],
 	["궁극기", "live:ult", ["{ultimate}"], [
-		"궁극기 게이지가 가득 차면 [[{ultimate}]]로 사용합니다.",
-		"효과는 [[기체마다 다릅니다]]. 기체 선택 화면에서 확인할 수 있습니다."]],
+		"궁극기 게이지가 가득 차면 [[{ultimate}]]로 사용합니다. 효과는 [[기체마다 다릅니다]].",
+		"왼쪽 화면에서 [[{move_up}{move_left}{move_down}{move_right}]]로 움직이며 직접 써 보세요."],
+		["{ultimate}를 눌러 궁극기를 써 보세요", "궁극기 사용 성공!"]],
 	["대시", "live:dash", ["{dash}"], [
-		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로, 키를 안 누르면 마우스 쪽으로 나갑니다.",
-		"대시는 [[무적이 아닙니다]]. 공격 위를 지나가면 그대로 맞습니다.",
-		"특전 [[섬광 대쉬]]를 고르면 대시하는 동안 무적이 됩니다."]],
+		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로 나갑니다.",
+		"대시는 [[무적이 아닙니다]]. 공격 위를 지나가면 그대로 맞아 보호막이 깨집니다. 특전 [[섬광 대쉬]]를 고르면 대시 중 무적이 됩니다.",
+		"레이저가 나가는 순간 [[{dash}]]로 레이저를 가로질러 보세요."],
+		["레이저가 나갈 때 {dash}로 가로질러 보세요", "레이저 돌파 성공!"]],
 	["보호막과 체력", "live:shield", [], [
 		"공격을 맞으면 [[보호막]]이 먼저 깎이고, 보호막이 없을 때 [[체력]]이 줄어듭니다.",
 		"보호막이 조금이라도 남아 있으면 [[아무리 큰 피해도 한 번은 전부]] 막아 줍니다.",
 		"깨진 보호막은 잠시 뒤 다시 차오릅니다. 체력이 [[0]]이 되면 사망합니다."]],
-	["보스", "shot:boss", [], [
+	["보스", "live:boss", [], [
 		"[[2분]]이 지나면 중간 보스가 나타납니다. 위쪽 체력 바를 보며 싸우세요.",
-		"중간 보스를 쓰러뜨리고 2분 뒤 [[최종 보스]]가 나타납니다."]],
+		"중간 보스를 쓰러뜨리고 2분 뒤 [[최종 보스]]가 나타납니다. 어떤 모습인지는 직접 만나 보세요."]],
 	["도감과 일시 정지", "shot:codex", ["{help}", "{light_pause}", "{pause_codex}"], [
 		"[[{help}]] 운석 도감에는 [[이번 판에 만난 운석]]만 나옵니다. 아직 못 본 운석은 ???입니다.",
 		"[[{light_pause}]] 일시 정지는 싸우는 도중에 [[잠깐 멈추고]] 카드나 운석 설명을 천천히 읽을 때 쓰는 도구입니다.",
@@ -70,6 +75,7 @@ var _buttons: Dictionary = {}
 var _stage: Control
 var _shots: Dictionary = {}
 var _controls: Control # the key settings opened from the 조작 키 page
+var _prompt: Control # the practice line, above the live scene
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,6 +131,12 @@ func _show_page() -> void:
 		_stage = GuideStage.new(art.trim_prefix("live:"), ART)
 		add_child(_stage)
 		move_child(_stage, 0)
+	if _prompt == null:
+		_prompt = Control.new()
+		_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_prompt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_prompt.draw.connect(_draw_prompt)
+		add_child(_prompt)
 	_layout()
 	queue_redraw()
 
@@ -186,13 +198,14 @@ func _key(event: InputEvent) -> void:
 		if key == KEY_ESCAPE: close_controls()
 		else: return
 	elif key == KEY_ESCAPE: close()
-	elif key in [KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]: turn(1)
+	elif key in [KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER]: turn(1) # SPACE and letters stay free for the practice pages
 	elif key in [KEY_LEFT, KEY_BACKSPACE]: turn(-1)
 	else: return
 	get_viewport().set_input_as_handled()
 
 func _process(_dt: float) -> void:
 	queue_redraw()
+	if _prompt != null: _prompt.queue_redraw()
 
 ## {action} -> that action's first key as bound now.
 func _fill(text: String) -> String:
@@ -218,7 +231,11 @@ func _draw() -> void:
 	var kind := String(entry[1])
 	if kind.begins_with("shot:"): _draw_shot(kind.trim_prefix("shot:"), art)
 	elif kind == "keys": _draw_keys(art)
+	elif kind == "live:boss":
+		for k in 6: draw_circle(art.get_center(), 220.0 - 30.0 * float(k), Color(0.45, 0.12, 0.6, 0.06 + 0.03 * float(k)))
+		draw_string(FONT_TITLE, Vector2(art.position.x, art.end.y - 40.0), "? ? ?", HORIZONTAL_ALIGNMENT_CENTER, art.size.x, 40, Color(0.85, 0.7, 1.0, 0.8))
 	draw_rect(art, Color(CYAN, 0.35), false, 1.5)
+	if entry.size() > 4: _draw_practice(entry[4], art)
 	var x := art.end.x + 36.0
 	var width := r.end.x - x - 30.0
 	draw_string(FONT_TITLE, Vector2(x, r.position.y + 112), String(entry[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color.WHITE)
@@ -235,6 +252,20 @@ func _draw() -> void:
 		draw_circle(Vector2(dots_x + float(i) * 18.0, r.end.y - 86.0), 4.5 if i == page else 3.0, CYAN if i == page else Color(DIM, 0.5))
 
 ## A screenshot of the game's own screen, fitted into the picture box.
+## The practice line under the live scene, and a success mark once done. Drawn by an overlay above the scene.
+func _draw_practice(practice: Array, _box: Rect2) -> void:
+	if _prompt != null: _prompt.queue_redraw()
+
+func _draw_prompt() -> void:
+	var entry: Array = PAGES[page]
+	if entry.size() <= 4 or _stage == null: return
+	var art := _art_rect()
+	var done: bool = bool(_stage.get("done"))
+	var text := _fill(String(entry[4][1] if done else entry[4][0]))
+	var band := Rect2(Vector2(art.position.x, art.end.y - 48.0), Vector2(art.size.x, 48.0))
+	_prompt.draw_rect(band, Color(0.0, 0.0, 0.0, 0.62))
+	_prompt.draw_string(Fonts.ui_bold(), band.position + Vector2(0, 32), ("✔ " if done else "▶ ") + text, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 22, Color(0.45, 1.0, 0.6) if done else GOLD)
+
 func _draw_shot(shot: String, box: Rect2) -> void:
 	if not _shots.has(shot):
 		var path := "res://assets/guide/%s.png" % shot
@@ -276,21 +307,36 @@ func _key_cap(at: Vector2, label: String, size_px: int = 20, height: float = 44.
 	draw_string(font, cap.position + Vector2(0, height * 0.5 + float(size_px) * 0.36), label, HORIZONTAL_ALIGNMENT_CENTER, w, size_px, Color.WHITE)
 	return w
 
-## One guide line, wrapped at spaces, with the [[marked]] parts (only those, not a particle after them) in gold; returns the y under it.
+## One guide line, wrapped at spaces: [[marked]] parts in gold and <<RRGGBB:...>> parts in that colour (only those, not a particle
+## after them); returns the y under it.
 func _rich_line(line: String, at: Vector2, width: float) -> float:
 	var font := Fonts.ui()
-	var size_px := 23
-	var height := 34.0
-	# Pieces: [text, gold, glued to the piece before (no space between)].
+	var size_px := 22
+	var height := 32.0
+	# Runs of [text, colour]; then pieces [text, colour, glued to the piece before].
+	var runs: Array = []
+	var rest := line
+	while rest != "":
+		var gold := rest.find("[[")
+		var tint := rest.find("<<")
+		var next := mini(gold if gold >= 0 else 99999, tint if tint >= 0 else 99999)
+		if next == 99999:
+			runs.append([rest, TEXT]); break
+		if next > 0: runs.append([rest.substr(0, next), TEXT])
+		if next == gold:
+			var close := rest.find("]]", next)
+			runs.append([rest.substr(next + 2, close - next - 2), GOLD]); rest = rest.substr(close + 2)
+		else:
+			var close := rest.find(">>", next)
+			var inner := rest.substr(next + 2, close - next - 2)
+			runs.append([inner.substr(7), Color("#" + inner.substr(0, 6))]); rest = rest.substr(close + 2)
 	var pieces: Array = []
-	var gold := false
 	var glued := false
-	for chunk: String in line.replace("]]", "[[").split("[["):
-		var words := chunk.split(" ")
+	for run: Array in runs:
+		var words := String(run[0]).split(" ")
 		for k in words.size():
-			if words[k] != "": pieces.append([words[k], gold, glued and k == 0])
-		glued = not chunk.ends_with(" ") and chunk != ""
-		gold = not gold
+			if words[k] != "": pieces.append([words[k], run[1], glued and k == 0])
+		glued = not String(run[0]).ends_with(" ") and String(run[0]) != ""
 	draw_circle(at + Vector2(-14, height * 0.5 + 4), 3.5, Color(CYAN, 0.9))
 	var pos := at
 	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
@@ -301,6 +347,6 @@ func _rich_line(line: String, at: Vector2, width: float) -> float:
 		if k > 0 and not bool(piece[2]): pos.x += space
 		if not bool(piece[2]) and pos.x + w > at.x + width and pos.x > at.x + space:
 			pos = Vector2(at.x, pos.y + height)
-		draw_string(font, pos + Vector2(0, 26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, GOLD if bool(piece[1]) else TEXT)
+		draw_string(font, pos + Vector2(0, 25), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, piece[1])
 		pos.x += w
 	return pos.y + height
