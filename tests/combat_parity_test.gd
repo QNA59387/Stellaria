@@ -3,7 +3,10 @@ const State = preload("res://scripts/core/run_state.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
 var checks := 0
 var failures := 0
-func _initialize() -> void: call_deferred("verify")
+func _initialize() -> void:
+	# The source's chase and frame-rate checks measure the plain movement: the meteor steering (random headings, 2026-10-29) is off here.
+	load("res://scripts/combat/meteor_ai.gd").enabled = false
+	call_deferred("verify")
 func check(ok: bool, message: String) -> void:
 	checks += 1
 	if not ok: failures += 1; push_error(message)

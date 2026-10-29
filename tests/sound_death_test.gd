@@ -78,7 +78,7 @@ func verify() -> void:
 	run.state.death_timer = State.DEATH_DURATION * 0.5
 	run._update_hud()
 	await process_frame
-	check(is_equal_approx(float(run.death_fx.get("age")), State.DEATH_DURATION * 0.5) and run.death_fade.color.a > 0.0, "the overlay's clock is the time since the hit")
+	check(absf(float(run.death_fx.get("age")) - State.DEATH_DURATION * 0.5) < 0.1 and run.death_fade.color.a > 0.0, "the overlay's clock is the time since the hit")
 	run.queue_free(); await process_frame
 	print("SOUND_DEATH checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures else 0)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Phase-three dispatch boundary. Return true only when this module owns movement.
 ## Future patterns belong in separate handlers; unknown kinds keep their old path.
 const Muzzle = preload("res://scripts/combat/muzzle.gd")
+const MeteorAI = preload("res://scripts/combat/meteor_ai.gd")
 ## User request 2026-10-15: comet trails last longer (source: 4.095 s) and several comets must all
 ## keep their trails, so the shared cap is raised (source: 220 points for all of them together).
 const MINE_SPIN := 1.3
@@ -207,6 +208,8 @@ static func dash_length(e: Dictionary) -> float:
 	return dash_speed(e) * dash_duration(e)
 
 static func drift(e: Dictionary, desired: Vector2, dt: float, response: float = 1.5) -> void:
+	# Meteor steering (2026-10-29): while a run steps its meteors, the plain "towards the ship" velocity is reshaped by MeteorAI.
+	if MeteorAI.enabled and MeteorAI.current != null: desired = MeteorAI.steer(e, desired, dt)
 	var decay := exp(-response*dt)
 	e.pos += desired*dt+(e.velocity-desired)*(1-decay)/response
 	e.velocity = desired+(e.velocity-desired)*decay

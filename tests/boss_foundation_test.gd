@@ -166,7 +166,7 @@ func verify() -> void:
 	root.add_child(run); await process_frame
 	run.set_physics_process(false); run.state.spawning = false
 	run.state.elapsed = 120; e = Boss.begin(run.state,13); run._update_hud()
-	check(run.boss_health.visible and run.boss_label.text.contains("성간 파쇄자") and run.boss_label.text.contains("1/2"),"live boss HUD shows name and phase")
+	check(run.boss_health.visible and run.boss_label.text.contains(String(run.state.meteors[13].name)) and run.boss_label.text.contains("1/2"),"live boss HUD shows name and phase")
 	check(is_equal_approx(run.boss_health.max_value,e.max_hp) and is_equal_approx(run.boss_health.value,e.hp),"HUD health uses actual boss values")
 	e.hp = e.max_hp*0.5; tick(run.state); run._update_hud()
 	check(run.boss_label.text.contains("2/2"),"HUD follows phase transition")

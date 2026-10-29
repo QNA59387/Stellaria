@@ -681,6 +681,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	SpecialEnemies.step_waves(self,dt)
 	SpecialEnemies.step_infected_dash_echoes(self, dt)
 	if prof_on: _prof_mark("enemy_move")
+	SpecialEnemies.MeteorAI.current = self # steering reads this state while the meteors move
 	for enemy: Dictionary in enemies.duplicate():
 		if over: return
 		if enemy.hp <= 0 and int(enemy.kind) == 16 and not bool(enemy.get("mine_detonated", false)):
@@ -728,6 +729,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		SpecialEnemies.drift(enemy,desired,enemy_dt,0.85 if int(enemy.kind) == 2 else 1.5)
 		enemy.rotation += dt * 0.3
 		if combat_ready: EnemyCombat.fire(self, enemy)
+	SpecialEnemies.MeteorAI.current = null
 	if over: return
 	if prof_on: _prof_mark("bump_contain_contact")
 	_bump_enemies()
@@ -1689,7 +1691,7 @@ func mirror_position() -> Vector2:
 
 ## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
 func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false, force_disrupt: bool = false) -> void:
-	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount, crit)
+	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount, crit, force_disrupt)
 	else: fire_bullet(at, direction, amount, target_id, false, crit, force_disrupt)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
@@ -1979,25 +1981,11 @@ func apply_ship(id: Variant) -> bool:
 	return true
 
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
-	# 타이탄 is never offered homing (user report 2026-10-23: its five pellets converged on one point and hit as one).
-	if ship_id == "titan": available = available.filter(func(card: Dictionary) -> bool: return String(card.get("effect", "")) != "homing")
-	available = available.filter(func(card: Dictionary) -> bool: return not ShipKits.excluded(ship_id, card))
-	# Transformative perks replace projectile behaviour. Do not offer stats that
-	# cannot affect the resulting hitscan/infinite-speed attack.
-	if stat("perk_laser") > 0.0:
-		available = available.filter(func(card: Dictionary) -> bool:
-			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])
-	# A one-of card is not offered when the ship already has its effect (2026-10-24: 스위프트 starts with 빙결탄 and was offered the
-	# cold-zone cards); the two cold-zone makers count as one.  The staged barrel
-	# chain is the deliberate exception: every stage raises the same `shots` stat.
-	available = available.filter(func(card: Dictionary) -> bool:
-		if String(card.id) not in ["double", "scatter", "volley"] and int(card.get("cap", 0)) == 1 and stat(String(card.effect)) > 0: return false
-		if String(card.effect) in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
-		return true)
+	available = available.filter(card_compatible)
 	# Ordinary level-ups go through the attribute draw (card lines + old cards); chests and the luck roulette keep the tier draw.
 	var drawn: Array[Dictionary]
 	if fixed_tier < 0 and not luck_roulette and not chest_choices:
-		drawn = CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses)
+		drawn = CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses, card_compatible)
 	else: drawn = CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
 	Glitch.roll_offer(self, drawn) # rolled once here and kept in the offered copies
 	return drawn
@@ -2011,14 +1999,29 @@ func set_attribute(group: String) -> bool:
 func attribute_odds() -> Dictionary:
 	return CardLines.odds(attribute)
 
+func card_compatible(card: Dictionary) -> bool:
+	var effect := String(card.get("effect", ""))
+	if ShipKits.excluded(ship_id, card) or not Glitch.allowed(stats, card) or not Hack.allowed(stats, card): return false
+	if not Synergy.card_allowed(stats, card): return false
+	if effect == "bullet_size" and ship_id == "flare": return false
+	if stat("perk_laser") > 0 and effect in ["pierce", "homing", "velocity"]: return false
+	# A one-copy card may still add useful stats (HP, rate, luck, drones).
+	# Only true unlocks are redundant when their effect is already built in.
+	if effect in ["incendiary", "seeker", "homing", "knockback", "missile"] and stat(effect) > 0: return false
+	if effect in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
+	if effect == "crit" and int(card.get("tier", 0)) < 7 and stat("crit") >= 0.95: return false
+	if effect in ["execute", "exec_pct"] and Synergy.execute_threshold(self, stat("execute")) >= 0.5: return false
+	if effect == "drone" and stat("drone") >= 7: return false
+	if effect == "rate" and stat("rate") >= 3.0: return false
+	if effect == "speed" and stat("speed") >= 1.2: return false
+	if effect == "buff_drop" and stat("buff_drop") >= 0.07: return false
+	if effect == "slow" and stat("slow") >= 0.7: return false
+	if effect == "nebula" and stat("rate") >= 3.0 and stat("speed") >= 1.2: return false
+	return true
+
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
 	var available := CardRules.available(pool, owned, level, min_tier)
-	available = available.filter(func(card: Dictionary) -> bool:
-		return not ShipKits.excluded(ship_id, card) and Glitch.allowed(stats, card) and Hack.allowed(stats, card))
-	if stat("perk_laser") > 0.0:
-		available = available.filter(func(card: Dictionary) -> bool:
-			return String(card.get("effect", "")) not in ["pierce", "homing", "velocity"])
-	return available
+	return available.filter(card_compatible)
 
 func luck_multiplier(roulette: bool = false) -> float:
 	return (1.0 + floorf(elapsed / 60.0) * 0.2 + stat("luck")) * (10.0 if roulette else 1.0)
@@ -2188,7 +2191,7 @@ func try_parry() -> bool:
 
 func _open_special_chest() -> bool:
 	# Source open_chest(7): the chest stays on the ground while every special card is capped.
-	var picks := CardRules.special_choices(special_pool, owned, rng)
+	var picks := CardRules.special_choices(available_special_cards(), owned, rng)
 	if picks.is_empty(): return false
 	cards = picks
 	chest_choices = true
@@ -2244,7 +2247,7 @@ func apply_special(index: int) -> bool:
 			_apply_special_delta(String(card.effect), stage, next_stage)
 	special_picks += 1
 	event.emit("divine")
-	var replacements := CardRules.special_choices(special_pool, owned, rng)
+	var replacements := CardRules.special_choices(available_special_cards(), owned, rng)
 	if special_picks >= SPECIAL_PICKS or replacements.is_empty():
 		# The second condition cannot occur through chests (stages are spent three at
 		# a time) but keeps a hand-built state from locking the modal.
@@ -2260,6 +2263,12 @@ func apply_special(index: int) -> bool:
 				break
 		cards[i] = replacement
 	return true
+
+func available_special_cards() -> Array[Dictionary]:
+	# Composite specials retain their useful secondary effect (e.g. crit damage
+	# even at 100% critical chance). Only entirely exhausted effects are hidden.
+	return special_pool.filter(func(card: Dictionary) -> bool:
+		return String(card.effect) != "slow" or stat("slow") < 0.7)
 
 func _apply_special_delta(effect: String, old_stage: int, new_stage: int) -> float:
 	var delta := CardRules.special_total(effect, new_stage) - CardRules.special_total(effect, old_stage)
