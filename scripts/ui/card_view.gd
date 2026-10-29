@@ -340,14 +340,21 @@ func _draw_term_help() -> void:
 		var text: String = CardText.explain(run.state, String(hit[1]))
 		if text == "": return
 		var font := get_theme_default_font()
-		var width := 260.0
-		var lines := TextFit.lines(font, text, width - 24.0, 15)
-		var box := Rect2(get_local_mouse_position() + Vector2(-width * 0.5, -40.0 - 22.0 * float(lines.size()) - 30.0), Vector2(width, 38.0 + 22.0 * float(lines.size())))
-		draw_rect(box, Color(0.02, 0.05, 0.10, 0.96))
-		draw_rect(box, Color(0.5, 0.8, 1.0, 0.8), false, 1.5)
-		draw_string(font, box.position + Vector2(12, 24), String(hit[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
-		TextFit.draw(self, font, Rect2(box.position + Vector2(12, 32), Vector2(width - 24.0, 22.0 * float(lines.size()))), text, 15, 12, Color(0.86, 0.92, 0.98), Color(1.0, 0.84, 0.36))
+		var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, 15)
+		term_box(self, font, get_local_mouse_position() + Vector2(-TERM_BOX_WIDTH * 0.5, -40.0 - 22.0 * float(lines.size()) - 30.0), String(hit[1]), text)
 		return
+
+const TERM_BOX_WIDTH := 260.0
+## A term's hover box at `top_left`: the term in its own colour, the explanation below with its numbers and key words coloured.
+static func term_box(canvas: CanvasItem, font: Font, top_left: Vector2, term: String, text: String) -> Rect2:
+	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
+	var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, 15)
+	var box := Rect2(top_left, Vector2(TERM_BOX_WIDTH, 38.0 + 22.0 * float(lines.size())))
+	canvas.draw_rect(box, Color(0.02, 0.05, 0.10, 0.96))
+	canvas.draw_rect(box, Color(0.5, 0.8, 1.0, 0.8), false, 1.5)
+	canvas.draw_string(font, box.position + Vector2(12, 24), term, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, CardText.term_colour(term, [], 0, 0)) # the term in its own colour (2026-10-29)
+	TextFit.draw(canvas, font, Rect2(box.position + Vector2(12, 32), Vector2(TERM_BOX_WIDTH - 24.0, 22.0 * float(lines.size()))), text, 15, 12, Color(0.86, 0.92, 0.98), Color(1.0, 0.84, 0.36))
+	return box
 
 func _draw() -> void:
 	if run == null or index >= run.state.cards.size(): return

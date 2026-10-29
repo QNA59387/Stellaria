@@ -11,7 +11,7 @@ extends RefCounted
 const HACKED_ALLY_AVOID_RADIUS := 90.0
 const HACK_EVERY := 5
 const HACK_LENGTH := 5
-const POWER := [0.30, 0.50, 0.75] # the extra damage share by 해킹 출력 stage (final values, not added up)
+const POWER := [0.0, 0.30, 0.60] # the extra damage share by 출력 탈취 cards held: none without it, +30% a card (user 2026-10-29)
 const SHOT_SPEED := 620.0
 const BOUNCES := 3
 const HIT_SHARE := 0.25
@@ -25,7 +25,7 @@ const CARDS := [
 	{"id": "hack_time", "name": "장기 점거", "tier": 4, "effect": "hack_time", "value": 2.0, "cap": 2, "description": "해킹 지속 공격 +2회"},
 	{"id": "hack_need", "name": "고속 침투", "tier": 4, "effect": "hack_need", "value": 1.0, "cap": 3, "description": "해킹탄에 필요한 공격 -1회", "note": "최소 2회"},
 	{"id": "hack_power", "name": "출력 탈취", "tier": 4, "effect": "hack_power", "value": 1.0, "cap": 2,
-		"description": "해킹된 적의 추가 피해 강화\n공격력의 30% → 50% → 75%"},
+		"description": "해킹 추가 피해 +30%"},
 	{"id": "hack_max", "name": "다중 접속", "tier": 5, "effect": "hack_max", "value": 1.0, "cap": 1, "description": "동시 해킹 +1명"},
 	{"id": "hack_bounce", "name": "연쇄 침투", "tier": 6, "effect": "hack_bounce", "value": 1.0, "cap": 1,
 		"description": "해킹탄이 최대 3번 튕기며\n맞은 적을 모두 해킹"},

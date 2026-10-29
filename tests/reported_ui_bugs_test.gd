@@ -22,7 +22,7 @@ func verify() -> void:
 	check(CardRules.special_current_after_text(s, harvest) == "현재 130% → 180%", "풍요의 별 stage two adds its +50% (stages stack, 2026-10-29)")
 
 	var execute: Dictionary = s.pool.filter(func(c: Dictionary) -> bool: return String(c.id) == "execute")[0]
-	check(String(execute.name) == "처형" and int(execute.cap) == 2 and String(execute.description).contains("25% → 50%") and String(execute.note).contains("보스 제외"), "처형은 두 단계로 50%까지 증가한다고 명시")
+	check(String(execute.name) == "처형" and int(execute.cap) == 2 and String(execute.description) == "처형 +25%" and String(execute.get("note", "")) == "", "처형은 두 단계로 50%까지 증가한다고 명시")
 
 	s.elapsed = BossFlow.MID_BOSS_TIME
 	check(BossFlow.status_text(s) == "중간 보스 접근 중", "zero-second mid-boss limbo is labelled as approaching")

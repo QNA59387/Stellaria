@@ -69,7 +69,7 @@
   "meteors": [
     {
       "id": 0,
-      "name": "일반",
+      "name": "중형",
       "hp": 24,
       "speed": 95,
       "radius": 21,
@@ -139,7 +139,7 @@
     },
     {
       "id": 5,
-      "name": "연쇄 돌진",
+      "name": "연속 돌진",
       "hp": 65,
       "speed": 80,
       "radius": 14,
@@ -209,7 +209,7 @@
     },
     {
       "id": 10,
-      "name": "증폭",
+      "name": "강화",
       "hp": 260,
       "speed": 28,
       "radius": 34,
@@ -251,7 +251,7 @@
     },
     {
       "id": 13,
-      "name": "성간 파쇄자",
+      "name": "별의 파괴자",
       "hp": 5000,
       "speed": 85,
       "radius": 57,
@@ -265,7 +265,7 @@
     },
     {
       "id": 14,
-      "name": "종말의 관측자",
+      "name": "우주의 지배자",
       "hp": 42000,
       "speed": 105,
       "radius": 65,
@@ -293,7 +293,7 @@
     },
     {
       "id": 16,
-      "name": "공허 지뢰",
+      "name": "지뢰",
       "hp": 100,
       "speed": 87,
       "radius": 22,
@@ -321,7 +321,7 @@
     },
     {
       "id": 18,
-      "name": "맥동 성핵",
+      "name": "성운 포격",
       "hp": 220,
       "speed": 110,
       "radius": 32,
@@ -335,7 +335,7 @@
     },
     {
       "id": 19,
-      "name": "시공 도약",
+      "name": "차원 이동",
       "hp": 130,
       "speed": 170,
       "radius": 24,
@@ -363,7 +363,7 @@
     },
     {
       "id": 21,
-      "name": "부화",
+      "name": "소환",
       "hp": 120,
       "speed": 48,
       "radius": 22,
@@ -391,7 +391,7 @@
     },
     {
       "id": 23,
-      "name": "궤도",
+      "name": "방패",
       "hp": 304,
       "speed": 55,
       "radius": 40,
@@ -433,7 +433,7 @@
     },
     {
       "id": 26,
-      "name": "절단자",
+      "name": "차원 추격자",
       "hp": 100000,
       "speed": 150,
       "radius": 100,
@@ -1125,9 +1125,9 @@
       "tier": 4,
       "effect": "execute",
       "value": 1,
-      "description": "처형 기준 25% → 50%",
+      "description": "처형 +25%",
       "cap": 2,
-      "note": "기준 이하 운석 즉시 처치 · 보스 제외"
+      "note": ""
     },
     {
       "id": "knockback",
@@ -1266,7 +1266,7 @@
       "tier": 5,
       "effect": "sun",
       "value": 1,
-      "description": "3초마다 직선 광선 · 공격력 500%",
+      "description": "3초마다 직선 광선\n광역 피해 공격력 500%",
       "cap": 2
     },
     {
@@ -1284,7 +1284,7 @@
       "tier": 5,
       "effect": "storm",
       "value": 1,
-      "description": "모든 운석에 초당 공격력 25% 피해",
+      "description": "모든 운석에 초당\n광역 피해 공격력 25%",
       "cap": 2
     },
     {
@@ -1320,7 +1320,7 @@
       "tier": 5,
       "effect": "meteor",
       "value": 1,
-      "description": "7초마다 유성 6개 · 공격력 800%",
+      "description": "7초마다 유성 6개\n광역 피해 공격력 800%",
       "cap": 1
     },
     {
@@ -1338,7 +1338,7 @@
       "tier": 6,
       "effect": "judgment",
       "value": 1,
-      "description": "8초마다 모든 운석에 공격력 600% 피해",
+      "description": "8초마다 화면 전체\n광역 피해 공격력 600%",
       "cap": 1,
       "note": "보스 200%"
     },
@@ -1357,7 +1357,7 @@
       "tier": 6,
       "effect": "creation",
       "value": 1,
-      "description": "처치 시 폭발 · 공격력 150%\n처치 시 체력 회복\n경험치 획득량 +50%",
+      "description": "처치 시 폭발\n광역 피해 공격력 150%\n처치 시 체력 회복\n경험치 획득량 +50%",
       "cap": 1
     },
     {
@@ -1384,7 +1384,7 @@
       "tier": 6,
       "effect": "singularity",
       "value": 1,
-      "description": "12초마다 적 탄 모두 제거\n12초마다 모든 운석에 공격력 600% 피해",
+      "description": "12초마다 적 탄 모두 제거\n12초마다 광역 피해 공격력 600%",
       "cap": 1
     },
     {
@@ -1393,7 +1393,7 @@
       "tier": 6,
       "effect": "cataclysm",
       "value": 1,
-      "description": "유성 10개 낙하 · 공격력 800%\n공격력 +120%\n최대 체력 +120",
+      "description": "유성 10개 낙하\n광역 피해 공격력 800%\n공격력 +120%\n최대 체력 +120",
       "cap": 1
     },
     {
@@ -1744,7 +1744,7 @@
       "tier": 4,
       "effect": "barrier_burst",
       "value": 1,
-      "description": "보호막이 깨지면 충격파 · 공격력 800%",
+      "description": "보호막이 깨지면 충격파\n광역 피해 공격력 800%",
       "cap": 3
     },
     {
@@ -1913,7 +1913,7 @@
     },
     {
       "id": "rush",
-      "name": "절단자",
+      "name": "차원 추격자",
       "metric": "rush_kills",
       "thresholds": [
         1,
@@ -1923,7 +1923,7 @@
         15
       ],
       "lower_is_better": false,
-      "description": "최종 보스 이후 등장하는 초고속 연쇄 돌진 운석 처치 수입니다."
+      "description": "최종 보스 이후 등장하는 초고속 연속 돌진 운석 처치 수입니다."
     },
     {
       "id": "chests",

@@ -29,7 +29,7 @@ const PHRASES := {
 	"버프 드롭": GROWTH, "카드 다시": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT, "치명타 피해": CRIT, "번개 연쇄": SHOCK,
 	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON, "소환체 피해": SUMMON, "적 탄": SHIELD,
 	"처형 기준": EXECUTE, "추가 탄환": ATTACK, "쌍열 포신": LOCKED, "잠금 해제": LOCKED, "운석 속도": ICE, "직선 광선": SPECIAL,
-	"잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
+	"광역 피해": ATTACK, "잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
 }
 const WORDS := {
 	"해킹": SPECIAL, "글리치": SPECIAL, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
@@ -98,6 +98,7 @@ const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1,
 ## Two-word terms come first so 공격 속도 wins over 공격력-like prefixes.
 const MORE_TERMS := [
 	# 2026-10-29 (user: every stat a card names is underlined): the remaining stats and mechanics.
+	["광역", "피해", "광역 피해"],
 	["경험치", "획득량", "경험치 획득량"], ["버프", "드롭", "버프 드롭"], ["카드", "행운", "카드 행운"], ["초당", "체력", "초당 체력 회복"],
 	["체력", "회복", "체력 회복"], ["수집", "반경", "수집 반경"], ["보호막", "재충전", "보호막 재충전"], ["추적", "소환수", "추적 소환수"],
 	["받는", "피해", "받는 피해"], ["적", "탄", "적 탄"], ["궁극기", "충전량", "궁극기 충전량"], ["등급", "상승", "등급 상승"],
@@ -129,6 +130,8 @@ static func term_colour(term: String, tints: Array, k: int, span: int) -> Color:
 	return ATTACK
 
 ## [term, span] when the word at `k` starts a term, else [].
+const TERM_TAILS := ["확률", "피해", "회복", "속도", "시간", "범위", "반경", "획득량", "재생"]
+
 static func term_at(words: PackedStringArray, k: int) -> Array:
 	# A number is glued to the words before it with no-break spaces (TextFit): look through those too, then count the span in words.
 	var flat := PackedStringArray()
@@ -139,6 +142,8 @@ static func term_at(words: PackedStringArray, k: int) -> Array:
 			owner.append(j)
 	var found := _term_flat(flat, 0)
 	if found.is_empty(): return []
+	# The stat's trailing noun goes under the same line (2026-10-29 user: "초당 체력 회복", "추가 탄환 피해", "버프 드롭 확률").
+	while int(found[1]) < flat.size() and _strip(flat[int(found[1])]) in TERM_TAILS: found = [found[0], int(found[1]) + 1]
 	return [found[0], owner[mini(int(found[1]), owner.size()) - 1] - k + 1]
 
 static func _term_flat(words: PackedStringArray, k: int) -> Array:
@@ -220,6 +225,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
 			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
 		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
+		"광역 피해": return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다. 피해는 공격력에 비례합니다."
 		"경험치 획득량": return "운석과 경험치 구슬에서 얻는 경험치가 늘어 레벨이 빨리 오릅니다."
 		"버프 드롭": return "운석을 부술 때 버프 아이템(가속·다중 사격·관통 등)이 떨어질 확률입니다.
 최대 8%."
@@ -241,11 +247,12 @@ static func explain(s: RefCounted, term: String) -> String:
 		"후속 발사": return "공격할 때 잠시 뒤 탄환을 한 번 더 쏩니다."
 		"감속": return "운석이 느려집니다. 여러 감속이 겹쳐도 최대 90%까지입니다."
 		"번개": return "번개는 맞은 운석에서 가까운 운석으로 이어지며 피해를 줍니다."
-		"처형": return "체력이 기준 이하로 떨어진 운석을 바로 처치합니다. 보스는 제외입니다."
+		"처형": return "체력이 이 비율 이하로 떨어진 운석을 바로 처치합니다. 보스는 제외입니다. 최대 50%."
 		"폭발": return "맞은 자리 둘레의 운석에게도 피해를 줍니다."
 		"유성": return "하늘에서 떨어져 떨어진 자리 둘레에 큰 피해를 줍니다."
 		"해킹": return "해킹탄에 맞은 운석은 잠시 아군이 되어 다른 운석을 공격합니다. 보스는 해킹되지 않습니다."
-		"글리치": return "레벨 업 카드의 수치가 무작위로 오르거나 내려간 카드입니다."
+		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.
+60% 확률로 5~40% 오르고, 40% 확률로 5~30% 내려갑니다."
 		"대쉬": return "짧게 돌진합니다. 칸이 많을수록 연달아 쓸 수 있습니다."
 		"스턴": return "운석이 잠시 멈추고 공격하지 못합니다."
 		"체력": return "기체의 체력입니다. 0이 되면 사망합니다. 보호막이 먼저 피해를 받습니다."
@@ -336,6 +343,13 @@ static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
 		"shield": return "현재 %d → %d" % [roundi(s.stat("shield")), roundi(s.stat("shield") + value)]
 		"regen": return "현재 초당 %s → %s" % ["%.1f" % s.hp_regen_rate(), "%.1f" % (s.hp_regen_rate() + value)]
 		"buff_drop": return "현재 %s%% → %s%%" % ["%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop")) * 100.0), "%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop") + value) * 100.0)]
+		# 2026-10-29 (user: every stat card says where it stands, for consistency).
+		"execute": return pct.call(s.Synergy.execute_threshold(s, s.stat("execute")), s.Synergy.execute_threshold(s, s.stat("execute") + value))
+		"hack_power": return pct.call(s.Hack.POWER[clampi(int(s.stat("hack_power")), 0, 2)], s.Hack.POWER[clampi(int(s.stat("hack_power") + value), 0, 2)])
+		"glitch": return pct.call(0.0, s.Glitch.GLITCH_TARGET)
+		"glitch_rate": return pct.call(maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET), maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET) + value) # offered only after 글리치 회로 (5%)
+		"glitch_up": return pct.call(s.Glitch.up_chance(s), minf(1.0, s.Glitch.up_chance(s) + value))
+		"glitch_floor": return "현재 %d%% → %d%%" % [roundi(s.Glitch.ranges(s)[0].x), roundi(minf(40.0, s.Glitch.ranges(s)[0].x + value))]
 	return ""
 
 ## The description with its live numbers filled in. `s` may be null (the codex outside a run): then the first pick is shown.

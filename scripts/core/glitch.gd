@@ -18,7 +18,7 @@ const DOWN_RANGE := Vector2(5.0, 30.0)
 ## Upgrade values are start values chosen by Claude on the user's go-ahead (2026-10-28), to be tuned by play.
 const CARDS := [
 	{"id": "glitch_core", "name": "글리치 회로", "tier": 3, "effect": "glitch", "value": 1.0, "cap": 1, "glitch_family": true,
-		"description": "강화 카드에 글리치가 붙을 수 있음\n상승 +5~40% · 감소 -5~30%", "note": "글리치 등장 확률 5% · 상승 60%"},
+		"description": "글리치 등장 확률 5%"},
 	{"id": "glitch_rate", "name": "글리치 증폭기", "tier": 3, "effect": "glitch_rate", "value": 0.02, "cap": 5, "glitch_family": true,
 		"description": "글리치 등장 확률 +2%"},
 	{"id": "glitch_up", "name": "상승 편향", "tier": 3, "effect": "glitch_up", "value": 0.10, "cap": 2, "glitch_family": true,
