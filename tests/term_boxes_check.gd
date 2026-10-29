@@ -19,7 +19,8 @@ func go() -> void:
 			var tops := [12.0, 12.0, 12.0]
 			for i in part.size():
 				var column := tops.find(tops.min())
-				var box: Rect2 = CardView.term_box(canvas, font, Vector2(14.0 + float(column) * 350.0 + 70.0, tops[column]), String(part[i]), String(CT.explain(null, String(part[i]))))
+				var box: Rect2 = CardView.term_box(canvas, font, Vector2(14.0 + float(column) * 350.0 + 70.0, tops[column]), String(part[i]), String(CT.explain_on(null, String(part[i]), {"description": "7초마다 유성 6개
+광역 피해 800%"})))
 				tops[column] = box.end.y + 10.0)
 		for f in 6: await process_frame
 		root.get_texture().get_image().save_png("res://validation/term_boxes_%d.png" % (page / per + 1))

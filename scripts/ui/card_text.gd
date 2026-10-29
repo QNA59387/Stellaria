@@ -174,7 +174,8 @@ static func explain(s: RefCounted, term: String) -> String:
 		"냉기 지대":
 			return _zone_text(s)
 		"번개 연쇄":
-			return "맞은 운석에서 가까운 운석으로 번개가 이어집니다.\n+1마다 한 번 더 이어집니다."
+			var links: int = int(s.stat("cascade")) if s != null else 0
+			return "맞은 운석에서 가까운 운석으로 번개가 이어집니다.\n한 번 이어질 때마다 피해 55%%\n현재 %d번" % links
 		"도탄":
 			var bounces: int = int(s.stat("rebound")) if s != null else 0
 			return "맞은 뒤 가까운 다른 운석으로 튕겨 나갑니다.\n한 번 튕길 때마다 피해 45%%\n현재 %d번" % bounces
@@ -185,12 +186,18 @@ static func explain(s: RefCounted, term: String) -> String:
 			var through: int = int(s.stat("pierce")) if s != null else 0
 			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다.\n현재 %d개" % through
 		"집중":
-			return "오리온의 특성. 3초 동안 맞지 않으면 켜지고 맞으면 꺼집니다.\n켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
+			return "오리온의 특성. 3초 동안 맞지 않으면 켜지고 맞으면 꺼집니다.\n켜져 있는 동안 공격력, 최대 체력 +30%\n이동 속도 +15%"
 		"가까운":
 			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
-		"호위 드론": return "기체를 따라다니며 가까운 운석을 쏘는 소환체.\n최대 7기."
-		"회전 위성": return "기체 주위를 도는 위성.\n닿은 운석에 공격력 250% 피해."
-		"중력구": return "기체 주위를 도는 구체.\n가까이 온 적 탄을 흡수합니다. 최대 4개."
+		"호위 드론":
+			var drones: int = int(s.stat("drone")) if s != null else 0
+			return "기체를 따라다니며 가까운 운석을 쏘는 소환체입니다.\n현재 %d기 · 최대 7기" % drones
+		"회전 위성":
+			var orbs: int = int(s.stat("orbit")) if s != null else 0
+			return "기체 주위를 도는 위성입니다.\n닿은 운석에 공격력 250%% 피해\n현재 %d개" % orbs
+		"중력구":
+			var wells: int = int(s.stat("gravity")) if s != null else 0
+			return "기체 주위를 도는 구체입니다.\n가까이 온 적 탄을 흡수합니다.\n현재 %d개 · 최대 4개" % wells
 		"충격파": return "기체 주위 250 거리의 운석에 공격력 200% 피해,\n그 안의 적 탄을 지웁니다."
 		"처형 기준":
 			var cut: float = s.Synergy.execute_threshold(s, maxf(1.0, s.stat("execute"))) if s != null else 0.25
@@ -209,18 +216,34 @@ static func explain(s: RefCounted, term: String) -> String:
 		"체력 비례": return "번개에 맞은 운석의 남은 체력에 비례한 추가 피해.\n일반 운석은 공격력 30배, 보스는 3배까지."
 		"체력 높은 운석": return "운석의 최대 체력 300마다 표시 수치만큼 피해 증가.\n최대 체력 900 이상에서 최대 3배."
 		"탄 크기": return "탄이 커져서 맞히기 쉬워집니다."
-		"공격 속도": return "1초에 공격하는 횟수가 늘어납니다."
-		"이동 속도": return "기체가 더 빨리 움직입니다."
-		"최대 체력": return "체력의 최대치. 0이 되면 사망합니다."
-		"최대 보호막": return "보호막의 최대치. 체력보다 먼저 피해를 받습니다."
-		"치명타 확률": return "공격이 치명타가 될 확률. 최대 100%."
-		"치명타 피해": return "치명타가 주는 피해 배율. 기본 200%."
-		"탄환 속도": return "탄이 더 빨리 날아갑니다."
+		"공격 속도":
+			var rate: float = 1.0 + (s.stat("rate") if s != null else 0.0)
+			return "1초에 공격하는 횟수가 늘어납니다.\n현재 %d%%" % roundi(rate * 100.0)
+		"이동 속도":
+			var speed: float = 1.0 + (s.stat("speed") if s != null else 0.0)
+			return "기체가 더 빨리 움직입니다.\n현재 %d%%" % roundi(speed * 100.0)
+		"최대 체력":
+			var top: float = float(s.max_hp) if s != null else 100.0
+			return "체력의 최대치입니다. 0이 되면 사망합니다.\n현재 %d" % roundi(top)
+		"최대 보호막":
+			var top: float = s.stat("shield") if s != null else 0.0
+			return "보호막의 최대치입니다. 체력보다 먼저 피해를 받습니다.\n현재 %d" % roundi(top)
+		"치명타 확률":
+			var chance: float = minf(1.0, 0.05 + (s.stat("crit") if s != null else 0.0))
+			return "공격이 치명타가 될 확률입니다.\n현재 %d%% · 최대 100%%" % roundi(chance * 100.0)
+		"치명타 피해":
+			var crit: float = 200.0 + (s.stat("crit_dmg") if s != null else 0.0)
+			return "치명타가 주는 피해 배율입니다.\n현재 %d%%" % roundi(crit)
+		"탄환 속도":
+			var velocity: float = 1.0 + (s.stat("velocity") if s != null else 0.0)
+			return "탄이 더 빨리 날아갑니다.\n현재 %d%%" % roundi(velocity * 100.0)
 		"경험치 흡수": return "경험치를 끌어오는 거리가 늘어납니다."
 		"유도": return "탄이 조준한 운석을 따라 휘어 날아갑니다."
 		"반중력": return "맞은 운석을 세게 밀쳐냅니다.\n무거운 운석일수록 덜 밀립니다."
 		"무적": return "어떤 피해도 받지 않습니다. 즉사 공격도 막습니다."
-		"공격력": return "모든 공격의 기본 피해."
+		"공격력":
+			var attack: float = s.attack_damage() if s != null else 10.0
+			return "모든 공격의 기본 피해입니다.\n현재 %s" % _pct(attack)
 		"보호막":
 			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
 			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
@@ -234,14 +257,18 @@ static func explain(s: RefCounted, term: String) -> String:
 		"버프 드롭":
 			var drop: float = minf(0.08, 0.01 + (s.stat("buff_drop") if s != null else 0.0))
 			return "운석을 부술 때 버프 아이템이 떨어질 확률입니다.\n(가속·다중 사격·관통 등)\n현재 %s%% · 최대 8%%" % _pct(drop * 100.0)
-		"카드 행운": return "레벨 업 카드에서 높은 등급이 나올 확률이 오릅니다."
+		"카드 행운":
+			var luck: float = s.stat("luck") if s != null else 0.0
+			return "레벨 업 카드에서 높은 등급이 나올 확률이 오릅니다.\n현재 +%d%%" % roundi(luck * 100.0)
 		"체력 회복", "초당 체력 회복":
 			var regen: float = s.hp_regen_rate() if s != null else 0.5
 			return "체력이 저절로 차오릅니다. 최대 체력을 넘지는 않습니다.\n현재 초당 %s" % _pct(regen)
 		"수집 반경":
 			var reach: float = 1.0 + (s.stat("magnet") if s != null else 0.0)
 			return "경험치 구슬을 끌어당기는 거리입니다.\n현재 %d%%" % roundi(reach * 100.0)
-		"보호막 재충전": return "깨지거나 깎인 보호막이 다시 차오르는 속도입니다."
+		"보호막 재충전":
+			var refill: float = s.shield_regen_rate() if s != null else 0.5
+			return "깨지거나 깎인 보호막이 다시 차오르는 속도입니다.\n현재 초당 %s" % _pct(refill)
 		"추적 소환수":
 			var share: float = 150.0 * (s.Synergy.summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")) if s != null else 1.0)
 			return "운석을 처치한 자리에서 생겨\n가까운 운석을 쫓아가 공격합니다.\n한 번에 공격력 %d%% 피해" % roundi(share)
@@ -374,20 +401,25 @@ static func live(s: RefCounted, card: Dictionary) -> String:
 		_: slow = minf(0.9, 0.25 + extra)
 	return text.replace("{slow}", "%d%%" % roundi(slow * 100.0))
 
-## A percent without trailing zeros (1.0 -> "1", 0.2 -> "0.2").
-static func _pct(v: float) -> String:
-	return ("%.1f" % v).trim_suffix(".0")
-
-## The cold zones as they are now (or as the first card makes them): slow, radius and time, for 빙결 장판 and 빙결탄.
+## The cold zone as it is now (the 빙결탄 zone, or what the first card makes): slow, radius and time.
 static func _zone_text(s: RefCounted) -> String:
 	var Syn: GDScript = load("res://scripts/combat/synergy.gd")
 	var scale: float = Syn.field_scale(s) if s != null else 1.0
-	var freeze_rank: int = clampi(int(s.stat("freeze")) if s != null else 0, 1, 3)
-	var shot_rank: float = maxf(1.0, s.stat("frost_shot") if s != null else 1.0)
-	var pad_slow: float = Syn.zone_power(s, minf(0.9, (0.30 + 0.12 * float(freeze_rank)) * 1.30)) if s != null else minf(0.9, 0.42 * 1.30)
-	var shot_slow: float = Syn.zone_power(s, 0.25) if s != null else 0.25
-	var pad_life: float = Syn.zone_life(s, 3.4) if s != null else 3.4
-	var shot_life: float = Syn.zone_life(s, 2.0) if s != null else 2.0
-	var pad_r: float = (110.0 + 30.0 * float(freeze_rank)) * 0.75 * scale
-	var shot_r: float = (62.0 + 8.0 * shot_rank) * scale
-	return "안에 들어온 운석이 느려집니다." + "\n빙결 장판: 감속 %d%% · 반경 %d · %s초" % [roundi(pad_slow * 100.0), roundi(pad_r), _pct(pad_life)] + "\n빙결탄: 감속 %d%% · 반경 %d · %s초" % [roundi(shot_slow * 100.0), roundi(shot_r), _pct(shot_life)]
+	var rank: float = maxf(1.0, s.stat("frost_shot") if s != null else 1.0)
+	var slow: float = Syn.zone_power(s, 0.25) if s != null else 0.25
+	var life: float = Syn.zone_life(s, 2.0) if s != null else 2.0
+	return "안에 들어온 운석이 느려집니다.\n감속 %d%% · 반경 %d · %s초" % [roundi(slow * 100.0), roundi((62.0 + 8.0 * rank) * scale), _pct(life)]
+
+## A term's text on a given card (CardView): 광역 피해 there works out the card's own percent with the attack now.
+static func explain_on(s: RefCounted, term: String, card: Dictionary) -> String:
+	if term == "광역 피해":
+		var found := RegEx.create_from_string("광역 피해 (\\d+)%").search(String(card.get("description", "")))
+		if found != null:
+			var share := float(found.get_string(1)) / 100.0
+			var attack: float = s.attack_damage() if s != null else 10.0
+			return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다.\n광역 피해 %d%% = 공격력 %s × %s\n= 피해 %s" % [roundi(share * 100.0), _pct(attack), _pct(share), _pct(attack * share)]
+	return explain(s, term)
+
+## A percent without trailing zeros (1.0 -> "1", 0.2 -> "0.2").
+static func _pct(v: float) -> String:
+	return ("%.1f" % v).trim_suffix(".0")

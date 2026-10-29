@@ -336,7 +336,7 @@ func _draw_term_help() -> void:
 	for hit: Array in _terms:
 		if not (hit[0] as Rect2).has_point(at): continue
 		var CardText: GDScript = load("res://scripts/ui/card_text.gd")
-		var text: String = CardText.explain(run.state, String(hit[1]))
+		var text: String = CardText.explain_on(run.state, String(hit[1]), run.state.cards[index] if index < run.state.cards.size() else {})
 		if text == "": return
 		var font := get_theme_default_font()
 		var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, 15)

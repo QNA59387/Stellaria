@@ -1340,7 +1340,7 @@
       "value": 1,
       "description": "8초마다 화면 전체\n광역 피해 600%",
       "cap": 1,
-      "note": "보스 200%"
+      "note": ""
     },
     {
       "id": "nebula",
