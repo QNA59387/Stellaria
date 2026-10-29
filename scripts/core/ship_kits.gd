@@ -60,6 +60,9 @@ const EXCLUDED := {
 static func excluded(ship_id: String, card: Dictionary) -> bool:
 	var effect := String(card.get("effect", ""))
 	if ship_id == "flare" and effect in ["velocity", "incendiary", "pierce", "homing", "plasma", "knockback"]: return true
+	# 2026-10-29 (user): the flame has no shots to add to or to break on a hit -- no extra-shot cards (shots, the barrel line) and
+	# no on-hit shot effects (fragments, chained shots, missiles, ricochets) for 플레어.
+	if ship_id == "flare" and (effect in ["shots", "shrapnel", "cascade", "missile", "rebound"] or String(card.get("id", "")) in ["double", "scatter", "volley"]): return true
 	if ship_id == "piercer" and effect in ["pierce", "seeker"]: return true
 	if ship_id == "titan" and effect == "homing": return true
 	return String(card.get("id", "")) in EXCLUDED.get(ship_id, [])
