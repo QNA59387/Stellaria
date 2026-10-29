@@ -41,6 +41,9 @@ static func markup(text: String) -> String:
 			var colour: Color = CardText.term_colour(String(term[0]), tints, k, span)
 			for j in range(k, k + span): if tints[j] == null: tints[j] = colour
 			opens[k] = String(term[0])
+			# 광역 피해 keeps the percent written after it, so its hover can work out this card's damage (2026-10-29 user).
+			if String(term[0]) == "광역 피해" and k + span < plain.size() and plain[k + span].ends_with("%"):
+				opens[k] = "광역 피해|" + plain[k + span].trim_suffix("%").trim_prefix("+")
 			closes[k + span - 1] = true
 			k += span
 	for i in words.size():
@@ -89,6 +92,11 @@ static func label(text: String, size: int = 19) -> RichTextLabel:
 	rich.mouse_filter = Control.MOUSE_FILTER_PASS
 	rich.meta_hover_started.connect(func(meta: Variant) -> void:
 		var CardText: GDScript = load("res://scripts/ui/card_text.gd")
-		rich.tooltip_text = String(CardText.explain(null, String(meta))))
+		# The run's numbers when the codex is open in a run.
+		var scene: Node = rich.get_tree().current_scene if rich.is_inside_tree() else null
+		var state: RefCounted = scene.get("state") if scene != null and scene.get("state") is RefCounted else null
+		var key := String(meta)
+		if key.contains("|"): rich.tooltip_text = String(CardText.explain_on(state, key.get_slice("|", 0), {"description": "광역 피해 %s%%" % key.get_slice("|", 1)}))
+		else: rich.tooltip_text = String(CardText.explain(state, key)))
 	rich.meta_hover_ended.connect(func(_meta: Variant) -> void: rich.tooltip_text = "")
 	return rich
