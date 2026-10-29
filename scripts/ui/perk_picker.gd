@@ -139,7 +139,7 @@ func _draw() -> void:
 	var sw := sub_font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 	draw_string(sub_font, Vector2(640 - sw * 0.5, 252), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size, Color(ORANGE_HOT, 0.9 * eased))
 	if not compact_preview:
-		var hint := "[1] [2] 또는 클릭으로 선택   ·   [ALT] 닫기   ·   선택하는 동안에도 전투는 계속됩니다"
+		var hint := "[1] [2] 또는 클릭으로 선택   ·   [ALT] 닫기   ·   선택하는 동안 게임이 멈춥니다"
 		var hw := sub_font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		draw_string_outline(sub_font, Vector2(640 - hw * 0.5, 568), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.8 * eased))
 		draw_string(sub_font, Vector2(640 - hw * 0.5, 568), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(DIM, eased))

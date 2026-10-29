@@ -29,6 +29,8 @@ var target_mode := "mouse"
 ## Manual fire and aim assist (settings.json "fire_mode", "aim_assist"; user request 2026-10-22).
 var fire_mode := "auto"
 var aim_assist := true
+## How far from the cursor aim assist still takes an enemy (settings.json "assist_reach", 30-160 px, user request 2026-10-29: 감도).
+var assist_reach := 70.0
 ## Graphics quality (settings.json "graphics"; user request 2026-10-22, to try on school PCs): "auto" lets the world step its
 ## quality with the frame rate, "high" keeps full quality, "low" keeps the lowest level (see world.gd `quality`).
 var graphics := "auto"
@@ -151,6 +153,9 @@ func load_settings() -> void:
 	target_mode = "ship" if String(_read_settings().get("target_mode", "mouse")) == "ship" else "mouse"
 	fire_mode = "manual" if String(_read_settings().get("fire_mode", "auto")) == "manual" else "auto"
 	aim_assist = bool(_read_settings().get("aim_assist", true))
+	assist_reach = clampf(float(_read_settings().get("assist_reach", 70.0)), 30.0, 160.0)
+	_load_keys()
+	if is_inside_tree(): _apply_keys()
 	graphics = String(_read_settings().get("graphics", "auto"))
 	if not GRAPHICS_NAMES.has(graphics): graphics = "auto"
 	show_fps = bool(_read_settings().get("show_fps", false))
@@ -311,24 +316,98 @@ func remember_discovered(found: Dictionary) -> bool:
 	discovered_unsaved = false
 	return true
 
-func _register_inputs() -> void:
-	var bindings := {
-		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
-		"pause_codex": [KEY_ESCAPE], "confirm_action": [KEY_ENTER, KEY_KP_ENTER],
-		"select_card_1": [KEY_1], "select_card_2": [KEY_2], "select_card_3": [KEY_3],
-		"probability": [KEY_O], "help": [KEY_H], "mute_audio": [KEY_M],
-		"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
-		"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
-		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE], "light_pause": [KEY_PAUSE, KEY_P], # P pauses (user 2026-10-29); 확률 moved to O
-	}
-	for action: String in bindings:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		for key: int in bindings[action]:
+## Keyboard bindings. DEFAULT_KEYS is the game's own layout; the player may change the ones in REBINDABLE (조작 settings,
+## user request 2026-10-29), saved as settings.json "keys" {action: [physical keycodes]}.
+const DEFAULT_KEYS := {
+	"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+	"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
+	"pause_codex": [KEY_ESCAPE], "confirm_action": [KEY_ENTER, KEY_KP_ENTER],
+	"select_card_1": [KEY_1], "select_card_2": [KEY_2], "select_card_3": [KEY_3],
+	"probability": [KEY_O], "help": [KEY_H], "mute_audio": [KEY_M],
+	"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
+	"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
+	"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE],
+	"light_pause": [KEY_P, KEY_PAUSE], # P pauses (user 2026-10-29); 확률 moved to O
+}
+## [action, name, what it does] in the order the 조작 tab and the game guide list them.
+const REBINDABLE := [
+	["move_up", "위로 이동", "기체를 위로 움직입니다"], ["move_down", "아래로 이동", "기체를 아래로 움직입니다"],
+	["move_left", "왼쪽 이동", "기체를 왼쪽으로 움직입니다"], ["move_right", "오른쪽 이동", "기체를 오른쪽으로 움직입니다"],
+	["dash", "대시", "짧게 돌진합니다"], ["ultimate", "궁극기", "게이지가 차면 궁극기를 씁니다"],
+	["perk_select", "특전 선택", "특전 게이지가 차면 특전 창을 엽니다"], ["perk_panel", "특전 설명", "고른 특전과 설명을 봅니다"],
+	["attribute", "속성 정보", "기체 속성과 카드 확률을 봅니다"], ["select_card_1", "카드 1", "첫째 카드를 고릅니다"],
+	["select_card_2", "카드 2", "둘째 카드를 고릅니다"], ["select_card_3", "카드 3", "셋째 카드를 고릅니다"],
+	["help", "운석 도감", "이번 판에 만난 운석을 봅니다"], ["probability", "뽑기 확률", "카드 등급 확률을 봅니다"],
+	["light_pause", "일시 정지", "잠시 멈추고 설명을 읽습니다"], ["pause_codex", "메뉴", "일시정지 메뉴와 설정을 엽니다"],
+	["give_up", "출격 포기", "메뉴에서 출격을 포기합니다"], ["mute_audio", "소리 끄기", "모든 소리를 끄고 켭니다"],
+	["toggle_fullscreen", "전체 화면", "전체 화면을 켜고 끕니다"],
+]
+var key_overrides: Dictionary = {}
+
+## The keys of `action` now (the player's choice, else the default).
+func keys_of(action: String) -> Array:
+	return key_overrides.get(action, DEFAULT_KEYS.get(action, []))
+
+## A key cap's text for a physical keycode.
+static func key_name(code: int) -> String:
+	var names := {KEY_SPACE: "SPACE", KEY_ESCAPE: "ESC", KEY_ALT: "ALT", KEY_SHIFT: "SHIFT", KEY_CTRL: "CTRL", KEY_TAB: "TAB", KEY_ENTER: "ENTER",
+		KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓", KEY_PAUSE: "PAUSE", KEY_KP_ENTER: "ENTER"}
+	if names.has(code): return names[code]
+	return OS.get_keycode_string(code as Key)
+
+## Sets the first key of `action` to `code` (the second key, if any, stays). A key another rebindable action had is handed to it in
+## exchange, so no two of them share a key. Saved and applied at once.
+func set_key(action: String, code: int) -> void:
+	var mine: Array = keys_of(action).duplicate()
+	var old: int = int(mine[0]) if not mine.is_empty() else 0
+	for entry: Array in REBINDABLE:
+		var other := String(entry[0])
+		if other == action: continue
+		var theirs: Array = keys_of(other).duplicate()
+		var at := theirs.find(code)
+		if at >= 0:
+			if old != 0: theirs[at] = old
+			else: theirs.remove_at(at)
+			key_overrides[other] = theirs
+	if mine.is_empty(): mine.append(code)
+	else: mine[0] = code
+	if mine.count(code) > 1: mine = [code]
+	key_overrides[action] = mine
+	_save_keys()
+	_apply_keys()
+
+func reset_keys() -> void:
+	key_overrides.clear()
+	_save_keys()
+	_apply_keys()
+
+func _save_keys() -> void:
+	var saved := {}
+	for action: String in key_overrides: saved[action] = key_overrides[action]
+	remember_setting("keys", saved)
+
+func _load_keys() -> void:
+	key_overrides.clear()
+	var saved: Variant = _read_settings().get("keys", {})
+	if saved is Dictionary:
+		for action: String in saved:
+			if DEFAULT_KEYS.has(action) and saved[action] is Array and not (saved[action] as Array).is_empty():
+				var codes: Array = []
+				for code: Variant in saved[action]: codes.append(int(code))
+				key_overrides[action] = codes
+
+func _apply_keys() -> void:
+	for action: String in DEFAULT_KEYS:
+		if not InputMap.has_action(action): InputMap.add_action(action)
+		for old: InputEvent in InputMap.action_get_events(action):
+			if old is InputEventKey: InputMap.action_erase_event(action, old)
+		for key: int in keys_of(action):
 			var event := InputEventKey.new()
 			event.physical_keycode = key as Key
 			InputMap.action_add_event(action, event)
+
+func _register_inputs() -> void:
+	_apply_keys()
 	for action: String in ["move_to_pointer", "reroll_card"]:
 		InputMap.add_action(action)
 		var event := InputEventMouseButton.new()

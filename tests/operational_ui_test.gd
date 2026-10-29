@@ -47,7 +47,7 @@ func verify() -> void:
 
 	# --- Content of the tabs (plain lists).
 	var s := State.new(); s.setup(catalog,6001)
-	check(Info.TABS.size() == 9 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.SETTINGS] == "화면 설정" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"nine tabs: the combo, badge and perk tabs are gone, the display and sound settings are in")
+	check(Info.TABS.size() == 10 and Info.TABS[Info.PAUSE] == "일시정지" and Info.TABS[Info.ODDS] == "뽑기 확률" and Info.TABS[Info.SETTINGS] == "화면 설정" and not Info.TABS.has("특전") and not Info.TABS.has("콤보") and not Info.TABS.has("배지 도감"),"ten tabs: the combo, badge and perk tabs are gone, the display, sound and 조작 settings are in")
 	var stats := Info.stat_lines(s)
 	check(stats[0] == "공격력  %.1f" % s.attack_damage() and stats[1] == "공격 속도  2.0/초" and stats[2] == "탄환 수  1" and stats[3] == "치명타  5%  (피해 200%)" and stats[4] == "이동 속도  210","base ship statistics use the current formulas (attack 10.5 base since 2026-10-23)")
 	check(stats.has("버프 드롭  1.0%") and stats.has("특수 효과  없음") and stats[-1] == "없음","base ship has the base buff drop chance and nothing running")
@@ -96,7 +96,7 @@ func verify() -> void:
 	var run := new_run(); await process_frame
 	press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause" and run.overlay.visible and run.panel.tab == Info.PAUSE,"ESC opens the pause panel")
-	check(run.panel.tab_buttons.size() == 9 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has nine tabs, a give-up button and focus on continue")
+	check(run.panel.tab_buttons.size() == 10 and run.panel.give_up_button != null and run.panel.close_button.has_focus(),"panel has ten tabs, a give-up button and focus on continue")
 	var kinds: Array = []
 	for i in 6:
 		press(KEY_RIGHT); kinds.append(run.modal_kind)
@@ -107,9 +107,11 @@ func verify() -> void:
 	press(KEY_RIGHT)
 	check(run.panel.tab == Info.SOUND and run.modal_column.find_child("Volume_music",true,false) != null and run.modal_column.find_child("Volume_ambient",true,false) != null and run.modal_column.find_child("Mute_shot",true,false) != null and run.modal_column.get_child_count() == 4,"the sound tab holds a bar and a mute switch for every kind of sound")
 	press(KEY_RIGHT)
+	check(run.panel.tab == Info.CONTROLS and run.modal_column.find_child("ControlsBody",true,false) != null,"the 조작 tab holds the aim, fire and key settings (2026-10-29)")
+	press(KEY_RIGHT)
 	check(run.panel.tab == Info.PAUSE and run.modal_kind == "pause","RIGHT wraps to the first tab")
 	press(KEY_LEFT)
-	check(run.panel.tab == Info.SOUND,"LEFT wraps to the last tab")
+	check(run.panel.tab == Info.CONTROLS,"LEFT wraps to the last tab")
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
 	run.panel.tab_buttons[Info.BUFFS].pressed.emit()
@@ -223,7 +225,7 @@ func verify() -> void:
 	app.load_settings()
 	check(app.discovered.keys() == [3,4],"only whole meteor ids inside the table are loaded")
 	run = new_run(); await process_frame
-	check(run.state.discovered.has(3) and run.state.discovered.has(4) and not run.state.discovered.has(0),"a new run starts with the stored discoveries")
+	check(not run.state.discovered.has(3) and not run.state.discovered.has(4),"a new run starts with an empty codex: only what this run meets shows (user 2026-10-29)")
 	run.state.discovered[0] = true
 	press(KEY_ESCAPE)
 	var stored: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(app.settings_path))

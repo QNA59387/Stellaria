@@ -102,6 +102,8 @@ func fill(column: VBoxContainer, index: int) -> void:
 		column.add_child(_settings())
 	elif tab == Info.SOUND:
 		column.add_child(_sound())
+	elif tab == Info.CONTROLS:
+		column.add_child(load("res://scripts/ui/controls_settings.gd").new(state, SCROLL_SIZE))
 	else:
 		var scroll := ScrollContainer.new()
 		scroll.name = "PanelScroll"

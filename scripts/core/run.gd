@@ -172,8 +172,7 @@ func _ready() -> void:
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)
-	# Source main.py: meteors discovered in earlier runs stay unlocked in the codex.
-	for kind: int in App.discovered: state.discovered[kind] = true
+	# 2026-10-29 (user): the codex shows only the meteors met in this run; the rest stay ??? (earlier runs no longer unlock them).
 	panel.setup(state, App.source_catalog, state.discovered, true)
 	panel.tab_selected.connect(_show_panel)
 	panel.resume_requested.connect(_resume)
@@ -765,9 +764,10 @@ func _build_ui() -> void:
 	root.add_child(fire_button)
 	assist_button = _mode_button("AssistButton", Vector2(1088, 640), _toggle_assist)
 	root.add_child(assist_button)
-	# Removed from play (user request 2026-10-24): the gun always fires on its own; the buttons stay hidden.
-	state.fire_mode = "auto"
-	state.aim_assist = true
+	# 2026-10-29 (user): automatic fire, aim assist and its reach are chosen in the ESC panel's 조작 tab; the HUD buttons stay hidden.
+	state.fire_mode = App.fire_mode
+	state.aim_assist = App.aim_assist
+	state.assist_reach = App.assist_reach
 	_show_fire_mode()
 	fire_button.hide()
 	assist_button.hide()
@@ -1776,6 +1776,8 @@ func _confirm_give_up() -> void:
 	state.finish()
 
 func _resume() -> void:
+	# The 조작 tab may have changed the aim or fire mode.
+	if target_icon != null: _show_target_mode()
 	if modal_kind == "light_pause":
 		_end_light_pause()
 		return

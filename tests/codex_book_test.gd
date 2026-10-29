@@ -32,7 +32,7 @@ func verify() -> void:
 	s.setup(catalog, 5)
 	s.spawning = false
 	# --- Tabs and text helpers.
-	check(Info.TABS == ["일시정지", "현재 스탯", "보유 강화", "강화", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정"], "nine tabs, without combo, badge and perk, with the settings, no 도감 in the names (2026-10-21)")
+	check(Info.TABS == ["일시정지", "현재 스탯", "보유 강화", "강화", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정", "조작"], "ten tabs: no combo, badge or perk; the settings and 조작 (2026-10-29); no 도감 in the names")
 	var marked := Rich.markup("체력 +15%, 10초 동안 *관통* 3발")
 	check(marked.contains("[color=#ffd36b]+15%[/color]") and marked.contains("[color=#ffd36b]10초[/color]") and marked.contains("[b][color=#7ee8ff]") and marked.contains("[color=#ffd36b]3발[/color]"), "numbers with their unit turn gold and *words* turn bold")
 	check(not Rich.markup("가나다 라마바").replace(char(0x2060), "").contains(char(0x2060)) and Rich.markup("가나다").contains(char(0x2060)), "Korean words are glued so lines break at spaces only")

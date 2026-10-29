@@ -242,6 +242,7 @@ var focus_hp_bonus := 0.0 # 오리온's 집중: the maximum health it adds right
 var volleys := 0
 var aim_assist := true
 const ASSIST_REACH := 70.0
+var assist_reach := ASSIST_REACH # the player's 감도 (App.assist_reach, 2026-10-29)
 ## 연속 사격: follow-up volleys still to fire, the time to the next one and its target.
 var burst_left := 0
 var burst_timer := 0.0
@@ -606,7 +607,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	for enemy: Dictionary in enemies+boss_cores:
 		if enemy.hp > 0 and not bool(enemy.get("untargetable", false)) and field.has_point(enemy.pos):
 			var distance: float = maxf(0.0, reference.distance_to(enemy.pos) - float(enemy.radius) * 1.18) + reference.distance_to(enemy.pos) * 0.001
-			if manual and distance > (ASSIST_REACH if aim_assist else 0.5): continue # only what the cursor points at
+			if manual and distance > (assist_reach if aim_assist else 0.5): continue # only what the cursor points at
 			if distance < closest:
 				closest = distance
 				target = enemy
