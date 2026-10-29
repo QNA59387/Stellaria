@@ -67,11 +67,21 @@ func _card_at(point: Vector2) -> int:
 		if _rect(i).has_point(point): return i
 	return -1
 
+## A click handed straight to the control (tests): the same as a click on screen at that point.
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		var i := _card_at(event.position)
 		if i >= 0 and _t > _arrive(choices.size() - 1): _pick(i)
 		accept_event()
+
+## A click on a card takes it (2026-10-29 user: the mouse must choose too, not only 1 / 2 / 3 and Enter). Read from every input, so
+## nothing laid over the picker can swallow the click.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not (event is InputEventMouseButton) or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT: return
+	var i := _card_at(get_local_mouse_position())
+	if i >= 0 and _t > _arrive(choices.size() - 1):
+		get_viewport().set_input_as_handled()
+		_pick(i)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible or not (event is InputEventKey) or not event.pressed or event.echo: return
@@ -117,7 +127,7 @@ func _draw() -> void:
 		var c := 14.0
 		var outline := PackedVector2Array([r.position + Vector2(c, 0), r.position + Vector2(r.size.x, 0), r.end - Vector2(0, c), r.end - Vector2(c, 0), r.position + Vector2(0, r.size.y), r.position + Vector2(0, c)])
 		draw_colored_polygon(outline, Color(0.03, 0.07, 0.16, 0.95 * appear))
-		var edge := GOLD if i == marked else (ACCENT.lerp(Color.WHITE, 0.3) if lit else ACCENT)
+		var edge := GOLD if lit else ACCENT # the card under the mouse or chosen by key is outlined in gold (2026-10-29)
 		draw_polyline(outline + PackedVector2Array([outline[0]]), Color(edge, appear), 3.0 if lit else 2.0, true)
 		draw_string(Fonts.button(), r.position + Vector2(16, 30), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(edge, 0.9 * appear))
 		var entry: Dictionary = choices[i]

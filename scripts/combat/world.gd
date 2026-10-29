@@ -668,9 +668,15 @@ func _draw_rewind_preview() -> void:
 		var alpha := (0.30 + 0.40 * float(i) / float(log.size() - 1)) * drawn
 		draw_polyline(dash, Color(0.55, 0.82, 1.0, alpha), 3.0 if bool(a.get("dashing", false)) else 2.0, false)
 	var destination: Dictionary = log[0]
-	var ghost_at := Vector2(destination.pos)
+	# The log keeps a sample every 0.05 s; the afterimage glides between the two oldest every frame (2026-10-29 user: 60 fps, it
+	# stepped at 20).
+	var along: float = clampf(float(state.rewind_clock) / float(state.Ultimates.REWIND_STEP), 0.0, 1.0)
+	var next: Dictionary = log[1] if log.size() > 1 else destination
+	var ghost_at := Vector2(destination.pos).lerp(Vector2(next.pos), along)
 	var ghost_aim := Vector2(destination.get("aim", state.aim))
 	if ghost_aim.length_squared() < 0.001: ghost_aim = state.aim
+	var next_aim := Vector2(next.get("aim", ghost_aim))
+	if next_aim.length_squared() > 0.001: ghost_aim = Vector2.from_angle(lerp_angle(ghost_aim.angle(), next_aim.angle(), along))
 	# Forming (0.7 s): light motes spiral in, a ring closes from wide to its place, the hull fades in from a bright outline and
 	# settles from a slightly larger size; a short flash marks the moment it is whole.
 	if appear < 1.0:
@@ -1586,10 +1592,13 @@ func _draw_start_upgrade_marks() -> void:
 	# stacked bright expanding strokes (visual-only, no damage/timing changes).
 	if state.ShipKits.focused(state) and state.StartUpgrades.active(state, "su_orion_perfect"):
 		var pulse: float = 0.5 + 0.5 * sin(float(state.elapsed) * 5.0)
+		# Round the shield bubble, where it is drawn (2026-10-29 user: the ring sat off the bubble).
+		var ring_at: Vector2 = state.shield_draw_center()
+		var ring_r: float = float(state.shield_draw_radius()) + 6.0 + 3.0 * pulse
 		for k in 4:
 			var a: float = float(state.elapsed) * 1.5 + float(k) * TAU / 4.0
-			draw_arc(state.player, 40.0 + 3.0 * pulse, a, a + 0.9, 10, Color(1.0, 0.85, 0.35, 0.8), 3.0, false)
-		glows.append([state.player, 70.0, Color(1.0, 0.8, 0.3, 0.25 + 0.15 * pulse)])
+			draw_arc(ring_at, ring_r, a, a + 0.9, 14, Color(1.0, 0.85, 0.35, 0.8), 3.0, false)
+		glows.append([ring_at, ring_r + 30.0, Color(1.0, 0.8, 0.3, 0.25 + 0.15 * pulse)])
 
 ## Body cache (performance O12, 2026-10-22): a meteor's body is drawn into its own child canvas and redrawn only every
 ## `_body_every` frames (1 with few enemies, up to 4 in a thick crowd); between redraws the child just moves with the meteor and its
