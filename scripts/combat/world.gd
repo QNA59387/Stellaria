@@ -2752,9 +2752,9 @@ var _frozen_looks: Dictionary = {}
 var _warmed := false
 func _warm_pipelines() -> void:
 	_warmed = true
-	var o := Vector2(-20000.0, -20000.0)
+	var o := Vector2(-3000.0, -3000.0) # off screen, near enough that float precision keeps the triangle whole
 	var c := Color(1, 1, 1, 0.02)
-	var tri := PackedVector2Array([o, o + Vector2(4, 0), o + Vector2(2, 4)])
+	var tri := PackedVector2Array([o, o + Vector2(24, 0), o + Vector2(12, 20)])
 	draw_rect(Rect2(o, Vector2(4, 4)), c)
 	draw_rect(Rect2(o, Vector2(4, 4)), c, false, 2.0)
 	draw_line(o, o + Vector2(5, 5), c, 2.0, false)

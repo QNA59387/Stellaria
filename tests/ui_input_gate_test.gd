@@ -138,7 +138,7 @@ func verify() -> void:
 	press(KEY_ESCAPE); await frames()
 	check(menu.ranking == null and menu.open_button.has_focus(),"ESC closes the ranking only")
 	# Focus decides what ENTER does on the menu.
-	press(KEY_DOWN); press(KEY_DOWN) # 튜토리얼 체험 sits between (2026-10-27)
+	press(KEY_DOWN) # the 튜토리얼 체험 entry is gone (2026-10-29): 랭킹 is next
 	check(focus_owner() == find_button(menu,"랭킹"),"DOWN moves to the ranking entry")
 	press(KEY_ENTER); await frames()
 	check(menu.ranking != null and started_scene() == "","ENTER on the ranking entry opens the ranking, not the game")
@@ -182,16 +182,19 @@ func verify() -> void:
 	# Starting the game: one ENTER, one new scene.
 	current_scene = menu
 	key(KEY_ENTER,true); await frames(); key(KEY_ENTER,false); await frames()
+	if menu.guide != null: menu.guide.close(); await frames() # the game guide comes first (2026-10-29)
 	check(started_scene() == "MainMenu" and menu.ship_select != null and not menu.entries.visible,"ENTER on the play entry opens the ship selection")
 	click(menu.ship_select.back_button); await frames()
 	check(menu.ship_select == null and menu.entries.visible and menu.open_button.has_focus(),"Back returns to the menu")
 	key(KEY_ENTER,true); await frames(); key(KEY_ENTER,false); await frames()
+	if menu.guide != null: menu.guide.close(); await frames()
 	click(menu.ship_select.launch_button); await frames()
 	check(started_scene() == "Run" and not is_instance_valid(menu),"Launch starts the game")
 	drop_scene(); await frames()
 	menu = new_menu(); await frames()
 	current_scene = menu
 	click(menu.open_button); await frames()
+	if menu.guide != null: menu.guide.close(); await frames()
 	check(started_scene() == "MainMenu" and menu.ship_select != null,"the play entry answers a mouse click by opening the ship selection")
 	click(menu.ship_select.launch_button); await frames()
 	check(started_scene() == "Run","Launch answers a mouse click")
@@ -202,6 +205,7 @@ func verify() -> void:
 	current_scene = menu
 	root.gui_release_focus()
 	key(KEY_KP_ENTER,true); await frames(); key(KEY_KP_ENTER,false); await frames()
+	if menu.guide != null: menu.guide.close(); await frames()
 	check(started_scene() == "MainMenu" and menu.ship_select != null,"ENTER opens the ship selection when no entry has focus")
 	click(menu.ship_select.launch_button); await frames()
 	check(started_scene() == "Run","and Launch starts the game")
@@ -242,7 +246,7 @@ func verify() -> void:
 	for tab in Info.TABS.size():
 		click(run.panel.tab_buttons[(tab + 1) % Info.TABS.size()]); await frames()
 		clicked.append(run.panel.tab)
-	check(clicked == [1,2,3,4,5,6,7,8,0] and run.state.paused,"every tab answers a mouse click")
+	check(clicked == [1,2,3,4,5,6,7,8,9,0] and run.state.paused,"every tab answers a mouse click")
 	press(KEY_1); press(KEY_R)
 	press(KEY_ESCAPE); press(KEY_ESCAPE)
 	check(run.state.paused and run.modal_kind == "pause","two ESC presses are two actions (close, open)")

@@ -158,6 +158,8 @@ func run_checks() -> void:
 	await process_frame
 	current_scene.open_button.pressed.emit()
 	await process_frame
+	if current_scene.guide != null: current_scene.guide.close() # the game guide comes first (2026-10-29)
+	await process_frame; await process_frame
 	current_scene.ship_select.launch_button.pressed.emit()
 	await process_frame
 	await process_frame
