@@ -37,3 +37,7 @@ func _draw() -> void:
 		var font := Fonts.number()
 		var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		draw_string(font, c + Vector2(-width * 0.5, 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+
+## The coloured hover box (RichTip, 2026-10-29).
+func _make_custom_tooltip(for_text: String) -> Object:
+	return preload("res://scripts/ui/rich_tip.gd").make(for_text)

@@ -13,6 +13,7 @@ const Tutorial = preload("res://scripts/ui/tutorial.gd")
 const Spotlight = preload("res://scripts/ui/spotlight.gd")
 const Visuals = preload("res://scripts/ui/visuals.gd")
 const TimerIcon = preload("res://scripts/ui/timer_icon.gd")
+const CardText = preload("res://scripts/ui/card_text.gd")
 const CardView = preload("res://scripts/ui/card_view.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const LevelUpFx = preload("res://scripts/ui/levelup_fx.gd")
@@ -1112,7 +1113,7 @@ func skill_icon_entries() -> Dictionary:
 			var timer := Info.cooldown(state, effect)
 			if timer[1] <= 0: continue
 			wanted[effect] = {"glyph": effect, "color": World.COLORS[clampi(int(card.tier), 0, World.COLORS.size() - 1)], "part": 1.0 - timer[0] / timer[1], "caption": "%.1f" % timer[0],
-				"tooltip": "%s: %s  ·  %.0f초마다 발동" % [card.name, card.description, timer[1]]}
+				"tooltip": "%s: %s  ·  %.0f초마다 발동" % [card.name, CardText.live(state, card), timer[1]]} # {slow} filled in (2026-10-29)
 	return wanted
 
 ## The experience shown: it eases up toward the real amount (and fills to the end and wraps at a level-up) instead of jumping.

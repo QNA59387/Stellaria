@@ -64,3 +64,7 @@ func _draw() -> void:
 		draw_string(Fonts.ui_bold(), box.position + Vector2(10, 19), String(entry.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD if lit else Color(1, 1, 1))
 		if lit: draw_string(Fonts.ui(), box.position + Vector2(0, 19), "시험 중", HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 10.0, 12, GOLD)
 		TextFit.draw(self, Fonts.ui(), Rect2(box.position + Vector2(8, 24), Vector2(box.size.x - 16.0, box.size.y - 26.0)), String(entry.desc), 13, 10, Color(0.82, 0.88, 0.96), GOLD, _terms)
+
+## The coloured hover box (RichTip, 2026-10-29).
+func _make_custom_tooltip(for_text: String) -> Object:
+	return preload("res://scripts/ui/rich_tip.gd").make(for_text)

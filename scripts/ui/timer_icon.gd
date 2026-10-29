@@ -163,3 +163,7 @@ func _draw_glyph(at: Vector2, unit: float) -> void:
 			draw_circle(at, unit * 0.2, Color.WHITE)
 		_:
 			draw_circle(at, unit * 0.7, bright)
+
+## The coloured hover box (RichTip, 2026-10-29).
+func _make_custom_tooltip(for_text: String) -> Object:
+	return preload("res://scripts/ui/rich_tip.gd").make(for_text)

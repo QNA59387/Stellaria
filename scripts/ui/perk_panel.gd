@@ -172,3 +172,7 @@ func update_perks(owned: Dictionary, level: int) -> void:
 		button.add_theme_color_override("icon_normal_color", colour.lightened(0.55) if chosen else Color(0.82, 0.88, 1.0))
 		button.add_theme_color_override("icon_hover_color", Color.WHITE)
 		button.add_theme_color_override("icon_pressed_color", Color.WHITE)
+
+## The coloured hover box (RichTip, 2026-10-29).
+func _make_custom_tooltip(for_text: String) -> Object:
+	return preload("res://scripts/ui/rich_tip.gd").make(for_text)
