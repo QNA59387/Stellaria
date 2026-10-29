@@ -79,8 +79,7 @@ func _ready() -> void:
 	glow_layer.draw.connect(_draw_glow)
 	add_child(glow_layer)
 
-const GREY_SHADER := "shader_type canvas_item;
-void fragment() { float g = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)); COLOR = vec4(vec3(g * 0.55), COLOR.a); }"
+const GREY_SHADER := "shader_type canvas_item;\nvoid fragment() { float g = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11)); COLOR = vec4(vec3(g * 0.55), COLOR.a); }"
 
 func _process(_dt: float) -> void:
 	if run == null or index >= run.state.cards.size(): return
@@ -344,16 +343,25 @@ func _draw_term_help() -> void:
 		term_box(self, font, get_local_mouse_position() + Vector2(-TERM_BOX_WIDTH * 0.5, -40.0 - 22.0 * float(lines.size()) - 30.0), String(hit[1]), text)
 		return
 
-const TERM_BOX_WIDTH := 260.0
+const TERM_BOX_WIDTH := 330.0 # wide enough that most sentences keep to one line (2026-10-29; was 260)
 ## A term's hover box at `top_left`: the term in its own colour, the explanation below with its numbers and key words coloured.
 static func term_box(canvas: CanvasItem, font: Font, top_left: Vector2, term: String, text: String) -> Rect2:
 	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
-	var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, 15)
-	var box := Rect2(top_left, Vector2(TERM_BOX_WIDTH, 38.0 + 22.0 * float(lines.size())))
+	text = text.replace(". ", ".\n") # one sentence a line, so no sentence breaks off mid-way (2026-10-29 user)
+	# The largest size (15 down to 12) at which every paragraph stays on one line; past that the box wraps at 12 (2026-10-29 user:
+	# sentences broke mid-way). The box is as tall as the lines drawn.
+	var paragraphs := text.split("\n").size()
+	var size_px := 15
+	var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, size_px)
+	while lines.size() > paragraphs and size_px > 12:
+		size_px -= 1
+		lines = TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, size_px)
+	var step := float(size_px) * 1.32
+	var box := Rect2(top_left, Vector2(TERM_BOX_WIDTH, 40.0 + step * float(lines.size())))
 	canvas.draw_rect(box, Color(0.02, 0.05, 0.10, 0.96))
 	canvas.draw_rect(box, Color(0.5, 0.8, 1.0, 0.8), false, 1.5)
 	canvas.draw_string(font, box.position + Vector2(12, 24), term, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, CardText.term_colour(term, [], 0, 0)) # the term in its own colour (2026-10-29)
-	TextFit.draw(canvas, font, Rect2(box.position + Vector2(12, 32), Vector2(TERM_BOX_WIDTH - 24.0, 22.0 * float(lines.size()))), text, 15, 12, Color(0.86, 0.92, 0.98), Color(1.0, 0.84, 0.36))
+	TextFit.draw(canvas, font, Rect2(box.position + Vector2(12, 32), Vector2(TERM_BOX_WIDTH - 24.0, step * float(lines.size()) + 4.0)), text, size_px, size_px, Color(0.86, 0.92, 0.98), Color(1.0, 0.84, 0.36))
 	return box
 
 func _draw() -> void:

@@ -1384,7 +1384,7 @@
       "tier": 6,
       "effect": "singularity",
       "value": 1,
-      "description": "12초마다 적 탄 모두 제거\n12초마다 광역 피해 공격력 600%",
+      "description": "12초마다 적 탄 모두 제거\n광역 피해 공격력 600%",
       "cap": 1
     },
     {

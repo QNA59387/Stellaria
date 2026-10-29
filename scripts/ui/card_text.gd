@@ -169,12 +169,11 @@ static func _term_flat(words: PackedStringArray, k: int) -> Array:
 static func explain(s: RefCounted, term: String) -> String:
 	match term:
 		"화상":
-			var scale: float = s.Synergy.burn_scale(s) if s != null else 1.0
-			var per := 1.0 * scale
-			return "불이 붙은 운석은 초당 최대 체력의 %s%% 피해를 받습니다.\n보스는 1/10만 받습니다." % ("%.1f" % per).trim_suffix(".0")
+			var per: float = s.Synergy.burn_scale(s) if s != null else 1.0
+			return "불이 붙은 운석은 초당 최대 체력의 %s%% 피해를 받습니다.\n보스는 %s%%만 받습니다." % [_pct(per), _pct(per * 0.2)]
 		"냉기 지대":
 			var slow: float = s.Synergy.zone_power(s, 0.25) if s != null else 0.25
-			return "안에 들어온 운석이 %d%% 이상 느려집니다." % roundi(slow * 100.0)
+			return "안에 들어온 운석이 %d%% 느려집니다." % roundi(slow * 100.0)
 		"번개 연쇄":
 			return "맞은 운석에서 가까운 운석으로 번개가 이어집니다.\n+1마다 한 번 더 이어집니다."
 		"도탄":
@@ -184,8 +183,7 @@ static func explain(s: RefCounted, term: String) -> String:
 		"관통":
 			return "탄이 운석을 뚫고 지나갑니다.\n+1마다 한 개 더 뚫습니다."
 		"집중":
-			return "오리온의 특성. 3초 동안 피해를 받지 않으면 켜지고, 맞으면 꺼집니다.
-켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
+			return "오리온의 특성. 3초 동안 맞지 않으면 켜지고 맞으면 꺼집니다.\n켜져 있는 동안 공격력·최대 체력 +30%, 이동 속도 +15%."
 		"가까운":
 			return "기체에서 260 거리 안.\n카드를 가지면 기체 주위에 파란 원으로 보입니다."
 		"호위 드론": return "기체를 따라다니며 가까운 운석을 쏘는 소환체.\n최대 7기."
@@ -226,33 +224,38 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
 		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
 		"광역 피해": return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다. 피해는 공격력에 비례합니다."
-		"경험치 획득량": return "운석과 경험치 구슬에서 얻는 경험치가 늘어 레벨이 빨리 오릅니다."
-		"버프 드롭": return "운석을 부술 때 버프 아이템(가속·다중 사격·관통 등)이 떨어질 확률입니다.
-최대 8%."
+		"경험치 획득량":
+			var gain: float = 1.0 + (s.stat("xp") if s != null else 0.0)
+			return "운석과 경험치 구슬에서 얻는 경험치입니다.\n현재 %d%%" % roundi(gain * 100.0)
+		"버프 드롭":
+			var drop: float = minf(0.08, 0.01 + (s.stat("buff_drop") if s != null else 0.0))
+			return "운석을 부술 때 버프 아이템이 떨어질 확률입니다.\n(가속·다중 사격·관통 등)\n현재 %s%% · 최대 8%%" % _pct(drop * 100.0)
 		"카드 행운": return "레벨 업 카드에서 높은 등급이 나올 확률이 오릅니다."
 		"초당 체력 회복", "체력 회복": return "체력이 저절로 차오릅니다. 최대 체력을 넘지는 않습니다."
-		"수집 반경": return "경험치 구슬을 끌어당기는 거리입니다."
+		"수집 반경":
+			var reach: float = 1.0 + (s.stat("magnet") if s != null else 0.0)
+			return "경험치 구슬을 끌어당기는 거리입니다.\n현재 %d%%" % roundi(reach * 100.0)
 		"보호막 재충전": return "깨지거나 깎인 보호막이 다시 차오르는 속도입니다."
-		"추적 소환수": return "운석을 처치한 자리에서 생겨 가까운 운석을 쫓아가 공격하는 작은 소환수입니다."
-		"소환체": return "드론, 회전 위성, 추적 소환수처럼 기체를 돕는 모든 소환체입니다."
+		"추적 소환수": return "운석을 처치한 자리에서 생겨\n가까운 운석을 쫓아가 공격합니다."
+		"소환체": return "기체를 돕는 모든 소환체입니다.\n(드론·회전 위성·추적 소환수 등)"
 		"받는 피해": return "이 운석이 받는 피해가 늘어납니다."
 		"적 탄": return "운석이 쏜 탄환입니다. 보호막이나 체력을 깎습니다."
-		"궁극기 충전량": return "운석을 처치하고 피해를 줄 때 차는 궁극기 게이지 양이 늘어납니다."
-		"등급 상승": return "레벨 업 카드 한 장의 등급을 올려 봅니다.
-성공 60% · 그대로 25% · 파괴 15%."
+		"궁극기 충전량": return "궁극기 게이지가 차는 양이 늘어납니다."
+		"등급 상승": return "레벨 업 카드 한 장의 등급을 올려 봅니다.\n성공 60% · 유지 25% · 파괴 15%"
 		"새로고침": return "레벨 업 카드 한 장을 같은 등급의 다른 카드로 바꿉니다. 카드에 마우스를 두고 R."
 		"선택지": return "레벨 업 때 고를 수 있는 카드 수입니다."
 		"콤보 보호": return "피해를 받아도 콤보가 한 번 끊기지 않습니다."
 		"연속 명중": return "같은 운석을 계속 맞힐 때마다 쌓입니다. 다른 운석을 맞히면 처음부터 다시 쌓입니다."
 		"후속 발사": return "공격할 때 잠시 뒤 탄환을 한 번 더 쏩니다."
 		"감속": return "운석이 느려집니다. 여러 감속이 겹쳐도 최대 90%까지입니다."
-		"번개": return "번개는 맞은 운석에서 가까운 운석으로 이어지며 피해를 줍니다."
-		"처형": return "체력이 이 비율 이하로 떨어진 운석을 바로 처치합니다. 보스는 제외입니다. 최대 50%."
+		"번개": return "맞은 운석에서 가까운 운석으로 이어지며\n피해를 줍니다."
+		"처형":
+			var limit: float = s.Synergy.execute_threshold(s, s.stat("execute")) if s != null else 0.0
+			return "체력이 이 비율 이하인 운석을 바로 처치합니다.\n(보스 제외)\n현재 %d%% · 최대 50%%" % roundi(limit * 100.0)
 		"폭발": return "맞은 자리 둘레의 운석에게도 피해를 줍니다."
-		"유성": return "하늘에서 떨어져 떨어진 자리 둘레에 큰 피해를 줍니다."
-		"해킹": return "해킹탄에 맞은 운석은 잠시 아군이 되어 다른 운석을 공격합니다. 보스는 해킹되지 않습니다."
-		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.
-60% 확률로 5~40% 오르고, 40% 확률로 5~30% 내려갑니다."
+		"유성": return "하늘에서 떨어져 둘레에 큰 피해를 줍니다."
+		"해킹": return "해킹탄에 맞은 운석은 잠시 아군이 되어\n다른 운석을 공격합니다.\n(보스 제외)"
+		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승\n40% 확률로 5~30% 하락"
 		"대쉬": return "짧게 돌진합니다. 칸이 많을수록 연달아 쓸 수 있습니다."
 		"스턴": return "운석이 잠시 멈추고 공격하지 못합니다."
 		"체력": return "기체의 체력입니다. 0이 되면 사망합니다. 보호막이 먼저 피해를 받습니다."
@@ -309,9 +312,7 @@ static func line_note(s: RefCounted, card: Dictionary) -> String:
 	s.stats[stat_key] = before
 	var text := "현재 %s%s → %s%s" % [_num(float(now[0])), now[1], _num(float(after[0])), after[1]]
 	var old := String(card.get("note", ""))
-	if old.contains("
-"): text += old.substr(old.find("
-")) # keep the cap line
+	if old.contains("\n"): text += old.substr(old.find("\n")) # keep the cap line
 	return text
 
 ## The grey line under a stat card: where that stat stands now (2026-10-24), or the card's own note.
@@ -364,3 +365,7 @@ static func live(s: RefCounted, card: Dictionary) -> String:
 			slow = minf(0.9, minf(0.9, (0.30 + 0.12 * rank) * 1.30) + extra)
 		_: slow = minf(0.9, 0.25 + extra)
 	return text.replace("{slow}", "%d%%" % roundi(slow * 100.0))
+
+## A percent without trailing zeros (1.0 -> "1", 0.2 -> "0.2").
+static func _pct(v: float) -> String:
+	return ("%.1f" % v).trim_suffix(".0")

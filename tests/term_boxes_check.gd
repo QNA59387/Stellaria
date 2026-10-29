@@ -7,7 +7,7 @@ func go() -> void:
 	var terms: Array = ["화상", "냉기 지대", "번개 연쇄", "도탄", "파편", "관통", "집중", "가까운"]
 	for e: Array in CT.MORE_TERMS:
 		if not terms.has(String(e[2])): terms.append(String(e[2]))
-	var per := 22
+	var per := 18
 	for page in range(0, terms.size(), per):
 		var part := terms.slice(page, page + per)
 		var canvas := Control.new()
@@ -16,10 +16,10 @@ func go() -> void:
 		root.add_child(back); root.add_child(canvas)
 		canvas.draw.connect(func() -> void:
 			var font := canvas.get_theme_default_font()
-			var tops := [12.0, 12.0, 12.0, 12.0]
+			var tops := [12.0, 12.0, 12.0]
 			for i in part.size():
 				var column := tops.find(tops.min())
-				var box: Rect2 = CardView.term_box(canvas, font, Vector2(14.0 + float(column) * 316.0, tops[column]), String(part[i]), String(CT.explain(null, String(part[i]))))
+				var box: Rect2 = CardView.term_box(canvas, font, Vector2(14.0 + float(column) * 350.0 + 70.0, tops[column]), String(part[i]), String(CT.explain(null, String(part[i]))))
 				tops[column] = box.end.y + 10.0)
 		for f in 6: await process_frame
 		root.get_texture().get_image().save_png("res://validation/term_boxes_%d.png" % (page / per + 1))

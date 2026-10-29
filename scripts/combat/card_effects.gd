@@ -9,7 +9,7 @@ const JUDGMENT_BOSS := 2.0 # (was 4)
 const SINGULARITY_HIT := 6.0 # 2026-10-29 nerf (was 12)
 const STORM_RATE := 0.25
 ## Burns go by maximum health; a boss (3000 / 15000) takes a tenth of the rate (balance 2026-10-23: 1%/s was 150 a second on the final boss).
-const BOSS_BURN := 0.1
+const BOSS_BURN := 0.2 # a boss burns 0.2% of its maximum health a second at the base (user 2026-10-29; was a tenth)
 const BURN_MAX_HP := 0.01 # every burn's base: 1% of the maximum health a second
 ## 유성우: each meteor's hit in attacks (was 15; far above every other 신화 card in the card-value report, 2026-10-23).
 const METEOR_HIT := 8.0
