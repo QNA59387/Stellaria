@@ -328,6 +328,7 @@ const DEFAULT_KEYS := {
 	"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
 	"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE],
 	"light_pause": [KEY_P, KEY_PAUSE], # P pauses (user 2026-10-29); 확률 moved to O
+	"card_reroll": [KEY_R], # the card under the mouse is rerolled (user 2026-10-29; R is 랭킹 only on the main menu)
 }
 ## [action, name, what it does] in the order the 조작 tab and the game guide list them.
 const REBINDABLE := [
@@ -337,6 +338,7 @@ const REBINDABLE := [
 	["perk_select", "특전 선택", "특전 게이지가 차면 특전 창을 엽니다"], ["perk_panel", "특전 설명", "고른 특전과 설명을 봅니다"],
 	["attribute", "속성 정보", "기체 속성과 카드 확률을 봅니다"], ["select_card_1", "카드 1", "첫째 카드를 고릅니다"],
 	["select_card_2", "카드 2", "둘째 카드를 고릅니다"], ["select_card_3", "카드 3", "셋째 카드를 고릅니다"],
+	["card_reroll", "카드 교체", "마우스를 둔 카드를 새로고침합니다"],
 	["help", "운석 도감", "이번 판에 만난 운석을 봅니다"], ["probability", "뽑기 확률", "카드 등급 확률을 봅니다"],
 	["light_pause", "일시 정지", "잠시 멈추고 설명을 읽습니다"], ["pause_codex", "메뉴", "일시정지 메뉴와 설정을 엽니다"],
 	["give_up", "출격 포기", "메뉴에서 출격을 포기합니다"], ["mute_audio", "소리 끄기", "모든 소리를 끄고 켭니다"],

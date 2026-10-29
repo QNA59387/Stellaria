@@ -545,6 +545,14 @@ func _on_cards_requested() -> void:
 	_show_cards()
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 교체 by key (user 2026-10-29): R rerolls the level-up card under the mouse while rerolls are left.
+	if event.is_action_pressed("card_reroll") and not event.is_echo() and modal_kind == "cards" and _is_basic_draw() and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0 and state.level_rerolls_left > 0:
+		var under := _card_under_mouse()
+		if under >= 0:
+			get_viewport().set_input_as_handled()
+			if _needs_reveal(under): manual_reveals[under] = card_age - CardView.FLIP_TIME - 0.01
+			_reroll_level_card(under)
+			return
 	if tutorial != null and tutorial.done and event.is_action_pressed("confirm_action") and not event.is_echo():
 		# Marked first: the scene is replaced at once.
 		get_viewport().set_input_as_handled()
@@ -1435,7 +1443,7 @@ func _show_cards() -> void:
 			reroll.size = CARD_CELL
 			reroll.custom_minimum_size = CARD_CELL
 			reroll.disabled = state.level_rerolls_left <= 0 or not _card_pickable(i)
-			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침"
+			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침 · 카드에 마우스를 두고 R"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲ 등급 상승", _upgrade_level_card.bind(i))
@@ -1604,6 +1612,13 @@ func _upgrade_level_card(index: int) -> void:
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
 		card_hint.text = {"success": "등급 상승 성공!", "fail": "등급 상승 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+
+## The level-up card under the mouse, or -1.
+func _card_under_mouse() -> int:
+	for i in card_buttons.size():
+		var button: Button = card_buttons[i]
+		if is_instance_valid(button) and button.get_global_rect().has_point(button.get_global_mouse_position()): return i
+	return -1
 
 ## A card 등급 상승 can try now (the green frame on it, CardView).
 func card_can_lift(index: int) -> bool:

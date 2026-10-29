@@ -19,6 +19,7 @@ func run() -> void:
 	check(app.keys_of("move_up") == [KEY_KP_8, KEY_I], "giving one slot the other's key swaps the two")
 	app.set_key("move_down", KEY_I, 1)
 	check(app.keys_of("move_down").has(KEY_I) and not app.keys_of("move_up").has(KEY_I), "a key taken from another action is handed over")
+	check(app.keys_of("card_reroll") == [KEY_R] and app.REBINDABLE.any(func(e: Array) -> bool: return String(e[0]) == "card_reroll"), "R rerolls the card under the mouse and can be rebound")
 	app.key_overrides = saved
 	app._save_keys()
 	app._apply_keys()
