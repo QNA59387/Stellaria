@@ -51,10 +51,21 @@ static var HEADINGS: Array[Vector2] = _headings()
 static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 	var s: RefCounted = current
 	if s == null or desired.length_squared() < 0.01: return desired
+	# Between decisions the last heading holds: answered first, before any other check (2026-10-30 perf: the checks below ran for
+	# every meteor every frame). A newly empowered meteor notices at its next decision, a few tenths of a second later.
+	if e.has("ai_dir"):
+		var wait := float(e.ai_t) - dt
+		if wait > 0.0:
+			e.ai_t = wait
+			return Vector2(e.ai_dir) * desired.length() * float(e.ai_pace)
+	if bool(e.get("ai_skip", false)): return desired
 	var kind := int(e.kind)
-	if kind in SKIP or not ROLE.has(kind) or bool(e.get("hatchling", false)) or bool(e.get("boss_summoned", false)) or e.has("mini_cutter"): return desired
+	if kind in SKIP or not ROLE.has(kind) or bool(e.get("hatchling", false)) or bool(e.get("boss_summoned", false)) or e.has("mini_cutter"):
+		e.ai_skip = true
+		return desired
 	var speed := desired.length()
 	var player: Vector2 = s.player
+	_refresh(s)
 	var role: String = ROLE[kind]
 	if role == "comet":
 		var lead: Vector2 = player + Vector2(s.velocity) * COMET_LEAD * COMET_SHARE
@@ -162,20 +173,20 @@ static func _rank_near(s: RefCounted, e: Dictionary, anchor: Dictionary, wanted:
 
 ## The middle of the other meteors (the ranged ones only with `ranged_only`), or Vector2.INF when there are none.
 static func _allies_centre(s: RefCounted, e: Dictionary, ranged_only: bool = false) -> Vector2:
-	var sum := Vector2.ZERO
-	var n := 0
-	for other: Dictionary in s.enemies:
-		if other == e or other.hp <= 0: continue
-		var role: String = ROLE.get(int(other.kind), "")
-		if role == "" or (ranged_only and role != "ranged"): continue
-		sum += Vector2(other.pos)
-		n += 1
+	# From the tick's sums, without `e` itself (2026-10-30 perf: was a pass over every meteor per decision).
+	var key := "ranged" if ranged_only else "all"
+	var sum: Vector2 = _tick[key + "_sum"]
+	var n: int = _tick[key + "_n"]
+	var role: String = ROLE.get(int(e.kind), "")
+	if e.hp > 0 and role != "" and (not ranged_only or role == "ranged"):
+		sum -= Vector2(e.pos)
+		n -= 1
 	return sum / float(n) if n > 0 else Vector2.INF
 
 static func _nearest(s: RefCounted, e: Dictionary, kind: int, reach: float, plain_only: bool = false) -> Dictionary:
 	var best: Dictionary = {}
 	var best_d := reach
-	for other: Dictionary in s.enemies:
+	for other: Dictionary in _tick.get("kind_%d" % kind, []):
 		if other == e or int(other.kind) != kind or other.hp <= 0: continue
 		if plain_only and bool(other.get("infected", false)): continue
 		var d := Vector2(other.pos).distance_to(e.pos)
@@ -197,3 +208,25 @@ static func _softmax_pick(scores: Array[float], temperature: float) -> int:
 		roll -= weights[i]
 		if roll <= 0.0: return i
 	return weights.size() - 1
+
+## What every decision of one tick shares (2026-10-30 perf): the allies' position sums and the 강화 / 방패 meteors.
+static var _tick: Dictionary = {}
+static func _refresh(s: RefCounted) -> void:
+	if int(_tick.get("frame", -1)) == int(s.get_instance_id()) + int(s.elapsed * 1000.0): return
+	var all_sum := Vector2.ZERO
+	var all_n := 0
+	var ranged_sum := Vector2.ZERO
+	var ranged_n := 0
+	var amps: Array = []
+	var shields: Array = []
+	for other: Dictionary in s.enemies:
+		if other.hp <= 0: continue
+		var kind := int(other.kind)
+		if kind == 10: amps.append(other)
+		elif kind == 23: shields.append(other)
+		var role: String = ROLE.get(kind, "")
+		if role == "": continue
+		all_sum += Vector2(other.pos); all_n += 1
+		if role == "ranged": ranged_sum += Vector2(other.pos); ranged_n += 1
+	_tick = {"frame": int(s.get_instance_id()) + int(s.elapsed * 1000.0), "all_sum": all_sum, "all_n": all_n, "ranged_sum": ranged_sum, "ranged_n": ranged_n,
+		"kind_10": amps, "kind_23": shields}

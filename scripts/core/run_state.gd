@@ -237,6 +237,7 @@ var flame_on := false
 var flame_tick := 0.0
 var flame_puffs: Array[Dictionary] = []
 var flame_spawn := 0.0
+var flame_recycle := 0
 const FLAME_TICK := 0.12
 const FLAME_HALF_ANGLE := PI / 6.0 # a 60 degree cone
 const FLAME_PUFF_LIFE := 0.62
@@ -710,6 +711,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if int(enemy.kind) in BossFlow.KINDS:
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
+		Hack.step_ally_attack(self, enemy, enemy_dt)
 		if SpecialEnemies.step(self, enemy, enemy_dt, dt):
 			_infected_chase(enemy, enemy_dt)
 			continue
@@ -993,9 +995,26 @@ func _scale_enemy_health(enemy: Dictionary) -> void:
 ## rushers keep their scripted paths.
 func _bump_enemies() -> void:
 	var count := enemies.size()
-	for i in count:
-		var a: Dictionary = enemies[i]
-		for j in range(i + 1, count):
+	if count < 2: return
+	# Sweep and prune (2026-10-30 perf): sorted by x, a meteor is only tested against those within reach along x -- every pair
+	# (1,225 for 50 meteors) cost 0.34 ms a frame here, about 3 ms on the target laptop.
+	var xs := PackedFloat32Array()
+	xs.resize(count)
+	var widest := 0.0
+	for k in count:
+		xs[k] = float(enemies[k].pos.x)
+		widest = maxf(widest, float(enemies[k].radius))
+	var order: Array = range(count)
+	order.sort_custom(func(p: int, q: int) -> bool: return xs[p] < xs[q])
+	for oi in count:
+		var first: int = order[oi]
+		var first_reach: float = float(enemies[first].radius) + widest
+		for oj in range(oi + 1, count):
+			var second: int = order[oj]
+			if xs[second] - xs[first] >= first_reach: break
+			var i := mini(first, second)
+			var j := maxi(first, second)
+			var a: Dictionary = enemies[i]
 			var b: Dictionary = enemies[j]
 			# Distance first (2026-10-29 optimisation): most pairs are apart, and the path test is a function call per meteor.
 			var offset: Vector2 = b.pos - a.pos
@@ -1401,14 +1420,14 @@ func flame_ray_segments(direction: Vector2) -> Array[Dictionary]:
 		var first: Array = Synergy.ray_exit(wall_box, player, ray)
 		var wall_at: Vector2 = player + ray * float(first[0])
 		result.append({"from": player, "to": wall_at, "reflected": false})
-		if stat("perk_bounce") > 0.0 and not StartUpgrades.active(self, "su_flare_ring"):
+		if stat("perk_bounce") > 0.0:
 			var back := ray
 			if bool(first[1]): back.x = -back.x
 			else: back.y = -back.y
 			var second: Array = Synergy.ray_exit(wall_box, wall_at, back)
 			result.append({"from": wall_at, "to": wall_at + back * float(second[0]), "reflected": true})
 		return result
-	if stat("perk_bounce") <= 0.0 or StartUpgrades.active(self, "su_flare_ring"):
+	if stat("perk_bounce") <= 0.0:
 		result.append({"from": player, "to": player + ray * reach, "reflected": false})
 		return result
 	var box := (bounce_box if bounce_box.has_area() else field).grow(-4.0)
@@ -1454,12 +1473,21 @@ func _flame_segment_covers(segment: Dictionary, at: Vector2, radius: float) -> b
 	return (start + delta * along).distance_to(at) <= radius + 3.0
 
 func flame_laser_hits(at: Vector2, radius: float) -> Dictionary:
+	return flame_segment_hits(flame_fan_segments(), at, radius)
+
+## Reflection/laser rays are invariant during one damage tick. Build them once and share them across every candidate.
+func flame_fan_segments() -> Array:
+	var rays: Array = []
+	for direction in flame_fan_directions(): rays.append(flame_ray_segments(direction))
+	return rays
+
+func flame_segment_hits(rays_cache: Array, at: Vector2, radius: float) -> Dictionary:
 	var direct := false
 	var reflected := false
 	var rays := 0
-	for direction in flame_fan_directions():
+	for segments: Array in rays_cache:
 		var touched := false
-		for segment: Dictionary in flame_ray_segments(direction):
+		for segment: Dictionary in segments:
 			if not _flame_segment_covers(segment, at, radius): continue
 			touched = true
 			if bool(segment.reflected): reflected = true
@@ -1476,8 +1504,7 @@ static func laser_ray_factor(rays: int) -> float:
 	return minf(LASER_RAY_MAX, 1.0 + LASER_RAY_STEP * float(maxi(0, rays - 1)))
 
 func flame_reflected_covers(at: Vector2, radius: float) -> bool:
-	for direction in flame_fan_directions():
-		var segments := flame_ray_segments(direction)
+	for segments: Array in flame_fan_segments():
 		if segments.size() >= 2 and _flame_segment_covers(segments[1], at, radius): return true
 	return false
 
@@ -1493,7 +1520,8 @@ func flame_covers(at: Vector2, radius: float) -> bool:
 
 func _flamethrower(dt: float) -> void:
 	# The picture: puffs born at the nozzle drift out to the reach and fade; a capped pool, fewer on the low graphics levels.
-	for puff: Dictionary in flame_puffs.duplicate():
+	for puff_index in range(flame_puffs.size() - 1, -1, -1):
+		var puff: Dictionary = flame_puffs[puff_index]
 		puff.age = float(puff.age) + dt
 		var edge: Rect2 = (bounce_box if bounce_box.has_area() else field).grow(-4.0)
 		var next: Vector2 = Vector2(puff.pos) + Vector2(puff.vel) * dt
@@ -1510,25 +1538,37 @@ func _flamethrower(dt: float) -> void:
 			var step := Vector2(puff.vel).length() * dt
 			puff.vel = Vector2(puff.pos).direction_to(player) * Vector2(puff.vel).length()
 			if Vector2(puff.pos).distance_to(player) <= step + 12.0:
-				flame_puffs.erase(puff); continue
+				flame_puffs.remove_at(puff_index); continue
 		puff.pos = Vector2(puff.pos) + Vector2(puff.vel) * dt
 		if (not bool(puff.get("returning", false)) and float(puff.age) >= FLAME_PUFF_LIFE) or float(puff.get("return_age", 0.0)) >= FLAME_PUFF_LIFE * 2.0:
-			flame_puffs.erase(puff)
+			flame_puffs.remove_at(puff_index)
 	if not flame_on:
 		flame_tick = 0.0
 		return
 	var ring: bool = StartUpgrades.active(self, "su_flare_ring")
 	var laser_flame := stat("perk_laser") > 0.0
-	if laser_flame: flame_puffs.clear()
+	if laser_flame:
+		flame_puffs.clear()
+		flame_recycle = 0
 	else: flame_spawn += dt * (90.0 if ring else 32.0) * flame_rate_factor()
 	var cap := 70 if ring else 36
 	while not laser_flame and flame_spawn >= 1.0:
 		flame_spawn -= 1.0
-		if flame_puffs.size() >= cap: flame_puffs.pop_front()
 		var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
 		var direction := Vector2.from_angle(rng.randf() * TAU) if ring else facing.rotated(rng.randf_range(-flame_half_angle(), flame_half_angle()) * 0.9)
 		var speed := flame_reach() / FLAME_PUFF_LIFE * rng.randf_range(0.85, 1.05)
-		flame_puffs.append({"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0, "seed": rng.randf(), "returning": stat("perk_boomerang") > 0.0, "turned": false, "bounced": false, "return_age": 0.0})
+		var values := {"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0,
+			"seed": rng.randf(), "returning": stat("perk_boomerang") > 0.0, "turned": false, "bounced": false, "return_age": 0.0}
+		if flame_puffs.size() < cap:
+			flame_puffs.append(values)
+		else:
+			# The visual pool is a ring buffer: high fire rate refreshes an existing puff instead of shifting the array and allocating
+			# another dictionary every time. Damage remains the continuous-area calculation below.
+			flame_recycle %= cap
+			var recycled: Dictionary = flame_puffs[flame_recycle]
+			recycled.clear()
+			recycled.merge(values)
+			flame_recycle = (flame_recycle + 1) % cap
 	# The damage: steady ticks to everything inside.
 	flame_tick += dt
 	if flame_tick < FLAME_TICK: return
@@ -1536,12 +1576,20 @@ func _flamethrower(dt: float) -> void:
 	flame_tick = 0.0
 	var amount := flame_dps() * span
 	var covered: Array[Dictionary] = []
-	for candidate: Dictionary in enemies + boss_cores:
-		if candidate.hp <= 0: continue
-		var candidate_hits: Dictionary = flame_laser_hits(candidate.pos, float(candidate.radius)) if laser_flame else {}
-		var candidate_direct: bool = bool(candidate_hits.direct) if laser_flame else flame_covers(candidate.pos, float(candidate.radius))
-		var candidate_reflected: bool = bool(candidate_hits.reflected) if laser_flame else flame_reflected_covers(candidate.pos, float(candidate.radius))
-		if candidate_direct or candidate_reflected: covered.append({"enemy": candidate, "direct": candidate_direct, "reflected": candidate_reflected, "rays": int(candidate_hits.get("rays", 1)) if laser_flame else 1})
+	var can_reflect := stat("perk_bounce") > 0.0
+	var shared_rays: Array = flame_fan_segments() if laser_flame or can_reflect else []
+	var reach := flame_reach()
+	for candidates: Array in [enemies, boss_cores]:
+		for candidate: Dictionary in candidates:
+			if candidate.hp <= 0: continue
+			# Every finite segment remains inside the original reach, including a remaining-range wall bounce.
+			# Reject distant enemies before testing the fan rays; laser flame reaches the walls and cannot use this bound.
+			var broad_radius := reach + float(candidate.radius) + 3.0
+			if not laser_flame and player.distance_squared_to(Vector2(candidate.pos)) > broad_radius * broad_radius: continue
+			var candidate_hits: Dictionary = flame_segment_hits(shared_rays, candidate.pos, float(candidate.radius)) if laser_flame or can_reflect else {}
+			var candidate_direct: bool = bool(candidate_hits.direct) if laser_flame else flame_covers(candidate.pos, float(candidate.radius))
+			var candidate_reflected: bool = bool(candidate_hits.get("reflected", false)) if can_reflect or laser_flame else false
+			if candidate_direct or candidate_reflected: covered.append({"enemy": candidate, "direct": candidate_direct, "reflected": candidate_reflected, "rays": int(candidate_hits.get("rays", 1)) if laser_flame else 1})
 	var ring_factor := 1.0
 	if ring: ring_factor += StartUpgrades.value(self, "su_flare_ring", "enemy_damage", 0.05) * float(covered.size())
 	for entry: Dictionary in covered:
@@ -1553,7 +1601,9 @@ func _flamethrower(dt: float) -> void:
 		# perk's +30% is added on top instead of dividing that baseline among rays.
 		# A wall-reflected segment retains the reflection perk's +50% modifier.
 		var path_damage := amount * ring_factor * (1.3 if laser_flame else 1.0) * (2.0 if stat("perk_boomerang") > 0.0 else 1.0)
-		if reflected and not direct: path_damage *= 1.5
+		# A ring already covers every direction, so its reflected path overlaps the direct circle; reflected contact still earns the
+		# perk's +50%. The cone keeps the old reflected-only rule to avoid double-rewarding an overlap.
+		if reflected and (ring or not direct): path_damage *= 1.5
 		if laser_flame: path_damage *= laser_ray_factor(int(entry.rays))
 		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit"))
 		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
@@ -1564,19 +1614,21 @@ func _flamethrower(dt: float) -> void:
 
 ## 전방위 화염: each ring grows from the ship to the cone's reach over its time and burns every enemy it passes, once.
 func _step_flame_rings(dt: float) -> void:
-	for ring: Dictionary in flame_rings.duplicate():
+	for ring_index in range(flame_rings.size() - 1, -1, -1):
+		var ring: Dictionary = flame_rings[ring_index]
 		var before: float = float(ring.r)
 		ring.age = float(ring.age) + dt
 		ring.r = float(ring.reach) * clampf(float(ring.age) / float(ring.time), 0.0, 1.0)
-		for enemy: Dictionary in enemies + boss_cores:
-			if enemy.hp <= 0 or (ring.hit as Dictionary).has(enemy.id): continue
-			var d: float = player.distance_to(enemy.pos)
-			if d - float(enemy.radius) <= float(ring.r) and d + float(enemy.radius) >= before - 30.0:
-				ring.hit[enemy.id] = true
-				var flame := {"damage": float(ring.damage), "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0}
-				if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, float(ring.damage))
-				else: Effects.impact(self, flame, enemy)
-		if float(ring.age) >= float(ring.time): flame_rings.erase(ring)
+		for candidates: Array in [enemies, boss_cores]:
+			for enemy: Dictionary in candidates:
+				if enemy.hp <= 0 or (ring.hit as Dictionary).has(enemy.id): continue
+				var d: float = player.distance_to(enemy.pos)
+				if d - float(enemy.radius) <= float(ring.r) and d + float(enemy.radius) >= before - 30.0:
+					ring.hit[enemy.id] = true
+					var flame := {"damage": float(ring.damage), "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0}
+					if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, float(ring.damage))
+					else: Effects.impact(self, flame, enemy)
+		if float(ring.age) >= float(ring.time): flame_rings.remove_at(ring_index)
 
 func barrel_stage() -> int:
 	if int(owned.get("volley", 0)) > 0: return 3
@@ -1748,12 +1800,14 @@ func _grid_build() -> void:
 		_grid[cell] = bucket # packed arrays are values: store it back
 
 func _grid_near(from: Vector2, to: Vector2, bullet_radius: float) -> Array:
-	var all: Array = enemies + boss_cores
-	if _grid.is_empty() or all.size() != _grid_list.size(): return all
+	# `_grid_list` is already the exact ordered combined list. Reuse it instead of allocating
+	# enemies + boss_cores for every bullet and every pierced-contact iteration.
+	if _grid.is_empty(): return _grid_list
+	if enemies.size() + boss_cores.size() != _grid_list.size(): return enemies + boss_cores
 	var reach := _grid_reach + bullet_radius + GRID_SLACK
 	var low := Vector2i(((from.min(to) - Vector2(reach, reach)) / GRID_CELL).floor())
 	var high := Vector2i(((from.max(to) + Vector2(reach, reach)) / GRID_CELL).floor())
-	if (high.x - low.x + 1) * (high.y - low.y + 1) > _grid.size(): return all
+	if (high.x - low.x + 1) * (high.y - low.y + 1) > _grid.size(): return _grid_list
 	var picked := PackedInt32Array()
 	for x in range(low.x, high.x + 1):
 		for y in range(low.y, high.y + 1):

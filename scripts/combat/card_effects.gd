@@ -317,6 +317,13 @@ const HOSTILE_SCALE := 1.4
 const SUN_HALF_WIDTH := 56.25 * 1.5 # 태양광선 50% wider (2026-10-29)
 
 static func hostile_step(s: RefCounted, dt: float) -> void:
+	# Worked out once a tick, not per shot (2026-10-30 perf: 236 shots cost 0.32 ms a frame here, ~3 ms on the target laptop).
+	var centre: Vector2 = s.hit_center()
+	var catch_radius: float = s.hit_radius()
+	var cull: Rect2 = s.cull_rect()
+	var base_scale: float = maxf(0.3, 1 - s.stat("slow"))
+	var no_fields: bool = s.fields.is_empty()
+	var wells := mini(4, int(s.stat("gravity")))
 	for bullet: Dictionary in s.hostile.duplicate():
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
 		if float(bullet.get("curve_rate", 0.0)) != 0.0:
@@ -340,12 +347,12 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				bullet.velocity = Vector2.from_angle(lerp_angle(current_angle,target_angle,turn_step))*speed
 				bullet.turn_left = maxf(0,float(bullet.turn_left)-dt)
 		var previous: Vector2 = bullet.pos
-		bullet.pos += bullet.velocity*dt*motion_scale(s,bullet.pos,true)
+		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
 		# Source: hostile shots pass through the wreck during the death sequence.
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
-		if not s.dying and s.segment_hits(previous,bullet.pos,s.hit_center(),s.hit_radius()+radius):
+		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius):
 			if s.shield_up():
 				s.shield_hit_pos = s.shield_draw_center()+s.shield_draw_center().direction_to(bullet.pos)*s.shield_draw_radius() # the ripple on the drawn rim
 				s.shield_hit = 1.0
@@ -355,7 +362,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			s.hurt(float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE), bool(bullet.get("lethal",false)))
 			s.hostile.erase(bullet)
 			continue
-		var count := mini(4,int(s.stat("gravity")))
+		var count := wells
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*1.8+i*TAU/count)*84
 			var distance: float = at.distance_to(bullet.pos)
@@ -367,7 +374,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				bullet.velocity += bullet.pos.direction_to(at)*pow(1-distance/110,2)*1900*dt
 				break
 		# Source: -40..1320 by Arcade y -40..770, i.e. 50 px above to 40 px below the screen here.
-		if bullet.age >= 16 or not s.cull_rect().has_point(bullet.pos): s.hostile.erase(bullet)
+		if bullet.age >= 16 or not cull.has_point(bullet.pos): s.hostile.erase(bullet)
 	while s.hostile.size() > 240: s.hostile.pop_front()
 
 static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool = false) -> void:
