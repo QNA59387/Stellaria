@@ -44,7 +44,7 @@ func _draw() -> void:
 	var at := Vector2(centre.x - width * 0.5, centre.y + font_size * 0.32)
 	draw_string_outline(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 8, Color(0.02, 0.15, 0.25, 0.9 * appear))
 	draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.93, 0.98, 1.0, appear))
-	var hint := "일시정지 버튼이나 Pause 키로 계속  ·  ESC 메뉴"
+	var hint := "P 키나 일시정지 버튼으로 계속  ·  ESC 메뉴"
 	var small := Fonts.ui_bold()
 	var hint_w := small.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	var pulse := 0.65 + 0.35 * sin(t * 3.0)

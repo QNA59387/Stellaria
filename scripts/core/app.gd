@@ -317,10 +317,10 @@ func _register_inputs() -> void:
 		"move_up": [KEY_W, KEY_UP], "move_down": [KEY_S, KEY_DOWN],
 		"pause_codex": [KEY_ESCAPE], "confirm_action": [KEY_ENTER, KEY_KP_ENTER],
 		"select_card_1": [KEY_1], "select_card_2": [KEY_2], "select_card_3": [KEY_3],
-		"probability": [KEY_P], "help": [KEY_H], "mute_audio": [KEY_M],
+		"probability": [KEY_O], "help": [KEY_H], "mute_audio": [KEY_M],
 		"toggle_fullscreen": [KEY_F11], "performance": [KEY_F3],
 		"give_up": [KEY_Q], "leaderboard": [KEY_R], "switch_report": [KEY_TAB],
-		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE], "light_pause": [KEY_PAUSE],
+		"tutorial": [KEY_T], "dash": [KEY_Q], "attribute": [KEY_E], "perk_panel": [KEY_F], "perk_select": [KEY_ALT], "ultimate": [KEY_SPACE], "light_pause": [KEY_PAUSE, KEY_P], # P pauses (user 2026-10-29); 확률 moved to O
 	}
 	for action: String in bindings:
 		if not InputMap.has_action(action):

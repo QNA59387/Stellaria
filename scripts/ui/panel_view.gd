@@ -28,6 +28,7 @@ const MUTED := Color(0.55, 0.65, 0.76)
 signal tab_selected(tab: int)
 signal resume_requested
 signal give_up_requested
+signal pause_requested
 
 var state: RefCounted
 var catalog: Dictionary = {}
@@ -123,6 +124,8 @@ func fill(column: VBoxContainer, index: int) -> void:
 	column.add_child(actions)
 	close_button = _action(actions, "계속하기 / ESC" if in_run else "닫기 / ESC", ACCENT, func() -> void: resume_requested.emit())
 	if in_run and tab == Info.PAUSE:
+		# 2026-10-29 (user): the ESC panel also offers a plain pause -- the field stays dimmed and still until P or the button.
+		_action(actions, "일시 정지 / P", Color(1.0, 0.85, 0.4), func() -> void: pause_requested.emit())
 		give_up_button = _action(actions, "출격 포기 / Q", Color(1.0, 0.4, 0.45), func() -> void: give_up_requested.emit())
 	close_button.grab_focus()
 

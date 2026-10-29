@@ -178,6 +178,7 @@ func _ready() -> void:
 	panel.tab_selected.connect(_show_panel)
 	panel.resume_requested.connect(_resume)
 	panel.give_up_requested.connect(_ask_give_up)
+	panel.pause_requested.connect(_pause_from_panel)
 	var world := World.new()
 	world.name = "World"
 	add_child(world)
@@ -563,6 +564,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("light_pause") and not event.is_echo() and modal_kind == "" and not state.over:
 		_show_light_pause()
+		get_viewport().set_input_as_handled()
+		return
+	if PanelView.is_panel(modal_kind) and modal_kind == "pause" and not event.is_echo() and event.is_action_pressed("light_pause"):
+		_pause_from_panel() # P on the ESC panel: its 일시 정지 button
 		get_viewport().set_input_as_handled()
 		return
 	if state.paused and PanelView.is_panel(modal_kind) and not event.is_echo() and (event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")):
@@ -1704,6 +1709,11 @@ func _on_pause_button() -> void:
 	if modal_kind == "light_pause": _end_light_pause()
 	elif modal_kind == "": _show_light_pause()
 	else: _show_pause()
+
+## The ESC panel's 일시 정지 (2026-10-29): close the panel and hold the field in the light pause instead.
+func _pause_from_panel() -> void:
+	_resume()
+	_show_light_pause()
 
 func _show_light_pause() -> void:
 	if state.over or state.dying or modal_kind != "": return

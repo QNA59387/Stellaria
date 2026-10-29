@@ -50,7 +50,6 @@ func _ready() -> void:
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
 	open_button.set("primary", true)
 	open_button.custom_minimum_size = Vector2(520, 64)
-	_button(column, "튜토리얼 체험  /  T", start_tutorial)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
@@ -116,9 +115,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_display()
 			get_viewport().set_input_as_handled()
 		return
-	if ranking != null or ship_select != null or event.is_echo(): return
+	if ranking != null or ship_select != null or guide != null or event.is_echo(): return
 	if event.is_action_pressed("leaderboard"): open_ranking()
-	elif event.is_action_pressed("tutorial"): start_tutorial()
 	elif event.is_action_pressed("confirm_action"):
 		# A focused entry is pressed by ENTER itself (on release); starting here would ignore the focus.
 		if get_viewport().gui_get_focus_owner() is Button: return
@@ -176,7 +174,23 @@ func close_ranking() -> void:
 	open_button.grab_focus()
 
 ## The start entry opens the ship selection (menu -> ship -> launch).
+## 게임 시작 (user 2026-10-29): the game guide comes first every time (skippable), then the ship choice. The hands-on tutorial run
+## and its menu entry are gone.
+var guide: Control
 func start_game(as_tutorial: bool = false) -> void:
+	if ship_select != null or ranking != null or guide != null: return
+	if not as_tutorial:
+		guide = load("res://scripts/ui/tutorial_slides.gd").new()
+		guide.name = "GameGuide"
+		entries.hide()
+		add_child(guide)
+		guide.finished.connect(func() -> void:
+			guide = null
+			_open_ship_select(), CONNECT_DEFERRED)
+		return
+	_open_ship_select(as_tutorial)
+
+func _open_ship_select(as_tutorial: bool = false) -> void:
 	if ship_select != null or ranking != null: return
 	pending_tutorial = as_tutorial
 	entries.hide()

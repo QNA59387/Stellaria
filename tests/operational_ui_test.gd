@@ -117,8 +117,8 @@ func verify() -> void:
 	check(run.state.paused and run.state.elapsed == 0.0,"the run stays paused while browsing")
 	press(KEY_ESCAPE)
 	check(not run.state.paused and run.modal_kind == "" and not run.overlay.visible,"ESC closes the panel from any tab")
-	press(KEY_P)
-	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("카드 등급"),"P opens the odds tab")
+	press(KEY_O)
+	check(run.state.paused and run.modal_kind == "probability" and all_text(run.modal_column).contains("카드 등급"),"O opens the odds tab (P pauses, 2026-10-29)")
 	press(KEY_H)
 	check(run.modal_kind == "codex" and run.panel.book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size() == catalog.meteors.size() - 3,"H switches to the meteor codex (the three removed meteors are not listed)")
 	press(KEY_ENTER)
@@ -129,7 +129,7 @@ func verify() -> void:
 	check(not run.state.paused and not run.give_up_confirm and not run.state.over,"Q does nothing outside the pause panel")
 	press(KEY_ESCAPE); press(KEY_Q)
 	check(run.give_up_confirm and run.modal_kind == "give_up" and run.state.paused and not run.state.over,"Q on the pause panel asks for confirmation")
-	press(KEY_RIGHT); press(KEY_P); press(KEY_H)
+	press(KEY_RIGHT); press(KEY_O); press(KEY_H)
 	check(run.modal_kind == "give_up" and run.give_up_confirm,"tab and hotkeys do not leave the confirmation")
 	press(KEY_ESCAPE)
 	check(not run.give_up_confirm and run.modal_kind == "pause" and run.state.paused and not run.state.over,"ESC cancels and returns to the pause panel")
@@ -139,7 +139,7 @@ func verify() -> void:
 	press(KEY_Q)
 	check(run.state.over and not run.give_up_confirm and run.modal_kind == "result" and run.overlay.visible,"Q confirms: the run ends on the result screen")
 	check(run.result.page == "stats" and not run.result.saved,"the result of a given-up run is an ordinary unsaved report")
-	press(KEY_ESCAPE); press(KEY_P); press(KEY_H); press(KEY_Q)
+	press(KEY_ESCAPE); press(KEY_O); press(KEY_H); press(KEY_Q)
 	check(run.modal_kind == "result" and not run.give_up_confirm,"panel keys do nothing on the result screen")
 	run.queue_free(); await process_frame
 	run = new_run(); await process_frame
@@ -162,12 +162,12 @@ func verify() -> void:
 	run._physics_process(1.0)
 	press(KEY_1); press(KEY_2); press(KEY_3)
 	check(run.state.cards == offered and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size() and run.card_age == 0.7,"number keys pick nothing and the reveal clock stands still under the panel")
-	press(KEY_RIGHT); press(KEY_H); press(KEY_P)
+	press(KEY_RIGHT); press(KEY_H); press(KEY_O)
 	check(run.modal_kind == "probability" and run.state.cards == offered,"tabs and hotkeys work over the cards")
 	press(KEY_ESCAPE)
 	check(run.modal_kind == "cards" and run.overlay.visible and run.state.paused == was_paused and run.card_buttons.size() == 3 and run.card_age == 0.7 and run.state.cards == offered,"ESC returns to the same cards")
-	press(KEY_P)
-	check(run.modal_kind == "probability","P shows the odds during a card choice")
+	press(KEY_O)
+	check(run.modal_kind == "probability","O shows the odds during a card choice")
 	press(KEY_ENTER)
 	check(run.modal_kind == "cards" and run.state.owned.size() == run.state.Ships.by_id(run.state.ship_id).cards.size(),"ENTER closes the panel and does not pick a card")
 	run.card_age = 10.0; run.reveal_all_cards(); run._update_hud(); press(KEY_2)
@@ -241,18 +241,20 @@ func verify() -> void:
 	app.settings_path = work.path_join("missing-folder").path_join("settings.json")
 	check(not app.remember_discovered({6:true}) and app.discovered.has(6),"a failed write is reported and the discovery stays in memory")
 
-	# --- Main menu: no codex; the tutorial prototype has its own entry and T shortcut.
+	# --- Main menu: no codex; no tutorial entry -- 게임 시작 opens the game guide first (user 2026-10-29).
 	app.settings_path = work.path_join("settings.json"); app.load_settings()
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); await process_frame
 	var menu_text := all_text(menu)
-	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and menu_text.contains("튜토리얼 체험"),"the menu offers play, tutorial, ranking and settings, with no codex")
+	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and not menu_text.contains("튜토리얼"),"the menu offers play, ranking and settings, with no codex or tutorial entry")
 	press(KEY_H); await process_frame
 	check(menu.get_node_or_null("Codex") == null and menu.entries.visible,"H still does nothing on the menu")
-	press(KEY_T); await process_frame
-	check(menu.ship_select != null and bool(menu.ship_select.tutorial_preview),"T opens the tutorial pre-flight screen")
-	press(KEY_ESCAPE); await process_frame
-	check(menu.ship_select == null and menu.entries.visible,"ESC returns from tutorial pre-flight to the menu")
+	menu.start_game(); await process_frame
+	check(menu.guide != null and menu.ship_select == null,"게임 시작 opens the game guide first")
+	press(KEY_ESCAPE); await process_frame; await process_frame
+	check(menu.guide == null and menu.ship_select != null,"ESC skips the guide to the ship choice")
+	menu.close_ship_select(); await process_frame
+	check(menu.ship_select == null and menu.entries.visible,"closing the ship choice returns to the menu")
 	press(KEY_R)
 	check(menu.ranking != null,"R opens the ranking")
 	press(KEY_H)
