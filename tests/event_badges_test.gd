@@ -33,8 +33,8 @@ func verify() -> void:
 	var boss: Dictionary = Badges.EVENT_BADGES[4]
 	check(Badges.evaluate(Badges.EVENT_BADGES,Badges.event_row_metrics(row("a","d",0,0,0,0,null,null))).boss == 0 and Badges.event_row_badges(row("a","d",0,0,0,0,50.0,null)).boss == 1 and Badges.event_row_badges(row("a","d",0,0,0,0,50.0,200.0)).boss == 2 and Badges.event_row_badges(row("a","d",0,0,0,0,50.0,90.0)).boss == 3,"saved rows get their boss grade from the two boss times")
 	check(Badges.event_value(boss,Badges.event_row_metrics(row("a","d",0,0,0,0,null,null))) == "미격파" and Badges.event_value(boss,Badges.event_row_metrics(row("a","d",0,0,0,0,50.0,null))) == "중간 보스 격파" and Badges.event_value(boss,Badges.event_row_metrics(row("a","d",0,0,0,0,50.0,200.25))) == "최종 보스 격파 (200.2초)" and Badges.event_value(boss,Badges.event_row_metrics(row("a","d",0,0,0,0,50.0,90.0))) == "최종 보스 신속 격파 (90.0초)","boss value text")
-	check(Badges.event_condition(boss,0) == "중간 보스 격파" and Badges.event_condition(boss,1) == "최종 보스 격파" and Badges.event_condition(boss,2) == "최종 보스를 120초 안에 격파","boss conditions")
-	check(Badges.event_next(Badges.EVENT_BADGES[0],0) == "10,000 이상" and Badges.event_next(Badges.EVENT_BADGES[1],1) == "450초 이상" and Badges.event_next(boss,2) == "최종 보스를 120초 안에 격파" and Badges.event_next(boss,3) == "최고 등급 달성","next condition per grade")
+	check(Badges.event_condition(boss,0) == "중간 보스 격파" and Badges.event_condition(boss,1) == "최종 보스 격파" and Badges.event_condition(boss,2) == "최종 보스를 150초 안에 격파","boss conditions")
+	check(Badges.event_next(Badges.EVENT_BADGES[0],0) == "10,000 이상" and Badges.event_next(Badges.EVENT_BADGES[1],1) == "360초 이상" and Badges.event_next(boss,2) == "최종 보스를 150초 안에 격파" and Badges.event_next(boss,3) == "최고 등급 달성","next condition per grade")
 	# A stored grade is never trusted: the numbers decide.
 	var forged := row("x","d",5,5,5,5,null,null); forged["badges"] = {"score":3,"boss":3}
 	check(Badges.event_row_badges(forged) == {"score":0,"survival":0,"kills":0,"combo":0,"boss":0},"grades come from the record's numbers, not from a stored field")
@@ -45,7 +45,7 @@ func verify() -> void:
 		row("11111 가","2026-10-13T10:00:00",150000,100,10,10,null,null),
 		row("22222 나","2026-10-13T09:00:00",200000,700,10,10,40.0,100.0),
 		row("11111 가","2026-10-13T11:00:00",300000,100,950,10,null,null),
-		row("33333 다","2026-10-13T12:00:00",139999,100,10,10,40.0,121.0),
+		row("33333 다","2026-10-13T12:00:00",139999,100,10,10,40.0,151.0),
 	]
 	var all_gold := {"score":3,"survival":3,"kills":3,"combo":3,"boss":3}
 	check(Badges.gold_orders(all_gold,rows,"99999 새") == {"score":3,"survival":2,"kills":2,"combo":1,"boss":2},"a new holder takes the next number in each badge")

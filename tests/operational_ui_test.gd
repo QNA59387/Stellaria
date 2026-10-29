@@ -77,8 +77,8 @@ func verify() -> void:
 	var locked := Info.meteor_lines(catalog.meteors,{})
 	check(locked.size() == catalog.meteors.size() and locked.all(func(line: String) -> bool: return line.begins_with("???")),"an empty codex hides every meteor")
 	var found := Info.meteor_lines(catalog.meteors,{0:true,13:true})
-	check(found[0] == "일반  HP 24  속도 95  점수 100  첫 등장 0초","a discovered meteor shows its data; the list starts with the first to appear")
-	check("\n".join(found).contains("성간 파쇄자  HP 5000") and "\n".join(found).contains("1단계 (100~50%)") and found.count("???  /  직접 처치하면 해금") == catalog.meteors.size()-2,"a discovered boss adds its description, the rest stay locked")
+	check(found[0] == "중형  HP 24  속도 95  점수 100  첫 등장 0초","a discovered meteor shows its data; the list starts with the first to appear")
+	check("\n".join(found).contains("별의 파괴자  HP 5000") and "\n".join(found).contains("1단계 (100~50%)") and found.count("???  /  직접 처치하면 해금") == catalog.meteors.size()-2,"a discovered boss adds its description, the rest stay locked")
 	check(Info.buff_lines().size() == 10 and "\n".join(Info.buff_lines()).contains("강화 사격  —  10초 동안 공격력 +100%"),"buff codex lists eight buffs")
 	s.combo = 30
 	var combo := Info.combo_lines(s)
@@ -86,7 +86,7 @@ func verify() -> void:
 	s.score = 30000; s.kills = 99
 	var badges := Info.badge_lines(s)
 	check(badges[0] == "현재 출격에서 달성한 배지 1 / 5" and badges.has("최고 점수  [동]  현재 30,000") and badges.has("    동 10,000 이상 · 은 70,000 이상 · 금 140,000 이상"),"badge codex shows the five event badges with the grade reached and every condition")
-	check(badges.has("보스 격파  [미획득]  현재 미격파") and badges.has("    동 중간 보스 격파 · 은 최종 보스 격파 · 금 최종 보스를 120초 안에 격파") and badges.has("    동 180초 이상 · 은 450초 이상 · 금 600초 이상"),"the boss badge and the time badge state their conditions")
+	check(badges.has("보스 격파  [미획득]  현재 미격파") and badges.has("    동 중간 보스 격파 · 은 최종 보스 격파 · 금 최종 보스를 150초 안에 격파") and badges.has("    동 150초 이상 · 은 360초 이상 · 금 480초 이상"),"the boss badge and the time badge state their conditions")
 	var odds := Info.odds_lines(s,catalog.rarities)
 	var total := 0.0
 	for i in 7: total += float(odds[2+i].get_slice("  ",1).trim_suffix("%"))

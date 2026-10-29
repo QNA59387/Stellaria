@@ -97,14 +97,16 @@ static func record_meta(s: RefCounted, run_badges: Dictionary, badge_orders: Dic
 # Event badge set (user decision 2026-10-13). The twelve source families above stay for the
 # source comparisons; the game shows these five with bronze, silver and gold only. Gold
 # carries its acquisition order (#n), as the source's special grade did.
-const BOSS_GOLD_SECONDS := 120.0
+const BOSS_GOLD_SECONDS := 150.0 # 120 until 2026-10-29: the final boss has 30000 HP since
 const GOLD := 3
 const EVENT_TIER_NAMES := ["미획득", "동", "은", "금"]
+## Eased 2026-10-29 (user: "조건이 너무 빡세"): from the recent records, kills gold (900) and combo silver / gold (300 / 700) were out of
+## reach and survival gold (600) nearly so; score was already within reach and stays.
 const EVENT_BADGES := [
 	{"id": "score", "name": "최고 점수", "metric": "score", "thresholds": [10000, 70000, 140000], "lower_is_better": false, "description": "한 번의 출격에서 획득한 최종 점수입니다."},
-	{"id": "survival", "name": "생존 시간", "metric": "elapsed", "thresholds": [180, 450, 600], "lower_is_better": false, "description": "출격해서 버틴 시간입니다."},
-	{"id": "kills", "name": "운석 파괴", "metric": "kills", "thresholds": [100, 500, 900], "lower_is_better": false, "description": "파괴한 운석의 수입니다."},
-	{"id": "combo", "name": "최고 콤보", "metric": "max_combo", "thresholds": [50, 300, 700], "lower_is_better": false, "description": "피해 없이 이어 간 가장 긴 연속 처치입니다."},
+	{"id": "survival", "name": "생존 시간", "metric": "elapsed", "thresholds": [150, 360, 480], "lower_is_better": false, "description": "출격해서 버틴 시간입니다."},
+	{"id": "kills", "name": "운석 파괴", "metric": "kills", "thresholds": [100, 350, 600], "lower_is_better": false, "description": "파괴한 운석의 수입니다."},
+	{"id": "combo", "name": "최고 콤보", "metric": "max_combo", "thresholds": [40, 150, 300], "lower_is_better": false, "description": "피해 없이 이어 간 가장 긴 연속 처치입니다."},
 	{"id": "boss", "name": "보스 격파", "metric": "boss_stage", "thresholds": [1, 2, 3], "lower_is_better": false, "description": "중간 보스, 최종 보스, 그리고 최종 보스 신속 격파입니다."},
 ]
 const BOSS_STAGE_TEXT := ["미격파", "중간 보스 격파", "최종 보스 격파", "최종 보스 신속 격파"]
