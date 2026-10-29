@@ -26,34 +26,13 @@ func go() -> void:
 	await wait(4.5)
 	e.speed = 0.0
 	await shot("mine_minis", Rect2i(180, 0, 1560, 1000))
-	# 2. a mine zone at 80 and at 150
+	# 2. the level-up cells: reroll and lift side by side
 	s.enemies.clear()
-	s.mine_zones.clear()
-	s.mine_zones.append({"pos": Vector2(420, 380), "age": 0.0, "burst": 0, "burst_at": 99.0, "damage": 0.0, "hits": 0})
-	s.mine_zones.append({"pos": Vector2(860, 380), "age": 0.0, "burst": 0, "burst_at": 99.0, "damage": 0.0, "hits": 0, "radius": 150.0})
-	var old: float = Special.MINE_RADIUS
-	await wait(0.3)
-	await shot("mine_zone_80", Rect2i(300, 300, 1400, 560))
-	s.mine_zones.clear()
-	# 3. 등급 상승 fail and break
-	s.stats.special_upgrade = 3.0
+	s.stats.special_upgrade = 3.0; s.stats.special_reroll = 2.0
 	s.xp = s.next_xp
 	await wait(2.5)
 	for i in run.manual_reveals.size(): run.manual_reveals[i] = 0.0
 	await wait(1.0)
-	s.rng.seed = 1
-	var results := {}
-	for tries in 40:
-		if results.has("fail") and results.has("break"): break
-		s.level_upgrades_left = 3
-		var r: String = s.upgrade_level_card(0) if not s.cards.is_empty() else ""
-		if r == "" : break
-		if r in ["fail", "break"] and not results.has(r):
-			results[r] = true
-			# replay it on screen
-			run.upgrade_fx = {"index": 0, "start": run.card_age, "result": r, "before": s.cards[0]}
-			await wait(0.9)
-			await shot("lift_%s" % r, Rect2i(300, 180, 1320, 760))
-			await wait(0.6)
-	print("MINES done ", results.keys())
+	await shot("cells", Rect2i(300, 180, 1320, 820))
+	print("MINES done")
 	quit()

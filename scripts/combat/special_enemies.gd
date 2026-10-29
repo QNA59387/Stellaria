@@ -471,6 +471,7 @@ static func spawn_infected_mine(s: RefCounted, e: Dictionary) -> void:
 	var mine: Dictionary = s.spawn_enemy(e.pos,16)
 	mine.infected_spawned_mine = true
 	mine.hatchling = true
+	mine.radius = float(mine.radius) * 0.6 # the mine's look, 40% smaller (2026-10-30 user)
 	mine.minion_lifetime = 1000000.0 # its own 10% max-health decay is authoritative
 	mine.max_hp = INFECTED_MINE_BASE_HP*s.threat(0.18)
 	mine.hp = mine.max_hp

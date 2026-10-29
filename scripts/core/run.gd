@@ -1442,21 +1442,17 @@ func _show_cards() -> void:
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
-			# 2026-10-29 (user: easier to read): labelled cells under the card, side by side when both exist.
+			# 2026-10-30 (user): a square box with a grey symbol only, side by side when both exist.
 			var both := state.stat("special_upgrade") > 0.0
-			var reroll := _button(view, "↻ 교체", _reroll_level_card.bind(i))
-			reroll.position = Vector2(CARD_CELL_LEFT if both else CARD_CELL_MID, 350)
-			reroll.size = CARD_CELL
-			reroll.custom_minimum_size = CARD_CELL
+			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
+			_icon_cell(reroll, CARD_CELL_LEFT if both else CARD_CELL_MID)
+			reroll.add_theme_font_size_override("font_size", 30) # ↻ sits small in the font: drawn larger to match ▲
 			reroll.disabled = state.level_rerolls_left <= 0 or not _card_pickable(i)
 			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침 · 카드에 마우스를 두고 R"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
-			var lift := _button(view, "▲ 등급 상승", _upgrade_level_card.bind(i))
-			lift.position = Vector2(CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + 6.0, 350)
-			lift.size = CARD_CELL
-			lift.custom_minimum_size = CARD_CELL
-			lift.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55))
+			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
+			_icon_cell(lift, CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + CARD_CELL_GAP)
 			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
 			var target_card: Dictionary = state.cards[i]
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
@@ -1483,10 +1479,28 @@ func _show_cards() -> void:
 		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
 		chest_confirm_button.disabled = true
 
-## The cells under a level-up card (교체 / 등급 상승): two 116 px cells with a 6 px gap centred on the 244 px card box.
-const CARD_CELL := Vector2(116, 38)
-const CARD_CELL_LEFT := 3.0
-const CARD_CELL_MID := 64.0
+## The cells under a level-up card (교체 ↻ / 등급 상승 ▲): two 44 px squares with an 8 px gap centred on the 244 px card box.
+const CARD_CELL := Vector2(44, 40)
+const CARD_CELL_GAP := 8.0
+const CARD_CELL_LEFT := 74.0
+const CARD_CELL_MID := 100.0
+
+## One square cell under a card: the symbol alone in grey on a dark box with a thin rim (2026-10-30 user).
+func _icon_cell(cell: Button, x: float) -> void:
+	cell.position = Vector2(x, 350)
+	cell.size = CARD_CELL
+	cell.custom_minimum_size = CARD_CELL
+	cell.add_theme_font_size_override("font_size", 22)
+	cell.add_theme_color_override("font_color", Color(0.72, 0.75, 0.8))
+	cell.add_theme_color_override("font_hover_color", Color(0.92, 0.94, 0.98))
+	cell.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.46))
+	for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.05, 0.07, 0.11, 0.92) if state_name != "hover" else Color(0.09, 0.12, 0.18, 0.95)
+		box.border_color = Color(0.55, 0.58, 0.64, 0.75 if state_name != "disabled" else 0.3)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(4)
+		cell.add_theme_stylebox_override(state_name, box)
 
 var card_warned := false
 var card_warn_layer: Control
@@ -1574,7 +1588,14 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		get_viewport().set_input_as_handled()
 		_show_cards()
 
+## A card still sliding in after a reroll, or any 등급 상승 still playing: rerolls and lifts wait, so no animation is cut.
+func _cards_busy(index: int) -> bool:
+	if not upgrade_fx.is_empty() and card_age - float(upgrade_fx.start) < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return true
+	if card_replaced_at.has(index) and card_age - float(card_replaced_at[index]) < CardView.DEAL_TIME + CardView.FLIP_TIME + 0.2: return true
+	return false
+
 func _reroll_level_card(index: int) -> void:
+	if _cards_busy(index): return
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	if not state.reroll_level_card(index): return
@@ -1595,7 +1616,7 @@ const UPGRADE_FLASH := 0.35
 const UPGRADE_CLEAR := 0.35
 
 func _upgrade_level_card(index: int) -> void:
-	if not upgrade_fx.is_empty() and card_age - float(upgrade_fx.start) < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return # one at a time
+	if _cards_busy(index): return # one at a time, never on a card still being dealt
 	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()

@@ -59,7 +59,7 @@ static func _draw_kind(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, 
 	var options := {"elapsed": elapsed, "seed": int(enemy.id), "hit": hit, "turn_hint": turn}
 	var colour := colour_of(kind)
 	if int(enemy.get("buff_stacks", 0)) > 0 and kind != 10: colour = Color(1.0, 0.28, 0.14) # amplified: crimson (world.gd BUFFED)
-	if bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false)): colour = INFECTED_COLOUR
+	if bool(enemy.get("infected",false)): colour = INFECTED_COLOUR
 	match kind:
 		23: _shield(canvas, glow, enemy, center, body, turn, elapsed, colour, options)
 		15: _lens(canvas, glow, enemy, center, body, elapsed, colour, options)
@@ -402,7 +402,8 @@ static func _orbiters(canvas: CanvasItem, glow: Dictionary, center: Vector2, fac
 ## fixed to the crystal and turn with it, so spikes swing from the back to the front as it tumbles;
 ## the blast range shows in red as it arms.
 static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
-	var infected := bool(enemy.get("infected", false)) or bool(enemy.get("infected_spawned_mine", false))
+	var mini := bool(enemy.get("infected_spawned_mine", false)) # a mini mine: the plain mine's look with violet spikes (2026-10-30 user)
+	var infected := bool(enemy.get("infected", false))
 	var red := INFECTED_LIGHT if infected else Color(1.0, 0.48, 0.48)
 	var warning := float(enemy.get("warning", 0.0))
 	var arming := 0.0
@@ -422,7 +423,7 @@ static func _mine(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		(back if direction.z < 0.0 else front).append([direction, float(data[1]), float(i) * 0.7 + turn * 0.0])
 	# Solid spikes (user request 2026-10-20: "0% transparency"): a deep saturated red whose lit faces stay
 	# red instead of washing toward white, over an opaque silhouette; only the glow may be soft.
-	var spike_red := Color("510b78") if infected else Color(0.86, 0.08, 0.12)
+	var spike_red := Color("510b78") if infected else (Color("a64dff") if mini else Color(0.86, 0.08, 0.12))
 	for item: Array in back:
 		_pyramid(canvas, glow, center, ball * float(item[1]), item[0], body * 0.66, body * 0.22, float(item[2]), spike_red)
 	# No glow for the body: the glow layer lies over the world, so its rim light and halo showed through

@@ -1575,7 +1575,7 @@ func lite_bodies() -> bool:
 
 func _lite_body(enemy: Dictionary, kind: int, at: Vector2, hit: float) -> void:
 	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color(0.7, 0.6, 1.0))))
-	if bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false)): colour = INFECTED
+	if bool(enemy.get("infected",false)): colour = INFECTED
 	var r: float = float(enemy.radius) * DRAW_SCALE
 	var turn: float = float(enemy.get("rotation", 0.0)) + float(int(enemy.id) % 16) * 0.39
 	var sides := 7
@@ -1735,7 +1735,7 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 	# 2026-10-29 (user): every infected meteor wears the infected comet's colours -- its whole body is drawn on its own canvas,
 	# every frame, through a recolouring shader (black -> deep violet -> violet -> pale lilac by brightness), so no kind keeps
 	# its own colours with only a purple part.
-	if bool(enemy.get("infected", false)) or bool(enemy.get("infected_spawned_mine", false)):
+	if bool(enemy.get("infected", false)):
 		if entry.is_empty():
 			var infected_node := BodyNode.new()
 			infected_node.show_behind_parent = true
@@ -2740,6 +2740,10 @@ func _perf_add(key: String, since: int) -> void:
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
 var _name_lines: Dictionary = {}
 var _meteor_names: Dictionary = {}
+## A hatchling drawn as the small arrow (a mini mine is drawn as a small mine instead, 2026-10-30 user).
+static func _arrow(enemy: Dictionary) -> bool:
+	return bool(enemy.get("hatchling", false)) and not bool(enemy.get("infected_spawned_mine", false))
+
 func _draw_name(enemy: Dictionary, kind: int) -> void:
 	if bool(enemy.get("mine_dead", false)): return
 	var label := _meteor_name(kind)
@@ -3024,7 +3028,7 @@ func _draw_world() -> void:
 		var perf_t := Time.get_ticks_usec() if perf_on else 0
 		var kind := int(enemy.kind)
 		var enemy_color: Color = state.BossFlow.COLORS[kind] if kind in state.BossFlow.KINDS else (Color("ffd764") if kind == 24 else Special.COLORS.get(kind,COLORS[mini(kind, COLORS.size() - 1)]))
-		var infected: bool = bool(enemy.get("infected",false)) or bool(enemy.get("infected_spawned_mine",false))
+		var infected: bool = bool(enemy.get("infected",false))
 		if infected: enemy_color = INFECTED
 		var buffed: bool = int(enemy.get("buff_stacks", 0)) > 0 and kind != 10
 		if buffed: enemy_color = BUFFED
@@ -3064,7 +3068,7 @@ func _draw_world() -> void:
 		var points := PackedVector2Array()
 		if kind == 17:
 			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
-		elif enemy.get("hatchling",false):
+		elif _arrow(enemy):
 			var facing: float = enemy.velocity.angle()
 			for point: Vector2 in [Vector2(1.05,0),Vector2(0.28,0.62),Vector2(-0.72,0.78),Vector2(-0.48,0),Vector2(-0.72,-0.78),Vector2(0.28,-0.62)]:
 				points.append(enemy.pos+point.rotated(facing)*enemy.radius)
@@ -3091,7 +3095,7 @@ func _draw_world() -> void:
 			_lite_body(enemy, kind, Vector2(enemy.pos) + shake, hit_part)
 		elif enemy.get("heal_crystal",false):
 			BossPatternView.crystal(self, state, enemy, glows, hit_part)
-		elif kind in NeonKinds.KINDS and not enemy.get("hatchling",false):
+		elif kind in NeonKinds.KINDS and not _arrow(enemy):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
 			# 절대영도: the cannons stay where they pointed when the freeze began (user report 2026-10-22: they kept turning to the ship).
@@ -3118,7 +3122,7 @@ func _draw_world() -> void:
 			elif not _cache_body(enemy, shape_due or coat_fresh, body_painter, spin):
 				NeonKinds.draw(self, neon_lines, enemy, at, drawn, spin, state.elapsed, looks_at, hit_part)
 			if kind in state.BossFlow.KINDS: _draw_boss_pose_light(enemy, at, drawn)
-		elif kind in Special.DASH_KINDS and not enemy.get("hatchling",false):
+		elif kind in Special.DASH_KINDS and not _arrow(enemy):
 			# 돌진 and 연쇄 돌진: neon crystals pointing where they fly (sample sheet 2026-10-14).
 			var heading: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
 			var dash_at := Vector2(enemy.pos) + shake
@@ -3128,7 +3132,7 @@ func _draw_world() -> void:
 			var dash_colour := enemy_color if infected else Color(0, 0, 0, 0)
 			if charging or dashing or not _cache_body(enemy, shape_due or coat_fresh, func(canvas: CanvasItem, glow: Dictionary) -> void: NeonSpecials.dash(canvas, glow, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, false, false, dash_colour), heading):
 				NeonSpecials.dash(self, neon_lines, dash_at, float(enemy.radius) * DRAW_SCALE, heading, kind == 5, state.elapsed, int(enemy.id), hit_part, charging, dashing, dash_colour)
-		elif enemy.get("hatchling",false) or kind == 17 or kind in Special.OUTLINES:
+		elif _arrow(enemy) or kind == 17 or kind in Special.OUTLINES:
 			# Shaped kinds keep the game's own outline, filled flat in their colour.
 			for i in points.size(): points[i] += shake
 			draw_colored_polygon(points, enemy_color.darkened(0.12).lerp(Color.WHITE, 0.3 * hit_part))
@@ -3174,7 +3178,7 @@ func _draw_world() -> void:
 			NeonCut.capturing = false
 			# The shape is read off what was actually drawn: every crystal rim of the body (the orbiting parts left out), so the outline and
 			# the flash lie exactly on the meteor's own rim. Kinds drawn as flat polygons give their polygon.
-			var is_neon: bool = (kind in NeonKinds.KINDS or kind in Special.DASH_KINDS) and not enemy.get("hatchling", false) or kind in ORDINARY_CLASS
+			var is_neon: bool = (kind in NeonKinds.KINDS or kind in Special.DASH_KINDS) and not _arrow(enemy) or kind in ORDINARY_CLASS
 			var explicit: PackedVector2Array = _drawn_shape(enemy, kind)
 			var polys: Array = []
 			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
@@ -3205,7 +3209,7 @@ func _draw_world() -> void:
 		if int(enemy.id) == int(state.focus_id) and enemy.hp > 0 and state.Synergy.focus_active(state): _draw_focus_mark(enemy)
 		if kind in state.BossFlow.KINDS: _draw_boss_detail(enemy,enemy_color)
 		# Every kind but the bosses (their bar names them) and hatchlings gets its name, the ordinary ones too.
-		if kind not in state.BossFlow.KINDS and not enemy.get("hatchling",false) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not enemy.get("test_dummy",false) and not preview:
+		if kind not in state.BossFlow.KINDS and not _arrow(enemy) and not enemy.get("heal_crystal",false) and not enemy.get("boss_summoned",false) and not enemy.get("test_dummy",false) and not preview:
 			var name_t := Time.get_ticks_usec() if perf_on else 0
 			_draw_name(enemy, kind)
 			if perf_on: _perf_add("names", name_t)
@@ -3308,7 +3312,7 @@ func _draw_world() -> void:
 			draw_line(enemy.pos,enemy.aim,Color(enemy_color,0.35),2,false)
 			draw_arc(enemy.aim,34,0,TAU,40,Color(enemy_color,0.8),2,false)
 			draw_arc(enemy.aim,26,0,TAU*warp_progress,36,Color("65e7ff"),3,false)
-		if enemy.get("hatchling",false):
+		if _arrow(enemy):
 			var facing: float = enemy.velocity.angle()
 			var core := PackedVector2Array()
 			for point: Vector2 in [Vector2(0.42,0),Vector2(0,0.36),Vector2(-0.38,0),Vector2(0,-0.36)]:
