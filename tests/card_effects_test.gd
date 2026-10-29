@@ -104,7 +104,7 @@ func verify() -> void:
 	take(s,"knockback")
 	e = enemy(s,Vector2(800,380))
 	hit(s,e,1)
-	check(is_equal_approx(e.velocity.x,68.75*150.0/55.0) and e.velocity.y == 0,"knockback (150, 2026-10-23) respects normal meteor mass 0.8")
+	check(is_equal_approx(e.velocity.x,68.75*260.0/55.0) and e.velocity.y == 0,"knockback (260 since 2026-10-29) respects normal meteor mass 0.8")
 	e.kind = 13
 	e.velocity = Vector2.ZERO
 	hit(s,e,1)

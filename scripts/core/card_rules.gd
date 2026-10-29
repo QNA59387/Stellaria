@@ -33,9 +33,18 @@ const SPECIAL_TOTALS := {
 	"ult_gain": [0.15, 0.40, 0.70],
 }
 
+## Stages stack (user 2026-10-29: "+30% then +50% must be +80%, not +50%"): each stage's number is added to the ones before it.
+## Rerolls (a count) and the score multiplier stay totals.
+const SPECIAL_STACKS_AS_TOTALS := ["special_reroll", "special_score"]
+
 static func special_total(effect: String, stage: int) -> float:
 	var values: Array = SPECIAL_TOTALS.get(effect, [])
-	return 0.0 if stage <= 0 or values.is_empty() else float(values[mini(stage, values.size()) - 1])
+	if stage <= 0 or values.is_empty(): return 0.0
+	var upto := mini(stage, values.size())
+	if effect in SPECIAL_STACKS_AS_TOTALS: return float(values[upto - 1])
+	var sum := 0.0
+	for k in upto: sum += float(values[k])
+	return sum
 
 static func available(pool: Array[Dictionary], owned: Dictionary, level: int, min_tier: int = 0) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

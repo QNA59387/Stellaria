@@ -1694,7 +1694,8 @@ func mirror_position() -> Vector2:
 
 ## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
 func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false, force_disrupt: bool = false) -> void:
-	if stat("perk_laser") > 0: Synergy.fire_beam(self, at, direction, amount, crit, force_disrupt)
+	# 2026-10-29 (user): 오리온 집중 교란's third shot stays its own shot under the laser perk (the beam had swallowed it).
+	if stat("perk_laser") > 0 and not force_disrupt: Synergy.fire_beam(self, at, direction, amount, crit, force_disrupt)
 	else: fire_bullet(at, direction, amount, target_id, false, crit, force_disrupt)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:

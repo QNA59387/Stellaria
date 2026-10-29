@@ -32,15 +32,15 @@ func _initialize() -> void:
 	await process_frame
 	var s := fresh()
 	for stage in 3: take(s, "special_power")
-	check(is_equal_approx(s.stat("damage"), 0.65) and is_equal_approx(s.stat("rate"), 0.30), "limit break totals")
+	check(is_equal_approx(s.stat("damage"), 1.10) and is_equal_approx(s.stat("rate"), 0.75), "limit break totals (stages stack, 2026-10-29)")
 	for stage in 3: take(s, "special_crit")
-	check(is_equal_approx(s.stat("crit"), 0.35) and is_equal_approx(s.stat("crit_dmg"), 75.0), "critical awakening totals")
+	check(is_equal_approx(s.stat("crit"), 0.60) and is_equal_approx(s.stat("crit_dmg"), 155.0), "critical awakening totals (stages stack)")
 	for stage in 3: take(s, "special_score")
 	s.score = 0; s.add_score(100)
 	check(s.score == 150, "future score multiplier")
 	var hp0: float = s.max_hp
 	for stage in 3: take(s, "special_fortress")
-	check(is_equal_approx(s.max_hp - hp0, 150.0) and is_equal_approx(s.stat("regen"), 4.2), "hull totals")
+	check(is_equal_approx(s.max_hp - hp0, 325.0) and is_equal_approx(s.stat("regen"), 7.2), "hull totals (stages stack)")
 	var wish := fresh()
 	for stage in 3:
 		take(wish, "special_wish")
@@ -69,7 +69,7 @@ func _initialize() -> void:
 	for stage in 3: take(charge, "special_ultimate_charge")
 	var charge_before: float = charge.ult_charge
 	charge.add_ult(10.0)
-	check(is_equal_approx(charge.stat("ult_gain"), 0.70) and is_equal_approx(charge.ult_charge - charge_before, 10.0 * 1.70 * Ultimates.charge_rate("orion")), "special ultimate charge totals +70% and affects gained charge")
+	check(is_equal_approx(charge.stat("ult_gain"), 1.25) and is_equal_approx(charge.ult_charge - charge_before, 10.0 * 2.25 * Ultimates.charge_rate("orion")), "special ultimate charge stacks to +125% (15+40+70) and affects gained charge")
 	var titan: Dictionary = Ships.by_id("titan").mods
 	check(is_equal_approx(titan.rate, 0.25) and int(titan.shots) == 2 and int(titan.special_dash) == -1, "titan current requested balance")
 	print("SPECIAL_BALANCE_1024 checks=%d failures=%d" % [checks, failures])

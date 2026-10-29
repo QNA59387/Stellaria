@@ -19,7 +19,7 @@ func verify() -> void:
 	var harvest: Dictionary = s.special_pool.filter(func(c: Dictionary) -> bool: return String(c.id) == "special_harvest")[0]
 	check(CardRules.special_current_after_text(s, harvest) == "현재 100% → 130%", "풍요의 별 stage one preview shows the actual +30% total")
 	s.owned[harvest.id] = 1; s.stats.xp = 0.30
-	check(CardRules.special_current_after_text(s, harvest) == "현재 130% → 150%", "풍요의 별 stage two preview uses the cumulative total")
+	check(CardRules.special_current_after_text(s, harvest) == "현재 130% → 180%", "풍요의 별 stage two adds its +50% (stages stack, 2026-10-29)")
 
 	var execute: Dictionary = s.pool.filter(func(c: Dictionary) -> bool: return String(c.id) == "execute")[0]
 	check(String(execute.name) == "처형" and int(execute.cap) == 2 and String(execute.description).contains("25% → 50%") and String(execute.note).contains("보스 제외"), "처형은 두 단계로 50%까지 증가한다고 명시")
