@@ -45,7 +45,7 @@ func run() -> void:
 	var gun: Dictionary = s.spawn_enemy(s.player + Vector2(0, -120), 6)
 	run_for(s, 6.0)
 	var d := Vector2(gun.pos).distance_to(s.player)
-	check(d > AI.RANGE_NEAR - 60.0, "a 단발 that started close backs off towards its range (%.0f)" % d)
+	check(d > float(AI.BAND[6][0]) - 60.0, "a 단발 that started close backs off towards its range (%.0f)" % d)
 	# 강화: an ordinary meteor drifts towards an amplifier rather than straight at the ship.
 	s = fresh()
 	var amp: Dictionary = s.spawn_enemy(Vector2(300, 200), 10)
@@ -79,5 +79,34 @@ func run() -> void:
 	var v := AI.steer(comet, Vector2(comet.pos).direction_to(s.player) * 100.0, 1.0 / 60.0)
 	AI.current = null
 	check(v.x > 0.0, "혜성 aims ahead of a ship moving right")
+	# 강화 is rationed: of eight unbuffed meteors around one, only AMP_TAKERS are drawn in at once.
+	s = fresh()
+	amp = s.spawn_enemy(Vector2(640, 220), 10)
+	var ring: Array = []
+	for i in 8: ring.append(s.spawn_enemy(Vector2(640, 220) + Vector2.from_angle(float(i) * TAU / 8.0) * 300.0, 0))
+	var taking := 0
+	AI.current = s
+	for e: Dictionary in ring:
+		AI.steer(e, Vector2(e.pos).direction_to(s.player) * 50.0, 1.0)
+		if String(e.get("ai_goal", "")) == "amp": taking += 1
+	AI.current = null
+	check(taking == AI.AMP_TAKERS, "only the nearest few head for the 강화 (%d of 8)" % taking)
+	# A newly empowered meteor moves off the 강화.
+	s = fresh()
+	amp = s.spawn_enemy(Vector2(640, 220), 10)
+	rock = s.spawn_enemy(Vector2(700, 220), 0)
+	rock.buff_stacks = 1
+	AI.current = s
+	var leave := AI.steer(rock, Vector2(rock.pos).direction_to(s.player) * 50.0, 1.0)
+	AI.current = null
+	check(String(rock.get("ai_goal", "")) == "leave", "a newly empowered meteor moves off the 강화")
+	# 소환 keeps to where its small ones can reach the ship.
+	s = fresh()
+	var nest: Dictionary = s.spawn_enemy(Vector2(640, 100), 21)
+	nest.attack = 999.0
+	run_for(s, 8.0)
+	var reach: float = float(s.meteors[1].speed) * 1.65 * 0.56 * 0.7 * float(s.MINION_LIFETIME) * 0.75
+	var nd := Vector2(nest.pos).distance_to(s.player)
+	check(nd < reach + 80.0 and nd > reach * 0.55 - 80.0, "소환 holds where its small ones reach the ship (%.0f, reach %.0f)" % [nd, reach])
 	print("METEOR_AI checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
