@@ -38,9 +38,9 @@ const PAGES := [
 		"레벨이 오를 때마다 카드 [[3장]] 중 1장을 고릅니다. 숫자 키나 클릭으로 고릅니다.",
 		"[[60초]] 안에 고르지 않으면 자동으로 골라집니다. 마지막 10초에는 경고가 울립니다.",
 		"카드의 [[밑줄 친 단어]]에 마우스를 올리면 자세한 설명이 나옵니다."]],
-	["속성", "shot:attribute", ["{attribute}"], [
-		"속성은 [[기체마다 정해져]] 있습니다. 그 속성의 카드가 [[가장 자주]] 나옵니다.",
-		"오리온 <<7dff9c:체력>> · 플레어 <<ff7048:화염>> · 스플리터 <<ffe45c:전기>> · 타이탄 <<5aa8ff:방벽>> · 스위프트 <<7fe0ff:빙결>> · 피어서 <<ff5c8a:흡수>>",
+	["속성", "attributes", ["{attribute}"], [
+		"속성은 [[기체마다 정해져]] 있습니다.
+고른 기체의 속성 카드가 [[가장 자주]] 나옵니다.",
 		"[[{attribute}]]로 속성 창을 열면 속성별 카드 확률을 볼 수 있습니다."]],
 	["기본 업그레이드", "shot:upgrade", [], [
 		"기체를 고르고 [[출격]]을 누르면, 기체마다 준비된 [[시작 업그레이드 3개]] 중 하나를 고릅니다.",
@@ -51,7 +51,9 @@ const PAGES := [
 		"[[{perk_panel}]]로 고른 특전과 그 [[설명]]을 볼 수 있습니다."]],
 	["궁극기", "live:ult", ["{ultimate}"], [
 		"궁극기 게이지가 가득 차면 [[{ultimate}]]로 사용합니다. 효과는 [[기체마다 다릅니다]].",
-		"오리온의 궁극기는 [[5초 전 위치]]로 되돌아갑니다. 게이지가 1초에 20%씩 차니, 왼쪽 화면에서 움직이다가 가득 차면 써 보세요."],
+		"지금 기체는 [[오리온]]입니다.
+오리온의 궁극기는 [[5초 전 위치]]로 되돌아갑니다.
+왼쪽 화면에서 움직이다가 게이지가 가득 차면 써 보세요."],
 		["게이지가 차면 {ultimate}로 궁극기를 써 보세요", "궁극기 사용 성공!"]],
 	["대시", "live:dash", ["{dash}"], [
 		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로 나갑니다.",
@@ -244,6 +246,7 @@ func _draw() -> void:
 	var kind := String(entry[1])
 	if kind.begins_with("shot:"): _draw_shot(kind.trim_prefix("shot:"), art)
 	elif kind == "keys": _draw_keys(art)
+	elif kind == "attributes": _draw_attributes(art)
 	elif kind == "live:boss":
 		for k in 6: draw_circle(art.get_center(), 220.0 - 30.0 * float(k), Color(0.45, 0.12, 0.6, 0.06 + 0.03 * float(k)))
 		draw_string(FONT_TITLE, Vector2(art.position.x, art.end.y - 40.0), "? ? ?", HORIZONTAL_ALIGNMENT_CENTER, art.size.x, 40, Color(0.85, 0.7, 1.0, 0.8))
@@ -293,6 +296,35 @@ func _draw_shot(shot: String, box: Rect2) -> void:
 	var fit := minf(box.size.x / source.size.x, box.size.y / source.size.y)
 	var shown := source.size * fit
 	draw_texture_rect_region(texture, Rect2(box.get_center() - shown * 0.5, shown), source)
+
+## The six ships with their attributes: each a plate in its attribute's colour with the game's own attribute motif and icon, the ship's
+## picture and name; one after another lights up.
+const SHIP_ATTRS := [["orion", "오리온", "체력"], ["flare", "플레어", "화염"], ["splitter", "스플리터", "전기"],
+	["titan", "타이탄", "방벽"], ["swift", "스위프트", "빙결"], ["piercer", "피어서", "흡수"]]
+var _ship_pictures: Dictionary = {}
+func _draw_attributes(box: Rect2) -> void:
+	var AttrIcons = load("res://scripts/ui/attr_icons.gd")
+	var now := Time.get_ticks_msec() * 0.001
+	var lit := int(now / 1.2) % SHIP_ATTRS.size()
+	var cell := Vector2((box.size.x - 40.0) / 3.0, (box.size.y - 34.0) / 2.0)
+	for i in SHIP_ATTRS.size():
+		var entry: Array = SHIP_ATTRS[i]
+		var colour: Color = AttrIcons.colour_of(String(entry[2]))
+		var plate := Rect2(box.position + Vector2(10.0 + float(i % 3) * (cell.x + 10.0), 12.0 + float(i / 3) * (cell.y + 10.0)), cell)
+		var on := i == lit
+		draw_rect(plate, Color(colour.darkened(0.82), 0.95))
+		AttrIcons.draw_motif(self, String(entry[2]), plate.grow(-6.0), now, 0.9 if on else 0.4)
+		draw_rect(plate, Color(colour, 1.0 if on else 0.55), false, 3.0 if on else 1.5)
+		if not _ship_pictures.has(entry[0]): _ship_pictures[entry[0]] = load("res://assets/ships/ship_%s.png" % entry[0])
+		var picture: Texture2D = _ship_pictures[entry[0]]
+		var side := minf(cell.x, cell.y) * (0.5 if on else 0.44)
+		draw_texture_rect(picture, Rect2(plate.get_center() + Vector2(-side * 0.5, -side * 0.5 - 22.0), Vector2(side, side)), false)
+		draw_string(Fonts.ui_bold(), Vector2(plate.position.x, plate.end.y - 44.0), String(entry[1]), HORIZONTAL_ALIGNMENT_CENTER, plate.size.x, 18, Color.WHITE)
+		var tag_w := 96.0
+		var tag := Rect2(Vector2(plate.get_center().x - tag_w * 0.5, plate.end.y - 34.0), Vector2(tag_w, 26.0))
+		draw_rect(tag, Color(colour, 0.25 if not on else 0.45))
+		AttrIcons.draw_icon(self, String(entry[2]), tag.position + Vector2(16.0, 13.0), 9.0, now)
+		draw_string(Fonts.ui_bold(), tag.position + Vector2(26.0, 19.0), String(entry[2]), HORIZONTAL_ALIGNMENT_CENTER, tag_w - 30.0, 17, colour.lightened(0.25))
 
 ## Every key, two columns of key cap and name.
 func _draw_keys(box: Rect2) -> void:
