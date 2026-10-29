@@ -36,7 +36,7 @@ func _init() -> void:
 	header.name = "PerkHeader"
 	header.focus_mode = Control.FOCUS_NONE
 	header.size = Vector2(WIDTH, HEADER)
-	header.add_theme_font_size_override("font_size", 18)
+	header.add_theme_font_size_override("font_size", 16) # the same size as the 기체 속성 header (2026-10-29 user)
 	header.add_theme_color_override("font_color", ACCENT.lightened(0.25))
 	header.pressed.connect(toggle)
 	add_child(header)
@@ -110,6 +110,14 @@ func update_gauge(part: float, tier: int) -> void:
 	gauge_tier = tier
 	gauge.queue_redraw()
 
+## A parallelogram `length` long inside the gauge, its ends leaning with the plate (8 px over the height).
+func _slanted(w: float, h: float, length: float) -> PackedVector2Array:
+	var top := 5.0
+	var bottom := h - 5.0
+	var left_top := 2.0 + 8.0 * (1.0 - top / h) + 6.0
+	var left_bottom := 2.0 + 8.0 * (1.0 - bottom / h) + 6.0
+	return PackedVector2Array([Vector2(left_top, top), Vector2(left_top + length, top), Vector2(left_bottom + length, bottom), Vector2(left_bottom, bottom)])
+
 func _draw_gauge() -> void:
 	var w := gauge.size.x
 	var h := gauge.size.y
@@ -117,19 +125,21 @@ func _draw_gauge() -> void:
 	gauge.draw_colored_polygon(plate, Color(0.03, 0.05, 0.12, 0.92))
 	var done := gauge_tier >= 3
 	var fill := 1.0 if done else gauge_part
-	var bar := Rect2(Vector2(10, 5), Vector2((w - 64.0) * fill, h - 10))
 	var colour := ACCENT.lerp(SECOND, fill)
-	gauge.draw_rect(Rect2(Vector2(10, 5), Vector2(w - 64.0, h - 10)), Color(colour, 0.15))
+	# The track and the fill lean like the plate's ends (2026-10-29 user: a square fill looked wrong in a slanted plate).
+	var track := _slanted(w, h, w - 64.0)
+	gauge.draw_colored_polygon(track, Color(colour, 0.15))
+	var bar := _slanted(w, h, (w - 64.0) * fill)
 	if fill > 0.0:
-		gauge.draw_rect(bar, Color(colour, 0.9))
-		gauge.draw_line(bar.position, Vector2(bar.end.x, bar.position.y), Color(1, 1, 1, 0.6), 1.0)
+		gauge.draw_colored_polygon(bar, Color(colour, 0.9))
+		gauge.draw_line(bar[0], bar[1], Color(1, 1, 1, 0.6), 1.0)
 	for k in 3:
 		var pip := Vector2(w - 46.0 + 13.0 * float(k), h * 0.5)
 		gauge.draw_circle(pip, 4.5, SECOND.lightened(0.3) if k < gauge_tier else Color(0.3, 0.35, 0.5, 0.8))
 	gauge.draw_polyline(PackedVector2Array([plate[0], plate[1], plate[2], plate[3], plate[0]]), Color(colour, 0.6), 1.0, true)
 	if fill >= 0.999 and not done:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)
-		gauge.draw_rect(bar.grow(1.0), Color(1, 1, 1, 0.5 * pulse), false, 2.0)
+		gauge.draw_polyline(PackedVector2Array([bar[0], bar[1], bar[2], bar[3], bar[0]]), Color(1, 1, 1, 0.5 * pulse), 2.0, true)
 
 ## Refreshes the header and every slot from the run: `owned` is the perk dictionary, `level` the ship's level.
 func update_perks(owned: Dictionary, level: int) -> void:

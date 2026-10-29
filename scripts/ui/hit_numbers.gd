@@ -30,6 +30,9 @@ const LOOK := {
 	"block": {"fill": Color(0.72, 0.80, 0.90), "edge": Color(0.08, 0.12, 0.2), "pop": 0.5, "life": 0.55, "scale": 0.8},
 	# A meteor thrown into the wall (2026-10-29): dark grey.
 	"wall": {"fill": Color(0.30, 0.30, 0.34), "edge": Color(0.85, 0.85, 0.9), "pop": 1.3, "life": 1.0, "scale": 1.15},
+	# Held hack damage (2026-10-29): the small drip in the hack colour, the release big.
+	"hack_drip": {"fill": Color(0.86, 0.45, 1.0), "edge": Color(0.2, 0.05, 0.3), "pop": 1.0, "life": 0.6, "scale": 0.75},
+	"hack_burst": {"fill": Color(0.95, 0.6, 1.0), "edge": Color(0.25, 0.0, 0.35), "pop": 1.6, "life": 1.2, "scale": 1.35},
 	# Hits on the ship (2026-10-29): blue on the shield, red on health.
 	"player_shield": {"fill": Color(0.45, 0.75, 1.0), "edge": Color(0.02, 0.08, 0.30), "pop": 1.1, "life": 0.95, "scale": 1.05},
 	"player_hp": {"fill": Color(1.0, 0.32, 0.32), "edge": Color(0.30, 0.0, 0.02), "pop": 1.3, "life": 1.05, "scale": 1.15},
@@ -88,15 +91,17 @@ func _spawn_shards(at: Vector2, big: bool) -> void:
 	if shards.size() > 160: shards = shards.slice(shards.size() - 160)
 
 func step(dt: float) -> void:
-	for n: Dictionary in numbers.duplicate():
+	for index in range(numbers.size() - 1, -1, -1):
+		var n: Dictionary = numbers[index]
 		n.age = float(n.age) + dt
 		n.bump = maxf(0.0, float(n.bump) - dt * 3.2)
-		if n.age >= n.life: numbers.erase(n)
-	for shard: Dictionary in shards.duplicate():
+		if n.age >= n.life: numbers.remove_at(index)
+	for index in range(shards.size() - 1, -1, -1):
+		var shard: Dictionary = shards[index]
 		shard.age = float(shard.age) + dt
 		shard.velocity = shard.velocity * (1.0 - minf(1.0, dt * 3.0)) + Vector2(0, 340.0) * dt
 		shard.pos += shard.velocity * dt
-		if shard.age >= shard.life: shards.erase(shard)
+		if shard.age >= shard.life: shards.remove_at(index)
 
 ## The text shown for a record.
 static func text_of(n: Dictionary) -> String:

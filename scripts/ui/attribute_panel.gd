@@ -14,6 +14,8 @@ const COLORS := {
 }
 const WIDTH := 266.0
 const HEADER := 30.0
+## The grid order: 무속성 before 해킹 (2026-10-29 user).
+const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "무속성", "해킹"]
 const BODY := 162.0 # three rows since 해킹 joined (2026-10-28)
 
 var buttons := {}
@@ -31,7 +33,7 @@ func _init() -> void:
 	header.name = "AttributeHeader"
 	header.focus_mode = Control.FOCUS_NONE
 	header.size = Vector2(WIDTH, HEADER)
-	header.add_theme_font_size_override("font_size", 15)
+	header.add_theme_font_size_override("font_size", 16) # the same size as the 특전 header (2026-10-29 user)
 	header.pressed.connect(toggle)
 	add_child(header)
 	body = Control.new()
@@ -51,7 +53,7 @@ func _init() -> void:
 	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 4)
 	body.add_child(grid)
-	for group: String in CardLines.GROUPS:
+	for group: String in ORDER:
 		var button := Button.new()
 		button.name = "Attr_" + group
 		button.custom_minimum_size = Vector2(60, 46)
@@ -77,7 +79,7 @@ func update_odds(selected: String) -> void:
 	var odds := CardLines.odds(selected)
 	header.text = "기체 속성  -  %s   [E]" % selected
 	header.add_theme_color_override("font_color", COLORS[selected])
-	for group: String in CardLines.GROUPS:
+	for group: String in ORDER:
 		var button: Button = buttons[group]
 		button.text = "%s\n%s%%" % [group, CardLines.number_text(roundf(float(odds[group]) * 10.0) / 10.0)]
 		var colour: Color = COLORS[group]

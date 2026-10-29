@@ -69,7 +69,8 @@ func verify() -> void:
 	hp_before = victim.hp
 	s.ally_shots.append({"pos": Vector2(500, 300), "velocity": Vector2(300, 0), "damage": 50.0, "radius": 5.0, "owner": int(shooter.id), "age": 0.0})
 	for i in 30: Hack.step_ally_shots(s, 1.0 / 60.0)
-	check(victim.hp < hp_before, "an ally shot hurts a hacked meteor it happens to hit")
+	Hack.step_debts(s, 0.25) # a hacked meteor pays a hit over 10 s (2026-10-29)
+	check(victim.hp < hp_before or not Array(victim.get("hack_debt", [])).is_empty(), "an ally shot hurts a hacked meteor it happens to hit (held, paid over time)")
 	# All hacked: it waits, no shot at all; an unhacked newcomer makes it fire again.
 	s.ally_shots.clear()
 	EnemyCombat.fire(s, shooter)
@@ -82,6 +83,15 @@ func verify() -> void:
 	var kept: int = s.ally_shots.size()
 	Hack.step_ally_shots(s, 1.0 / 60.0)
 	check(s.ally_shots.size() == kept or s.ally_shots.size() == kept - 1, "ally shots stay ally shots after the hack ends")
+	# Non-shooting and special meteors use a generic purple ally shot at the closest unhacked enemy too.
+	s = fresh()
+	var melee := meteor(s, Vector2(300, 300), 0)
+	meteor(s, Vector2(430, 300), 0)
+	meteor(s, Vector2(300, 100), 0)
+	Hack.apply(s, melee)
+	Hack.step_ally_attack(s, melee, 0.1)
+	check(s.ally_shots.size() == 1 and Vector2(s.ally_shots[0].velocity).x > 0.0 and absf(Vector2(s.ally_shots[0].velocity).y) < 0.01,
+		"a hacked non-shooter attacks its nearest unhacked enemy")
 	# Hidden preference: nearest hacked, an unhacked one within the radius -> the unhacked one; none near -> keep.
 	s = fresh()
 	var near_hacked := meteor(s, Vector2(640, 400))
@@ -90,6 +100,16 @@ func verify() -> void:
 	check(Hack.prefer(s, near_hacked) == close_free, "an automatic attack takes the unhacked enemy beside a hacked one")
 	close_free.pos = Vector2(640 + Hack.HACKED_ALLY_AVOID_RADIUS * 3.0, 400)
 	check(Hack.prefer(s, near_hacked) == near_hacked, "with none close it keeps its course")
+	# A hacked target already guaranteed to die from its remaining debt is last priority, but still valid if alone.
+	s = fresh()
+	var doomed := meteor(s, Vector2(640, 400))
+	doomed.hp = 50.0
+	Hack.apply(s, doomed)
+	doomed.hack_debt = [[2.0, 30]] # 60 damage still owed.
+	var healthy := meteor(s, Vector2(900, 400))
+	check(Hack.doomed_by_debt(doomed) and Hack.prefer(s, doomed) == healthy, "automatic attacks skip a debt-doomed hacked target")
+	s.enemies.erase(healthy)
+	check(Hack.prefer(s, doomed) == doomed, "a debt-doomed target is still used when nothing else exists")
 	# A hacked meteor does not hurt on contact.
 	s = fresh()
 	var rammer := meteor(s, s.player, 0)

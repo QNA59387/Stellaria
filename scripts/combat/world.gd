@@ -171,6 +171,7 @@ func reset_preview(run_state: RefCounted) -> void:
 			node.queue_free()
 	for key: String in ["flashes", "skill_flashes", "boss_fx", "glows", "contours", "ice_shapes", "impacts", "hit_glow", "comet_ghosts", "engine_trail", "dash_bursts", "_last_comet_heads", "_last_comet_motion", "_fire_recs", "_bar_recs", "_bodies", "_bodies_seen", "_coat_cache", "_frozen_looks"]:
 		get(key).clear()
+	_meteor_names.clear()
 	hit_numbers = HitNumbers.new()
 	rock_mesh = MeteorShapes.empty_mesh()
 	neon_lines = NeonGem.empty_glow()
@@ -219,7 +220,7 @@ func _connect_state_signals() -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.7 if kind in ["hack_on", "hack_off"] else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.7 if kind in ["hack_on", "hack_off"] else 0.8 if kind == "hack_burst" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -385,9 +386,10 @@ func _process(dt: float) -> void:
 		if float(hazard.age) >= float(hazard.delay) and not bool(hazard.get("shaken", false)):
 			hazard["shaken"] = true
 			state.shake.emit(3.5, 0.25)
-	for fx: Dictionary in boss_fx.duplicate():
+	for fx_index in range(boss_fx.size() - 1, -1, -1):
+		var fx: Dictionary = boss_fx[fx_index]
 		fx.age = float(fx.age) + dt
-		if fx.age > state.BossFlow.DEATH_BODY + 1.8: boss_fx.erase(fx)
+		if fx.age > state.BossFlow.DEATH_BODY + 1.8: boss_fx.remove_at(fx_index)
 	state.ship_scale = App.ship_scale # the shield bubble the rules use is the one drawn
 	# The shield's look follows what is left over about 0.3 s; the moment it breaks starts the falling-apart look.
 	var shield_part: float = clampf(float(state.shield) / maxf(1.0, float(state.stat("shield"))), 0.0, 1.0)
@@ -409,24 +411,28 @@ func _process(dt: float) -> void:
 			if not engine_trail.is_empty() and float(engine_trail[engine_trail.size() - 1].age) < 1.0 / 60.0 and engine_trail.size() > 1:
 				engine_trail[engine_trail.size() - 1].pos = Vector2(state.player); engine_trail[engine_trail.size() - 1].aim = Vector2(state.aim)
 			else: engine_trail.append({"pos": Vector2(state.player), "aim": Vector2(state.aim), "age": 0.0})
-		for burst: Dictionary in dash_bursts.duplicate():
+		for burst_index in range(dash_bursts.size() - 1, -1, -1):
+			var burst: Dictionary = dash_bursts[burst_index]
 			burst.life = float(burst.life) - dt
-			if float(burst.life) <= 0.0: dash_bursts.erase(burst)
+			if float(burst.life) <= 0.0: dash_bursts.remove_at(burst_index)
 	if float(state.dash_time) > _dash_seen + 0.001:
 		dash_bursts.append({"pos": Vector2(state.player) - Vector2(state.dash_dir) * 6.0, "dir": Vector2(state.dash_dir), "life": 0.45})
 	_dash_seen = float(state.dash_time)
 	# Explosions, flashes and damage numbers finish playing while the game is paused or a card is picked (user request 2026-10-23:
 	# a big number stood frozen over the cards).
 	if true:
-		for flash: Dictionary in flashes.duplicate():
+		for flash_index in range(flashes.size() - 1, -1, -1):
+			var flash: Dictionary = flashes[flash_index]
 			flash.life -= dt
-			if flash.life <= 0: flashes.erase(flash)
-		for flash: Dictionary in skill_flashes.duplicate():
+			if flash.life <= 0: flashes.remove_at(flash_index)
+		for flash_index in range(skill_flashes.size() - 1, -1, -1):
+			var flash: Dictionary = skill_flashes[flash_index]
 			flash.life -= dt
-			if flash.life <= 0: skill_flashes.erase(flash)
-		for hit: Dictionary in impacts.duplicate():
+			if flash.life <= 0: skill_flashes.remove_at(flash_index)
+		for hit_index in range(impacts.size() - 1, -1, -1):
+			var hit: Dictionary = impacts[hit_index]
 			hit.life -= dt
-			if hit.life <= 0: impacts.erase(hit)
+			if hit.life <= 0: impacts.remove_at(hit_index)
 		for id: int in hit_glow.keys():
 			hit_glow[id] -= dt
 			if hit_glow[id] <= 0: hit_glow.erase(id)
@@ -1328,11 +1334,57 @@ func _rec_polyline(points: PackedVector2Array, colour: Color, width: float) -> v
 	draw_polyline(points, colour, width, false)
 	if _rec != null: _rec.lines.append([points, colour, width])
 
+func _draw_line_groups(lines: Array) -> void:
+	var groups: Array[Dictionary] = []
+	for line: Array in lines:
+		var colour: Color = line[1]
+		var width: float = float(line[2])
+		if _rec != null: _rec.lines.append(line)
+		var group: Dictionary = {}
+		for candidate: Dictionary in groups:
+			if candidate.colour == colour and is_equal_approx(float(candidate.width), width):
+				group = candidate
+				break
+		if group.is_empty():
+			group = {"colour": colour, "width": width, "points": PackedVector2Array()}
+			groups.append(group)
+		var source: PackedVector2Array = line[0]
+		var pairs: PackedVector2Array = group.points
+		for index in source.size() - 1:
+			pairs.append(source[index])
+			pairs.append(source[index + 1])
+		group.points = pairs
+	for group: Dictionary in groups:
+		if (group.points as PackedVector2Array).size() >= 2:
+			draw_multiline(group.points, group.colour, float(group.width), false)
+
 func _replay(rec: Recording, at: Vector2) -> void:
 	var by := at - rec.at
 	var move := Transform2D(0.0, by)
 	if not rec.points.is_empty(): RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(rec.points.size()), move * rec.points, rec.colours)
-	for line: Array in rec.lines: draw_polyline(move * PackedVector2Array(line[0]), line[1], float(line[2]), false)
+	# A cached fire coat contains many cracks and rims. Replaying each polyline separately recreated most of its draw-call cost.
+	# Join disconnected segments that share colour and width into one multiline submission; geometry and appearance stay identical.
+	var line_groups: Array[Dictionary] = []
+	for line: Array in rec.lines:
+		var colour: Color = line[1]
+		var width: float = float(line[2])
+		var group: Dictionary = {}
+		for candidate: Dictionary in line_groups:
+			if candidate.colour == colour and is_equal_approx(float(candidate.width), width):
+				group = candidate
+				break
+		if group.is_empty():
+			group = {"colour": colour, "width": width, "points": PackedVector2Array()}
+			line_groups.append(group)
+		var moved: PackedVector2Array = move * PackedVector2Array(line[0])
+		var pairs: PackedVector2Array = group.points
+		for index in moved.size() - 1:
+			pairs.append(moved[index])
+			pairs.append(moved[index + 1])
+		group.points = pairs
+	for group: Dictionary in line_groups:
+		if (group.points as PackedVector2Array).size() >= 2:
+			draw_multiline(group.points, group.colour, float(group.width), false)
 	for spot: Array in rec.spots: glows.append([Vector2(spot[0]) + by, spot[1], spot[2]])
 
 func _draw_fire_coat(enemy: Dictionary, radius: float, time: float) -> void:
@@ -1385,13 +1437,12 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 			fire_lines.append([crack, Color(1.0, 0.45, 0.08, 0.9), 2.2])
 			fire_lines.append([crack, Color(1.0, 0.92, 0.6, 0.85 * (0.6 + 0.4 * flicker)), 0.9])
 	_batch_flush()
-	for line: Array in fire_lines: _rec_polyline(line[0], line[1], float(line[2]))
 	var outline: Array = _coat_outline(enemy, polys)
 	for edge_poly: PackedVector2Array in outline:
 		var closed := PackedVector2Array(edge_poly)
 		closed.append(edge_poly[0])
-		_rec_polyline(closed, Color(1.0, 0.30, 0.06, 0.45), 4.0)
-		_rec_polyline(closed, Color(1.0, 0.70, 0.30, 0.9), 1.4)
+		fire_lines.append([closed, Color(1.0, 0.30, 0.06, 0.45), 4.0])
+		fire_lines.append([closed, Color(1.0, 0.70, 0.30, 0.9), 1.4])
 		# Flame tongues from the upper part of the outline, swaying.
 		var step := maxi(1, edge_poly.size() / 10)
 		for i in range(0, edge_poly.size(), step):
@@ -1404,6 +1455,7 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 			var side := Vector2(radius * 0.08, 0)
 			_batch_tri(at - side, top, at + side, Color(1.0, 0.42, 0.08, 0.55 * sin(phase * PI)))
 			_batch_tri(at - side * 0.45, at.lerp(top, 0.6), at + side * 0.45, Color(1.0, 0.88, 0.5, 0.7 * sin(phase * PI)))
+	_draw_line_groups(fire_lines)
 	for k in (0 if _coat_crowd else 5):
 		var cycle: float = fposmod(time * 0.9 + float(k) * 0.2 + seed_value * 0.1, 1.0)
 		var ember: Vector2 = Vector2(enemy.pos) + Vector2(sin(float(k) * 2.3 + seed_value) * radius * 0.7 + sin(time * 3.0 + float(k)) * 4.0, -radius * (0.5 + 1.3 * cycle))
@@ -1437,14 +1489,14 @@ func _draw_flame_area() -> void:
 	var t: float = float(state.elapsed)
 	var show := _flame_show
 	var laser_flame: bool = state.stat("perk_laser") > 0.0
-	var bounce: bool = state.stat("perk_bounce") > 0.0 and not ring
+	var bounce: bool = state.stat("perk_bounce") > 0.0
+	var flame_rays: Array = state.flame_fan_segments() if bounce or laser_flame else []
 
 	# 레이저 특전은 화염 위에 선을 덧씌우는 것이 아니라 화염 자체를
 	# 정확히 5도 간격의 광선 부채꼴로 교체한다. 각 광선은 자기 충돌점에서
 	# 반사되므로 중앙 한 점에서 거대한 두 번째 부채꼴이 생기지 않는다.
 	if laser_flame:
-		for direction: Vector2 in state.flame_fan_directions():
-			var segments: Array = state.flame_ray_segments(direction)
+		for segments: Array in flame_rays:
 			for segment: Dictionary in segments:
 				var reflected: bool = bool(segment.reflected)
 				var outer := Color(1.0, 0.22 if reflected else 0.38, 0.04, (0.38 if reflected else 0.48) * show)
@@ -1461,7 +1513,7 @@ func _draw_flame_area() -> void:
 		var direction := Vector2.from_angle(lerpf(a0, a1, float(k) / float(steps)))
 		var endpoint := at + direction * reach
 		if bounce:
-			var ray_segments: Array = state.flame_ray_segments(direction)
+			var ray_segments: Array = flame_rays[k]
 			endpoint = Vector2((ray_segments[0] as Dictionary).to)
 		fill.append(endpoint)
 		fill_colours.append(Color(Color(1.0, 0.3, 0.08).lerp(deep, red), (0.16 if ring else 0.22) * show)) # 2026-10-28: the ring showed only its flames
@@ -1475,22 +1527,30 @@ func _draw_flame_area() -> void:
 	if bounce:
 		# 2026-10-28 (user: the reflection still looked odd -- a comb of thick stripes): the reflected flame is one filled sheet like
 		# the primary, quad by quad between neighbouring reflected rays that left the same wall, hot at the wall and fading to the
-		# end; only a faint rim marks its far edge.
-		var rays: Array = []
-		for direction: Vector2 in state.flame_fan_directions(): rays.append(state.flame_ray_segments(direction))
+		# end; only a faint rim marks its far edge. Every quad now shares one triangle batch instead of issuing its own draw calls.
 		var hot := Color(Color(1.0, 0.55, 0.15).lerp(deep, red * 0.6), 0.30 * show)
 		var cold := Color(Color(1.0, 0.25, 0.06).lerp(deep, red), 0.0)
-		for k in rays.size() - 1:
-			var ra: Array = rays[k]
-			var rb: Array = rays[k + 1]
+		var reflected_points := PackedVector2Array()
+		var reflected_colours := PackedColorArray()
+		var reflected_rim := PackedVector2Array()
+		var reflected_rim_colours := PackedColorArray()
+		for k in flame_rays.size() - 1:
+			var ra: Array = flame_rays[k]
+			var rb: Array = flame_rays[k + 1]
 			if ra.size() < 2 or rb.size() < 2: continue
 			var sa: Dictionary = ra[1]
 			var sb: Dictionary = rb[1]
 			# Same wall only: a pair split by a corner would draw a sheet across the corner.
 			var same_wall: bool = absf(Vector2(sa.from).x - Vector2(sb.from).x) < 1.0 or absf(Vector2(sa.from).y - Vector2(sb.from).y) < 1.0
 			if not same_wall: continue
-			draw_polygon(PackedVector2Array([sa.from, sa.to, sb.to, sb.from]), PackedColorArray([hot, cold, cold, hot]))
-			draw_line(sa.to, sb.to, Color(1.0, 0.7, 0.3, 0.22 * show), 1.5, true)
+			reflected_points.append_array(PackedVector2Array([sa.from, sa.to, sb.to, sa.from, sb.to, sb.from]))
+			reflected_colours.append_array(PackedColorArray([hot, cold, cold, hot, cold, hot]))
+			reflected_rim.append_array(PackedVector2Array([sa.to, sb.to]))
+			var rim_colour := Color(1.0, 0.7, 0.3, 0.22 * show)
+			reflected_rim_colours.append(rim_colour)
+		if not reflected_points.is_empty():
+			RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(reflected_points.size()), reflected_points, reflected_colours)
+		if not reflected_rim.is_empty(): draw_multiline_colors(reflected_rim, reflected_rim_colours, 1.5, true)
 	else:
 		# The unreflected flame keeps its broad rolling bands and hot rim.
 		for k in (3 if ring else 4): # the ring rolls too (2026-10-28 user: its area had vanished), a little softer
@@ -1539,6 +1599,56 @@ func _flush_lite_bodies() -> void:
 	_lite_points = PackedVector2Array(); _lite_colours = PackedColorArray()
 	_lite_lines = PackedVector2Array(); _lite_line_colours = PackedColorArray()
 
+func _flame_tri(points: PackedVector2Array, colours: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, colour: Color) -> void:
+	points.append_array(PackedVector2Array([a, b, c]))
+	colours.append_array(PackedColorArray([colour, colour, colour]))
+
+func _flame_quad(points: PackedVector2Array, colours: PackedColorArray, a: Vector2, b: Vector2, width: float, colour: Color) -> void:
+	var delta := b - a
+	if delta.length_squared() <= 0.0001: return
+	var side := delta.normalized().orthogonal() * width * 0.5
+	_flame_tri(points, colours, a - side, b - side, b + side, colour)
+	_flame_tri(points, colours, a - side, b + side, a + side, colour)
+
+func _flame_disc(points: PackedVector2Array, colours: PackedColorArray, at: Vector2, radius: float, colour: Color) -> void:
+	const SIDES := 8
+	for side in SIDES:
+		_flame_tri(points, colours, at, at + Vector2.from_angle(TAU * float(side) / SIDES) * radius,
+			at + Vector2.from_angle(TAU * float(side + 1) / SIDES) * radius, colour)
+
+## All flame tongues share one triangle batch. Returning and reflected puffs still use their simulated positions and folded tails;
+## only the former per-puff line/circle draw calls are consolidated.
+func _draw_flame_puffs(glows: Array) -> void:
+	var points := PackedVector2Array()
+	var colours := PackedColorArray()
+	var step_puffs := 1 if quality < 2 else 2
+	for k in range(0, state.flame_puffs.size(), step_puffs):
+		var puff: Dictionary = state.flame_puffs[k]
+		var returning: bool = bool(puff.get("returning", false))
+		var u: float = clampf(float(puff.age) / float(state.FLAME_PUFF_LIFE), 0.0, 1.0)
+		if returning and bool(puff.get("turned", false)):
+			u = minf(0.86, 0.52 + 0.34 * float(puff.get("return_age", 0.0)) / float(state.FLAME_PUFF_LIFE * 2.0))
+		var size: float = 7.0 + 26.0 * u
+		var core := Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.55, 0.12), clampf(u * 2.5, 0.0, 1.0)).lerp(Color(0.75, 0.12, 0.05), clampf(u * 2.0 - 1.0, 0.0, 1.0))
+		if state.ult_fire > 0.0: core = core.lerp(Color(1.0, 0.1, 0.04), 0.6)
+		var wobble := Vector2(sin(float(state.elapsed) * 30.0 + float(puff.seed) * 20.0), cos(float(state.elapsed) * 27.0 + float(puff.seed) * 13.0)) * 3.0 * u
+		var head: Vector2 = Vector2(puff.pos) + wobble
+		var tail: Vector2 = head - Vector2(puff.vel) * 0.05 * (1.0 + u)
+		if bool(puff.get("bounced", false)):
+			var wall_box: Rect2 = (state.bounce_box if state.bounce_box.has_area() else Rect2(state.field)).grow(-4.0)
+			if tail.x < wall_box.position.x: tail.x = 2.0 * wall_box.position.x - tail.x
+			elif tail.x > wall_box.end.x: tail.x = 2.0 * wall_box.end.x - tail.x
+			if tail.y < wall_box.position.y: tail.y = 2.0 * wall_box.position.y - tail.y
+			elif tail.y > wall_box.end.y: tail.y = 2.0 * wall_box.end.y - tail.y
+		var fade := 1.0 - u * u
+		_flame_quad(points, colours, tail, head, size * 1.1, Color(core, 0.5 * fade))
+		_flame_disc(points, colours, head, size * 0.55, Color(core, 0.55 * fade))
+		if u < 0.55:
+			_flame_quad(points, colours, tail.lerp(head, 0.4), head, size * 0.4, Color(1.0, 0.95, 0.75, 0.7 * (1.0 - u / 0.55)))
+		if k % 3 == 0 and u < 0.7: glows.append([head, size * 2.2, Color(1.0, 0.5, 0.12, 0.35 * (1.0 - u))])
+	if not points.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(points.size()), points, colours)
+
 ## The starting upgrades' own marks (2026-10-23): 시간 붕괴's seal (a broken teal clock ring, ticking down, never an ice look),
 ## 전방위 화염's ring of flame (drawn where it hits), 완벽주의자's focus halo and 가속 항행's speed streaks.
 func _draw_start_upgrade_marks() -> void:
@@ -1557,35 +1667,8 @@ func _draw_start_upgrade_marks() -> void:
 		draw_line(enemy.pos, Vector2(enemy.pos) + Vector2.from_angle(hand) * r * 0.6, Color(teal, 0.7 * fade), 2.0, false)
 	_draw_flame_area()
 	# 플레어's flamethrower (2026-10-23): each puff swells as it flies, white-hot at the nozzle, then orange, red, and a smoky edge.
-	# The puffs are a small pool (state.flame_puffs); on the low graphics levels every other one is drawn.
-	var step_puffs := 1 if quality < 2 else 2
-	for k in range(0, state.flame_puffs.size(), step_puffs):
-		var puff: Dictionary = state.flame_puffs[k]
-		var returning: bool = bool(puff.get("returning", false))
-		var u: float = clampf(float(puff.age) / float(state.FLAME_PUFF_LIFE), 0.0, 1.0)
-		if returning and bool(puff.get("turned", false)):
-			# Keep the returning tongue visible until it actually reaches the ship;
-			# its removal is distance-based rather than an arbitrary visual lifetime.
-			u = minf(0.86, 0.52 + 0.34 * float(puff.get("return_age", 0.0)) / float(state.FLAME_PUFF_LIFE * 2.0))
-		var size: float = 7.0 + 26.0 * u
-		var core := Color(1.0, 0.95, 0.75).lerp(Color(1.0, 0.55, 0.12), clampf(u * 2.5, 0.0, 1.0)).lerp(Color(0.75, 0.12, 0.05), clampf(u * 2.0 - 1.0, 0.0, 1.0))
-		if state.ult_fire > 0.0: core = core.lerp(Color(1.0, 0.1, 0.04), 0.6) # 태양 폭발: deep red
-		var wobble := Vector2(sin(float(state.elapsed) * 30.0 + float(puff.seed) * 20.0), cos(float(state.elapsed) * 27.0 + float(puff.seed) * 13.0)) * 3.0 * u
-		# A tongue, not a ball: a streak along its flight, thick and hot, with a rounded head.
-		var head: Vector2 = Vector2(puff.pos) + wobble
-		var tail: Vector2 = head - Vector2(puff.vel) * 0.05 * (1.0 + u)
-		if bool(puff.get("bounced", false)):
-			# A reflected tongue's tail would reach back through the wall: fold it at the wall like a mirror (2026-10-28), so the
-			# tongue bends there instead of poking out or being flattened against it.
-			var wall_box: Rect2 = (state.bounce_box if state.bounce_box.has_area() else Rect2(state.field)).grow(-4.0)
-			if tail.x < wall_box.position.x: tail.x = 2.0 * wall_box.position.x - tail.x
-			elif tail.x > wall_box.end.x: tail.x = 2.0 * wall_box.end.x - tail.x
-			if tail.y < wall_box.position.y: tail.y = 2.0 * wall_box.position.y - tail.y
-			elif tail.y > wall_box.end.y: tail.y = 2.0 * wall_box.end.y - tail.y
-		draw_line(tail, head, Color(core, 0.5 * (1.0 - u * u)), size * 1.1, false)
-		draw_circle(head, size * 0.55, Color(core, 0.55 * (1.0 - u * u)))
-		if u < 0.55: draw_line(tail.lerp(head, 0.4), head, Color(1.0, 0.95, 0.75, 0.7 * (1.0 - u / 0.55)), size * 0.4, false)
-		if k % 3 == 0 and u < 0.7: glows.append([head, size * 2.2, Color(1.0, 0.5, 0.12, 0.35 * (1.0 - u))])
+	# The capped pool is rendered in one triangle batch; low graphics still samples every other puff.
+	_draw_flame_puffs(glows)
 	if state.flame_on:
 		glows.append([Vector2(state.player) + Vector2(state.aim) * 60.0, 90.0, Color(1.0, 0.5, 0.15, 0.35)])
 	# Collision rings stay in RunState; the calm range rim above replaces their
@@ -1614,7 +1697,7 @@ class BodyNode extends Node2D:
 		if world.perf_on: world._perf_add("cached_bodies", since)
 
 var _execute_at := 0.0
-var _bodies: Dictionary = {} # id -> {node, at, frame}
+var _bodies: Dictionary = {} # id -> {node, at, frame, next_frame, every}
 var _body_every := 1
 var _body_cache_on := false
 var _bodies_seen: Dictionary = {}
@@ -1657,15 +1740,18 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 			var infected_node := BodyNode.new()
 			infected_node.show_behind_parent = true
 			add_child(infected_node)
-			entry = {"node": infected_node, "at": Vector2(enemy.pos), "frame": -999, "turn": turn}
+			entry = {"node": infected_node, "at": Vector2(enemy.pos), "frame": -999, "next_frame": -999, "every": 2, "turn": turn}
 			_bodies[id] = entry
 		var body_node: BodyNode = entry.node
 		if body_node.material == null: body_node.material = _infected_material()
 		body_node.visible = true
 		var now := Engine.get_frames_drawn()
 		# Redrawn every other frame like the cached bodies (2026-10-29 optimisation), every frame while traced (aimed, hit).
-		if direct or now - int(entry.frame) >= 2 or now < int(entry.frame):
+		# Meteors created in one wave used to remain synchronised forever. Stagger only their due frame; redraw rate stays two frames.
+		if direct or now >= int(entry.get("next_frame", -999)) or now < int(entry.frame):
+			var first_draw := int(entry.frame) < 0 or now < int(entry.frame)
 			entry.frame = now; entry.at = Vector2(enemy.pos); entry.turn = turn
+			entry.next_frame = now + 2 + (posmod(id, 2) if first_draw and not direct else 0)
 			body_node.transform = Transform2D.IDENTITY
 			body_node.glow = NeonGem.empty_glow()
 			body_node.painter = painter
@@ -1674,20 +1760,28 @@ func _cache_body(enemy: Dictionary, direct: bool, painter: Callable, turn: float
 			body_node.transform = Transform2D(turn - float(entry.turn), Vector2(enemy.pos)) * Transform2D(0.0, -Vector2(entry.at)) # (its glow was never shown)
 		return true
 	if direct or not _body_cache_on:
-		if not entry.is_empty(): (entry.node as Node2D).visible = false; entry.frame = -999
+		if not entry.is_empty():
+			(entry.node as Node2D).visible = false
+			entry.frame = -999
+			entry.next_frame = -999
 		return false
 	if entry.is_empty():
 		var node := BodyNode.new()
 		node.show_behind_parent = true
 		add_child(node)
-		entry = {"node": node, "at": Vector2(enemy.pos), "frame": -999, "turn": turn}
+		entry = {"node": node, "at": Vector2(enemy.pos), "frame": -999, "next_frame": -999, "every": 0, "turn": turn}
 		_bodies[id] = entry
 	var node: BodyNode = entry.node
 	node.visible = true
 	var frame := Engine.get_frames_drawn()
 	var every := maxi(2, _body_every * 2)
-	if frame - int(entry.frame) >= every:
+	if int(entry.get("every", 0)) != every:
+		entry.every = every
+		entry.next_frame = frame if int(entry.frame) < 0 else frame + 1 + posmod(id, every)
+	if frame >= int(entry.get("next_frame", -999)) or frame < int(entry.frame):
+		var first_draw := int(entry.frame) < 0 or frame < int(entry.frame)
 		entry.frame = frame
+		entry.next_frame = frame + every + (posmod(id, every) if first_draw else 0)
 		entry.at = Vector2(enemy.pos)
 		entry.turn = turn
 		node.transform = Transform2D.IDENTITY
@@ -2645,6 +2739,7 @@ func _perf_add(key: String, since: int) -> void:
 ## The meteor's name under it, as in the source (kinds 4 and up there; the split meteor too,
 ## user direction 2026-10-14), in its neon colour with a dark outline so it reads on any backdrop.
 var _name_lines: Dictionary = {}
+var _meteor_names: Dictionary = {}
 func _draw_name(enemy: Dictionary, kind: int) -> void:
 	if bool(enemy.get("mine_dead", false)): return
 	var label := _meteor_name(kind)
@@ -2664,8 +2759,13 @@ func _draw_name(enemy: Dictionary, kind: int) -> void:
 
 ## A meteor kind's name from the data, found by the entry's own id (not its place in the list).
 func _meteor_name(kind: int) -> String:
+	if _meteor_names.has(kind): return String(_meteor_names[kind])
 	for entry: Dictionary in state.meteors:
-		if int(entry.get("id", -1)) == kind: return str(entry.get("name", ""))
+		if int(entry.get("id", -1)) == kind:
+			var label := str(entry.get("name", ""))
+			_meteor_names[kind] = label
+			return label
+	_meteor_names[kind] = ""
 	return ""
 
 func _draw_boss_detail(e: Dictionary, color: Color) -> void:
@@ -2964,18 +3064,12 @@ func _draw_world() -> void:
 		var points := PackedVector2Array()
 		if kind == 17:
 			for i in 6: points.append(enemy.pos+Vector2.from_angle(-(Special.prism_angle(float(enemy.get("prism_age",enemy.age)))+i*TAU/6.0))*enemy.radius)
-		else:
-			for i in 11:
-				var radius: float = enemy.radius * (0.76 + 0.24 * absf(sin(float(enemy.id * 7 + i * 13))))
-				points.append(enemy.pos + Vector2.RIGHT.rotated(i * TAU / 11 + enemy.rotation) * radius)
-		if enemy.get("hatchling",false):
-			points.clear()
+		elif enemy.get("hatchling",false):
 			var facing: float = enemy.velocity.angle()
 			for point: Vector2 in [Vector2(1.05,0),Vector2(0.28,0.62),Vector2(-0.72,0.78),Vector2(-0.48,0),Vector2(-0.72,-0.78),Vector2(0.28,-0.62)]:
 				points.append(enemy.pos+point.rotated(facing)*enemy.radius)
 			enemy_color = Special.COLORS[21]
 		elif kind in Special.OUTLINES:
-			points.clear()
 			var angle: float = enemy.pos.angle_to_point(enemy.aim) if enemy.warning > 0 or float(enemy.get("laser",0)) > 0 else enemy.velocity.angle()
 			for point: Vector2 in Special.OUTLINES[kind]:
 				points.append(enemy.pos+point.rotated(angle)*enemy.radius)
@@ -2983,6 +3077,12 @@ func _draw_world() -> void:
 				# The source game's danger lane (width r+16 each side), drawn in neon.
 				var endpoint: Vector2 = enemy.pos+enemy.pos.direction_to(enemy.aim)*Special.dash_length(enemy)
 				NeonSpecials.charge_lane(self, neon_lines, Vector2(enemy.pos) - Vector2(enemy.pos).direction_to(enemy.aim) * NeonSpecials.tail_reach(float(enemy.radius) * DRAW_SCALE, kind == 5), endpoint, (float(enemy.radius) + Special.DASH_MARGIN) * 2.0, NeonSpecials.colour_of(kind == 5), state.elapsed)
+		elif shape_due or coat_fresh:
+			# Cached/neon/mesh bodies do not use this fallback polygon during ordinary frames. Building eleven rotated points for every
+			# enemy every frame was pure allocation and trigonometry; retain it only when a fresh hit outline or status coat may need it.
+			for i in 11:
+				var radius: float = enemy.radius * (0.76 + 0.24 * absf(sin(float(enemy.id * 7 + i * 13))))
+				points.append(enemy.pos + Vector2.RIGHT.rotated(i * TAU / 11 + enemy.rotation) * radius)
 		var hit_part: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / IMPACT_TIME, 0, 1)
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
@@ -3658,7 +3758,7 @@ func _draw_world() -> void:
 			var refund_at: Vector2 = Vector2(flash.pos) + Vector2(-60, -60 - 40.0 * refund_u)
 			draw_string_outline(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 6, Color(0, 0, 0, 0.8 * (1.0 - refund_u)))
 			draw_string(UI_FONT, refund_at, "궁극기 +%d%%" % int(Vector2(flash.to).x), HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color(0.6, 1.0, 0.7, 1.0 - refund_u))
-		elif flash.kind in ["hack_on", "hack_off", "hack_blast", "hack_fizzle"]:
+		elif flash.kind in ["hack_on", "hack_off", "hack_blast", "hack_fizzle", "hack_burst"]:
 			_draw_hack_flash(flash)
 		elif flash.kind == "star_impact":
 			# A star lands: a white flash, a fire ball, two rings and flying rock.
@@ -3788,6 +3888,18 @@ func _draw_hack_flash(flash: Dictionary) -> void:
 				var d: Vector2 = Vector2.from_angle(float(k) * TAU / 12.0 + 0.3)
 				var bit: Vector2 = at + d * (r + 24.0) * (1.0 - u)
 				draw_rect(Rect2(bit - Vector2(2, 2), Vector2(4, 4)), Color(HACK_GLOW, 1.0 - u))
+		"hack_burst":
+			# The held damage lands (2026-10-29): a white core, a hexagon shock in the hack colour, code blocks flying out, a ring.
+			var u: float = 1.0 - clampf(float(flash.life) / 0.8, 0.0, 1.0)
+			if u < 0.25: draw_circle(at, r * (0.8 + 2.0 * u), Color(1, 1, 1, 0.85 * (1.0 - u / 0.25)))
+			draw_arc(at, r * (0.6 + 2.4 * u), 0.0, TAU, 6, Color(HACK_GLOW, 0.95 * (1.0 - u)), 5.0 * (1.0 - u) + 1.0, true)
+			draw_arc(at, r * (0.4 + 1.8 * u), 0.5, TAU + 0.5, 6, Color(0.35, 0.9, 1.0, 0.8 * (1.0 - u)), 3.0, true)
+			draw_arc(at, r * (1.0 + 3.2 * u), 0.0, TAU, 48, Color(HACK_GLOW, 0.45 * (1.0 - u)), 2.0, true)
+			for k in 18:
+				var d: Vector2 = Vector2.from_angle(float(k) * TAU / 18.0 + 0.2)
+				var bit: Vector2 = at + d * (r * 0.5 + 120.0 * u)
+				draw_rect(Rect2(bit - Vector2(3, 3), Vector2(6 + 4 * (k % 3), 4)), Color(HACK_GLOW if k % 2 else Color(0.35, 0.9, 1.0), 1.0 - u))
+			glows.append([at, r * (2.0 + 2.0 * u), Color(HACK_GLOW, 0.45 * (1.0 - u))])
 		"hack_blast":
 			var u: float = 1.0 - clampf(float(flash.life) / 0.5, 0.0, 1.0)
 			draw_arc(at, r * (0.3 + 0.7 * u), 0.0, TAU, 6, Color(HACK_GLOW, 0.9 * (1.0 - u)), 3.0, true)

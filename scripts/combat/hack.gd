@@ -17,6 +17,9 @@ const BOUNCES := 3
 const HIT_SHARE := 0.25
 const BOUNCE_REACH := 420.0
 const BLAST_RADIUS := 160.0
+const ALLY_ATTACK_PERIOD := 1.2
+const ALLY_ATTACK_SPEED := 300.0
+const ALLY_BASE_DAMAGE := 8.0
 const BOSS_KINDS := [13, 14, 24, 26] # bosses, the treasure meteor and the cutters
 
 const CARDS := [
@@ -92,10 +95,56 @@ static func apply(s: RefCounted, enemy: Dictionary) -> bool:
 static func release(s: RefCounted, enemy: Dictionary) -> void:
 	enemy.hacked_left = 0
 	s.effect.emit("hack_off", enemy.pos, Vector2.ZERO, float(enemy.radius))
+	# Whatever it still owes lands at once, with its own burst.
+	var owed := 0.0
+	for part: Array in enemy.get("hack_debt", []): owed += float(part[0]) * float(part[1])
+	enemy.hack_debt = []
+	if owed > 0.0 and enemy.hp > 0:
+		s.effect.emit("hack_burst", enemy.pos, Vector2.ZERO, float(enemy.radius))
+		s.Effects.hit(s, String(s.dmg_source), enemy, owed, false, true, "hack_burst")
+
+static func outstanding_debt(enemy: Dictionary) -> float:
+	var owed := 0.0
+	for part: Array in enemy.get("hack_debt", []): owed += float(part[0]) * float(part[1])
+	return owed
+
+## A target that is already guaranteed to die when its hack ends should not absorb more automatic attacks.
+## It remains selectable when it is the only valid enemy, so attacks never stall unnecessarily.
+static func doomed_by_debt(enemy: Dictionary) -> bool:
+	return is_hacked(enemy) and enemy.hp > 0.0 and outstanding_debt(enemy) >= float(enemy.hp)
+
+## Hits on a hacked meteor wait (2026-10-29 user): each is paid DEBT_SHARE of it every DEBT_STEP s for DEBT_TICKS ticks (10 s).
+const DEBT_STEP := 0.25
+const DEBT_TICKS := 40
+const DEBT_SHARE := 0.025
+static func defer(enemy: Dictionary, amount: float) -> void:
+	var debt: Array = enemy.get("hack_debt", [])
+	debt.append([amount * DEBT_SHARE, DEBT_TICKS])
+	enemy.hack_debt = debt
+
+static func step_debts(s: RefCounted, dt: float) -> void:
+	for enemy: Dictionary in s.enemies:
+		var debt: Array = enemy.get("hack_debt", [])
+		if debt.is_empty() or enemy.hp <= 0: continue
+		if not is_hacked(enemy):
+			release(s, enemy)
+			continue
+		enemy.hack_debt_t = float(enemy.get("hack_debt_t", DEBT_STEP)) - dt
+		while float(enemy.hack_debt_t) <= 0.0 and not debt.is_empty():
+			enemy.hack_debt_t = float(enemy.hack_debt_t) + DEBT_STEP
+			var pay := 0.0
+			for part: Array in debt:
+				pay += float(part[0])
+				part[1] = int(part[1]) - 1
+			enemy.hack_debt = debt.filter(func(part: Array) -> bool: return int(part[1]) > 0)
+			debt = enemy.hack_debt
+			if pay > 0.0: s.Effects.hit(s, "hack", enemy, pay, false, true, "hack_drip")
+			if enemy.hp <= 0: break
 
 ## Moves the hack shots: the first enemy touched is hacked (a boss only stops it); 연쇄 침투 bounces on to the nearest unhit
 ## unhacked enemy within reach, 논리 폭탄 hacks everything around each hit. Finite: each enemy is hit once per shot.
 static func step(s: RefCounted, dt: float) -> void:
+	step_debts(s, dt)
 	for shot: Dictionary in s.hack_shots.duplicate():
 		shot.age = float(shot.age) + dt
 		for enemy: Dictionary in s.enemies:
@@ -150,9 +199,23 @@ static func nearest_unhacked(s: RefCounted, from: Vector2, exclude: int = -1, re
 		if d < best: best = d; found = enemy
 	return found
 
+static func nearest_not_doomed(s: RefCounted, from: Vector2, exclude: int = -1) -> Dictionary:
+	var best := INF
+	var found: Dictionary = {}
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or int(enemy.id) == exclude or doomed_by_debt(enemy) or bool(enemy.get("untargetable", false)) or int(enemy.kind) == 24: continue
+		if not s.field.has_point(enemy.pos): continue
+		var d: float = from.distance_to(enemy.pos)
+		if d < best: best = d; found = enemy
+	return found
+
 ## Section 10.1: an automatic attack whose nearest choice is hacked takes an unhacked enemy within the hidden radius of it instead.
 static func prefer(s: RefCounted, chosen: Dictionary) -> Dictionary:
-	if chosen.is_empty() or not is_hacked(chosen): return chosen
+	if chosen.is_empty(): return chosen
+	if doomed_by_debt(chosen):
+		var viable := nearest_not_doomed(s, chosen.pos, int(chosen.id))
+		if not viable.is_empty(): return viable
+	if not is_hacked(chosen): return chosen
 	var other := nearest_unhacked(s, chosen.pos, int(chosen.id), HACKED_ALLY_AVOID_RADIUS)
 	return chosen if other.is_empty() else other
 
@@ -170,6 +233,24 @@ static func make_ally(s: RefCounted, e: Dictionary, bullet: Dictionary, hostile_
 	bullet.damage = float(bullet.damage) * hostile_scale + s.attack_damage() * power(s)
 	bullet.owner = int(e.id)
 	s.ally_shots.append(bullet)
+
+## Non-shooting and special meteors also fight for the player while hacked. Their own exotic player-facing
+## patterns stay disabled; instead they fire a clear purple ally shot at the nearest unhacked enemy.
+static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
+	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or dt <= 0.0: return
+	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt
+	if float(e.hack_ally_attack) > 0.0: return
+	var target := nearest_unhacked(s, e.pos, int(e.id))
+	if target.is_empty():
+		e.hack_ally_attack = 0.2
+		return
+	var angle: float = Vector2(e.pos).angle_to_point(target.pos)
+	var damage: float = ALLY_BASE_DAMAGE * float(s.threat(0.12)) + float(s.attack_damage()) * power(s)
+	s.ally_shots.append({"pos": Vector2(e.pos) + Vector2.from_angle(angle) * float(e.radius),
+		"velocity": Vector2.from_angle(angle) * ALLY_ATTACK_SPEED, "damage": damage,
+		"radius": 6.0, "source": int(e.kind), "owner": int(e.id), "age": 0.0})
+	e.hack_ally_attack = ALLY_ATTACK_PERIOD
+	s.event.emit("enemy_single_shot")
 
 ## Ally shots fly on and hit any enemy they touch (a hacked one too: friendly fire is real, section 10.2), never the player.
 static func step_ally_shots(s: RefCounted, dt: float) -> void:
