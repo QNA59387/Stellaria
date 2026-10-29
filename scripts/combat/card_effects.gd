@@ -130,8 +130,8 @@ static func secondary(s: RefCounted, at: Vector2, velocity: Vector2, amount: flo
 
 static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void:
 	var amount: float = float(bullet.damage)*(1+s.stat("boss") if int(enemy.kind) in [13,14] else 1.0)
-	# User request 2026-10-15: 약점 노출 - a hit marks the target for 3 s and a marked target takes +12% per rank;
-	# 근접 사격 - a target within 260 px takes +18% per rank.
+	# 약점 노출 - a hit marks the target for 3 s and a marked target takes +25% per rank;
+	# 근접 사격 - a target within 260 px takes +70% per rank (2026-10-24; the first numbers were 12% / 18%).
 	var weak := float(s.stat("weakpoint"))
 	if weak > 0:
 		if float(enemy.get("exposed_until",0.0)) > s.elapsed: amount *= 1.0 + 0.25 * weak

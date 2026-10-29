@@ -22,7 +22,7 @@ func verify() -> void:
 	check(e.attack >= 0.8 and e.attack <= 1.6,"source first attack range remains random")
 	check(e.radius >= 24 and e.radius <= 36 and e.hp > 0,"catalog radius and health variation")
 	check(Special.CONTACT_DAMAGE[25] == 24 and Special.COLORS[25] == Color("84daff"),"source contact damage and explicit color")
-	check(Special.WAVE_RADIUS == 200 and Special.WAVE_SPEED == 160 and Special.WAVE_DAMAGE == 28,"source wave constants")
+	check(Special.WAVE_RADIUS == 275 and Special.WAVE_SPEED == 160 and Special.WAVE_DAMAGE == 28,"wave constants (reach 275 since the source's 200)")
 	var start: Vector2 = e.pos
 	Special.step(s,e,2.9,2.9)
 	check(e.warning == 0 and e.pos != start,"three-second grace moves without warning")
@@ -48,11 +48,11 @@ func verify() -> void:
 	check(e.warning == frozen_warning,"pause freezes shockwave warning")
 	s.paused = false; s.cards.append(s.pool[0]); s.tick(2,Vector2.ZERO,Vector2.ZERO,false)
 	check(e.warning == frozen_warning,"card modal freezes shockwave warning")
-	s = fresh(); s.waves.append({"pos":Vector2(300,300),"radius":50.0,"limit":200.0,"hit":false}); s.player = Vector2(400,300)
+	s = fresh(); s.waves.append({"pos":Vector2(300,300),"radius":50.0,"limit":200.0,"hit":false}); s.player = Vector2(460,300) # clear of the ring with today's larger ship hitbox
 	Special.step_waves(s,0.2)
 	check(is_equal_approx(float(s.waves[0].radius),82.0) and s.hp == 100,"wave expands at 160 per second before reaching player")
-	Special.step_waves(s,0.05)
-	check(is_equal_approx(float(s.waves[0].radius),90.0) and s.hp == 72,"crossing ring deals source ranged damage once")
+	Special.step_waves(s,0.55)
+	check(is_equal_approx(float(s.waves[0].radius),170.0) and s.hp == 72,"crossing ring deals source ranged damage once")
 	Special.step_waves(s,0.2)
 	check(s.hp == 72 and bool(s.waves[0].hit),"spent wave cannot damage twice")
 	s = fresh(); s.stats.slow = 0.5; s.fields.append({"pos":Vector2(300,300),"radius":500.0,"power":0.9,"life":10.0})
@@ -61,7 +61,9 @@ func verify() -> void:
 	s = fresh(); s.player = Vector2(300,300); s.waves.append({"pos":Vector2(300,300),"radius":50.0,"limit":200.0,"hit":false}); Special.step_waves(s,0.1)
 	check(s.hp == 100,"player behind the expanding ring is safe")
 	s.waves[0].radius = 196.0; Special.step_waves(s,0.1)
-	check(s.waves.is_empty(),"wave expires at two-hundred radius")
+	check(not s.waves.is_empty() and is_equal_approx(float(s.waves[0].radius), 200.0), "wave stops at its limit")
+	for k in 20: Special.step_waves(s,0.1) # it holds a moment, then fades out
+	check(s.waves.is_empty(),"then it fades and is gone")
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),25); s.waves.append({"pos":e.pos,"radius":50.0,"limit":200.0,"hit":false}); e.hp = 0
 	Special.step_waves(s,0.1)
 	check(s.waves.size() == 1 and float(s.waves[0].radius) > 50,"emitted wave persists after owner death")

@@ -31,13 +31,13 @@ func verify() -> void:
 	var far := target(s, Vector2(1200, 400))
 	check(is_equal_approx(hit(s, near), 100.0), "without cards a hit does its plain damage")
 	s.stats["closeshot"] = 1.0
-	check(is_equal_approx(hit(s, near), 118.0), "근접 사격 +18% inside 260 px")
+	check(is_equal_approx(hit(s, near), 170.0), "근접 사격 +70% inside 260 px (2026-10-24)")
 	check(is_equal_approx(hit(s, far), 100.0), "근접 사격 does nothing far away")
 	s.stats["closeshot"] = 0.0
 	s.stats["weakpoint"] = 2.0
 	var marked := target(s, Vector2(1200, 300))
 	check(is_equal_approx(hit(s, marked), 100.0), "the first hit only marks the target")
-	check(is_equal_approx(hit(s, marked), 124.0), "a marked target takes +12% per rank")
+	check(is_equal_approx(hit(s, marked), 150.0), "a marked target takes +25% per rank")
 	s.elapsed += 3.5
 	check(is_equal_approx(hit(s, marked), 100.0), "the mark runs out after three seconds")
 	s = fresh()

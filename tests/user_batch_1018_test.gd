@@ -80,7 +80,7 @@ func verify() -> void:
 	var catalog: Dictionary = root.get_node("App").source_catalog
 	var order := CodexData.order(catalog.meteors)
 	check(order.slice(0, 8) == [0, 1, 2, 4, 5, 6, 7, 8] and order[order.size() - 1] == 26 and order.find(13) < order.find(14) and order.find(14) < order.find(26), "meteors are listed in the order they appear")
-	check(not order.has(3) and not order.has(11) and order.size() == 25, "all 25 meteors of the game are listed once")
+	check(not order.has(3) and not order.has(11) and not order.has(12) and order.size() == 24, "all 24 meteors of the game are listed once (폭발 removed)")
 	check(String(catalog.meteors[15].name) == "블랙홀", "the gravity lens is called the black hole")
 	# --- The text of a buff lying on the field is not shown while the field is covered by the pause panel.
 	var scene: Node = load("res://scenes/run.tscn").instantiate()

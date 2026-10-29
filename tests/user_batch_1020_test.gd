@@ -68,9 +68,10 @@ func verify() -> void:
 	var ward_line := CardLines.line_by_id("barrier_ward")
 	check(not ward_line.is_empty() and ward_line.attr == "방벽", "상태 이상 차단 is a 방벽 line")
 
-	# --- 연속 사격: a second volley 0.08 s later at 70% ---
+	# --- 연속 사격: a second volley 0.08 s later; its damage follows 쌍열 포신's stage (30% / 50% / 100%, 2026-10-29) ---
 	s = fresh()
 	s.stats.double_tap = 1.0
+	s.owned["line:double_tap"] = 1
 	s.player = Vector2(640, 600)
 	var target: Dictionary = s.spawn_enemy(Vector2(640, 150), 0)
 	target.speed = 0.0; target.velocity = Vector2.ZERO
@@ -84,7 +85,7 @@ func verify() -> void:
 	s.tick(0.05, Vector2.ZERO, target.pos, true)
 	check(first > 0 and s.bullets.size() == first * 2, "the follow-up volley leaves 0.08 s later (%d -> %d)" % [first, s.bullets.size()])
 	var follow_damage := float(s.bullets[s.bullets.size() - 1].damage)
-	check(first > 0 and follow_damage < first_damage * 0.75 and follow_damage > first_damage * 0.6 or s.bullets[s.bullets.size() - 1].crit or s.bullets[0].crit, "the follow-up shot does about 70%")
+	check(first > 0 and absf(follow_damage - first_damage * 0.3) < first_damage * 0.02 or s.bullets[s.bullets.size() - 1].crit or s.bullets[0].crit, "the follow-up shot does 30%% at the first stage (%.2f)" % (follow_damage / maxf(0.001, first_damage)))
 
 	# --- 치명 피해 and 집중 사격 ---
 	s = fresh()
@@ -98,7 +99,7 @@ func verify() -> void:
 		for b: Dictionary in s.bullets:
 			if b.crit:
 				crits += 1
-				check(absf(float(b.damage) - plain_damage * 2.5 * (1.0 + 0.35 * s.stat("plasma"))) < 0.01, "crit damage 250% with +50")
+				check(absf(float(b.damage) - plain_damage * 2.5 * float(s.ShipKits.weapon(s.ship_id).get("damage", 1.0)) * (1.0 + 0.35 * s.stat("plasma"))) < 0.01, "crit damage 250%% with +50 (ratio %.3f, the ship's gun factor included)" % (float(b.damage) / plain_damage))
 				break
 		if crits > 0: break
 	check(crits > 0, "a crit happened")

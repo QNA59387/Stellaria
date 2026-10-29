@@ -13,7 +13,7 @@ func _initialize() -> void:
 func run_checks() -> void:
 	var app := root.get_node("App")
 	check(app.source_catalog.get("meteors", []).size() == 27, "meteor catalog")
-	check(app.source_catalog.get("upgrades", []).size() == 147, "current card catalog")
+	check(app.source_catalog.get("upgrades", []).size() == 148, "current card catalog (148 entries incl. removed ones, 2026-10-29)")
 	check(app.source_catalog.get("badges", []).size() == 12, "badge catalog")
 	check(app.arcade_position(Vector2(20, 625)) == Vector2(20, 95), "position conversion")
 	check(app.arcade_vector(Vector2(10, 30)) == Vector2(10, -30), "vector conversion")

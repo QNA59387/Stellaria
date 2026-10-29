@@ -41,12 +41,12 @@ func _initialize() -> void:
 	var orion_shot := fresh("orion")
 	orion_shot.fire_bullet(Vector2(600, 300), Vector2.RIGHT, 10.0)
 	check(int(orion_shot.bullets[0].get("bounce_left", 0)) == 0, "오리온's shot does not")
-	# A3: the returning shot keeps 60% of its damage.
-	var b := {"damage": 100.0, "hit": {}, "pierce": 0, "target_id": 0}
+	# A3 (current rule): the returning shot comes back with the damage it was fired with (return_damage).
+	var b := {"damage": 40.0, "return_damage": 100.0, "hit": {}, "pierce": 0, "target_id": 0}
 	Synergy.boomerang_turn(b)
-	check(is_equal_approx(float(b.damage), 60.0), "돌아오는 탄 returns with 60% damage")
+	check(is_equal_approx(float(b.damage), 100.0), "돌아오는 탄 returns with its fired damage")
 	# A4/A5: the final boss barrier core 300, the final boss 12000 a bar.
-	check(is_equal_approx(BossFlow.FINAL_BOSS_HEALTH, 12000.0), "final boss 12000 per bar")
+	check(is_equal_approx(BossFlow.FINAL_BOSS_HEALTH, 30000.0), "final boss 30,000 over its two bars (user 2026-10-29)")
 	var f := fresh("orion")
 	var boss: Dictionary = f.spawn_enemy(Vector2(640, 250), 14)
 	var core: Dictionary = BossSpecial.core(f, boss)
@@ -85,20 +85,23 @@ func _initialize() -> void:
 	evolved.evolved = true; evolved.evolve = 0.0; evolved.hp = float(evolved.max_hp) * 0.45
 	BossSpecial.step_mini_cutters(m, 0.016)
 	var minis: Array = m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini")
-	check(minis.size() == 1 and is_equal_approx(float(minis[0].max_hp), 5000.0), "a mini 절단자 (5000) at half health")
-	for i in 200: BossSpecial.step_mini_cutters(m, 0.016)
-	var tiny: Array = m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "tiny")
-	var blasts: Array = m.boss_zones.filter(func(z: Dictionary) -> bool: return str(z.shape) == "ring")
-	check(m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini").is_empty() and blasts.size() >= 1, "its dash ends: gone, a blast left")
-	check(tiny.size() >= 1 or blasts.size() >= 3, "it splits into tiny ones (1000)")
+	# Current rule: the mini cutters are dash hazards -- untargetable, one health -- and a mini splits into two tiny ones.
+	check(minis.size() == 1 and bool(minis[0].get("untargetable", false)), "a mini 절단자 (an untargetable dash hazard) at half health")
+	var saw_tiny := false
+	for i in 200:
+		BossSpecial.step_mini_cutters(m, 0.016)
+		if m.enemies.any(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "tiny"): saw_tiny = true
+	check(m.enemies.filter(func(x: Dictionary) -> bool: return String(x.get("mini_cutter", "")) == "mini").is_empty(), "its dash ends: the mini is gone")
+	check(saw_tiny, "it splits into tiny ones")
 	# 패링 (revised 2026-10-23): blocks any hit in its window, 2 s wait, a failed parry gives the wait back.
 	var pr := fresh("orion")
 	pr.stats["perk_parry"] = 1.0
 	pr.invincible = 0.0
 	var before: float = pr.hp + pr.shield
-	check(Synergy.parry(pr) and is_equal_approx(pr.parry_cd, 2.0), "parry: a 2 s wait")
+	# perk_parry is now 궁극 가속 (passive ultimate charge): there is no active parry any more.
+	check(not Synergy.parry(pr), "궁극 가속 has no active parry")
 	pr.hurt(50.0)
-	check(is_equal_approx(pr.hp + pr.shield, before) and pr.parry_landed, "a laser/zone hit in the window is blocked")
+	check(pr.hp + pr.shield < before, "so a hit lands")
 	var pf := fresh("orion")
 	pf.stats["perk_parry"] = 1.0
 	Synergy.parry(pf)
