@@ -616,12 +616,16 @@ func _draw_glitch_rows(rect: Rect2, top: float, glitch: Dictionary) -> void:
 	draw_line(Vector2(rect.position.x + 30.0, top), Vector2(rect.end.x - 30.0, top), Color(GLITCH_MARK, 0.7), 1.5, true)
 	var up := bool(glitch.get("up", true))
 	var colour := GLITCH_UP if up else GLITCH_DOWN
-	var label := "%+d%%" % int(glitch.get("pct", 0))
+	# 2026-10-29 (user): the real change in the card's unit first ("+2%" when 10% becomes 12%), the glitch percent after it in grey brackets.
+	var label := String(glitch.get("change", "%+d%%" % int(glitch.get("pct", 0))))
+	var aside := " (%d%%)" % absi(int(glitch.get("pct", 0))) if glitch.has("change") else ""
 	var font := get_theme_default_font()
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-	var x := rect.get_center().x - (width + 18.0) * 0.5
+	var aside_width := font.get_string_size(aside, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if aside != "" else 0.0
+	var x := rect.get_center().x - (width + 18.0 + aside_width) * 0.5
 	var y := top + 19.0
 	draw_string(font, Vector2(x, y), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, colour)
+	if aside != "": draw_string(font, Vector2(x + width + 18.0, y), aside, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.62, 0.66, 0.72))
 	var ax := x + width + 6.0
 	var tip := Vector2(ax + 6.0, y - 13.0) if up else Vector2(ax + 6.0, y - 1.0)
 	var base_y := y - 2.0 if up else y - 12.0

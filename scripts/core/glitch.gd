@@ -131,7 +131,9 @@ static func make(s: RefCounted, card: Dictionary) -> Dictionary:
 	var new_token := token.replace(str(int(shown[0])), str(units))
 	copy.description = String(card.description).replace("+" + token, "+" + new_token)
 	copy.value = new_value
-	copy.glitch = {"up": up, "pct": roundi((float(units) / float(shown[0]) - 1.0) * 100.0), "from": old_value}
+	# "change": what the glitch really adds or takes in the card's own unit (10% -> 12% is "+2%"), shown before the percent (user 2026-10-29).
+	var suffix := token.trim_prefix(str(int(shown[0])))
+	copy.glitch = {"up": up, "pct": roundi((float(units) / float(shown[0]) - 1.0) * 100.0), "from": old_value, "change": "%+d%s" % [units - int(shown[0]), suffix]}
 	return copy
 
 ## Two offered cards are the same card (a glitched copy is a different Dictionary).

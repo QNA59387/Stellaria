@@ -39,6 +39,8 @@ func sample(s: RefCounted, offers: int) -> Dictionary:
 			if bool(g.up) and (pct < 5 or pct > 40): bad_range += 1
 			if not bool(g.up) and (pct > -5 or pct < -30): bad_range += 1
 			if absf(float(card.value) / float(g.from) - (1.0 + pct / 100.0)) > 0.006: bad_value += 1
+			# 2026-10-29: the shown change is the real one in the card's unit, signed like the glitch.
+			if not g.has("change") or (String(g.change).begins_with("+") != bool(g.up)): bad_value += 1
 	return {"counted": counted, "glitched": glitched, "ups": ups, "bad_range": bad_range, "bad_value": bad_value, "family": family_glitched}
 
 func verify() -> void:

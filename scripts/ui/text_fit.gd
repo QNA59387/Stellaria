@@ -86,19 +86,22 @@ static func draw(canvas: CanvasItem, font: Font, box: Rect2, text: String, large
 		var under_left := 0 # words still inside the current term
 		var under_term := ""
 		var under_start := 0.0
+		var under_tint: Variant = null # the term's own colour: every word of an underlined term wears it (2026-10-29: some were white)
 		for k in words.size():
 			if under_left == 0 and hits is Array:
 				var term: Array = CardText.term_at(words, k)
 				if not term.is_empty():
 					under_term = String(term[0]); under_left = int(term[1])
 					under_start = x + term_span(font, words[k], under_term.get_slice(" ", 0), size).x
+					under_tint = CardText.term_colour(under_term, tints, k, int(term[1]))
 			var word := words[k]
 			var tint: Color = accent if _is_key(word) else (tints[k] if tints[k] != null else colour)
+			if under_left > 0 and under_tint != null and not _is_key(word): tint = under_tint
 			# Brackets, commas and dots stay in the plain colour (2026-10-24: a bracket took the number's gold).
 			var piece_x := x
 			var parts: Array[String] = CardText.split_marks(word)
 			# A key word keeps its colour only on the key itself: 체력의 -> 체력 green, 의 plain (2026-10-24).
-			var keep := parts[1].length() if _is_key(word) or tints[k] == null else CardText.key_length(parts[1])
+			var keep := parts[1].length() if _is_key(word) or tints[k] == null or under_left > 0 else CardText.key_length(parts[1])
 			var pieces: Array = [[parts[0], colour], [parts[1].substr(0, keep), tint], [parts[1].substr(keep), colour], [parts[2], colour]]
 			for piece: Array in pieces:
 				if String(piece[0]) == "": continue

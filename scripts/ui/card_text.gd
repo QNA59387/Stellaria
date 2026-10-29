@@ -29,7 +29,7 @@ const PHRASES := {
 	"버프 드롭": GROWTH, "카드 다시": GROWTH, "냉기 지대": ICE, "치명타 확률": CRIT, "치명타 피해": CRIT, "번개 연쇄": SHOCK,
 	"화상 피해": FIRE, "회전 위성": SUMMON, "호위 드론": SUMMON, "추적 소환수": SUMMON, "소환체 피해": SUMMON, "적 탄": SHIELD,
 	"처형 기준": EXECUTE, "추가 탄환": ATTACK, "쌍열 포신": LOCKED, "잠금 해제": LOCKED, "운석 속도": ICE, "직선 광선": SPECIAL,
-	"잃은 체력": HEALTH, "체력 비례": HEALTH, "큰 운석에게": ATTACK,
+	"잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
 }
 const WORDS := {
 	"공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
@@ -99,12 +99,23 @@ const TERMS := {"화상": 1, "냉기": 2, "번개": 2, "도탄": 1, "파편": 1,
 const MORE_TERMS := [
 	["호위", "드론", "호위 드론"], ["회전", "위성", "회전 위성"], ["처형", "기준", "처형 기준"], ["추가", "탄환", "추가 탄환"],
 	["보스", "피해", "보스 피해"], ["운석", "속도", "운석 속도"], ["직선", "광선", "직선 광선"], ["잃은", "체력", "잃은 체력"],
-	["체력", "비례", "체력 비례"], ["큰", "운석에게", "큰 운석"], ["탄", "크기", "탄 크기"], ["공격", "속도", "공격 속도"],
+	["체력", "비례", "체력 비례"], ["탄", "크기", "탄 크기"], ["공격", "속도", "공격 속도"],
 	["이동", "속도", "이동 속도"], ["최대", "체력", "최대 체력"], ["최대", "보호막", "최대 보호막"], ["치명타", "확률", "치명타 확률"],
 	["치명타", "피해", "치명타 피해"], ["탄환", "속도", "탄환 속도"], ["경험치", "흡수", "경험치 흡수"],
 	["유도됨", "", "유도"], ["반중력", "", "반중력"], ["중력구", "", "중력구"], ["충격파", "", "충격파"], ["무적", "", "무적"],
 	["공격력", "", "공격력"], ["보호막", "", "보호막"], ["부활", "", "부활"],
 ]
+
+## The colour an underlined term is drawn in: the first coloured word inside it, else its phrase or first word's colour, else the attack
+## colour -- an underlined term is never left white (user 2026-10-29).
+static func term_colour(term: String, tints: Array, k: int, span: int) -> Color:
+	for j in range(k, mini(tints.size(), k + span)):
+		if tints[j] != null: return tints[j]
+	for phrase: String in PHRASES:
+		if phrase.begins_with(term) or term.begins_with(phrase): return PHRASES[phrase]
+	var first := term.get_slice(" ", 0)
+	if WORDS.has(first): return WORDS[first]
+	return ATTACK
 
 ## [term, span] when the word at `k` starts a term, else [].
 static func term_at(words: PackedStringArray, k: int) -> Array:
@@ -117,6 +128,8 @@ static func term_at(words: PackedStringArray, k: int) -> Array:
 	if bare.begins_with("관통"): return ["관통", 1]
 	if bare == "가까운" and k + 1 < words.size() and _strip(words[k + 1]).begins_with("운석에게"): return ["가까운", 1] # 근접 사격's reach only
 	if bare.begins_with("집중"): return ["집중", 1]
+	# 2026-10-29 (user): 큰 운석 is called 체력 높은 운석 (three words).
+	if bare == "체력" and k + 2 < words.size() and _strip(words[k + 1]) == "높은" and _strip(words[k + 2]).begins_with("운석"): return ["체력 높은 운석", 3]
 	for entry: Array in MORE_TERMS:
 		if String(entry[1]) == "":
 			if bare.begins_with(String(entry[0])) and bare.length() <= String(entry[0]).length() + 2: return [String(entry[2]), 1]
@@ -165,7 +178,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			var rate: float = s.stat("crisis_rate") / 70.0 if s != null else 0.0
 			return "잃은 체력 1%%마다 공격력 +%s%%, 공격 속도 +%s%%.\n체력 30%% 이하에서 최대." % ["%.2f" % atk, "%.2f" % rate]
 		"체력 비례": return "번개에 맞은 운석의 남은 체력에 비례한 추가 피해.\n일반 운석은 공격력 30배, 보스는 3배까지."
-		"큰 운석": return "운석의 최대 체력 300마다 표시 수치만큼 피해 증가.\n최대 체력 900 이상에서 3배."
+		"체력 높은 운석": return "운석의 최대 체력 300마다 표시 수치만큼 피해 증가.\n최대 체력 900 이상에서 최대 3배."
 		"탄 크기": return "탄이 커져서 맞히기 쉬워집니다."
 		"공격 속도": return "1초에 공격하는 횟수가 늘어납니다."
 		"이동 속도": return "기체가 더 빨리 움직입니다."
