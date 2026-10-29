@@ -244,6 +244,15 @@ func _rows(parent: Control, lines: Array[String]) -> void:
 		else:
 			label.add_theme_stylebox_override("normal", _bar(Color(0.05, 0.1, 0.17, 0.7 if stripe else 0.4), Color(ACCENT, 0.5)))
 			stripe = not stripe
+		if not heading and tab in [Info.OWNED, Info.CARDS, Info.BUFFS]:
+			# The card texts here read like the cards (2026-10-29 user): numbers gold, key words coloured, terms underlined with
+			# the card's hover box -- the same row look kept.
+			var rich: RichTextLabel = Rich.label(label.text, 18)
+			rich.add_theme_stylebox_override("normal", label.get_theme_stylebox("normal"))
+			rich.add_theme_color_override("default_color", label.get_theme_color("font_color"))
+			label.free()
+			parent.add_child(rich)
+			continue
 		parent.add_child(label)
 
 func _stat_row(line: String, stripe: bool) -> Control:

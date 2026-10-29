@@ -345,6 +345,17 @@ func _draw_term_help() -> void:
 
 const TERM_BOX_WIDTH := 330.0 # wide enough that most sentences keep to one line (2026-10-29; was 260)
 ## A term's hover box at `top_left`: the term in its own colour, the explanation below with its numbers and key words coloured.
+## How tall term_box draws `text` (the codex's tooltip sizes itself with it).
+static func term_box_height(font: Font, text: String) -> float:
+	text = text.replace(". ", ".\n")
+	var paragraphs := text.split("\n").size()
+	var size_px := 15
+	var lines := TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, size_px)
+	while lines.size() > paragraphs and size_px > 12:
+		size_px -= 1
+		lines = TextFit.lines(font, text, TERM_BOX_WIDTH - 24.0, size_px)
+	return 40.0 + float(size_px) * 1.32 * float(lines.size())
+
 static func term_box(canvas: CanvasItem, font: Font, top_left: Vector2, term: String, text: String) -> Rect2:
 	var CardText: GDScript = load("res://scripts/ui/card_text.gd")
 	text = text.replace(". ", ".\n") # one sentence a line, so no sentence breaks off mid-way (2026-10-29 user)

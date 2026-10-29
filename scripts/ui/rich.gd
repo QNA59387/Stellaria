@@ -73,7 +73,7 @@ static func _glue(text: String) -> String:
 
 ## A text that grows with its content and wraps; `size` is the body size.
 static func label(text: String, size: int = 19) -> RichTextLabel:
-	var rich := RichTextLabel.new()
+	var rich: RichTextLabel = preload("res://scripts/ui/rich_label.gd").new() # its hover box is the card one (2026-10-29)
 	rich.bbcode_enabled = true
 	rich.fit_content = true
 	rich.scroll_active = false
@@ -96,7 +96,9 @@ static func label(text: String, size: int = 19) -> RichTextLabel:
 		var scene: Node = rich.get_tree().current_scene if rich.is_inside_tree() else null
 		var state: RefCounted = scene.get("state") if scene != null and scene.get("state") is RefCounted else null
 		var key := String(meta)
-		if key.contains("|"): rich.tooltip_text = String(CardText.explain_on(state, key.get_slice("|", 0), {"description": "광역 피해 %s%%" % key.get_slice("|", 1)}))
-		else: rich.tooltip_text = String(CardText.explain(state, key)))
+		var tip_text: String = String(CardText.explain_on(state, key.get_slice("|", 0), {"description": "광역 피해 %s%%" % key.get_slice("|", 1)})) if key.contains("|") else String(CardText.explain(state, key))
+		rich.set("hover_term", key.get_slice("|", 0))
+		rich.set("hover_text", tip_text)
+		rich.tooltip_text = tip_text)
 	rich.meta_hover_ended.connect(func(_meta: Variant) -> void: rich.tooltip_text = "")
 	return rich
