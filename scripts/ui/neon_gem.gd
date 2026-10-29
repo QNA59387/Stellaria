@@ -15,7 +15,7 @@ const COLOUR := {"small": Color(0.24, 1.0, 0.76), "medium": Color(1.0, 0.30, 0.4
 const LIGHT := Vector3(0.55, -0.55, 0.63)
 ## Soft glow passes of the front edges in the additive layer: [width in px, opacity].
 const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
-const GLOW_PASSES := [[14.0, 0.07], [7.0, 0.16], [3.5, 0.34]]
+const GLOW_PASSES := [[10.0, 0.13], [3.5, 0.34]] # two passes (three until 2026-10-30: a third of every meteor's triangles)
 ## Low-spec quality (world.gd `quality`): one wider pass carrying about the same light.
 const GLOW_PASSES_LOW := [[8.0, 0.18]]
 static var low_glow := false

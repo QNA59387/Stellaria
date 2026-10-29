@@ -758,8 +758,8 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var hot := Color("8a31b3") if infected else Color(1.0, 0.96, 0.86)
 	var amber := INFECTED_COLOUR if infected else Color(1.0, 0.62, 0.26)
 	var ember := INFECTED_DARK if infected else Color(0.55, 0.20, 0.10)
-	var streaks := 9
-	var segments := 40
+	var streaks := 6 # 9 x 40 until 2026-10-30: 720 triangles a black hole, the heaviest meteor on the target CPU
+	var segments := 28
 	for half in 2:
 		if half == 1:
 			TriBatch.on(canvas).circle(center, hole, Color(0.0, 0.0, 0.01))
@@ -800,7 +800,7 @@ static func _lens(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 				var alpha := minf(1.0, pow(1.0 - mix, 1.35) * 0.80 * beam * swirl * (0.55 + 0.45 * grain) * (1.0 + 0.3 * feeding))
 				var p0 := Vector2(cos(a0), sin(a0) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a0))
 				var p1 := Vector2(cos(a1), sin(a1) * flatten).rotated(tilt) * body * radius_k * (1.0 + 0.16 * sin(a1))
-				TriBatch.on(canvas).line(center + p0, center + p1, Color(warm, alpha), 1.3 + 1.5 * (1.0 - mix), false)
+				TriBatch.on(canvas).line(center + p0, center + p1, Color(warm, alpha), 1.8 + 1.9 * (1.0 - mix), false)
 
 ## A direction round a trail cap at `angle` from `outward`, shortened along `outward` by `squash`.
 static func _cap_direction(outward: Vector2, angle: float, squash: float) -> Vector2:
