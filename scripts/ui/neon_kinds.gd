@@ -205,6 +205,25 @@ static func _hatcher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, ce
 		NeonCut.dotted(canvas, NeonCut.circle(center, orbit, 48), Color(colour, 0.40), 1.5)
 	var tilt := sin(elapsed * 1.2 + float(options.seed)) * 0.15
 	var due := clampf(1.0 - float(enemy.get("attack", interval)) / interval, 0.0, 1.0)
+	# 집중 (2026-10-29): out of satellites it stands still and draws them back -- a loud picture so the player knows to strike now:
+	# rings closing in, light streaming into the body, a hot core, and a flash as each satellite returns.
+	if bool(enemy.get("focusing", false)):
+		var flash := float(enemy.get("focus_flash", 0.0))
+		var hot := colour.lerp(Color.WHITE, 0.55)
+		for k in 3:
+			var u := fposmod(elapsed * 1.6 + float(k) / 3.0, 1.0)
+			var r := orbit * (2.6 - 2.0 * u)
+			canvas.draw_arc(center, r, 0.0, TAU, 64, Color(hot, 0.85 * (1.0 - u)), 3.0 + 3.0 * u, true)
+		for k in 12:
+			var a := float(k) * TAU / 12.0 + elapsed * 2.4
+			var u := fposmod(elapsed * 2.2 + float(k) * 0.37, 1.0)
+			var from := center + Vector2.from_angle(a) * orbit * (2.4 - 1.6 * u)
+			var to := center + Vector2.from_angle(a) * orbit * (2.4 - 1.6 * u - 0.35)
+			canvas.draw_line(from, to, Color(hot, 0.9 * sin(u * PI)), 2.5, true)
+		(glow.spots as Array).append([center, body * (3.2 + 0.6 * sin(elapsed * 14.0)), Color(colour, 0.65)])
+		(glow.spots as Array).append([center, body * (1.6 + 1.6 * flash), Color(Color.WHITE, 0.35 + 0.5 * flash)])
+		canvas.draw_circle(center, body * (1.25 + 0.15 * sin(elapsed * 18.0)), Color(colour, 0.22 + 0.25 * flash))
+		canvas.draw_arc(center, body * 1.5, 0.0, TAU, 48, Color(Color.WHITE, 0.4 + 0.5 * flash), 2.0 + 4.0 * flash, true)
 	# The body is a tall pointed crystal standing on its tip, ringed by a glowing aura; the next
 	# shard to drop makes it pulse.
 	canvas.draw_circle(center, body * (1.15 + 0.08 * due), Color(colour, 0.07 + 0.08 * due))

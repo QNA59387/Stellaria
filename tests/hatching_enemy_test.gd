@@ -30,8 +30,8 @@ func verify() -> void:
 	check(children[0].pos.distance_to(expected) < 40.0 and children[0].pos.distance_to(e.pos) > float(e.radius),"dropped from its place on the orbit")
 	for cycle in 4: Special.step(s,e,Special.HATCH_INTERVAL)
 	check(e.hatch_count == 5 and s.enemies.filter(func(child): return child.get("hatchling",false)).size() == 5,"five drops in all")
-	Special.step(s,e,20)
-	check(e.hatch_count == 5 and s.enemies.size() == 6,"no drop after the fifth")
+	Special.step(s,e,0.3)
+	check(e.hatch_count == 5 and s.enemies.size() == 6 and bool(e.get("focusing", false)),"no drop after the fifth: it focuses to take its satellites back (2026-10-29)")
 	s = fresh(); e = s.spawn_enemy(Vector2(260,220),21); e.speed = 0
 	for i in 18: s.spawn_enemy(Vector2(900+i,600),0)
 	Special.step(s,e,Special.HATCH_INTERVAL)

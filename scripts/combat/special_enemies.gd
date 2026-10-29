@@ -61,6 +61,9 @@ const SHIELD_ARC := deg_to_rad(100.0)
 ## drops one every two seconds (was three at a time every 5.625 s).
 const HATCH_TOTAL := 5
 const HATCH_INTERVAL := 2.0
+## 소환's focus: one satellite back every this many seconds once none are left (user 2026-10-29); the infected one far faster.
+const FOCUS_GAIN := 0.7
+const INFECTED_FOCUS_GAIN := 0.1
 const INFECTED_HATCH_TOTAL := 10
 const INFECTED_HATCH_INTERVAL := 1.0
 const INFECTED_HATCH_RELOAD := 3.0
@@ -270,6 +273,9 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		if bool(e.get("infected", false)):
 			step_infected_hatcher(s,e,dt)
 			return true
+		# 집중 (user 2026-10-29): with no satellite left it stands still and focuses, taking one back every FOCUS_GAIN s until
+		# all are back; it summons nothing while focusing. Gaining satellites and summoning are separate clocks.
+		if _hatcher_focus(s, e, dt, HATCH_TOTAL, FOCUS_GAIN, "hatch_count", true): return true
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 		if e.attack <= 0 and int(e.hatch_count) < HATCH_TOTAL:
 			# Drop the next circling small meteor where it is now.
@@ -1000,17 +1006,36 @@ static func hatch_at(s: RefCounted, e: Dictionary, position: Vector2) -> void:
 	var child: Dictionary = s.spawn_enemy(position,1)
 	child.hatchling = true
 
+## The 소환 focus: when the satellites run out (`key` counts them used, or left with `used_counts` false) it holds still and takes
+## one back every `gain` s until `total` are back. Returns true while focusing (the caller then does nothing else).
+static func _hatcher_focus(s: RefCounted, e: Dictionary, dt: float, total: int, gain: float, key: String, used_counts: bool) -> bool:
+	var left: int = total - int(e.get(key, 0)) if used_counts else int(e.get(key, 0))
+	if not bool(e.get("focusing", false)):
+		if left > 0: return false
+		e.focusing = true
+		e.focus_clock = 0.0
+		s.event.emit("warning_general")
+	drift(e, Vector2.ZERO, dt, 4.0)
+	e.focus_clock = float(e.focus_clock) + dt
+	while float(e.focus_clock) >= gain and left < total:
+		e.focus_clock = float(e.focus_clock) - gain
+		left += 1
+		e[key] = total - left if used_counts else left
+		e.focus_flash = 1.0
+		s.feedback.emit("hatch", e.pos)
+	e.focus_flash = maxf(0.0, float(e.get("focus_flash", 0.0)) - dt * 4.0)
+	if left >= total:
+		e.focusing = false
+		e.attack = maxf(float(e.attack), 0.4) # a breath before the first summon again
+	return bool(e.focusing)
+
 static func step_infected_hatcher(s: RefCounted, e: Dictionary, dt: float) -> void:
+	if _hatcher_focus(s, e, dt, INFECTED_HATCH_TOTAL, INFECTED_FOCUS_GAIN, "infected_hatch_charges", false): return
 	var distance: float = e.pos.distance_to(s.player)
 	var direction: Vector2 = Vector2(e.pos).direction_to(s.player)
 	var spacing := 1.0 if distance > 470.0 else (-0.8 if distance < 330.0 else 0.0)
 	drift(e,direction*float(e.speed)*spacing,dt,2.0)
-	if int(e.get("infected_hatch_charges",0)) <= 0:
-		e.infected_hatch_reload = maxf(0.0,float(e.get("infected_hatch_reload",INFECTED_HATCH_RELOAD))-dt)
-		if e.infected_hatch_reload <= 0.0:
-			e.infected_hatch_charges = INFECTED_HATCH_TOTAL
-			e.attack = INFECTED_HATCH_INTERVAL
-		return
+	if int(e.get("infected_hatch_charges",0)) <= 0: return # the focus above takes them back
 	if e.attack > 0.0: return
 	if not s.has_minion_slot():
 		e.attack = 0.2
@@ -1023,7 +1048,6 @@ static func step_infected_hatcher(s: RefCounted, e: Dictionary, dt: float) -> vo
 	child.speed = float(child.speed)*1.5
 	e.infected_hatch_charges = int(e.infected_hatch_charges)-1
 	e.attack = INFECTED_HATCH_INTERVAL
-	if int(e.infected_hatch_charges) <= 0: e.infected_hatch_reload = INFECTED_HATCH_RELOAD
 	s.feedback.emit("hatch",e.pos)
 	s.event.emit("hatch")
 
