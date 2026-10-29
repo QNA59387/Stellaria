@@ -1479,7 +1479,26 @@ func _card_warn_edge(on: bool, left: float) -> void:
 func _special_ready() -> bool:
 	return special_card_age >= SPECIAL_REVEAL_START + SPECIAL_REVEAL_STEP * maxi(0, state.cards.size() - 1) + SPECIAL_REVEAL_TIME
 
+var _swallow_release := false # the left click that ended a preview must not also pick the card on its release
 func _card_gui_input(event: InputEvent, index: int) -> void:
+	# 2026-10-29 (user): while a special card shows a later stage, a left click turns it back to the stage owned now (the card
+	# flips back, CardView's reverse animation) instead of picking it; the click's release is swallowed too.
+	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed and state.special_draw and special_preview_index == index and index >= 0:
+			special_preview_index = -1
+			special_preview_revision += 1
+			special_card_key = ""
+			card_hint.text = "우클릭으로 다음 단계 효과 보기"
+			for button: Button in card_buttons:
+				var view := button.get_parent()
+				if view is CardView: view.queue_redraw()
+			_swallow_release = true
+			get_viewport().set_input_as_handled()
+			return
+		if not event.pressed and _swallow_release:
+			_swallow_release = false
+			get_viewport().set_input_as_handled()
+			return
 	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
 	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.special_draw and index >= 0 and index < state.cards.size():
 		var card: Dictionary = state.cards[index]
@@ -1491,7 +1510,7 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		else:
 			special_preview_stage = special_preview_stage % cap + 1
 		special_preview_revision += 1
-		special_card_key = "%d단계 미리보기 · 우클릭으로 다음 단계" % special_preview_stage
+		special_card_key = "%d단계 미리보기 · 우클릭 다음 단계 · 좌클릭 현재 단계로" % special_preview_stage
 		card_hint.text = special_card_key
 		for button: Button in card_buttons:
 			var view := button.get_parent()
