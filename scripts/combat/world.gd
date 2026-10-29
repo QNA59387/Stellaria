@@ -288,6 +288,11 @@ func _publish_diagnosis(dt: float) -> void:
 	state.logic_usec = 0
 	_diag_wait -= dt
 	if _diag_wait > 0.0: return
+	var run := get_parent()
+	if run != null and run.has_method("drain_perf_sections"):
+		var run_sections: Dictionary = run.drain_perf_sections()
+		for key: String in run_sections:
+			perf[key] = float(perf.get(key, 0.0)) + float(run_sections[key])
 	var n := float(maxi(1, _diag_frames))
 	var ms := func(key: String) -> float: return float(perf.get(key, 0.0)) / 1000.0 / n
 	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
@@ -344,6 +349,7 @@ func _publish_diagnosis(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if state == null: return
+	var process_from := Time.get_ticks_usec() if perf_on or App.perf_record or App.show_fps or App.fps_mode == "advanced" else 0
 	_publish_diagnosis(dt)
 	if state.xp_pops > _xp_pops_seen:
 		_xp_pops_seen = state.xp_pops
@@ -421,6 +427,7 @@ func _process(dt: float) -> void:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
+	if perf_on and process_from > 0: _perf_add("world_process", process_from)
 
 ## The shield bubble. It wears gradually (user request 2026-10-22, before: three fixed looks): `_shield_shown` follows the shield
 ## left over about 0.3 s, and from it the colour slides cyan -> pale teal -> amber -> red, lattice cells drop out one by one,

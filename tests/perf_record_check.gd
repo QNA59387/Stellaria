@@ -5,6 +5,10 @@ func _initialize() -> void: call_deferred("go")
 
 func go() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
+	if int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame", 0)) != 2:
+		push_error("physics catch-up ceiling is not 2")
+		quit(1)
+		return
 	var app: Node = root.get_node("App")
 	app.perf_record = true
 	var run: Node = load("res://scenes/run.tscn").instantiate()
@@ -53,6 +57,11 @@ func go() -> void:
 	if not data is Dictionary or not data.has("performance_summary") or not data.has("balance") or data.samples.is_empty():
 		push_error("performance JSON misses engine/balance telemetry")
 		app.perf_record = false; quit(1); return
+	var measured: Dictionary = data.samples[data.samples.size() - 1].get("sections", {})
+	for key: String in ["run_physics", "run_pre", "hud_update", "world_process"]:
+		if not measured.has(key):
+			push_error("performance JSON misses section %s" % key)
+			app.perf_record = false; quit(1); return
 	print(FileAccess.get_file_as_string(path))
 	app.perf_record = false
 	quit()

@@ -32,7 +32,7 @@ func window(world: Node, sections: Dictionary, logic: float, gpu: float, draws: 
 	var boss: Dictionary = s.BossFlow.current(s)
 	var context := "일반"
 	if not boss.is_empty(): context = "%s %d페이즈" % ["최종 보스" if int(boss.kind) == 14 else "중간 보스", int(boss.phase)]
-	elif s.BossFlow.rusher_count(s) > 0: context = "절단자 %d" % s.BossFlow.rusher_count(s)
+	elif s.BossFlow.rusher_count(s) > 0: context = "차원 추격자 %d" % s.BossFlow.rusher_count(s)
 	if s.ult_fortress > 0.0 or s.ult_freeze > 0.0 or s.ult_rewind > 0.0 or not s.ult_zone.is_empty(): context += " · 궁극기"
 	samples.append({"t": snappedf(float(s.elapsed), 0.1), "fps": snappedf(fps, 0.1), "frame_ms": snappedf(frame_ms, 0.01), "logic_ms": snappedf(logic, 0.01),
 		"gpu_ms": snappedf(gpu, 0.01), "draw_calls": draws, "sections": sections, "enemies": s.enemies.size(), "enemy_shots": s.hostile.size(),
@@ -115,13 +115,24 @@ static func _percentile(values: Array[float], part: float) -> float:
 static func causes(sample: Dictionary) -> Array:
 	var parts: Array = [["게임 계산", float(sample.logic_ms)]]
 	var drawing := 0.0
+	var measured_process := 0.0
+	var measured_physics := float(sample.logic_ms)
 	for key: String in sample.sections:
 		var ms: float = float(sample.sections[key])
-		if key == "world" or ((key in NESTED or key.begins_with("kind_")) and sample.sections.has("sec_prisms_enemy_loop")): continue
+		if key in NESTED or (key.begins_with("kind_") and sample.sections.has("sec_prisms_enemy_loop")): continue
+		if key in PROCESS_SECTIONS:
+			parts.append([NAMES.get(key, key), ms])
+			if key == "world_process": measured_process += ms
+			else: measured_physics += ms
+			continue
+		if key == "world": continue
 		parts.append([NAMES.get(key, key), ms])
 		drawing += ms
 	var world_ms: float = float(sample.sections.get("world", drawing))
 	parts.append(["기타 그리기", maxf(0.0, world_ms - drawing)])
+	var engine: Dictionary = sample.get("engine", {})
+	parts.append(["미계측 물리 처리", maxf(0.0, float(engine.get("physics_ms", 0.0)) - measured_physics)])
+	parts.append(["미계측 UI·엔진 처리", maxf(0.0, float(engine.get("process_ms", 0.0)) - measured_process - world_ms)])
 	parts.append(["GPU 대기", maxf(0.0, float(sample.gpu_ms) - float(sample.logic_ms) - world_ms)])
 	parts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	return parts
@@ -130,10 +141,12 @@ const NAMES := {"body": "운석 그리기", "glow": "빛 효과", "boss_hazards"
 	"contours": "조준 윤곽선", "rocks": "운석 몸체", "cached_bodies": "운석 캐시", "sec_fields_trails_zones": "장판·궤적", "sec_gems_chests": "경험치·상자",
 	"sec_prisms_enemy_loop": "운석 반복", "sec_boss_hazards": "보스 위험 지역", "bars": "체력바", "names": "운석 이름", "outline_flash": "피격 윤곽",
 	"sec_hostile_shots": "적 탄", "sec_my_shots_impacts": "내 탄·명중", "sec_ship": "기체", "sec_sweeps_summons_drones": "소환체·드론", "ship_shield": "보호막",
-	"ship_trail": "기체 궤적", "status": "상태 표시", "kind_13": "중간 보스 몸체", "kind_14": "최종 보스 몸체", "kind_26": "절단자 몸체"}
+	"ship_trail": "기체 궤적", "status": "상태 표시", "kind_13": "중간 보스 몸체", "kind_14": "최종 보스 몸체", "kind_26": "차원 추격자 몸체",
+	"run_pre": "게임 화면 전처리", "tutorial_update": "튜토리얼 갱신", "hud_update": "HUD·카드 UI 갱신", "world_process": "전장 프레임 갱신"}
 
 ## Nested sections (a pass inside another) are left out of the ranking so nothing is counted twice.
-const NESTED := ["body", "cached_bodies", "rocks", "names", "bars", "outline_flash", "contours"]
+const NESTED := ["body", "cached_bodies", "rocks", "names", "bars", "outline_flash", "contours", "run_physics"]
+const PROCESS_SECTIONS := ["run_pre", "tutorial_update", "hud_update", "world_process"]
 
 func report() -> String:
 	var lines: PackedStringArray = ["스텔라리아 성능 기록 · %s" % started, "기록 %d초 · 샘플 %d개 · 끊김 %d회" % [int(float(samples[samples.size() - 1].t) - float(samples[0].t)), samples.size(), spikes.size()]]

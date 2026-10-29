@@ -410,7 +410,20 @@ func _exit_tree() -> void:
 	_release_audio()
 	if is_inside_tree(): get_viewport().canvas_transform = Transform2D.IDENTITY # the camera belongs to the run
 
+var _perf_sections: Dictionary = {}
+
+func _perf_accumulate(key: String, since: int) -> void:
+	if since <= 0: return
+	_perf_sections[key] = float(_perf_sections.get(key, 0.0)) + float(Time.get_ticks_usec() - since)
+
+func drain_perf_sections() -> Dictionary:
+	var result := _perf_sections
+	_perf_sections = {}
+	return result
+
 func _physics_process(dt: float) -> void:
+	var perf_active: bool = App.perf_record or App.show_fps or App.fps_mode == "advanced"
+	var run_from := Time.get_ticks_usec() if perf_active else 0
 	_step_xp(dt)
 	_update_camera(dt)
 	if modal_kind == "levelup" and levelup_fx.step(dt):
@@ -443,13 +456,19 @@ func _physics_process(dt: float) -> void:
 					_select_card(i)
 					break
 	_update_music(dt)
+	_perf_accumulate("run_pre", run_from)
 	var logic_from := Time.get_ticks_usec()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
 	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
+	var tutorial_from := Time.get_ticks_usec() if perf_active else 0
 	if tutorial != null:
 		tutorial.update(dt)
 		_update_tutorial()
+	_perf_accumulate("tutorial_update", tutorial_from)
+	var hud_from := Time.get_ticks_usec() if perf_active else 0
 	_update_hud()
+	_perf_accumulate("hud_update", hud_from)
+	_perf_accumulate("run_physics", run_from)
 
 func _input(event: InputEvent) -> void:
 	# The report's and the panel's buttons hold keyboard focus, so TAB and the arrows would move
