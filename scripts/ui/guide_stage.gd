@@ -61,6 +61,7 @@ func _start() -> void:
 	state.target_mode = "ship"
 	state.player = CENTRE + Vector2(0, 110)
 	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW)
+	state.tutorial_safe = true # the ship never dies on a guide page (health stops at 1)
 	match scene:
 		"move":
 			for k in 3:
@@ -72,7 +73,7 @@ func _start() -> void:
 			var right: Dictionary = state.spawn_enemy(CENTRE + Vector2(VIEW.x * 0.5 - 34.0, -20.0), 0)
 			for rock: Dictionary in [left, right]:
 				rock.velocity = Vector2.ZERO; rock.speed = 0.0; rock.hp = 1e9; rock.max_hp = 1e9; rock.boss_summoned = true; rock.attack = 999.0
-			var beam: Dictionary = state.BossSpecial.beam(state, left, left.pos, right.pos, 0.0, 12.0, 14)
+			var beam: Dictionary = state.BossSpecial.beam(state, left, left.pos, right.pos, 0.0, 999.0, 14) # 999: the shield takes it whole
 			beam.tether = true; beam.child_uid = int(right.id); beam.hit_cooldown = 0.0
 			beam.source = 13 # drawn in the mid boss's laser colour (an ordinary rock has none)
 			_laser = {"y": CENTRE.y - 20.0}

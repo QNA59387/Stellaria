@@ -253,8 +253,10 @@ func verify() -> void:
 	check(menu.get_node_or_null("Codex") == null and menu.entries.visible,"H still does nothing on the menu")
 	menu.start_game(); await process_frame
 	check(menu.guide != null and menu.ship_select == null,"게임 시작 opens the game guide first")
-	press(KEY_ESCAPE); await process_frame; await process_frame
-	check(menu.guide == null and menu.ship_select != null,"ESC skips the guide to the ship choice")
+	press(KEY_ESCAPE); await process_frame
+	check(menu.guide != null and menu.guide._confirm != null,"ESC asks whether to stop the guide (2026-10-29)")
+	press(KEY_ENTER); await process_frame; await process_frame
+	check(menu.guide == null and menu.ship_select != null,"ENTER on the question skips the guide to the ship choice")
 	menu.close_ship_select(); await process_frame
 	check(menu.ship_select == null and menu.entries.visible,"closing the ship choice returns to the menu")
 	press(KEY_R)

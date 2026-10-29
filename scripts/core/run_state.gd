@@ -9,6 +9,8 @@ signal effect(kind: String, at: Vector2, to: Vector2, radius: float)
 signal shake(strength: float, duration: float)
 ## One hit on an enemy (damage indicators): where, how much, its kind ("", crit, burn, shock, blast, seeker, execute, block), the enemy id, killing blow.
 signal damaged(at: Vector2, amount: float, tag: String, id: int, lethal: bool)
+## The ship took a hit (2026-10-29, user): the world shows the number above it -- blue on the shield, red on health.
+signal player_hurt(at: Vector2, amount: float, on_shield: bool)
 
 const BASIC_KINDS := [0, 1, 2, 3]
 ## 11 (가속) was deleted on 2026-10-21 (user request); its data entry stays only so ids keep their places.
@@ -1278,6 +1280,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		feedback.emit("phase", player)
 		return
 	if shield > 0 and shield_lock <= 0 and not lethal:
+		player_hurt.emit(player, amount, true)
 		shield_absorbed += minf(shield, amount)
 		hits_taken += 1
 		ShipKits.on_hurt(self)
@@ -1299,6 +1302,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	amount *= Synergy.hp_hit_factor(self)
 	if lethal: amount = maxf(amount, hp)
 	shake.emit(5.0, 0.25)
+	player_hurt.emit(player, amount, false)
 	hp = maxf(1.0 if tutorial_safe else 0.0, hp - amount)
 	ShipKits.on_hurt(self)
 	invincible = 1.0 + stat("hurt_invuln")

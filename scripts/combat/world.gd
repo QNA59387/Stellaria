@@ -182,6 +182,8 @@ func _connect_state_signals() -> void:
 	state.damaged.connect(func(at: Vector2, amount: float, tag: String, id: int, lethal: bool) -> void:
 		var record := hit_numbers.add(at + Vector2(0, -float(state.enemy_radius(id)) - 6.0), amount, tag, id, lethal)
 		if tag == "crit" and not record.is_empty(): _add_impact(at))
+	state.player_hurt.connect(func(at: Vector2, amount: float, on_shield: bool) -> void:
+		hit_numbers.add(at + Vector2(0, -34.0), amount, "player_shield" if on_shield else "player_hp", -2, false))
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		if kind == "hit_enemy":
 			_add_impact(at)

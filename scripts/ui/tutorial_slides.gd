@@ -51,15 +51,15 @@ const PAGES := [
 		"궁극기 게이지가 가득 차면 [[{ultimate}]]로 사용합니다. 효과는 [[기체마다 다릅니다]].",
 		"지금 기체는 [[오리온]]입니다.\n오리온의 궁극기는 [[5초 전 위치]]로 되돌아갑니다.\n왼쪽 화면에서 움직이다가 게이지가 가득 차면 써 보세요."],
 		["게이지가 차면 {ultimate}로 궁극기를 써 보세요", "궁극기 사용 성공!"]],
-	["대시", "live:dash", ["{dash}"], [
-		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로 나갑니다.",
-		"대시는 [[무적이 아닙니다]]. 공격 위를 지나가면 그대로 맞아 보호막이 깨집니다. 특전 [[섬광 대쉬]]를 고르면 대시 중 무적이 됩니다.",
-		"화면을 가로지른 레이저를 [[{move_up}]]를 누른 채 [[{dash}]]로 건너 보세요."],
-		["{move_up}를 누른 채 {dash}로 레이저를 건너 보세요", "레이저 돌파 성공!"]],
 	["보호막과 체력", "live:shield", [], [
 		"공격을 맞으면 [[보호막]]이 먼저 깎이고, 보호막이 없을 때 [[체력]]이 줄어듭니다.",
 		"보호막이 조금이라도 남아 있으면 [[아무리 큰 피해도 한 번은 전부]] 막아 줍니다.",
 		"깨진 보호막은 잠시 뒤 다시 차오릅니다. 체력이 [[0]]이 되면 사망합니다."]],
+	["대시", "live:dash", ["{dash}"], [
+		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로 나갑니다.",
+		"대시는 [[무적이 아닙니다]]. 공격 위를 지나가면 그대로 맞아 보호막이 깨집니다. 특전 [[섬광 대쉬]]를 고르면 대시 중 무적이 됩니다.",
+		"가운데 레이저는 닿으면 [[999]] 피해입니다. [[{move_up}]]를 누른 채 [[{dash}]]로 건너면 보호막이 한 번 막아 줍니다."],
+		["{move_up}를 누른 채 {dash}로 레이저를 건너 보세요", "레이저 돌파 성공!"]],
 	["보스", "live:boss", [], [
 		"[[2분]]이 지나면 중간 보스가 나타납니다. 위쪽 체력 바를 보며 싸우세요.",
 		"중간 보스를 쓰러뜨리고 2분 뒤 [[최종 보스]]가 나타납니다. 어떤 모습인지는 직접 만나 보세요."]],
@@ -81,22 +81,45 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_ALL
-	_buttons.prev = _make_button("이전", func() -> void: turn(-1))
-	_buttons.next = _make_button("다음", func() -> void: turn(1))
-	_buttons.skip = _make_button("건너뛰기 · ESC", close)
+	_buttons.prev = _make_button("◀  이전", func() -> void: turn(-1))
+	_buttons.next = _make_button("다음  ▶", func() -> void: turn(1), true)
+	_buttons.skip = _make_button("건너뛰기 · ESC", ask_skip, false, true)
 	_buttons.keys = _make_button("키 설정하기", open_controls)
 	_show_page()
 	grab_focus()
 
-func _make_button(text: String, action: Callable) -> Button:
+func _make_button(text: String, action: Callable, main := false, quiet := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_override("font", Fonts.button())
 	b.add_theme_font_size_override("font_size", 20)
 	b.focus_mode = Control.FOCUS_NONE
+	var edge: Color = DIM if quiet else CYAN
+	var fill := Color(0.10, 0.42, 0.55) if main else Color(0.05, 0.09, 0.15)
+	b.add_theme_stylebox_override("normal", _plate(fill, Color(edge, 0.75)))
+	b.add_theme_stylebox_override("hover", _plate(fill.lightened(0.15), Color.WHITE))
+	b.add_theme_stylebox_override("pressed", _plate(fill.darkened(0.2), edge))
+	b.add_theme_stylebox_override("disabled", _plate(Color(0.04, 0.06, 0.1), Color(DIM, 0.25)))
+	b.add_theme_color_override("font_color", Color.WHITE if not quiet else Color(0.8, 0.85, 0.92))
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color(DIM, 0.4))
 	b.pressed.connect(action)
 	add_child(b)
 	return b
+
+## A button plate: dark fill, a bevelled border, a brighter line along the top.
+func _plate(fill: Color, edge: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = fill
+	box.border_color = edge
+	box.set_border_width_all(2)
+	box.border_width_top = 3
+	box.set_corner_radius_all(4)
+	box.corner_detail = 2
+	box.shadow_color = Color(edge, 0.25)
+	box.shadow_size = 6
+	box.set_content_margin_all(8)
+	return box
 
 func _panel_rect() -> Rect2:
 	return Rect2((size - PANEL) * 0.5, PANEL)
@@ -106,14 +129,15 @@ func _art_rect() -> Rect2:
 
 func _layout() -> void:
 	var r := _panel_rect()
-	var y := r.end.y - 64.0
-	_buttons.prev.position = Vector2(r.position.x + 470.0, y); _buttons.prev.size = Vector2(140, 46)
-	_buttons.next.position = Vector2(r.end.x - 200.0, y); _buttons.next.size = Vector2(174, 46)
-	_buttons.skip.position = Vector2(r.position.x + 26.0, y); _buttons.skip.size = Vector2(190, 46)
+	var y := r.end.y - 66.0
+	var w := 210.0
+	_buttons.prev.position = Vector2(r.position.x + 28.0, y); _buttons.prev.size = Vector2(w, 48)
+	_buttons.next.position = Vector2(r.end.x - 28.0 - w, y); _buttons.next.size = Vector2(w, 48)
+	_buttons.skip.position = Vector2(r.get_center().x - w * 0.5, y); _buttons.skip.size = Vector2(w, 48)
 	_buttons.keys.position = Vector2(_art_rect().end.x + 36.0, r.end.y - 150.0); _buttons.keys.size = Vector2(220, 50)
 	_buttons.keys.visible = String(PAGES[page][1]) == "keys"
 	_buttons.prev.disabled = page == 0
-	_buttons.next.text = "출격 준비 ▶" if page == PAGES.size() - 1 else "다음 ▶"
+	_buttons.next.text = "출격 준비  ▶" if page == PAGES.size() - 1 else "다음  ▶"
 	if _stage != null:
 		_stage.position = _art_rect().position
 		_stage.size = ART
@@ -148,7 +172,7 @@ func _show_page() -> void:
 	queue_redraw()
 
 func turn(step: int) -> void:
-	if _controls != null: return
+	if _controls != null or _confirm != null: return
 	if page + step >= PAGES.size():
 		close()
 		return
@@ -158,6 +182,50 @@ func turn(step: int) -> void:
 func close() -> void:
 	finished.emit()
 	queue_free()
+
+## 건너뛰기 asks once more (user 2026-10-29): "정말로 튜토리얼을 그만두겠습니까?" -- 그만두기 / 계속 보기.
+var _confirm: Control
+func ask_skip() -> void:
+	if _confirm != null or _controls != null: return
+	var shade := ColorRect.new()
+	shade.color = Color(0.0, 0.0, 0.0, 0.6)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(shade)
+	var box := Panel.new()
+	box.size = Vector2(520, 220)
+	box.position = (size - box.size) * 0.5
+	box.add_theme_stylebox_override("panel", _plate(Color(0.03, 0.06, 0.11, 1.0), CYAN))
+	shade.add_child(box)
+	var question := Label.new()
+	question.text = "정말로 튜토리얼을 그만두겠습니까?"
+	question.add_theme_font_override("font", Fonts.ui_bold())
+	question.add_theme_font_size_override("font_size", 24)
+	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	question.position = Vector2(0, 46)
+	question.size = Vector2(box.size.x, 40)
+	box.add_child(question)
+	var hint := Label.new()
+	hint.text = "ENTER 그만두기 · ESC 계속 보기"
+	hint.add_theme_font_override("font", Fonts.ui())
+	hint.add_theme_font_size_override("font_size", 15)
+	hint.add_theme_color_override("font_color", DIM)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.position = Vector2(0, 90)
+	hint.size = Vector2(box.size.x, 24)
+	box.add_child(hint)
+	var stay := _make_button("계속 보기", close_confirm)
+	var leave := _make_button("그만두기", close, true)
+	for pair: Array in [[stay, 40.0], [leave, box.size.x - 40.0 - 200.0]]:
+		var b: Button = pair[0]
+		b.reparent(box)
+		b.position = Vector2(float(pair[1]), 140.0)
+		b.size = Vector2(200, 48)
+	_confirm = shade
+
+func close_confirm() -> void:
+	if _confirm == null: return
+	_confirm.queue_free()
+	_confirm = null
 
 ## The key settings over the guide (the same panel as the ESC menu's 조작 tab).
 func open_controls() -> void:
@@ -201,10 +269,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _key(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo: return
 	var key: int = (event as InputEventKey).physical_keycode
-	if _controls != null:
+	if _confirm != null:
+		if key == KEY_ESCAPE: close_confirm()
+		elif key in [KEY_ENTER, KEY_KP_ENTER]: close()
+		else: return
+	elif _controls != null:
 		if key == KEY_ESCAPE: close_controls()
 		else: return
-	elif key == KEY_ESCAPE: close()
+	elif key == KEY_ESCAPE: ask_skip()
 	elif key in [KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER]: turn(1) # SPACE and letters stay free for the practice pages
 	elif key in [KEY_LEFT, KEY_BACKSPACE]: turn(-1)
 	else: return
@@ -259,7 +331,7 @@ func _draw() -> void:
 	var y := ky + (70.0 if not keys.is_empty() else 14.0)
 	for line: String in entry[3]:
 		y = _rich_line(_fill(line), Vector2(x + 14.0, y), width - 14.0) + 14.0
-	var dots_x := r.position.x + r.size.x * 0.5 - float(PAGES.size()) * 9.0 + 140.0
+	var dots_x := r.get_center().x - float(PAGES.size() - 1) * 9.0
 	for i in PAGES.size():
 		draw_circle(Vector2(dots_x + float(i) * 18.0, r.end.y - 86.0), 4.5 if i == page else 3.0, CYAN if i == page else Color(DIM, 0.5))
 
@@ -272,11 +344,10 @@ func _draw_prompt() -> void:
 	var entry: Array = PAGES[page]
 	if entry.size() <= 4 or _stage == null: return
 	var art := _art_rect()
-	var done: bool = bool(_stage.get("done"))
-	var text := _fill(String(entry[4][1] if done else entry[4][0]))
+	var text := _fill(String(entry[4][0]))
 	var band := Rect2(Vector2(art.position.x, art.end.y - 48.0), Vector2(art.size.x, 48.0))
 	_prompt.draw_rect(band, Color(0.0, 0.0, 0.0, 0.62))
-	_prompt.draw_string(Fonts.ui_bold(), band.position + Vector2(0, 32), ("✔ " if done else "▶ ") + text, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 22, Color(0.45, 1.0, 0.6) if done else GOLD)
+	_prompt.draw_string(Fonts.ui_bold(), band.position + Vector2(0, 32), "▶ " + text, HORIZONTAL_ALIGNMENT_CENTER, band.size.x, 22, GOLD)
 
 func _draw_shot(shot: String, box: Rect2) -> void:
 	if not _shots.has(shot):

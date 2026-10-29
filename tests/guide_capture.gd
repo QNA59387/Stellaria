@@ -48,6 +48,10 @@ func _process(_dt: float) -> bool:
 			if t >= 2300:
 				save("keys_popup"); menu.guide.close_controls(); popup_done = true; _next(); return false
 		_:
+			if page == 0 and t >= 1000 and last < 1000:
+				menu.guide.ask_skip()
+			if page == 0 and t >= 1500 and last < 1500:
+				save("skip_confirm"); menu.guide.close_confirm()
 			if t >= 2000:
 				save("%02d" % page); _next(); return false
 	last = t

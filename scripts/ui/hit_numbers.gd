@@ -28,6 +28,9 @@ const LOOK := {
 	"frost": {"fill": Color(0.62, 0.92, 1.0), "edge": Color(0.02, 0.18, 0.40), "pop": 0.8, "life": 0.8, "scale": 0.9},
 	"summon": {"fill": Color(0.55, 1.0, 0.82), "edge": Color(0.0, 0.26, 0.20), "pop": 0.5, "life": 0.7, "scale": 0.78},
 	"block": {"fill": Color(0.72, 0.80, 0.90), "edge": Color(0.08, 0.12, 0.2), "pop": 0.5, "life": 0.55, "scale": 0.8},
+	# Hits on the ship (2026-10-29): blue on the shield, red on health.
+	"player_shield": {"fill": Color(0.45, 0.75, 1.0), "edge": Color(0.02, 0.08, 0.30), "pop": 1.1, "life": 0.95, "scale": 1.05},
+	"player_hp": {"fill": Color(1.0, 0.32, 0.32), "edge": Color(0.30, 0.0, 0.02), "pop": 1.3, "life": 1.05, "scale": 1.15},
 }
 
 var numbers: Array[Dictionary] = []
