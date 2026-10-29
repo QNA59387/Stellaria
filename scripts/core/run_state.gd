@@ -370,7 +370,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		if int(card.tier) <= 6: pool.append(card)
 		else: special_pool.append(card)
 	# 2026-10-28 (user design): two core specials beside 선택 재구성.
-	special_pool.append({"id": "special_upgrade", "name": "등급 상승", "tier": 7, "effect": "special_upgrade", "value": 0, "cap": 3,
+	special_pool.append({"id": "special_upgrade", "name": "강화", "tier": 7, "effect": "special_upgrade", "value": 0, "cap": 3,
 		"description": "레벨 업 카드의 등급을 올리는 시도 1회", "note": "성공 60% · 실패 25% · 파괴 15% · 단계당 +1회"})
 	special_pool.append({"id": "special_choice", "name": "선택지 확장", "tier": 7, "effect": "special_choice", "value": 0, "cap": 1,
 		"description": "카드 선택지 4장으로 증가", "note": "현재 3장 → 4장"})

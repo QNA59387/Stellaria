@@ -1453,7 +1453,7 @@ func _show_cards() -> void:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
 			_icon_cell(lift, CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + CARD_CELL_GAP)
-			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
+			lift.tooltip_text = "이 카드 강화 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
 			var target_card: Dictionary = state.cards[i]
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
 			lift.disabled = state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
@@ -1463,12 +1463,12 @@ func _show_cards() -> void:
 		reroll_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		modal_column.add_child(reroll_row)
 		var remaining := Label.new()
-		remaining.text = "개별 새로고침 총 %d회 남음" % state.level_rerolls_left
+		remaining.text = "새로고침 %d회 남음" % state.level_rerolls_left
 		remaining.add_theme_font_size_override("font_size", 18)
 		reroll_row.add_child(remaining)
 	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 		var lift_left := Label.new()
-		lift_left.text = "등급 상승 %d회 남음" % state.level_upgrades_left
+		lift_left.text = "강화 %d회 남음" % state.level_upgrades_left
 		lift_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lift_left.add_theme_font_size_override("font_size", 18)
 		modal_column.add_child(lift_left)
@@ -1638,7 +1638,7 @@ func _upgrade_level_card(index: int) -> void:
 		manual_reveals[index] = minf(manual_reveals[index], card_age - CardView.FLIP_TIME - 0.01) if manual_reveals[index] >= 0.0 else card_age - CardView.FLIP_TIME - 0.01
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
-		card_hint.text = {"success": "등급 상승 성공!", "fail": "등급 상승 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+		card_hint.text = {"success": "강화 성공!", "fail": "강화 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
 
 ## The level-up card under the mouse, or -1.
 func _card_under_mouse() -> int:
@@ -1646,6 +1646,12 @@ func _card_under_mouse() -> int:
 		var button: Button = card_buttons[i]
 		if is_instance_valid(button) and button.get_global_rect().has_point(button.get_global_mouse_position()): return i
 	return -1
+
+## A card 새로고침 can change now (the yellow frame on it, CardView).
+func card_can_reroll(index: int) -> bool:
+	if state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_rerolls_left <= 0: return false
+	if index < 0 or index >= state.cards.size() or bool(state.cards[index].get("destroyed", false)): return false
+	return not _cards_busy(index)
 
 ## A card 등급 상승 can try now (the green frame on it, CardView).
 func card_can_lift(index: int) -> bool:

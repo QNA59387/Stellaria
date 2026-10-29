@@ -33,6 +33,9 @@ func go() -> void:
 	await wait(2.5)
 	for i in run.manual_reveals.size(): run.manual_reveals[i] = 0.0
 	await wait(1.0)
-	await shot("cells", Rect2i(300, 180, 1320, 820))
+	await shot("cells", Rect2i(300, 180, 1320, 900))
+	s.level_upgrades_left = 0
+	await wait(0.4)
+	await shot("cells_reroll_only", Rect2i(300, 180, 1320, 900))
 	print("MINES done")
 	quit()

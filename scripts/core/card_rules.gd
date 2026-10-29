@@ -6,7 +6,7 @@ const WEIGHTS := [474.0, 250.0, 150.0, 94.0, 42.0, 7.0, 1.0]
 const DIVINE_LEVEL := 1
 const SPECIAL_STAGES := {
 	"special_reroll": ["카드 1장 새로고침 1회", "카드 1장 새로고침 2회", "카드 1장 새로고침 3회"],
-	"special_upgrade": ["등급 상승 시도 1회", "등급 상승 시도 2회", "등급 상승 시도 3회"],
+	"special_upgrade": ["강화 시도 1회", "강화 시도 2회", "강화 시도 3회"],
 	"special_choice": ["카드 선택지 4장으로 증가"],
 	"special_score": ["모든 점수 ×1.25", "모든 점수 ×1.4", "모든 점수 ×1.5"],
 	"special_wish": ["즉시 에픽 카드 1장", "즉시 전설 카드 1장", "즉시 신화 카드 1장"],
@@ -113,7 +113,7 @@ static func special_current_after_text(state, card: Dictionary) -> String:
 		"special_reroll":
 			return "현재 새로고침 %d회 → %d회" % [roundi(state.stat("special_reroll")), roundi(special_total(effect, next_stage))]
 		"special_upgrade":
-			return "현재 등급 상승 %d회 → %d회" % [roundi(state.stat("special_upgrade")), next_stage]
+			return "현재 강화 %d회 → %d회" % [roundi(state.stat("special_upgrade")), next_stage]
 		"special_choice":
 			return "현재 선택지 %d장 → 4장" % state.offer_size()
 		"special_score":

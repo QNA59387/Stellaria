@@ -416,12 +416,17 @@ func _draw() -> void:
 	else:
 		_draw_front(rect, card, tier, since)
 	_draw_upgrade_fx(rect)
-	# 등급 상승 available on this card (user 2026-10-29): a strong pulsing green frame round it.
-	if run.has_method("card_can_lift") and run.card_can_lift(index):
+	# A card that can be acted on wears a pulsing frame along its cut corners (2026-10-30 user): green when 강화 can try it (first),
+	# else yellow when 새로고침 can change it.
+	var frame_colour: Variant = null
+	if run.has_method("card_can_lift") and run.card_can_lift(index): frame_colour = LIFT_GREEN
+	elif run.has_method("card_can_reroll") and run.card_can_reroll(index): frame_colour = REROLL_YELLOW
+	if frame_colour != null:
 		var pulse := 0.8 + 0.2 * sin(float(run.card_age) * 5.0)
-		draw_rect(rect.grow(14.0), Color(LIFT_GREEN, 0.18 * pulse), false, 10.0)
-		draw_rect(rect.grow(9.0), Color(LIFT_GREEN, 0.45 * pulse), false, 5.0)
-		draw_rect(rect.grow(6.0), Color(LIFT_GREEN.lightened(0.3), pulse), false, 3.0)
+		for ring: Array in [[14.0, 10.0, 0.18], [9.0, 5.0, 0.45], [6.0, 3.0, 1.0]]:
+			var loop := _cut_points(rect.grow(float(ring[0])))
+			loop.append(loop[0])
+			draw_polyline(loop, Color(frame_colour if ring[2] < 1.0 else (frame_colour as Color).lightened(0.3), float(ring[2]) * pulse), float(ring[1]), true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_term_help()
 
@@ -639,6 +644,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	if glitch_family or not glitch.is_empty(): _draw_glitch_plate(rect) # last, over the rim and the shine
 
 const LIFT_GREEN := Color(0.3, 1.0, 0.45)
+const REROLL_YELLOW := Color(1.0, 0.84, 0.3)
 const GLITCH_UP := Color(0.35, 1.0, 0.55)
 const GLITCH_DOWN := Color(1.0, 0.35, 0.35)
 const GLITCH_MARK := Color(1.0, 0.25, 0.85)
