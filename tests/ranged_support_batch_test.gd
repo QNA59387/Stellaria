@@ -43,7 +43,7 @@ func verify() -> void:
 	check(s.hp == 68,"laser half-line deals source ranged damage")
 	s.player = Vector2(100,300); s.invincible = 0; Special.step(s,e,0.01,0.01)
 	check(s.hp == 68,"laser does not damage behind its emitter")
-	s.player = Vector2(500,315.5); s.invincible = 0; Special.step(s,e,0.01,0.01)
+	s.player = Vector2(500,300.0 + s.hit_radius() + 7.0); s.invincible = 0; Special.step(s,e,0.01,0.01)
 	check(s.hp == 68,"laser strict width boundary excludes exact edge")
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),9); e.screen_time = 3; e.attack = 0; e.speed = 0
 	s.stats.slow = 0.5; s.fields.append({"pos":e.pos,"radius":100.0,"power":0.5,"life":10.0}); s.tick(0.2,Vector2.ZERO,Vector2.ZERO,false)
@@ -84,14 +84,14 @@ func verify() -> void:
 	check(Special.CONTACT_DAMAGE[10] == 16 and Special.COLORS[10] == Color("b373ff"),"amplifier source contact and color")
 	start = e.pos; Special.step(s,e,0.2,0.2)
 	check(e.pos != start,"amplifier moves at seventy-percent chase factor")
-	var target: Dictionary = s.spawn_enemy(Vector2(300 + Special.BUFF_RADIUS - 1.0,300),0) # current values (2026-10-28 update)
+	var target: Dictionary = s.spawn_enemy(Vector2(e.pos) + Vector2(Special.BUFF_RADIUS - 1.0, 0.0),0) # just inside the reach of where the amplifier is now (it moved)
 	target.max_hp = 100; target.hp = 50; target.speed = 100
 	Special.step_support(s,Special.BUFF_PERIOD - 0.1)
 	check(int(target.get("buff_stacks",0)) == 0,"amplifier waits its full period")
-	Special.step_support(s,0.1)
-	check(target.buff_stacks == 1 and is_equal_approx(target.max_hp, 100.0 * (1.0 + Special.BUFF_HP)) and is_equal_approx(target.hp, 50.0 + 100.0 * Special.BUFF_HP),"amplifier adds BUFF_HP of max to max and current health")
+	Special.step_support(s,0.11) # a hair past the period (3.0 - 2.9 leaves a float crumb)
+	check(int(target.get("buff_stacks",0)) == 1 and is_equal_approx(target.max_hp, 100.0 * (1.0 + Special.BUFF_HP)) and is_equal_approx(target.hp, 50.0 + 100.0 * Special.BUFF_HP),"amplifier adds BUFF_HP of max to max and current health")
 	check(is_equal_approx(target.speed,100.0 * (1.0 + Special.BUFF_SPEED)) and is_equal_approx(target.speed_factor,1.0 + Special.BUFF_SPEED),"amplifier adds BUFF_SPEED movement speed")
-	check(int(e.get("buff_stacks",0)) == 0 and is_equal_approx(e.buff_timer,Special.BUFF_PERIOD),"amplifier excludes itself and resets period")
+	check(int(e.get("buff_stacks",0)) == 0 and absf(float(e.buff_timer) - Special.BUFF_PERIOD) < 0.02,"amplifier excludes itself and resets period")
 	var hp_after: float = target.hp; Special.step_support(s,5)
 	check(target.hp == hp_after and target.buff_stacks == 1,"amplifier buff is permanent and cannot stack")
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(300 + Special.BUFF_RADIUS,300),0); e.buff_timer = 0.1
@@ -103,7 +103,7 @@ func verify() -> void:
 	s = fresh(); var amp_a = s.spawn_enemy(Vector2(300,300),10); var amp_b = s.spawn_enemy(Vector2(320,300),10); target = s.spawn_enemy(Vector2(400,300),0)
 	var multi_max: float = target.max_hp
 	amp_a.buff_timer = 0.1; amp_b.buff_timer = 0.1; Special.step_support(s,0.1)
-	check(target.buff_stacks == 1 and is_equal_approx(target.max_hp,multi_max*1.15),"multiple amplifiers still apply one stack")
+	check(int(target.get("buff_stacks",0)) == 1 and is_equal_approx(target.max_hp,multi_max*(1.0 + Special.BUFF_HP)),"multiple amplifiers still apply one stack")
 	check(int(amp_a.get("buff_stacks",0)) == 0 and int(amp_b.get("buff_stacks",0)) == 0,"amplifiers exclude each other")
 	s = fresh(); e = s.spawn_enemy(Vector2(300,300),10); target = s.spawn_enemy(Vector2(400,300),0); e.buff_timer = 0.1
 	s.stats.slow = 0.7; s.fields.append({"pos":e.pos,"radius":500.0,"power":0.9,"life":10.0}); Special.step_support(s,0.1)

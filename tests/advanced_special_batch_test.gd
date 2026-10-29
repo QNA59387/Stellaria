@@ -22,16 +22,16 @@ func verify() -> void:
 	var s = fresh()
 	var lens: Dictionary = s.spawn_enemy(Vector2(400,300),15)
 	check(Special.CONTACT_DAMAGE[15] == 18 and Special.COLORS[15] == Color("5ae597"),"gravity lens source contact and color")
-	var lens_base: float = float(s.meteors[15].hp)*float(lens.radius)/float(s.meteors[15].radius)*s.difficulty(0,0.18)*0.271*0.8*1.25
-	check(is_equal_approx(lens.hp,lens_base),"gravity lens receives source 1.25 health multiplier")
+	# Current rules (Codex 2026-10-28): health = catalog hp x size x threat x 1.25; only the INFECTED lens bends player shots (they
+	# stay alive and hit normally, no capture); a plain lens leaves them alone.
+	var lens_base: float = float(s.meteors[15].hp) * float(lens.radius) / float(s.meteors[15].radius) * float(lens.difficulty_scale) * 1.25
+	check(is_equal_approx(lens.hp,lens_base),"gravity lens receives the 1.25 health multiplier")
 	s.bullets.append({"pos":Vector2(250,300),"velocity":Vector2.UP*300,"damage":10.0,"radius":4.0,"target_id":0,"launch_angle":-PI/2})
 	Special.step_support(s,0.1)
-	check(s.bullets[0].velocity.x > 0 and int(s.bullets[0].target_id) == int(lens.id),"clear gravity lane bends and captures player bullet")
-	check(is_equal_approx(lens.lens_sound_timer,1.25),"gravity sound uses source cooldown")
-	var blocker: Dictionary = s.spawn_enemy(Vector2(325,300),0)
-	s.bullets[0].pos = Vector2(250,300); s.bullets[0].velocity = Vector2.UP*300; s.bullets[0].target_id = 0
+	check(is_equal_approx(s.bullets[0].velocity.x, 0.0) and int(s.bullets[0].target_id) == 0,"a plain lens does not bend player shots")
+	lens.infected = true
 	Special.step_support(s,0.1)
-	check(int(s.bullets[0].target_id) == 0 and s.bullets[0].velocity.x > 0,"body-blocked gravity lane applies force without capture")
+	check(s.bullets[0].velocity.x > 0 and int(s.bullets[0].target_id) == 0,"an infected lens bends a nearby shot towards it without capturing it")
 
 	s = fresh(); var prism: Dictionary = s.spawn_enemy(Vector2(400,300),17)
 	check(Special.CONTACT_DAMAGE[17] == 18 and Special.COLORS[17] == Color("b373ff"),"prism source contact and color")

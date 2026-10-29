@@ -46,7 +46,7 @@ func verify() -> void:
 	s = fresh(); s.shield = 20; s.shield_lock = 0; s.mine_zones.append(zone(s.player))
 	Special.step_mines(s,0.16)
 	check(s.shield == 0 and s.hp == 72,"two bursts consume shield once then damage health")
-	s = fresh(); s.mine_zones.append(zone(s.player+Vector2(89,0)))
+	s = fresh(); s.mine_zones.append(zone(s.hit_center()+Vector2(Special.MINE_RADIUS+s.hit_radius()+1.0,0))) # just outside, whatever the hull size
 	Special.step_mines(s,0.16)
 	check(s.hp == 100 and s.mine_zones.is_empty(),"player outside radius plus ship radius takes no damage")
 	s = fresh(); s.elapsed = 100
