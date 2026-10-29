@@ -633,6 +633,9 @@ static func dash_gimmicks(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 	var hot := Color(1.0, 0.45, 0.25)
 	var font := Fonts.button()
 	for wave: Dictionary in s.boss_waves:
+		if wave.get("curtain", false):
+			_curtain(c, s, wave, glows)
+			continue
 		var line: Array = BossMoves.wave_line(wave)
 		var a: Vector2 = line[0]
 		var b: Vector2 = line[1]
@@ -671,6 +674,30 @@ static func dash_gimmicks(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		c.draw_string_outline(font, spot, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 6, Color(0.15, 0.02, 0.0, 0.9))
 		c.draw_string(font, spot, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1.0, 0.85, 0.6))
 		glows.append([at, r * 1.1, Color(hot, 0.25)])
+
+## #22 탄막 커튼 as a laser wall (2026-10-29): two beams in the boss's colour with the gap between them marked by bright end caps;
+## faint while it glows at the edge before moving. Two lines and a few glows instead of ~50 shots.
+static func _curtain(c: CanvasItem, s: RefCounted, wave: Dictionary, glows: Array) -> void:
+	var line: Array = BossMoves.wave_line(wave)
+	var a: Vector2 = line[0]
+	var b: Vector2 = line[1]
+	var across := a.direction_to(b)
+	var tint: Color = wave.get("colour", Color(1.0, 0.4, 0.5))
+	var arming: bool = float(wave.arm) > 0.0
+	var strength := 0.3 + 0.2 * sin(float(s.elapsed) * 18.0) if arming else 1.0
+	var gap_a := a + across * float(wave.gap_from)
+	var gap_b := a + across * float(wave.gap_to)
+	var width := float(wave.width)
+	for piece: Array in [[a, gap_a], [gap_b, b]]:
+		var p0: Vector2 = piece[0]
+		var p1: Vector2 = piece[1]
+		if p0.distance_squared_to(p1) < 4.0: continue
+		c.draw_line(p0, p1, Color(tint, 0.35 * strength), width * 1.6, false)
+		_glow_line(c, p0, p1, tint, width * 0.45, strength)
+		c.draw_line(p0, p1, Color(1, 1, 1, 0.85 * strength), 2.0, false)
+		glows.append([p0.lerp(p1, 0.5), p0.distance_to(p1) * 0.5, Color(tint, 0.12 * strength)])
+	for cap: Vector2 in [gap_a, gap_b]:
+		c.draw_circle(cap, width * 0.6, Color(1, 1, 1, 0.9 * strength))
 
 static func crystal(c: CanvasItem, s: RefCounted, crystal: Dictionary, glows: Array, hit: float) -> void:
 	var at: Vector2 = crystal.pos

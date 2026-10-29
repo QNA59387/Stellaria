@@ -44,12 +44,29 @@ func verify() -> void:
 	e.warning = 0.0
 	s.BossMoves.fire(s, e)
 	s.BossMoves.during(s, e, 0.01)
-	var wall: Array = s.hostile.filter(func(b: Dictionary) -> bool: return b.get("curtain", false))
-	var spots: Array = wall.map(func(b: Dictionary) -> float: return Vector2(b.pos).x if absf(Vector2(b.velocity).y) > absf(Vector2(b.velocity).x) else Vector2(b.pos).y)
-	spots.sort()
-	var widest := 0.0
-	for i in range(1, spots.size()): widest = maxf(widest, float(spots[i]) - float(spots[i - 1]))
-	check(wall.size() > 10 and widest > 60.0, "a curtain wall has one gap (%d shots, widest gap %.0f px; 26 px spacing elsewhere)" % [wall.size(), widest])
+	# 2026-10-29: the wall is one laser with its gap (it was ~50 shots).
+	var walls: Array = s.boss_waves.filter(func(w: Dictionary) -> bool: return w.get("curtain", false))
+	check(walls.size() == 1 and s.hostile.filter(func(b: Dictionary) -> bool: return b.get("curtain", false)).is_empty(), "a curtain wall is one laser, no shots")
+	var wall: Dictionary = walls[0] if not walls.is_empty() else {}
+	check(not wall.is_empty() and float(wall.gap_to) - float(wall.gap_from) > 60.0, "the laser wall has one gap")
+	# Standing in the gap the wall passes; outside it, it hits once.
+	if not wall.is_empty():
+		var area: Rect2 = wall.area
+		var vertical := absf(Vector2(wall.dir).y) > 0.5
+		var mid := (float(wall.gap_from) + float(wall.gap_to)) * 0.5
+		s.player = Vector2(area.position.x + mid, area.position.y + 300.0) if vertical else Vector2(area.position.x + 300.0, area.position.y + mid)
+		var before: float = float(s.damage_taken) + float(s.shield_absorbed)
+		for i in 600: s.BossMoves._advance_dash_gimmicks(s, 1.0 / 60.0)
+		check(float(s.damage_taken) + float(s.shield_absorbed) == before, "the ship in the gap is not hit")
+	s.boss_waves.clear()
+	s.BossMoves.begin(s, e, 22); e.warning = 0.0; s.BossMoves.fire(s, e); s.BossMoves.during(s, e, 0.01)
+	wall = s.boss_waves[0]
+	var area2: Rect2 = wall.area
+	var outside := float(wall.gap_to) + 80.0 if float(wall.gap_to) + 80.0 < (area2.size.x if absf(Vector2(wall.dir).y) > 0.5 else area2.size.y) else float(wall.gap_from) - 80.0
+	s.player = Vector2(area2.position.x + outside, area2.position.y + 300.0) if absf(Vector2(wall.dir).y) > 0.5 else Vector2(area2.position.x + 300.0, area2.position.y + outside)
+	s.shield = 0.0; s.invincible = 0.0; var taken_before: float = float(s.damage_taken) + float(s.shield_absorbed)
+	for i in 600: s.BossMoves._advance_dash_gimmicks(s, 1.0 / 60.0)
+	check(float(s.damage_taken) + float(s.shield_absorbed) > taken_before, "the ship beside the gap is hit")
 
 	# --- 상태 이상 차단: burns do nothing while the shield holds ---
 	s = fresh()

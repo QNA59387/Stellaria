@@ -693,6 +693,9 @@ static func _plan_meteors(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 
 ## --- #22 탄막 커튼 (final boss only): walls of shots sweep across the field from the edges, one
 ## after another from different sides, each with one gap to slip through (narrower, more walls later). ---
+const CURTAIN_WIDTH := 14.0
+const CURTAIN_ARM := 0.35 # a short glow at the edge before it moves
+
 static func _curtain_gap(n: int) -> float:
 	return 0.9 * pow(0.88, float(n - 1))
 
@@ -706,21 +709,18 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 	var index := int(e.emitted)
 	e.emitted = index + 1
 	var side: int = [0, 1, 2, 0][index % 4] # 0 from the top, 1 from the left, 2 from the right
-	var count := Patterns.count(22, n)
 	var hole := 150.0 * pow(0.9, float(n - 1))
 	var area: Rect2 = s.attack_rect()
 	var across := area.size.x if side == 0 else area.size.y
 	var player_at: float = s.player.x - area.position.x if side == 0 else s.player.y - area.position.y
 	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
-	# A fixed spacing along every wall (user report 2026-10-22: the walls from the top were porous, ~44 px between
-	# shots, so the hull slipped through anywhere): 26 px apart, 12 px clear between 7 px shots, narrower than the hull.
-	var shots := maxi(count, int(across / 26.0))
-	for k in shots:
-		var along := across * (float(k) + 0.5) / float(shots)
-		if absf(along - hole_at) < hole * 0.5: continue
-		var origin := Vector2(area.position.x + along, area.position.y + 2.0) if side == 0 else (Vector2(area.position.x, area.position.y + along) if side == 1 else Vector2(area.end.x, area.position.y + along))
-		var angle := PI * 0.5 if side == 0 else (0.0 if side == 1 else PI)
-		shot(s, e, origin, angle, 0.9 + 0.08 * float(n - 1), {"radius": 7.0, "curtain": true})
+	# 2026-10-29 (user, performance): one sweeping laser wall with its gap instead of ~50 shots a wall (up to 200 live shots on
+	# a slow laptop). Same speed, damage and gap as the shots had; a dash does not carry the ship through it.
+	var dir := Vector2.DOWN if side == 0 else (Vector2.RIGHT if side == 1 else Vector2.LEFT)
+	var speed: float = s.BossFlow.BULLET_BASE_SPEED * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30 * (0.9 + 0.08 * float(n - 1))
+	s.boss_waves.append({"owner": int(e.id), "area": area, "dir": dir, "along": 0.0, "arm": CURTAIN_ARM, "hit": false,
+		"damage": damage(s, e), "width": CURTAIN_WIDTH, "speed": speed, "curtain": true, "colour": colour(e),
+		"gap_from": hole_at - hole * 0.5, "gap_to": hole_at + hole * 0.5})
 	s.event.emit("enemy_shoot")
 
 ## --- #24 돌파 파도 and #25 수렴 고리 (user request 2026-10-22): hazards you get past by dashing through them; while the ship dashes
@@ -770,14 +770,20 @@ static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
 		if float(wave.arm) > 0.0:
 			wave.arm = float(wave.arm) - dt
 			continue
-		wave.along = float(wave.along) + WAVE_SPEED * dt
+		wave.along = float(wave.along) + float(wave.get("speed", WAVE_SPEED)) * dt
 		if float(wave.along) > wave_length(wave):
 			s.boss_waves.erase(wave)
 			continue
-		if not bool(wave.hit) and not dashing:
+		var curtain: bool = wave.get("curtain", false)
+		if not bool(wave.hit) and (curtain or not dashing):
 			var line := wave_line(wave)
 			var nearest := Geometry2D.get_closest_point_to_segment(s.player, line[0], line[1])
-			if nearest.distance_to(s.hit_center()) < float(wave.width) * 0.5 + s.hit_radius():
+			if curtain:
+				# Inside the gap the wall misses (the gap is measured along the wall from the area's corner).
+				var area: Rect2 = wave.area
+				var at: float = (s.player.x - area.position.x) if absf(Vector2(wave.dir).y) > 0.5 else (s.player.y - area.position.y)
+				if at - s.hit_radius() > float(wave.gap_from) and at + s.hit_radius() < float(wave.gap_to): nearest = Vector2.INF
+			if nearest != Vector2.INF and nearest.distance_to(s.hit_center()) < float(wave.width) * 0.5 + s.hit_radius():
 				wave.hit = true
 				s.hurt(float(wave.damage))
 	for ring: Dictionary in s.boss_rings.duplicate():
