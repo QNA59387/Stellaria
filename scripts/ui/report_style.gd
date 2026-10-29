@@ -62,7 +62,7 @@ static func plate(parent: Node, text: String, action: Callable, width: float = 3
 	return button
 
 ## A figure with its caption (score, time...).
-static func tile(parent: Node, caption: String, value: String, colour: Color) -> void:
+static func tile(parent: Node, caption: String, value: String, colour: Color) -> Label:
 	var holder := PanelContainer.new()
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := box(Color(0.03, 0.07, 0.12, 0.88), Color(colour, 0.55), 1, 8, 8)
@@ -76,6 +76,45 @@ static func tile(parent: Node, caption: String, value: String, colour: Color) ->
 	name_label.clip_text = true
 	var number := label(column, value, 22, colour.lightened(0.3))
 	number.add_theme_font_override("font", FONT_NUM if value.unicode_at(0) < 128 else Fonts.ui_bold())
+	return number
+
+## The place a saved record took, large: gold for first, the podium colours for the next two.
+static func rank_banner(parent: Node, rank: int) -> void:
+	var colour := Color(1.0, 0.82, 0.3) if rank == 1 else (Color(0.85, 0.9, 0.97) if rank == 2 else (Color(0.9, 0.58, 0.34) if rank == 3 else ACCENT))
+	var holder := PanelContainer.new()
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var style := box(Color(colour.darkened(0.75), 0.92), colour, 2, 10, 10)
+	style.content_margin_left = 34
+	style.content_margin_right = 34
+	style.shadow_color = Color(colour, 0.35)
+	style.shadow_size = 16
+	holder.add_theme_stylebox_override("panel", style)
+	parent.add_child(holder)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	holder.add_child(row)
+	var words := label(row, "랭킹 등록 완료", 20, Color.WHITE)
+	words.add_theme_font_override("font", Fonts.ui_bold())
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var place := label(row, "%d위" % rank, 34, colour.lightened(0.2))
+	place.add_theme_font_override("font", Fonts.ui_bold())
+	if rank == 1:
+		var crown := label(row, "최고 기록!", 20, colour)
+		crown.add_theme_font_override("font", Fonts.ui_bold())
+		crown.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# A short pop when it appears.
+	holder.pivot_offset = Vector2(160, 30)
+	holder.scale = Vector2(1.25, 1.25)
+	holder.modulate.a = 0.0
+	var tween := holder.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(holder, "scale", Vector2.ONE, 0.45)
+	tween.tween_property(holder, "modulate:a", 1.0, 0.25)
+
+## Counts a number label up from zero (the report's figures when it first opens).
+static func count_up(number: Label, target: float, format: Callable, seconds: float = 0.9) -> void:
+	number.text = format.call(0.0)
+	var tween := number.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_method(func(v: float) -> void: number.text = format.call(v), 0.0, target, seconds)
 
 ## A tab chip (toggle): the selected one glows.
 static func chip(parent: Node, text: String, selected: bool, action: Callable) -> Button:
@@ -200,3 +239,53 @@ static func steps(parent: Node, names: Array, current: int) -> void:
 		style.content_margin_left = 16
 		style.content_margin_right = 16
 		pill.add_theme_stylebox_override("normal", style)
+
+## The framed card of the record entry.
+static func entry_card(parent: Node) -> VBoxContainer:
+	var holder := PanelContainer.new()
+	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	holder.custom_minimum_size = Vector2(620, 0)
+	var style := box(Color(0.03, 0.07, 0.12, 0.9), Color(ACCENT, 0.4), 1, 10, 22)
+	style.shadow_color = Color(ACCENT, 0.12)
+	style.shadow_size = 14
+	holder.add_theme_stylebox_override("panel", style)
+	parent.add_child(holder)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 14)
+	holder.add_child(column)
+	return column
+
+## One line of the record entry: its name, a 필수 / 선택 tag and the field. A field that is not being typed is shown read-only and dimmed.
+static func entry_line(parent: Node, caption: String, tag: String, number: bool, active: bool, placeholder: String) -> LineEdit:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	parent.add_child(row)
+	var names := VBoxContainer.new()
+	names.custom_minimum_size = Vector2(96, 0)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.add_theme_constant_override("separation", 2)
+	row.add_child(names)
+	var title := label(names, caption, 22, Color.WHITE if active else MUTED)
+	title.add_theme_font_override("font", Fonts.ui_bold())
+	var required := tag == "필수"
+	var tag_colour := Color(1.0, 0.72, 0.4) if required else Color(0.55, 0.9, 0.7)
+	var pill := label(names, tag, 13, tag_colour)
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	pill.add_theme_font_override("font", Fonts.ui_bold())
+	var pill_style := box(Color(tag_colour, 0.12), Color(tag_colour, 0.6), 1, 9, 2)
+	pill_style.content_margin_left = 9
+	pill_style.content_margin_right = 9
+	pill.add_theme_stylebox_override("normal", pill_style)
+	var edit := LineEdit.new()
+	edit.placeholder_text = placeholder
+	entry_field(edit, number)
+	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	edit.custom_minimum_size = Vector2(0, 58)
+	edit.add_theme_font_size_override("font_size", (30 if number else 26) if active or edit.text != "" else 20)
+	if not active:
+		edit.editable = false
+		edit.focus_mode = Control.FOCUS_NONE
+		edit.add_theme_color_override("font_uneditable_color", Color(0.75, 0.85, 0.95))
+		edit.add_theme_stylebox_override("read_only", box(Color(0.02, 0.05, 0.09, 0.7), Color(ACCENT, 0.18), 1, 6, 10))
+	row.add_child(edit)
+	return edit

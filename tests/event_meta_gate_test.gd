@@ -329,9 +329,6 @@ func verify_flow(catalog: Dictionary) -> void:
 	flow.action(12.0,s,store,catalog)
 	check(flow.input_stage == "name" and flow.message == "","five digits move on")
 	check(flow.set_player_name("가나다라마바사아자차카타파하") == "가나다라마바사아자차카타" and flow.set_player_name("🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀").length() == 12,"name: twelve characters at most, counted as characters")
-	flow.set_player_name(" \t ")
-	flow.action(13.0,s,store,catalog)
-	check(not flow.saved and flow.message == "이름을 입력해주세요." and not FileAccess.file_exists(store.path),"a whitespace name is refused and nothing is written")
 	# Write failure: entry kept, retry saves once.
 	flow.set_player_name("  홍길동 ")
 	DirAccess.make_dir_recursive_absolute(store.temp_path())
@@ -350,6 +347,14 @@ func verify_flow(catalog: Dictionary) -> void:
 	twin.set_student_id("54321"); twin.set_player_name("복제")
 	check(twin.save(s,Store.new(store.path),catalog) and twin.rank == 1 and fresh("flow").load_rows().size() == 1 and fresh("flow").load_rows()[0].name == "12345 홍길동","the run id keeps one record per run even from a second flow")
 	check(flow.action(16.0,s,store,catalog) == "menu","ENTER on the saved report leaves to the menu")
+
+	# The name is optional (user 2026-10-29): ENTER on an empty name saves the ID alone.
+	var anon_store := fresh("anon")
+	var anon := ResultFlow.new()
+	var s_anon := participant("run-anon",1000,10.0)
+	anon.prepare(s_anon,catalog.badges); anon.action(200.0,s_anon,anon_store,catalog); anon.set_student_id("30303"); anon.action(201.0,s_anon,anon_store,catalog)
+	anon.set_player_name("  "); anon.action(202.0,s_anon,anon_store,catalog)
+	check(anon.saved and fresh("anon").load_rows().size() == 1 and fresh("anon").load_rows()[0].name == "30303","an empty name saves the ID alone")
 
 	# Next participant: a fresh flow shares nothing with the previous one.
 	var s2 := participant("run-2",280000,100.0)

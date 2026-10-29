@@ -97,10 +97,6 @@ func verify() -> void:
 	check(run.result.input_stage == "id" and run.result_message.text == "학번은 숫자 5자리로 입력해주세요." and run.result_input.text == "1234","a short ID is refused with a message and kept in the field")
 	type_text(run,"12345"); enter(run)
 	check(run.result.input_stage == "name" and run.result_input.max_length == 12 and run.result_input.text == "" and run.result_message.text == "","a full ID moves on to the name field")
-	enter(run)
-	check(not run.result.saved and run.result_message.text == "이름을 입력해주세요.","an empty name is refused")
-	type_text(run,"   "); enter(run)
-	check(not run.result.saved and run.result_message.text == "이름을 입력해주세요.","a blank name is refused")
 	type_text(run,"홍길동")
 	run.result.last_submit = Time.get_ticks_msec()/1000.0
 	run.result_input.text_submitted.emit("홍길동")

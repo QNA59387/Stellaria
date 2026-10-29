@@ -380,9 +380,6 @@ func verify() -> void:
 	run.result.last_submit = -1000.0 # A person needs longer than the 0.25 s double-ENTER guard.
 	press(KEY_ENTER); await frames()
 	check(run.result.input_stage == "name" and not run.result.saved and run.result.message == "" and focus_owner() == run.result_input,"one ENTER moves to the name once")
-	run.result.last_submit = -1000.0
-	press(KEY_ENTER); await frames()
-	check(run.result.input_stage == "name" and not run.result.saved and run.result.message == "이름을 입력해주세요.","an empty name is refused with a message")
 	press(KEY_ESCAPE); await frames()
 	type_text("Gate"); await process_frame
 	check(run.result.page == "identity" and run.result_input.is_editing() and run.result_input.text == "Gate","ESC does not leave the entry or stop typing")

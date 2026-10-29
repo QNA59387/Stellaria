@@ -18,6 +18,7 @@ var tier_name := ""
 var tier_colour := Color(0.32, 0.36, 0.41)
 var order := -1
 var _time := 0.0
+var _sweep := 0.0
 
 func _init() -> void:
 	custom_minimum_size = Vector2(0, 54)
@@ -31,9 +32,11 @@ func _init() -> void:
 	focus_exited.connect(queue_redraw)
 
 func _process(dt: float) -> void:
+	_sweep += dt
 	if is_hovered() or has_focus():
 		_time += dt
 		queue_redraw()
+	elif place <= 3 and is_visible_in_tree(): queue_redraw() # the podium's light sweep
 
 func _shape(grow: float = 0.0) -> PackedVector2Array:
 	var cut := 9.0
@@ -74,6 +77,15 @@ func _draw() -> void:
 		for k in 2: draw_polyline(_shape(2.0 + 2.0 * float(k)), Color(accent, (0.2 - 0.07 * float(k)) * (0.6 + 0.4 * pulse)), 2.0, true)
 	draw_polyline(_shape(), Color(accent, 0.95 if lit else (0.6 if podium else 0.3)), 1.6 if lit else 1.0, true)
 	draw_rect(Rect2(0, 0, 6 if podium else 4, size.y - 9.0), accent)
+	if podium:
+		# A slanted band of light crossing the row every few seconds (staggered by place), clipped to the row.
+		var cycle := 3.6
+		var phase := fmod(_sweep + float(place) * 0.5, cycle) / 1.1
+		if phase < 1.0:
+			var cx := lerpf(-80.0, size.x + 80.0, phase)
+			var band := PackedVector2Array([Vector2(cx - 30.0, size.y), Vector2(cx + 10.0, 0), Vector2(cx + 50.0, 0), Vector2(cx + 10.0, size.y)])
+			var clipped := Geometry2D.intersect_polygons(band, _shape())
+			for piece: PackedVector2Array in clipped: draw_colored_polygon(piece, Color(1, 1, 1, 0.09 if place == 1 else 0.06))
 	var ui := Fonts.ui_bold()
 	var name_size := 23 if podium else 21
 	var baseline := (size.y - ui.get_height(name_size)) * 0.5 + ui.get_ascent(name_size)
@@ -82,6 +94,13 @@ func _draw() -> void:
 	var place_text := str(place)
 	var place_width := FONT_NUM.get_string_size(place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size).x
 	var place_base := (size.y - FONT_NUM.get_height(place_size)) * 0.5 + FONT_NUM.get_ascent(place_size)
+	if place == 1:
+		# A small crown over the 1.
+		var c := Vector2(48.0, place_base - FONT_NUM.get_ascent(place_size) - 3.0)
+		var crown := PackedVector2Array([c + Vector2(-11, 4), c + Vector2(-11, -5), c + Vector2(-5.5, -1), c + Vector2(0, -8), c + Vector2(5.5, -1), c + Vector2(11, -5), c + Vector2(11, 4)])
+		draw_colored_polygon(crown, accent.lightened(0.2))
+		draw_polyline(crown + PackedVector2Array([crown[0]]), accent.darkened(0.4), 1.0, true)
+		place_base += 4.0
 	draw_string(FONT_NUM, Vector2(48.0 - place_width * 0.5, place_base), place_text, HORIZONTAL_ALIGNMENT_LEFT, -1, place_size, accent.lightened(0.25) if podium else Color(0.72, 0.84, 0.95))
 	# The entry number and the name.
 	var x := 92.0

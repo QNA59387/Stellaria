@@ -255,7 +255,7 @@ func _boss_cards(kind: String) -> void:
 		if boss.is_empty(): return
 		boss_banner.play_phase(String(App.source_catalog.meteors[int(boss.kind)].name), "PHASE %s" % ["I", "II", "III", "IV"][clampi(int(boss.phase) - 1, 0, 3)], State.BossFlow.COLORS[int(boss.kind)])
 	elif kind == "rush_arrive":
-		boss_banner.play_intro("절단자", "", Color(1.0, 0.30, 0.78)) # arrives like a boss (2026-10-24)
+		boss_banner.play_intro("차원 추격자", "", Color(1.0, 0.30, 0.78)) # arrives like a boss (2026-10-24)
 	elif kind == "boss_defeated" and state.last_boss_kind >= 0:
 		boss_banner.play_felled(String(App.source_catalog.meteors[state.last_boss_kind].name), State.BossFlow.COLORS[state.last_boss_kind])
 
@@ -1235,7 +1235,7 @@ func _update_hud() -> void:
 		rush_bar.max_value = one.max_hp
 		rush_bar.value = maxf(0, one.hp)
 		rush_bar.self_modulate = Color.WHITE # the bar colours itself by `accent`; a tint turned its white loss pink (2026-10-24)
-		rush_bar.boss_name = "절단자"
+		rush_bar.boss_name = "차원 추격자"
 		rush_bar.cut = float(one.get("ult_cut", 0.0)) # it shared the boss's bar and kept the boss's cut (2026-10-24)
 		rush_bar.origin = float(one.get("ult_origin", 0.0))
 		rush_bar.epithet = ""
@@ -1311,7 +1311,7 @@ func _clear_modal(kind: String) -> void:
 	for child: Node in modal_column.get_children():
 		modal_column.remove_child(child)
 		child.queue_free()
-	PanelView.set_backdrop(modal_column, PanelView.is_panel(kind) or kind == "give_up")
+	PanelView.set_backdrop(modal_column, PanelView.is_panel(kind) or kind == "give_up" or kind == "result")
 	overlay.show()
 
 func _label(text: String, size: int = 24) -> void:
@@ -1950,11 +1950,20 @@ func _render_result() -> void:
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 8)
 	modal_column.add_child(tiles)
-	ReportStyle.tile(tiles, "점수", Badges.with_commas(state.score), Color(0.6, 1.0, 0.7))
-	ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0))
-	ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3))
-	ReportStyle.tile(tiles, "처치", Badges.with_commas(state.kills), Color(1.0, 0.5, 0.5))
-	ReportStyle.tile(tiles, "피해", Badges.with_commas(int(state.total_damage)), Color(0.8, 0.6, 1.0))
+	var figures: Array[Label] = [
+		ReportStyle.tile(tiles, "점수", Badges.with_commas(state.score), Color(0.6, 1.0, 0.7)),
+		ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0)),
+		ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3)),
+		ReportStyle.tile(tiles, "처치", Badges.with_commas(state.kills), Color(1.0, 0.5, 0.5)),
+		ReportStyle.tile(tiles, "피해", Badges.with_commas(int(state.total_damage)), Color(0.8, 0.6, 1.0))]
+	if not result.counted:
+		result.counted = true
+		ReportStyle.count_up(figures[0], float(state.score), func(v: float) -> String: return Badges.with_commas(int(v)))
+		ReportStyle.count_up(figures[1], state.elapsed, func(v: float) -> String: return "%.1f초" % v)
+		ReportStyle.count_up(figures[2], float(state.level), func(v: float) -> String: return "LV.%d" % int(v))
+		ReportStyle.count_up(figures[3], float(state.kills), func(v: float) -> String: return Badges.with_commas(int(v)))
+		ReportStyle.count_up(figures[4], float(state.total_damage), func(v: float) -> String: return Badges.with_commas(int(v)))
+	if result.saved and result.rank > 0: ReportStyle.rank_banner(modal_column, result.rank)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
@@ -1963,7 +1972,7 @@ func _render_result() -> void:
 	ReportStyle.chip(tabs, "상세 통계", result.tab == 1, _result_set_tab.bind(1))
 	var scroll := ScrollContainer.new()
 	scroll.name = "ResultScroll"
-	scroll.custom_minimum_size = Vector2(840, 290)
+	scroll.custom_minimum_size = Vector2(840, 210 if result.saved else 290) # room for the rank banner once saved
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ReportStyle.frame(scroll)
 	modal_column.add_child(scroll)
@@ -2012,24 +2021,35 @@ func _result_set_tab(index: int) -> void:
 	_render_result()
 
 func _render_identity() -> void:
+	# One card with both fields (user 2026-10-29): the ID is required, the name optional. The field being typed is ResultInput; the other
+	# shows what it holds (or waits for its turn).
 	var id_stage: bool = result.input_stage == "id"
 	ReportStyle.heading(modal_column, "기록 입력", "RECORD")
-	ReportStyle.steps(modal_column, ["학번", "이름"], 0 if id_stage else 1)
-	var hint := ReportStyle.label(modal_column, "학번 숫자 5자리를 입력하고 ENTER" if id_stage else "이름을 입력하고 ENTER (최대 12자) · 학번 %s" % result.student_id, 20)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_input = LineEdit.new()
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 8)
+	tiles.custom_minimum_size = Vector2(620, 0)
+	tiles.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	modal_column.add_child(tiles)
+	ReportStyle.tile(tiles, "점수", Badges.with_commas(state.score), Color(0.6, 1.0, 0.7))
+	ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0))
+	ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3))
+	var card := ReportStyle.entry_card(modal_column)
+	var id_field := ReportStyle.entry_line(card, "학번", "필수", true, id_stage, "00000")
+	var name_field := ReportStyle.entry_line(card, "이름", "선택", false, not id_stage, "비워 두면 학번만 기록")
+	id_field.text = result.student_id
+	id_field.max_length = ResultFlow.ID_LENGTH
+	name_field.text = result.player_name
+	name_field.max_length = ResultFlow.NAME_LIMIT
+	result_input = id_field if id_stage else name_field
 	result_input.name = "ResultInput"
-	result_input.text = result.student_id if id_stage else result.player_name
-	result_input.max_length = ResultFlow.ID_LENGTH if id_stage else ResultFlow.NAME_LIMIT
-	result_input.placeholder_text = "00000" if id_stage else "이름"
-	ReportStyle.entry_field(result_input, id_stage)
 	result_input.text_changed.connect(_result_text_changed)
 	result_input.text_submitted.connect(func(_text: String) -> void: _result_action())
 	# A focused field would spend ESC on leaving its edit mode; typing would then do nothing
 	# until ENTER or a click. ESC has no meaning on this page (source result state).
 	result_input.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled())
-	modal_column.add_child(result_input)
+	var hint := ReportStyle.label(modal_column, "숫자 5자리를 입력하고 ENTER" if id_stage else "이름은 선택입니다 · 비워 두고 ENTER면 학번만 기록됩니다", 18, ReportStyle.MUTED)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_message = Label.new()
 	result_message.text = result.message
 	result_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

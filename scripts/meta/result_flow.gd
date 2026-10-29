@@ -3,7 +3,7 @@ extends RefCounted
 ## Port of main.py prepare_result, result_action and save (logic only, no drawing).
 ##
 ## Flow: stats page -> ENTER -> identity page (5-digit ID, then name of at most 12
-## characters) -> ENTER saves -> stats page with the rank message -> ENTER -> menu.
+## characters, optional since 2026-10-29) -> ENTER saves -> stats page with the rank message -> ENTER -> menu.
 const Badges = preload("res://scripts/meta/badges.gd")
 const ID_LENGTH := 5
 const NAME_LIMIT := 12
@@ -21,6 +21,7 @@ var run_badges: Dictionary = {}
 var badge_orders: Dictionary = {}
 var rows: Array = []
 var last_submit := -1000.0
+var counted := false # the report's figures counted up once, when it first opened
 
 func prepare(s: RefCounted, _badges: Array = []) -> void:
 	# The game uses the five event badges (user decision 2026-10-13).
@@ -59,8 +60,7 @@ func action(now: float, s: RefCounted, store: RefCounted, catalog: Dictionary) -
 			input_stage = "name"
 			message = ""
 		else: message = "학번은 숫자 5자리로 입력해주세요."
-	elif player_name.strip_edges() != "": save(s, store, catalog)
-	else: message = "이름을 입력해주세요."
+	else: save(s, store, catalog) # the name is optional (user 2026-10-29): left empty, the record shows the ID alone
 	return ""
 
 func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
