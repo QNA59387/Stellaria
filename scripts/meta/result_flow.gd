@@ -6,7 +6,7 @@ extends RefCounted
 ## characters, optional since 2026-10-29) -> ENTER saves -> stats page with the rank message -> ENTER -> menu.
 const Badges = preload("res://scripts/meta/badges.gd")
 const ID_LENGTH := 5
-const NAME_LIMIT := 12
+const NAME_LIMIT := 4 # 2026-10-29 (user): at most four characters, whole Korean syllables only
 const SUBMIT_GUARD := 0.25 # An IME can deliver ENTER twice; only one press per 0.25 s counts.
 
 var page := "stats"        # "stats" or "identity"
@@ -43,7 +43,7 @@ func set_student_id(text: String) -> String:
 
 func set_player_name(text: String) -> String:
 	if saved: return player_name
-	player_name = text.left(NAME_LIMIT)
+	player_name = text.strip_edges().left(NAME_LIMIT)
 	return player_name
 
 func action(now: float, s: RefCounted, store: RefCounted, catalog: Dictionary) -> String:
@@ -56,11 +56,14 @@ func action(now: float, s: RefCounted, store: RefCounted, catalog: Dictionary) -
 		message = ""
 	elif saved: page = "stats"
 	elif input_stage == "id":
-		if student_id.length() == ID_LENGTH:
+		if student_id.length() != ID_LENGTH: message = "학번은 숫자 5자리로 입력해주세요."
+		elif not valid_student_id(student_id): message = "학년(1~3) · 반(01~30) · 번호(01~50) 순서의 학번을 입력해주세요."
+		else:
 			input_stage = "name"
 			message = ""
-		else: message = "학번은 숫자 5자리로 입력해주세요."
+	elif not valid_name(player_name): message = "이름은 완성된 한글 2~4자로 입력해주세요. (예: 김은찬)"
 	else: save(s, store, catalog) # the name is optional (user 2026-10-29): left empty, the record shows the ID alone
+
 	return ""
 
 func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
@@ -97,4 +100,22 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	message = "기록 저장 완료 · 현재 %d위%s" % [rank, shared_note]
 	saved = true
 	page = "stats"
+	return true
+
+## 2026-10-29 (user: "말 되는 조합만"): grade 1-3, class 01-30, number 01-50 -- 20514 is grade 2, class 05, number 14.
+static func valid_student_id(id: String) -> bool:
+	if id.length() != ID_LENGTH or not id.is_valid_int(): return false
+	var grade := int(id.substr(0, 1))
+	var room := int(id.substr(1, 2))
+	var number := int(id.substr(3, 2))
+	return grade >= 1 and grade <= 3 and room >= 1 and room <= 30 and number >= 1 and number <= 50
+
+## Empty (the name is optional) or two to four whole Korean syllables: 김은찬 yes, ㄱ은찬 or 김a no.
+static func valid_name(text: String) -> bool:
+	var name := text.strip_edges()
+	if name == "": return true
+	if name.length() < 2 or name.length() > NAME_LIMIT: return false
+	for k in name.length():
+		var code := name.unicode_at(k)
+		if code < 0xAC00 or code > 0xD7A3: return false
 	return true

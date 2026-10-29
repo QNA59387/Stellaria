@@ -383,6 +383,7 @@ func verify() -> void:
 	press(KEY_ESCAPE); await frames()
 	type_text("Gate"); await process_frame
 	check(run.result.page == "identity" and run.result_input.is_editing() and run.result_input.text == "Gate","ESC does not leave the entry or stop typing")
+	run.result_input.text = "" # a Latin name is refused since 2026-10-29; save with the ID alone
 	run.result.last_submit = -1000.0
 	click(find_button(run.modal_column,"저장")); await frames()
 	check(run.result.saved and run.result.page == "stats" and run.result.message.begins_with("기록 저장 완료") and Store.new(app.score_store_path).load_rows().size() == 1,"the save button answers a mouse click and stores one record")
@@ -397,7 +398,7 @@ func verify() -> void:
 	run.state.finish(); await frames()
 	click(find_button(run.modal_column,"기록 입력")); await frames()
 	check(run.result.page == "identity","the record button answers a mouse click")
-	type_text("54321"); await process_frame
+	type_text("21321"); await process_frame
 	run.result.last_submit = -1000.0
 	click(find_button(run.modal_column,"다음")); await frames()
 	check(run.result.input_stage == "name","the next button answers a mouse click")

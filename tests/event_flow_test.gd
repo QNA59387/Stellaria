@@ -96,7 +96,7 @@ func verify() -> void:
 	enter(run)
 	check(run.result.input_stage == "id" and run.result_message.text == "학번은 숫자 5자리로 입력해주세요." and run.result_input.text == "1234","a short ID is refused with a message and kept in the field")
 	type_text(run,"12345"); enter(run)
-	check(run.result.input_stage == "name" and run.result_input.max_length == 12 and run.result_input.text == "" and run.result_message.text == "","a full ID moves on to the name field")
+	check(run.result.input_stage == "name" and run.result_input.max_length == 4 and run.result_input.text == "" and run.result_message.text == "","a full ID moves on to the name field")
 	type_text(run,"홍길동")
 	run.result.last_submit = Time.get_ticks_msec()/1000.0
 	run.result_input.text_submitted.emit("홍길동")
@@ -115,19 +115,19 @@ func verify() -> void:
 	run = new_run(); await process_frame
 	check(run.result.student_id == "" and run.result.player_name == "" and not run.result.saved and run.result.message == "" and run.state.run_id != first_id and run.state.kills == 0,"the next run starts with empty entry fields and its own run id")
 	finish_run(run,91000,612.0,34,700)
-	enter(run); type_text(run,"54321"); enter(run); type_text(run,"김철수"); enter(run)
+	enter(run); type_text(run,"21321"); enter(run); type_text(run,"김철수"); enter(run)
 	rows = stored()
-	check(run.result.saved and run.result.rank == 1 and rows.size() == 2 and rows[0].name == "54321 김철수" and rows[1].name == "12345 홍길동" and rows[1].score == 34210,"the second participant ranks first and the first record is unchanged")
+	check(run.result.saved and run.result.rank == 1 and rows.size() == 2 and rows[0].name == "21321 김철수" and rows[1].name == "12345 홍길동" and rows[1].score == 34210,"the second participant ranks first and the first record is unchanged")
 	check(rows[0].mid_boss_time == null and int(rows[0].chests_opened) == 0 and rows[0].badges != rows[1].badges,"the second record carries none of the first run's details")
 	run.queue_free(); await process_frame
 
 	# --- A failed save is visible, keeps the entry and can be retried.
 	run = new_run(); await process_frame
 	finish_run(run,500,40.0,3,12)
-	enter(run); type_text(run,"11111"); enter(run); type_text(run,"실패후재시도")
+	enter(run); type_text(run,"11111"); enter(run); type_text(run,"재시도")
 	FileAccess.set_read_only_attribute(app.score_store_path,true)
 	enter(run)
-	check(not run.result.saved and run.result.page == "identity" and run.result.input_stage == "name" and run.result_message.text.begins_with("저장 실패") and run.result_input.text == "실패후재시도","a failed save shows a message and keeps the typed name")
+	check(not run.result.saved and run.result.page == "identity" and run.result.input_stage == "name" and run.result_message.text.begins_with("저장 실패") and run.result_input.text == "재시도","a failed save shows a message and keeps the typed name")
 	check(stored().size() == 2,"the existing records survive the failed save")
 	FileAccess.set_read_only_attribute(app.score_store_path,false)
 	enter(run)
@@ -139,7 +139,7 @@ func verify() -> void:
 	# --- Ranking screen.
 	var ranking := Ranking.new()
 	root.add_child(ranking); ranking.setup(app.score_store_path,app.source_catalog); await process_frame
-	check(ranking.row_buttons.size() == 3 and ranking.row_buttons[0].text.begins_with("1위   54321 김철수") and ranking.row_buttons[0].text.contains("91,000   [은]") and ranking.row_buttons[2].text.contains("11111 실패후재시도"),"ranking lists records by score")
+	check(ranking.row_buttons.size() == 3 and ranking.row_buttons[0].text.begins_with("1위   21321 김철수") and ranking.row_buttons[0].text.contains("91,000   [은]") and ranking.row_buttons[2].text.contains("11111 재시도"),"ranking lists records by score")
 	ranking._unhandled_input(key(KEY_2))
 	check(ranking.tab == 1 and ranking.row_buttons[0].text.contains("612.0초   [금]") and ranking.row_buttons[0].text.contains("·   91,000점") and ranking.row_buttons[2].text.contains("40.0초   [미획득]"),"key 2 sorts by survival time and shows the grade")
 	ranking._unhandled_input(key(KEY_3))
@@ -175,9 +175,9 @@ func verify() -> void:
 	check(ranking.admin_state == "active" and ranking.message == "" and ranking.find_children("*","Button",true,false).any(func(b: Button) -> bool: return b.text == "삭제"),"the right PIN shows rename and delete buttons")
 	var target: Dictionary = ranking.ranked()[2]
 	ranking.begin_edit(target)
-	check(ranking.admin_state == "edit" and ranking.field.text == "11111 실패후재시도" and ranking.field.max_length == 24,"rename starts with the current name")
+	check(ranking.admin_state == "edit" and ranking.field.text == "11111 재시도" and ranking.field.max_length == 24,"rename starts with the current name")
 	ranking.field.text_submitted.emit("   ")
-	check(ranking.admin_state == "edit" and ranking.message == "이름을 입력하세요." and stored()[2].name == "11111 실패후재시도","an empty new name is refused")
+	check(ranking.admin_state == "edit" and ranking.message == "이름을 입력하세요." and stored()[2].name == "11111 재시도","an empty new name is refused")
 	ranking.field.text_submitted.emit("11111 고친이름")
 	check(ranking.admin_state == "active" and stored()[2].name == "11111 고친이름" and stored()[2].score == 500 and ranking.row_buttons[2].text.contains("고친이름"),"the rename is stored and shown")
 	ranking.begin_delete(ranking.ranked()[2])

@@ -2067,7 +2067,7 @@ func _render_identity() -> void:
 	# until ENTER or a click. ESC has no meaning on this page (source result state).
 	result_input.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled())
-	var hint := ReportStyle.label(modal_column, "숫자 5자리를 입력하고 ENTER" if id_stage else "이름은 선택입니다 · 비워 두고 ENTER면 학번만 기록됩니다", 18, ReportStyle.MUTED)
+	var hint := ReportStyle.label(modal_column, "숫자 5자리를 입력하고 ENTER" if id_stage else "이름은 선택 · 한글 2~4자 · 비워 두고 ENTER면 학번만 기록됩니다", 18, ReportStyle.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_message = Label.new()
 	result_message.text = result.message
