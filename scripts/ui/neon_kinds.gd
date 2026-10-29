@@ -1,4 +1,5 @@
 extends RefCounted
+const RadialGradient = preload("res://scripts/ui/radial_gradient.gd")
 ## Neon looks for nine special meteors (user sample sheet 2026-10-14, "다음 운석 9종"):
 ## 방패 = 궤도 (23), 지뢰 = 공허 지뢰 (16), 산탄 = 산탄 (8), 광선 = 레이저 (9), 소환 = 중력 렌즈
 ## (15), 파동 = 충격파 (25), 증폭 = 증폭 (10), 프리즘 = 프리즘 (17), 부화 = 부화 (21).
@@ -1019,7 +1020,8 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 			var reach := radius * spread * (0.72 + 0.55 * _noise(i + seed_value, j)) * presence
 			var v := n * radius * bulge + (t1 * cos(a) + t2 * sin(a)) * reach
 			tile.append(center + Vector2(v.x, v.y))
-		if Geometry2D.triangulate_polygon(tile).is_empty(): continue
+		var triangles := Geometry2D.triangulate_polygon(tile)
+		if triangles.is_empty(): continue
 		if NeonCut.capturing: NeonCut.captured.append(tile.duplicate()) # the stones of a heap are part of the shape of the body
 		var lit := maxf(n.dot(light), 0.0)
 		var tone := dark.lerp(bright, pow(lit, 1.2)).lerp(Color.WHITE, pow(lit, 8.0) * 0.25)
@@ -1027,9 +1029,9 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 		var edge := PackedVector2Array(tile)
 		edge.append(tile[0])
 		if silhouette:
-			tiles.append([tile, edge, tone, lit])
+			tiles.append([tile, edge, tone, lit, triangles])
 			continue
-		canvas.draw_colored_polygon(tile, tone)
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), triangles, tile, PackedColorArray([tone]))
 		canvas.draw_polyline(edge, Color(seam, 0.55), 4.0, false)
 		canvas.draw_polyline(edge, Color(seam.lerp(Color.WHITE, 0.5), 0.95), 1.4, false)
 		if edge_glow: (glow.loops as Array).append([edge, seam, 0.5])
@@ -1039,14 +1041,15 @@ static func _cluster(canvas: CanvasItem, glow: Dictionary, center: Vector2, radi
 	for entry: Array in tiles: canvas.draw_polyline(entry[1], Color(outline, outline.a * 0.45), 11.0, false)
 	for entry: Array in tiles: canvas.draw_polyline(entry[1], Color(outline.lerp(Color.WHITE, 0.35), outline.a), 5.0, false)
 	for entry: Array in tiles:
-		canvas.draw_colored_polygon(entry[0], entry[2])
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), entry[4], entry[0], PackedColorArray([entry[2]]))
 		# Facet light inside a stone instead of an outline: a soft brighter core toward the key light.
 		var middle := Vector2.ZERO
 		for point: Vector2 in entry[0]: middle += point
 		middle /= float((entry[0] as PackedVector2Array).size())
 		var inner := PackedVector2Array()
 		for point: Vector2 in entry[0]: inner.append(middle + (point - middle) * 0.55)
-		canvas.draw_colored_polygon(inner, Color((entry[2] as Color).lightened(0.18), 0.55 * float(entry[3]) + 0.15))
+		# Uniformly shrinking a polygon preserves its triangulation.
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), entry[4], inner, PackedColorArray([Color((entry[2] as Color).lightened(0.18), 0.55 * float(entry[3]) + 0.15)]))
 
 ## Soft additive light BEHIND the world's own drawing (it shows only where nothing opaque covers
 ## it, so it can sit "inside" something): a fan fading from `colour` at `at` to nothing at `radius`.
@@ -1054,10 +1057,9 @@ static func _back_glow(glow: Dictionary, at: Vector2, radius: float, colour: Col
 	var tris: PackedVector2Array = glow.back_tris
 	var tri_colours: PackedColorArray = glow.back_colors
 	var segments := 24
+	var ring := Transform2D(Vector2(radius, 0.0), Vector2(0.0, radius), at) * RadialGradient.unit_circle(segments)
 	for i in segments:
-		var a0 := TAU * float(i) / float(segments)
-		var a1 := TAU * float(i + 1) / float(segments)
-		tris.append(at); tris.append(at + Vector2.from_angle(a0) * radius); tris.append(at + Vector2.from_angle(a1) * radius)
+		tris.append(at); tris.append(ring[i]); tris.append(ring[i + 1])
 		tri_colours.append(colour); tri_colours.append(Color(colour, 0.0)); tri_colours.append(Color(colour, 0.0))
 	glow.back_tris = tris
 	glow.back_colors = tri_colours
@@ -1074,10 +1076,7 @@ static func _glow_diamond(canvas: CanvasItem, glow: Dictionary, at: Vector2, hal
 	var lit := colour.lerp(Color.WHITE, 0.85)
 	var mid := colour.lerp(Color.WHITE, 0.45)
 	var dark := colour.darkened(0.25)
-	canvas.draw_colored_polygon(PackedVector2Array([tip, left, at]), lit)
-	canvas.draw_colored_polygon(PackedVector2Array([tip, at, right]), mid)
-	canvas.draw_colored_polygon(PackedVector2Array([tail, left, at]), mid)
-	canvas.draw_colored_polygon(PackedVector2Array([tail, at, right]), dark)
+	NeonCut.triangles(canvas, PackedVector2Array([tip, left, at, tip, at, right, tail, left, at, tail, at, right]), PackedColorArray([lit, lit, lit, mid, mid, mid, mid, mid, mid, dark, dark, dark]))
 	var loop := PackedVector2Array([tip, left, tail, right, tip])
 	if NeonCut.capturing: NeonCut.captured.append(PackedVector2Array([tip, left, tail, right]))
 	canvas.draw_polyline(loop, Color(1.0, 1.0, 1.0, 0.95), 1.5, false)
@@ -1412,9 +1411,7 @@ static func _core_flare(canvas: CanvasItem, glow: Dictionary, center: Vector2, c
 		(glow.loops as Array).append([bolt, amethyst, 0.6])
 
 static func _ring_points(center: Vector2, radius: float, steps: int) -> PackedVector2Array:
-	var points := PackedVector2Array()
-	for i in steps + 1: points.append(center + Vector2.from_angle(float(i) * TAU / float(steps)) * radius)
-	return points
+	return NeonCut.circle(center, radius, steps)
 
 ## The light the crusher's core gives off, in place of a flat disc: a soft fan of colour that fades toward the stones, slow shafts of light
 ## turning behind them and a pool of glows of falling strength (user request 2026-10-18).
@@ -1422,12 +1419,8 @@ static func _radiance(canvas: CanvasItem, glow: Dictionary, center: Vector2, rad
 	# The halo behind the whole body: several overlapping glows of falling strength, denser than before.
 	for k in 5:
 		_back_glow(glow, center, radius * (1.25 + 0.65 * float(k) + 0.5 * surge), Color(amethyst, 0.62 - 0.08 * float(k) + 0.2 * surge))
-	var well := PackedVector2Array()
-	var steps := 48
-	for i in steps + 1: well.append(center + Vector2.from_angle(float(i) * TAU / float(steps)) * radius * 1.0)
 	var deep := Color(0.10, 0.02, 0.20).lerp(Color(0.20, 0.02, 0.06), evo)
-	for i in steps:
-		canvas.draw_polygon(PackedVector2Array([center, well[i], well[i + 1]]), PackedColorArray([Color(amethyst.darkened(0.30), 0.95), Color(deep, 0.95), Color(deep, 0.95)]))
+	RadialGradient.disc(canvas, center, radius, Color(amethyst.darkened(0.30), 0.95), Color(deep, 0.95), 48)
 	for k in 9:
 		var angle := elapsed * 0.22 + float(k) * TAU / 9.0
 		var reach := radius * (1.7 + 0.25 * sin(elapsed * 1.3 + float(k) * 2.0) + 0.3 * surge)
@@ -1596,10 +1589,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	var eye_steps := 56
 	for shade: Array in [[1.0, Color(0.36, 0.0, 0.28), Color(0.80, 0.05, 0.52), false], [0.84, Color(0.80, 0.05, 0.52, 0.0), Color(1.0, 0.32, 0.74, 0.95), true], [0.54, Color(1.0, 0.38, 0.78, 0.0), Color(1.0, 0.80, 0.94, 1.0), true]]:
 		var around: Vector2 = iris_at if bool(shade[3]) else eye_at
-		var ring_points := PackedVector2Array()
-		for i in eye_steps + 1: ring_points.append(around + Vector2.from_angle(float(i) * TAU / float(eye_steps)) * eye_r * float(shade[0]))
-		for i in eye_steps:
-			canvas.draw_polygon(PackedVector2Array([around, ring_points[i], ring_points[i + 1]]), PackedColorArray([shade[2], shade[1], shade[1]]))
+		RadialGradient.disc(canvas, around, eye_r * float(shade[0]), shade[2], shade[1], eye_steps)
 	# Fibres of the iris.
 	for k in 44:
 		var fibre := Vector2.from_angle(float(k) * TAU / 44.0 + elapsed * 0.04)

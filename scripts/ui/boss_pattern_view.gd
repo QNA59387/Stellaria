@@ -10,6 +10,7 @@ extends RefCounted
 
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const NeonCut = preload("res://scripts/ui/neon_cut.gd")
+const RadialGradient = preload("res://scripts/ui/radial_gradient.gd")
 const CRYSTAL_COLOUR := Color(0.35, 1.0, 0.70)
 const WHITE_HOT := Color(1.0, 0.97, 0.92)
 const SAFE_GREEN := Color(0.40, 1.0, 0.60)
@@ -32,21 +33,11 @@ static func _glow_ring(c: CanvasItem, at: Vector2, r: float, col: Color, width: 
 
 ## A disc that is faint in the middle and strong at its edge (a danger area), `alpha` at the edge.
 static func _danger_disc(c: CanvasItem, at: Vector2, r: float, col: Color, alpha: float) -> void:
-	var steps := 40
-	for k in steps:
-		var d0 := Vector2.from_angle(float(k) * TAU / float(steps))
-		var d1 := Vector2.from_angle(float(k + 1) * TAU / float(steps))
-		c.draw_polygon(PackedVector2Array([at, at + d0 * r, at + d1 * r]), PackedColorArray([Color(col, alpha * 0.25), Color(col, alpha), Color(col, alpha)]))
+	RadialGradient.disc(c, at, r, Color(col, alpha * 0.25), Color(col, alpha), 40)
 
 ## A band between two radii fading toward `outer`.
 static func _danger_band(c: CanvasItem, at: Vector2, inner: float, outer: float, col: Color, alpha: float, from: float = 0.0, to: float = TAU) -> void:
-	var steps := 48
-	for k in steps:
-		var a0 := lerpf(from, to, float(k) / float(steps))
-		var a1 := lerpf(from, to, float(k + 1) / float(steps))
-		var d0 := Vector2.from_angle(a0)
-		var d1 := Vector2.from_angle(a1)
-		c.draw_polygon(PackedVector2Array([at + d0 * inner, at + d0 * outer, at + d1 * outer, at + d1 * inner]), PackedColorArray([Color(col, alpha), Color(col, alpha * 0.2), Color(col, alpha * 0.2), Color(col, alpha)]))
+	RadialGradient.band(c, at, inner, outer, Color(col, alpha), Color(col, alpha * 0.2), 48, from, to)
 
 ## A rune circle: a ring, ticks turning one way and broken arcs turning the other; `ready` (0..1)
 ## fills a charge arc round it.
@@ -786,4 +777,3 @@ static func cover(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		_glow_ring(c, at, r * 1.05 * appear, Color(0.45, 0.9, 1.0), 2.5, 0.9)
 		_glow_ring(c, at, r * 1.3, Color(0.45, 0.9, 1.0), 2.0, 0.8, -PI * 0.5, -PI * 0.5 + TAU * life)
 		glows.append([at, r * 2.0, Color(0.45, 0.9, 1.0, 0.3)])
-

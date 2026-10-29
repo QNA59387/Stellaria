@@ -339,7 +339,7 @@ func _publish_diagnosis(dt: float) -> void:
 	if recorder != null:
 		var sections := {}
 		for key: String in perf:
-			if key in ["bar_hit", "bar_miss", "fire_hit"]: continue
+			if key in PerfRecorder.COUNTERS: continue
 			sections[key] = snappedf(float(perf[key]) / 1000.0 / n, 0.01)
 		recorder.window(self, sections, logic, gpu, int(draws), n / maxf(0.001, _diag_time), _diag_time * 1000.0 / n, engine_monitors)
 	_diag_time = 0.0
@@ -725,21 +725,33 @@ func _draw_engine_trail() -> void:
 			# The trail starts where the live flame ends, a little behind the nozzle.
 			points.append(Vector2(entry.pos) + (f * (float(nozzle[0]) - 14.0 * size * App.ship_scale) + f.orthogonal() * float(nozzle[1])) * k)
 			fades.append(1.0 - float(entry.age) / ENGINE_TRAIL_TIME)
+		# Geometry is shared by all three layers. Keep the layers/triangle order,
+		# but normalize each segment only once and avoid a temporary Array per quad.
+		var sides := PackedVector2Array()
+		sides.resize(points.size() - 1)
+		for i in sides.size():
+			if points[i].distance_squared_to(points[i + 1]) >= 0.25:
+				sides[i] = (points[i + 1] - points[i]).orthogonal().normalized()
 		for layer in 3:
 			var width: float = [12.0, 6.5, 2.6][layer] * size * k * App.ship_scale
 			var colour: Color = [Color(flame, 0.22), Color(flame.lerp(Color.WHITE, 0.3), 0.5), Color(flame.lerp(Color.WHITE, 0.8), 0.85)][layer]
 			for i in points.size() - 1:
 				var a := points[i]
 				var b := points[i + 1]
-				if a.distance_squared_to(b) < 0.25: continue
-				var side := (b - a).orthogonal().normalized()
+				var side := sides[i]
+				if side == Vector2.ZERO: continue
 				var wa := width * 0.5 * fades[i]
 				var wb := width * 0.5 * fades[i + 1]
 				var ca := Color(colour, colour.a * fades[i] * fades[i])
 				var cb := Color(colour, colour.a * fades[i + 1] * fades[i + 1])
 				# Two plain triangles (a fast move, like the rewind, can make a quad too thin to triangulate).
-				tri_points.append_array(PackedVector2Array([a + side * wa, b + side * wb, b - side * wb, a + side * wa, b - side * wb, a - side * wa]))
-				tri_colours.append_array(PackedColorArray([ca, cb, cb, ca, cb, ca]))
+				var a_left := a + side * wa
+				var b_left := b + side * wb
+				var b_right := b - side * wb
+				tri_points.append(a_left); tri_points.append(b_left); tri_points.append(b_right)
+				tri_points.append(a_left); tri_points.append(b_right); tri_points.append(a - side * wa)
+				tri_colours.append(ca); tri_colours.append(cb); tri_colours.append(cb)
+				tri_colours.append(ca); tri_colours.append(cb); tri_colours.append(ca)
 		# Embers shed along it.
 		for i in range(0, points.size(), 3):
 			var fade: float = fades[i]
@@ -2576,10 +2588,7 @@ func _draw_rocks() -> void:
 func _draw_rocks_now() -> void:
 	var points: PackedVector2Array = rock_mesh.points
 	if points.is_empty(): return
-	var order := PackedInt32Array()
-	order.resize(points.size())
-	for i in points.size(): order[i] = i
-	RenderingServer.canvas_item_add_triangle_array(rock_layer.get_canvas_item(), order, points, rock_mesh.colors, rock_mesh.uvs)
+	RenderingServer.canvas_item_add_triangle_array(rock_layer.get_canvas_item(), EnemyBars.order(points.size()), points, rock_mesh.colors, rock_mesh.uvs)
 
 ## Outlines and edge highlights of every meteor, two batches above the bodies.
 func _draw_edges() -> void:

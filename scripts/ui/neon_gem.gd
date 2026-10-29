@@ -109,9 +109,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 	# `tint` (when given) replaces the size colour, for special kinds drawn as crystals.
 	var colour: Color = (tint if tint.a > 0.0 else COLOUR[size] as Color).lerp(Color.WHITE, 0.6 * hit)
 	# Each meteor tumbles about its own axis, tilted toward the viewer so the turn is visible.
-	var axis := Vector3(_random(seed_value, 1) - 0.5, _random(seed_value, 2) - 0.5, 0.6 + 0.4 * _random(seed_value, 3)).normalized()
-	var start := Basis(Vector3(_random(seed_value, 4), _random(seed_value, 5), _random(seed_value, 6)).normalized(), _random(seed_value, 7) * TAU)
-	var spin := Basis(axis, turn * TUMBLE) * start
+	var spin := Basis.IDENTITY
 	# `pose` (optional) fixes the body along an aim: {"angle", "stretch": Vector3 along x/y/z of the
 	# model}. The crystal is stretched in model space (so its faces and lighting stay true) and rolls
 	# about its long axis.
@@ -125,6 +123,11 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 		if pose.get("align", false): pre = Basis(Quaternion(_normals[0], Vector3.RIGHT))
 		# "point": a corner of the crystal leads along the aim, so stretching it makes a pointed nose.
 		if pose.get("point", false): pre = Basis(Quaternion((_vertices[0] as Vector3).normalized(), Vector3.RIGHT))
+	else:
+		# Posed crystals overwrite the tumble transform; do not calculate it first.
+		var axis := Vector3(_random(seed_value, 1) - 0.5, _random(seed_value, 2) - 0.5, 0.6 + 0.4 * _random(seed_value, 3)).normalized()
+		var start := Basis(Vector3(_random(seed_value, 4), _random(seed_value, 5), _random(seed_value, 6)).normalized(), _random(seed_value, 7) * TAU)
+		spin = Basis(axis, turn * TUMBLE) * start
 	var light := LIGHT.normalized()
 	var flat := PackedVector2Array()
 	flat.resize(_vertices.size())
@@ -191,10 +194,7 @@ static func draw(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: 
 			fill.append(flat[face[0]]); fill.append(flat[face[k]]); fill.append(flat[face[k + 1]])
 			for n in 3: fill_colours.append(tone)
 	if not fill.is_empty():
-		var order := PackedInt32Array()
-		order.resize(fill.size())
-		for i in fill.size(): order[i] = i
-		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(fill.size()), fill, fill_colours)
 	# Line width follows the size (user direction 2026-10-14): thin on small crystals so their
 	# faces still show, thicker on large ones.
 	var width := clampf(radius * 0.05, 0.7, 2.2)
@@ -368,10 +368,7 @@ static func draw_barrel(canvas: CanvasItem, glow: Dictionary, base3: Vector3, ax
 		var hull_points := PackedVector2Array()
 		for corner: Vector3 in ring0 + ring1: hull_points.append(Vector2(corner.x, corner.y))
 		var hull := Geometry2D.convex_hull(hull_points)
-		var order := PackedInt32Array()
-		order.resize(fill.size())
-		for i in fill.size(): order[i] = i
-		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, fill, fill_colours)
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(fill.size()), fill, fill_colours)
 		fill.clear(); fill_colours.clear()
 		canvas.draw_multiline(lines, colour.darkened(0.1).lerp(Color.WHITE, 0.35), 1.0, false)
 		lines.clear()

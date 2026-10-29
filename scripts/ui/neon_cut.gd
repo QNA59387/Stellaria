@@ -9,6 +9,8 @@ extends RefCounted
 ## Direction to the star: upper right on screen and toward the viewer.
 const LIGHT := Vector3(0.55, -0.55, 0.63)
 const LIGHT_2D := Vector2(0.70710678, -0.70710678)
+const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
+const RadialGradient = preload("res://scripts/ui/radial_gradient.gd")
 
 ## A regular outline with `count` corners; `inner` < 1 makes every other corner shorter (a
 ## star). `squash` stretches it (x, y).
@@ -120,10 +122,7 @@ static func _tone(dark: Color, bright: Color, facing: float) -> Color:
 
 static func triangles(canvas: CanvasItem, points: PackedVector2Array, colours: PackedColorArray) -> void:
 	if points.is_empty(): return
-	var order := PackedInt32Array()
-	order.resize(points.size())
-	for i in points.size(): order[i] = i
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), order, points, colours)
+	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(points.size()), points, colours)
 
 ## A closed neon line with a hot core and glow.
 static func neon_loop(canvas: CanvasItem, glow: Dictionary, loop: PackedVector2Array, colour: Color, width: float, glow_scale: float = 0.6) -> void:
@@ -132,6 +131,8 @@ static func neon_loop(canvas: CanvasItem, glow: Dictionary, loop: PackedVector2A
 	(glow.loops as Array).append([loop, colour, glow_scale])
 
 static func circle(center: Vector2, radius: float, points: int = 40, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
+	if from == 0.0 and to == TAU:
+		return Transform2D(Vector2(radius, 0.0), Vector2(0.0, radius), center) * RadialGradient.unit_circle(points)
 	var result := PackedVector2Array()
 	for i in points + 1: result.append(center + Vector2.from_angle(lerpf(from, to, float(i) / float(points))) * radius)
 	return result

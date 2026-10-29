@@ -111,29 +111,26 @@ static func _percentile(values: Array[float], part: float) -> float:
 	if values.is_empty(): return 0.0
 	return snappedf(values[clampi(roundi((values.size() - 1) * part), 0, values.size() - 1)], 0.01)
 
-## The causes of one sample, ranked: each drawing pass, the logic, and the GPU time beyond the CPU's work.
+## Measured section costs. Engine monitors and our half-second averages have different
+## sampling windows: subtracting them does NOT measure an unknown UI/physics cost.
 static func causes(sample: Dictionary) -> Array:
 	var parts: Array = [["게임 계산", float(sample.logic_ms)]]
 	var drawing := 0.0
-	var measured_process := 0.0
-	var measured_physics := float(sample.logic_ms)
 	for key: String in sample.sections:
 		var ms: float = float(sample.sections[key])
-		if key in NESTED or (key.begins_with("kind_") and sample.sections.has("sec_prisms_enemy_loop")): continue
+		if key in COUNTERS or key == "run_physics": continue
+		if NESTED.has(key) and sample.sections.has(NESTED[key]): continue
+		if key.begins_with("kind_") and sample.sections.has("sec_prisms_enemy_loop"): continue
 		if key in PROCESS_SECTIONS:
 			parts.append([NAMES.get(key, key), ms])
-			if key == "world_process": measured_process += ms
-			else: measured_physics += ms
 			continue
 		if key == "world": continue
 		parts.append([NAMES.get(key, key), ms])
-		drawing += ms
+		# Child CanvasItems draw after World._draw and are not inside its timer.
+		if key not in CHILD_DRAWS: drawing += ms
 	var world_ms: float = float(sample.sections.get("world", drawing))
 	parts.append(["기타 그리기", maxf(0.0, world_ms - drawing)])
-	var engine: Dictionary = sample.get("engine", {})
-	parts.append(["미계측 물리 처리", maxf(0.0, float(engine.get("physics_ms", 0.0)) - measured_physics)])
-	parts.append(["미계측 UI·엔진 처리", maxf(0.0, float(engine.get("process_ms", 0.0)) - measured_process - world_ms)])
-	parts.append(["GPU 대기", maxf(0.0, float(sample.gpu_ms) - float(sample.logic_ms) - world_ms)])
+	parts.append(["GPU 렌더(별도)", float(sample.gpu_ms)])
 	parts.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	return parts
 
@@ -145,11 +142,14 @@ const NAMES := {"body": "운석 그리기", "glow": "빛 효과", "boss_hazards"
 	"run_pre": "게임 화면 전처리", "tutorial_update": "튜토리얼 갱신", "hud_update": "HUD·카드 UI 갱신", "world_process": "전장 프레임 갱신"}
 
 ## Nested sections (a pass inside another) are left out of the ranking so nothing is counted twice.
-const NESTED := ["body", "cached_bodies", "rocks", "names", "bars", "outline_flash", "contours", "run_physics"]
+const NESTED := {"body": "sec_prisms_enemy_loop", "names": "sec_prisms_enemy_loop", "bars": "sec_prisms_enemy_loop", "outline_flash": "sec_prisms_enemy_loop", "status": "sec_prisms_enemy_loop", "ship_shield": "sec_ship", "ship_trail": "sec_ship", "comet_trails": "sec_fields_trails_zones", "boss_overlay": "sec_sweeps_summons_drones"}
+const CHILD_DRAWS := ["cached_bodies", "rocks", "glow", "numbers", "contours"]
+const COUNTERS := ["glow_spots", "bar_hit", "bar_miss", "fire_hit"]
 const PROCESS_SECTIONS := ["run_pre", "tutorial_update", "hud_update", "world_process"]
 
 func report() -> String:
 	var lines: PackedStringArray = ["스텔라리아 성능 기록 · %s" % started, "기록 %d초 · 샘플 %d개 · 끊김 %d회" % [int(float(samples[samples.size() - 1].t) - float(samples[0].t)), samples.size(), spikes.size()]]
+	lines.append("구간 시간은 직접 계측값입니다. 엔진 process/physics 원시값은 JSON에 별도 보관하며, 샘플 주기가 달라 구간 평균에서 빼지 않습니다. GPU 렌더는 CPU와 병행되므로 합산하지 않습니다.")
 	if not result.is_empty():
 		lines.append("%s · %s · %s · 점수 %d · 레벨 %d · 처치 %d" % [result.ship, _clock(float(result.elapsed)), "격추" if result.shot_down else "종료", result.score, result.level, result.kills])
 		if bool(result.shot_down): lines.append("격추 당시: %s · 가까운 운석 %s" % [result.context, ", ".join(PackedStringArray(result.nearest)) if not (result.nearest as Array).is_empty() else "없음"])
