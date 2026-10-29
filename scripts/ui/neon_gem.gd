@@ -304,10 +304,17 @@ static func _draw_glow_shapes(canvas: CanvasItem, glow: Dictionary) -> void:
 		if not groups.has(width): groups[width] = [PackedVector2Array(), []]
 		var group: Array = groups[width]
 		var segments: PackedVector2Array = group[0]
-		for k in loop.size() - 1:
-			segments.append(loop[k]); segments.append(loop[k + 1])
+		# The glow is soft: a long loop is traced through every other point (2026-10-30 perf: half the glow triangles).
+		var stride := 2 if loop.size() > 10 else 1
+		var pieces := 0
+		var k := 0
+		while k < loop.size() - 1:
+			var nxt := mini(k + stride, loop.size() - 1)
+			segments.append(loop[k]); segments.append(loop[nxt])
+			pieces += 1
+			k = nxt
 		group[0] = segments
-		(group[1] as Array).append([loop.size() - 1, entry[1]])
+		(group[1] as Array).append([pieces, entry[1]])
 	for width: float in groups:
 		var group: Array = groups[width]
 		for glow_pass: Array in (GLOW_PASSES_LOW if low_glow else GLOW_PASSES):

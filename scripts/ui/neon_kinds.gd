@@ -100,7 +100,7 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 		var sat := Special.satellite_position(enemy, index)
 		var mid_angle := (Vector2(sat.x, sat.y) - center).angle()
 		var distance := center.distance_to(Vector2(sat.x, sat.y))
-		var steps := 16
+		var steps := 10 # 16 until 2026-10-30 (perf): the plates are short arcs
 		var outer := PackedVector2Array()
 		var inner := PackedVector2Array()
 		# The ends are cut at a slant (the outer edge is longer than the inner one), like an armour plate.
@@ -1816,11 +1816,11 @@ static func _warp(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 		if age >= 3.0 * period: continue
 		var phase := age / (3.0 * period)
 		var ripple := PackedVector2Array()
-		for step in 49:
-			var a := TAU * float(step) / 48.0
+		for step in 29:
+			var a := TAU * float(step) / 28.0
 			ripple.append(center + Vector2(cos(a), sin(a) * flatten).rotated(tilt) * ring_radius * (1.1 + 1.5 * phase))
 		TriBatch.on(canvas).polyline(ripple, Color(neon, 0.55 * (1.0 - phase) * solidity), 1.6, false)
-	var segments := 64
+	var segments := 36 # 64 until 2026-10-30 (perf: 384 triangles a ring)
 	for half in 2:
 		for j in segments:
 			var a0 := TAU * float(j) / float(segments)
