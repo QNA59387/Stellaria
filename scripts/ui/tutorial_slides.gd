@@ -26,13 +26,14 @@ const DIM := Color(0.62, 0.68, 0.78)
 ## invincible, 사망 instead of 격추, no enemy spoilers, 조작 키 second, practice for the ultimate and the dash, the boss unseen.
 const PAGES := [
 	["이동과 사격", "live:move", ["{move_up}", "{move_left}", "{move_down}", "{move_right}", "좌클릭"], [
-		"[[{move_up}{move_left}{move_down}{move_right}]] 또는 방향키로 움직입니다. [[좌클릭]]한 곳으로도 이동합니다.",
-		"사격은 [[자동]]입니다. 기본은 [[마우스 기준]](커서에서 가까운 적)이며, 설정의 [[조작 탭]]에서 [[기체 기준]](기체에서 가까운 적)으로 바꿀 수 있습니다.",
-		"부순 운석이 떨어뜨린 [[경험치 구슬]]을 모으면 레벨이 오릅니다."]],
-	["조작 키와 조작 탭", "keys", [], [
-		"모든 키는 [[ESC 메뉴의 조작 탭]]이나 오른쪽 [[키 설정하기]]에서 바꿀 수 있습니다.",
-		"조작 탭에서는 [[조준 기준]](마우스·기체), [[자동 발사]] 켜기·끄기를 정합니다.",
-		"자동 발사를 끄면 [[좌클릭]]을 누르고 있는 동안 쏘며, [[에임 보정]]이 커서 근처의 적을 초록 윤곽선으로 잡아 줍니다. 보정 [[감도]]도 바꿀 수 있습니다."]],
+		"[[{move_up}{move_left}{move_down}{move_right}]] 또는 방향키로 움직입니다.\n[[좌클릭]]한 곳으로도 이동합니다.",
+		"사격은 [[자동]]입니다.\n기본은 [[마우스 기준]](조준점에서 가까운 적)입니다.\n[[ESC → 조작 탭]]에서 [[기체 기준]](기체에서 가까운 적)으로 바꿀 수 있습니다.",
+		"부순 운석이 떨어뜨린 [[경험치 구슬]]을 모으면\n레벨이 오릅니다."]],
+	["조작", "keys", [], [
+		"키 변경: [[ESC → 조작 탭]] 또는 오른쪽 [[키 설정하기]]",
+		"[[조준 기준]](마우스·기체)과 [[자동 발사]] 켜기·끄기도 여기서 정합니다.",
+		"자동 발사를 끄면 [[좌클릭]]을 누르는 동안 쏩니다.
+[[에임 보정]]은 조준점 근처의 적을 초록 윤곽선으로 잡아 주며, [[마우스 감도]]로 그 범위를 정합니다."]],
 	["카드", "shot:cards", ["{select_card_1}", "{select_card_2}", "{select_card_3}"], [
 		"레벨이 오를 때마다 카드 [[3장]] 중 1장을 고릅니다. 숫자 키나 클릭으로 고릅니다.",
 		"[[60초]] 안에 고르지 않으면 자동으로 골라집니다. 마지막 10초에는 경고가 울립니다.",
@@ -50,13 +51,13 @@ const PAGES := [
 		"[[{perk_panel}]]로 고른 특전과 그 [[설명]]을 볼 수 있습니다."]],
 	["궁극기", "live:ult", ["{ultimate}"], [
 		"궁극기 게이지가 가득 차면 [[{ultimate}]]로 사용합니다. 효과는 [[기체마다 다릅니다]].",
-		"왼쪽 화면에서 [[{move_up}{move_left}{move_down}{move_right}]]로 움직이며 직접 써 보세요."],
-		["{ultimate}를 눌러 궁극기를 써 보세요", "궁극기 사용 성공!"]],
+		"오리온의 궁극기는 [[5초 전 위치]]로 되돌아갑니다. 게이지가 1초에 20%씩 차니, 왼쪽 화면에서 움직이다가 가득 차면 써 보세요."],
+		["게이지가 차면 {ultimate}로 궁극기를 써 보세요", "궁극기 사용 성공!"]],
 	["대시", "live:dash", ["{dash}"], [
 		"[[{dash}]]로 짧게 돌진합니다. 이동 키 방향으로 나갑니다.",
 		"대시는 [[무적이 아닙니다]]. 공격 위를 지나가면 그대로 맞아 보호막이 깨집니다. 특전 [[섬광 대쉬]]를 고르면 대시 중 무적이 됩니다.",
-		"레이저가 나가는 순간 [[{dash}]]로 레이저를 가로질러 보세요."],
-		["레이저가 나갈 때 {dash}로 가로질러 보세요", "레이저 돌파 성공!"]],
+		"화면을 가로지른 레이저를 [[{move_up}]]를 누른 채 [[{dash}]]로 건너 보세요."],
+		["{move_up}를 누른 채 {dash}로 레이저를 건너 보세요", "레이저 돌파 성공!"]],
 	["보호막과 체력", "live:shield", [], [
 		"공격을 맞으면 [[보호막]]이 먼저 깎이고, 보호막이 없을 때 [[체력]]이 줄어듭니다.",
 		"보호막이 조금이라도 남아 있으면 [[아무리 큰 피해도 한 번은 전부]] 막아 줍니다.",
@@ -76,6 +77,7 @@ var _stage: Control
 var _shots: Dictionary = {}
 var _controls: Control # the key settings opened from the 조작 키 page
 var _prompt: Control # the practice line, above the live scene
+var _gauge: Control # the run's own ultimate gauge on the ultimate page
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -131,6 +133,13 @@ func _show_page() -> void:
 		_stage = GuideStage.new(art.trim_prefix("live:"), ART)
 		add_child(_stage)
 		move_child(_stage, 0)
+	if _gauge != null:
+		_gauge.queue_free()
+		_gauge = null
+	if art == "live:ult":
+		_gauge = load("res://scripts/ui/ultimate_gauge.gd").new()
+		_gauge.position = _art_rect().position + Vector2(16, ART.y - 140)
+		add_child(_gauge)
 	if _prompt == null:
 		_prompt = Control.new()
 		_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -206,6 +215,10 @@ func _key(event: InputEvent) -> void:
 func _process(_dt: float) -> void:
 	queue_redraw()
 	if _prompt != null: _prompt.queue_redraw()
+	if _gauge != null and _stage != null and _stage.state != null:
+		_gauge.value = float(_stage.state.ult_charge) / float(_stage.state.Ultimates.MAX)
+		_gauge.ship_id = "orion"
+		_gauge.ready_to_fire = _stage.state.ult_ready()
 
 ## {action} -> that action's first key as bound now.
 func _fill(text: String) -> String:
@@ -333,18 +346,26 @@ func _rich_line(line: String, at: Vector2, width: float) -> float:
 	var pieces: Array = []
 	var glued := false
 	for run: Array in runs:
-		var words := String(run[0]).split(" ")
-		for k in words.size():
-			if words[k] != "": pieces.append([words[k], run[1], glued and k == 0])
-		glued = not String(run[0]).ends_with(" ") and String(run[0]) != ""
+		var parts := String(run[0]).split("\n")
+		for n in parts.size():
+			if n > 0:
+				pieces.append(["\n", run[1], false])
+				glued = false
+			var words := parts[n].split(" ")
+			for k in words.size():
+				if words[k] != "": pieces.append([words[k], run[1], glued and k == 0])
+			glued = not parts[n].ends_with(" ") and parts[n] != ""
 	draw_circle(at + Vector2(-14, height * 0.5 + 4), 3.5, Color(CYAN, 0.9))
 	var pos := at
 	var space := font.get_string_size(" ", HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
 	for k in pieces.size():
 		var piece: Array = pieces[k]
 		var text: String = piece[0]
+		if text == "\n":
+			pos = Vector2(at.x, pos.y + height)
+			continue
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-		if k > 0 and not bool(piece[2]): pos.x += space
+		if k > 0 and not bool(piece[2]) and pos.x > at.x: pos.x += space
 		if not bool(piece[2]) and pos.x + w > at.x + width and pos.x > at.x + space:
 			pos = Vector2(at.x, pos.y + height)
 		draw_string(font, pos + Vector2(0, 25), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, piece[1])

@@ -67,10 +67,16 @@ func _start() -> void:
 				var e: Dictionary = state.spawn_enemy(CENTRE + Vector2(-150 + 150 * k, -120), [0, 1, 2][k])
 				e.velocity = Vector2.ZERO; e.speed = 0.0; e.hp = 18.0; e.max_hp = 18.0
 		"dash":
-			_laser = state.spawn_enemy(CENTRE + Vector2(0, -150), 9)
-			_laser.velocity = Vector2.ZERO; _laser.speed = 0.0; _laser.hp = 1e9; _laser.max_hp = 1e9
-			_laser.screen_time = 5.0; _laser.attack = 1.0
-			state.player = CENTRE + Vector2(-150, 80)
+			# The mid boss's rock-to-rock laser (a tether), drawn across the middle: always on, no timing to catch.
+			var left: Dictionary = state.spawn_enemy(CENTRE + Vector2(-VIEW.x * 0.5 + 34.0, -20.0), 0)
+			var right: Dictionary = state.spawn_enemy(CENTRE + Vector2(VIEW.x * 0.5 - 34.0, -20.0), 0)
+			for rock: Dictionary in [left, right]:
+				rock.velocity = Vector2.ZERO; rock.speed = 0.0; rock.hp = 1e9; rock.max_hp = 1e9; rock.boss_summoned = true; rock.attack = 999.0
+			var beam: Dictionary = state.BossSpecial.beam(state, left, left.pos, right.pos, 0.0, 12.0, 14)
+			beam.tether = true; beam.child_uid = int(right.id); beam.hit_cooldown = 0.0
+			beam.source = 13 # drawn in the mid boss's laser colour (an ordinary rock has none)
+			_laser = {"y": CENTRE.y - 20.0}
+			state.player = CENTRE + Vector2(0, 110)
 		"shield":
 			state.shield = 40.0
 			state.player = CENTRE + Vector2(0, 40)
@@ -78,7 +84,7 @@ func _start() -> void:
 			for k in 5:
 				var e: Dictionary = state.spawn_enemy(CENTRE + Vector2(-180 + 90 * k, -110 + 40 * (k % 2)), [0, 1, 6, 2, 0][k])
 				e.velocity = Vector2.ZERO; e.speed = 0.0; e.hp = 400.0; e.max_hp = 400.0; e.attack = 999.0
-			state.ult_charge = state.Ultimates.MAX
+			state.ult_charge = 0.0 # fills 20% a second from the moment the page opens
 		"boss":
 			state.elapsed = 400.0
 			state.mid_boss_spawned = true
@@ -121,21 +127,16 @@ func _physics_process(dt: float) -> void:
 			firing = false
 			move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 			if Input.is_action_just_pressed("dash"):
-				_dash_from = state.player.x
+				_dash_from = state.player.y
 				state.try_dash(move, state.player + (move if move != Vector2.ZERO else Vector2.RIGHT) * 200.0)
 			if scene == "ult":
+				# The gauge fills 20% a second (full in 5 s -- just as far back as 오리온's rewind reaches).
+				state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.2 * dt)
 				if Input.is_action_just_pressed("ultimate") and state.try_ultimate(): done = true
-				if done:
-					_since_done += dt
-					if _since_done > 4.0:
-						_since_done = 0.0
-						state.ult_charge = state.Ultimates.MAX # ready again to try once more
 			else:
-				_laser.pos = CENTRE + Vector2(0, -150)
-				if float(_laser.get("warning", 0.0)) > 0.0: _laser.aim = Vector2(state.player.x, CENTRE.y + 300.0)
-				# Crossing a burning beam inside a dash.
-				var beam_x: float = _laser.pos.x + (Vector2(_laser.aim) - Vector2(_laser.pos)).normalized().x * (state.player.y - _laser.pos.y)
-				if float(_laser.get("laser", 0.0)) > 0.0 and float(state.dash_time) > 0.0 and signf(_dash_from - beam_x) != signf(state.player.x - beam_x): done = true
+				# Crossing the beam inside a dash.
+				var beam_y := float(_laser.y)
+				if float(state.dash_time) > 0.0 and signf(_dash_from - beam_y) != signf(state.player.y - beam_y): done = true
 				if state.shield <= 0.0 and float(state.get("shield_lock")) > 2.0: state.shield_lock = 2.0 # it comes back soon here
 		"boss":
 			firing = false

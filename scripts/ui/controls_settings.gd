@@ -39,11 +39,11 @@ func _build() -> void:
 		app.fire_mode = "auto" if i == 0 else "manual"
 		app.remember_setting("fire_mode", app.fire_mode)
 		if state != null: state.fire_mode = app.fire_mode)
-	_choice("에임 보정", "자동 발사를 끈 때, 커서 근처의 적을 노리고 초록 윤곽선으로 표시합니다", ["켜짐", "꺼짐"], 0 if app.aim_assist else 1, func(i: int) -> void:
+	_choice("에임 보정", "자동 발사를 끈 때, 조준점 근처의 적을 노리고 초록 윤곽선으로 표시합니다", ["켜짐", "꺼짐"], 0 if app.aim_assist else 1, func(i: int) -> void:
 		app.aim_assist = i == 0
 		app.remember_setting("aim_assist", app.aim_assist)
 		if state != null: state.aim_assist = app.aim_assist)
-	_slider("보정 감도", "커서에서 이 거리 안의 적을 노립니다 (클수록 넓게)", 30.0, 160.0, app.assist_reach, func(v: float) -> void:
+	_slider("마우스 감도", "조준점에서 이 거리 안의 적을 노립니다 (클수록 넓게)", 30.0, 160.0, app.assist_reach, func(v: float) -> void:
 		app.assist_reach = v
 		app.remember_setting("assist_reach", v)
 		if state != null: state.assist_reach = v)
