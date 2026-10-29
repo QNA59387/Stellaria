@@ -18,5 +18,10 @@ func run() -> void:
 	s.hurt(INF)
 	check(float(s.hp) <= 0.0, "without a shield it kills")
 	check(is_finite(float(s.damage_taken)) and is_finite(float(s.shield_absorbed)), "records stay finite")
+	var t := State.new()
+	t.setup(root.get_node("App").source_catalog, 4)
+	t.ult_fortress = 3.0; t.ult_absorbed = 0.0
+	t.hurt(INF)
+	check(is_equal_approx(t.Ultimates.fortress_charge(t), t.Ultimates.FORTRESS_CAP), "철벽 요새 takes a boundless hit as the full 1000%")
 	print("BOUNDLESS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

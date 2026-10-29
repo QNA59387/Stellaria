@@ -1288,6 +1288,10 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
 	# A boundless hit (infected 레이저/저격, INF) is no bigger than all the ship has: the shield still stops it once, and nothing
 	# downstream (stored fortress power, records) sees infinity (2026-10-30).
+	# 철벽 요새 catching a boundless hit (infected 레이저 / 저격) stores the full 1000% at once (2026-10-30 user).
+	if is_inf(amount) and ult_fortress > 0.0:
+		ult_absorbed = maxf(ult_absorbed, Ultimates.FORTRESS_CAP * max_hp)
+		return
 	if is_inf(amount): amount = max_hp + maxf(0.0, shield) + 1.0
 	if parry_time > 0.0:
 		# 패링's window blocks almost any hit (lasers, zones, bodies too; only shots are returned).
