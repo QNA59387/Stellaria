@@ -179,7 +179,9 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		visual(s,"execute",enemy.pos,enemy.radius*2)
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
-	if rank > 0 and is_finite(mass): enemy.velocity += s.player.direction_to(enemy.pos)*150*rank/maxf(0.25,mass) # 2026-10-23: a much harder push (was 55)
+	if rank > 0 and is_finite(mass):
+		enemy.velocity += s.player.direction_to(enemy.pos)*260*rank/maxf(0.25,mass) # 2026-10-29: harder again (150, first 55)
+		s.SpecialEnemies.MeteorShove.mark(s, enemy) # a meteor knocked into a wall takes its wall damage
 	var rebounds := int(bullet.get("rebound",0))
 	if rebounds > 0:
 		for candidate: Dictionary in nearby(s,enemy.pos,INF,enemy.id):

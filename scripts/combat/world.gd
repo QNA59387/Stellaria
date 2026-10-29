@@ -859,8 +859,8 @@ func _draw_evolution() -> void:
 		var big := int(96.0 * slam)
 		var jolt := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * 6.0 * (1.0 - show)
 		var line_w: float = state.field.size.x
-		draw_string_outline(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "종말의 관측자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, 14, Color(0.05, 0.0, 0.03, 0.9 * show * fade_out))
-		draw_string(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "종말의 관측자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, Color(1.0, 0.86, 0.62, show * fade_out))
+		draw_string_outline(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "우주의 지배자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, 14, Color(0.05, 0.0, 0.03, 0.9 * show * fade_out))
+		draw_string(UI_FONT, centre + Vector2(-line_w * 0.5, 0) + jolt, "우주의 지배자", HORIZONTAL_ALIGNMENT_CENTER, line_w, big, Color(1.0, 0.86, 0.62, show * fade_out))
 		draw_string_outline(title_font, centre + Vector2(-line_w * 0.5, 64), "FINAL FORM", HORIZONTAL_ALIGNMENT_CENTER, line_w, 40, 10, Color(0.05, 0.0, 0.03, 0.9 * show * fade_out))
 		draw_string(title_font, centre + Vector2(-line_w * 0.5, 64), "FINAL FORM", HORIZONTAL_ALIGNMENT_CENTER, line_w, 40, Color(crimson.lerp(Color.WHITE, 0.2), show * fade_out))
 		glows.append([centre + Vector2(0, -30), line_w * 0.25, Color(crimson, 0.25 * show * fade_out)])
@@ -994,8 +994,8 @@ func _draw_rush_countdown() -> void:
 	var font: Font = number_font if number_font != null else UI_FONT
 	draw_string_outline(font, centre + Vector2(-60, 12) * k, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, 120.0 * k, int(34 * k), 6, Color(0.1, 0.0, 0.06, 0.9))
 	draw_string(font, centre + Vector2(-60, 12) * k, str(ceili(left)), HORIZONTAL_ALIGNMENT_CENTER, 120.0 * k, int(34 * k), Color(1.0, 0.75, 0.9))
-	draw_string_outline(UI_FONT, centre + Vector2(-120, 58) * k, "절단자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), 5, Color(0, 0, 0, 0.85))
-	draw_string(UI_FONT, centre + Vector2(-120, 58) * k, "절단자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), Color(1.0, 0.45, 0.8))
+	draw_string_outline(UI_FONT, centre + Vector2(-120, 58) * k, "차원 추격자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), 5, Color(0, 0, 0, 0.85))
+	draw_string(UI_FONT, centre + Vector2(-120, 58) * k, "차원 추격자 접근", HORIZONTAL_ALIGNMENT_CENTER, 240.0 * k, int(18 * k), Color(1.0, 0.45, 0.8))
 
 ## What a running ultimate looks like (the cast itself is the "ultimate" flash).
 func _draw_ultimate_fx() -> void:
@@ -3185,7 +3185,7 @@ func _draw_world() -> void:
 			if int(enemy.hatch_count) < Special.HATCH_TOTAL:
 				if enemy.attack < 1:
 					draw_arc(enemy.pos,enemy.radius+15+4*sin(state.elapsed*14),0,TAU,32,enemy_color,2,false)
-					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"부화 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)
+					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"소환 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)
 		if float(enemy.get("burn_time",0)) > 0:
 			draw_arc(enemy.pos,enemy.radius+3,0,TAU,24,Color("ff752c"),2,false)
 		if float(enemy.get("stun_time",0)) > 0:
@@ -3515,6 +3515,21 @@ func _draw_world() -> void:
 		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
 		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
 		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(BUFFED.r,BUFFED.g,BUFFED.b,alpha)
+		if flash.kind == "shove":
+			# Meteors thrown aside (2026-10-29): a pale shock ring racing out with dust streaks.
+			var go: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)
+			var r: float = float(flash.radius) * (0.4 + 0.9 * go)
+			draw_arc(flash.pos, r, 0, TAU, 48, Color(0.85, 0.92, 1.0, 0.85 * (1.0 - go)), 6.0 * (1.0 - go) + 1.5, true)
+			draw_arc(flash.pos, r * 0.8, 0, TAU, 40, Color(0.6, 0.75, 1.0, 0.45 * (1.0 - go)), 2.0, true)
+			for k in 10:
+				var d := Vector2.from_angle(float(k) * TAU / 10.0 + float(flash.radius))
+				draw_line(flash.pos + d * r * 0.7, flash.pos + d * r * 1.05, Color(1, 1, 1, 0.6 * (1.0 - go)), 2.0, true)
+			continue
+		if flash.kind == "wall_hit":
+			var go2: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)
+			draw_circle(flash.pos, float(flash.radius) * (0.8 + 0.8 * go2), Color(0.85, 0.85, 0.9, 0.35 * (1.0 - go2)))
+			draw_arc(flash.pos, float(flash.radius) * (1.0 + 1.2 * go2), 0, TAU, 32, Color(1, 1, 1, 0.9 * (1.0 - go2)), 4.0, true)
+			continue
 		if flash.kind == "enemy_explosion":
 			# A blast you cannot miss: a white-hot flash, a fireball filling the blast radius, a thick shock
 			# ring leaving it and sparks thrown out.

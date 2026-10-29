@@ -3,6 +3,7 @@ extends RefCounted
 ## Future patterns belong in separate handlers; unknown kinds keep their old path.
 const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const MeteorAI = preload("res://scripts/combat/meteor_ai.gd")
+const MeteorShove = preload("res://scripts/combat/meteor_shove.gd")
 ## User request 2026-10-15: comet trails last longer (source: 4.095 s) and several comets must all
 ## keep their trails, so the shared cap is raised (source: 220 points for all of them together).
 const MINE_SPIN := 1.3
@@ -212,7 +213,12 @@ static func dash_length(e: Dictionary) -> float:
 
 static func drift(e: Dictionary, desired: Vector2, dt: float, response: float = 1.5) -> void:
 	# Meteor steering (2026-10-29): while a run steps its meteors, the plain "towards the ship" velocity is reshaped by MeteorAI.
-	if MeteorAI.enabled and MeteorAI.current != null: desired = MeteorAI.steer(e, desired, dt)
+	var thrown := float(e.get("shove_left", 0.0))
+	if thrown > 0.0:
+		# Just thrown by a charge, a landing or a 반중력 shot: it keeps most of the throw instead of steering straight back.
+		e.shove_left = maxf(0.0, thrown - dt)
+		response *= 0.25
+	elif MeteorAI.enabled and MeteorAI.current != null: desired = MeteorAI.steer(e, desired, dt)
 	var decay := exp(-response*dt)
 	e.pos += desired*dt+(e.velocity-desired)*(1-decay)/response
 	e.velocity = desired+(e.velocity-desired)*decay
@@ -290,6 +296,8 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	if e.dash > 0:
 		var travel := minf(dt,float(e.dash))
 		e.pos += e.velocity*travel
+		# A charge ploughs through its own side (2026-10-29): the meteors in its way are thrown aside.
+		if int(e.kind) in DASH_KINDS: MeteorShove.shove(s, e.pos, float(e.radius) + MeteorShove.DASH_REACH, MeteorShove.DASH_POWER, e)
 		e.dash = maxf(0,float(e.dash)-travel)
 		if e.dash <= 0.00000001:
 			e.dash = 0.0
@@ -393,6 +401,7 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 		if e.warning == 0:
 			s.effect.emit("temporal_depart",e.pos,e.aim,45)
 			e.pos = e.aim
+			MeteorShove.shove(s, e.pos, MeteorShove.WARP_REACH, MeteorShove.WARP_POWER, e) # landing among its own side blasts them aside
 			e.attack = 0.2 + INFECTED_TEMPORAL_WARNING if bool(e.get("infected", false)) else 3.0
 			e.velocity = Vector2.ZERO
 			s.effect.emit("temporal_arrive",e.pos,Vector2.ZERO,75)

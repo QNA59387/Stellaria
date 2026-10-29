@@ -1030,6 +1030,9 @@ func _contain_enemies() -> void:
 			continue
 		if inside: continue
 		var held := Vector2(clampf(e.pos.x, area.position.x + reach, area.end.x - reach), clampf(e.pos.y, area.position.y + reach, area.end.y - reach))
+		# Thrown into the edge (a charge, a 차원 이동 landing or a 반중력 shot): it bounces and takes its wall damage.
+		var into := Vector2(e.velocity).dot((e.pos - held).normalized()) if e.pos != held else 0.0
+		SpecialEnemies.MeteorShove.hit_wall(self, e, into)
 		if held.x != e.pos.x: e.velocity.x = absf(e.velocity.x) * signf(held.x - e.pos.x) * 0.8
 		if held.y != e.pos.y: e.velocity.y = absf(e.velocity.y) * signf(held.y - e.pos.y) * 0.8
 		e.pos = held
