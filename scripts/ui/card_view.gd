@@ -390,6 +390,10 @@ func _draw() -> void:
 	else:
 		_draw_front(rect, card, tier, since)
 	_draw_upgrade_fx(rect)
+	# 등급 상승 available on this card (user 2026-10-29): a strong pulsing green frame round it.
+	if run.has_method("card_can_lift") and run.card_can_lift(index):
+		var pulse := 0.6 + 0.4 * sin(float(run.card_age) * 5.0)
+		for k in 3: draw_rect(rect.grow(3.0 + 3.0 * float(k)), Color(LIFT_GREEN, (0.75 - 0.22 * float(k)) * pulse), false, 3.0 - float(k) * 0.5)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_term_help()
 
@@ -606,6 +610,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 		draw_colored_polygon(clipped, Color(1, 1, 1, 0.30 * sin(sweep * PI)))
 	if glitch_family or not glitch.is_empty(): _draw_glitch_plate(rect) # last, over the rim and the shine
 
+const LIFT_GREEN := Color(0.3, 1.0, 0.45)
 const GLITCH_UP := Color(0.35, 1.0, 0.55)
 const GLITCH_DOWN := Color(1.0, 0.35, 0.35)
 const GLITCH_MARK := Color(1.0, 0.25, 0.85)

@@ -87,16 +87,18 @@ func _card_input(event: InputEvent, index: int) -> void:
 	if button == MOUSE_BUTTON_RIGHT and event.pressed:
 		var card: Dictionary = state.cards[index]
 		var cap := int(card.cap)
-		# A card with one level only has nothing further to show and does not turn over (user 2026-10-29).
-		if cap <= 1: return
+		# The face is the next level; right click shows only the levels after it, then the face again (user 2026-10-29).
 		var owned := int(state.owned.get(card.id, 0))
+		if special_preview_index != index and owned + 2 > cap: return
 		if special_preview_index != index:
 			special_preview_index = index
-			special_preview_stage = mini(cap, owned + 1)
+			special_preview_stage = owned + 2
+		elif special_preview_stage + 1 <= cap:
+			special_preview_stage += 1
 		else:
-			special_preview_stage = special_preview_stage % cap + 1
+			special_preview_index = -1
 		special_preview_revision += 1
-		hint = "%d레벨 미리보기 · 우클릭 다음 레벨 · 좌클릭 원래 단계로" % special_preview_stage
+		hint = "%d레벨 미리보기 · 우클릭 다음 레벨 · 좌클릭 원래대로" % special_preview_stage if special_preview_index == index else "우클릭 다음 레벨 보기 · 좌클릭 선택"
 		accept_event()
 	elif button == MOUSE_BUTTON_LEFT:
 		if event.pressed and special_preview_index == index:

@@ -1428,23 +1428,25 @@ func _show_cards() -> void:
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
-			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
-			# Centre the complete control group under the card: one button at 94,
-			# two 56 px buttons with a 10 px gap at 61/127.
-			reroll.position = Vector2(61 if state.stat("special_upgrade") > 0.0 else 94, 350)
-			reroll.size = Vector2(56, 38)
-			reroll.custom_minimum_size = Vector2(56, 38)
+			# 2026-10-29 (user: easier to read): labelled cells under the card, side by side when both exist.
+			var both := state.stat("special_upgrade") > 0.0
+			var reroll := _button(view, "↻ 교체", _reroll_level_card.bind(i))
+			reroll.position = Vector2(CARD_CELL_LEFT if both else CARD_CELL_MID, 350)
+			reroll.size = CARD_CELL
+			reroll.custom_minimum_size = CARD_CELL
 			reroll.disabled = state.level_rerolls_left <= 0 or not _card_pickable(i)
 			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
-			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
-			lift.position = Vector2(94 if state.stat("special_reroll") <= 0.0 else 127, 350)
-			lift.size = Vector2(56, 38)
-			lift.custom_minimum_size = Vector2(56, 38)
+			var lift := _button(view, "▲ 등급 상승", _upgrade_level_card.bind(i))
+			lift.position = Vector2(CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + 6.0, 350)
+			lift.size = CARD_CELL
+			lift.custom_minimum_size = CARD_CELL
+			lift.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55))
+			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
 			var target_card: Dictionary = state.cards[i]
-			lift.disabled = state.level_upgrades_left <= 0 or not _card_pickable(i) or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
-			lift.tooltip_text = "이 카드의 등급 상승 시도 (성공 60% · 실패 25% · 파괴 15%)"
+			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
+			lift.disabled = state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
 		if i == 0: button.grab_focus()
 	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
 		var reroll_row := HBoxContainer.new()
@@ -1466,6 +1468,11 @@ func _show_cards() -> void:
 		modal_column.add_child(chest_reveal_label)
 		chest_confirm_button = _button(modal_column,"선택 확정",_confirm_chest_card)
 		chest_confirm_button.disabled = true
+
+## The cells under a level-up card (교체 / 등급 상승): two 116 px cells with a 6 px gap centred on the 244 px card box.
+const CARD_CELL := Vector2(116, 38)
+const CARD_CELL_LEFT := 3.0
+const CARD_CELL_MID := 64.0
 
 var card_warned := false
 var card_warn_layer: Control
@@ -1520,7 +1527,15 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 			return
 	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
 	# A special card with one level only has no further level to show: it does not turn over (user 2026-10-29).
-	if event.is_action_pressed("reroll_card") and state.special_draw and index >= 0 and index < state.cards.size() and int(state.cards[index].cap) <= 1:
+	# 2026-10-29 (user): the face is the next stage (stage 1 when none is owned); right click shows only the stages after it, then the
+	# face again. A card with nothing after its face does not turn over.
+	if event.is_action_pressed("reroll_card") and state.special_draw and index >= 0 and index < state.cards.size() and special_preview_index != index and int(state.owned.get(state.cards[index].id, 0)) + 2 > int(state.cards[index].cap):
+		get_viewport().set_input_as_handled()
+		return
+	# 등급 상승 by right click on the card under the mouse (user 2026-10-29), in the ordinary draw while tries are left.
+	if event.is_action_pressed("reroll_card") and not event.is_echo() and _is_basic_draw() and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0 and state.level_upgrades_left > 0 and index >= 0 and index < state.cards.size():
+		if _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
+		_upgrade_level_card(index)
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("reroll_card") and not event.is_echo() and state.special_draw and index >= 0 and index < state.cards.size():
@@ -1529,12 +1544,14 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		var owned_stage := int(state.owned.get(card.id, 0))
 		if special_preview_index != index:
 			special_preview_index = index
-			special_preview_stage = mini(cap, owned_stage + 1)
+			special_preview_stage = owned_stage + 2
+		elif special_preview_stage + 1 <= cap:
+			special_preview_stage += 1
 		else:
-			special_preview_stage = special_preview_stage % cap + 1
+			special_preview_index = -1 # past the last stage: back to the face
 		special_preview_revision += 1
-		special_card_key = "%d단계 미리보기 · 우클릭 다음 단계 · 좌클릭 현재 단계로" % special_preview_stage
-		card_hint.text = special_card_key
+		special_card_key = "%d단계 미리보기 · 우클릭 다음 단계 · 좌클릭 원래대로" % special_preview_stage if special_preview_index == index else ""
+		card_hint.text = special_card_key if special_card_key != "" else "우클릭으로 다음 단계 효과 보기"
 		for button: Button in card_buttons:
 			var view := button.get_parent()
 			if view is CardView: view.queue_redraw()
@@ -1565,6 +1582,7 @@ const UPGRADE_CLEAR := 0.35
 
 func _upgrade_level_card(index: int) -> void:
 	if not upgrade_fx.is_empty() and card_age - float(upgrade_fx.start) < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return # one at a time
+	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	var previous_ids := state.cards.map(func(c: Dictionary) -> String: return String(c.id))
@@ -1586,6 +1604,13 @@ func _upgrade_level_card(index: int) -> void:
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
 		card_hint.text = {"success": "등급 상승 성공!", "fail": "등급 상승 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+
+## A card 등급 상승 can try now (the green frame on it, CardView).
+func card_can_lift(index: int) -> bool:
+	if state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_upgrades_left <= 0: return false
+	if index < 0 or index >= state.cards.size(): return false
+	var card: Dictionary = state.cards[index]
+	return not bool(card.get("destroyed", false)) and int(card.tier) < 6 and (upgrade_fx.is_empty() or card_age - float(upgrade_fx.start) >= UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR)
 
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
