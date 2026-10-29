@@ -203,8 +203,12 @@ static func explain(s: RefCounted, term: String) -> String:
 			var cut: float = s.Synergy.execute_threshold(s, maxf(1.0, s.stat("execute"))) if s != null else 0.25
 			return "체력이 이 비율 이하인 운석을 즉시 처치합니다 (지금 %d%%).\n보스는 제외." % roundi(cut * 100.0)
 		"추가 탄환": return "쌍열 포신·이중 격발로 늘어난 탄.\n단계마다 피해 30% → 50% → 100%."
-		"보스 피해": return "보스에게 주는 피해만 늘어납니다."
-		"운석 속도": return "모든 운석이 느려집니다."
+		"보스 피해":
+			var boss: float = (s.stat("boss") if s != null else 0.0)
+			return "보스에게 주는 피해만 늘어납니다.\n현재 +%d%%" % roundi(boss * 100.0)
+		"운석 속도":
+			var slow: float = (s.stat("slow") if s != null else 0.0)
+			return "모든 운석이 느려집니다.\n현재 -%d%%" % roundi(slow * 100.0)
 		"직선 광선":
 			var width := roundi(s.Effects.SUN_HALF_WIDTH * 2.0) if s != null else 169
 			return "기체가 있는 세로줄 전체(너비 %d)를 태웁니다." % width
@@ -239,15 +243,19 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "탄이 더 빨리 날아갑니다.\n현재 %d%%" % roundi(velocity * 100.0)
 		"경험치 흡수": return "경험치를 끌어오는 거리가 늘어납니다."
 		"유도": return "탄이 조준한 운석을 따라 휘어 날아갑니다."
-		"반중력": return "맞은 운석을 세게 밀쳐냅니다.\n무거운 운석일수록 덜 밀립니다."
+		"반중력":
+			var push: int = 260
+			return "맞은 운석을 밀쳐냅니다. 무거운 운석일수록 덜 밀립니다.\n밀어내는 힘 %d" % push
 		"무적": return "어떤 피해도 받지 않습니다. 즉사 공격도 막습니다."
 		"공격력":
 			var attack: float = s.attack_damage() if s != null else 10.0
 			return "모든 공격의 기본 피해입니다.\n현재 %s" % _pct(attack)
 		"보호막":
-			var back: float = s.Synergy.shield_lock_time(s) if s != null else 10.0
-			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다." % ("%.1f" % back).trim_suffix(".0")
-		"부활": return "격추되는 순간 체력을 가득 채우고 3초 무적."
+			var parts: Array = [s.stat("shield"), s.Synergy.shield_lock_time(s)] if s != null else [0.0, 10.0]
+			return "체력보다 먼저 피해를 받습니다.\n깨지면 %s초 뒤 다시 찹니다.\n현재 %d" % [_pct(float(parts[1])), roundi(float(parts[0]))]
+		"부활":
+			var lives: int = int(s.stat("revive")) if s != null else 0
+			return "격추되는 순간 체력을 가득 채우고 3초 무적이 됩니다.\n현재 %d회" % lives
 		"광역 피해":
 			var attack: float = s.attack_damage() if s != null else 10.0
 			return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다.\n광역 피해 100%%는 공격력만큼의 피해입니다.\n현재 공격력 %s" % _pct(attack)
@@ -272,30 +280,60 @@ static func explain(s: RefCounted, term: String) -> String:
 		"추적 소환수":
 			var share: float = 150.0 * (s.Synergy.summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")) if s != null else 1.0)
 			return "운석을 처치한 자리에서 생겨\n가까운 운석을 쫓아가 공격합니다.\n한 번에 공격력 %d%% 피해" % roundi(share)
-		"소환체": return "기체를 돕는 모든 소환체입니다.\n(드론·회전 위성·추적 소환수 등)"
-		"받는 피해": return "이 운석이 받는 피해가 늘어납니다."
+		"소환체":
+			var scale: float = s.Synergy.summon_scale(s) if s != null else 1.0
+			return "기체를 돕는 모든 소환체입니다.\n(드론·회전 위성·추적 소환수 등)\n소환체 피해 현재 %d%%" % roundi(scale * 100.0)
+		"받는 피해":
+			var more: float = (s.stat("weakpoint") if s != null else 0.0)
+			return "이 운석이 받는 피해가 늘어납니다.\n현재 +%d%%" % roundi(more * 100.0)
 		"적 탄": return "운석이 쏜 탄환입니다. 보호막이나 체력을 깎습니다."
-		"궁극기 충전량": return "궁극기 게이지가 차는 양이 늘어납니다."
+		"궁극기 충전량":
+			var gain: float = (s.stat("ult_gain") if s != null else 0.0)
+			return "궁극기 게이지가 차는 양입니다.\n현재 +%d%%" % roundi(gain * 100.0)
 		"등급 상승": return "레벨 업 카드 한 장의 등급을 올려 봅니다.\n성공 60% · 유지 25% · 파괴 15%"
-		"새로고침": return "레벨 업 카드 한 장을 같은 등급의 다른 카드로 바꿉니다. 카드에 마우스를 두고 R."
-		"선택지": return "레벨 업 때 고를 수 있는 카드 수입니다."
+		"새로고침":
+			var left: int = int(s.level_rerolls_left) if s != null else 0
+			return "레벨 업 카드 한 장을 같은 등급의 다른 카드로 바꿉니다.\n카드에 마우스를 두고 R\n이번 레벨 남은 횟수 %d회" % left
+		"선택지":
+			var cards: int = s.offer_size() if s != null else 3
+			return "레벨 업 때 고를 수 있는 카드 수입니다.\n현재 %d장" % cards
 		"콤보 보호": return "피해를 받아도 콤보가 한 번 끊기지 않습니다."
-		"연속 명중": return "같은 운석을 계속 맞힐 때마다 쌓입니다. 다른 운석을 맞히면 처음부터 다시 쌓입니다."
-		"후속 발사": return "공격할 때 잠시 뒤 탄환을 한 번 더 쏩니다."
+		"연속 명중":
+			var stacks: Array = [s.stat("focus_rate"), s.stat("focus_fire")] if s != null else [0.0, 0.0]
+			return "같은 운석을 계속 맞힐 때마다 쌓입니다. 다른 운석을 맞히면 처음부터 다시 쌓입니다.\n1회마다 공격 속도 +%s%% · 피해 +%s%%\n각각 최대 60%%" % [_pct(float(stacks[0])), _pct(float(stacks[1]))]
+		"후속 발사":
+			var taps: int = int(s.stat("double_tap")) if s != null else 0
+			return "공격할 때 잠시 뒤 탄환을 한 번 더 쏩니다.\n현재 %d회 · 피해 %d%%" % [taps, roundi(s.double_tap_damage_factor() * 100.0) if s != null else 30]
 		"감속": return "운석이 느려집니다. 여러 감속이 겹쳐도 최대 90%까지입니다."
-		"번개": return "맞은 운석에서 가까운 운석으로 이어지며\n피해를 줍니다."
+		"번개":
+			var boost: float = (1.0 + 0.25 * s.stat("shock_power")) if s != null else 1.0
+			return "맞은 운석에서 가까운 운석으로 이어집니다.\n한 번 이어질 때마다 피해 %d%%" % roundi(55.0 * boost)
 		"처형":
 			var limit: float = s.Synergy.execute_threshold(s, s.stat("execute")) if s != null else 0.0
 			return "체력이 이 비율 이하인 운석을 바로 처치합니다.\n(보스 제외)\n현재 %d%% · 최대 50%%" % roundi(limit * 100.0)
-		"폭발": return "맞은 자리 둘레의 운석에게도 피해를 줍니다."
-		"유성": return "하늘에서 떨어져 둘레에 큰 피해를 줍니다."
-		"해킹": return "해킹탄에 맞은 운석은 잠시 아군이 되어\n다른 운석을 공격합니다.\n(보스 제외)"
+		"폭발":
+			var share: int = 35
+			return "맞은 자리 둘레의 운석에게도 피해를 줍니다.\n탄 피해의 %d%%" % share
+		"유성":
+			var radius: float = 85.0
+			return "하늘에서 떨어져 반경 %d 안에 광역 피해를 줍니다." % roundi(radius)
+		"해킹":
+			var parts: Array = [s.Hack.need(s), s.Hack.length(s), s.Hack.limit(s), roundi(s.Hack.power(s) * 100.0)] if s != null else [5, 5, 1, 0]
+			return "공격 %d회마다 해킹탄을 쏩니다.\n맞은 운석은 공격 %d회 동안 아군이 됩니다.\n동시 %d명 · 추가 피해 %d%% (보스 제외)" % parts
 		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승\n40% 확률로 5~30% 하락"
-		"대쉬": return "짧게 돌진합니다. 칸이 많을수록 연달아 쓸 수 있습니다."
-		"스턴": return "운석이 잠시 멈추고 공격하지 못합니다."
+		"대쉬":
+			var cells: int = roundi(s.max_stamina() / 20.0) if s != null else 3
+			return "짧게 돌진합니다. 칸 하나마다 한 번 쓸 수 있습니다.\n현재 %d칸" % cells
+		"스턴":
+			var hold: float = (s.stat("shock_stun") if s != null else 0.0)
+			return "운석이 멈추고 공격하지 못합니다.\n현재 %s초" % _pct(hold)
 		"체력": return "기체의 체력입니다. 0이 되면 사망합니다. 보호막이 먼저 피해를 받습니다."
-		"피해": return "운석에게 주는 피해입니다."
-		"탄 피해": return "기체의 탄환 한 발이 주는 피해입니다."
+		"피해":
+			var attack: float = s.attack_damage() if s != null else 10.0
+			return "운석에게 주는 피해입니다.\n현재 공격력 %s" % _pct(attack)
+		"탄 피해":
+			var shot: float = s.attack_damage() * (1.0 + 0.35 * s.stat("plasma")) if s != null else 10.0
+			return "기체의 탄환 한 발이 주는 피해입니다.\n현재 %s" % _pct(shot)
 	return ""
 
 ## Line cards whose stat sits on a base the game already has (2026-10-24: 탄 감속 read "현재 0%" while cold zones already slow
@@ -417,7 +455,7 @@ static func explain_on(s: RefCounted, term: String, card: Dictionary) -> String:
 		if found != null:
 			var share := float(found.get_string(1)) / 100.0
 			var attack: float = s.attack_damage() if s != null else 10.0
-			return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다.\n광역 피해 %d%% = 공격력 %s × %s\n= 피해 %s" % [roundi(share * 100.0), _pct(attack), _pct(share), _pct(attack * share)]
+			return "범위 안의 모든 운석이 한꺼번에 피해를 받습니다.\n광역 피해 %s" % _pct(attack * share)
 	return explain(s, term)
 
 ## A percent without trailing zeros (1.0 -> "1", 0.2 -> "0.2").
