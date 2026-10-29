@@ -12,7 +12,7 @@ const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
 const VIEW := Vector2(520, 420) # the part of the field shown
 const CENTRE := Vector2(640, 380)
-const LOOP := {"move": 7.0, "shield": 5.0}
+const LOOP := {"shield": 5.0} # the move page is played by the player now (2026-10-29), so it does not restart
 const SILHOUETTE := "shader_type canvas_item;\nvoid fragment() { vec4 c = texture(TEXTURE, UV); COLOR = vec4(0.0, 0.0, 0.0, smoothstep(0.05, 0.4, c.a)); }"
 
 var scene := "move"
@@ -25,6 +25,10 @@ var _laser: Dictionary = {}
 var _fired := 0
 var _dash_from := 0.0 # where the ship was when the dash began (x)
 var _since_done := 0.0
+var hint: Variant = null # a line for the guide to show instead of the page's own (the dash page's death)
+var _respawn := 0.0 # dash page: > 0 while the ship lies wrecked before it comes back (2026-10-29: the ship can die there)
+const DASH_HP := 100.0
+const DASH_SHIELD := 999.0
 
 func _init(scene_name: String, box: Vector2) -> void:
 	scene = scene_name
@@ -78,12 +82,17 @@ func _start() -> void:
 			beam.source = 13 # drawn in the mid boss's laser colour (an ordinary rock has none)
 			_laser = {"y": CENTRE.y - 20.0}
 			state.player = CENTRE + Vector2(0, 110)
+			# 100 health, a 999 shield that does not come back: crossing without a shield kills (2026-10-29).
+			state.max_hp = DASH_HP; state.hp = DASH_HP
+			state.stats.shield = DASH_SHIELD; state.shield = DASH_SHIELD
+			state.stats.regen = 0.0; state.stats.shield_regen = 0.0 # nothing grows back here: 999 on 100 health reads 100
 		"shield":
 			state.shield = 40.0
 			state.player = CENTRE + Vector2(0, 40)
 		"ult":
-			for k in 5:
-				var e: Dictionary = state.spawn_enemy(CENTRE + Vector2(-180 + 90 * k, -110 + 40 * (k % 2)), [0, 1, 6, 2, 0][k])
+			# Four meteors (2026-10-29: five turned on the cached bodies, redrawn every other frame -- it read as stutter here).
+			for k in 4:
+				var e: Dictionary = state.spawn_enemy(CENTRE + Vector2(-150 + 100 * k, -110 + 40 * (k % 2)), [0, 1, 6, 2][k])
 				e.velocity = Vector2.ZERO; e.speed = 0.0; e.hp = 400.0; e.max_hp = 400.0; e.attack = 999.0
 			state.ult_charge = 0.0 # fills 20% a second from the moment the page opens
 		"boss":
@@ -114,10 +123,15 @@ func _physics_process(dt: float) -> void:
 		return
 	var move := Vector2.ZERO
 	var firing := true
-	state.hp = maxf(state.hp, state.max_hp * 0.4) # never dies on the page
+	if scene != "dash": state.hp = maxf(state.hp, state.max_hp * 0.4) # never dies on the page (the dash page has its own death)
 	match scene:
 		"move":
-			move = Vector2(cos(t * 1.4), sin(t * 2.0) * 0.4)
+			# The player's own keys (2026-10-29); the gun fires by itself; broken meteors come back.
+			move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
+			if state.enemies.is_empty() and state.gems.is_empty():
+				for k in 3:
+					var rock: Dictionary = state.spawn_enemy(CENTRE + Vector2(-150 + 150 * k, -120), [0, 1, 2][k])
+					rock.velocity = Vector2.ZERO; rock.speed = 0.0; rock.hp = 18.0; rock.max_hp = 18.0
 		"shield":
 			var times := [0.6, 2.4, 3.2, 4.0]
 			if _fired < times.size() and t >= float(times[_fired]):
@@ -139,12 +153,25 @@ func _physics_process(dt: float) -> void:
 				# Crossing the beam inside a dash.
 				var beam_y := float(_laser.y)
 				if float(state.dash_time) > 0.0 and signf(_dash_from - beam_y) != signf(state.player.y - beam_y): done = true
-				if state.shield <= 0.0 and float(state.get("shield_lock")) > 2.0: state.shield_lock = 2.0 # it comes back soon here
+				state.shield_lock = maxf(float(state.get("shield_lock")), 1.0) if state.shield <= 0.0 else 0.0 # no shield regrowth here
+				if _respawn > 0.0:
+					_respawn -= dt
+					move = Vector2.ZERO
+					if _respawn <= 0.0: _come_back()
+				elif state.hp < 1.5: # health stops at 1 on a guide page: that is the death here
+					# Dead: a short wreck (flash, burst), then the ship comes back with a full shield.
+					_respawn = 1.1
+					state.effect.emit("blast", state.player, Vector2.ZERO, 70.0)
+					state.event.emit("shield_break")
+					state.player = CENTRE + Vector2(0, 2000) # the wreck leaves the picture until it comes back
+					hint = "사망! 보호막 없이 레이저에 닿으면 죽습니다"
 		"boss":
+			# Still (2026-10-29): after a moment to set the scene, nothing moves.
 			firing = false
 			state.invincible = 1e9
+			if t > 0.6: return
 	state.advance_frame(dt, move, state.player + Vector2(0, -200), firing)
-	if scene != "boss":
+	if scene != "boss" and _respawn <= 0.0:
 		var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 60))
 		state.player = state.player.clamp(bounds.position, bounds.end)
 	if scene == "boss":
@@ -152,3 +179,12 @@ func _physics_process(dt: float) -> void:
 		if not boss.is_empty():
 			boss.hp = maxf(float(boss.hp), 1.0)
 			boss.pos = CENTRE + Vector2(0, 10) # held in the middle of the picture
+
+## The dash page after a death: back at the start with full health and the 999 shield.
+func _come_back() -> void:
+	state.hp = DASH_HP
+	state.shield = DASH_SHIELD
+	state.shield_lock = 0.0
+	state.player = CENTRE + Vector2(0, 110)
+	state.invincible = 0.6
+	hint = null

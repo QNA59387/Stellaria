@@ -185,7 +185,7 @@ func _connect_state_signals() -> void:
 		if tag == "crit" and not record.is_empty(): _add_impact(at))
 	# In play a shield hit shows what the shield lost (30 of a 999 hit on a shield of 30); the game guide shows the whole hit.
 	state.player_hurt.connect(func(at: Vector2, amount: float, on_shield: bool, absorbed: float) -> void:
-		hit_numbers.add(at + Vector2(0, -34.0), amount if full_hit_numbers else absorbed, "player_shield" if on_shield else "player_hp", -2, false))
+		hit_numbers.add(at + Vector2(0, -34.0), amount if full_hit_numbers and on_shield else absorbed, "player_shield" if on_shield else "player_hp", -2, false))
 	state.feedback.connect(func(kind: String, at: Vector2) -> void:
 		if kind == "hit_enemy":
 			_add_impact(at)
@@ -1724,16 +1724,13 @@ func _coat_stale(enemy: Dictionary) -> bool:
 func _store_coat(enemy: Dictionary, polys: Array) -> void:
 	var at := Vector2(enemy.pos)
 	var local: Array = []
+	var to_local := Transform2D(0.0, -at)
 	for poly: PackedVector2Array in polys:
-		var moved := PackedVector2Array()
-		for p: Vector2 in poly: moved.append(p - at)
-		local.append(moved)
+		local.append(to_local * poly)
 	var outline: Array = _silhouette(polys, 2.0) if polys.size() <= 14 else polys
 	var local_outline: Array = []
 	for poly: PackedVector2Array in outline:
-		var moved := PackedVector2Array()
-		for p: Vector2 in poly: moved.append(p - at)
-		local_outline.append(moved)
+		local_outline.append(to_local * poly)
 	var tris: Array = []
 	for poly: PackedVector2Array in local: tris.append(Geometry2D.triangulate_polygon(poly) if poly.size() >= 3 else PackedInt32Array())
 	var outline_tris: Array = []
@@ -1742,10 +1739,9 @@ func _store_coat(enemy: Dictionary, polys: Array) -> void:
 
 func _shifted(shapes: Array, by: Vector2) -> Array:
 	var out: Array = []
+	var move := Transform2D(0.0, by)
 	for poly: PackedVector2Array in shapes:
-		var moved := PackedVector2Array()
-		for p: Vector2 in poly: moved.append(p + by)
-		out.append(moved)
+		out.append(move * poly)
 	return out
 
 ## The triangulations matching `_coat_polys` (computed once per cache refresh; a translation keeps them valid).
@@ -2132,7 +2128,7 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 		var skull := PackedVector2Array([notch + Vector2(-3, -7), notch + Vector2(3, -7), notch + Vector2(0, -3)])
 		draw_colored_polygon(skull, Color("ff4466"))
 	if targeted and not enemy.get("test_dummy", false):
-		var label := "%d / %d" % [ceili(hp), ceili(max_hp)]
+		var label := "%d / %d" % [ceili(hp), ceili(max_hp)] if max_hp < 1.0e8 else "∞" # the guide's endless targets (2026-10-29)
 		draw_string_outline(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, 5, Color(0, 0, 0, 0.9))
 		draw_string(UI_FONT, left + Vector2(0, -6), label, HORIZONTAL_ALIGNMENT_CENTER, width, 12, Color(1, 0.97, 0.85))
 

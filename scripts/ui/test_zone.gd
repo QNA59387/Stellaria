@@ -49,6 +49,10 @@ var shield_text: Label
 var perk_picker: Control
 var audio: Node
 var modal_kind := "" # AudioDirector reads the same property from a real Run.
+## The game guide's use (2026-10-29): what the zone lets the player do besides moving and shooting the dummy.
+var allow_ult := true
+var allow_perks := true
+var allow_upgrade_key := true
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -192,9 +196,12 @@ func _physics_process(dt: float) -> void:
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
 	# 궁극 가속 speeds the test refill too (2026-10-28 user), as it does the run's passive charge.
 	state.ult_charge = minf(state.Ultimates.MAX, state.ult_charge + state.Ultimates.MAX * 0.33 * dt * (2.5 if state.stat("perk_parry") > 0.0 else 1.0))
-	if state.perk_tier < state.PERK_COSTS.size():
+	if allow_perks and state.perk_tier < state.PERK_COSTS.size():
 		state.perk_gauge = float(state.PERK_COSTS[state.perk_tier])
-	perk_picker.refresh(state.perk_choices(), state.perk_tier, dt)
+	if not allow_ult: state.ult_charge = 0.0
+	perk_picker.visible = allow_perks
+	if ult_gauge != null: ult_gauge.visible = allow_ult
+	if allow_perks: perk_picker.refresh(state.perk_choices(), state.perk_tier, dt)
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
@@ -358,6 +365,9 @@ func _draw_hud() -> void:
 func _input(event: InputEvent) -> void:
 	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
 	if event is InputEventKey and event.pressed and not event.echo:
+		if not allow_ult and (event as InputEventKey).physical_keycode == KEY_SPACE: return
+		if not allow_upgrade_key and (event as InputEventKey).physical_keycode == KEY_F: return
+		if not allow_perks and (event as InputEventKey).physical_keycode in [KEY_ALT, KEY_1, KEY_2]: return
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
 			state.try_ultimate()
 			get_viewport().set_input_as_handled()

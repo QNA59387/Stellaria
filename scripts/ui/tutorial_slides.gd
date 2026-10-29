@@ -34,17 +34,19 @@ const PAGES := [
 		"키 변경: [[ESC → 조작 탭]] 또는 오른쪽 [[키 설정하기]]",
 		"[[조준 기준]](마우스·기체)과 [[자동 발사]] 켜기·끄기도 여기서 정합니다.",
 		"자동 발사를 끄면 [[좌클릭]]을 누르는 동안 쏩니다.\n[[에임 보정]]은 조준점 근처의 적을 초록 윤곽선으로 잡아 주며, [[마우스 감도]]로 그 범위를 정합니다."]],
-	["카드", "shot:cards", ["{select_card_1}", "{select_card_2}", "{select_card_3}"], [
-		"레벨이 오를 때마다 카드 [[3장]] 중 1장을 고릅니다. 숫자 키나 클릭으로 고릅니다.",
+	["카드", "level_draw", ["{select_card_1}", "{select_card_2}", "{select_card_3}"], [
+		"레벨이 오를 때마다 카드 [[3장]] 중 1장을 고릅니다. 카드를 눌러 [[뒤집고]], 숫자 키나 클릭으로 고릅니다.",
 		"[[60초]] 안에 고르지 않으면 자동으로 골라집니다. 마지막 10초에는 경고가 울립니다.",
 		"카드의 [[밑줄 친 단어]]에 마우스를 올리면 자세한 설명이 나옵니다."]],
-	["속성", "attributes", ["{attribute}"], [
+	["속성", "zone:attribute", ["{attribute}"], [
 		"속성은 [[기체마다 정해져]] 있습니다.\n고른 기체의 속성 카드가 [[가장 자주]] 나옵니다.",
-		"[[{attribute}]]로 속성 창을 열면 속성별 카드 확률을 볼 수 있습니다."]],
-	["기본 업그레이드", "shot:upgrade", [], [
+		"[[{attribute}]]로 속성 창을 열면 속성별 카드 확률을 볼 수 있습니다.",
+		"위에서 기체를 [[눌러 고르고]], 아래에서 움직이며 더미를 쏴 보세요."]],
+	["기본 업그레이드", "zone:upgrade", [], [
 		"기체를 고르고 [[출격]]을 누르면, 기체마다 준비된 [[시작 업그레이드 3개]] 중 하나를 고릅니다.",
-		"고른 업그레이드는 [[그 판에만]] 적용됩니다. 판마다 새로 고를 수 있습니다."]],
-	["특전", "shot:perk", ["{perk_select}", "{perk_panel}"], [
+		"고른 업그레이드는 [[그 판에만]] 적용됩니다. 판마다 새로 고를 수 있습니다.",
+		"위의 업그레이드를 [[눌러]] 속성에서 고른 기체로 더미에 시험해 보세요."]],
+	["특전", "zone:perk", ["{perk_select}", "{perk_panel}"], [
 		"특전 게이지가 [[100%]]가 되면 [[{perk_select}]]로 특전 2개 중 하나를 고릅니다. 한 판에 3번까지입니다.",
 		"특전을 고르는 동안에는 [[게임이 멈춥니다]].",
 		"[[{perk_panel}]]로 고른 특전과 그 [[설명]]을 볼 수 있습니다."]],
@@ -163,6 +165,14 @@ func _show_page() -> void:
 		_stage = GuideStage.new(art.trim_prefix("live:"), ART)
 		add_child(_stage)
 		move_child(_stage, 0)
+	elif art.begins_with("zone:"):
+		# A try-it page: choices over the ship screen's test zone (GuideZone).
+		_stage = load("res://scripts/ui/guide_zone.gd").new(art.trim_prefix("zone:"), ART)
+		add_child(_stage)
+	elif art == "level_draw":
+		_stage = load("res://scripts/ui/guide_level_draw.gd").new()
+		_stage.scale = Vector2.ONE * 0.8 # ordinary cards are smaller than the special ones
+		add_child(_stage)
 	elif art == "special_draw":
 		# A real special draw with the game's own cards, shrunk into the picture.
 		_stage = load("res://scripts/ui/guide_special_draw.gd").new()
@@ -330,7 +340,7 @@ func _draw() -> void:
 	elif kind == "attributes": _draw_attributes(art)
 	elif kind == "live:boss":
 		for k in 6: draw_circle(art.get_center(), 220.0 - 30.0 * float(k), Color(0.45, 0.12, 0.6, 0.06 + 0.03 * float(k)))
-		draw_string(FONT_TITLE, Vector2(art.position.x, art.end.y - 40.0), "? ? ?", HORIZONTAL_ALIGNMENT_CENTER, art.size.x, 40, Color(0.85, 0.7, 1.0, 0.8))
+		# (? ? ? is drawn by the overlay above the boss: _draw_prompt, 2026-10-29)
 	draw_rect(art, Color(CYAN, 0.35), false, 1.5)
 	if entry.size() > 4: _draw_practice(entry[4], art)
 	var x := art.end.x + 36.0
@@ -355,6 +365,10 @@ func _draw_practice(practice: Array, _box: Rect2) -> void:
 
 func _draw_prompt() -> void:
 	var entry: Array = PAGES[page]
+	if String(entry[1]) == "live:boss":
+		var box := _art_rect()
+		_prompt.draw_string_outline(FONT_TITLE, Vector2(box.position.x, box.end.y - 40.0), "? ? ?", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 46, 8, Color(0.05, 0.0, 0.1, 0.9))
+		_prompt.draw_string(FONT_TITLE, Vector2(box.position.x, box.end.y - 40.0), "? ? ?", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 46, Color(0.9, 0.75, 1.0))
 	if entry.size() <= 4 or _stage == null: return
 	var art := _art_rect()
 	var live_hint: Variant = _stage.get("hint")

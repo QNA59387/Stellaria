@@ -1307,7 +1307,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	amount *= Synergy.hp_hit_factor(self)
 	if lethal: amount = maxf(amount, hp)
 	shake.emit(5.0, 0.25)
-	player_hurt.emit(player, amount, false, amount)
+	player_hurt.emit(player, amount, false, minf(amount, hp)) # health can only lose what it has (999 on 100 health shows 100)
 	hp = maxf(1.0 if tutorial_safe else 0.0, hp - amount)
 	ShipKits.on_hurt(self)
 	invincible = 1.0 + stat("hurt_invuln")
