@@ -24,6 +24,7 @@ func go() -> void:
 		e.speed = 0.0; e.attack = 999.0; e.hp = 1e6; e.max_hp = 1e6
 	await wait(1.0)
 	var full := await draws()
+	root.get_texture().get_image().save_png("res://validation/crowd_special_after.png")
 	print("CROWD empty=%.0f twelve=%.0f per_meteor=%.1f" % [empty, full, (full - empty) / 12.0])
 	var world: Node = run.get_node("World")
 	for skip: String in ["bars", "status"]:

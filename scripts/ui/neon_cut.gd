@@ -1,4 +1,5 @@
 extends RefCounted
+const TriBatch = preload("res://scripts/ui/tri_batch.gd")
 ## Shared renderer for neon cut gems of any silhouette (user direction 2026-10-14: each special
 ## meteor has its own body, not the ordinary crystal with parts added). A gem is a rim outline
 ## with a flat top (the table) inside it and sloping bevel faces between them, each face lit
@@ -32,6 +33,12 @@ static var capturing := false
 static var captured: Array = []
 
 static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, unit_rim: Array, angle: float, colour: Color, options: Dictionary = {}) -> PackedVector2Array:
+	TriBatch.begin(canvas)
+	var result = _gem_shapes(canvas, glow, center, radius, unit_rim, angle, colour, options)
+	TriBatch.send(canvas)
+	return result
+
+static func _gem_shapes(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: float, unit_rim: Array, angle: float, colour: Color, options: Dictionary = {}) -> PackedVector2Array:
 	var hit: float = options.get("hit", 0.0)
 	colour = colour.lerp(Color.WHITE, 0.6 * hit)
 	var reach: float = options.get("table", 0.5)
@@ -75,27 +82,27 @@ static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: f
 	for i in table.size():
 		lines.append(table[i]); lines.append(table[(i + 1) % table.size()])
 		lines.append(table[i]); lines.append(rim[i])
-	canvas.draw_multiline(lines, colour.lerp(Color.WHITE, 0.42), width * 0.55, false)
+	TriBatch.on(canvas).multiline(lines, colour.lerp(Color.WHITE, 0.42), width * 0.55, false)
 	# Optional glowing core in the table.
 	var core: float = options.get("core", 0.0)
 	if core > 0.0:
 		var pulse: float = options.get("pulse", 0.5)
 		var core_points := PackedVector2Array()
 		for corner: Vector2 in unit_rim: core_points.append(middle + corner.rotated(angle) * radius * core)
-		canvas.draw_colored_polygon(core_points, colour.lerp(Color.WHITE, 0.45 + 0.45 * pulse))
+		TriBatch.on(canvas).polygon(core_points, colour.lerp(Color.WHITE, 0.45 + 0.45 * pulse))
 		(glow.spots as Array).append([middle, radius * (0.9 + 0.6 * pulse) * core * 2.2, Color(colour, 0.45 + 0.3 * pulse)])
 	# Rim: neon tube with a hot core, a rim light on edges that face the star, and its glow.
 	var loop := PackedVector2Array(rim)
 	loop.append(rim[0])
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.22), width * 1.3, false)
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.78), maxf(0.6, width * 0.42), false)
+	TriBatch.on(canvas).polyline(loop, colour.lerp(Color.WHITE, 0.22), width * 1.3, false)
+	TriBatch.on(canvas).polyline(loop, colour.lerp(Color.WHITE, 0.78), maxf(0.6, width * 0.42), false)
 	var lit_edges := PackedVector2Array()
 	for i in rim.size():
 		var j := (i + 1) % rim.size()
 		var out := (((rim[i] + rim[j]) * 0.5) - center).normalized()
 		if out.dot(LIGHT_2D) > 0.35:
 			lit_edges.append(rim[i]); lit_edges.append(rim[j])
-	if not lit_edges.is_empty(): canvas.draw_multiline(lit_edges, Color(1, 1, 1, 0.85), maxf(0.6, width * 0.55), false)
+	if not lit_edges.is_empty(): TriBatch.on(canvas).multiline(lit_edges, Color(1, 1, 1, 0.85), maxf(0.6, width * 0.55), false)
 	var part: bool = options.get("part", false)
 	(glow.loops as Array).append([loop, colour, 0.35 if part else clampf(radius / 26.0, 0.4, 1.4)])
 	if part: return rim
@@ -109,10 +116,15 @@ static func gem(canvas: CanvasItem, glow: Dictionary, center: Vector2, radius: f
 
 ## A small four-point star glint.
 static func sparkle(canvas: CanvasItem, glow: Dictionary, at: Vector2, size: float, colour: Color) -> void:
+	TriBatch.begin(canvas)
+	_sparkle_shapes(canvas, glow, at, size, colour)
+	TriBatch.send(canvas) # one draw call (2026-10-29)
+
+static func _sparkle_shapes(canvas: CanvasItem, glow: Dictionary, at: Vector2, size: float, colour: Color) -> void:
 	if size < 0.8: return
 	var thin := size * 0.18
 	var star := PackedVector2Array([at + Vector2(0, -size), at + Vector2(thin, -thin), at + Vector2(size, 0), at + Vector2(thin, thin), at + Vector2(0, size), at + Vector2(-thin, thin), at + Vector2(-size, 0), at + Vector2(-thin, -thin)])
-	canvas.draw_colored_polygon(star, Color(1, 1, 1, 0.95))
+	TriBatch.on(canvas).polygon(star, Color(1, 1, 1, 0.95))
 	(glow.spots as Array).append([at, size * 1.6, Color(colour.lerp(Color.WHITE, 0.5), 0.55)])
 
 ## Face colour for how directly a face looks at the star (`facing`, -1..1).
@@ -121,13 +133,23 @@ static func _tone(dark: Color, bright: Color, facing: float) -> Color:
 	return dark.lerp(bright, pow(lit, 1.2)).lerp(Color.WHITE, pow(lit, 8.0) * 0.6)
 
 static func triangles(canvas: CanvasItem, points: PackedVector2Array, colours: PackedColorArray) -> void:
+	TriBatch.begin(canvas)
+	_triangles_shapes(canvas, points, colours)
+	TriBatch.send(canvas) # one draw call (2026-10-29)
+
+static func _triangles_shapes(canvas: CanvasItem, points: PackedVector2Array, colours: PackedColorArray) -> void:
 	if points.is_empty(): return
-	RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(points.size()), points, colours)
+	TriBatch.on(canvas).add_tris(points, colours)
 
 ## A closed neon line with a hot core and glow.
 static func neon_loop(canvas: CanvasItem, glow: Dictionary, loop: PackedVector2Array, colour: Color, width: float, glow_scale: float = 0.6) -> void:
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.2), width, false)
-	canvas.draw_polyline(loop, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.4), false)
+	TriBatch.begin(canvas)
+	_neon_loop_shapes(canvas, glow, loop, colour, width, glow_scale)
+	TriBatch.send(canvas) # one draw call (2026-10-29)
+
+static func _neon_loop_shapes(canvas: CanvasItem, glow: Dictionary, loop: PackedVector2Array, colour: Color, width: float, glow_scale: float = 0.6) -> void:
+	TriBatch.on(canvas).polyline(loop, colour.lerp(Color.WHITE, 0.2), width, false)
+	TriBatch.on(canvas).polyline(loop, colour.lerp(Color.WHITE, 0.75), maxf(0.6, width * 0.4), false)
 	(glow.loops as Array).append([loop, colour, glow_scale])
 
 static func circle(center: Vector2, radius: float, points: int = 40, from: float = 0.0, to: float = TAU) -> PackedVector2Array:
@@ -138,13 +160,23 @@ static func circle(center: Vector2, radius: float, points: int = 40, from: float
 	return result
 
 static func dotted(canvas: CanvasItem, ring: PackedVector2Array, colour: Color, width: float) -> void:
+	TriBatch.begin(canvas)
+	_dotted_shapes(canvas, ring, colour, width)
+	TriBatch.send(canvas) # one draw call (2026-10-29)
+
+static func _dotted_shapes(canvas: CanvasItem, ring: PackedVector2Array, colour: Color, width: float) -> void:
 	var dashes := PackedVector2Array()
 	for i in range(0, ring.size() - 1, 2):
 		dashes.append(ring[i]); dashes.append(ring[i + 1])
-	canvas.draw_multiline(dashes, colour, width, false)
+	TriBatch.on(canvas).multiline(dashes, colour, width, false)
 
 ## Rising or orbiting motes: small bright dots with a soft glow.
 static func mote(canvas: CanvasItem, glow: Dictionary, at: Vector2, size: float, colour: Color, strength: float) -> void:
+	TriBatch.begin(canvas)
+	_mote_shapes(canvas, glow, at, size, colour, strength)
+	TriBatch.send(canvas) # one draw call (2026-10-29)
+
+static func _mote_shapes(canvas: CanvasItem, glow: Dictionary, at: Vector2, size: float, colour: Color, strength: float) -> void:
 	if strength <= 0.02: return
-	canvas.draw_circle(at, size, Color(colour.lerp(Color.WHITE, 0.7), strength))
+	TriBatch.on(canvas).circle(at, size, Color(colour.lerp(Color.WHITE, 0.7), strength))
 	(glow.spots as Array).append([at, size * 4.0, Color(colour, 0.45 * strength)])

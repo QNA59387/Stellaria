@@ -33,3 +33,80 @@ func line(a: Vector2, b: Vector2, colour: Color, width: float = -1.0, _aa: bool 
 
 func polyline(points: PackedVector2Array, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
 	for i in points.size() - 1: line(points[i], points[i + 1], colour, width)
+
+func polygon_colours(points: PackedVector2Array, colours: PackedColorArray) -> void:
+	var idx := Geometry2D.triangulate_polygon(points)
+	var last := colours.size() - 1
+	for i in range(0, idx.size(), 3): tri(points[idx[i]], points[idx[i + 1]], points[idx[i + 2]], colours[mini(idx[i], last)], colours[mini(idx[i + 1], last)], colours[mini(idx[i + 2], last)])
+
+func polyline_colours(points: PackedVector2Array, colours: PackedColorArray, width: float = -1.0, _aa: bool = false) -> void:
+	var last := colours.size() - 1
+	for i in points.size() - 1: line(points[i], points[i + 1], colours[mini(i, last)], width)
+
+func multiline(points: PackedVector2Array, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
+	for i in range(0, points.size() - 1, 2): line(points[i], points[i + 1], colour, width)
+
+func circle(centre: Vector2, radius: float, colour: Color, filled: bool = true, width: float = -1.0, _aa: bool = false) -> void:
+	if not filled:
+		arc(centre, radius, 0.0, TAU, 32, colour, width)
+		return
+	var n := clampi(int(radius * 0.8), 10, 48)
+	var prev := centre + Vector2(radius, 0)
+	for k in range(1, n + 1):
+		var next := centre + Vector2.from_angle(float(k) * TAU / float(n)) * radius
+		tri(centre, prev, next, colour, colour, colour)
+		prev = next
+
+func arc(centre: Vector2, radius: float, start: float, end: float, points: int, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
+	var w := maxf(1.0, width) * 0.5
+	var prev_in := centre + Vector2.from_angle(start) * (radius - w)
+	var prev_out := centre + Vector2.from_angle(start) * (radius + w)
+	for k in range(1, maxi(1, points) + 1):
+		var a := lerpf(start, end, float(k) / float(maxi(1, points)))
+		var cur_in := centre + Vector2.from_angle(a) * (radius - w)
+		var cur_out := centre + Vector2.from_angle(a) * (radius + w)
+		tri(prev_in, prev_out, cur_out, colour, colour, colour)
+		tri(prev_in, cur_out, cur_in, colour, colour, colour)
+		prev_in = cur_in; prev_out = cur_out
+
+func rect(r: Rect2, colour: Color, filled: bool = true, width: float = -1.0, _aa: bool = false) -> void:
+	if filled:
+		tri(r.position, Vector2(r.end.x, r.position.y), r.end, colour, colour, colour)
+		tri(r.position, r.end, Vector2(r.position.x, r.end.y), colour, colour, colour)
+		return
+	var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
+	for i in 4: line(c[i], c[i + 1], colour, width)
+
+## One batch per canvas for painters that take the canvas as an argument (NeonKinds): `on(canvas)` collects, `send(canvas)` flushes.
+static var _open: Dictionary = {}
+static func on(canvas: CanvasItem) -> RefCounted:
+	var id := canvas.get_instance_id()
+	var batch: RefCounted = _open.get(id)
+	if batch == null:
+		batch = load("res://scripts/ui/tri_batch.gd").new()
+		_open[id] = batch
+	return batch
+## Painters that call one another open the canvas once each; only the outermost send draws (one call for the whole meteor).
+static var _depth: Dictionary = {}
+static func begin(canvas: CanvasItem) -> void:
+	var id := canvas.get_instance_id()
+	_depth[id] = int(_depth.get(id, 0)) + 1
+static func send(canvas: CanvasItem) -> void:
+	var id := canvas.get_instance_id()
+	var depth := int(_depth.get(id, 0)) - 1
+	if depth > 0:
+		_depth[id] = depth
+		return
+	_depth.erase(id)
+	var batch: RefCounted = _open.get(id)
+	if batch != null:
+		batch.flush(canvas.get_canvas_item())
+		_open.erase(canvas.get_instance_id())
+
+func add_tris(points: PackedVector2Array, colours: PackedColorArray) -> void:
+	tris.append_array(points)
+	cols.append_array(colours)
+
+func multiline_colours(points: PackedVector2Array, colours: PackedColorArray, width: float = -1.0, _aa: bool = false) -> void:
+	var last := colours.size() - 1
+	for i in range(0, points.size() - 1, 2): line(points[i], points[i + 1], colours[mini(i / 2, last)], width)
