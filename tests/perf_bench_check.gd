@@ -50,6 +50,26 @@ func go() -> void:
 	var e: Dictionary = s.BossFlow.begin(s, 14)
 	e.phase = 3; e.bar = 2
 	await wait(6.0)
-	await measure("final_p3", 6.0)
+	await measure("final_p3", 4.0)
+	var world: Node = run.get_node("World")
+	for skip: String in ["hazards", "overlay"]:
+		world.bench_skip = [skip]
+		await measure("p3_no_" + skip, 2.0)
+	world.bench_skip = []
+	for layer_name: String in ["Glow", "GlowBack", "Rocks", "Edges", "Names", "HitNumbers"]:
+		var layer: CanvasItem = world.get_node_or_null(layer_name)
+		if layer == null: continue
+		layer.visible = false
+		await measure("p3_no_" + layer_name, 2.0)
+		layer.visible = true
+	for child: Node in world.get_children():
+		if child.get_class() == "Node2D" and child.get_script() != null and child.name.begins_with("@"): (child as CanvasItem).visible = false
+	await measure("p3_no_bodynodes", 2.0)
+	var hud: Node = run.get_node("HUD")
+	for node: Node in hud.get_children():
+		if node is CanvasItem and (node as CanvasItem).visible:
+			(node as CanvasItem).visible = false
+			await measure("hud_hide_" + String(node.name), 1.0)
+			(node as CanvasItem).visible = true
 	print("BENCH done")
 	quit()

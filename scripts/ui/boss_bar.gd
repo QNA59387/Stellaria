@@ -77,10 +77,10 @@ func _process(dt: float) -> void:
 
 func _poly(points: PackedVector2Array, fill: Color, edge: Color, edge_width: float = 1.5) -> void:
 	if Geometry2D.triangulate_polygon(points).is_empty(): return
-	draw_colored_polygon(points, fill)
+	_b_polygon(points, fill)
 	var loop := PackedVector2Array(points)
 	loop.append(points[0])
-	draw_polyline(loop, edge, edge_width, false)
+	_b_polyline(loop, edge, edge_width, false)
 
 ## A tapering blade from `base` along `dir` (unit), `length` long and `width` wide at the base, bent sideways by `curl`.
 func _blade(base: Vector2, dir: Vector2, length: float, width: float, curl: float, fill: Color, edge: Color) -> void:
@@ -90,7 +90,7 @@ func _blade(base: Vector2, dir: Vector2, length: float, width: float, curl: floa
 	_poly(PackedVector2Array([base + side * width * 0.5, mid + side * width * 0.28, tip, mid - side * width * 0.28, base - side * width * 0.5]), fill, edge, 1.2)
 
 func _glow_disc(at: Vector2, radius: float, colour: Color) -> void:
-	for k in 6: draw_circle(at, radius * (1.0 - float(k) * 0.14), Color(colour, colour.a * 0.22))
+	for k in 6: _b_circle(at, radius * (1.0 - float(k) * 0.14), Color(colour, colour.a * 0.22))
 
 ## The ornaments: behind the groove (wings, shards, horns) with `front` false, the centrepiece over it with `front` true.
 func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> void:
@@ -114,8 +114,8 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 					for tip in tips: membrane.append(tip)
 					_poly(membrane, Color(mid, 0.78), Color(bright, 0.9), 1.4)
 					for tip in tips:
-						draw_line(root, tip, Color(dark, 0.95), 3.0, false)
-						draw_line(root, tip, Color(bright, 0.8), 1.0, false)
+						_b_line(root, tip, Color(dark, 0.95), 3.0, false)
+						_b_line(root, tip, Color(bright, 0.8), 1.0, false)
 						_blade(tip, (tip - root).normalized(), 12.0, 7.0, 0.0, Color(0.94, 0.90, 0.96), Color(0.2, 0.1, 0.2))
 				for side: float in [-1.0, 1.0]:
 					var inner := PackedVector2Array()
@@ -135,9 +135,9 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 			else:
 				# The socket and the eye.
 				_glow_disc(centre, 46.0 + 5.0 * pulse, Color(accent, 0.55))
-				draw_circle(centre, 27.0, Color(0.05, 0.02, 0.07))
-				draw_arc(centre, 27.0, 0.0, TAU, 40, Color(bright, 0.95), 3.0, false)
-				draw_arc(centre, 21.0, 0.0, TAU, 36, Color(accent, 0.6), 1.5, false)
+				_b_circle(centre, 27.0, Color(0.05, 0.02, 0.07))
+				_b_arc(centre, 27.0, 0.0, TAU, 40, Color(bright, 0.95), 3.0, false)
+				_b_arc(centre, 21.0, 0.0, TAU, 36, Color(accent, 0.6), 1.5, false)
 				for k in 8:
 					var a := float(k) * TAU / 8.0 + PI / 8.0
 					_blade(centre + Vector2.from_angle(a) * 27.0, Vector2.from_angle(a), 9.0, 6.0, 0.0, Color(0.92, 0.88, 0.94), Color(0.2, 0.1, 0.2))
@@ -150,9 +150,9 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 					lens.append(Vector2(cx + 19.0 * t, cy + 11.0 * (1.0 - t * t)))
 				for tri in 41:
 					if tri == 20: continue
-					draw_polygon(PackedVector2Array([centre, lens[tri], lens[tri + 1]]), PackedColorArray([Color(1.0, 0.96, 0.9), Color(0.7, 0.0, 0.1), Color(0.7, 0.0, 0.1)]))
-				draw_rect(Rect2(cx - 1.6, cy - 9.0, 3.2, 18.0), Color(0.03, 0.0, 0.05))
-				draw_circle(Vector2(cx - 5.0, cy - 3.0), 1.8, Color(1, 1, 1, 0.9))
+					_b_polygon_colours(PackedVector2Array([centre, lens[tri], lens[tri + 1]]), PackedColorArray([Color(1.0, 0.96, 0.9), Color(0.7, 0.0, 0.1), Color(0.7, 0.0, 0.1)]))
+				_b_rect(Rect2(cx - 1.6, cy - 9.0, 3.2, 18.0), Color(0.03, 0.0, 0.05))
+				_b_circle(Vector2(cx - 5.0, cy - 3.0), 1.8, Color(1, 1, 1, 0.9))
 		"rush":
 			if not front:
 				for side: float in [-1.0, 1.0]:
@@ -185,10 +185,14 @@ func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> 
 					facets.append(centre + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * 16.0)
 				_poly(gem, Color(dark, 0.98), Color(bright, 0.95), 2.4)
 				_poly(facets, Color(accent, 0.9), Color(1, 1, 1, 0.8), 1.2)
-				for k in 6: draw_line(gem[k], facets[k], Color(bright, 0.8), 1.2, false)
-				draw_circle(centre, 5.0 + 1.5 * pulse, Color(1.0, 0.97, 0.95))
+				for k in 6: _b_line(gem[k], facets[k], Color(bright, 0.8), 1.2, false)
+				_b_circle(centre, 5.0 + 1.5 * pulse, Color(1.0, 0.97, 0.95))
 
 func _draw() -> void:
+	_draw_bar()
+	_flush()
+
+func _draw_bar() -> void:
 	if _font == null: _font = get_theme_default_font()
 	var open := 1.0 - pow(1.0 - clampf(_intro / 0.9, 0.0, 1.0), 3.0)
 	var half := size.x * 0.5 * open
@@ -202,10 +206,10 @@ func _draw() -> void:
 	_aura(steel, cx, cy, time)
 	_ornaments(cx, cy, half, time, false)
 	# The steel frame and the groove.
-	draw_rect(steel, Color(0.06, 0.05, 0.09, 0.96))
-	draw_rect(steel, Color(accent.lightened(0.25), 0.95), false, 2.0)
-	draw_line(steel.position + Vector2(0, 2.5), steel.position + Vector2(steel.size.x, 2.5), Color(1, 1, 1, 0.18), 1.0)
-	draw_rect(groove, Color(0.03, 0.0, 0.02, 0.97))
+	_b_rect(steel, Color(0.06, 0.05, 0.09, 0.96))
+	_b_rect(steel, Color(accent.lightened(0.25), 0.95), false, 2.0)
+	_b_line(steel.position + Vector2(0, 2.5), steel.position + Vector2(steel.size.x, 2.5), Color(1, 1, 1, 0.18), 1.0)
+	_b_rect(groove, Color(0.03, 0.0, 0.02, 0.97))
 	if open < 0.98: return
 	var whole := origin if origin > max_value else max_value
 	var fraction := clampf(value / maxf(1.0, whole), 0.0, 1.0)
@@ -216,35 +220,35 @@ func _draw() -> void:
 	var full_width := groove.size.x if whole > max_value else live_width
 	if ghost > fraction:
 		# Pure white (2026-10-24): drawn with the bar's tint undone.
-		draw_rect(Rect2(groove.position.x + full_width * fraction, groove.position.y, full_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.95))
+		_b_rect(Rect2(groove.position.x + full_width * fraction, groove.position.y, full_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.95))
 	if cut > 0.0: EnemyBars.corrupted(self, Rect2(groove.position + Vector2(live_width, 0), Vector2(groove.size.x - live_width, groove.size.y)), time)
 	var fill := Rect2(groove.position, Vector2(full_width * fraction, groove.size.y))
 	if fill.size.x > 0.5:
 		var hot := accent.lerp(Color(1.0, 0.15, 0.15), clampf((0.35 - fraction) / 0.35, 0.0, 1.0))
-		draw_rect(fill, hot.darkened(0.35))
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.55)), hot)
-		draw_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(1, 1, 1, 0.55))
+		_b_rect(fill, hot.darkened(0.35))
+		_b_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.55)), hot)
+		_b_rect(Rect2(fill.position, Vector2(fill.size.x, 2.0)), Color(1, 1, 1, 0.55))
 		var shimmer := fposmod(time * 0.35, 1.4) - 0.2
 		var shine_x := fill.position.x + fill.size.x * shimmer
 		if shine_x > fill.position.x and shine_x < fill.end.x:
-			draw_rect(Rect2(shine_x - 16.0, fill.position.y, 32.0, fill.size.y), Color(1, 1, 1, 0.16))
+			_b_rect(Rect2(shine_x - 16.0, fill.position.y, 32.0, fill.size.y), Color(1, 1, 1, 0.16))
 		if _flash > 0.0:
-			draw_rect(Rect2(fill.end.x - 6.0 - 26.0 * _flash, fill.position.y - 1.0, 6.0 + 26.0 * _flash, fill.size.y + 2.0), Color(1, 1, 1, 0.75 * _flash))
+			_b_rect(Rect2(fill.end.x - 6.0 - 26.0 * _flash, fill.position.y - 1.0, 6.0 + 26.0 * _flash, fill.size.y + 2.0), Color(1, 1, 1, 0.75 * _flash))
 		_energy(fill, hot, time)
-	if heal_flash > 0.0 and fill.size.x > 0.5: draw_rect(fill, Color(0.35, 1.0, 0.55, 0.65 * heal_flash))
+	if heal_flash > 0.0 and fill.size.x > 0.5: _b_rect(fill, Color(0.35, 1.0, 0.55, 0.65 * heal_flash))
 	# Segment ticks every tenth (every twentieth from the final boss's second phase).
 	var segments := 20 if style == "eye" and phase >= 2 else 10
 	for k in range(1, segments):
 		var tick_x := groove.position.x + groove.size.x * float(k) / float(segments)
-		draw_line(Vector2(tick_x, groove.position.y + 11.0), Vector2(tick_x, groove.end.y), Color(0, 0, 0, 0.45), 1.0)
+		_b_line(Vector2(tick_x, groove.position.y + 11.0), Vector2(tick_x, groove.end.y), Color(0, 0, 0, 0.45), 1.0)
 	# Phase marks.
 	for i in marks.size():
 		var mark_x := groove.position.x + groove.size.x * float(marks[i])
 		var passed := fraction <= float(marks[i]) + 0.0001
 		var col := Color(1, 1, 1, 0.95) if not passed else Color(accent.lightened(0.4), 0.9)
-		draw_line(Vector2(mark_x, groove.position.y - 4.0), Vector2(mark_x, groove.end.y + 4.0), col, 2.0)
+		_b_line(Vector2(mark_x, groove.position.y - 4.0), Vector2(mark_x, groove.end.y + 4.0), col, 2.0)
 		var diamond := PackedVector2Array([Vector2(mark_x, groove.position.y - 12.0), Vector2(mark_x + 5.0, groove.position.y - 7.0), Vector2(mark_x, groove.position.y - 2.0), Vector2(mark_x - 5.0, groove.position.y - 7.0)])
-		draw_colored_polygon(diamond, col)
+		_b_polygon(diamond, col)
 	_ornaments(cx, cy, half, time, true)
 	_stage(groove, steel, cx, cy, half, time)
 	_phase_sweep(groove, steel, cx, cy)
@@ -253,7 +257,7 @@ func _draw() -> void:
 	if boss_name != "":
 		# The final boss's title changes on its second bar (design section 7).
 		var title := boss_name + (" · 각성" if style == "eye" and bar_index >= 2 else "")
-		draw_string_outline(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.9))
+		_flush(); draw_string_outline(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.9))
 		draw_string(NAME_FONT, Vector2(groove.position.x + 40.0, name_y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.96, 0.9))
 	if phases > 1:
 		var phase_text := "PHASE %s" % ["I", "II", "III", "IV"][clampi(phase - 1, 0, 3)]
@@ -261,7 +265,7 @@ func _draw() -> void:
 	# Numbers in Orbitron with a comma every three digits (user request 2026-10-20).
 	var numbers := "%s / %s" % [grouped(ceili(value)), grouped(int(max_value))]
 	var at := Vector2(groove.end.x - 190.0, groove.end.y + 21.0)
-	draw_string_outline(NUMBER_FONT, at, numbers, HORIZONTAL_ALIGNMENT_RIGHT, 184, 13, 4, Color(0, 0, 0, 0.85))
+	_flush(); draw_string_outline(NUMBER_FONT, at, numbers, HORIZONTAL_ALIGNMENT_RIGHT, 184, 13, 4, Color(0, 0, 0, 0.85))
 	draw_string(NUMBER_FONT, at, numbers, HORIZONTAL_ALIGNMENT_RIGHT, 184, 13, Color(1, 0.95, 0.92, 0.95))
 
 ## 15000 -> "15,000".
@@ -278,15 +282,15 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 	var pulse := 0.5 + 0.5 * sin(time * 5.0)
 	if style == "crusher" and phase >= 2:
 		# Mid boss phase 2: a cracked groove, flames along the top and a pulsing border.
-		draw_rect(steel.grow(2.0 + 2.0 * pulse), Color(1.0, 0.45, 0.15, 0.35 + 0.35 * pulse), false, 2.0)
+		_b_rect(steel.grow(2.0 + 2.0 * pulse), Color(1.0, 0.45, 0.15, 0.35 + 0.35 * pulse), false, 2.0)
 		for k in 6:
 			var x := groove.position.x + groove.size.x * (0.1 + 0.16 * float(k))
 			var crack := PackedVector2Array([Vector2(x, groove.position.y), Vector2(x + 6.0, groove.position.y + 6.0), Vector2(x - 2.0, groove.position.y + 10.0), Vector2(x + 5.0, groove.end.y)])
-			draw_polyline(crack, Color(1.0, 0.8, 0.5, 0.8), 1.2)
+			_b_polyline(crack, Color(1.0, 0.8, 0.5, 0.8), 1.2)
 		for k in 14:
 			var x := steel.position.x + steel.size.x * (float(k) + 0.5) / 14.0
 			var flick := 0.6 + 0.4 * sin(time * 13.0 + float(k) * 2.3)
-			draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - 12.0 * flick), Vector2(x + 5.0, steel.position.y)]), Color(1.0, 0.55 + 0.3 * flick, 0.15, 0.85))
+			_b_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - 12.0 * flick), Vector2(x + 5.0, steel.position.y)]), Color(1.0, 0.55 + 0.3 * flick, 0.15, 0.85))
 	if style == "eye":
 		if phase >= 2:
 			# Final phase 2: the eye socket lights red; wider wings.
@@ -300,17 +304,17 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 			for k in 17:
 				var x := steel.position.x + steel.size.x * float(k) / 16.0
 				var tall := 14.0 if k % 2 == 0 else 8.0
-				draw_colored_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - tall), Vector2(x + 5.0, steel.position.y)]), Color(0.62, 0.35, 1.0, 0.95) if k % 2 == 0 else Color(1.0, 0.8, 0.35, 0.95))
-			draw_rect(steel, Color(1.0, 0.8, 0.35, 0.8), false, 1.5)
+				_b_polygon(PackedVector2Array([Vector2(x - 5.0, steel.position.y), Vector2(x, steel.position.y - tall), Vector2(x + 5.0, steel.position.y)]), Color(0.62, 0.35, 1.0, 0.95) if k % 2 == 0 else Color(1.0, 0.8, 0.35, 0.95))
+			_b_rect(steel, Color(1.0, 0.8, 0.35, 0.8), false, 1.5)
 		if phase >= 4 or bar_index >= 2:
 			# The evolved bar: the frame splits and red lightning runs along it.
 			for k in 3:
 				var start := steel.position.x + steel.size.x * fposmod(time * 0.6 + float(k) / 3.0, 1.0)
 				var bolt := PackedVector2Array()
 				for j in 8: bolt.append(Vector2(start + float(j) * 9.0, steel.position.y + (steel.size.y if j % 2 == 0 else 0.0) * (0.3 + 0.4 * sin(time * 30.0 + float(j)))))
-				draw_polyline(bolt, Color(1.0, 0.2, 0.25, 0.9), 2.0)
-			draw_line(Vector2(cx - 40.0, steel.position.y), Vector2(cx - 30.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
-			draw_line(Vector2(cx + 60.0, steel.position.y), Vector2(cx + 52.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
+				_b_polyline(bolt, Color(1.0, 0.2, 0.25, 0.9), 2.0)
+			_b_line(Vector2(cx - 40.0, steel.position.y), Vector2(cx - 30.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
+			_b_line(Vector2(cx + 60.0, steel.position.y), Vector2(cx + 52.0, steel.end.y), Color(1, 0.3, 0.3, 0.9), 2.0)
 		if bar_index >= 2:
 			# The evolved bar (2026-10-21): flames along both long edges, sparks rising off the top and a
 			# double gold frame, so the second form's bar is unmistakably greater.
@@ -320,31 +324,31 @@ func _stage(groove: Rect2, steel: Rect2, cx: float, cy: float, half: float, time
 					var x := steel.position.x + steel.size.x * (float(k) + 0.5) / 40.0
 					var flick := 0.5 + 0.5 * sin(time * 11.0 + float(k) * 1.9)
 					var tall := (10.0 + 10.0 * flick) * (1.0 if up < 0.0 else 0.6)
-					draw_colored_polygon(PackedVector2Array([Vector2(x - 6.0, edge_y), Vector2(x, edge_y + up * tall), Vector2(x + 6.0, edge_y)]), Color(1.0, 0.3 + 0.4 * flick, 0.2, 0.85))
+					_b_polygon(PackedVector2Array([Vector2(x - 6.0, edge_y), Vector2(x, edge_y + up * tall), Vector2(x + 6.0, edge_y)]), Color(1.0, 0.3 + 0.4 * flick, 0.2, 0.85))
 			for k in 18:
 				var rise := fposmod(time * 0.9 + float(k) * 0.055, 1.0)
 				var x := steel.position.x + steel.size.x * fposmod(float(k) * 0.618, 1.0)
-				draw_circle(Vector2(x, steel.position.y - 6.0 - rise * 30.0), 2.0 * (1.0 - rise) + 0.5, Color(1.0, 0.8, 0.4, 1.0 - rise))
-			draw_rect(steel.grow(5.0), Color(1.0, 0.82, 0.4, 0.9), false, 2.0)
-			draw_rect(steel.grow(9.0), Color(1.0, 0.3, 0.35, 0.6 + 0.3 * pulse), false, 1.5)
+				_b_circle(Vector2(x, steel.position.y - 6.0 - rise * 30.0), 2.0 * (1.0 - rise) + 0.5, Color(1.0, 0.8, 0.4, 1.0 - rise))
+			_b_rect(steel.grow(5.0), Color(1.0, 0.82, 0.4, 0.9), false, 2.0)
+			_b_rect(steel.grow(9.0), Color(1.0, 0.3, 0.35, 0.6 + 0.3 * pulse), false, 1.5)
 		if bars > 1:
 			# Which bar this is: two pips under the left end.
 			for k in bars:
 				var at := Vector2(groove.position.x + 10.0 + 14.0 * float(k), groove.end.y + 14.0)
-				draw_colored_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)]), Color(accent.lightened(0.3), 1.0) if k < bar_index else Color(0.2, 0.15, 0.25, 0.9))
+				_b_polygon(PackedVector2Array([at + Vector2(0, -5), at + Vector2(5, 0), at + Vector2(0, 5), at + Vector2(-5, 0)]), Color(accent.lightened(0.3), 1.0) if k < bar_index else Color(0.2, 0.15, 0.25, 0.9))
 	if transform > 0.0:
 		# The transformation: the old bar breaks into pieces; the new one rises from below.
 		for k in 16:
 			var x := groove.position.x + groove.size.x * (float(k) + 0.5) / 16.0
 			var fall := transform * transform * (60.0 + 20.0 * float(k % 4))
-			draw_rect(Rect2(Vector2(x - 12.0, groove.position.y + fall), Vector2(20.0, 8.0)).grow(-1.0), Color(accent, 1.0 - transform))
-		draw_rect(Rect2(groove.position + Vector2(0, 40.0 * (1.0 - transform)), groove.size), Color(accent.lightened(0.3), 0.6 * transform), false, 2.0)
+			_b_rect(Rect2(Vector2(x - 12.0, groove.position.y + fall), Vector2(20.0, 8.0)).grow(-1.0), Color(accent, 1.0 - transform))
+		_b_rect(Rect2(groove.position + Vector2(0, 40.0 * (1.0 - transform)), groove.size), Color(accent.lightened(0.3), 0.6 * transform), false, 2.0)
 	if crystals >= 0:
 		# The last stand: five crystal sockets under the bar, lit while their crystal lives.
 		for k in 5:
 			var at := Vector2(cx - 60.0 + 30.0 * float(k), groove.end.y + 18.0)
 			var lit := k < crystals
-			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(6, 0), at + Vector2(0, 8), at + Vector2(-6, 0)]), Color(0.35, 1.0, 0.6, 0.95) if lit else Color(0.12, 0.2, 0.15, 0.9))
+			_b_polygon(PackedVector2Array([at + Vector2(0, -8), at + Vector2(6, 0), at + Vector2(0, 8), at + Vector2(-6, 0)]), Color(0.35, 1.0, 0.6, 0.95) if lit else Color(0.12, 0.2, 0.15, 0.9))
 			if lit: _glow_disc(at, 12.0, Color(0.35, 1.0, 0.6, 0.35))
 
 ## How grand the bar is: 1 for the first phase, up to 4 (the final boss's last phase).
@@ -368,14 +372,14 @@ func _aura(steel: Rect2, cx: float, cy: float, time: float) -> void:
 	var beat := 0.5 + 0.5 * sin(time * (2.0 + 1.5 * float(tier)))
 	for k in 3 + tier:
 		var grow := 3.0 + float(k) * (2.5 + float(tier))
-		draw_rect(steel.grow(grow), Color(light, (0.10 + 0.05 * float(tier)) * (1.0 - float(k) / float(3 + tier)) * (0.6 + 0.4 * beat)), false, 2.5)
+		_b_rect(steel.grow(grow), Color(light, (0.10 + 0.05 * float(tier)) * (1.0 - float(k) / float(3 + tier)) * (0.6 + 0.4 * beat)), false, 2.5)
 	if tier >= 2:
 		for k in 6 + 4 * tier:
 			var angle := float(k) * TAU / float(6 + 4 * tier) + time * (0.15 + 0.08 * float(tier))
 			var reach := 40.0 + 14.0 * float(tier) + 10.0 * sin(time * 3.0 + float(k) * 1.7)
 			var d := Vector2.from_angle(angle)
 			var tip := Vector2(cx, cy) + Vector2(d.x * reach * 1.6, d.y * reach * 0.8)
-			draw_colored_polygon(PackedVector2Array([Vector2(cx, cy) + d.orthogonal() * 4.0, tip, Vector2(cx, cy) - d.orthogonal() * 4.0]), Color(light, 0.16 + 0.05 * float(tier)))
+			_b_polygon(PackedVector2Array([Vector2(cx, cy) + d.orthogonal() * 4.0, tip, Vector2(cx, cy) - d.orthogonal() * 4.0]), Color(light, 0.16 + 0.05 * float(tier)))
 
 ## Over the fill: from the second phase on, energy flows along it (slanted bands moving right to
 ## left), sparks rise from its top edge, and in the last phase it beats like a heart.
@@ -389,17 +393,17 @@ func _energy(fill: Rect2, hot: Color, time: float) -> void:
 	while x < fill.end.x:
 		var x0 := maxf(fill.position.x, x)
 		var x1 := minf(fill.end.x, x + 7.0)
-		if x1 > x0: draw_rect(Rect2(x0, fill.position.y + 2.0, x1 - x0, fill.size.y - 4.0), Color(1, 1, 1, 0.06 + 0.03 * float(tier)))
+		if x1 > x0: _b_rect(Rect2(x0, fill.position.y + 2.0, x1 - x0, fill.size.y - 4.0), Color(1, 1, 1, 0.06 + 0.03 * float(tier)))
 		x += gap
 	for k in 4 * tier:
 		var scatter := float(k) * 7.31
 		var life := fposmod(time * (0.8 + 0.1 * float(k % 3)) + scatter * 0.13, 1.0)
 		var at_x := fill.position.x + fposmod(scatter * 97.0 + time * 20.0, maxf(1.0, fill.size.x))
 		var at := Vector2(at_x, fill.position.y - life * (10.0 + 4.0 * float(tier)))
-		draw_circle(at, 1.6 * (1.0 - life) + 0.6, Color(hot.lightened(0.5), 0.9 * (1.0 - life)))
+		_b_circle(at, 1.6 * (1.0 - life) + 0.6, Color(hot.lightened(0.5), 0.9 * (1.0 - life)))
 	if tier >= 4:
 		var heart := pow(maxf(0.0, sin(time * 5.5)), 6.0)
-		draw_rect(fill.grow(2.0 + 3.0 * heart), Color(1.0, 0.85, 0.85, 0.35 * heart), false, 2.0)
+		_b_rect(fill.grow(2.0 + 3.0 * heart), Color(1.0, 0.85, 0.85, 0.35 * heart), false, 2.0)
 	if tier >= 3:
 		# Runes of light running round the frame.
 		var steel := fill.grow(8.0)
@@ -407,7 +411,7 @@ func _energy(fill: Rect2, hot: Color, time: float) -> void:
 		for k in 10:
 			var along := fposmod(time * 0.18 + float(k) / 10.0, 1.0)
 			var top := Vector2(steel.position.x + steel.size.x * along, steel.position.y - 1.0)
-			draw_line(top, top + Vector2(10.0, 0.0), Color(_tier_colour().lightened(0.4), 0.9), 2.0)
+			_b_line(top, top + Vector2(10.0, 0.0), Color(_tier_colour().lightened(0.4), 0.9), 2.0)
 
 ## The moment of a phase change on the bar: a white sweep runs from the centre out to both ends,
 ## the frame flashes and rings burst from the centrepiece.
@@ -415,9 +419,80 @@ func _phase_sweep(groove: Rect2, steel: Rect2, cx: float, cy: float) -> void:
 	if _burst <= 0.0: return
 	var t := 1.0 - _burst / PHASE_BURST
 	var reach := groove.size.x * 0.5 * minf(1.0, t * 1.8)
-	draw_rect(Rect2(cx - reach, groove.position.y - 2.0, reach * 2.0, groove.size.y + 4.0), Color(1, 1, 1, 0.55 * (1.0 - t)))
-	draw_rect(steel.grow(2.0 + 10.0 * t), Color(_tier_colour().lightened(0.3), 0.9 * (1.0 - t)), false, 3.0)
+	_b_rect(Rect2(cx - reach, groove.position.y - 2.0, reach * 2.0, groove.size.y + 4.0), Color(1, 1, 1, 0.55 * (1.0 - t)))
+	_b_rect(steel.grow(2.0 + 10.0 * t), Color(_tier_colour().lightened(0.3), 0.9 * (1.0 - t)), false, 3.0)
 	for k in 3:
 		var ring := clampf(t * 1.6 - float(k) * 0.2, 0.0, 1.0)
 		if ring > 0.0 and ring < 1.0:
-			draw_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, false)
+			_b_arc(Vector2(cx, cy), 20.0 + 90.0 * ring, 0.0, TAU, 48, Color(_tier_colour().lightened(0.4), 0.8 * (1.0 - ring)), 3.0 * (1.0 - ring) + 1.0, false)
+
+## --- One draw call for the whole bar (2026-10-29 optimisation): every shape is gathered as triangles and sent in one triangle array
+## before each piece of text and at the end, instead of one draw call per polygon, line, circle and rect (~1,200 a frame in the final
+## boss's last phase). The drawing order is kept.
+var _tris := PackedVector2Array()
+var _cols := PackedColorArray()
+static var _order_cache := PackedInt32Array()
+
+func _flush() -> void:
+	if _tris.is_empty(): return
+	if _order_cache.size() < _tris.size():
+		var start := _order_cache.size()
+		_order_cache.resize(_tris.size() + 1024)
+		for i in range(start, _order_cache.size()): _order_cache[i] = i
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _order_cache.slice(0, _tris.size()), _tris, _cols)
+	_tris = PackedVector2Array()
+	_cols = PackedColorArray()
+
+func _tri(a: Vector2, b: Vector2, c: Vector2, ca: Color, cb: Color, cc: Color) -> void:
+	_tris.append(a); _tris.append(b); _tris.append(c)
+	_cols.append(ca); _cols.append(cb); _cols.append(cc)
+
+func _b_polygon_colours(points: PackedVector2Array, colours: PackedColorArray) -> void:
+	var idx := Geometry2D.triangulate_polygon(points)
+	for i in range(0, idx.size(), 3):
+		_tri(points[idx[i]], points[idx[i + 1]], points[idx[i + 2]], colours[idx[i]] if idx[i] < colours.size() else colours[0], colours[idx[i + 1]] if idx[i + 1] < colours.size() else colours[0], colours[idx[i + 2]] if idx[i + 2] < colours.size() else colours[0])
+
+func _b_polygon(points: PackedVector2Array, colour: Color) -> void:
+	var idx := Geometry2D.triangulate_polygon(points)
+	for i in range(0, idx.size(), 3): _tri(points[idx[i]], points[idx[i + 1]], points[idx[i + 2]], colour, colour, colour)
+
+func _b_line(a: Vector2, b: Vector2, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
+	var w := maxf(1.0, width) * 0.5
+	if a.distance_squared_to(b) < 0.0001: return
+	var side := (b - a).normalized().orthogonal() * w
+	_tri(a + side, b + side, b - side, colour, colour, colour)
+	_tri(a + side, b - side, a - side, colour, colour, colour)
+
+func _b_polyline(points: PackedVector2Array, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
+	for i in points.size() - 1: _b_line(points[i], points[i + 1], colour, width)
+
+func _b_circle(centre: Vector2, radius: float, colour: Color, filled: bool = true, width: float = -1.0, _aa: bool = false) -> void:
+	if not filled:
+		_b_arc(centre, radius, 0.0, TAU, 32, colour, width)
+		return
+	var n := clampi(int(radius * 0.8), 12, 48)
+	var prev := centre + Vector2(radius, 0)
+	for k in range(1, n + 1):
+		var next := centre + Vector2.from_angle(float(k) * TAU / float(n)) * radius
+		_tri(centre, prev, next, colour, colour, colour)
+		prev = next
+
+func _b_arc(centre: Vector2, radius: float, start: float, end: float, points: int, colour: Color, width: float = -1.0, _aa: bool = false) -> void:
+	var w := maxf(1.0, width) * 0.5
+	var prev_in := centre + Vector2.from_angle(start) * (radius - w)
+	var prev_out := centre + Vector2.from_angle(start) * (radius + w)
+	for k in range(1, points + 1):
+		var a := lerpf(start, end, float(k) / float(points))
+		var cur_in := centre + Vector2.from_angle(a) * (radius - w)
+		var cur_out := centre + Vector2.from_angle(a) * (radius + w)
+		_tri(prev_in, prev_out, cur_out, colour, colour, colour)
+		_tri(prev_in, cur_out, cur_in, colour, colour, colour)
+		prev_in = cur_in; prev_out = cur_out
+
+func _b_rect(rect: Rect2, colour: Color, filled: bool = true, width: float = -1.0, _aa: bool = false) -> void:
+	if filled:
+		_tri(rect.position, Vector2(rect.end.x, rect.position.y), rect.end, colour, colour, colour)
+		_tri(rect.position, rect.end, Vector2(rect.position.x, rect.end.y), colour, colour, colour)
+		return
+	var c := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y), rect.position]
+	for i in 4: _b_line(c[i], c[i + 1], colour, width)

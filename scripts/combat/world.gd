@@ -227,6 +227,8 @@ func _connect_state_signals() -> void:
 ## it steps back up. 0 full; 1 no MSAA, bodies and coats cached from 8 enemies; 2 also one glow pass and the plain coat look;
 ## 3 also the whole game drawn at 1280 x 720 and scaled up.
 var quality := 0
+## Parts left undrawn to measure what they cost (tests/perf_bench_check.gd only): "hazards", "overlay".
+var bench_skip: Array = []
 var quality_auto := true # the perf probe turns it off to measure a fixed level
 var _quality_time := 0.0
 var _quality_frames := 0
@@ -2829,7 +2831,7 @@ func _draw_world() -> void:
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
 	var boss_t := Time.get_ticks_usec() if perf_on else 0
-	if not preview: _draw_boss_special()
+	if not preview and not bench_skip.has("hazards"): _draw_boss_special()
 	if perf_on: _perf_add("boss_hazards", boss_t)
 	var sec_t := Time.get_ticks_usec() if perf_on else 0 # section timers (CPU pass 2026-10-23)
 	for field: Dictionary in state.fields: _draw_frost_field(field)
@@ -3487,8 +3489,9 @@ func _draw_world() -> void:
 	if not preview:
 		_draw_ultimate_fx()
 		var menace_t := Time.get_ticks_usec() if perf_on else 0
-		_draw_boss_menace()
-		_draw_boss_presentation()
+		if not bench_skip.has("overlay"):
+			_draw_boss_menace()
+			_draw_boss_presentation()
 		if perf_on: _perf_add("boss_overlay", menace_t)
 	if state.parry_time > 0.0:
 		var spread: float = 1.0 - state.parry_time / 0.55
