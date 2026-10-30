@@ -203,7 +203,7 @@ func _rand(k: int, salt: int) -> float:
 ## How far into the refusal shake this card is (0..1), or -1: a special card with nothing to turn over to (2026-10-30 user).
 const DENY_TIME := 0.45
 func _denied() -> float:
-	var deny: Dictionary = run.card_denied
+	var deny: Dictionary = run.get("card_denied") if run.get("card_denied") is Dictionary else {} # the guide's card pages have none
 	if deny.is_empty() or int(deny.index) != index: return -1.0
 	var t := float(run.card_age) - float(deny.at)
 	return t / DENY_TIME if t >= 0.0 and t < DENY_TIME else -1.0
