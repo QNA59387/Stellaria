@@ -381,6 +381,35 @@ func _entry_button(i: int) -> Button:
 	button.mouse_entered.connect(func() -> void: if not button.button_pressed: select(i)) # the page opens under the mouse, no click needed
 	return button
 
+## Admin mode (2026-10-30 user): no input box -- the digits typed while the codex is open are watched, and 1128 turns admin mode on or
+## off. Digits that went into the search box are taken back out.
+var typed_digits := ""
+const ADMIN_CODE := "1128"
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo: return
+	var key := event as InputEventKey
+	var code: int = key.keycode if key.keycode != KEY_NONE else key.physical_keycode
+	var digit := -1
+	if code >= KEY_0 and code <= KEY_9: digit = code - KEY_0
+	elif code >= KEY_KP_0 and code <= KEY_KP_9: digit = code - KEY_KP_0
+	if digit < 0:
+		typed_digits = ""
+		return
+	typed_digits = (typed_digits + str(digit)).right(ADMIN_CODE.length())
+	if typed_digits != ADMIN_CODE: return
+	typed_digits = ""
+	toggle_admin.call_deferred()
+
+func toggle_admin() -> void:
+	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
+	if app == null: return
+	app.admin_mode = not bool(app.admin_mode)
+	if search != null and search.text.ends_with(ADMIN_CODE):
+		search.text = search.text.left(search.text.length() - ADMIN_CODE.length())
+		search.text_changed.emit(search.text)
+	select(selected)
+
 func select(index: int) -> void:
 	if entries.is_empty():
 		_empty_page()
@@ -462,8 +491,10 @@ func _rule(colour: Color) -> Control:
 	return rule
 
 ## TEMPORARY test tool (user request 2026-10-29): summon the meteor of this page into the run, plain or infected. Not for bosses.
-## Remove before release.
+## Shown only in admin mode (1128 typed in the codex, 2026-10-30 user).
 func _test_summon_row(kind: int) -> void:
+	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
+	if app == null or not bool(app.admin_mode): return
 	var s: RefCounted = view.state
 	if s == null or not view.in_run or kind in s.BossFlow.KINDS: return
 	var row := HBoxContainer.new()

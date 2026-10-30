@@ -16,6 +16,8 @@ var shared_leaderboard
 # record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
 # Set by the menu's tutorial entry; the next Run scene is a tutorial and is not recorded.
 var tutorial_mode := false
+## Admin mode for this session: typing 1128 in the codex turns it on or off (2026-10-30 user); it shows the codex test summons.
+var admin_mode := false
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}

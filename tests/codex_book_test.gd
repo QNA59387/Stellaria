@@ -52,11 +52,28 @@ func verify() -> void:
 	var book: Control = panel.book
 	check(book != null and book.entries.size() == order.size() and book.buttons.size() == order.size(), "one list button per meteor")
 	var unknown: int = book.entries.filter(func(e: Dictionary) -> bool: return e.name == "???").size()
-	check(unknown == order.size() - 2 and book.buttons[0].text == "일반" and book.buttons[1].text == "???", "undiscovered meteors read ???")
+	check(unknown == order.size() - 2 and book.buttons[0].text == "중형" and book.buttons[1].text == "???", "undiscovered meteors read ???")
 	check(made[1].get_child_count() == 4 and made[1].find_child("MeteorCodexScroll", true, false) != null, "the column keeps four children")
 	var text: String = book.page_text()
-	check(text.contains("일반") and text.contains("체력") and text.contains("접촉 피해") and text.contains("플레이어 쪽으로"), "the page of a known meteor has its name, numbers and skills")
+	check(text.contains("중형") and text.contains("체력") and text.contains("접촉 피해") and text.contains("플레이어 쪽으로"), "the page of a known meteor has its name, numbers and skills")
 	check(book.preview != null and book.preview.world != null and book.preview.enemy.kind == 0, "the page has a picture of the meteor")
+	# Admin mode (2026-10-30 user): typing 1128 (no input box) shows the test summons; typing it again hides them.
+	var app := root.get_node("App")
+	app.admin_mode = false
+	book.select(0)
+	check(not book.page_text().contains("테스트 소환"), "no test summons outside admin mode")
+	var type_code := func() -> void:
+		for code: int in [KEY_1, KEY_1, KEY_2, KEY_8]:
+			var key := InputEventKey.new()
+			key.keycode = code
+			key.pressed = true
+			book._input(key)
+	type_code.call()
+	await process_frame
+	check(bool(app.admin_mode) and book.page_text().contains("테스트 소환"), "typing 1128 turns admin mode on and shows the test summons")
+	type_code.call()
+	await process_frame
+	check(not bool(app.admin_mode) and not book.page_text().contains("테스트 소환"), "typing 1128 again turns it off")
 	book.buttons[1].emit_signal("pressed")
 	await process_frame
 	check(book.selected == 1 and book.page_text().contains("???") and book.preview == null, "a locked meteor shows ??? and no picture")
