@@ -238,7 +238,8 @@ func _physics_process(dt: float) -> void:
 		# stay fully readable regardless of anything crossing the preview.
 		var perk_local: Rect2 = perk_picker.occlusion_rect()
 		var perk_area := Rect2(perk_picker.position + perk_local.position * perk_picker.scale, perk_local.size * perk_picker.scale).grow(12.0 * OVERSAMPLE)
-		var perk_blocked := not perk_picker.open and not perk_local.size.is_zero_approx() and perk_area.has_point(ship_at)
+		var perk_open := bool(perk_picker.get("open"))
+		var perk_blocked: bool = not perk_open and not perk_local.size.is_zero_approx() and perk_area.has_point(ship_at)
 		perk_picker.modulate.a = move_toward(perk_picker.modulate.a, 0.3 if perk_blocked else 1.0, dt * 4.0)
 	hud.queue_redraw()
 
