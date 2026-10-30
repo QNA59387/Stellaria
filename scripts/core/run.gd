@@ -852,7 +852,7 @@ func _build_ui() -> void:
 	boss_status.name = "BossStatus"
 	boss_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	boss_status.offset_left = 270; boss_status.offset_right = -270 # centred under the clock (2026-10-28: it sat 30 px left)
-	boss_status.offset_top = 84; boss_status.offset_bottom = 204 # 14 px lower so the awakened bar's spikes clear the clock (2026-10-30)
+	boss_status.offset_top = 125; boss_status.offset_bottom = 245 # 55 px lower (GPT fix tool value) so the awakened bar's spikes clear the clock (2026-10-30)
 	boss_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(boss_status)
 	boss_label = Label.new()
