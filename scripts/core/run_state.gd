@@ -271,6 +271,8 @@ var trails: Array[Dictionary] = []
 var hostile: Array[Dictionary] = []
 var hack_shots: Array[Dictionary] = [] # 해킹 (2026-10-28): the purple hack shots in flight
 var ally_shots: Array[Dictionary] = [] # shots of hacked meteors: they hit enemies, never the ship
+var hack_amp_until := -1.0 # a hacked 증폭 amplified the ship until then (Hack.amplify)
+var hack_amp_health := 0.0 # the max health it lent, taken back when it ends
 var hack_charge := 0 # basic attacks counted toward the next hack shot
 var hack_flame_clock := 0.0
 var infected_dash_echoes: Array[Dictionary] = []
@@ -579,6 +581,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 최후의 반격 works once a run (user 2026-10-28; it recharged every LAST_WORD_RECHARGE s).
 	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
+	if Hack.amp_on(self): target_velocity *= 1.0 + Hack.AMP_SPEED # a hacked 증폭 (2026-10-30)
 	if not dying and ult_rewind <= 0.0:
 		var decay := exp(-4.5 * dt)
 		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
@@ -712,6 +715,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
 		Hack.step_ally_attack(self, enemy, enemy_dt)
+		if Hack.steer_hacked(self, enemy, enemy_dt):
+			# A hacked meteor works for the ship (Hack.steer_hacked); the shooting kinds still fire, at enemies.
+			if int(enemy.kind) in [6, 7, 8] and EnemyCombat.advance(enemy, enemy_dt): EnemyCombat.fire(self, enemy)
+			continue
 		if SpecialEnemies.step(self, enemy, enemy_dt, dt):
 			_infected_chase(enemy, enemy_dt)
 			continue
@@ -1744,7 +1751,7 @@ func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
-	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * Synergy.attack_factor(self)
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self)
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:

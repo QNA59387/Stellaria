@@ -2807,6 +2807,7 @@ func _draw_boss_special() -> void:
 	# Hazards include the marks of #5 (drawn by BossPatternView since the 2026-10-20 quality pass).
 	BossPatternView.hazards(self, state, glows)
 	BossPatternView.dash_gimmicks(self, state, glows)
+
 	# #23: the cutter itself rides the head of every slash, trailing its ribbon.
 	for slash: Dictionary in state.boss_slashes:
 		var p: float = state.BossMoves.slash_progress(slash)
@@ -2830,6 +2831,48 @@ func _draw_boss_special() -> void:
 		draw_arc(warp.pos,89,0,TAU,56,Color("ff8f5f"),3,false)
 		draw_string(UI_FONT,warp.pos+Vector2(-60,-97),"도약 경고 %.1f" % warp.life,HORIZONTAL_ALIGNMENT_CENTER,120,18,Color("ffbc7f"))
 	for core: Dictionary in state.boss_cores: _draw_absorb_core(core)
+
+## The clock laser does not fire along every radial line. It starts at one edge and rotates through the configured arc.
+## Show that swept area as one restrained sector so the warning cannot be mistaken for a simultaneous straight-line volley.
+func _draw_clock_laser_warning(hazard: Dictionary, color: Color) -> void:
+	var origin: Vector2 = hazard.from
+	var ready := clampf(float(hazard.age) / maxf(0.01, float(hazard.delay)), 0.0, 1.0)
+	var start_angle := float(hazard.start)
+	var direction := 1.0 if float(hazard.speed) >= 0.0 else -1.0
+	var sweep_angle := direction * absf(float(hazard.get("arc", PI)))
+	var reach := 1600.0
+	var steps := 36
+	var sector := PackedVector2Array([origin])
+	var outer_arc := PackedVector2Array()
+	for index in steps + 1:
+		var angle := start_angle + sweep_angle * float(index) / float(steps)
+		sector.append(origin + Vector2.from_angle(angle) * reach)
+		outer_arc.append(origin + Vector2.from_angle(angle) * 300.0)
+	# Keep the interior dark enough that bullets remain readable; the boundaries and arrows carry the warning.
+	draw_colored_polygon(sector, Color(color, 0.035 + 0.055 * ready))
+	draw_polyline(outer_arc, Color(color.lerp(Color.WHITE, 0.22), 0.50 + 0.25 * ready), 3.0, false)
+	var start_dir := Vector2.from_angle(start_angle)
+	var end_dir := Vector2.from_angle(start_angle + sweep_angle)
+	draw_line(origin, origin + start_dir * reach, Color(0.03, 0.01, 0.04, 0.62), 8.0, false)
+	draw_line(origin, origin + start_dir * reach, Color(color.lerp(Color.WHITE, 0.45), 0.72 + 0.20 * ready), 3.0 + 1.5 * ready, false)
+	draw_dashed_line(origin, origin + end_dir * reach, Color(color.lerp(Color.WHITE, 0.20), 0.38 + 0.28 * ready), 2.0, 18.0, false)
+	# A short charge arc fills from the real start toward the real end while the firing timer counts down.
+	var charge_arc := PackedVector2Array()
+	var charge_steps := maxi(2, int(32.0 * ready))
+	for index in charge_steps + 1:
+		var fraction := ready * float(index) / float(charge_steps)
+		charge_arc.append(origin + Vector2.from_angle(start_angle + sweep_angle * fraction) * 222.0)
+	if charge_arc.size() > 1:
+		draw_polyline(charge_arc, Color(1.0, 0.88, 0.72, 0.55 + 0.35 * ready), 4.0, false)
+	# Chevrons point along the tangent, making clockwise/counter-clockwise motion readable without text.
+	for arrow_index in 5:
+		var fraction := 0.14 + float(arrow_index) * 0.18
+		var angle := start_angle + sweep_angle * fraction
+		var radial := Vector2.from_angle(angle)
+		var tangent := Vector2.from_angle(angle + direction * PI * 0.5)
+		var tip := origin + radial * 270.0
+		draw_polyline(PackedVector2Array([tip - tangent * 15.0 + radial * 8.0, tip, tip - tangent * 15.0 - radial * 8.0]), Color(1.0, 0.88, 0.72, 0.55 + 0.35 * ready), 3.0, false)
+	draw_circle(origin, 9.0 + 4.0 * ready, Color(color, 0.70 + 0.20 * ready))
 
 ## 흡수 코어 (a boss pattern): a faceted crystal lit from inside, ringed by turning arcs, pulling streams of light in from all round; a beam with
 ## flowing sparks ties it to the boss, whose body wears a hexagon shield while the core lives. Its life shows as a ring, its health as a bar.
@@ -3098,6 +3141,8 @@ func _draw_world() -> void:
 		elif kind in NeonKinds.KINDS and not _arrow(enemy):
 			# Nine more special kinds as neon crystals (sample sheet 2026-10-14).
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
+			# A hacked meteor faces what it fights, not the ship (2026-10-30 user).
+			if int(enemy.get("hacked_left", 0)) > 0: looks_at = Vector2(enemy.get("hack_look", Vector2(enemy.pos) + Vector2(0, 60)))
 			# 절대영도: the cannons stay where they pointed when the freeze began (user report 2026-10-22: they kept turning to the ship).
 			if float(state.ult_freeze) > 0.0:
 				if not _frozen_looks.has(int(enemy.id)): _frozen_looks[int(enemy.id)] = looks_at
@@ -3451,16 +3496,16 @@ func _draw_world() -> void:
 			var rv: Vector2 = Vector2(bullet.velocity).normalized() if Vector2(bullet.velocity).length_squared() > 1.0 else Vector2.RIGHT
 			var spin_r: float = real_elapsed * 5.0 + float(bullet.get("age", 0.0)) * 3.0
 			var ribbon := PackedVector2Array([rp, rp - rv * 18.0 + rv.orthogonal() * sin(real_elapsed * 14.0) * 5.0, rp - rv * 34.0])
-			draw_polyline_colors(ribbon, PackedColorArray([Color(0.75, 0.35, 1.0, 0.9), Color(0.45, 0.12, 0.85, 0.5), Color(0.2, 0.04, 0.4, 0.0)]), 5.0, true)
+			draw_polyline_colors(ribbon, PackedColorArray([Color(0.75, 0.35, 1.0, 0.9), Color(0.45, 0.12, 0.85, 0.5), Color(0.2, 0.04, 0.4, 0.0)]), 5.0, false)
 			var star := PackedVector2Array()
 			for k in 8:
 				star.append(rp + Vector2.from_angle(spin_r + float(k) * TAU / 8.0) * (13.0 if k % 2 == 0 else 5.0))
 			draw_colored_polygon(star, Color(0.47, 0.14, 0.91))
 			star.append(star[0])
-			draw_polyline(star, Color(0.85, 0.7, 1.0), 1.5, true)
-			for k in 6:
-				var a0: float = -spin_r * 0.7 + float(k) * TAU / 6.0
-				draw_arc(rp, 17.0, a0, a0 + 0.5, 4, Color(0.75, 0.45, 1.0, 0.8), 1.5, true)
+			draw_polyline(star, Color(0.85, 0.7, 1.0), 1.5, false) # plain lines, 3 dashes (2026-10-30 perf: was antialiased, 6)
+			for k in 3:
+				var a0: float = -spin_r * 0.7 + float(k) * TAU / 3.0
+				draw_arc(rp, 17.0, a0, a0 + 0.8, 4, Color(0.75, 0.45, 1.0, 0.8), 1.5, false)
 			draw_circle(rp, 4.0, Color(0.02, 0.0, 0.05))
 			glows.append([rp, 30.0, Color(0.55, 0.2, 1.0, 0.6)])
 			continue
@@ -3492,16 +3537,7 @@ func _draw_world() -> void:
 		var active: bool = float(hazard.age) >= float(hazard.delay)
 		var color: Color = hazard.get("colour", state.BossFlow.COLORS[int(hazard.source)])
 		if hazard.get("clock", false) and not active:
-			# The sweep to come (2026-10-23): a fan of danger lines over the whole arc, from the boss outward.
-			var warn: float = clampf(float(hazard.age) / maxf(0.01, float(hazard.delay)), 0.0, 1.0)
-			var arc: float = float(hazard.get("arc", PI))
-			var sweep_dir: float = signf(float(hazard.speed))
-			for k in 13:
-				var a: float = float(hazard.start) + sweep_dir * arc * float(k) / 12.0
-				var tip: Vector2 = Vector2(hazard.from) + Vector2.from_angle(a) * 1500.0
-				draw_line(hazard.from, tip, Color(color, 0.12 + 0.18 * warn), 14.0, false)
-				draw_line(hazard.from, tip, Color(color.lerp(Color.WHITE, 0.35), 0.45 + 0.45 * warn), 3.0 if k % 3 else 5.0, false)
-			draw_arc(hazard.from, 120.0, float(hazard.start), float(hazard.start) + sweep_dir * arc * warn, 40, Color(color, 0.85), 5.0, false)
+			_draw_clock_laser_warning(hazard, color)
 			continue
 		if hazard.get("clock", false):
 			# The clock laser: two stretches of beam with the gap between them.
@@ -3861,11 +3897,20 @@ func _draw_hack(glows: Array) -> void:
 		draw_circle(p, 3.0, Color(0.9, 0.75, 1.0))
 		glows.append([p, 34.0, Color(HACK_GLOW, 0.7)])
 	for bullet: Dictionary in state.ally_shots:
-		var v: Vector2 = Vector2(bullet.velocity).normalized()
-		var r2: float = float(bullet.get("radius", 5.0))
-		draw_line(Vector2(bullet.pos) - v * 16.0, bullet.pos, Color(HACK_GLOW, 0.45), r2 * 1.2, true)
-		draw_circle(bullet.pos, r2 + 1.5, HACK_DEEP)
-		draw_circle(bullet.pos, r2 * 0.55, Color(0.85, 0.7, 1.0))
+		# 2026-10-30 (user: they looked cheap next to the meteors' own shots): a violet plasma bolt -- a tapering trail, a pointed
+		# glowing body along its flight, a white-hot heart and a soft halo.
+		var v: Vector2 = Vector2(bullet.velocity).normalized() if Vector2(bullet.velocity).length_squared() > 1.0 else Vector2.RIGHT
+		var side: Vector2 = v.orthogonal()
+		var p2: Vector2 = bullet.pos
+		var r2: float = clampf(float(bullet.get("radius", 5.0)), 4.0, 12.0)
+		draw_colored_polygon(PackedVector2Array([p2 + side * r2 * 0.9, p2 - v * r2 * 5.5, p2 - side * r2 * 0.9]), Color(HACK_GLOW, 0.28))
+		draw_colored_polygon(PackedVector2Array([p2 + side * r2 * 0.55, p2 - v * r2 * 3.2, p2 - side * r2 * 0.55]), Color(0.75, 0.5, 1.0, 0.55))
+		var body := PackedVector2Array([p2 + v * r2 * 1.9, p2 + side * r2 * 1.05, p2 - v * r2 * 1.1, p2 - side * r2 * 1.05])
+		draw_colored_polygon(body, Color(0.55, 0.22, 0.95))
+		body.append(body[0])
+		draw_polyline(body, Color(0.9, 0.78, 1.0, 0.9), 1.5, false)
+		draw_circle(p2 + v * r2 * 0.25, r2 * 0.5, Color(0.97, 0.92, 1.0))
+		glows.append([p2, r2 * 4.5, Color(HACK_GLOW, 0.6)])
 
 ## The hack moment (scan lines, a broken hex pulse and flying glitch bits), its end (bits shrinking inward), a 논리 폭탄 burst and a
 ## shot stopped by a boss.

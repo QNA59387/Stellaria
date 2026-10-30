@@ -64,7 +64,7 @@ func _draw() -> void:
 	if key_text != "": key_width = FONT_NUM.get_string_size(key_text, HORIZONTAL_ALIGNMENT_LEFT, -1, chip_size).x + 22.0
 	var x := 28.0
 	if centred: x = (size.x - name_width - (key_width + 12.0 if key_text != "" else 0.0)) * 0.5
-	draw_string(font, Vector2(x, baseline), name_text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40.0, name_size, text_colour)
+	draw_string(font, Vector2(x, baseline), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1 if centred else size.x - 40.0, name_size, text_colour) # centred names are never cut (2026-10-30: 이름 수정 read 이름 수)
 	if key_text != "":
 		var chip := Rect2(Vector2(x + name_width + 12.0, 0) if centred else Vector2(size.x - key_width - 16.0, 0), Vector2(key_width, 28))
 		chip.position.y = (size.y - chip.size.y) * 0.5

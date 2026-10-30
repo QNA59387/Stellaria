@@ -213,10 +213,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			var width := roundi(s.Effects.SUN_HALF_WIDTH * 2.0) if s != null else 169
 			return "기체가 있는 세로줄 전체(너비 %d)를 태웁니다." % width
 		"잃은 체력":
-			if s == null: return "체력을 잃을수록 공격력과 공격 속도가 오릅니다. 체력 30% 이하에서 최대."
-			var atk: float = s.stat("crisis_atk") / 70.0 if s != null else 0.0
-			var rate: float = s.stat("crisis_rate") / 70.0 if s != null else 0.0
-			return "잃은 체력 1%%마다 공격력 +%s%%, 공격 속도 +%s%%.\n체력 30%% 이하에서 최대." % ["%.2f" % atk, "%.2f" % rate]
+			return "체력을 잃을수록 이 카드에 적힌 효과가 커집니다.\n체력 30% 이하에서 최대."
 		"체력 비례": return "번개에 맞은 운석의 남은 체력에 비례한 추가 피해.\n일반 운석은 공격력 30배, 보스는 3배까지."
 		"체력 높은 운석": return "운석의 최대 체력 300마다 표시 수치만큼 피해 증가.\n최대 체력 900 이상에서 최대 3배."
 		"탄 크기": return "탄이 커져서 맞히기 쉬워집니다."
@@ -319,7 +316,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "하늘에서 떨어져 반경 %d 안에 광역 피해를 줍니다." % roundi(radius)
 		"해킹":
 			var parts: Array = [s.Hack.need(s), s.Hack.length(s), s.Hack.limit(s), roundi(s.Hack.power(s) * 100.0)] if s != null else [5, 5, 1, 0]
-			return "공격 %d회마다 해킹탄을 쏩니다.\n맞은 운석은 공격 %d회 동안 아군이 됩니다.\n동시 %d명 · 추가 피해 %d%% (보스 제외)" % parts
+			return "공격 %d회마다 해킹탄을 쏩니다.\n맞은 운석은 공격 %d회 동안 아군이 됩니다.\n해킹된 운석이 받는 피해는 0.25초마다 10%%씩 들어가고,\n해킹이 풀리면 남은 피해가 150%%로 폭발합니다.\n동시 %d명 · 추가 피해 %d%% (보스·감염체 제외)" % parts
 		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승\n40% 확률로 5~30% 하락"
 		"대쉬":
 			var cells: int = roundi(s.max_stamina() / 20.0) if s != null else 3
@@ -450,6 +447,11 @@ static func _zone_text(s: RefCounted) -> String:
 
 ## A term's text on a given card (CardView): 광역 피해 there works out the card's own percent with the attack now.
 static func explain_on(s: RefCounted, term: String, card: Dictionary) -> String:
+	if term == "잃은 체력" and String(card.get("line_id", "")) in ["crisis_atk", "crisis_rate"]:
+		var stat_name := "공격력" if String(card.line_id) == "crisis_atk" else "공격 속도"
+		var value := float(card.get("value", 0.0))
+		var per_missing := ("%.2f" % (value / 70.0)).trim_suffix("0").trim_suffix(".")
+		return "이 카드 선택 시 잃은 체력 1%%마다 %s +%s%%.\n체력 30%% 이하에서 최대 +%s%%." % [stat_name, per_missing, _pct(value)]
 	if term == "광역 피해":
 		var found := RegEx.create_from_string("광역 피해 (\\d+)%").search(String(card.get("description", "")))
 		if found != null:

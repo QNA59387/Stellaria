@@ -43,6 +43,16 @@ static func active(stats: Dictionary, group: String) -> bool:
 	return false
 
 static func card_allowed(stats: Dictionary, card: Dictionary) -> bool:
+	var effect := String(card.get("effect", card.get("id", "")))
+	if effect in ["seeker_life", "seeker_speed", "seeker_dmg"] and float(stats.get("seeker", 0)) <= 0: return false
+	if effect == "summon_rate" and float(stats.get("drone", 0)) <= 0: return false
+	if effect == "summon_link" and float(stats.get("drone", 0)) + float(stats.get("orbit", 0)) <= 0: return false
+	if effect == "bullet_size" and float(stats.get("perk_laser", 0)) > 0: return false
+	if effect == "arc_reach": return float(stats.get("cascade", 0)) > 0
+	if effect == "exec_pct" and minf(0.5, 0.25 * float(stats.get("execute", 0))) + 0.01 * float(stats.get("exec_pct", 0)) >= 0.5: return false
+	if effect == "drone" and float(stats.get("drone", 0)) >= 7: return false
+	# Cards that count or strengthen summons wait until there is a summon (2026-10-30 user: 총사령관 offered with none).
+	if effect in ["summon_cmd", "summon_dmg"] and float(stats.get("drone", 0)) + float(stats.get("orbit", 0)) + float(stats.get("seeker", 0)) + float(stats.get("nebula", 0)) <= 0: return false
 	if String(card.get("effect", "")) not in MODIFIER_CARDS: return true
 	var tags := tags_of(card)
 	return tags.is_empty() or active(stats, String(tags[0]))
@@ -427,8 +437,9 @@ static func ray_exit(field: Rect2, from: Vector2, direction: Vector2) -> Array:
 ## 레이저: one hit-scan beam from `from` along `direction`. It pierces everything, has unlimited reach and bounces off the
 ## wall once; each segment does 70% of the shot's damage to every enemy on it, the reflected one +50% on top. The shot's card
 ## effects apply to the first twelve targets of the whole beam.
-static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float, crit: bool = false) -> void:
+static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float, crit: bool = false, disrupt: bool = false) -> void:
 	var shot := {"crit": crit, "damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
+	shot.disrupt = disrupt
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
 	var base: float = amount * 1.3 * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]

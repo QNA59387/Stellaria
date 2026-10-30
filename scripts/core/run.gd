@@ -138,6 +138,8 @@ var special_card_key := ""
 var special_preview_index := -1
 var special_preview_stage := 0
 var special_preview_revision := 0
+## A special card refused a turn (nothing after its face, 2026-10-30 user): {index, at card_age}; CardView shakes it and flashes red.
+var card_denied := {}
 var special_hint: Label
 var special_buttons: Array[Button] = []
 # Source main.py card_reveal_age/cards_ready for a level-up draw: card i starts at
@@ -698,6 +700,7 @@ func _build_ui() -> void:
 	# Top centre: level, clock and the experience bar.
 	var middle := VBoxContainer.new()
 	middle.name = "Progress"
+	middle.z_index = 5 # the clock stays above the final boss bar's spikes and wings (2026-10-30 user: they hid it)
 	middle.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	middle.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	middle.offset_top = 16
@@ -849,7 +852,7 @@ func _build_ui() -> void:
 	boss_status.name = "BossStatus"
 	boss_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	boss_status.offset_left = 270; boss_status.offset_right = -270 # centred under the clock (2026-10-28: it sat 30 px left)
-	boss_status.offset_top = 70; boss_status.offset_bottom = 190
+	boss_status.offset_top = 84; boss_status.offset_bottom = 204 # 14 px lower so the awakened bar's spikes clear the clock (2026-10-30)
 	boss_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(boss_status)
 	boss_label = Label.new()
@@ -1094,6 +1097,11 @@ func buff_icon_entries() -> Dictionary:
 	if state.player_burn_ticks > 0:
 		wanted["player_burn"] = {"glyph": "status:burn", "color": Icons.STATUS_COLORS.burn, "part": clampf(float(state.player_burn_ticks) / 5.0, 0.0, 1.0), "caption": "%d" % state.player_burn_ticks, "urgent": false,
 			"tooltip": "화상: 1초마다 피해를 입습니다  ·  %d번 남음" % state.player_burn_ticks}
+	if State.Hack.amp_on(state):
+		# A hacked 증폭 amplified the ship (2026-10-30 user).
+		var amp_left: float = float(state.hack_amp_until) - float(state.elapsed)
+		wanted["hack_amp"] = {"glyph": "overcharge", "color": Color(1.0, 0.32, 0.4), "part": clampf(amp_left / State.Hack.AMP_TIME, 0.0, 1.0), "caption": "%.1f" % amp_left,
+			"urgent": amp_left <= 3.0, "tooltip": "증폭: 공격력 +30% · 최대 체력 +30% · 이동 속도 +15%  ·  남은 시간 %.1f초" % amp_left}
 	for kind: String in state.active_buffs:
 		var left := float(state.active_buffs[kind])
 		# A refreshed buff can exceed its base time; the sweep is measured against the longest seen.
@@ -1560,6 +1568,7 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 	# 2026-10-29 (user): the face is the next stage (stage 1 when none is owned); right click shows only the stages after it, then the
 	# face again. A card with nothing after its face does not turn over.
 	if event.is_action_pressed("reroll_card") and state.special_draw and index >= 0 and index < state.cards.size() and special_preview_index != index and int(state.owned.get(state.cards[index].id, 0)) + 2 > int(state.cards[index].cap):
+		card_denied = {"index": index, "at": card_age}
 		get_viewport().set_input_as_handled()
 		return
 	# 등급 상승 by right click on the card under the mouse (user 2026-10-29), in the ordinary draw while tries are left.

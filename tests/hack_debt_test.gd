@@ -1,5 +1,5 @@
 extends SceneTree
-## A hacked meteor takes hits over 10 s (2.5% every 0.25 s) and the rest at once when the hack ends (user 2026-10-29).
+## A hacked meteor takes hits over 10 s (10% every 0.25 s) and the rest at 150% (user 2026-10-30) when the hack ends (user 2026-10-29).
 const State = preload("res://scripts/core/run_state.gd")
 var checks := 0
 var failures := 0
@@ -17,7 +17,7 @@ func run() -> void:
 	s.Effects.hit(s, "main", e, 400.0, false)
 	check(is_equal_approx(float(e.hp), 10000.0), "a hit on a hacked meteor waits")
 	s.Hack.step_debts(s, 0.25)
-	check(float(e.hp) < 10000.0 and float(e.hp) > 9980.0, "0.25 s later it pays 2.5%% (%.1f)" % float(e.hp))
+	check(float(e.hp) < 10000.0 and float(e.hp) > 9940.0, "0.25 s later it pays 10%% (%.1f)" % float(e.hp))
 	var before: float = float(e.hp)
 	check(s.Hack.outstanding_debt(e) > 300.0 and not s.Hack.doomed_by_debt(e), "the remaining burst can be queried for targeting")
 	s.Hack.release(s, e)

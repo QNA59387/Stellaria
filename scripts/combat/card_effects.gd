@@ -20,7 +20,7 @@ const MASSES := [0.8,0.36,3.0,1.45,0.9,1.2,0.95,1.2,1.6,2.25,3.6,0.8,1.1,INF,INF
 static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: bool = true, count_health_damage: bool = true, tag: String = "") -> void:
 	if bool(enemy.get("untargetable", false)): return
 	if enemy.hp <= 0 or amount <= 0: return
-	# A hacked meteor takes a hit over 10 s instead (2026-10-29 user): 2.5% of it every 0.25 s; what is left lands when the hack ends.
+	# A hacked meteor takes a hit in drips instead (2026-10-30 user): 10% of it every 0.25 s while hacked; the rest bursts at 150% when the hack ends.
 	if s.Hack.is_hacked(enemy) and tag != "hack_drip" and tag != "hack_burst":
 		s.Hack.defer(enemy, amount)
 		return
@@ -339,6 +339,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				bullet.target_locked = true
 				bullet.target_pos = s.player
 				bullet.turn_left = 0.35
+				if bool(bullet.get("void_rift", false)): bullet.velocity = Vector2(bullet.velocity) * 6.0 # 40% -> 240%: slow, then a sudden dash
 			if float(bullet.get("turn_left",0)) > 0:
 				var current_angle: float = bullet.velocity.angle()
 				var target_angle: float = bullet.pos.angle_to_point(bullet.target_pos)

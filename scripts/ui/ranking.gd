@@ -75,6 +75,8 @@ func _reload_rows() -> void:
 	rows = shared.merged_rows(local) if show_shared and shared != null and shared.is_enabled() else local
 
 func _on_shared_rows_changed() -> void:
+	var before_rows := rows.duplicate(true)
+	var before_detail: Variant = detail_row.duplicate(true) if detail_row != null else null
 	_reload_rows()
 	if detail_row != null:
 		var detail_id := String(detail_row.get("id", ""))
@@ -84,10 +86,14 @@ func _on_shared_rows_changed() -> void:
 				detail_row = row
 				break
 	if admin_state in ["pin", "edit", "delete"]: return
+	# The server is polled every few seconds; nothing changed means nothing is rebuilt (2026-10-30 user: the 상세 통계 page jumped back
+	# to the top every poll).
+	if rows == before_rows and detail_row == before_detail: return
 	if is_inside_tree(): render()
 
 func _on_shared_status_changed(_text: String) -> void:
 	if admin_state in ["pin", "edit", "delete"]: return
+	if detail_row != null: return # a record's page shows no connection status
 	if is_inside_tree(): render()
 
 func toggle_source() -> void:
@@ -332,7 +338,24 @@ func _title(text: String, size: int = 40, tag: String = "") -> Label:
 	column.add_child(label)
 	return label
 
+## The scroll of the list or the record page, kept across a rebuild of the same view.
+func _scroll_now() -> ScrollContainer:
+	if column == null: return null
+	return column.find_child("DetailScroll" if detail_row != null else "RankingScroll", true, false) as ScrollContainer
+
 func render() -> void:
+	var view_key := "%s:%d:%d" % [String(detail_row.get("id", "")) if detail_row != null else "", detail_tab, tab]
+	var old_scroll := _scroll_now()
+	var keep_y := old_scroll.scroll_vertical if old_scroll != null and view_key == _last_view_key else 0
+	_last_view_key = view_key
+	_render_body()
+	if keep_y > 0:
+		var fresh := _scroll_now()
+		if fresh != null: (func() -> void: if is_instance_valid(fresh): fresh.scroll_vertical = keep_y).call_deferred()
+
+var _last_view_key := ""
+
+func _render_body() -> void:
 	for child: Node in column.get_children():
 		column.remove_child(child)
 		child.queue_free()
@@ -407,7 +430,7 @@ func render() -> void:
 		row_buttons.append(button)
 		var everywhere: bool = show_shared and shared != null and shared.can_admin()
 		if admin_state == "active" and (everywhere or local_row_ids.has(String(row.get("id", "")))):
-			var edit := _button("이름 수정", begin_edit.bind(row), line, 130.0)
+			var edit := _button("이름 수정", begin_edit.bind(row), line, 150.0)
 			edit.tooltip_text = "모든 컴퓨터에 반영됩니다." if everywhere else "이 PC에 저장된 기록만 수정합니다."
 			var remove := _button("삭제", begin_delete.bind(row), line, 100.0)
 			remove.tooltip_text = "모든 컴퓨터에 반영됩니다." if everywhere else "이 PC에 저장된 기록만 삭제합니다."

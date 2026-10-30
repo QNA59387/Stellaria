@@ -117,10 +117,14 @@ func _process(_dt: float) -> void:
 	var moving: bool = not is_equal_approx(before_lift, _lift) or not is_equal_approx(before_dim, _dim) or not is_equal_approx(before_reverse, _reverse)
 	_redraw_elapsed += _dt
 	var upgrading: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < 1.6
-	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving or upgrading
+	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving or upgrading or _denied() >= 0.0
 	# A glitch card keeps moving (2026-10-28 user request: its glitch should animate), redrawn at 30 Hz only.
 	var glitchy: bool = index < run.state.cards.size() and (run.state.cards[index].has("glitch") or bool(run.state.cards[index].get("glitch_family", false)))
 	if glitchy and not active and _redraw_elapsed >= 1.0 / 30.0: active = true
+	# A turned high rarity keeps its embers rising even when the mouse is on another card (2026-10-30 user: the special card froze
+	# mid-animation when pointing elsewhere); 30 Hz is enough for them.
+	var embers: bool = revealed >= 0.0 and float(run.card_age) - revealed >= FLIP_TIME and _tier() >= 3
+	if embers and not active and _redraw_elapsed >= 1.0 / 30.0: active = true
 	# Animated cards used to redraw at 30 Hz even when the game was running at 60 Hz,
 	# which made flipping and hover motion feel like frame drops.
 	if hovered != _was_hovered or (_was_active and not active) or (active and _redraw_elapsed >= 1.0 / 60.0):
@@ -196,8 +200,18 @@ func _center(dealt: float) -> Vector2:
 func _rand(k: int, salt: int) -> float:
 	return Visuals.noise(index * 977 + salt * 131 + int(run.card_key.hash() % 9973), k * 7 + salt)
 
-## Position offset of the card from the shake that follows the reveal of a high rarity.
+## How far into the refusal shake this card is (0..1), or -1: a special card with nothing to turn over to (2026-10-30 user).
+const DENY_TIME := 0.45
+func _denied() -> float:
+	var deny: Dictionary = run.card_denied
+	if deny.is_empty() or int(deny.index) != index: return -1.0
+	var t := float(run.card_age) - float(deny.at)
+	return t / DENY_TIME if t >= 0.0 and t < DENY_TIME else -1.0
+
+## Position offset of the card from the shake that follows the reveal of a high rarity, or a refusal's quick side to side buzz.
 func _shake(since: float, tier: int) -> Vector2:
+	var deny := _denied()
+	if deny >= 0.0: return Vector2(sin(deny * TAU * 6.0) * 9.0 * (1.0 - deny), 0.0)
 	if since < FLIP_TIME * 0.5 or since > FLIP_TIME * 0.5 + 0.28 or tier < 3: return Vector2.ZERO
 	var left := 1.0 - (since - FLIP_TIME * 0.5) / 0.28
 	var strength := 3.0 + float(tier - 3) * 1.4
@@ -416,6 +430,18 @@ func _draw() -> void:
 	else:
 		_draw_front(rect, card, tier, since)
 	_draw_upgrade_fx(rect)
+	# Refused: a red rim and a crossed circle blink twice over the card while it buzzes.
+	var deny := _denied()
+	if deny >= 0.0:
+		var blink := 1.0 if fposmod(deny * 4.0, 2.0) < 1.0 else 0.35
+		var red := Color(1.0, 0.22, 0.25, blink * (1.0 - deny * 0.6))
+		var loop := _cut_points(rect.grow(4.0))
+		loop.append(loop[0])
+		draw_polyline(loop, red, 5.0, true)
+		draw_colored_polygon(_cut_points(rect), Color(1.0, 0.1, 0.12, 0.18 * blink * (1.0 - deny)))
+		var mid := rect.get_center()
+		draw_arc(mid, 34.0, 0.0, TAU, 40, red, 6.0, true)
+		draw_line(mid + Vector2(-24, -24), mid + Vector2(24, 24), red, 6.0, true)
 	# A card that can be acted on wears a pulsing frame along its cut corners (2026-10-30 user): green when 강화 can try it (first),
 	# else yellow when 새로고침 can change it.
 	var frame_colour: Variant = null

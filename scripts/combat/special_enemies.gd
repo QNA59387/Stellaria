@@ -419,7 +419,8 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 	for i in count:
 		if s.hostile.size() >= 240: break
 		var angle := i*TAU/count
-		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
+		# Infected (2026-10-30 user: it lagged with its rifts hanging about): the rifts crawl out at 40% for 1 s, then lock on and dash.
+		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed*(0.4 if infected else 1.0),
 			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":7.0,
 			"source":19,"age":0.0,"temporal":true,"no_summon":bool(e.get("summoned",false)),"void_rift":infected and not bool(e.get("mini",false)),"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
 			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})

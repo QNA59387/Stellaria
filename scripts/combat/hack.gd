@@ -44,8 +44,10 @@ static func allowed(stats: Dictionary, card: Dictionary) -> bool:
 static func is_hacked(enemy: Dictionary) -> bool:
 	return int(enemy.get("hacked_left", 0)) > 0
 
+## Infected meteors cannot be hacked (2026-10-30 user).
 static func hackable(enemy: Dictionary) -> bool:
-	return enemy.hp > 0 and int(enemy.kind) not in BOSS_KINDS and not bool(enemy.get("heal_crystal", false)) and not bool(enemy.get("untargetable", false))
+	return enemy.hp > 0 and int(enemy.kind) not in BOSS_KINDS and not bool(enemy.get("heal_crystal", false)) and not bool(enemy.get("untargetable", false)) \
+		and not bool(enemy.get("infected", false))
 
 static func need(s: RefCounted) -> int:
 	return maxi(2, HACK_EVERY - int(s.stat("hack_need")))
@@ -101,7 +103,7 @@ static func release(s: RefCounted, enemy: Dictionary) -> void:
 	enemy.hack_debt = []
 	if owed > 0.0 and enemy.hp > 0:
 		s.effect.emit("hack_burst", enemy.pos, Vector2.ZERO, float(enemy.radius))
-		s.Effects.hit(s, String(s.dmg_source), enemy, owed, false, true, "hack_burst")
+		s.Effects.hit(s, String(s.dmg_source), enemy, owed * BURST_SHARE, false, true, "hack_burst")
 
 static func outstanding_debt(enemy: Dictionary) -> float:
 	var owed := 0.0
@@ -113,10 +115,12 @@ static func outstanding_debt(enemy: Dictionary) -> float:
 static func doomed_by_debt(enemy: Dictionary) -> bool:
 	return is_hacked(enemy) and enemy.hp > 0.0 and outstanding_debt(enemy) >= float(enemy.hp)
 
-## Hits on a hacked meteor wait (2026-10-29 user): each is paid DEBT_SHARE of it every DEBT_STEP s for DEBT_TICKS ticks (10 s).
+## Hits on a hacked meteor wait (2026-10-30 user): each is paid DEBT_SHARE of it every DEBT_STEP s for as long as the hack lasts (up
+## to DEBT_TICKS ticks); what is still owed when the hack ends bursts at BURST_SHARE of it.
 const DEBT_STEP := 0.25
-const DEBT_TICKS := 40
-const DEBT_SHARE := 0.025
+const DEBT_TICKS := 10
+const DEBT_SHARE := 0.10
+const BURST_SHARE := 1.5
 static func defer(enemy: Dictionary, amount: float) -> void:
 	var debt: Array = enemy.get("hack_debt", [])
 	debt.append([amount * DEBT_SHARE, DEBT_TICKS])
@@ -145,6 +149,7 @@ static func step_debts(s: RefCounted, dt: float) -> void:
 ## unhacked enemy within reach, 논리 폭탄 hacks everything around each hit. Finite: each enemy is hit once per shot.
 static func step(s: RefCounted, dt: float) -> void:
 	step_debts(s, dt)
+	step_amplify(s)
 	for shot: Dictionary in s.hack_shots.duplicate():
 		shot.age = float(shot.age) + dt
 		for enemy: Dictionary in s.enemies:
@@ -234,10 +239,114 @@ static func make_ally(s: RefCounted, e: Dictionary, bullet: Dictionary, hostile_
 	bullet.owner = int(e.id)
 	s.ally_shots.append(bullet)
 
+## --- Hacked meteors as the player's tools (2026-10-30 user) ---------------------------------------------------------------------
+## They no longer face or follow the ship: shooters keep a distance from the nearest unhacked enemy and face it; 돌진 / 연속 돌진 /
+## 혜성 stop dead; 증폭 flies to the ship and amplifies it once (AMP_TIME s: attack +30%, max health +30%, speed +15%); 지뢰 flies at
+## an enemy and blows up among them; 소환 hatches hacked small meteors that ram enemies. Returns true: the run skips the meteor's own
+## movement and attacks.
+const AMP_TIME := 10.0
+const AMP_ATTACK := 0.30
+const AMP_HEALTH := 0.30
+const AMP_SPEED := 0.15
+const KEEP_RANGE := 220.0
+const STOPPED_KINDS := [4, 5, 20]
+const TOOL_KINDS := [4, 5, 10, 16, 20, 21] # their own ally shot is replaced by what they do
+const HATCH_PERIOD := 1.6
+
+static func _move(e: Dictionary, desired: Vector2, dt: float, response: float = 3.0) -> void:
+	var decay := exp(-response * dt)
+	e.pos += desired * dt + (Vector2(e.velocity) - desired) * (1.0 - decay) / response
+	e.velocity = desired + (Vector2(e.velocity) - desired) * decay
+
+static func ally_damage(s: RefCounted) -> float:
+	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) + float(s.attack_damage()) * maxf(0.5, power(s))
+
+static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
+	if not is_hacked(e): return false
+	var kind := int(e.kind)
+	e.warning = 0.0
+	e.dash = 0.0
+	e.laser = 0.0
+	if kind in STOPPED_KINDS:
+		_move(e, Vector2.ZERO, dt, 6.0)
+		e.hack_look = Vector2(e.pos) + Vector2(0, 60)
+		return true
+	var speed: float = maxf(60.0, float(e.get("speed", 60.0)))
+	if kind == 10:
+		var to_ship: Vector2 = s.player - Vector2(e.pos)
+		e.hack_look = s.player
+		if not bool(e.get("hack_amp_done", false)):
+			_move(e, to_ship.normalized() * speed * 2.2, dt)
+			if to_ship.length() < float(e.radius) + 70.0:
+				e.hack_amp_done = true
+				amplify(s)
+				s.effect.emit("enemy_buff", s.player, Vector2.ZERO, 60.0) # the 증폭 flash, on the ship
+		else:
+			_move(e, (to_ship - to_ship.normalized() * 140.0) * 1.5 if to_ship.length() > 1.0 else Vector2.ZERO, dt)
+		return true
+	var target := nearest_unhacked(s, e.pos, int(e.id))
+	if target.is_empty():
+		_move(e, Vector2.ZERO, dt)
+		return true
+	var to: Vector2 = Vector2(target.pos) - Vector2(e.pos)
+	var d: float = to.length()
+	e.hack_look = target.pos
+	if kind == 16 or bool(e.get("hack_rammer", false)):
+		# 지뢰 and the hatched rammers fly at it and spend themselves there.
+		_move(e, to.normalized() * speed * (2.4 if kind == 16 else 2.0), dt, 5.0)
+		if d < float(target.radius) + float(e.radius) + 6.0:
+			if kind == 16:
+				var reach: float = s.SpecialEnemies.mine_blast_radius(e)
+				for other: Dictionary in s.enemies.duplicate():
+					if other == e or other.hp <= 0 or is_hacked(other): continue
+					if Vector2(other.pos).distance_to(e.pos) < reach + float(other.radius) * 0.5:
+						s.Effects.hit(s, "hack", other, ally_damage(s) * 4.0, true, true, "")
+				s.effect.emit("hack_blast", e.pos, Vector2.ZERO, reach)
+			else:
+				s.Effects.hit(s, "hack", target, ally_damage(s) * 1.5, true, true, "")
+				s.effect.emit("hack_burst", e.pos, Vector2.ZERO, float(e.radius))
+			s.enemies.erase(e)
+		return true
+	if kind == 21:
+		e.hack_hatch = float(e.get("hack_hatch", 0.4)) - dt
+		if float(e.hack_hatch) <= 0.0 and s.has_minion_slot() and not s.BossFlow.fighting(s):
+			e.hack_hatch = HATCH_PERIOD
+			var child: Dictionary = s.spawn_enemy(Vector2(e.pos) + to.normalized() * float(e.radius), 1)
+			if not child.is_empty():
+				child.hatchling = true
+				child.hack_rammer = true
+				child.hacked_left = int(e.hacked_left)
+				child.hack_since = s.elapsed
+	# Shooters and the rest keep their distance from it, circling a little, and face it.
+	var away := -to.normalized() if d > 1.0 else Vector2.UP
+	var desired := Vector2.ZERO
+	if d > KEEP_RANGE + 40.0: desired = to.normalized() * speed * 0.8
+	elif d < KEEP_RANGE - 40.0: desired = away * speed * 0.8
+	else: desired = away.orthogonal() * speed * 0.35
+	_move(e, desired, dt)
+	return true
+
+## 증폭 on the ship: the meteor's own boost (health +30%, speed +15%) plus attack +30%, for AMP_TIME s; a second one refreshes it.
+static func amplify(s: RefCounted) -> void:
+	if float(s.hack_amp_until) <= float(s.elapsed):
+		s.hack_amp_health = float(s.max_hp) * AMP_HEALTH
+		s.max_hp = float(s.max_hp) + float(s.hack_amp_health)
+		s.hp = float(s.hp) + float(s.hack_amp_health)
+	s.hack_amp_until = float(s.elapsed) + AMP_TIME
+
+static func step_amplify(s: RefCounted) -> void:
+	if float(s.hack_amp_health) <= 0.0 or float(s.hack_amp_until) > float(s.elapsed): return
+	s.max_hp = maxf(1.0, float(s.max_hp) - float(s.hack_amp_health))
+	s.hp = minf(float(s.hp), float(s.max_hp))
+	s.hack_amp_health = 0.0
+
+static func amp_on(s: RefCounted) -> bool:
+	return float(s.hack_amp_until) > float(s.elapsed)
+
 ## Non-shooting and special meteors also fight for the player while hacked. Their own exotic player-facing
 ## patterns stay disabled; instead they fire a clear purple ally shot at the nearest unhacked enemy.
 static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
-	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or dt <= 0.0: return
+	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or int(e.kind) in TOOL_KINDS or bool(e.get("hack_rammer", false)) or dt <= 0.0: return
 	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt
 	if float(e.hack_ally_attack) > 0.0: return
 	var target := nearest_unhacked(s, e.pos, int(e.id))
