@@ -74,6 +74,12 @@ func verify() -> void:
 	type_code.call()
 	await process_frame
 	check(not bool(app.admin_mode) and not book.page_text().contains("테스트 소환"), "typing 1128 again turns it off")
+	type_code.call()
+	await process_frame
+	book.get_parent().remove_child(book)
+	check(not bool(app.admin_mode), "leaving the codex (closing it or another tab) turns admin mode off")
+	made[1].add_child(book)
+	await process_frame
 	book.buttons[1].emit_signal("pressed")
 	await process_frame
 	check(book.selected == 1 and book.page_text().contains("???") and book.preview == null, "a locked meteor shows ??? and no picture")

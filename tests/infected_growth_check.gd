@@ -29,6 +29,20 @@ func go() -> void:
 		check(absf(plain_late / plain_early - 1.45 / 1.15) < 0.01, "%s plain grows 3%%/s" % name)
 	var mine := health_at(16, true, 5.0)
 	check(absf(mine - 1000.0) < 1.0, "infected 지뢰 at final + 5 s has 1000 health (%.1f)" % mine)
+	# A meteor already on the field keeps the health it came with; only later spawns are stronger (2026-10-30 user question).
+	var live := State.new()
+	live.setup(root.get_node("App").source_catalog, 8)
+	live.spawning = false; live.treasure_next = INF; live.elapsed = 900.0; live.surge_time = 895.0
+	live.max_hp = 1.0e9; live.hp = 1.0e9
+	var held: Dictionary = live.spawn_test_enemy(0, true)
+	held.pos = Vector2(640, 200); held.entered = true; held.speed = 0.0
+	var held_max := float(held.max_hp)
+	for f in 600:
+		live.advance_frame(1.0 / 60.0, Vector2.ZERO, live.player + Vector2(0, -300), false)
+		if live.cards.size() > 0: live.cards.clear()
+	check(is_equal_approx(float(held.max_hp), held_max), "a living meteor does not grow after the final boss (%.0f -> %.0f)" % [held_max, float(held.max_hp)])
+	var newer: Dictionary = live.spawn_test_enemy(0, true)
+	check(float(newer.max_hp) > held_max * 1.2, "a meteor spawned 10 s later is stronger (%.0f)" % float(newer.max_hp))
 	# Mini mines stay where they are laid (2026-10-30 user), even with the ship and other meteors about.
 	var s := State.new()
 	s.setup(root.get_node("App").source_catalog, 9)

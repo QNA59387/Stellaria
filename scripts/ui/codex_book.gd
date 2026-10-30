@@ -401,6 +401,11 @@ func _input(event: InputEvent) -> void:
 	typed_digits = ""
 	toggle_admin.call_deferred()
 
+## Leaving the codex -- closing it or moving to another tab, which builds a new book -- ends admin mode (2026-10-30 user).
+func _exit_tree() -> void:
+	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
+	if app != null: app.admin_mode = false
+
 func toggle_admin() -> void:
 	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
 	if app == null: return

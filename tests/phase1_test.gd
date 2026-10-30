@@ -175,7 +175,7 @@ func run_checks() -> void:
 	await process_frame
 	check(current_scene.name == "Run" and current_scene.state.score == 0 and current_scene.state.level == 1, "retry button reloads a clean Run")
 	current_scene.state.finish()
-	result_button(current_scene,"기록 없이 메인 메뉴").pressed.emit()
+	result_button(current_scene,"기록 남기지 않기").pressed.emit()
 	await process_frame
 	await process_frame
 	check(current_scene.name == "MainMenu", "result button returns to menu")

@@ -199,12 +199,12 @@ func verify() -> void:
 	press(KEY_Q)
 	run.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	check(run.state.over and run.modal_kind == "result","nothing happens on the result screen")
-	# User decision 2026-10-13: an unsaved report can only be left through the record entry.
+	# 2026-10-30 user: an unsaved report offers the record entry and 기록 남기지 않기 (no retry without a record by default).
 	var labels: Array = run.modal_column.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
-	check(not app.allow_skip_record and labels.has("기록 입력 / ENTER") and not labels.any(func(text: String) -> bool: return text.contains("기록 없이") or text.contains("다시 출격")),"the report offers only the record entry by default")
+	check(not app.allow_skip_record and labels.has("기록 입력 / ENTER") and labels.has("기록 남기지 않기") and not labels.any(func(text: String) -> bool: return text.contains("기록 없이") or text.contains("다시 출격")),"the report offers the record entry and 기록 남기지 않기 by default")
 	app.allow_skip_record = true; run._render_result()
 	labels = run.modal_column.find_children("*","Button",true,false).map(func(b: Button) -> String: return b.text)
-	check(labels.has("기록 없이 다시 출격") and labels.has("기록 없이 메인 메뉴"),"the trial option brings the two buttons back")
+	check(labels.has("기록 없이 다시 출격") and labels.has("기록 남기지 않기"),"the trial option adds 기록 없이 다시 출격")
 	app.allow_skip_record = false
 	run.queue_free(); await process_frame
 	run = new_run(); await process_frame
