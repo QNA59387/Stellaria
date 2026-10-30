@@ -1447,7 +1447,8 @@ func _show_cards() -> void:
 			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
 			_icon_cell(reroll, CARD_CELL_LEFT if both else CARD_CELL_MID)
 			reroll.add_theme_font_size_override("font_size", 30) # ↻ sits small in the font: drawn larger to match ▲
-			reroll.disabled = state.level_rerolls_left <= 0 or not _card_pickable(i)
+			# Not tied to the card being face up (2026-10-30: it looked darker than 강화 for a card dealt face down); it turns it over.
+			reroll.disabled = state.level_rerolls_left <= 0
 			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침 · 카드에 마우스를 두고 R"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
@@ -1493,11 +1494,12 @@ func _icon_cell(cell: Button, x: float) -> void:
 	cell.add_theme_font_size_override("font_size", 22)
 	cell.add_theme_color_override("font_color", Color(0.72, 0.75, 0.8))
 	cell.add_theme_color_override("font_hover_color", Color(0.92, 0.94, 0.98))
-	cell.add_theme_color_override("font_disabled_color", Color(0.4, 0.42, 0.46))
+	cell.add_theme_color_override("font_disabled_color", Color(0.24, 0.25, 0.28)) # used up: dark grey (2026-10-30 user)
 	for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(0.05, 0.07, 0.11, 0.92) if state_name != "hover" else Color(0.09, 0.12, 0.18, 0.95)
-		box.border_color = Color(0.55, 0.58, 0.64, 0.75 if state_name != "disabled" else 0.3)
+		box.border_color = Color(0.55, 0.58, 0.64, 0.75) if state_name != "disabled" else Color(0.22, 0.23, 0.26, 0.8)
+		if state_name == "disabled": box.bg_color = Color(0.04, 0.045, 0.055, 0.9)
 		box.set_border_width_all(1)
 		box.set_corner_radius_all(4)
 		cell.add_theme_stylebox_override(state_name, box)
@@ -1596,6 +1598,7 @@ func _cards_busy(index: int) -> bool:
 
 func _reroll_level_card(index: int) -> void:
 	if _cards_busy(index): return
+	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	if not state.reroll_level_card(index): return
