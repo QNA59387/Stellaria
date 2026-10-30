@@ -38,6 +38,11 @@ func run() -> void:
 	var until := Time.get_ticks_msec() + 1700
 	while Time.get_ticks_msec() < until: await process_frame
 	check(not r._cards_busy(1), "after the lift the cards are free again")
+	# 2026-10-30 user bug: a lift right after the cards are dealt (card_age under the flip time) left the card face down under white.
+	var real_age: float = r.card_age
+	r.card_age = 0.1
+	check(r._turned_time() >= 0.0, "a card turned early in a draw still counts as face up")
+	r.card_age = real_age
 	# A reroll, then a reroll / lift on the same card while it is still dealt.
 	var before_id := String(s.cards[1].id)
 	r._reroll_level_card(1)

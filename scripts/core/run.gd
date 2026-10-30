@@ -551,7 +551,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		var under := _card_under_mouse()
 		if under >= 0:
 			get_viewport().set_input_as_handled()
-			if _needs_reveal(under): manual_reveals[under] = card_age - CardView.FLIP_TIME - 0.01
+			if _needs_reveal(under): manual_reveals[under] = _turned_time()
 			_reroll_level_card(under)
 			return
 	if tutorial != null and tutorial.done and event.is_action_pressed("confirm_action") and not event.is_echo():
@@ -1392,7 +1392,7 @@ func _show_cards() -> void:
 	elif continuing_special:
 		card_key = key
 		manual_reveals.clear()
-		for i in state.cards.size(): manual_reveals.append(card_age - CardView.FLIP_TIME - CardView.BURST_TIME)
+		for i in state.cards.size(): manual_reveals.append(_turned_time(CardView.BURST_TIME))
 	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
 	var tag := "PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP")
 	ReportStyle.heading(modal_column, title, "%s  ·  LV.%d" % [tag, state.level])
@@ -1564,7 +1564,7 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		return
 	# 등급 상승 by right click on the card under the mouse (user 2026-10-29), in the ordinary draw while tries are left.
 	if event.is_action_pressed("reroll_card") and not event.is_echo() and _is_basic_draw() and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0 and state.level_upgrades_left > 0 and index >= 0 and index < state.cards.size():
-		if _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
+		if _needs_reveal(index): manual_reveals[index] = _turned_time()
 		_upgrade_level_card(index)
 		get_viewport().set_input_as_handled()
 		return
@@ -1598,7 +1598,7 @@ func _cards_busy(index: int) -> bool:
 
 func _reroll_level_card(index: int) -> void:
 	if _cards_busy(index): return
-	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
+	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = _turned_time()
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	if not state.reroll_level_card(index): return
@@ -1620,7 +1620,7 @@ const UPGRADE_CLEAR := 0.35
 
 func _upgrade_level_card(index: int) -> void:
 	if _cards_busy(index): return # one at a time, never on a card still being dealt
-	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = card_age - CardView.FLIP_TIME - 0.01
+	if index >= 0 and index < manual_reveals.size() and _needs_reveal(index): manual_reveals[index] = _turned_time()
 	var previous_age := card_age
 	var previous_reveals := manual_reveals.duplicate()
 	var previous_ids := state.cards.map(func(c: Dictionary) -> String: return String(c.id))
@@ -1638,10 +1638,16 @@ func _upgrade_level_card(index: int) -> void:
 	if index < manual_reveals.size():
 		# Failure and destruction must remain readable.  Older input could activate the
 		# control while its card was still face-down, leaving an unknown but clickable card.
-		manual_reveals[index] = minf(manual_reveals[index], card_age - CardView.FLIP_TIME - 0.01) if manual_reveals[index] >= 0.0 else card_age - CardView.FLIP_TIME - 0.01
+		manual_reveals[index] = minf(manual_reveals[index], _turned_time()) if manual_reveals[index] >= 0.0 else _turned_time()
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
 		card_hint.text = {"success": "강화 성공!", "fail": "강화 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+
+## The reveal time of a card shown as already turned over. A negative reveal time means face down, so this never goes below 0: early
+## in a draw (card_age under the flip time) a lift or reroll used to store a negative time, leaving the card covered in white and every
+## other lift waiting on it (2026-10-30 user bug).
+func _turned_time(extra: float = 0.01) -> float:
+	return maxf(0.0, card_age - CardView.FLIP_TIME - extra)
 
 ## The level-up card under the mouse, or -1.
 func _card_under_mouse() -> int:
@@ -1686,7 +1692,7 @@ func reveal_card(index: int) -> void:
 ## accessibility; the player normally does it with the mouse, a click or a number key).
 func reveal_all_cards() -> void:
 	for i in manual_reveals.size():
-		if manual_reveals[i] < 0.0: manual_reveals[i] = card_age - CardView.FLIP_TIME - 0.01
+		if manual_reveals[i] < 0.0: manual_reveals[i] = _turned_time()
 
 ## Whether the card can be chosen now: a basic draw lets each card be chosen once its own flip is done.
 func _card_pickable(index: int) -> bool:
