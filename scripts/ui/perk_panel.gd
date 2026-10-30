@@ -86,7 +86,8 @@ func _init() -> void:
 			slot.expand_icon = true
 			slot.add_theme_constant_override("icon_max_width", 26)
 			slot.text = String(perk.name)
-			slot.tooltip_text = ""
+			# The panel remains a quick overview; hover exposes the full effect.
+			slot.tooltip_text = "%s\n%s" % [String(perk.name), String(perk.description)]
 			var path := "res://assets/perks/%s.svg" % String(perk.id)
 			if not ResourceLoader.exists(path): path = "res://assets/perks/%s.png" % String(perk.id)
 			if ResourceLoader.exists(path): slot.icon = load(path)

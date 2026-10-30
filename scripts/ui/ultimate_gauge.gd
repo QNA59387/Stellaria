@@ -22,6 +22,10 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS # hovering shows what the ultimate does
 	custom_minimum_size = Vector2(72, 92)
 	size = Vector2(72, 92)
+	tooltip_text = "궁극기\nSPACE로 사용합니다."
+
+func _make_custom_tooltip(for_text: String) -> Object:
+	return preload("res://scripts/ui/rich_tip.gd").make(for_text)
 
 func _process(dt: float) -> void:
 	if ready_to_fire and not _was_ready: _burst = 1.0

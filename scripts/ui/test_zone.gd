@@ -115,10 +115,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	_build_run_hud()
 	perk_picker = PerkPicker.new()
 	perk_picker.compact_preview = true
-	perk_picker.scale = Vector2(0.72, 0.72)
-	# With TestZone's final 0.5 scale this puts the prompt immediately above
-	# the copied health plate instead of halfway up the preview.
-	perk_picker.position = Vector2(-150, 5)
+	_fit_perk_picker()
 	perk_picker.picked.connect(func(index: int) -> void: if state != null: state.take_perk(index))
 	add_child(perk_picker)
 	perk_panel = PerkPanel.new()
@@ -279,9 +276,23 @@ func _fit_run_hud() -> void:
 	var with_ult := ult_gauge == null or ult_gauge.visible
 	var left := 0.0 if with_ult else 80.0
 	var width := 600.0 - left
-	var fit := (box_size.x - 12.0) * OVERSAMPLE / width
+	# The guide's field can be wide, but its HUD keeps the same physical scale
+	# as the regular 308px preview. Scaling it to the whole field made the
+	# health plate dominate the tutorial.
+	var visual_width := minf(DEFAULT_BOX.x - 12.0, box_size.x - 12.0)
+	var fit := visual_width * OVERSAMPLE / width
 	hud_root.scale = Vector2(fit, fit)
-	hud_root.position = Vector2(6.0 * OVERSAMPLE - left * fit, box_size.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
+	var rendered_width := width * fit
+	hud_root.position = Vector2((box_size.x * OVERSAMPLE - rendered_width) * 0.5 - left * fit, box_size.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
+
+## The wide guide field needs the prompt centred over the ship, not at the old
+## fixed left-edge coordinate. It grows only a little to keep the normal UI's
+## proportions while making the choices readable.
+func _fit_perk_picker() -> void:
+	if perk_picker == null: return
+	var scale_factor := 0.72 * clampf(box_size.x / DEFAULT_BOX.x, 1.0, 1.35)
+	perk_picker.scale = Vector2(scale_factor, scale_factor)
+	perk_picker.position = Vector2((box_size.x * OVERSAMPLE - 1280.0 * scale_factor) * 0.5, 5.0 * OVERSAMPLE)
 
 func _vital(parent: Node, glyph: String, colour: Color, bar_size: Vector2) -> Control:
 	var bar: Control = SegBar.new()
@@ -329,6 +340,7 @@ func _update_run_hud() -> void:
 	ult_gauge.locked = state.Ultimates.locked(state)
 	ult_gauge.ready_to_fire = state.ult_ready() and not ult_gauge.locked
 	ult_gauge.title = String(state.Ships.by_id(ship_id).ultimate.name)
+	ult_gauge.tooltip_text = "궁극기 · %s\nSPACE로 사용합니다.  충전 %d%%" % [ult_gauge.title, int(ult_gauge.value * 100.0)]
 
 ## The dummy's return clock (2026-10-24).
 func _draw_hud() -> void:
