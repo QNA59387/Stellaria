@@ -138,6 +138,10 @@ func _physics_process(dt: float) -> void:
 				state.hostile.append({"pos": state.player + Vector2(-230, 0), "velocity": Vector2(420, 0), "age": 0.0,
 					"radius": 16.0 if _fired == 0 else 6.0, "damage": 9999.0 if _fired == 0 else 8.0, "source": 6})
 				_fired += 1
+		"free":
+			# The card page (2026-10-30 user): the ship flies on the player's keys under the cards, no meteors, no gun.
+			firing = false
+			move = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		"ult", "dash":
 			# Practice: the player's own keys; the gun stays quiet.
 			firing = false

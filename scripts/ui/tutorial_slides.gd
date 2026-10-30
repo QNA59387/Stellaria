@@ -82,6 +82,7 @@ const PAGES := [
 var page := 0
 var _buttons: Dictionary = {}
 var _stage: Control
+var _field: Control # the card page's free-flight field under the cards
 var _shots: Dictionary = {}
 var _controls: Control # the key settings opened from the 조작 키 page
 var _prompt: Control # the practice line, above the live scene
@@ -151,6 +152,10 @@ func _layout() -> void:
 	if _stage != null:
 		_stage.position = _art_rect().position
 		_stage.size = ART / _stage.scale.x
+	if _field != null:
+		_field.position = _art_rect().position
+		# The cards sit in the upper part of the picture over the field.
+		_stage.size = Vector2(ART.x, ART.y * 0.5) / _stage.scale.x
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and not _buttons.is_empty(): _layout()
@@ -160,6 +165,9 @@ func _show_page() -> void:
 	if _stage != null:
 		_stage.queue_free()
 		_stage = null
+	if _field != null:
+		_field.queue_free()
+		_field = null
 	var art := String(PAGES[page][1])
 	if art.begins_with("live:"):
 		_stage = GuideStage.new(art.trim_prefix("live:"), ART)
@@ -170,8 +178,13 @@ func _show_page() -> void:
 		_stage = load("res://scripts/ui/guide_zone.gd").new(art.trim_prefix("zone:"), ART)
 		add_child(_stage)
 	elif art == "level_draw":
+		# The ship flies on the player's keys below the cards (2026-10-30 user: free control, no meteors).
+		_field = GuideStage.new("free", ART)
+		add_child(_field)
+		move_child(_field, 0)
+		_field.position = _art_rect().position
 		_stage = load("res://scripts/ui/guide_level_draw.gd").new()
-		_stage.scale = Vector2.ONE * 0.8 # ordinary cards are smaller than the special ones
+		_stage.scale = Vector2.ONE * 0.55
 		add_child(_stage)
 	elif art == "special_draw":
 		# A real special draw with the game's own cards, shrunk into the picture.
