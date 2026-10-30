@@ -9,7 +9,7 @@ const SPECIAL_STAGES := {
 	"special_upgrade": ["강화 시도 1회", "강화 시도 2회", "강화 시도 3회"],
 	"special_choice": ["카드 선택지 4장으로 증가"],
 	"special_score": ["모든 점수 ×1.25", "모든 점수 ×1.4", "모든 점수 ×1.5"],
-	"special_wish": ["스페셜 3회 선택 완료 후 전설 카드 1장", "스페셜 3회 선택 완료 후 신화 카드 1장", "스페셜 3회 선택 완료 후 신성 카드 1장"],
+	"special_wish": ["전설 카드 1장 획득", "신화 카드 1장 획득", "신성 카드 1장 획득"],
 	"special_combo": ["보호막 재충전마다 콤보 보호 1회"],
 	"damage": ["공격력 +20%\n공격 속도 +20%", "공격력 +25%\n공격 속도 +25%", "공격력 +30%\n공격 속도 +30%"],
 	"crit": ["치명타 확률 +10%\n치명타 피해 +30%", "치명타 확률 +15%\n치명타 피해 +50%", "치명타 확률 +20%\n치명타 피해 +75%"],
@@ -121,8 +121,8 @@ static func special_current_after_text(state, card: Dictionary) -> String:
 			if current_score <= 0.0: current_score = 1.0
 			return "현재 점수 ×%s → ×%s" % [_compact_multiplier(current_score), _compact_multiplier(special_total(effect, next_stage))]
 		"special_wish":
-			var tiers := ["없음", "전설 카드", "신화 카드", "신성 카드"]
-			var line := "현재 %s → 스페셜 선택 3회 완료 후 %s 1장 등장" % [tiers[clampi(stage, 0, 3)], tiers[clampi(next_stage, 1, 3)]]
+			var tiers := ["없음", "전설 카드 1장", "신화 카드 1장", "신성 카드 1장"]
+			var line := "현재 %s → %s 획득" % [tiers[clampi(stage, 0, 3)], tiers[clampi(next_stage, 1, 3)]]
 			if not state.last_wish_reward.is_empty(): line += "\n최근 획득: %s" % String(state.last_wish_reward.get("name", state.last_wish_reward.get("id", "카드")))
 			return line
 		"special_combo":
