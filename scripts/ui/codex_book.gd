@@ -47,10 +47,12 @@ var page_scroll: ScrollContainer
 var page_box: VBoxContainer
 var preview: Control
 var infected_view := false
+var tutorial_mode := false
 
-func setup(panel_view: RefCounted, tab_index: int, list_name: String) -> void:
+func setup(panel_view: RefCounted, tab_index: int, list_name: String, is_tutorial: bool = false) -> void:
 	view = panel_view
 	tab = tab_index
+	tutorial_mode = is_tutorial
 	name = "CodexBook"
 	custom_minimum_size = Vector2(0, BODY_HEIGHT)
 	add_theme_constant_override("separation", 14)
@@ -157,7 +159,7 @@ func _fill_filter(holder: VBoxContainer) -> void:
 		for i in mini(7, rarities.size()): grades.append([String(rarities[i]), RARITY[i]])
 		grades.append(["스페셜", RARITY[7]]); grades.append(["특전", PERK_COLOUR])
 	_filter_group(holder, "등급" if tab != Info.METEORS else "종류", grades, grade_checks)
-	# 강화 도감의 분류는 등급만 사용한다. 속성은 카드 상세 페이지에만 남긴다.
+	# 카드 도감의 분류는 등급만 사용한다. 속성은 카드 상세 페이지에만 남긴다.
 
 func _filter_group(holder: VBoxContainer, title: String, items: Array, into: Dictionary) -> void:
 	var head := Label.new()
@@ -387,6 +389,7 @@ var typed_digits := ""
 const ADMIN_CODE := "1128"
 
 func _input(event: InputEvent) -> void:
+	if tutorial_mode: return # 1128 must never enable the real run's admin tool here.
 	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo: return
 	var key := event as InputEventKey
 	var code: int = key.keycode if key.keycode != KEY_NONE else key.physical_keycode
@@ -403,6 +406,7 @@ func _input(event: InputEvent) -> void:
 
 ## Leaving the codex -- closing it or moving to another tab, which builds a new book -- ends admin mode (2026-10-30 user).
 func _exit_tree() -> void:
+	if tutorial_mode: return
 	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
 	if app != null: app.admin_mode = false
 
@@ -498,6 +502,7 @@ func _rule(colour: Color) -> Control:
 ## TEMPORARY test tool (user request 2026-10-29): summon the meteor of this page into the run, plain or infected. Not for bosses.
 ## Shown only in admin mode (1128 typed in the codex, 2026-10-30 user).
 func _test_summon_row(kind: int) -> void:
+	if tutorial_mode: return
 	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
 	if app == null or not bool(app.admin_mode): return
 	var s: RefCounted = view.state

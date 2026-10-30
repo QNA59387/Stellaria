@@ -8,7 +8,7 @@ const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 
 # The ESC panel's tabs (user request 2026-10-18: the combo, badge and perk tabs are gone; the line builders of those pages below stay for the tests).
 # User request 2026-10-21: no "도감" in the names ("운석 도감" is just "운석").
-const TABS := ["일시정지", "현재 스탯", "보유 강화", "강화", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정", "조작"]
+const TABS := ["일시정지", "현재 스탯", "보유 카드", "카드", "운석", "버프", "뽑기 확률", "화면 설정", "소리 설정", "조작"]
 const PAUSE := 0
 const STATS := 1
 const OWNED := 2
@@ -104,7 +104,7 @@ static func sorted_cards(s: RefCounted) -> Array:
 		return String(a.id) < String(b.id))
 	return cards
 
-## Source tabs 2 and 3: owned cards, or the whole catalogue with the owned count.
+## Source tabs 2 and 3: owned cards, or the whole card catalogue with the owned count.
 static func card_lines(s: RefCounted, rarities: Array, owned_only: bool) -> Array[String]:
 	var CardText = load("res://scripts/ui/card_text.gd")
 	var lines: Array[String] = []

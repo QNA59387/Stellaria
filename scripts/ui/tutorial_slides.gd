@@ -9,6 +9,9 @@ const Fonts = preload("res://scripts/ui/fonts.gd")
 const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const GuideStage = preload("res://scripts/ui/guide_stage.gd")
 const ControlsSettings = preload("res://scripts/ui/controls_settings.gd")
+const PanelView = preload("res://scripts/ui/panel_view.gd")
+const Info = preload("res://scripts/ui/info_panel.gd")
+const RunState = preload("res://scripts/core/run_state.gd")
 const PANEL := Vector2(1210, 650)
 const SPECIAL_SCALE := 0.64
 const SHOT_CROPS := {"cards": Rect2(240, 90, 800, 520), "perk": Rect2(270, 140, 740, 460), "upgrade": Rect2(100, 140, 1080, 340),
@@ -73,10 +76,10 @@ const PAGES := [
 		"[[우클릭]]으로 다음 레벨 능력을 확인합니다.\n미리보기 중에 [[좌클릭]]하면 원래 단계로 돌아갑니다.",
 		"왼쪽 카드를 직접 뒤집고 골라 보세요."],
 		["우클릭 다음 레벨 보기 · 좌클릭 선택"]],
-	["도감과 일시 정지", "shot:codex", ["{help}", "{light_pause}", "{pause_codex}"], [
+	["도감과 일시 정지", "tutorial_codex", ["{help}", "{light_pause}", "{pause_codex}"], [
 		"[[{help}]] 운석 도감에는 [[이번 판에 만난 운석]]만 나옵니다. 아직 못 본 운석은 ???입니다.",
 		"[[{light_pause}]] 일시 정지는 싸우는 도중에 [[잠깐 멈추고]] 카드나 운석 설명을 천천히 읽을 때 쓰는 도구입니다.",
-		"[[{pause_codex}]] 메뉴에서 현재 스탯, 보유 강화, 뽑기 확률, 화면·소리·조작 설정을 볼 수 있습니다."]],
+		"아래에서 [[운석]]과 [[카드]] 도감을 직접 눌러 보고, 검색·필터·스크롤도 시험해 보세요."]],
 ]
 
 var page := 0
@@ -87,6 +90,7 @@ var _shots: Dictionary = {}
 var _controls: Control # the key settings opened from the 조작 키 page
 var _prompt: Control # the practice line, above the live scene
 var _gauge: Control # the run's own ultimate gauge on the ultimate page
+var _tutorial_panel: RefCounted # isolated state; it never reads or saves a live run
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -186,6 +190,13 @@ func _show_page() -> void:
 		_stage = load("res://scripts/ui/guide_special_draw.gd").new()
 		_stage.scale = Vector2.ONE * SPECIAL_SCALE
 		add_child(_stage)
+	elif art == "tutorial_codex":
+		_stage = VBoxContainer.new()
+		_stage.name = "TutorialCodex"
+		_stage.scale = Vector2.ONE * 0.67
+		_stage.add_theme_constant_override("separation", 8)
+		add_child(_stage)
+		_open_tutorial_codex(Info.METEORS)
 	if _gauge != null:
 		_gauge.queue_free()
 		_gauge = null
@@ -201,6 +212,27 @@ func _show_page() -> void:
 		add_child(_prompt)
 	_layout()
 	queue_redraw()
+
+## The same PanelView/CodexBook classes as ESC, with a fresh throw-away
+## RunState and only the two catalogue tabs.  This makes click/search/filter/
+## scroll functional without exposing or changing an in-progress run.
+func _open_tutorial_codex(tab: int) -> void:
+	if _stage == null: return
+	for child in _stage.get_children():
+		_stage.remove_child(child)
+		child.queue_free()
+	var app: Node = get_tree().root.get_node("App")
+	var preview_state := RunState.new()
+	preview_state.setup(app.source_catalog, 7)
+	preview_state.apply_ship("orion")
+	var all_seen := {}
+	for meteor: Dictionary in app.source_catalog.meteors:
+		all_seen[int(meteor.id)] = true
+	_tutorial_panel = PanelView.new()
+	_tutorial_panel.setup(preview_state, app.source_catalog, all_seen, false)
+	_tutorial_panel.set_visible_tabs([Info.METEORS, Info.CARDS])
+	_tutorial_panel.tab_selected.connect(func(next_tab: int) -> void: _open_tutorial_codex(next_tab))
+	_tutorial_panel.fill(_stage, tab)
 
 func turn(step: int) -> void:
 	if _controls != null or _confirm != null: return

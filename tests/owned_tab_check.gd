@@ -1,5 +1,5 @@
 extends SceneTree
-## The 보유 강화 tab with a few cards held (not in the suite): validation/owned_tab.png.
+## The 보유 카드 tab with a few cards held (not in the suite): validation/owned_tab.png.
 func _initialize() -> void: call_deferred("go")
 func go() -> void:
 	root.get_node("App").ask_start_upgrade = false

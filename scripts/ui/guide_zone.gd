@@ -30,12 +30,20 @@ func _init(page_mode: String, box: Vector2) -> void:
 
 func _ready() -> void:
 	zone = TestZone.new()
+	# The guide owns a 600 px-wide illustration well.  Use all of that width
+	# instead of centring the ship-select square inside it; the field camera
+	# grows with it, so the extra width is real playable space rather than a
+	# stretched picture.  ShipSelect never calls this and remains 308 x 308.
+	var top := STRIP + 8.0 if mode != "perk" else 72.0
+	var zone_box := Vector2(size.x - 12.0, size.y - top - 6.0)
+	var guide_view := Vector2(440.0 * zone_box.x / 308.0, 440.0 * zone_box.y / 308.0)
+	zone.configure_dimensions(zone_box, guide_view)
 	zone.allow_ult = false
 	zone.allow_perks = mode == "perk"
 	zone.allow_upgrade_key = false
 	add_child(zone)
 	zone.setup(get_tree().root.get_node("App").source_catalog, chosen_ship)
-	zone.position = Vector2((size.x - TestZone.BOX.x) * 0.5, STRIP + 8.0) if mode != "perk" else Vector2((size.x - TestZone.BOX.x) * 0.5, size.y - TestZone.BOX.y - 6.0)
+	zone.position = Vector2(6.0, top)
 	_layout_cells()
 
 func _layout_cells() -> void:

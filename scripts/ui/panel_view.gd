@@ -39,12 +39,19 @@ var tab_buttons: Array[Button] = []
 var close_button: Button
 var give_up_button: Button
 var book: Control
+## Empty in a normal ESC panel.  Tutorial embeds the same book with only the
+## two learnable catalog tabs, not a second static imitation of it.
+var visible_tabs: Array[int] = []
 
 func setup(run_state: RefCounted, source_catalog: Dictionary, found: Dictionary, from_run: bool) -> void:
 	state = run_state
 	catalog = source_catalog
 	discovered = found
 	in_run = from_run
+
+func set_visible_tabs(tabs: Array) -> void:
+	visible_tabs.clear()
+	for tab_id in tabs: visible_tabs.append(int(tab_id))
 
 static func kind(index: int) -> String:
 	return String(KINDS.get(index, "panel"))
@@ -53,7 +60,9 @@ static func is_panel(modal_kind: String) -> bool:
 	return modal_kind == "panel" or modal_kind in KINDS.values()
 
 func next_tab(step: int) -> int:
-	return posmod(tab + step, Info.TABS.size())
+	if visible_tabs.is_empty(): return posmod(tab + step, Info.TABS.size())
+	var at := visible_tabs.find(tab)
+	return visible_tabs[posmod(at + step, visible_tabs.size())]
 
 ## Shows or hides the lattice behind the column (the host screen is the column's grandparent: screen > centre > column).
 static func set_backdrop(column: Control, shown: bool) -> void:
@@ -81,7 +90,10 @@ func fill(column: VBoxContainer, index: int) -> void:
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
 	column.add_child(tabs)
-	for i in Info.TABS.size():
+	var tabs_to_show: Array = visible_tabs.duplicate()
+	if tabs_to_show.is_empty():
+		for i in Info.TABS.size(): tabs_to_show.append(i)
+	for i: int in tabs_to_show:
 		var button := Button.new()
 		button.text = Info.title(i, in_run)
 		button.toggle_mode = true
@@ -96,7 +108,7 @@ func fill(column: VBoxContainer, index: int) -> void:
 		column.add_child(_pause_summary())
 	elif tab in [Info.METEORS, Info.OWNED, Info.CARDS, Info.BUFFS]:
 		book = Book.new()
-		book.setup(self, tab, String(SCROLL_NAMES[tab]))
+		book.setup(self, tab, String(SCROLL_NAMES[tab]), not visible_tabs.is_empty())
 		column.add_child(book)
 	elif tab == Info.SETTINGS:
 		column.add_child(_settings())

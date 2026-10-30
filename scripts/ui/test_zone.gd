@@ -21,9 +21,9 @@ const RESPAWN := 3.0
 const State = preload("res://scripts/core/run_state.gd")
 const World = preload("res://scripts/combat/world.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
-const BOX := Vector2(308, 308) # the zone on screen
-const VIEW := Vector2(440, 440) # the part of the field shown, drawn at 0.7 (user request 2026-10-23: it looked too small)
-const CENTRE := Vector2(640, 380)
+const DEFAULT_BOX := Vector2(308, 308) # the zone on screen
+const DEFAULT_VIEW := Vector2(440, 440) # the part of the field shown, drawn at 0.7 (user request 2026-10-23: it looked too small)
+const DEFAULT_CENTRE := Vector2(640, 380)
 const DUMMY_HP := 3000.0 # user request 2026-10-23: 50,000 was far too much
 
 var state: RefCounted
@@ -56,6 +56,11 @@ var allow_perks := true
 var allow_upgrade_key := true
 ## The run's 특전 panel (F shows the picked perks and what they do), on the perk page only (2026-10-30 user).
 var perk_panel: Control
+## Ship selection keeps the original square preview.  GuideZone opts into the
+## wider instance layout before setup(), without mutating this shared class.
+var box_size := DEFAULT_BOX
+var field_size := DEFAULT_VIEW
+var field_centre := DEFAULT_CENTRE
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -66,20 +71,28 @@ func _init() -> void:
 	stretch = true
 	stretch_shrink = 1
 	clip_contents = true # the compact perk overlay must never spill into the ship screen
-	custom_minimum_size = BOX * OVERSAMPLE
+	custom_minimum_size = box_size * OVERSAMPLE
 	scale = Vector2.ONE / OVERSAMPLE
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 ## The zone's rectangle on screen (the scale is not part of get_global_rect).
 func screen_rect() -> Rect2:
-	return Rect2(global_position, BOX)
+	return Rect2(global_position, box_size)
+
+## Must be called before setup(). `field` preserves the world aspect ratio;
+## the guide supplies a wider camera window while ship select uses defaults.
+func configure_dimensions(box: Vector2, field: Vector2 = Vector2.ZERO) -> void:
+	box_size = box
+	field_size = field if not field.is_zero_approx() else DEFAULT_VIEW
+	field_centre = DEFAULT_CENTRE
+	custom_minimum_size = box_size * OVERSAMPLE
 
 func setup(source_catalog: Dictionary, id: String) -> void:
 	catalog = source_catalog
 	view = SubViewport.new()
-	view.size = Vector2i(BOX * OVERSAMPLE)
+	view.size = Vector2i(box_size * OVERSAMPLE)
 	# Drawn as if it were VIEW large, then shrunk into the box.
-	view.size_2d_override = Vector2i(VIEW)
+	view.size_2d_override = Vector2i(field_size)
 	view.size_2d_override_stretch = true
 	view.transparent_bg = false
 	view.handle_input_locally = false
@@ -88,7 +101,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	readout.position = Vector2(8, 6) * OVERSAMPLE
 	readout.add_theme_font_override("font", Fonts.button())
 	readout.add_theme_font_size_override("font_size", int(15 * OVERSAMPLE))
-	readout.size = Vector2(BOX.x - 16.0, 46.0) * OVERSAMPLE
+	readout.size = Vector2(box_size.x - 16.0, 46.0) * OVERSAMPLE
 	readout.add_theme_color_override("font_color", Color(0.45, 1.0, 0.85)) # DPS in its own colour (user request 2026-10-23)
 	readout.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	readout.add_theme_constant_override("outline_size", int(4 * OVERSAMPLE))
@@ -96,7 +109,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	add_child(readout)
 	hud = Control.new()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.size = BOX * OVERSAMPLE
+	hud.size = box_size * OVERSAMPLE
 	hud.draw.connect(_draw_hud)
 	add_child(hud)
 	_build_run_hud()
@@ -110,7 +123,7 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	add_child(perk_picker)
 	perk_panel = PerkPanel.new()
 	perk_panel.open_down = true
-	perk_panel.position = Vector2(BOX.x * OVERSAMPLE - PerkPanel.WIDTH - 10.0, 10.0)
+	perk_panel.position = Vector2(box_size.x * OVERSAMPLE - PerkPanel.WIDTH - 10.0, 10.0)
 	add_child(perk_panel)
 	audio = AudioDirector.new()
 	audio.name = "TestSFX"
@@ -131,13 +144,13 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	state.spawning = false
 	state.treasure_next = INF
 	# The ship keeps its real maximum health (철벽 요새 measures its charge against it); it is refilled every tick instead.
-	state.player = CENTRE + Vector2(0, 100)
+	state.player = field_centre + Vector2(0, 100)
 	state.target_mode = "ship"
 	# Walls at the edge of what the zone shows (2026-10-24: bouncing shots flew to the far field walls and came back late).
 	# Use the visible play rim, not the hidden overscan edge. This also leaves
 	# enough travel for Flare's cone to visibly reflect inside the preview.
 	# 2026-10-28 (user): the walls are the shown edge itself -- a laser bent 30 px short of it.
-	state.bounce_box = Rect2(CENTRE - VIEW * 0.5, VIEW)
+	state.bounce_box = Rect2(field_centre - field_size * 0.5, field_size)
 	state.ult_charge = 100.0
 	state.start_upgrade = upgrade
 	# Test mode exposes each perk immediately; choosing one advances to the next pair.
@@ -154,11 +167,11 @@ func choose(id: String, keep_upgrade: bool = false) -> void:
 	else:
 		world.reset_preview(state)
 	if audio != null: audio.attach_run(self)
-	view.canvas_transform = Transform2D(0.0, Vector2.ONE, 0.0, -(CENTRE - VIEW * 0.5))
+	view.canvas_transform = Transform2D(0.0, Vector2.ONE, 0.0, -(field_centre - field_size * 0.5))
 	hits.clear()
 
 func _spawn_dummy() -> void:
-	dummy = state.spawn_enemy(CENTRE - Vector2(0, 60), 2)
+	dummy = state.spawn_enemy(field_centre - Vector2(0, 60), 2)
 	dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.max_hp = DUMMY_HP; dummy.hp = DUMMY_HP; dummy.attack = 999.0
 	dummy.test_dummy = true
 	respawn_left = 0.0
@@ -191,14 +204,14 @@ func _physics_process(dt: float) -> void:
 	elif not state.enemies.has(dummy) or float(dummy.hp) <= 0.0:
 		respawn_left = RESPAWN
 	else:
-		dummy.pos = CENTRE - Vector2(0, 60); dummy.velocity = Vector2.ZERO; dummy.attack = 999.0
+		dummy.pos = field_centre - Vector2(0, 60); dummy.velocity = Vector2.ZERO; dummy.attack = 999.0
 		if not hits.is_empty() and now - float(hits[hits.size() - 1][0]) > 3.0: dummy.hp = dummy.max_hp
 	spawn_flash = maxf(0.0, spawn_flash - dt)
 	state.gems.clear(); state.chests.clear() # no experience or chests here
 	state.xp = 0
 	state.hp = state.max_hp
-	state.advance_frame(dt, move, CENTRE - Vector2(0, 60), true)
-	var bounds := Rect2(CENTRE - VIEW * 0.5 + Vector2(30, 30), VIEW - Vector2(60, 60)) # the whole zone (2026-10-24: it could not go below the HUD line)
+	state.advance_frame(dt, move, field_centre - Vector2(0, 60), true)
+	var bounds := Rect2(field_centre - field_size * 0.5 + Vector2(30, 30), field_size - Vector2(60, 60)) # the whole zone (2026-10-24: it could not go below the HUD line)
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
 	# 궁극 가속 speeds the test refill too (2026-10-28 user), as it does the run's passive charge.
@@ -221,7 +234,7 @@ func _physics_process(dt: float) -> void:
 	readout.text = "DPS %s" % _short(total / 5.0)
 	# As in a run (2026-10-24): the HUD fades while the ship flies behind it.
 	if hud_root != null:
-		var ship_at: Vector2 = (state.player - (CENTRE - VIEW * 0.5)) * (BOX * OVERSAMPLE / VIEW)
+		var ship_at: Vector2 = (state.player - (field_centre - field_size * 0.5)) * (box_size * OVERSAMPLE / field_size)
 		var hud_area := Rect2(hud_root.position, Vector2(600, 96) * hud_root.scale).grow(20.0 * OVERSAMPLE)
 		hud_root.modulate.a = move_toward(hud_root.modulate.a, 0.3 if hud_area.has_point(ship_at) else 1.0, dt * 4.0)
 		# The prompt and open cards live in this same preview layer. They follow
@@ -266,9 +279,9 @@ func _fit_run_hud() -> void:
 	var with_ult := ult_gauge == null or ult_gauge.visible
 	var left := 0.0 if with_ult else 80.0
 	var width := 600.0 - left
-	var fit := (BOX.x - 12.0) * OVERSAMPLE / width
+	var fit := (box_size.x - 12.0) * OVERSAMPLE / width
 	hud_root.scale = Vector2(fit, fit)
-	hud_root.position = Vector2(6.0 * OVERSAMPLE - left * fit, BOX.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
+	hud_root.position = Vector2(6.0 * OVERSAMPLE - left * fit, box_size.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
 
 func _vital(parent: Node, glyph: String, colour: Color, bar_size: Vector2) -> Control:
 	var bar: Control = SegBar.new()
@@ -325,7 +338,7 @@ func _draw_hud() -> void:
 	_update_run_hud()
 	# The dummy's return: a dial at its spot whose hand sweeps once round in RESPAWN s, the swept part filled.
 	if respawn_left > 0.0:
-		var spot := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
+		var spot := (field_centre - Vector2(0, 60) - (field_centre - field_size * 0.5)) * (box_size * k / field_size)
 		var r := 26.0 * k
 		var done := 1.0 - respawn_left / RESPAWN
 		var pie := PackedVector2Array([spot])
@@ -366,7 +379,7 @@ func _draw_hud() -> void:
 			hud.draw_rect(Rect2(spot.x - width * 0.15, spot.y - r * 5.0 * rise, width * 0.3, r * 5.0 * rise), Color(1, 1, 1, 0.35 * rise))
 	if spawn_flash > 0.0:
 		# The arrival: a white flash, two rings opening out, a shock of shards and the sigil breaking outward.
-		var spot2 := (CENTRE - Vector2(0, 60) - (CENTRE - VIEW * 0.5)) * (BOX * k / VIEW)
+		var spot2 := (field_centre - Vector2(0, 60) - (field_centre - field_size * 0.5)) * (box_size * k / field_size)
 		var u := 1.0 - spawn_flash / SPAWN_FLASH
 		hud.draw_circle(spot2, 34.0 * k * (0.4 + 0.8 * u), Color(1, 1, 1, 0.8 * (1.0 - u) * (1.0 - u)))
 		for ring in 2:
