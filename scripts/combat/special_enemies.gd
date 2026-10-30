@@ -27,6 +27,7 @@ const SUMMONED_BULLET_COUNT := 5
 const TEMPORAL_BULLET_DAMAGE := 10.0
 const MINE_RADIUS := 80.0
 const INFECTED_MINE_BLAST_RADIUS := 150.0
+const INFECTED_MINE_HP := 1000.0
 const INFECTED_MINE_BASE_HP := 1000.0 / 3.0 * 10.0
 const MINE_DAMAGE := 28.0
 const PULSE_RADIUS := 190.0
@@ -174,7 +175,9 @@ static func apply_infected(e: Dictionary) -> void:
 			e.lens_base_radius = float(e.radius)
 			e.lens_base_hp = float(e.max_hp)
 		16:
-			e.max_hp = float(e.max_hp) * 6.0 # +500% on top of the infected baseline
+			# 1000 health at the difficulty five seconds after the final boss falls (2.0 x 1.15), scaled by the difficulty it spawns at
+			# (2026-10-30 user; it was 60x a plain mine and only slow to kill).
+			e.max_hp = INFECTED_MINE_HP / 2.3 * float(e.get("difficulty_scale", 1.0))
 			e.hp = e.max_hp
 			e.speed = float(e.speed) * 1.3
 			e.infected_mine_timer = 1.0

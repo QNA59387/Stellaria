@@ -346,6 +346,26 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 				var speed: float = bullet.velocity.length()
 				bullet.velocity = Vector2.from_angle(lerp_angle(current_angle,target_angle,turn_step))*speed
 				bullet.turn_left = maxf(0,float(bullet.turn_left)-dt)
+		# Infected 산탄: stop for a moment after `regroup` s, then fly back at the ship (2026-10-30).
+		if bullet.has("regroup"):
+			var age_now := float(bullet.get("age", 0.0))
+			if age_now >= float(bullet.regroup) and not bool(bullet.get("regrouped", false)):
+				if not bullet.has("regroup_speed"):
+					bullet.regroup_speed = Vector2(bullet.velocity).length()
+					bullet.curve_rate = 0.0
+				bullet.velocity = Vector2.ZERO
+				if age_now >= float(bullet.regroup) + 0.25:
+					bullet.velocity = Vector2(bullet.pos).direction_to(centre) * float(bullet.regroup_speed)
+					bullet.regrouped = true
+		# Infected 단발: the big shot bursts into eight small ones 150 px from the ship (2026-10-30).
+		if bool(bullet.get("burst_near", false)) and float(bullet.get("age", 0.0)) > 0.3 and Vector2(bullet.pos).distance_to(centre) < 150.0:
+			var speed_now: float = Vector2(bullet.velocity).length()
+			for k in 8:
+				s.hostile.append({"pos": Vector2(bullet.pos), "velocity": Vector2.from_angle(float(k) * TAU / 8.0 + 0.2) * speed_now * 0.9,
+					"damage": float(bullet.damage) * 0.5, "radius": 6.0, "source": 6, "age": 0.0})
+			visual(s, "blast", bullet.pos, 40.0)
+			s.hostile.erase(bullet)
+			continue
 		var previous: Vector2 = bullet.pos
 		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))
 		bullet.age = float(bullet.get("age",0))+dt

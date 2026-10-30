@@ -81,16 +81,36 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 			# ways), so the gaps keep moving without collapsing onto one point.
 			for i in 18:
 				var bullet := shot(s, e, angle + deg_to_rad((float(i) - 8.5) * 20.0), origin)
-				if not bullet.is_empty(): bullet.curve_rate = deg_to_rad(34.0) * float(i % 3 - 1)
+				if not bullet.is_empty():
+					bullet.curve_rate = deg_to_rad(34.0) * float(i % 3 - 1)
+					bullet.regroup = 0.6 # 산탄: after 0.6 s the lanes stop for a moment and come back at the ship
 		else:
 			for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
-	else: shot(s, e, angle, origin)
+	else:
+		var infected := bool(e.get("infected", false)) and not hacked
+		if infected and int(e.kind) == 7:
+			# 연사: every third shot aims where the ship is heading.
+			e.rapid_count = int(e.get("rapid_count", 0)) + 1
+			if int(e.rapid_count) % 3 == 0:
+				var flight: float = origin.distance_to(s.player) / maxf(1.0, shot_speed(s, e))
+				angle = origin.angle_to_point(s.player + Vector2(s.velocity) * flight)
+		var bullet := shot(s, e, angle, origin)
+		# 단발: the big shot bursts into eight when it comes near the ship.
+		if infected and int(e.kind) == 6 and not bullet.is_empty(): bullet.burst_near = true
 	if hacked:
 		for bullet: Dictionary in s.hostile.slice(before): s.Hack.make_ally(s, e, bullet, s.Effects.HOSTILE_SCALE)
 	s.event.emit({6:"enemy_single_shot", 7:"enemy_rapid_shot", 8:"enemy_scatter_shot"}[int(e.kind)])
 	var period: float = PERIOD[int(e.kind)]
 	if bool(e.get("infected", false)) and int(e.kind) == 7: period /= 2.0 # infected 연사 twice as fast (2026-10-29 user; was 1.25x)
 	e.attack = period
+
+## How fast a meteor's shot flies (the same numbers `shot` uses).
+static func shot_speed(s: RefCounted, e: Dictionary) -> float:
+	var speed: float = 330.0 * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30
+	if bool(e.get("infected", false)):
+		if int(e.kind) == 6: speed *= 1.5
+		elif int(e.kind) == 7: speed *= 2.0
+	return speed
 
 static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> Dictionary:
 	if s.hostile.size() >= 240: return {}

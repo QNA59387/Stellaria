@@ -24,7 +24,8 @@ func run() -> void:
 		var name := String(s.meteors[kind].get("name", kind))
 		check(bool(e.get("infected", false)), "%s spawns infected" % name)
 		# Health x10 stands out over the ±20% size variation; the size (x1.15) is checked against the catalog radius band.
-		check(float(e.max_hp) > plain_hp * 5.0, "%s has infected health (%.0f vs %.0f)" % [name, float(e.max_hp), plain_hp])
+		# The infected 지뢰 has its own rule (1000 health five seconds after the final boss, tests/infected_growth_check.gd): x3 is enough here.
+		check(float(e.max_hp) > plain_hp * (3.0 if kind == 16 else 5.0), "%s has infected health (%.0f vs %.0f)" % [name, float(e.max_hp), plain_hp])
 		check(float(e.radius) >= float(s.meteors[kind].get("radius", plain_r)) * 0.8 * s.INFECTED_SIZE - 0.01, "%s has the infected size" % name)
 		var start: Vector2 = e.pos
 		var shots_seen := 0
