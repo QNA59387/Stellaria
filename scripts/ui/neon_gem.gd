@@ -305,7 +305,7 @@ static func _draw_glow_shapes(canvas: CanvasItem, glow: Dictionary) -> void:
 		var group: Array = groups[width]
 		var segments: PackedVector2Array = group[0]
 		# The glow is soft: a long loop is traced through every other point (2026-10-30 perf: half the glow triangles).
-		var stride := 2 if loop.size() > 10 else 1
+		var stride := 3 if loop.size() > 36 else (2 if loop.size() > 10 else 1) # the boss's long rims every third point (2026-10-30)
 		var pieces := 0
 		var k := 0
 		while k < loop.size() - 1:

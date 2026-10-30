@@ -1536,7 +1536,7 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 		var ring_radius := radius * (2.75 + 0.14 * float(layer))
 		for arc in 8:
 			var start := float(arc) * TAU / 8.0 + 0.2 + elapsed * 0.12 * (1.0 if layer % 2 == 0 else -1.0)
-			var seg := NeonCut.circle(center, ring_radius, 10, start, start + TAU / 8.0 * 0.62)
+			var seg := NeonCut.circle(center, ring_radius, 6, start, start + TAU / 8.0 * 0.62) # 10 points until 2026-10-30 (perf)
 			TriBatch.on(canvas).polyline(seg, Color(violet, 0.70), 1.4 + 0.5 * float(layer), false)
 			(glow.loops as Array).append([seg, violet, 0.3])
 	# Diamonds: big at the compass points, smaller between them.

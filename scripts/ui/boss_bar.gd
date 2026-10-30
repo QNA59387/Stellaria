@@ -1,4 +1,5 @@
 extends ProgressBar
+const TriBatch = preload("res://scripts/ui/tri_batch.gd")
 ## The boss's health bar (user requests 2026-10-16): not a plain bar but an ornate, imposing frame in the manner of the big boss-bar packs:
 ##  a long steel groove, a centrepiece (crystal gem / horned eye / blades) that overlaps it, spikes or wings running out to both ends,
 ##  glow that breathes, the boss name over the groove and the phase beside it;
@@ -90,7 +91,7 @@ func _blade(base: Vector2, dir: Vector2, length: float, width: float, curl: floa
 	_poly(PackedVector2Array([base + side * width * 0.5, mid + side * width * 0.28, tip, mid - side * width * 0.28, base - side * width * 0.5]), fill, edge, 1.2)
 
 func _glow_disc(at: Vector2, radius: float, colour: Color) -> void:
-	for k in 6: _b_circle(at, radius * (1.0 - float(k) * 0.14), Color(colour, colour.a * 0.22))
+	for k in 3: _b_circle(at, radius * (1.0 - float(k) * 0.28), Color(colour, colour.a * 0.36)) # three soft discs (six until 2026-10-30, perf)
 
 ## The ornaments: behind the groove (wings, shards, horns) with `front` false, the centrepiece over it with `front` true.
 func _ornaments(cx: float, cy: float, half: float, time: float, front: bool) -> void:
@@ -470,7 +471,7 @@ func _b_circle(centre: Vector2, radius: float, colour: Color, filled: bool = tru
 	if not filled:
 		_b_arc(centre, radius, 0.0, TAU, 32, colour, width)
 		return
-	var n := clampi(int(radius * 0.8), 12, 48)
+	var n := TriBatch.segments(radius, TAU) # cut by size (2026-10-30 perf)
 	var prev := centre + Vector2(radius, 0)
 	for k in range(1, n + 1):
 		var next := centre + Vector2.from_angle(float(k) * TAU / float(n)) * radius
@@ -481,6 +482,7 @@ func _b_arc(centre: Vector2, radius: float, start: float, end: float, points: in
 	var w := maxf(1.0, width) * 0.5
 	var prev_in := centre + Vector2.from_angle(start) * (radius - w)
 	var prev_out := centre + Vector2.from_angle(start) * (radius + w)
+	points = mini(points, TriBatch.segments(radius, absf(end - start)))
 	for k in range(1, points + 1):
 		var a := lerpf(start, end, float(k) / float(points))
 		var cur_in := centre + Vector2.from_angle(a) * (radius - w)
