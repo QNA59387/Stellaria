@@ -176,13 +176,14 @@ func _art_rect() -> Rect2:
 ## Animation numbers shared by the glow and the card: [dealt 0..1, flip 0..1 or -1 face down, seconds since the reveal or -1].
 func _phase() -> Array:
 	var t: float = run.card_age
+	var absolute_age: float = run.card_age
 	if run.card_replaced_at is Dictionary and run.card_replaced_at.has(index):
 		t = maxf(0.0, t - float(run.card_replaced_at[index]))
 	var dealt := clampf((t - DEAL_STEP * float(index)) / DEAL_TIME, 0.0, 1.0)
 	dealt = 1.0 - pow(1.0 - dealt, 3.0)
 	var revealed: float = run.manual_reveals[index] if index < run.manual_reveals.size() else -1.0
-	var flip := -1.0 if revealed < 0.0 else clampf((t - revealed) / FLIP_TIME, 0.0, 1.0)
-	return [dealt, flip, -1.0 if revealed < 0.0 else t - revealed]
+	var flip := -1.0 if revealed < 0.0 else clampf((absolute_age - revealed) / FLIP_TIME, 0.0, 1.0)
+	return [dealt, flip, -1.0 if revealed < 0.0 else absolute_age - revealed]
 
 func _is_perk() -> bool:
 	return index >= 0 and index < run.state.cards.size() and bool(run.state.cards[index].get("perk", false))
@@ -740,6 +741,7 @@ func _draw_upgrade_fx(rect: Rect2) -> void:
 	var fx: Dictionary = run.upgrade_fx
 	if fx.is_empty() or int(fx.index) != index: return
 	var t: float = float(run.card_age) - float(fx.start)
+	if t < 0.0: return # stale future-timestamp FX must never paint a card white
 	var charge: float = run.UPGRADE_CHARGE
 	var flash: float = run.UPGRADE_FLASH
 	var clear: float = run.UPGRADE_CLEAR

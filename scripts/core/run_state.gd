@@ -180,6 +180,8 @@ var card_rerolls := 0
 var level_rerolls_left := 0
 var wish_tokens := 0
 var last_wish_reward: Dictionary = {}
+var wish_reward_queue: Array[int] = []
+var wish_reward_active := false
 var combo_guards := 0
 var owned: Dictionary = {}
 ## Line cards held per rarity ("line:<id>@<index>"), for CardLines.PER_TIER (2026-10-24); kept apart from `owned`.
@@ -1870,6 +1872,7 @@ func _check_level() -> void:
 	# No draw can open during the death sequence; it would block the result.
 	# While a boss dies (special_delay) no draw may interrupt the death sequence and the felled card.
 	if over or dying or not cards.is_empty() or special_delay > 0.0: return
+	if _show_next_wish_reward(): return
 	if special_pending > 0:
 		special_pending -= 1
 		if _open_special_chest(): return
@@ -1923,7 +1926,7 @@ const UPGRADE_SUCCESS := 0.60
 const UPGRADE_FAIL := 0.25
 var level_upgrades_left := 0
 func upgrade_level_card(index: int) -> String:
-	if over or level_upgrades_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return ""
+	if over or wish_reward_active or level_upgrades_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return ""
 	var card: Dictionary = cards[index]
 	if bool(card.get("destroyed", false)) or int(card.tier) >= 6: return ""
 	level_upgrades_left -= 1
@@ -1974,7 +1977,13 @@ func _apply_card(index: int) -> bool:
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	_apply_card_effects(card)
+	var from_wish: bool = wish_reward_active
+	if from_wish:
+		last_wish_reward = card.duplicate(true)
+		event.emit("wish_grant")
+		wish_reward_active = false
 	_close_draw()
+	if from_wish and _show_next_wish_reward(): return true
 	_check_level()
 	return true
 
@@ -2313,7 +2322,7 @@ func apply_special(index: int) -> bool:
 		"special_reroll":
 			stats.special_reroll = CardRules.special_total("special_reroll", next_stage)
 			level_rerolls_left = int(stats.special_reroll)
-		"special_wish": _grant_wish_card(next_stage)
+		"special_wish": wish_reward_queue.append(clampi(next_stage + 3, 4, 6))
 		"special_upgrade": stats.special_upgrade = float(next_stage) # 1, 2, 3 tries a level-up
 		"special_choice": stats.special_choice = 1.0
 		_:
@@ -2325,6 +2334,7 @@ func apply_special(index: int) -> bool:
 		# The second condition cannot occur through chests (stages are spent three at
 		# a time) but keeps a hand-built state from locking the modal.
 		_close_draw()
+		if _show_next_wish_reward(): return true
 		_check_level()
 		return true
 	for i in cards.size():
@@ -2348,24 +2358,39 @@ func _apply_special_delta(effect: String, old_stage: int, new_stage: int) -> flo
 	stats[effect] = stat(effect) + delta
 	return delta
 
-func _grant_wish_card(stage: int) -> void:
-	var target_tier := clampi(stage + 3, 4, 6) # 전설 → 신화 → 신성 (2026-10-30, one rarity up)
-	var candidates: Array[Dictionary] = []
-	for candidate: Dictionary in available_cards():
-		if int(candidate.tier) == target_tier: candidates.append(candidate)
-	if candidates.is_empty(): return
-	var reward: Dictionary = candidates[rng.randi_range(0, candidates.size() - 1)]
-	last_wish_reward = reward.duplicate(true)
-	owned[reward.id] = int(owned.get(reward.id, 0)) + 1
-	stats[reward.effect] = stat(reward.effect) + float(reward.value)
-	_apply_card_effects(reward)
-	high_cards += 1
-	event.emit("wish_grant")
+func _show_next_wish_reward() -> bool:
+	# One visible reward per Wish, always before queued level-up draws.
+	while not wish_reward_queue.is_empty():
+		var target_tier: int = wish_reward_queue.pop_front()
+		var available: Array[Dictionary] = available_cards()
+		var candidates: Array[Dictionary] = available.filter(func(card: Dictionary) -> bool: return int(card.tier) == target_tier)
+		if candidates.is_empty():
+			var closest := -1
+			var distance := 100
+			for card: Dictionary in available:
+				var delta := absi(int(card.tier) - target_tier)
+				if delta < distance or (delta == distance and int(card.tier) < closest):
+					closest = int(card.tier)
+					distance = delta
+			candidates = available.filter(func(card: Dictionary) -> bool: return int(card.tier) == closest)
+			if not candidates.is_empty(): push_warning("소원 성취: 목표 등급 카드가 없어 가장 가까운 등급으로 대체했습니다.")
+		if candidates.is_empty():
+			push_warning("소원 성취: 지급 가능한 카드가 없어 보상을 건너뜁니다.")
+			continue
+		cards = [candidates[rng.randi_range(0, candidates.size() - 1)]]
+		wish_reward_active = true
+		chest_choices = false
+		special_draw = false
+		perk_draw = false
+		luck_roulette = false
+		cards_requested.emit()
+		return true
+	return false
 
 func reroll_level_card(index: int) -> bool:
 	# The special reroll perk refreshes one chosen level-up card while preserving
 	# its exact rarity.  Other offered cards are excluded to keep all three distinct.
-	if over or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return false
+	if over or wish_reward_active or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return false
 	var old: Dictionary = cards[index]
 	var candidates: Array[Dictionary] = []
 	for candidate: Dictionary in available_cards():

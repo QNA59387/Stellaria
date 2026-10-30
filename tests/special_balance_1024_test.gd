@@ -42,10 +42,15 @@ func _initialize() -> void:
 	for stage in 3: take(s, "special_fortress")
 	check(is_equal_approx(s.max_hp - hp0, 325.0) and is_equal_approx(s.stat("regen"), 7.2), "hull totals (stages stack)")
 	var wish := fresh()
-	for stage in 3:
-		take(wish, "special_wish")
-		check(int(wish.last_wish_reward.get("tier", -1)) == stage + 3, "wish immediate tier %d" % (stage + 1))
-		check(String(wish.last_wish_reward.get("name", "")) in Rules.special_current_after_text(wish, special(wish, "special_wish")), "wish preview identifies the card just granted")
+	# A Wish is chosen during one three-pick special chest. Its reward appears
+	# only after the last special pick, and before a pending level-up offer.
+	wish.cards.assign([special(wish, "special_wish")])
+	wish.special_draw = true; wish.chest_choices = true; wish.special_picks = 0
+	check(wish.apply_special(0), "take deferred wish")
+	wish.cards.assign([special(wish, "special_power")]); check(wish.apply_special(0), "take second special after wish")
+	wish.cards.assign([special(wish, "special_crit")]); check(wish.apply_special(0), "take final special after wish")
+	check(wish.wish_reward_active and wish.cards.size() == 1 and int(wish.cards[0].tier) == 4, "wish opens one visible legendary reward after three picks")
+	check(wish._apply_card(0) and int(wish.last_wish_reward.get("tier", -1)) == 4, "wish reward is granted only after its visible card is chosen")
 	var open := Rules.special_choices(s.special_pool, {}, s.rng)
 	check(open.all(func(card): return String(card.id) != "special_rapid"), "rapid-fire removed")
 	var guard := fresh()

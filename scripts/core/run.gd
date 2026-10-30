@@ -531,7 +531,7 @@ func _update_camera(dt: float) -> void:
 ## moment when the frame loop is running (play); the cards are dealt when it ends. Draws queued
 ## right behind each other get the short version. Without the loop (tests) the cards come at once.
 func _on_cards_requested() -> void:
-	var level_draw: bool = not state.chest_choices
+	var level_draw: bool = not state.chest_choices and not state.wish_reward_active
 	# Another level-up right behind a pick (the cards panel is still up): the next cards come at once, no celebration and no
 	# moment of live game in between (user request 2026-10-23: the gap drew the eye to the field).
 	if level_draw and modal_kind == "cards":
@@ -1389,6 +1389,7 @@ func _show_cards() -> void:
 	var continuing_special: bool = state.special_draw and state.special_picks > 0 and not card_key.is_empty()
 	if key != card_key and not continuing_special:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
+		upgrade_fx.clear() # never carry a completed lift animation into a new offer
 		card_key = key
 		card_age = 0.0
 		card_warned = false
@@ -1401,8 +1402,8 @@ func _show_cards() -> void:
 		card_key = key
 		manual_reveals.clear()
 		for i in state.cards.size(): manual_reveals.append(_turned_time(CardView.BURST_TIME))
-	var title := "특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업")
-	var tag := "PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP")
+	var title := "소원 성취 보상" if state.wish_reward_active else ("특전 선택" if state.perk_draw else "스페셜 카드" if state.special_draw else "보물 상자" if state.chest_choices else ("행운 추첨 ×10" if state.luck_roulette else "레벨 업"))
+	var tag := "WISH" if state.wish_reward_active else ("PERK" if state.perk_draw else "SPECIAL" if state.special_draw else "CHEST" if state.chest_choices else ("LUCK ROULETTE" if state.luck_roulette else "LEVEL UP"))
 	ReportStyle.heading(modal_column, title, "%s  ·  LV.%d" % [tag, state.level])
 	card_hint = Label.new()
 	card_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1465,9 +1466,9 @@ func _show_cards() -> void:
 			lift.tooltip_text = "이 카드 강화 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
 			var target_card: Dictionary = state.cards[i]
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
-			lift.disabled = state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
+			lift.disabled = state.wish_reward_active or state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
 		if i == 0: button.grab_focus()
-	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
+	if not state.wish_reward_active and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
 		var reroll_row := HBoxContainer.new()
 		reroll_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		modal_column.add_child(reroll_row)
@@ -1475,7 +1476,7 @@ func _show_cards() -> void:
 		remaining.text = "새로고침 %d회 남음" % state.level_rerolls_left
 		remaining.add_theme_font_size_override("font_size", 18)
 		reroll_row.add_child(remaining)
-	if not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
+	if not state.wish_reward_active and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 		var lift_left := Label.new()
 		lift_left.text = "강화 %d회 남음" % state.level_upgrades_left
 		lift_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1572,7 +1573,7 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# 등급 상승 by right click on the card under the mouse (user 2026-10-29), in the ordinary draw while tries are left.
-	if event.is_action_pressed("reroll_card") and not event.is_echo() and _is_basic_draw() and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0 and state.level_upgrades_left > 0 and index >= 0 and index < state.cards.size():
+	if event.is_action_pressed("reroll_card") and not event.is_echo() and _is_basic_draw() and not state.wish_reward_active and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0 and state.level_upgrades_left > 0 and index >= 0 and index < state.cards.size():
 		if _needs_reveal(index): manual_reveals[index] = _turned_time()
 		_upgrade_level_card(index)
 		get_viewport().set_input_as_handled()
@@ -1601,7 +1602,9 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 
 ## A card still sliding in after a reroll, or any 등급 상승 still playing: rerolls and lifts wait, so no animation is cut.
 func _cards_busy(index: int) -> bool:
-	if not upgrade_fx.is_empty() and card_age - float(upgrade_fx.start) < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return true
+	if not upgrade_fx.is_empty():
+		var fx_elapsed: float = card_age - float(upgrade_fx.start)
+		if fx_elapsed >= 0.0 and fx_elapsed < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return true
 	if card_replaced_at.has(index) and card_age - float(card_replaced_at[index]) < CardView.DEAL_TIME + CardView.FLIP_TIME + 0.2: return true
 	return false
 
@@ -1667,16 +1670,16 @@ func _card_under_mouse() -> int:
 
 ## A card 새로고침 can change now (the yellow frame on it, CardView).
 func card_can_reroll(index: int) -> bool:
-	if state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_rerolls_left <= 0: return false
+	if state.wish_reward_active or state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_rerolls_left <= 0: return false
 	if index < 0 or index >= state.cards.size() or bool(state.cards[index].get("destroyed", false)): return false
 	return not _cards_busy(index)
 
 ## A card 등급 상승 can try now (the green frame on it, CardView).
 func card_can_lift(index: int) -> bool:
-	if state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_upgrades_left <= 0: return false
+	if state.wish_reward_active or state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_upgrades_left <= 0: return false
 	if index < 0 or index >= state.cards.size(): return false
 	var card: Dictionary = state.cards[index]
-	return not bool(card.get("destroyed", false)) and int(card.tier) < 6 and (upgrade_fx.is_empty() or card_age - float(upgrade_fx.start) >= UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR)
+	return not bool(card.get("destroyed", false)) and int(card.tier) < 6 and not _cards_busy(index)
 
 func _needs_reveal(index: int) -> bool:
 	# Luck-roulette cards stay face down until clicked.
@@ -1732,6 +1735,7 @@ func _card_keys() -> String:
 	return " / ".join(keys)
 
 func _card_help_text(_pickable: bool) -> String:
+	if state.wish_reward_active: return "소원 성취 보상 카드 1장 · 클릭하여 획득"
 	if state.special_draw: return special_card_key if not special_card_key.is_empty() else "우클릭으로 다음 단계 효과 보기"
 	return "우클릭 재추첨 %d회" % state.card_rerolls if state.card_rerolls > 0 else ""
 
