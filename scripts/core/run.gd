@@ -2116,15 +2116,16 @@ func _render_result() -> void:
 	result_message.custom_minimum_size = Vector2(0, 22)
 	modal_column.add_child(result_message)
 	ReportStyle.plate(modal_column, "메인 메뉴 / ENTER" if result.saved else "기록 입력 / ENTER", _result_action, 420.0, true).grab_focus()
-	# Source: an unsaved report can only be left through the record entry. The two extra
-	# buttons exist for tests and local trials only (App.allow_skip_record).
-	if result.saved or App.allow_skip_record:
-		var extra := HBoxContainer.new()
-		extra.alignment = BoxContainer.ALIGNMENT_CENTER
-		extra.add_theme_constant_override("separation", 12)
-		modal_column.add_child(extra)
-		ReportStyle.plate(extra, "다시 출격" if result.saved else "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene(), 300.0)
-		if not result.saved and App.allow_skip_record: ReportStyle.plate(extra, "기록 없이 메인 메뉴", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"), 300.0)
+	# An unsaved report can be left without a record (2026-10-30 user: 기록 남기지 않기); 기록 없이 다시 출격 stays for tests and
+	# local trials (App.allow_skip_record).
+	var extra := HBoxContainer.new()
+	extra.alignment = BoxContainer.ALIGNMENT_CENTER
+	extra.add_theme_constant_override("separation", 12)
+	modal_column.add_child(extra)
+	if result.saved: ReportStyle.plate(extra, "다시 출격", func() -> void: get_tree().reload_current_scene(), 300.0)
+	else:
+		if App.allow_skip_record: ReportStyle.plate(extra, "기록 없이 다시 출격", func() -> void: get_tree().reload_current_scene(), 300.0)
+		ReportStyle.plate(extra, "기록 남기지 않기", func() -> void: get_tree().change_scene_to_file("res://scenes/main.tscn"), 300.0)
 
 func _result_set_tab(index: int) -> void:
 	result.tab = index

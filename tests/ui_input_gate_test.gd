@@ -406,7 +406,7 @@ func verify() -> void:
 	run = new_run(); await frames()
 	current_scene = run
 	run.state.finish(); await frames()
-	click(find_button(run.modal_column,"기록 없이 메인 메뉴")); await frames()
+	click(find_button(run.modal_column,"기록 남기지 않기")); await frames()
 	check(started_scene() == "MainMenu","the leave-without-record button answers a mouse click")
 	drop_scene(); await frames()
 	run = new_run(); await frames()

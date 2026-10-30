@@ -99,8 +99,31 @@ func toggle_source() -> void:
 func refresh_shared() -> void:
 	if shared != null: shared.refresh()
 
+## One entry per participant (2026-10-30 user): the same 학번 and name is one person, whose newest record stands in the list
+## (a new record overwrites the old one there); the older ones stay in the profile (지난 기록).
 func ranked() -> Array:
-	return Report.event_ranking_rows(rows, tab)
+	return Report.event_ranking_rows(latest_rows(rows), tab)
+
+static func participant_key(row: Dictionary) -> String:
+	return String(row.get("name", "")).strip_edges()
+
+static func _newer(a: Dictionary, b: Dictionary) -> bool:
+	return String(a.get("date", "")) > String(b.get("date", ""))
+
+## The newest record of each participant, in the order they first appear.
+static func latest_rows(all: Array) -> Array:
+	var newest := {}
+	for row: Dictionary in all:
+		var key := participant_key(row)
+		if not newest.has(key) or _newer(row, newest[key]): newest[key] = row
+	return newest.values()
+
+## Every record of a participant, newest first.
+func history_of(row: Dictionary) -> Array:
+	var key := participant_key(row)
+	var mine: Array = rows.filter(func(other: Dictionary) -> bool: return participant_key(other) == key)
+	mine.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _newer(a, b))
+	return mine
 
 func set_tab(index: int) -> void:
 	tab = clampi(index, 0, Report.EVENT_RANK_TABS.size() - 1)
@@ -150,7 +173,6 @@ func begin_delete(row: Dictionary) -> void:
 func confirm_admin(text: String = "") -> void:
 	# ENTER in the edit or delete step (source: admin_update, then back to 'active').
 	if admin_row == null or admin_state not in ["edit", "delete"]: return
-	var id := String(admin_row.get("id", ""))
 	# A shared row changes on the server for every computer (2026-10-24); this PC's own copy follows.
 	var remote: bool = show_shared and shared != null and shared.can_admin()
 	if admin_state == "edit" and text.strip_edges() == "":
@@ -158,8 +180,13 @@ func confirm_admin(text: String = "") -> void:
 		render()
 		return
 	var result: Dictionary = {"ok": true}
-	if local_row_ids.has(id): result = store.admin_rename(id, text) if admin_state == "edit" else store.admin_delete(id)
-	if remote: shared.admin_change(id, text if admin_state == "edit" else "")
+	# One participant is one entry, so a rename or delete covers all of their records (2026-10-30).
+	for record: Dictionary in history_of(admin_row):
+		var record_id := String(record.get("id", ""))
+		if local_row_ids.has(record_id):
+			var one: Dictionary = store.admin_rename(record_id, text) if admin_state == "edit" else store.admin_delete(record_id)
+			if not one.ok: result = one
+		if remote: shared.admin_change(record_id, text if admin_state == "edit" else "")
 	if result.ok:
 		_reload_rows()
 		admin_state = "active"
@@ -195,7 +222,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: return
 	elif detail_row != null:
 		if key in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]: close_detail()
-		elif key in [KEY_TAB, KEY_LEFT, KEY_RIGHT]: set_detail_tab(1 - detail_tab)
+		elif key in [KEY_TAB, KEY_RIGHT]: set_detail_tab((detail_tab + 1) % 3)
+		elif key == KEY_LEFT: set_detail_tab((detail_tab + 2) % 3)
 		else: return
 	elif key == KEY_E and event.shift_pressed: request_admin()
 	elif key in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]: close()
@@ -428,6 +456,8 @@ func detail_lines() -> Array[String]:
 			var order: Variant = orders.get(badge.id) if orders is Dictionary else null
 			lines.append("[%s] %s   %s%s" % [Badges.EVENT_TIER_NAMES[tier], String(badge.name),
 				Badges.event_value(badge, metrics), "   #%d" % int(order) if tier >= Badges.GOLD and order != null else ""])
+	elif detail_tab == 2:
+		for record: Dictionary in history_of(detail_row): lines.append(history_text(record))
 	else:
 		for group: Array in Report.ranking_detail_groups(detail_row):
 			lines.append("■ " + String(group[0]))
@@ -470,7 +500,8 @@ func _render_detail() -> void:
 	body.add_theme_constant_override("separation", 6)
 	scroll.add_child(body)
 	if detail_tab == 0: _badge_rows(body)
-	else: _stat_rows(body)
+	elif detail_tab == 1: _stat_rows(body)
+	else: _history_rows(body)
 	var footer := HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_CENTER
 	footer.add_theme_constant_override("separation", 14)
@@ -481,6 +512,9 @@ func _render_detail() -> void:
 	var second := _button("상세 통계", set_detail_tab.bind(1), footer, 200.0)
 	second.toggle_mode = true
 	second.button_pressed = detail_tab == 1
+	var third := _button("지난 기록 %d" % history_of(detail_row).size(), set_detail_tab.bind(2), footer, 200.0)
+	third.toggle_mode = true
+	third.button_pressed = detail_tab == 2
 	_button("닫기 / ESC", close_detail, footer, 250.0)
 
 ## The badges of a record: a medal, the badge, its value and, for gold, the order it was earned in.
@@ -520,6 +554,40 @@ func _badge_rows(body: Control) -> void:
 			tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			tag.add_theme_font_override("font", FONT_NUM)
 			tag.add_theme_color_override("font_color", Color(1.0, 0.78, 0.3))
+
+## When a record was made, in this PC's local time (the server stamps UTC with a Z).
+static func record_when(row: Dictionary) -> String:
+	var text := String(row.get("date", ""))
+	if text.length() < 16: return "-"
+	if text.ends_with("Z"):
+		var unix := Time.get_unix_time_from_datetime_string(text.left(19)) + int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+		text = Time.get_datetime_string_from_unix_time(unix)
+	return text.substr(5, 11).replace("T", " ").replace("-", "/")
+
+func history_text(record: Dictionary) -> String:
+	return "%s   %s점   %s초   %s" % [record_when(record), Badges.with_commas(int(record.get("score", 0))),
+		Badges.fixed1(float(record.get("time", 0))), String(Ships.by_id(record.get("ship", "orion")).name)]
+
+## Every record of this participant, newest first (2026-10-30 user); the one on show is lit, a click opens another.
+func _history_rows(body: Control) -> void:
+	var shown := String(detail_row.get("id", ""))
+	for record: Dictionary in history_of(detail_row):
+		var current := String(record.get("id", "")) == shown
+		var button := Button.new()
+		button.text = history_text(record)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 46)
+		button.add_theme_font_size_override("font_size", 20)
+		button.add_theme_color_override("font_color", Color(1.0, 0.9, 0.55) if current else TEXT)
+		button.add_theme_color_override("font_hover_color", Color.WHITE)
+		var fill := Color(0.08, 0.2, 0.3, 0.95) if current else Color(0.04, 0.09, 0.15, 0.85)
+		var edge := Color(ACCENT, 0.8 if current else 0.3)
+		button.add_theme_stylebox_override("normal", _box(fill, edge, 1, 6, 12))
+		button.add_theme_stylebox_override("hover", _box(Color(0.07, 0.16, 0.26, 0.95), Color(ACCENT, 0.7), 1, 6, 12))
+		button.add_theme_stylebox_override("pressed", _box(fill, edge, 1, 6, 12))
+		button.pressed.connect(open_detail.bind(record))
+		body.add_child(button)
 
 ## The statistic groups: a heading with a bar and two-column rows under it.
 func _stat_rows(body: Control) -> void:
