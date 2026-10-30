@@ -205,9 +205,13 @@ static func _step_patterns(s: RefCounted, e: Dictionary, ready: bool, warning_dt
 			BossMoves.windup(s,e,warning_dt)
 			if float(e.warning) <= 0: BossMoves.fire(s,e)
 			return
-		e.move_left = float(e.move_left)-raw_dt
+		# A pattern restored at its first active frame can have `move` but not yet
+		# `move_left` (and zero-length telegraphs reach here immediately). Start it
+		# once instead of indexing a missing Dictionary key.
+		if not e.has("move_left"): BossMoves.fire(s,e)
+		e["move_left"] = float(e.get("move_left", 0.0)) - raw_dt
 		BossMoves.during(s,e,raw_dt)
-		if float(e.move_left) <= 0: BossMoves.finish(s,e)
+		if float(e.get("move_left", 0.0)) <= 0: BossMoves.finish(s,e)
 		return
 	if e.attack <= 0 and ready:
 		BossMoves.begin(s,e,BossPatterns.next(s.rng,e,int(e.phase)))
