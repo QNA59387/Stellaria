@@ -1699,3 +1699,133 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 전설 이상 카드의 예고음은 `age < start` 분기 안에 `age >= start` 공개 로직이 잘못 중첩돼 공개 전환이 절대 실행되지 않던 것이 원인이었다. 형제 분기로 고치고, 2.3초 동안 간격이 서서히 좁아지는 부드러운 저역 펄스와 아주 약한 상승음을 새로 합성했다. peak 0.11로 카드 뒤집기/고등급 확정음보다 뒤에 위치시키고 한국어 리스너를 134개 파일로 재생성했다.
 - 전설 카드 `공허 처형탄`을 `처형`으로 복원했다. 최대 획득은 3회에서 2회로 줄이고 처형 기준은 25%→50%, 최종 하드캡 50%로 변경했다. 기존 `exec_pct` 보너스도 최종 50%를 넘지 않는다.
 - 검증은 사용자 실행 장면을 중지·재시작·포커스·캡처하지 않고 수행했다. Funplay 전체 GDScript 283/0, 오류 콘솔 0; `visual_fixes_1020_test` 106/0, `special_enemies_test` 32/0, `perk_test` 56/0, `reported_ui_bugs_test` 5/0. 별도 오디오 통합 스크립트는 기능 설정 없이 직접 실행하면 기존 전제 때문에 초반 실패하므로 현재 증거로 사용하지 않았다. 실제 화면 색감·광기둥 자연스러움·청감은 사용자 확인 대기다.
+## 2026-10-29 KST — 가중치 카드 제시 등급 보호 — Codex (current session; model/effort not exposed)
+
+- 숨은 miss 가중치를 쓰는 `쌍열 포신` 계열, `이중 격발`, 에픽 글리치 카드가 일반 카드 제시에 포함되면 그중 가장 낮은 등급을 해당 제시의 등급 상한으로 삼는다. 예를 들어 전설 가중치 카드와 신성 카드가 함께 뽑히면 신성을 제거하고 전설 이하 후보로 채운다. 에픽 글리치 카드가 있으면 다른 후보도 에픽 이하로 제한된다.
+- 더 높은 카드가 먼저 추첨된 뒤 가중치 카드가 나오는 순서도 동일하게 처리한다. 제거된 후보는 pity 누락 계산에 남지 않으며, 카드 라인의 내부 등급 추첨도 같은 상한을 적용한다. 가중치 카드가 없는 일반 제시, 고정 등급 상자/룰렛, 스페셜 제시는 기존 확률을 유지한다.
+- 구현/검증은 현재 Codex 세션(모델·effort UI 비노출)으로 진행했다. 창과 오디오를 사용하지 않았다. `card_lines_test` 98/0 (`validation/quiet-card_lines_test-971049b84ce84b9bb4150a267a19f53b.log`), `glitch_test` 20/0 (`validation/quiet-glitch_test-42f3544eb0d543faac860a2eec6aad34.log`), `phase2_followup_test` 50/0 (`validation/quiet-phase2_followup_test-93de2c3ab4a24e46b20a1da50ac89367.log`), Funplay scripts 110/0. 실제 선택 체감은 사용자 플레이 확인 대기다.
+
+## 2026-10-29 KST — 가중치 카드 제시 등급 보호 범위 정정 — Codex
+
+- 사용자 정정에 따라 글리치 계열 전체가 아니라 최초 획득 카드 `glitch_core`만 등급 보호를 건다. `glitch_rate`, `glitch_up`, `glitch_floor`는 자체 숨은 가중치를 유지하더라도 신성 등 상위 선택지를 억제하지 않는다.
+- 해킹은 최초 해킹탄 해금 카드 `hack_core`에만 등급 보호를 추가했다. 지속·필요 공격·출력·최대 대상·신성 도탄/폭발 등 모든 후속 해킹 강화는 보호 대상이 아니다. 포신·이중 격발 단계 보호는 유지한다.
+- 무창 검증: card lines 100/0 (`validation/quiet-card_lines_test-aaef8e4ea9e040d1bd80f8a3f00e423c.log`), glitch 20/0 (`validation/quiet-glitch_test-c1231149c8c5419287c47268c9fe4034.log`), hack 22/0 (`validation/quiet-hack_test-5943953ea98b4674bc2a76f7dc2a2ac2.log`). 변경 스크립트 Funplay 진단 0.
+
+## 2026-10-29 — CARD-CONFLICT-AUDIT — Codex GPT-6 (effort not exposed)
+
+- 공통 card_compatible을 일반/고정 등급 추첨과 available_cards에 적용하여 리롤·등급 상승·소원 우회 제거. 생성형 카드도 콜백으로 검사. 단순 cap=1 배제 대신 실제 해금 중복만 차단하여 가산형 공속/행운/드론 카드 복구.
+- 추적 소환수/드론/군단 결속/도약 전류의 실제 소비자 선행조건, 처형·치명·드론·공속·이속·보급·감속 상한, 완전히 무효한 복합 성운 카드와 스페셜 감속을 검사한다. 치명 각성처럼 유효한 보조 효과가 있는 스페셜은 유지.
+- 레이저의 오리온 교란 플래그 소실 수정 및 실제 귀환/반사 연동 설명 정정. 유사 카드 13묶음은 CARD_CONFLICT_AUDIT_20261029.md에 기록, 삭제하지 않음.
+- 최신 무창 증거: card_conflict 15/0 (quiet-card_conflict_test-52bba1425fc24844a7561f6d6e2f4d14.log), card_lines 100/0 (quiet-card_lines_test-2558b1d5cebc426ca37bb4bab93ff5bb.log), card pair 37,286 + ship/start/perk 504, 실패 0 (quiet-card_pair_ship_perk_audit_test-767f367ff2654510be60e5e1a7fb2470.log). 모두 validation/ 아래. Funplay scripts 110/0.
+- 작업 중 관련 회귀도 통과: start upgrades 75/0, perk 56/0, special core 16/0 (4,000회 등급 상승 포함), card effects 87/0, ultimates 29/0, ship/card 2,731/0. 마지막 후보 콜백 변경 전 실행한 회귀는 해당 시점 증거이며, 최종 변경 뒤에는 위 집중/조합 검사를 재실행했다.
+- 수정: run_state.gd, card_lines.gd, synergy.gd, tests/card_conflict_test.gd 및 공유 문서. 이번에 확인한 충돌 수정 완료, 실제 플레이와 모든 시간적 조합의 무결성은 미보장. 관련 phase 전체 완료로 승격하지 않음. 다음 사용자 판단은 유사 카드 통합 여부. 전체 diff 검사에서 별개 tests/guide_capture.gd의 기존 공백 경고 발견, 변경하지 않음.
+
+## 2026-10-29 KST — 운석·보스 표시명 일괄 변경 — Codex
+
+- 사용자와 정한 간결한 표시명을 적용했다: 중형, 연속 돌진, 강화, 별의 파괴자, 우주의 지배자, 지뢰, 성운 포격, 차원 이동, 소환, 방패, 차원 추격자. 나머지 승인된 이름은 기존 값이 이미 일치해 유지했다.
+- 카탈로그만 바꾸면 남는 하드코딩을 함께 교정했다. 최종 보스 각성 문구, 차원 추격자 등장 배너·체력바·접근 카운트다운, 도감 설명, 결과/랭킹, 성능 기록과 오디오 리스너가 동일한 이름을 사용한다. 내부 운석 ID와 전투 동작은 변경하지 않았다.
+- 검증: source catalog JSON parse 성공, Funplay 전체 GDScript 183/0, operational UI 90/0, codex book 34/0, boss integration 100/0, shared run report 15/0, `git diff --check` 통과. 오래된 `step1_verify.gd`는 현재 도감 구조와 이미 맞지 않아 39개 중 30개 실패했으며 이번 증거에서 제외하고 해당 파일 변경은 되돌렸다. 창·플레이·오디오는 실행하지 않아 실제 화면 가독성은 사용자 확인 대기다.
+
+## 2026-10-29 KST — 경험치 결정체 5단계 시안 — Codex
+
+- 이미지 생성 스킬과 현재 `assets/xp/xp_0..4.png`를 참고해 5단계 경험치 결정체 시트 `assets/xp/xp_tiers_v2.png`를 새로 제작했다. 원본의 세로 마름모, 흰 면 분할선과 은색→초록→파랑→보라→금색 단계를 유지하고 단계별 불꽃·궤도·측면 결정 장식을 강화했다.
+- 기존 게임용 5개 이미지는 덮어쓰지 않았다. 시안 승인 후 개별 스프라이트 분리·소형 크기 가독성 조정·게임 연결이 필요하다.
+- 사용자 피드백에 따라 v3를 추가 제작했다. `assets/xp/xp_tiers_v3.png`는 1단계부터 비대칭 내부 면과 광물 질감을 넣고, 단계가 오를수록 중앙 결정 자체가 측면 성장→군집→다중 가지→왕관형 금빛 군집으로 변한다. 주변 장식은 보조 요소로 낮췄으며 기존 v2와 게임용 개별 파일은 보존했다.
+- 사용자가 이미지 방향을 AI 느낌이 강하고 과하다고 판단해 3D 모델로 전환했다. Blender 없이 표준 GLB를 생성하는 `tools/generate_xp_crystals.py`와 `assets/xp3d/xp_crystal_0..4.glb`를 추가했다. 단일 비대칭 원석에서 시작해 중앙 다면체의 비율·면 수가 변하고 작은 측면 결정이 군집을 이루는 저폴리 구조이며, 궤도 장식·베이크 광원은 없다. Funplay에서 5개 모두 `Node3D + MeshInstance3D`로 정상 import됐다. 기존 2D 경험치 렌더는 아직 유지한다.
+- 후속 피드백으로 군집형 중심을 폐기하고 원본의 길쭉한 상하 양끝 결정 실루엣으로 재구성했다. 단계가 오르면 본체 면 수와 길이가 조금씩 증가하고, 본체에 붙은 작은 결정 및 주위 부유 마름모가 추가된다. `validation/xp3d_ingame_preview.png`는 실제 게임 크기 30/36/42/48/54 px로 전장 캡처에 합성한 비교이며, 게임 코드에는 아직 연결하지 않았다.
+- 최종 피드백에 맞춰 중앙 본체를 사각뿔 두 개를 밑면끼리 붙인 단순한 팔면체 하나로 다시 축약했다. 원본보다 위·아래 길이만 소폭 늘리고 붙은 군집 장식은 모두 제거했으며, 상위 단계에만 작은 부유 파편을 최소한으로 남겼다. 색상·발광·오프라인 프리뷰 조명을 밝게 조정하고 같은 전장 배경에서 실제 크기 합성을 재생성했다. 활성 2D 스프라이트 교체는 아직 하지 않았다.
+
+## 2026-10-29 KST — PERF-CPU 1단계: 물리 붕괴 방지·계측 보강 — Codex
+
+- 사용자가 저프레임 슬로모션 trade-off를 확인하고 승인해 `physics/common/max_physics_steps_per_frame=2`를 적용했다. 정상 60 FPS에서는 규칙이 바뀌지 않고, 밀린 물리 틱이 한 프레임에 최대 두 번만 처리되어 느린 프레임이 추가 물리 몰아치기를 부르는 악순환을 제한한다.
+- 기존 성능 기록에 `run_pre`, `hud_update`, `tutorial_update`, `world_process`, 전체 `run_physics`를 추가했다. 보고서는 중첩된 전체 시간을 이중 계산하지 않고 엔진의 `physics_ms`와 `process_ms`에서 이미 측정한 항목을 제외한 `미계측 물리 처리`, `미계측 UI·엔진 처리`를 별도로 표시한다. 계측이 꺼졌을 때 추가 시계 호출은 하지 않는다.
+- 검증: Funplay GDScript 112/0, `perf_record_check` 저장·새 섹션·설정값 확인 통과, `operational_ui_test` 90/0, `boss_moves_test` 167/0, headless 프로젝트 로드 성공. headless CPU smoke는 일반 약 6.7ms process, 군중 약 8.6ms, final3 약 3.6ms였지만 드로우콜/GPU가 0이므로 목표 노트북 렌더 성능 근거로 사용하지 않는다.
+- 완료 범위는 안전장치와 진단 기반까지다. 최종 보스 3페이즈와 일반 구간의 실제 최적화, 외형 저감 모드, 목표 노트북 60 FPS 검증은 아직 완료하지 않았다. 다음 단계는 새 EXE로 목표 환경의 성능 기록을 받은 뒤 큰 항목부터 수정하는 것이다.
+
+## 2026-10-29 KST — 창 없는 요구사항 묶음 — Claude Opus 5.5
+
+- Memory: headless 10-min runs grow 87 -> ~300 MB but stay flat while paused; no script container grows (state/run/world/app, deep byte sizes). Not a leak in game data and not the lag cause; engine-side growth unresolved (needs a debug build profiler).
+- Fixed boss_flow.gd `shake.emdit` typo (every boss charge frame errored) -- left uncommitted because that file carries Codex's uncommitted work.
+- Commits: a50326b curtain -> laser walls; 6fe7e53 Orion disruption shot stays a shot under laser + special stages stack; 0943dd5 name (2-4 Korean syllables, optional) / student ID (grade 1-3, class 01-30, number 01-50); 135634d shockwave fades its last 0.5 s, gone at reach; 79ea7f1 killed mines untargetable, no numbers, shots pass; 9e9707a Flare: no shot cards / on-hit shot effects / 다중 사격; 91324f7 underlined terms never white, 체력 높은 운석, glitch real change + grey %; a6fa8ea codex underlines + hover; c8e7bd2 special preview stages, right-click 등급 상승, green frame, labelled cells; cb0feda WASD / arrow key slots; be11298 picker gap flash.
+- Not visually verified (no windows allowed today): laser curtain look, green frame, 교체/등급 상승 cells, codex hover tooltips, glitch row. Still open: tutorial overhaul, special card acquisition animation, card_lines.gd 체력 높은 운석 text is in the uncommitted Codex file.
+
+## 2026-10-29 KST — PERF-CPU 이어받기 — Claude Opus 5.5
+
+- Finished Codex Astra's uncommitted drawing micro-optimizations (6c44fef) after render/boss/visual tests and an on-screen check; the physics catch-up cap (2) the working copy had dropped is kept.
+- Bench tool tests/perf_bench_check.gd (window off-screen): draw calls empty 309, crowd of ~15 ~790, final boss p3 ~1030. Batching meteor names on a layer did not change draw calls. The separate render thread (thread_model=2) helped a little but Godot flags it as crash-prone: not adopted.
+- Key finding: the school PC record shows quality 0 for the whole run at ~27 ms frames; the auto controller works (steps to 3), so that PC most likely had 그래픽 = 높음. Samples now record the graphics setting.
+- Next: find what the final boss adds (~720 draw calls) with a per-section draw-call breakdown; confirm the school PC's graphics setting.
+
+## 2026-10-30 KST — 해킹 타기팅·중간 보스 긴급 수정 — Codex
+
+- 사용자 지시에 따라 성능 최적화를 멈추고 긴급 오류를 우선했다. Godot 편집기의 미저장 `boss_flow.gd` 208행 앞에 들어간 `S`가 결국 디스크에도 반영된 것을 확인하고 제거했다. 이 문자 때문에 `boss_flow.gd` preload가 실패해 중간 보스 패턴 루프와 `run_state.gd` 의존 컴파일이 연쇄 실패했다.
+- 기존 해킹 사격형(6/7/8)은 원래 발사 패턴을 보라색 아군탄으로 전환하는 방식을 유지한다. 그 외 근접·특수 운석은 해킹 중 1.2초마다 가장 가까운 살아 있는 비해킹 적에게 보라색 아군탄을 발사한다. 화면에 공격할 비해킹 적이 없으면 발사를 보류한다.
+- `hack_debt`의 남은 총 피해를 계산하는 함수를 추가했다. 남은 예약 피해가 현재 체력 이상인 해킹 적은 다른 유효 대상이 있으면 기본 자동 조준·유도/후속 대상 선택에서 제외하며, 다른 적이 전혀 없을 때만 계속 공격한다.
+- 검증: hack 25/0, hack debt 5/0, enemy combat 76/0, special integration 64/0, combat gate 30/0, boss moves 167/0. `boss_flow.gd`, `hack.gd`, `run_state.gd`와 두 해킹 테스트는 Funplay 진단 0. 메인 씬 재시작 후 runtime console error 0. EXE는 내보내지 않았다.
+- 목표 노트북 60 FPS는 아직 보장할 수 없다. 최신 실제 렌더 프로브에서도 일반 360도 화염 구간 p95가 18.67 ms로 16.7 ms를 넘었고, 목표 Iris Xe는 현재 측정 PC보다 느리다. 성능 작업은 본 긴급 수정 동안 중지 상태다.
+
+## 2026-10-30 KST — 전방위 화염·귀환·벽 반사 전용 최적화 — Codex
+
+- 최대 70개 화염 puff의 개별 `draw_line`/`draw_circle` 호출을 하나의 triangle batch로 합쳤다. 8각형 머리와 굵은 사각 꼬리로 기존 불꽃 혀 실루엣·색·페이드·귀환 방향·벽에서 접힌 꼬리를 유지한다.
+- 고공속 화염은 가득 찬 배열에서 `pop_front`와 새 Dictionary 생성을 반복하지 않고 기존 70개 항목을 순환 재사용한다. puff 진행도 역순 인덱스 삭제로 바꿔 `duplicate/erase` 비용을 없앴다. 실제 피해는 기존 연속 범위 틱을 그대로 사용한다.
+- 전방위 화염에서도 `벽 반사탄`이 작동한다. 각 5도 방향은 첫 벽까지 진행한 뒤 남은 사거리만 한 번 반사되며, 반사 경로에 닿으면 +50%다. `돌아오는 탄`의 100% 귀환 재타격과 동시에 있으면 두 효과가 함께 적용된다. 일반 부채꼴의 반사 전용 +50% 규칙도 유지했다.
+- 반사/레이저 fan segment는 피해 틱마다 한 번만 만들고 모든 적이 공유한다. 전방위 반사 시각의 여러 quad와 끝 테두리도 각각 한 batch로 묶었다.
+- 실제 렌더 비교(현재 RTX 5070): 일반 전방위 draw calls 1,441.9→782.9(-45.7%), 최종 3페이즈 전방위 1,237.1→415.3(-66.4%). 최종 3페이즈 p95 14.12→13.98ms. 일반 전방위 p95는 19.01ms, 귀환+반사 동시 조합은 19.38ms라 안정적 60 FPS는 아직 아니다.
+- 검증: flare perf 7/0, reported combat 9/0, perk 56/0, flare laser 5/0, flare text 11/0, visual fixes 106/0, post-playtest audit 통과. `flame-cone.png`, `flame-ring.png` 재캡처, 관련 스크립트 진단 0, Funplay 메인 런타임 오류 0. EXE는 내보내지 않았다.
+## 2026-10-30 KST — 일반 전투 hot-path 추가 최적화 — Codex
+
+- 기존 공간 격자의 `_grid_list`를 탄환 충돌 후보에 그대로 재사용해 탄환 및 관통 반복마다 `enemies + boss_cores`를 할당하던 경로를 제거했다. 유한 사거리 화염은 벽 반사를 포함해 원래 사거리 원 밖의 적을 광선별 검사 전에 제외한다. 레이저는 무한 사거리라 이 broad-phase를 적용하지 않는다.
+- 전방위 화염 고리, 피해 숫자·파편, 보스 사망 효과·대시 잔상·타격/스킬 효과는 매 프레임 `duplicate()` 후 값 검색 `erase()`를 쓰지 않고 역순 인덱스로 갱신·삭제한다. 운석 표시명은 kind별로 캐시한다.
+- 불타는 운석 코트의 균열과 윤곽선을 색/두께별 multiline으로 묶었다. 직접 갱신 프레임과 캐시 재생 프레임 모두 동일한 선분을 그리되 개별 polyline 제출 수를 줄였다.
+- 같은 렌더 프로브 실행 계열에서 일반 전방위 드로우콜은 786.5→720.1(-8.4%), 상태 효과 그리기 CPU는 1.657→1.379ms(-16.8%)였다. 최종 3페이즈는 약 415 draw calls와 p95 14.5ms, 일반 전방위는 p95 약 20.7ms로 측정 변동 속에서도 16.7ms를 넘는다. 목표 i5-1135G7/Iris Xe의 고정 60 FPS는 아직 보장하지 않는다.
+- 검증: flare perf 7/0, flare laser 5/0, hit numbers 17/0, reported combat 9/0, enemy combat 76/0, combat gate 30/0, render batch 541/0, visual fixes 106/0. 관련 3개 스크립트 Funplay 진단 0, 메인 씬 런타임 콘솔 오류 0. 전체 스크립트 진단의 6개 오류는 `res://.claude/worktrees/clever-faraday-b977b5/` 아래 오래된 격리 테스트뿐이며 현재 프로젝트 파일 오류가 아니다.
+- 수정 파일: `scripts/core/run_state.gd`, `scripts/combat/world.gd`, `scripts/ui/hit_numbers.gd`, 공유 상태 문서. EXE는 내보내지 않았다. 다음 큰 병목은 일반 전투 `sec_prisms_enemy_loop` 약 5.6ms, 그 안의 body/cache 약 2.2ms와 status 약 1.4ms, glow 약 1.1ms다. 추가 큰 폭 개선은 코트/운석을 별도 유지 캔버스나 MultiMesh로 옮기는 구조 변경 및 목표 노트북 실측이 필요하다.
+## 2026-10-30 KST — 전체 게임 최적화 묶음 2 — Codex
+
+- 사용자의 지시에 따라 화염 전용 최적화는 중단하고 모든 전투에 공통인 운석 렌더 경로를 다뤘다.
+- 같은 프레임에 등장한 운석들이 이후에도 같은 프레임마다 캐시 캔버스를 한꺼번에 갱신하던 문제를 ID별 위상으로 분산했다. 첫 표시는 즉시이며 본체 이동·회전과 평균 갱신 주기는 유지된다. 일반 운석과 감염 운석 모두 적용되고, 단일 대상인 보스 캐시는 건드리지 않았다.
+- 적 루프는 본체 종류와 관계없이 매 프레임 11개의 삼각함수 기반 임시 외곽점을 만들고 있었다. 평상시 캐시/네온/메시 본체에는 쓰이지 않으므로 조준 윤곽·피격 윤곽·상태 코트를 새로 캡처하는 프레임에만 생성한다. 프리즘·부화체·고유 외곽선처럼 실제 매 프레임 도형을 쓰는 종류는 기존 경로를 유지한다.
+- 동일 렌더 quick-probe 계열 방향성 비교: 혼합 전투 `world` 2.74→2.45ms, `body` 0.59→0.41ms, `enemy loop` 1.46→1.25ms, 평균/최대 프레임 대기 12.43/55.14→12.20/48.75ms. 두 실행의 적 수가 50/48로 달라 통제 벤치마크로 보지는 않는다.
+- 검증: `perf_render_batch_test` 541/0, `visual_fixes_1020_test` 106/0, `enemy_combat_test` 76/0, `world.gd` Funplay 진단 0. EXE는 내보내지 않았다. 다음 묶음 후보는 공통 glow 합성, 최종 보스 hazard/overlay 및 목표 노트북 새 실측이다.
+## 2026-10-30 KST — 고정 성능 병목 진단 — Codex
+
+- 사용자의 요청에 따라 추가 최적화를 멈추고 병목 확정에 집중했다. `tests/perf_bottleneck_probe.gd`를 추가해 빈 전장/일반40/혼합40/최종3/최종3+적탄55 및 종류별 동일 20마리를 고정 개수로 비교할 수 있게 했다.
+- 프레임 제한을 매 프레임 해제하고 종류별 워밍업 30프레임 뒤 120프레임의 wall-clock 평균/P95/P99, GPU, draw calls, primitives, render objects와 World 세부 계측을 기록한다. 빠른 무제한 실행에서 실제 wall-clock과 맞지 않는 Godot 누적 process/physics 모니터는 판정 출력에서 제거했다.
+- 종류별 P95: 일반 0/1/2는 3.33/3.24/2.97ms, 프리즘 9.16ms, 블랙홀 7.83ms, 황금 운석 7.78ms, 소환 7.46ms, 방패 6.99ms, 차원 이동 6.21ms, 충격파 5.60ms. GPU는 모두 0.08~0.11ms였다.
+- 결론: GPU나 일반 운석 수가 아니라 특정 특수 운석의 메인 스레드 CanvasItem/GDScript 렌더 제출이 일반 구간의 확정 병목이다. 프리즘은 23,994 primitives(일반 중형 8,528), 블랙홀·소환·방패·황금 운석은 cached-body painter와 glow 비용이 특히 컸다.
+- `docs/ai/PERF_BOTTLENECK_20261030.md`에 결과, 한계와 다음 최적화 순서를 기록했다. 진단 스크립트 Funplay 오류 0. 이번 단계에서 게임 동작·렌더 구현은 더 수정하지 않았고 EXE도 내보내지 않았다.
+
+## 2026-10-30 KST — Claude Opus 5.5 session summary (for Codex, who takes the boss-pattern texture work)
+
+- Perf (measured, commits 8547192..7e827c0): frame time follows triangle count (CPU vertex work; GPU ~0.1 ms). TriBatch batches painter shapes; special meteors -17..-40%; game logic tick -20% (sweep-and-prune bumping, hoisted enemy-shot work, steering every 0.45 s); boss bar/glow/rings trimmed (worst boss frames 18-22 -> 12.5-18 ms). Probes: tests/perf_bottleneck_probe.gd (-- kinds), tri_trace_check.gd, sim_probe_check.gd, boss3_live_check.gd, boss_prims_check.gd.
+- Next perf step handed to Codex: bake static boss-pattern visuals (rings, discs, telegraph lines) and boss-bar ornaments into textures, keep the motion; expected -20..30% boss frames.
+- Gameplay/UI this session: hacked meteors pay hits over 10 s + release burst; infected 레이저/저격 boundless (shield stops once; 철벽 요새 stores 1000%); mini mines = plain mine 40% smaller with violet spikes; 새로고침/강화 icon cells, yellow/green frames along the card's cut corners, guards so animations are never cut; 등급 상승 renamed 강화 in player text; card/hover text consistency (live numbers, 광역 피해 per card, colours, underlines everywhere incl. codex/owned tab); perk panel = attribute panel size; guide pages playable (card page: picking swaps that card).
+- Still uncommitted in the working tree (mixed with Codex's own earlier edits): scripts/combat/boss_flow.gd (`shake.emdit` -> `emit` fix), scripts/core/card_lines.gd (체력 높은 운석 text), synergy.gd, report.gd, codex_data.gd and two tests.
+- Waiting on the user: infected balance direction (data: tests/infected_balance_check.gd), 차원 이동 "second attack", ultimate effects, real laptop run.
+
+## 2026-10-30 KST — 최종 보스 3페이즈 텍스처 레이어 최적화 — Codex
+
+- 사용자 요청대로 최종 보스 3페이즈를 고정/단순 변형/실시간 변형으로 나눴다. 고정 몸체·홍채·촉수, 회전 고리·왕관, 호흡 날개, 궤도 장갑을 네 SVG 텍스처로 분리하고, 동공 추적·파손 균열·각성 균열·타기팅 윤곽·페이즈 섬광은 실시간 도형으로 유지했다. 1·2페이즈 기존 렌더러는 건드리지 않았다.
+- 고정 무제한 프로브: final3 평균/P95/P99 3.100/4.142/4.574→1.576/2.009/2.260ms, primitives 11,864→7,186, draw calls 243→205. 적탄 55개 포함은 3.354/4.528/6.228→1.784/2.035/2.336ms, primitives 12,340→7,634.
+- 캡처 `validation/observer-p3-opt-3a.png`, `observer-p3-opt-3b.png`에서 고정 이미지 레이어와 움직이는 동공·균열·장갑을 확인했다. 보스 통합 100/0, 이동 167/0, 패턴 31/0, 피날레 2/0, 테마 렌더 63/0. `neon_kinds.gd` Funplay 진단 0, 메인 런타임 콘솔 오류 0.
+- 수정: `scripts/ui/neon_kinds.gd`, `assets/boss/observer_p3_{core,aura,wings,plate}.svg`, 성능/공유 상태 문서. EXE는 내보내지 않았다. 목표 i5-1135G7 + Iris Xe의 실전 60 FPS와 최종 외형 승인은 아직 별도다.
+
+## 2026-10-30 KST — 회전 레이저 부채꼴 경고 — Codex
+
+- 회전 레이저 발사 전에 13개의 굵은 방사선을 동시에 그리던 경고를 제거했다. 이 표현은 여러 직선 레이저가 한 번에 발사되는 것처럼 보였다.
+- hazard의 실제 시작 각도·회전 부호·arc를 그대로 사용해 하나의 저명도 부채꼴, 실선 시작 경계, 점선 끝 경계, 외곽 호와 방향 화살표, 카운트다운 충전 호를 그린다. 공격 중 레이저와 충돌·피해·지속시간은 건드리지 않았다.
+- `validation/clock-laser-warning-sector.png`를 실제 `run.tscn`에서 캡처했다. boss moves 169/0, boss patterns 31/0, boss integration 100/0, theme render 63/0. `world.gd`, 이동 테스트와 캡처 fixture Funplay 진단 0. EXE는 내보내지 않았다.
+
+## 2026-10-30 KST — 잃은 체력 조건 카드 표시 분리 — Codex
+
+- 조사 결과 공격력 카드 `벼랑 끝 분노`와 공격 속도 카드 `벼랑 끝 질주`의 실제 효과·카드 데이터는 이미 분리돼 있었다. 문제는 두 카드가 공유하는 `잃은 체력` 툴팁이 플레이어가 현재 보유한 `crisis_atk/crisis_rate` 누적값을 동시에 읽어 공격력 카드에도 공격 속도를 표시한 것이었다.
+- 각 카드의 회색 줄과 카드 문맥 툴팁을 해당 선택의 `잃은 체력 1%당 증가량` 및 `체력 30% 이하 최대 증가량`으로 변경했다. 공격력 카드는 공격력만, 공격 속도 카드는 공격 속도만 표시하며 `현재 0% → 55%` 같은 누적 스탯 문구는 없다. 밸런스 수치·조건 공식·등장 확률은 바꾸지 않았다.
+- 검증: card lines 104/0, card conflict 16/0, codex terms 79/0, reported UI 5/0; `card_lines.gd`, `card_text.gd`, 테스트 Funplay 진단 0. `operational_ui_test`는 이번 변경과 무관한 `체험 선택 후 두 버튼 복귀` 한 항목이 두 번 동일 실패(89/90)했다. EXE는 내보내지 않았다.
+
+## 2026-10-30 KST — 감염 운석 패치·도감 관리자 모드·랭킹 정리 — Claude Opus 5.5
+
+- 감염 지뢰: 체력 = 최종 보스 처치 5초 뒤 기준 1000 (`INFECTED_MINE_HP / 2.3 × difficulty_scale`), 미니 지뢰는 깔린 자리 고정. 감염 단발: 큰 탄이 기체 150px 안에서 8발로 분열. 감염 연사: 3발마다 1발 예측 조준. 감염 산탄: 0.6초 뒤 잠시 멈췄다 기체 쪽으로 되돌아옴. `tests/infected_growth_check.gd`(모든 감염 종류의 최종 후 3%/s 성장, 지뢰 1000, 미니 고정), `tests/infected_buff_check.gd` 통과.
+- 도감: 입력 칸 없이 1128 입력 시 관리자 모드 토글(`App.admin_mode`), 테스트 소환은 관리자 모드에서만 표시.
+- 랭킹: 같은 학번+이름은 한 항목(최신 기록이 표시), 프로필 `지난 기록 N` 탭에서 모든 기록 열람, 관리자 수정/삭제는 그 참가자의 모든 기록에 적용. 결과 화면 `기록 남기지 않기` 버튼 상시 표시. `tests/ranking_profile_test.gd` 10/0.
+- 사용자 요청으로 공유 서버 랭킹 81행을 게임 클라이언트의 관리자 PIN 경로로 수정 1건 확인 후 전부 삭제(82/82 성공, 남은 행 0). 이 PC 로컬 scores.json과 서버 캐시는 user://backup_20261030/ 으로 이동(백업 보존). 학교 PC 등 다른 PC의 로컬 파일은 건드리지 못함.
+- 회귀: infected_all 102/0, boundless 4/0, enemy_combat 76/0, special_enemies 30/0, combat_gate 30/0, mixed_soak 18/0, ranged 55/0, advanced 43/0, event_flow 52/0, event_meta 133/0, ui_input_gate 118/0, shared_leaderboard 37/0, codex_book 37/0. EXE 재내보내기(Stellaria.exe 10-30 09:37).
