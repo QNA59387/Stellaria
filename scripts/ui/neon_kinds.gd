@@ -12,6 +12,10 @@ const NeonCut = preload("res://scripts/ui/neon_cut.gd")
 const NeonGem = preload("res://scripts/ui/neon_gem.gd")
 const NeonSpecials = preload("res://scripts/ui/neon_specials.gd")
 const Special = preload("res://scripts/combat/special_enemies.gd")
+const OBSERVER_P3_CORE: Texture2D = preload("res://assets/boss/observer_p3_core.svg")
+const OBSERVER_P3_AURA: Texture2D = preload("res://assets/boss/observer_p3_aura.svg")
+const OBSERVER_P3_WINGS: Texture2D = preload("res://assets/boss/observer_p3_wings.svg")
+const OBSERVER_P3_PLATE: Texture2D = preload("res://assets/boss/observer_p3_plate.svg")
 
 const INFECTED_COLOUR := Color("430769")
 const INFECTED_DARK := Color("020107")
@@ -58,7 +62,7 @@ static func _draw_kind(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, 
 	if kind in [13, 14]: elapsed = float(enemy.get("age", 0.0))
 	var options := {"elapsed": elapsed, "seed": int(enemy.id), "hit": hit, "turn_hint": turn}
 	var colour := colour_of(kind)
-	if int(enemy.get("buff_stacks", 0)) > 0 and kind != 10: colour = Color(1.0, 0.28, 0.14) # amplified: crimson (world.gd BUFFED)
+	if int(enemy.get("buff_stacks", 0)) > 0 and kind != 10: colour = Color("a855f7") # amplified: violet (world.gd BUFFED)
 	if bool(enemy.get("infected",false)): colour = INFECTED_COLOUR
 	match kind:
 		23: _shield(canvas, glow, enemy, center, body, turn, elapsed, colour, options)
@@ -1525,6 +1529,11 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	var violet := Color(0.74, 0.36, 1.0)
 	var seed_value := int(options.seed)
 	var breathe := 0.5 + 0.5 * sin(elapsed * 2.0)
+	# Phase 3+: the former body rebuilt thousands of triangles for rocks, iris fibres, tendrils, halo, crown and wings every redraw.
+	# Keep the pieces that really move as independently transformed baked textures; only gaze, damage cracks and hit reactions stay live.
+	if phase >= 3:
+		_observer_p3_textured(canvas, glow, enemy, center, radius, elapsed, aim, colour, seed_value)
+		return
 	# 각성 (second bar, phases 3-4): a crown of long crystal blades behind everything, gold and violet,
 	# and the body warms toward crimson (user request 2026-10-20: the model grows with each phase).
 	var awake := 1.0 if phase >= 3 else 0.0
@@ -1656,6 +1665,60 @@ static func _observer(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, c
 	(glow.spots as Array).append([iris_at, radius * 0.42, Color(1.0, 0.86, 0.92, 0.32 * flicker)])
 	var flash := float(enemy.get("phase_flash", 0.0))
 	if flash > 0.0: _phase_burst(canvas, glow, center, radius, flash, 1.7, colour.lerp(Color(1.0, 0.8, 0.4), awake * 0.5))
+
+static func _observer_texture(canvas: CanvasItem, texture: Texture2D, center: Vector2, size: Vector2, rotation: float = 0.0, modulate: Color = Color.WHITE) -> void:
+	canvas.draw_set_transform(center, rotation, Vector2.ONE)
+	canvas.draw_texture_rect(texture, Rect2(-size * 0.5, size), false, modulate)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Phase-three observer split by motion class: the core never deforms, the aura only rotates, the wings only breathe, each plate only
+## orbits/disappears. Four imported SVG textures therefore replace the old per-frame rock cluster, radial gradients and blade polygons.
+static func _observer_p3_textured(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, radius: float, elapsed: float, aim: Vector2, colour: Color, seed_value: int) -> void:
+	var beat := sin(elapsed * 1.3)
+	_observer_texture(canvas, OBSERVER_P3_WINGS, center + Vector2(0.0, radius * 0.18), Vector2(radius * 9.2, radius * (4.55 + 0.16 * beat)))
+	_observer_texture(canvas, OBSERVER_P3_AURA, center, Vector2.ONE * radius * 8.3, -elapsed * 0.08)
+	_observer_texture(canvas, OBSERVER_P3_CORE, center, Vector2.ONE * radius * 3.55)
+
+	var plate_health: Array = enemy.get("plates", [])
+	for i in 8:
+		if i < plate_health.size() and float(plate_health[i]) <= 0.0: continue
+		var strength := clampf(float(plate_health[i]) / Special.EYE_PLATE_HEALTH, 0.0, 1.0) if i < plate_health.size() else 1.0
+		var angle := float(i) * TAU / 8.0 - PI * 0.5 - elapsed * 0.18
+		var plate_center := center + Vector2.from_angle(angle) * radius * 1.47
+		_observer_texture(canvas, OBSERVER_P3_PLATE, plate_center, Vector2(radius * 0.78, radius * 0.39), angle + PI * 0.5,
+			Color(1.0, 0.62 + 0.38 * strength, 0.78 + 0.22 * strength, 0.50 + 0.50 * strength))
+		var crack_stage := shield_crack_stage(strength)
+		if crack_stage > 0:
+			var tangent := Vector2.from_angle(angle + PI * 0.5)
+			var radial := Vector2.from_angle(angle)
+			for crack in crack_stage:
+				var offset := (float(crack) - float(crack_stage - 1) * 0.5) * radius * 0.11
+				TriBatch.on(canvas).line(plate_center - tangent * radius * 0.22 + radial * offset,
+					plate_center + tangent * radius * 0.22 - radial * offset, Color(1.0, 0.78, 0.92, 0.8), 1.4, false)
+
+	# The eye still follows the player. Only the pupil/highlight move over the baked iris.
+	var looks := center.direction_to(aim) if aim.distance_squared_to(center) > 1.0 else Vector2.ZERO
+	var eye_r := radius * 0.70
+	var iris_at := center + looks * eye_r * 0.20
+	var slit := PackedVector2Array()
+	for i in 24:
+		var a := float(i) * TAU / 24.0
+		slit.append(iris_at + Vector2(cos(a) * eye_r * 0.10, sin(a) * eye_r * 0.48))
+	TriBatch.on(canvas).polygon(slit, Color(0.025, 0.0, 0.04))
+	TriBatch.on(canvas).polyline(slit + PackedVector2Array([slit[0]]), Color(1.0, 0.72, 0.92, 0.85), 1.4, false)
+	TriBatch.on(canvas).circle(iris_at + Vector2(-0.28, -0.30) * eye_r, eye_r * 0.075, Color(1.0, 1.0, 1.0, 0.88))
+
+	if bool(enemy.get("evolved", false)): _observer_cracks(canvas, glow, center, radius, elapsed, seed_value)
+	# One approximate capture contour replaces hundreds of captured sub-polygons while keeping targeting/status coats around the whole body.
+	if NeonCut.capturing:
+		var captured := PackedVector2Array()
+		for i in 32: captured.append(center + Vector2.from_angle(float(i) * TAU / 32.0) * radius * 1.72)
+		NeonCut.captured.append(captured)
+	_back_glow(glow, center, radius * 4.2, Color(1.0, 0.18, 0.38, 0.25))
+	(glow.spots as Array).append([center, radius * 2.2, Color(colour, 0.28)])
+	(glow.spots as Array).append([iris_at, radius * 0.48, Color(1.0, 0.78, 0.92, 0.34)])
+	var flash := float(enemy.get("phase_flash", 0.0))
+	if flash > 0.0: _phase_burst(canvas, glow, center, radius, flash, 1.7, colour.lerp(Color(1.0, 0.8, 0.4), 0.5))
 
 ## 맥동 성핵: a dark crystal ball whose muzzles are sunk into its faces (round ports in pink light).
 ## The pink spikes standing out of the ports are the loaded rounds and mean it is ready. When the

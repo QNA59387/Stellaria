@@ -25,9 +25,10 @@ const NeonKinds = preload("res://scripts/ui/neon_kinds.gd")
 const ORDINARY_CLASS := {1: "small", 0: "medium", 2: "large"}
 ## Name colours of the ordinary meteors (their crystal colours, lightened in the label).
 const ORDINARY_NAME_COLOUR := {1: Color(0.55, 0.95, 1.0), 0: Color(1.0, 0.62, 0.86), 2: Color(0.78, 0.62, 1.0)}
-## An amplified meteor (증폭 aura) turns hot crimson all over: its crystal, rim, sparks and the flash when it is empowered (user request 2026-10-16).
-const BUFFED := Color(1.0, 0.28, 0.14)
-const BUFFED_PALETTE := [Color(0.24, 0.03, 0.05), Color(1.0, 0.62, 0.42)]
+## An amplified meteor (증폭 aura) is violet all over: its crystal, rim, sparks and the flash when it is empowered.
+## Red remains reserved for danger and damage telegraphs (2026-10-30 user request).
+const BUFFED := Color("a855f7")
+const BUFFED_PALETTE := [Color("1c0734"), Color("d8a4ff")]
 ## Infection is intentionally much darker than ordinary violet effects: a near-black
 ## plum body, blue-black shadow faces and a restrained purple rim.
 const INFECTED := Color("430769")
@@ -3375,13 +3376,13 @@ func _draw_world() -> void:
 			draw_arc(enemy.pos,enemy.radius+7,state.elapsed*8,state.elapsed*8+4.4,18,Color("ffe45c"),3,false)
 			draw_arc(enemy.pos,enemy.radius+12,-state.elapsed*6,-state.elapsed*6+3.2,18,Color("fff6b0"),2,false)
 		if buffed:
-			# Empowered: a crimson wash over the whole body, embers rising off it and a hot glow behind (no ring).
+			# Empowered: a violet wash over the whole body, sparks rising off it and a glow behind (no ring).
 			var reach: float = float(enemy.radius) * DRAW_SCALE
 			draw_circle(enemy.pos, reach * 0.98, Color(BUFFED, (0.30 if kind in NeonKinds.KINDS else 0.16) + 0.06 * sin(state.elapsed * 5.0 + float(enemy.id))))
 			for k in 6:
 				var cycle: float = fposmod(state.elapsed * 0.9 + float(k) * 0.167 + float(enemy.id) * 0.07, 1.0)
 				var spark_at: Vector2 = Vector2(enemy.pos) + Vector2(sin(float(k) * 2.4 + float(enemy.id)) * reach * 0.8, reach * 0.3 - cycle * reach * 1.5)
-				draw_circle(spark_at, 2.6 * (1.0 - cycle) + 0.8, Color(1.0, 0.55 + 0.4 * cycle, 0.3, 0.85 * (1.0 - cycle)))
+				draw_circle(spark_at, 2.6 * (1.0 - cycle) + 0.8, Color(0.72 + 0.22 * cycle, 0.42 + 0.28 * cycle, 1.0, 0.85 * (1.0 - cycle)))
 			glows.append([enemy.pos, reach * 2.0, Color(BUFFED, 0.30)])
 		var ally_shields: Array = enemy.get("ally_shields",[])
 		for shield_index in ally_shields.size():
@@ -3754,11 +3755,11 @@ func _draw_world() -> void:
 			var reach: float = float(flash.radius) * (1.0 + 0.18 * wave)
 			if wave < 0.25: draw_circle(flash.pos, float(flash.radius), Color(1.0, 0.9, 0.85, 0.30 * (1.0 - wave / 0.25)))
 			draw_circle(flash.pos, reach, Color(BUFFED, 0.10 * gone))
-			draw_arc(flash.pos, reach, 0.0, TAU, 72, Color(1.0, 0.55, 0.4, 0.9 * gone), 6.0 * gone + 1.5, false)
-			draw_arc(flash.pos, reach * 0.78, 0.0, TAU, 72, Color(1.0, 0.85, 0.7, 0.6 * gone), 2.5, false)
+			draw_arc(flash.pos, reach, 0.0, TAU, 72, Color(0.78, 0.45, 1.0, 0.9 * gone), 6.0 * gone + 1.5, false)
+			draw_arc(flash.pos, reach * 0.78, 0.0, TAU, 72, Color(0.92, 0.80, 1.0, 0.6 * gone), 2.5, false)
 			for ray in 20:
 				var direction := Vector2.from_angle(float(ray) * TAU / 20.0 + wave)
-				draw_line(flash.pos + direction * reach * 0.82, flash.pos + direction * reach * (1.0 + 0.08 * gone), Color(1.0, 0.7, 0.55, 0.8 * gone), 2.5, false)
+				draw_line(flash.pos + direction * reach * 0.82, flash.pos + direction * reach * (1.0 + 0.08 * gone), Color(0.86, 0.68, 1.0, 0.8 * gone), 2.5, false)
 			glows.append([flash.pos, float(flash.radius) * (0.6 + 0.4 * wave), Color(BUFFED, 0.35 * gone)])
 			glows.append([flash.pos, 60.0, Color(1.0, 0.9, 0.8, 0.55 * gone * gone)])
 		elif flash.kind == "enemy_buff":
@@ -3768,7 +3769,7 @@ func _draw_world() -> void:
 			var source: Vector2 = flash.to
 			if source != Vector2.ZERO:
 				draw_line(source, flash.pos, Color(BUFFED, 0.30 * fading), 12.0 * fading + 2.0, false)
-				draw_line(source, flash.pos, Color(1.0, 0.75, 0.6, 0.85 * fading), 3.0, false)
+				draw_line(source, flash.pos, Color(0.90, 0.76, 1.0, 0.85 * fading), 3.0, false)
 				for bead in 4:
 					var along: float = clampf(power * 1.6 - float(bead) * 0.12, 0.0, 1.0)
 					draw_circle(source.lerp(flash.pos, along), 4.0 * fading + 1.0, Color(1.0, 0.9, 0.8, 0.9 * fading))
@@ -3780,7 +3781,7 @@ func _draw_world() -> void:
 			for k in 3:
 				var rise: float = fposmod(power * 1.5 + float(k) * 0.33, 1.0)
 				var tip: Vector2 = Vector2(flash.pos) + Vector2(0.0, float(flash.radius) * 0.5 - rise * float(flash.radius) * 1.6)
-				draw_polyline(PackedVector2Array([tip + Vector2(-9, 8), tip, tip + Vector2(9, 8)]), Color(1.0, 0.8, 0.6, 0.9 * (1.0 - rise)), 3.0, false)
+				draw_polyline(PackedVector2Array([tip + Vector2(-9, 8), tip, tip + Vector2(9, 8)]), Color(0.88, 0.72, 1.0, 0.9 * (1.0 - rise)), 3.0, false)
 			glows.append([flash.pos, float(flash.radius) * 2.4, Color(BUFFED, 0.5 * fading)])
 		elif flash.kind == "chain": _draw_chain_arc(flash)
 		elif flash.kind == "chain_blast":
