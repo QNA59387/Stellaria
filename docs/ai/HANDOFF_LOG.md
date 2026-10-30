@@ -1829,3 +1829,9 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 랭킹: 같은 학번+이름은 한 항목(최신 기록이 표시), 프로필 `지난 기록 N` 탭에서 모든 기록 열람, 관리자 수정/삭제는 그 참가자의 모든 기록에 적용. 결과 화면 `기록 남기지 않기` 버튼 상시 표시. `tests/ranking_profile_test.gd` 10/0.
 - 사용자 요청으로 공유 서버 랭킹 81행을 게임 클라이언트의 관리자 PIN 경로로 수정 1건 확인 후 전부 삭제(82/82 성공, 남은 행 0). 이 PC 로컬 scores.json과 서버 캐시는 user://backup_20261030/ 으로 이동(백업 보존). 학교 PC 등 다른 PC의 로컬 파일은 건드리지 못함.
 - 회귀: infected_all 102/0, boundless 4/0, enemy_combat 76/0, special_enemies 30/0, combat_gate 30/0, mixed_soak 18/0, ranged 55/0, advanced 43/0, event_flow 52/0, event_meta 133/0, ui_input_gate 118/0, shared_leaderboard 37/0, codex_book 37/0. EXE 재내보내기(Stellaria.exe 10-30 09:37).
+
+## 2026-10-30 KST — Codex 중단 작업 확인·도감 관리자 모드 종료 — Claude Opus 5.5
+
+- Codex가 남긴 `operational_ui_test` 1건 실패(“체험 선택 후 두 버튼 복귀”)는 카드 텍스트와 무관하고, Claude가 같은 날 결과 화면 버튼을 `기록 남기지 않기`로 바꾼 데서 온 오래된 기대값이었다. 테스트(operational_ui, phase1)를 새 규칙으로 갱신: operational_ui 90/0, phase1 167/0. Codex의 잃은 체력 카드 표시 수정은 card lines 104/0, card conflict 16/0, codex terms 79/0으로 정상(작업 트리, 미커밋 — Codex 소유).
+- 도감 관리자 모드는 도감을 닫거나 다른 탭으로 옮기면 꺼진다(`codex_book._exit_tree`). codex_book 38/0.
+- 최종 보스 후 체력 3%/s 성장은 생성 시점에만 적용됨을 확인(`_scale_enemy_health`가 surge 이후 조기 반환). infected_growth_check에 “살아 있는 운석은 체력이 그대로, 10초 뒤 생성분만 강함” 검사 추가. EXE 재내보내기(10-30 09:43).
