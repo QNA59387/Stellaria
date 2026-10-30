@@ -15,6 +15,7 @@ const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
 const PerkPicker = preload("res://scripts/ui/perk_picker.gd")
 const AudioDirector = preload("res://assets/audio/sfx/director.gd")
 const HudPlate = preload("res://scripts/ui/hud_plate.gd")
+const PerkPanel = preload("res://scripts/ui/perk_panel.gd")
 const RESPAWN := 3.0
 
 const State = preload("res://scripts/core/run_state.gd")
@@ -53,6 +54,8 @@ var modal_kind := "" # AudioDirector reads the same property from a real Run.
 var allow_ult := true
 var allow_perks := true
 var allow_upgrade_key := true
+## The run's 특전 panel (F shows the picked perks and what they do), on the perk page only (2026-10-30 user).
+var perk_panel: Control
 
 ## Sharper (user report 2026-10-23: the zone looked low-resolution): the field renders at OVERSAMPLE times the box and the whole zone
 ## is scaled down by the same factor, so it keeps its size on screen with twice the pixels. Labels inside are sized for that.
@@ -105,6 +108,10 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	perk_picker.position = Vector2(-150, 5)
 	perk_picker.picked.connect(func(index: int) -> void: if state != null: state.take_perk(index))
 	add_child(perk_picker)
+	perk_panel = PerkPanel.new()
+	perk_panel.open_down = true
+	perk_panel.position = Vector2(BOX.x * OVERSAMPLE - PerkPanel.WIDTH - 10.0, 10.0)
+	add_child(perk_panel)
 	audio = AudioDirector.new()
 	audio.name = "TestSFX"
 	add_child(audio)
@@ -200,8 +207,14 @@ func _physics_process(dt: float) -> void:
 		state.perk_gauge = float(state.PERK_COSTS[state.perk_tier])
 	if not allow_ult: state.ult_charge = 0.0
 	perk_picker.visible = allow_perks
-	if ult_gauge != null: ult_gauge.visible = allow_ult
+	if ult_gauge != null and ult_gauge.visible != allow_ult:
+		ult_gauge.visible = allow_ult
+		_fit_run_hud()
 	if allow_perks: perk_picker.refresh(state.perk_choices(), state.perk_tier, dt)
+	perk_panel.visible = allow_perks and not allow_upgrade_key # the guide's perk page; the ship screen's F keeps cycling upgrades
+	if perk_panel.visible:
+		perk_panel.update_gauge(state.perk_part(), state.perk_tier)
+		perk_panel.update_perks(state.perks, state.perk_tier)
 	while not hits.is_empty() and now - float(hits[0][0]) > 5.0: hits.pop_front()
 	var total := 0.0
 	for hit: Array in hits: total += float(hit[1])
@@ -245,10 +258,17 @@ func _build_run_hud() -> void:
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(0, 0)
 	hud_root.add_child(ult_gauge)
-	# 600 x 96 at the run's scale, fitted across the zone (drawn at OVERSAMPLE).
-	var fit := (BOX.x - 12.0) * OVERSAMPLE / 600.0
+	_fit_run_hud()
+
+## Fits the HUD across the zone, centred: 600 run px with the ultimate gauge, the 520 px plate alone without it (2026-10-30 user:
+## the plate sat off to the right when the gauge was hidden).
+func _fit_run_hud() -> void:
+	var with_ult := ult_gauge == null or ult_gauge.visible
+	var left := 0.0 if with_ult else 80.0
+	var width := 600.0 - left
+	var fit := (BOX.x - 12.0) * OVERSAMPLE / width
 	hud_root.scale = Vector2(fit, fit)
-	hud_root.position = Vector2(6.0 * OVERSAMPLE, BOX.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
+	hud_root.position = Vector2(6.0 * OVERSAMPLE - left * fit, BOX.y * OVERSAMPLE - 96.0 * fit - 30.0 * OVERSAMPLE)
 
 func _vital(parent: Node, glyph: String, colour: Color, bar_size: Vector2) -> Control:
 	var bar: Control = SegBar.new()
@@ -366,6 +386,10 @@ func _input(event: InputEvent) -> void:
 	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not allow_ult and (event as InputEventKey).physical_keycode == KEY_SPACE: return
+		if allow_perks and not allow_upgrade_key and (event as InputEventKey).physical_keycode == KEY_F:
+			perk_panel.toggle() # the perk page: F opens the picked perks, as in a run
+			get_viewport().set_input_as_handled()
+			return
 		if not allow_upgrade_key and (event as InputEventKey).physical_keycode == KEY_F: return
 		if not allow_perks and (event as InputEventKey).physical_keycode in [KEY_ALT, KEY_1, KEY_2]: return
 		if (event as InputEventKey).physical_keycode == KEY_SPACE:
