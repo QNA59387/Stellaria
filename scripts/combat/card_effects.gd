@@ -198,7 +198,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 			break
 	var fragments := int(bullet.get("shrapnel",0))
 	if fragments > 0:
-		for i in mini(8,2+fragments*2): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/(2+fragments*2))*180,bullet.damage*0.24,0,"shrapnel")
+		for i in mini(8,fragments*4): secondary(s,enemy.pos,Vector2.from_angle(i*TAU/mini(8,fragments*4))*180,bullet.damage*0.24,0,"shrapnel")
 	s.Synergy.frost_shot_zone(s,enemy.pos)
 	var blast: float = s.stat("blast")
 	var chain: int = s.Synergy.chain_targets(s)

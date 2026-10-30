@@ -1107,7 +1107,7 @@
       "effect": "shrapnel",
       "value": 1,
       "description": "명중 시 파편 +4",
-      "cap": 3,
+      "cap": 2,
       "note": "최대 8"
     },
     {
@@ -1441,8 +1441,8 @@
       "name": "아크 도약",
       "tier": 4,
       "effect": "rebound",
-      "value": 1,
-      "description": "도탄 +1",
+      "value": 2,
+      "description": "도탄 +2",
       "cap": 3
     },
     {
@@ -1533,7 +1533,7 @@
       "tier": 7,
       "effect": "special_wish",
       "value": 0,
-      "description": "즉시 에픽 카드 1장 획득",
+      "description": "즉시 전설 카드 1장 획득",
       "cap": 3
     },
     {
@@ -1781,7 +1781,7 @@
       "tier": 3,
       "effect": "vital_power",
       "value": 1,
-      "description": "최대 체력 50당 공격력 +8%",
+      "description": "최대 체력 50당 공격력 +7.2%",
       "cap": 3
     },
     {

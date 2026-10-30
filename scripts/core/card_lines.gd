@@ -55,7 +55,7 @@ const LINES := [
 	{"id": "full_atk", "attr": "체력", "name": "만전의 일격", "kind": "rarity", "unit": "%", "limit": 600.0, "values": [23, 34, 49, 71, 101, 138, 188], "text": "체력이 가득 찼을 때 공격력"},
 	{"id": "crisis_guard", "attr": "체력", "name": "최후의 방패", "kind": "rarity", "unit": "%", "limit": 50.0, "values": [5, 8, 12, 16, 20, 26, 35], "text": "체력 30% 미만일 때 받는 피해 감소"},
 	# 충격 흡수 (hurt_invuln) removed 2026-10-29 (user).
-	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [4, 5, 8, 11, 15, 19, 26], "text": "최대 체력 25당 공격력"},
+	{"id": "giant", "attr": "체력", "name": "거목", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [3.6, 4.5, 7.2, 9.9, 13.5, 17.1, 23.4], "text": "최대 체력 25당 공격력"},
 	{"id": "summon_count", "effect": "drone", "stat": "drone", "attr": "소환", "name": "편대 확장", "kind": "steps", "unit": "기", "limit": 7.0, "values": [1, 2, 3, 4], "text": "호위 드론"},
 	{"id": "summon_dmg", "attr": "소환", "name": "지휘 강화", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 22, 32, 45, 60, 80, 110], "text": "소환체 피해"},
 	{"id": "summon_rate", "attr": "소환", "name": "편대 속사", "kind": "rarity", "unit": "%", "limit": 250.0, "values": [14, 20, 28, 38, 50, 66, 90], "text": "드론 발사 속도"}, # buffed 2026-10-29
@@ -68,11 +68,11 @@ const LINES := [
 	{"id": "exec_pct", "attr": "흡수", "name": "처형 선고", "kind": "rarity", "unit": "%", "limit": 40.0, "values": [3, 5, 8, 11, 15, 20, 26], "text": "체력이 이 비율 이하인 적을 즉시 처형 (보스 제외)"},
 	# `피의 대가` was an exact duplicate of `벼랑 끝 분노`; it is no longer offered.  Its runtime stat remains
 	# supported in Synergy so an older save that already owns it does not lose power.
-	{"id": "crisis_atk", "attr": "체력", "name": "벼랑 끝 분노", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [25, 38, 55, 75, 105, 145, 200], "text": "잃은 체력 비례 공격력"}, # buffed 2026-10-29; the 1%-step is in the underline
+	{"id": "crisis_atk", "attr": "체력", "name": "벼랑 끝 분노", "kind": "rarity", "unit": "%", "limit": 400.0, "values": [22.5, 34.2, 49.5, 67.5, 94.5, 130.5, 180], "text": "잃은 체력 비례 공격력"}, # buffed 2026-10-29; the 1%-step is in the underline
 	{"id": "crisis_rate", "attr": "체력", "name": "벼랑 끝 질주", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [20, 30, 45, 62, 88, 120, 160], "text": "잃은 체력 비례 공격 속도"}, # buffed 2026-10-29
 	# 분쇄탄 (target_hp) removed 2026-10-29: it overlapped 거물 사냥 and misled the advice (user).
 	{"id": "bullet_size", "attr": "무속성", "name": "탄두 확장", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 16, 22, 30, 40, 55], "text": "탄 크기"}, # 2026-10-29 (user)
-	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "큰 운석에게 피해 증가"},
+	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "체력 높은 운석에게 피해 증가"},
 	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
 	# 방벽 환산 (shield_scale) removed 2026-10-28 (user: overlapping cards, plan A): 강철 환산 and 거목 cover it.
 	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.
@@ -113,11 +113,19 @@ static func allowed(line: Dictionary, current: float, level: int, owned: Diction
 
 static func available(line: Dictionary, stats: Dictionary, owned: Dictionary, level: int) -> bool:
 	if not Synergy.active(stats, String(line.attr)): return false
+	if not Synergy.card_allowed(stats, line): return false
 	return not allowed(line, float(stats.get(String(line.get("stat", line.id)), 0.0)), level, owned).is_empty()
 
+static func line_tier(line: Dictionary, index: int) -> int:
+	match String(line.kind):
+		"rarity": return index
+		"ascension": return 4 + index
+		_: return mini(3, index)
+
 ## Rolls the rarity (or step) of `line`; `lucky` is the usual luck multiplier of the draw.
-static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator, owned: Dictionary = {}) -> int:
+static func roll(line: Dictionary, current: float, level: int, lucky: float, rng: RandomNumberGenerator, owned: Dictionary = {}, max_tier: int = 6) -> int:
 	var options := allowed(line, current, level, owned)
+	options = options.filter(func(index: int) -> bool: return line_tier(line, index) <= max_tier)
 	if options.is_empty(): return -1
 	var weights: Array[float] = []
 	var total := 0.0
@@ -150,6 +158,10 @@ const FEATURED_CARD_FAMILY := {
 	"glitch_core": "glitch_core", "glitch_rate": "glitch_rate", "glitch_up": "glitch_up", "glitch_floor": "glitch_floor",
 }
 const FEATURED_FAMILIES := ["barrel", "double_tap", "glitch_core", "glitch_rate", "glitch_up", "glitch_floor"]
+## Only entry/progression cards protect their offer from a much higher rarity.
+## Glitch/hack upgrades may keep their own pity rules, but must not suppress
+## stronger choices after the attribute has already been unlocked.
+const OFFER_RARITY_GUARD_IDS := ["double", "scatter", "volley", "line:double_tap", "glitch_core", "hack_core"]
 
 static func featured_pity_key(family: String, tier: int) -> String:
 	return "%s@%d" % [family, tier]
@@ -161,6 +173,9 @@ static func featured_multiplier(family: String, tier: int, pity: Dictionary) -> 
 static func featured_card_multiplier(card: Dictionary, pity: Dictionary) -> float:
 	var family := String(FEATURED_CARD_FAMILY.get(String(card.id), ""))
 	return 1.0 if family == "" else featured_multiplier(family, int(card.tier), pity)
+
+static func guards_offer_rarity(card: Dictionary) -> bool:
+	return String(card.get("id", "")) in OFFER_RARITY_GUARD_IDS
 
 static func record_featured_rarity(card: Dictionary, pity: Dictionary) -> void:
 	var tier := int(card.get("tier", -1))
@@ -201,6 +216,12 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var base := 200.0 if String(line.id) == "crit_dmg" else 0.0 # 치명타 피해 starts at 200%
 	var note := "현재 %s%s → %s%s" % [number_text(base + current), unit, number_text(base + after), unit]
 	if String(line.id) in KEEP_LIMIT: note += "\n최대 %s%s" % [number_text(base + float(line.limit)), unit]
+	# These are two separate conditional cards. Show what this pick itself contributes,
+	# not the current accumulated stat and never the other card's stat.
+	if String(line.id) in ["crisis_atk", "crisis_rate"]:
+		var stat_name := "공격력" if String(line.id) == "crisis_atk" else "공격 속도"
+		var per_missing := ("%.2f" % (value / 70.0)).trim_suffix("0").trim_suffix(".")
+		note = "잃은 체력 1%%마다 %s +%s%%\n체력 30%% 이하에서 최대 +%s%%" % [stat_name, per_missing, number_text(value)]
 	var tier := index if String(line.kind) == "rarity" else mini(3, index)
 	var cap := MAX_PICKS
 	if String(line.id) == "double_tap":
@@ -237,9 +258,14 @@ static func odds(chosen: String) -> Dictionary:
 ## Draws `count` distinct cards: first an attribute group by the odds (groups without anything to offer drop out),
 ## then an entry inside it. Old cards keep their rarity weights inside the group; a line weighs as much as an average
 ## old card and rolls its rarity when chosen.
-static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, level: int, chosen: String, lucky: float, count: int, rng: RandomNumberGenerator, with_lines: bool = true, pity: Variant = null) -> Array[Dictionary]:
+static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, level: int, chosen: String, lucky: float, count: int, rng: RandomNumberGenerator, with_lines: bool = true, pity: Variant = null, compatible: Callable = Callable()) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var taken := {}
+	# A hidden-pity card should remain a meaningful choice. Once one enters the
+	# offer, do not place a higher-rarity card beside it (for example a divine
+	# beside an epic glitch card or a legendary barrel stage). If the featured
+	# card was rolled after a stronger card, replace that earlier card instead.
+	var offer_tier_ceiling := 6
 	var pity_state: Dictionary = pity if pity is Dictionary else {}
 	var track_pity := pity is Dictionary
 	var group_odds := odds(chosen)
@@ -247,10 +273,14 @@ static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, 
 		var entries := {}
 		for group: String in GROUPS: entries[group] = []
 		for card: Dictionary in pool:
-			if not taken.has(card.id) and Synergy.card_allowed(stats, card): entries[group_of(card)].append({"card": card})
+			if not taken.has(card.id) and int(card.get("tier", 0)) <= offer_tier_ceiling and Synergy.card_allowed(stats, card): entries[group_of(card)].append({"card": card})
 		if with_lines:
 			for line: Dictionary in LINES:
-				if not taken.has("line:" + String(line.id)) and available(line, stats, owned, level): entries[line.attr].append({"line": line})
+				if compatible.is_valid() and not compatible.call({"id": "line:" + String(line.id), "effect": line.get("effect", line.id)}): continue
+				if taken.has("line:" + String(line.id)) or not available(line, stats, owned, level): continue
+				var current := float(stats.get(String(line.get("stat", line.id)), 0.0))
+				var fits_ceiling := allowed(line, current, level, owned).any(func(index: int) -> bool: return line_tier(line, index) <= offer_tier_ceiling)
+				if fits_ceiling: entries[line.attr].append({"line": line})
 		var weights := {}
 		var total := 0.0
 		for group: String in GROUPS:
@@ -295,15 +325,21 @@ static func draw(pool: Array[Dictionary], stats: Dictionary, owned: Dictionary, 
 				break
 		if chosen_entry.has("card"):
 			result.append(chosen_entry.card)
-			if track_pity: record_featured_rarity(chosen_entry.card, pity_state)
 			taken[chosen_entry.card.id] = true
 		else:
 			var line: Dictionary = chosen_entry.line
 			var current := float(stats.get(String(line.get("stat", line.id)), 0.0))
-			var index := roll(line, current, level, lucky, rng, owned)
+			var index := roll(line, current, level, lucky, rng, owned, offer_tier_ceiling)
 			taken["line:" + String(line.id)] = true
 			if index < 0: continue
 			var made := make_card(line, index, current)
 			result.append(made)
-			if track_pity: record_featured_rarity(made, pity_state)
+		if guards_offer_rarity(result.back()):
+			offer_tier_ceiling = mini(offer_tier_ceiling, int(result.back().tier))
+			for i in range(result.size() - 1, -1, -1):
+				if int(result[i].tier) <= offer_tier_ceiling: continue
+				taken.erase(String(result[i].id))
+				result.remove_at(i)
+	if track_pity:
+		for card: Dictionary in result: record_featured_rarity(card, pity_state)
 	return result

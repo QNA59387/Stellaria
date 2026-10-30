@@ -4,6 +4,7 @@ const State = preload("res://scripts/core/run_state.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 const CardLines = preload("res://scripts/core/card_lines.gd")
+const CardText = preload("res://scripts/ui/card_text.gd")
 var checks := 0
 var failures := 0
 func _initialize() -> void: call_deferred("verify")
@@ -68,6 +69,16 @@ func verify() -> void:
 	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 2.0), "appearing alone (e.g. rerolled away) does not reset the weight")
 	CardLines.commit_featured_offer([{"id": "scatter", "tier": 5}], pity)
 	check(is_equal_approx(CardLines.featured_multiplier("barrel", 5, pity), 1.0) and CardLines.featured_multiplier("double_tap", 5, pity) > 1.0, "등장한 카드의 해당 등급만 초기화되고 다른 카드 pity는 독립 유지")
+	var guarded_pool: Array[Dictionary] = []
+	var common_count := 0
+	for guarded_candidate: Dictionary in s.pool:
+		if String(guarded_candidate.id) == "double" or (int(guarded_candidate.tier) == 6 and guarded_pool.filter(func(entry: Dictionary) -> bool: return int(entry.tier) == 6).is_empty()) or (int(guarded_candidate.tier) == 0 and common_count < 2):
+			guarded_pool.append(guarded_candidate)
+			if int(guarded_candidate.tier) == 0: common_count += 1
+	var guarded_offer := CardLines.draw(guarded_pool, s.stats, s.owned, 20, "무속성", 1.0, 4, s.rng, false, {})
+	check(guarded_pool.size() == 4 and guarded_offer.size() == 3 and guarded_offer.any(func(card: Dictionary) -> bool: return String(card.id) == "double") and guarded_offer.all(func(card: Dictionary) -> bool: return int(card.tier) <= 4), "가중치 전설 카드가 제시되면 같은 선택지의 신성 카드는 낮은 후보로 교체됨")
+	check(CardLines.guards_offer_rarity({"id": "glitch_core"}) and not CardLines.guards_offer_rarity({"id": "glitch_rate"}), "글리치는 최초 해금 카드만 선택지 등급을 보호함")
+	check(CardLines.guards_offer_rarity({"id": "hack_core"}) and not CardLines.guards_offer_rarity({"id": "hack_power"}), "해킹은 해킹탄 해금 카드만 선택지 등급을 보호함")
 	var splitter := fresh()
 	splitter.apply_ship("splitter")
 	check(CardLines.available(CardLines.line_by_id("double_tap"), splitter.stats, splitter.owned, 20), "스플리터도 이중 격발 후속 사격을 뽑을 수 있음")
@@ -293,6 +304,14 @@ func verify() -> void:
 		check(CardLines.available(CardLines.line_by_id(id), s.stats, s.owned, 3), "%s is offered from the start (no source needed)" % id)
 	check(CardLines.line_by_id("blood_price").is_empty(), "the exact duplicate 피의 대가 is no longer offered")
 	check(String(CardLines.line_by_id("crisis_atk").text).contains("잃은 체력") and String(CardLines.line_by_id("focus_rate").text).contains("최대 5중첩"), "conditional descriptions name their condition (the exact ramp is in the underline since 2026-10-29)")
+	var crisis_attack := CardLines.make_card(CardLines.line_by_id("crisis_atk"), 2, 0.0)
+	var crisis_speed := CardLines.make_card(CardLines.line_by_id("crisis_rate"), 2, 0.0)
+	check(String(crisis_attack.note).contains("1%마다 공격력 +0.71%") and String(crisis_attack.note).contains("최대 +49.5%") and not String(crisis_attack.note).contains("현재") and not String(crisis_attack.note).contains("공격 속도"), "missing-health attack card shows this pick's attack gain only")
+	check(String(crisis_speed.note).contains("1%마다 공격 속도 +0.64%") and String(crisis_speed.note).contains("최대 +45%") and not String(crisis_speed.note).contains("공격력"), "missing-health rate card shows this pick's rate gain only")
+	var attack_tip := CardText.explain_on(s, "잃은 체력", crisis_attack)
+	var speed_tip := CardText.explain_on(s, "잃은 체력", crisis_speed)
+	check(attack_tip.contains("공격력 +0.71%") and attack_tip.contains("최대 +49.5%") and not attack_tip.contains("공격 속도"), "attack-card tooltip is card-specific rather than current combined stats")
+	check(speed_tip.contains("공격 속도 +0.64%") and speed_tip.contains("최대 +45%") and not speed_tip.contains("공격력"), "rate-card tooltip is card-specific rather than current combined stats")
 	check(CardLines.line_by_id("big_hunter").attr == "무속성" and CardLines.line_by_id("crisis_atk").attr == "체력", "the lines sit in neutral and in 체력")
 	# --- Damage that grows with health and shield.
 	s = fresh(); s.max_hp = 160.0; s.stats["shield"] = 45.0; s.stats["body_scale"] = 10.0

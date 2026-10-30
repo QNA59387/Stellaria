@@ -1230,6 +1230,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		enemy.radius = float(enemy.radius) * INFECTED_SIZE
 		enemy.damage_scale = INFECTED_DAMAGE
 		SpecialEnemies.apply_infected(enemy)
+		if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75 # infected 블랙홀 / 혜성 25% slower (2026-10-30)
 		event.emit("infected_rift_form")
 	enemies.append(enemy)
 	# The infected system can set this flag before appending or emit the rift cue
@@ -2348,7 +2349,7 @@ func _apply_special_delta(effect: String, old_stage: int, new_stage: int) -> flo
 	return delta
 
 func _grant_wish_card(stage: int) -> void:
-	var target_tier := clampi(stage + 2, 3, 5) # 에픽 → 전설 → 신화
+	var target_tier := clampi(stage + 3, 4, 6) # 전설 → 신화 → 신성 (2026-10-30, one rarity up)
 	var candidates: Array[Dictionary] = []
 	for candidate: Dictionary in available_cards():
 		if int(candidate.tier) == target_tier: candidates.append(candidate)
@@ -2447,6 +2448,7 @@ func spawn_test_enemy(kind: int, infected: bool) -> Dictionary:
 	enemy.radius = float(enemy.radius) * INFECTED_SIZE
 	enemy.damage_scale = INFECTED_DAMAGE
 	SpecialEnemies.apply_infected(enemy)
+	if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75
 	event.emit("infected_rift_form")
 	return enemy
 

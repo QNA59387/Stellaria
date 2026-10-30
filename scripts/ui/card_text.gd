@@ -180,7 +180,7 @@ static func explain(s: RefCounted, term: String) -> String:
 			var bounces: int = int(s.stat("rebound")) if s != null else 0
 			return "맞은 뒤 가까운 다른 운석으로 튕겨 나갑니다.\n한 번 튕길 때마다 피해 45%%\n현재 %d번" % bounces
 		"파편":
-			var pieces: int = mini(8, 2 + 2 * int(s.stat("shrapnel"))) if s != null else 4
+			var pieces: int = mini(8, 4 * int(s.stat("shrapnel"))) if s != null else 4
 			return "맞은 자리에서 사방으로 파편이 튑니다.\n파편 %d개 · 한 개마다 피해 24%%" % pieces
 		"관통":
 			var through: int = int(s.stat("pierce")) if s != null else 0

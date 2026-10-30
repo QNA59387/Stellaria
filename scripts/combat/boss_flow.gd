@@ -454,9 +454,13 @@ static func status_text(s: RefCounted) -> String:
 		return text
 	var rusher := current_rusher(s)
 	if not rusher.is_empty():
-		return "다음 절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+		return "다음 차원 추격자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
 	if s.final_boss_defeated_at >= 0:
-		return "절단자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+		return "차원 추격자까지 %d초" % ceili(maxf(0,s.rush_next-s.elapsed))
+	if s.boss_waiting != 0:
+		# Past 0 the boss waits for the field to clear (at most WAIT_LIMIT s): say so instead of a stuck 0 (2026-10-30 GPT patch).
+		var wait_left := maxi(0, ceili(WAIT_LIMIT - float(s.boss_wait_time)))
+		return "%s 등장 대기 · 전장 정리 (최대 %d초)" % ["중간 보스" if int(s.boss_waiting) == 13 else "최종 보스", wait_left]
 	if s.final_due >= 0:
 		var final_left := ceili(s.final_due - s.elapsed)
 		return "최종 보스 접근 중" if final_left <= 0 else "최종 보스까지 %d초" % final_left

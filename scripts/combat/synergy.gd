@@ -169,7 +169,7 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("barrier_power") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.15 * s.stat("barrier_power")
 	var summons := mini(7, int(s.stat("drone"))) + int(s.stat("orbit"))
 	if s.stat("summon_link") > 0 and summons > 0: factor *= 1.0 + 0.06 * s.stat("summon_link") * summons
-	if s.stat("vital_power") > 0: factor *= 1.0 + 0.08 * s.stat("vital_power") * maxf(0.0, s.max_hp) / 50.0 # 2026-10-23: 8% per 50 max health, no 100 floor
+	if s.stat("vital_power") > 0: factor *= 1.0 + 0.072 * s.stat("vital_power") * maxf(0.0, s.max_hp) / 50.0 # 2026-10-23: 8% per 50 max health, no 100 floor
 	factor *= 1.0 + 0.08 * level(s, "체력")
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())

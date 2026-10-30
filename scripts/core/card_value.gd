@@ -71,7 +71,7 @@ static func metrics(s: RefCounted) -> Dictionary:
 	splash += 0.35 * float(Synergy.chain_targets(s)) * shock
 	splash += 0.55 * minf(4.0, s.stat("cascade") + (s.stat("arc_reach") if s.stat("cascade") > 0 else 0.0)) * shock
 	if s.stat("rebound") > 0: splash += 0.45 * shock
-	if s.stat("shrapnel") > 0: splash += 0.24 * minf(8.0, 2.0 + 2.0 * s.stat("shrapnel")) * 0.3
+	if s.stat("shrapnel") > 0: splash += 0.24 * minf(8.0, 4.0 * s.stat("shrapnel")) * 0.3
 	var crowd: float = gun * (pierce_hits + splash)
 	crowd += REF_MAX_HP * 0.01 * s.stat("incendiary") * Synergy.burn_scale(s) * minf(PACK, 1.0 + s.stat("ignite_area") / 40.0) if s.stat("incendiary") > 0 else 0.0
 	crowd += atk * 0.6 * summon * float(mini(7, int(s.stat("drone")))) / maxf(0.2, Synergy.drone_interval(s))
