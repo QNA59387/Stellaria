@@ -27,10 +27,15 @@ func _card_input(event: InputEvent, index: int) -> void:
 
 func _pick(index: int) -> void:
 	if _needs_reveal(index) or index >= state.cards.size(): return
+	# The picked card is swapped for a new one, face down; the other two stay (2026-10-30 user).
 	var name := String(state.cards[index].get("name", ""))
-	state._apply_card(index)
-	hint = "%s 획득! 새 카드가 나옵니다" % name
-	_deal()
+	var shown: Array = state.cards.map(func(c: Dictionary) -> String: return String(c.id))
+	var fresh: Array = state.available_cards().filter(func(c: Dictionary) -> bool: return not shown.has(String(c.id)))
+	if fresh.is_empty(): return
+	state.cards[index] = state.draw_cards(fresh, 1)[0]
+	hint = "%s 선택! 그 자리에 새 카드가 나옵니다" % name
+	manual_reveals[index] = -1.0
+	_build()
 
 ## The cards wait face down for the player (no turning by themselves here).
 func _process(dt: float) -> void:

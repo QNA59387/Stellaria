@@ -178,13 +178,8 @@ func _show_page() -> void:
 		_stage = load("res://scripts/ui/guide_zone.gd").new(art.trim_prefix("zone:"), ART)
 		add_child(_stage)
 	elif art == "level_draw":
-		# The ship flies on the player's keys below the cards (2026-10-30 user: free control, no meteors).
-		_field = GuideStage.new("free", ART)
-		add_child(_field)
-		move_child(_field, 0)
-		_field.position = _art_rect().position
 		_stage = load("res://scripts/ui/guide_level_draw.gd").new()
-		_stage.scale = Vector2.ONE * 0.55
+		_stage.scale = Vector2.ONE * 0.74 # the cards fill the picture (2026-10-30 user: no ship here)
 		add_child(_stage)
 	elif art == "special_draw":
 		# A real special draw with the game's own cards, shrunk into the picture.
