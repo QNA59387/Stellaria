@@ -234,11 +234,11 @@ func _physics_process(dt: float) -> void:
 		var ship_at: Vector2 = (state.player - (field_centre - field_size * 0.5)) * (box_size * OVERSAMPLE / field_size)
 		var hud_area := Rect2(hud_root.position, Vector2(600, 96) * hud_root.scale).grow(20.0 * OVERSAMPLE)
 		hud_root.modulate.a = move_toward(hud_root.modulate.a, 0.3 if hud_area.has_point(ship_at) else 1.0, dt * 4.0)
-		# The prompt and open cards live in this same preview layer. They follow
-		# the HUD's overlap rule instead of remaining opaque over the ship.
+		# A closed prompt may yield to the ship, but an active perk choice must
+		# stay fully readable regardless of anything crossing the preview.
 		var perk_local: Rect2 = perk_picker.occlusion_rect()
 		var perk_area := Rect2(perk_picker.position + perk_local.position * perk_picker.scale, perk_local.size * perk_picker.scale).grow(12.0 * OVERSAMPLE)
-		var perk_blocked := not perk_local.size.is_zero_approx() and perk_area.has_point(ship_at)
+		var perk_blocked := not perk_picker.open and not perk_local.size.is_zero_approx() and perk_area.has_point(ship_at)
 		perk_picker.modulate.a = move_toward(perk_picker.modulate.a, 0.3 if perk_blocked else 1.0, dt * 4.0)
 	hud.queue_redraw()
 
