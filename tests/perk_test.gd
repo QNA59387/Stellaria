@@ -89,7 +89,10 @@ func verify() -> void:
 	foe = target(s, Vector2(100, 700))
 	s.fire_bullet(Vector2(1200, 400), Vector2.RIGHT, 100.0)
 	bullet = s.bullets[0]
-	check(int(bullet.bounce_left) == 1 and int(bullet.pierce) == 3, "the bullet may bounce once and pierces three more")
+	check(int(bullet.bounce_left) == 1 and int(bullet.pierce) == 0, "the bullet may bounce once without free penetration")
+	s.stats["pierce"] = 2.0
+	s.fire_bullet(Vector2(1200, 400), Vector2.RIGHT, 100.0)
+	check(int(s.bullets[s.bullets.size() - 1].pierce) == 2, "wall bounce preserves penetration granted by cards")
 	for i in 6: s.tick(0.05, Vector2.ZERO, s.player, false)
 	check(int(bullet.bounce_left) == 0 and bullet.velocity.x < 0.0 and is_equal_approx(float(bullet.damage), 150.0), "it bounced off the edge with +50% damage")
 	# --- 레이저.

@@ -1770,7 +1770,7 @@ func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
 	if bullets.size() >= 180: return
 	var shot_damage := amount * (1 + 0.35 * stat("plasma"))
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0) + (3 if stat("perk_bounce") > 0 and not drone else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	if not drone:
 		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.

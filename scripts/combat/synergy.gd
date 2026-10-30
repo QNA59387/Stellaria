@@ -352,7 +352,7 @@ const PERK_PAIRS := {
 	],
 	20: [
 		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적을 무한 관통 (피해 100%)"},
-		{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%), 관통 +3"},
+		{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%)"},
 	],
 	30: [
 		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저 (피해 130%, 무한 관통), 벽 반사 시 피해 +50%"},
