@@ -2,6 +2,8 @@
 
 Entry point for Claude in the Stellaria Godot migration (Godot 4.6.3, GDScript). This project is shared with OpenAI Codex; coordinate only through the files below, not conversation memory.
 
+**Update 2026-12-11 (user decision):** Codex is no longer used. Claude does all implementation, verification, visual checks and asset work alone, so the Codex ownership, hand-off and model-assignment rules below no longer apply (a Codex claim left in `CURRENT_TASK.json` is stale). C++ (GDExtension) may replace hot code paths for optimisation. The mobile conversion plan and its decisions are in `docs/ai/MOBILE_PLAN.md`; keep `HANDOFF_LOG.md` and `PROJECT_STATE.md` up to date as the project record.
+
 Read before any work, in this order:
 1. `docs/ai/PROJECT_STATE.md` — canonical current state
 2. `docs/ai/CURRENT_TASK.json` — who owns what right now
