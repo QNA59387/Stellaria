@@ -121,7 +121,7 @@ func verify() -> void:
 	foe = target(s, Vector2(800, 400))
 	s.hostile.append({"pos": Vector2(900, 100), "velocity": Vector2.ZERO, "damage": 20.0, "radius": 5.0, "source": 6, "age": 0.0})
 	s.hurt(50.0)
-	check(not s.dying and is_equal_approx(s.hp, 50.0) and s.hostile.is_empty() and foe.hp < foe.max_hp and s.invincible >= 2.9, "the fatal hit is held off: 50% health (2026-10-23), shots gone, a blast")
+	check(not s.dying and is_equal_approx(s.hp, 50.0) and s.hostile.is_empty() and foe.hp < foe.max_hp and is_equal_approx(s.invincible, 1.0), "the fatal hit is held off: 50% health (2026-10-23), shots gone, a blast, 1 s invulnerability (2026-12-11)")
 	s.invincible = 0.0; s.hp = 5.0
 	s.hurt(50.0)
 	check(s.dying or s.hp <= 0.0, "only once per run")
