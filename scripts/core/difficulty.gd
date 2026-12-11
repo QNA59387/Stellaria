@@ -19,7 +19,9 @@ extends RefCounted
 
 const IDS := ["easy", "normal", "hard", "impossible"]
 const NAMES := {"easy": "쉬움", "normal": "보통", "hard": "어려움", "impossible": "불가능"}
-const UNLOCK_TEXT := {"hard": "보통에서 최종 보스를 처치하면 열립니다", "impossible": "어려움에서 최종 보스를 처치하면 열립니다"}
+const UNLOCK_TEXT := {"hard": "보통에서 최종 보스를 처치하면 열립니다", "impossible": "어려움에서 1,000,000점을 넘기면 열립니다"}
+## 불가능 opens with a score, not a boss (2026-12-11 user: "어려움에서 1,000,000점 찍으면 불가능이 열려").
+const IMPOSSIBLE_SCORE := 1000000
 const DEFAULT := "normal"
 
 const TABLE := {
@@ -52,9 +54,13 @@ static func of(id: String, key: String) -> Variant:
 static func name_of(id: Variant) -> String:
 	return String(NAMES[safe_id(id)])
 
-## The difficulty that opens when the final boss falls on `id` ("" when none).
+## The difficulty that opens when the final boss falls on `id` ("" when none): only 보통 -> 어려움; 불가능 goes by score.
 static func unlocks_after(id: String) -> String:
 	match safe_id(id):
 		"normal": return "hard"
-		"hard": return "impossible"
+	return ""
+
+## The difficulty a run's score opens on `id` ("" when none): 1,000,000 points on 어려움 open 불가능.
+static func unlocks_by_score(id: String, score: int) -> String:
+	if safe_id(id) == "hard" and score >= IMPOSSIBLE_SCORE: return "impossible"
 	return ""

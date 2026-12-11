@@ -61,7 +61,8 @@ func verify() -> void:
 		if int(hell.EnemyCombat.roll_kind(hell)) in [0, 1, 2]: plain += 1
 	check(plain == 0, "불가능: no 소형 / 중형 / 대형")
 	# Unlocks.
-	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "impossible" and Difficulty.unlocks_after("easy") == "", "the final boss on 보통 opens 어려움, on 어려움 opens 불가능")
+	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "" and Difficulty.unlocks_after("easy") == "", "the final boss on 보통 opens 어려움 (and nothing else)")
+	check(Difficulty.unlocks_by_score("hard", 1000000) == "impossible" and Difficulty.unlocks_by_score("hard", 999999) == "" and Difficulty.unlocks_by_score("normal", 5000000) == "", "1,000,000 points on 어려움 open 불가능, nowhere else")
 	var app := root.get_node("App")
 	app.unlocked_difficulties = ["easy", "normal"]
 	check(not app.remember_difficulty("hard"), "a closed difficulty cannot be chosen")

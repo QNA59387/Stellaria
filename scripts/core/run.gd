@@ -427,11 +427,18 @@ func drain_perf_sections() -> Dictionary:
 
 ## The final boss fell on this run: the next difficulty opens once (Difficulty.unlocks_after; tutorials and trials do not count).
 var _difficulty_opened := false
+var _score_opened := false
 
 func _physics_process(dt: float) -> void:
 	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null:
 		_difficulty_opened = true
 		App.unlock_difficulty(State.Difficulty.unlocks_after(String(state.difficulty_id)))
+	# 불가능 opens the moment the score passes 1,000,000 on 어려움 (kept even if the run is lost afterwards).
+	if not _score_opened and state != null and tutorial == null:
+		var by_score: String = State.Difficulty.unlocks_by_score(String(state.difficulty_id), int(state.score))
+		if by_score != "":
+			_score_opened = true
+			App.unlock_difficulty(by_score)
 	var perf_active: bool = App.perf_record or App.show_fps or App.fps_mode == "advanced"
 	var run_from := Time.get_ticks_usec() if perf_active else 0
 	_step_xp(dt)
