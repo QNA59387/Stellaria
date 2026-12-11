@@ -52,10 +52,12 @@ func verify() -> void:
 	var off_line := rock(s, Vector2(800, 480))
 	var cells_before: float = s.stamina
 	check(s.try_dash(Vector2(0, -1), Vector2(640, 300)), "a dash")
+	check(s.dashes == 1, "counted (the tutorial waits for it)")
+	step(s, 1.0 / 60.0, false)
 	check(absf(s.player.y - (560.0 - Phantom.BLINK)) < 1.0 and is_equal_approx(s.dash_time, 0.0), "is a blink: at once %.0f px further (%.0f)" % [Phantom.BLINK, 560.0 - s.player.y])
 	check(absf((on_line.max_hp - on_line.hp) - s.attack_damage() * Phantom.BLINK_DAMAGE) < 1.0 and off_line.hp == off_line.max_hp, "what is on the line takes 250%")
 	check(s.invincible >= Phantom.BLINK_GUARD - 0.001, "0.4 s untouchable")
-	check(is_equal_approx(cells_before - s.stamina, s.DASH_COST), "one cell")
+	check(absf((cells_before - s.stamina) - s.DASH_COST) < 0.5, "one cell (a tick of regen aside)")
 	check(m.images.size() == 1 and Vector2(m.images[0].pos).distance_to(Vector2(640, 560)) < 1.0, "an afterimage where it was")
 	# --- afterimages draw fire, take shots and burst ------------------------------------------------------------------------
 	s.invincible = 0.0
@@ -120,6 +122,7 @@ func verify() -> void:
 	check(String(tiers[10][0].id) == "perk_phantom_reach" and String(tiers[10][1].id) == "perk_parry", "tier 1: 대시 거리 +40% instead of 섬광 대쉬")
 	s.stats["perk_phantom_reach"] = 1.0
 	s.try_dash(Vector2(0, -1), Vector2(640, 300))
+	step(s, 1.0 / 60.0, false)
 	check(absf(560.0 - s.player.y - Phantom.BLINK * 1.4) < 1.0, "and the blink goes 40% further")
 	s = fresh()
 	m = s.ship_module
@@ -154,5 +157,47 @@ func verify() -> void:
 	check(not s.dying and m.ghost_time > 0.0, "유령화: a fatal hit makes it a ghost")
 	step(s, Phantom.GHOST_TIME + 0.1, false)
 	check(absf(s.hp - 50.0) < 1.0, "and it comes back at half health (%.1f)" % s.hp)
+	# --- review fixes (2026-12-12) ----------------------------------------------------------------------------------------
+	s = fresh()
+	m = s.ship_module
+	s.boss_intro = 0.5
+	var held_at := Vector2(s.player)
+	s.try_dash(Vector2(1, 0), Vector2(640, 300))
+	step(s, 0.2, false)
+	check(s.player.distance_to(held_at) < 1.0, "no blink while the world stands still (the boss intro)")
+	step(s, 0.5, false)
+	check(s.player.distance_to(held_at) > Phantom.BLINK - 30.0, "it comes once the world moves again")
+	s = fresh()
+	m = s.ship_module
+	var guarded: Dictionary = s.spawn_enemy(Vector2(640, 250), 13)
+	guarded.max_hp = 1.0e8; guarded.hp = 1.0e8
+	for k in 6: rock(s, Vector2(640, 250) + Vector2.from_angle(float(k) * TAU / 6.0) * 120.0)
+	s.ult_charge = s.Ultimates.MAX
+	s.try_ultimate()
+	step(s, Phantom.ULT_TIME + 0.1, false)
+	check(int(m.ult_boss_struck.get(int(guarded.id), 0)) <= Phantom.ULT_BOSS and guarded.max_hp - guarded.hp <= s.attack_damage() * Phantom.ULT_DAMAGE * 2.0 * 3.0 + 1.0, "the ultimate hits a boss at most three times, aimed at it or not (%d)" % int(m.ult_boss_struck.get(int(guarded.id), 0)))
+	s = fresh()
+	m = s.ship_module
+	var inside := rock(s, Vector2(640, 300))
+	rock(s, Vector2(-45, 400)) # waiting outside the field
+	check(int(m._ult_target().get("id", 0)) == int(inside.id), "the ultimate only goes for enemies on the field")
+	s.ult_charge = s.Ultimates.MAX
+	s.try_ultimate()
+	step(s, 0.3, false)
+	s.start_death()
+	var wreck_at := Vector2(s.player)
+	step(s, 1.0, false)
+	check(m.ult_left() == 0.0 and s.player.distance_to(wreck_at) < 1.0, "a wreck does not blink on")
+	s = fresh()
+	m = s.ship_module
+	s.stats["perk_phantom_ghost"] = 1.0
+	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
+	s.hurt(1000.0)
+	var passing := {"owner": -1}
+	check(m.shot_misses(passing), "a shot passes the ghost")
+	s.hp = 81.0
+	step(s, Phantom.GHOST_TIME + 0.1, false)
+	check(s.hp >= 80.9 and s.hp < 90.0, "health healed during the ghost stays (%.1f)" % s.hp)
+	check(not m.shot_misses(passing), "and the passed shot counts again afterwards")
 	print("PHANTOM checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

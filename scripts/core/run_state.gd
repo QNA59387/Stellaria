@@ -99,6 +99,7 @@ var logic_usec := 0 # microseconds the simulation took since the world last read
 ## Where bouncing shots turn; empty = the field. The tutorial's practice box sets its own walls (2026-10-24).
 var bounce_box := Rect2() # the bounce from a collision (2026-10-24)
 var dash_time := 0.0
+var dashes := 0 # every dash so far (the tutorial counts them: a blink has no dash_time)
 var ult_charge := 0.0 # 0..Ultimates.MAX
 var ult_uses := 0
 var ult_guard := 0.0 # (재정비, before 2026-10-22: seconds of halved damage taken)
@@ -1234,6 +1235,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	if direction.length_squared() < 0.0001: direction = aim
 	if direction.length_squared() < 0.0001: return false
 	stamina -= DASH_COST
+	dashes += 1
 	dash_dir = direction.normalized()
 	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)

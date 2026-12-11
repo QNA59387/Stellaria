@@ -292,7 +292,7 @@ func step(dt: float) -> void:
 	if eclipse_time > 0.0:
 		eclipse_time = maxf(0.0, eclipse_time - dt)
 		if eclipse_time <= 0.0 and not s.dying and not s.over:
-			s.hp = maxf(1.0, float(s.max_hp) * ECLIPSE_HEALTH)
+			s.hp = maxf(float(s.hp), float(s.max_hp) * ECLIPSE_HEALTH) # health healed meanwhile stays
 			s._revived()
 	if float(s.elapsed) - _fired_at > 0.05:
 		for slot: Dictionary in slots: _lose(slot); slot.to = Vector2.INF

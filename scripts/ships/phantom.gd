@@ -49,6 +49,8 @@ const GHOST_TIME := 2.0
 const GHOST_RECHARGE := 120.0
 const GHOST_HEALTH := 0.5
 
+const PASS_TIME := 0.6 # a shot that passed the ship goes on passing this long, then counts again
+
 const TONE := Color(0.55, 0.75, 1.0)
 const BOLT := Color(0.8, 0.95, 1.0)
 
@@ -70,6 +72,10 @@ var ult_boss_hits := {}
 var ult_struck := {} # enemy id -> blinks aimed at it this ultimate (the next goes for the least struck)
 var _assassin_tick := -1.0
 var _shadow_copy := false
+var pending_dir := Vector2.ZERO # a blink asked for between ticks (input while the world stands still): done on the next tick
+var ult_boss_struck := {} # boss id -> its hits from the ultimate's blinks (at most ULT_BOSS)
+var _image_spots := PackedVector2Array() # this tick's afterimages, for the shot checks
+var _image_box := Rect2()
 
 func _upgrade(id: String) -> bool:
 	return s.StartUpgrades.active(s, id)
@@ -85,6 +91,14 @@ func blink_reach() -> float:
 
 # --- the blink --------------------------------------------------------------------------------------------------------
 func on_dash(direction: Vector2) -> void:
+	# The blink happens on the next tick (RunState keeps dash_time until then, so no second dash comes in between): input that
+	# arrives while the world stands still (the boss intro, a phase change) waits for it like any dash.
+	pending_dir = direction
+	s.invincible = maxf(float(s.invincible), BLINK_GUARD)
+
+func _do_blink() -> void:
+	var direction := pending_dir
+	pending_dir = Vector2.ZERO
 	var start := Vector2(s.player)
 	blink_at = float(s.elapsed)
 	assassin_used = false
@@ -110,6 +124,10 @@ func _blink(start: Vector2, direction: Vector2, reach: float, share: float, ulti
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
 		var reach_line := BLINK_WIDTH + float(enemy.radius)
 		if Geometry2D.get_closest_point_to_segment(enemy.pos, start, end).distance_squared_to(enemy.pos) > reach_line * reach_line: continue
+		if ultimate and int(enemy.kind) in [13, 14]:
+			# The ultimate hits a boss at most ULT_BOSS times, aimed at it or not.
+			if int(ult_boss_struck.get(int(enemy.id), 0)) >= ULT_BOSS: continue
+			ult_boss_struck[int(enemy.id)] = int(ult_boss_struck.get(int(enemy.id), 0)) + 1
 		_strike(enemy, share, "ult" if ultimate else "main")
 	flashes.append({"a": start, "b": end, "time": 0.25})
 	if _perk("perk_phantom_trail") and not ultimate: trails.append({"a": start, "b": end, "time": TRAIL_TIME, "tick": 0.0})
@@ -135,24 +153,26 @@ func _strike(enemy: Dictionary, share: float, source: String) -> void:
 func shaped(bullet: Dictionary) -> void:
 	if _shadow_copy: return
 	# 암살: the first attack after a blink (all its shots) is a sure crit at +100%.
-	if _upgrade("su_phantom_assassin") and float(s.elapsed) - blink_at <= ASSASSIN_TIME and (not assassin_used or is_equal_approx(_assassin_tick, float(s.elapsed))):
+	if _upgrade("su_phantom_assassin") and float(s.elapsed) - blink_at <= ASSASSIN_TIME and (not assassin_used or _assassin_tick == float(s.elapsed)):
 		assassin_used = true
 		_assassin_tick = float(s.elapsed)
 		if not bool(bullet.get("crit", false)):
 			bullet.damage = float(bullet.damage) * (2.0 + 0.01 * s.stat("crit_dmg"))
 			bullet.crit = true
 		bullet.damage = float(bullet.damage) * 2.0
-	# 그림자 분신: a young afterimage fires the same shot from where it stands.
-	if _perk("perk_phantom_shadow"):
+	# 그림자 분신: a young afterimage fires the same shot from where it stands (each blade from its own side).
+	if _perk("perk_phantom_shadow") and not images.is_empty():
+		var target_id := int(bullet.get("aim_id", s.target_id))
+		var target := _enemy(target_id)
+		var offset: Vector2 = Vector2(bullet.pos) - Vector2(s.player)
+		var amount: float = float(bullet.damage) / (1.0 + 0.35 * s.stat("plasma"))
 		for image: Dictionary in images:
 			if bool(image.soul) or IMAGE_TIME - float(image.time) > SHADOW_TIME: continue
-			var from := Vector2(image.pos)
-			var target := _enemy(int(s.target_id))
+			var from: Vector2 = Vector2(image.pos) + offset
 			var heading: Vector2 = from.direction_to(target.pos) if not target.is_empty() else Vector2(bullet.velocity).normalized()
 			if heading == Vector2.ZERO: continue
 			_shadow_copy = true
-			var amount: float = float(bullet.damage) / (1.0 + 0.35 * s.stat("plasma"))
-			s.fire_bullet(from, heading, amount, int(target.get("id", 0)), false, bool(bullet.get("crit", false)))
+			s.fire_bullet(from, heading, amount, target_id, false, bool(bullet.get("crit", false)))
 			_shadow_copy = false
 
 # --- afterimages ------------------------------------------------------------------------------------------------------
@@ -166,6 +186,9 @@ func _add_image(at: Vector2, soul: bool) -> void:
 
 func step(dt: float) -> void:
 	if s.over: return
+	if pending_dir != Vector2.ZERO:
+		if s.dying: pending_dir = Vector2.ZERO
+		else: _do_blink()
 	unseen = maxf(0.0, unseen - dt)
 	# 번개 잔상: moving without blinking leaves an afterimage every WALK_IMAGE s.
 	if _upgrade("su_phantom_storm") and Vector2(s.velocity).length() > 40.0 and not s.dying:
@@ -184,6 +207,7 @@ func step(dt: float) -> void:
 		if float(image.time) > 0.0: continue
 		images.remove_at(k)
 		if not bool(image.soul): _burst(Vector2(image.pos))
+	_cache_images()
 	_step_trails(dt)
 	for k in range(flashes.size() - 1, -1, -1):
 		flashes[k].time = float(flashes[k].time) - dt
@@ -191,7 +215,7 @@ func step(dt: float) -> void:
 	if ghost_time > 0.0:
 		ghost_time = maxf(0.0, ghost_time - dt)
 		if ghost_time <= 0.0 and not s.dying and not s.over:
-			s.hp = maxf(1.0, float(s.max_hp) * GHOST_HEALTH)
+			s.hp = maxf(float(s.hp), float(s.max_hp) * GHOST_HEALTH) # health healed meanwhile stays
 			s._revived()
 
 func _zap(at: Vector2) -> void:
@@ -228,6 +252,15 @@ func _step_trails(dt: float) -> void:
 				s.Effects.hit(s, "perk_phantom_trail", enemy, float(s.attack_damage()) * TRAIL_DAMAGE, true, true, "shock")
 		if float(trail.time) <= 0.0: trails.remove_at(k)
 
+## The afterimages' places for this tick, and one box round them all (a shot outside it is skipped at once).
+func _cache_images() -> void:
+	_image_spots = PackedVector2Array()
+	for image: Dictionary in images: _image_spots.append(Vector2(image.pos))
+	if _image_spots.is_empty(): return
+	_image_box = Rect2(_image_spots[0], Vector2.ZERO)
+	for spot: Vector2 in _image_spots: _image_box = _image_box.expand(spot)
+	_image_box = _image_box.grow(IMAGE_RADIUS + 40.0) # the shot's own radius and a tick's flight
+
 ## Enemy shots and the afterimages: a new shot aimed at the ship turns toward the nearest afterimage (a soul: every new shot), and a
 ## shot that touches one is gone.
 func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
@@ -249,18 +282,18 @@ func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 			if not nearest.is_empty():
 				shot.velocity = Vector2(shot.pos).direction_to(nearest.pos) * Vector2(shot.velocity).length()
 	var at := Vector2(shot.pos)
+	if _image_spots.is_empty() or not _image_box.has_point(at): return false
 	var reach := IMAGE_RADIUS + float(shot.get("radius", 5.0))
-	for image: Dictionary in images:
-		var spot := Vector2(image.pos)
+	for spot: Vector2 in _image_spots:
 		if absf(at.x - spot.x) > reach + 30.0 or absf(at.y - spot.y) > reach + 30.0: continue # a tick's flight at most
 		if Geometry2D.get_closest_point_to_segment(spot, previous, at).distance_squared_to(spot) <= reach * reach: return true
 	return false
 
 ## Unseen (영혼 분리) or a ghost (유령화): shots pass the ship.
 func shot_misses(shot: Dictionary) -> bool:
-	if bool(shot.get("passed", false)): return true
+	if float(shot.get("passed_until", -1.0)) > float(s.elapsed): return true
 	if unseen > 0.0 or ghost_time > 0.0:
-		shot.passed = true
+		shot.passed_until = float(s.elapsed) + PASS_TIME
 		return true
 	return false
 
@@ -274,10 +307,15 @@ func ultimate() -> void:
 	ult_left_blinks = ULT_BLINKS
 	ult_boss_hits = {}
 	ult_struck = {}
+	ult_boss_struck = {}
 	s.invincible = maxf(float(s.invincible), ULT_TIME + 0.1)
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
+	if s.dying or s.over: # the wreck does not blink on
+		ult_time = 0.0
+		ult_left_blinks = 0
+		return
 	ult_time = maxf(0.0, ult_time - dt)
 	ult_clock -= dt
 	while ult_clock <= 0.0 and ult_left_blinks > 0:
@@ -297,9 +335,10 @@ func step_ultimate(dt: float) -> void:
 func _ult_target() -> Dictionary:
 	var best: Dictionary = {}
 	var best_key := INF
+	var field := Rect2(s.field)
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
-		if int(enemy.kind) in [13, 14] and int(ult_boss_hits.get(int(enemy.id), 0)) >= ULT_BOSS: continue
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy) or not field.has_point(enemy.pos): continue
+		if int(enemy.kind) in [13, 14] and int(ult_boss_struck.get(int(enemy.id), 0)) >= ULT_BOSS: continue
 		var key: float = float(ult_struck.get(int(enemy.id), 0)) * 1.0e7 + Vector2(s.player).distance_squared_to(enemy.pos)
 		if key < best_key:
 			best_key = key

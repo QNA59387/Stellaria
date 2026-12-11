@@ -53,6 +53,7 @@ var hit_seen := false
 var read_left := 0.0
 var boss: Dictionary = {}
 var ult_before := 0
+var dashes_before := 0
 
 func start(run_state: RefCounted) -> void:
 	state = run_state
@@ -108,7 +109,7 @@ func update(dt: float) -> void:
 				state.next_xp = 1000000000
 				_enter(DASH)
 		DASH:
-			if float(state.dash_time) > 0.0: _enter(DODGE)
+			if int(state.dashes) > dashes_before: _enter(DODGE)
 		DODGE: _update_dodge()
 		ULT:
 			if int(state.ult_uses) > ult_before: _enter(VITALS)
@@ -152,7 +153,9 @@ func _enter(next: int) -> void:
 			state.next_xp = 1
 			state.xp = 1.0
 			state._check_level()
-		DASH: state.stamina = state.max_stamina()
+		DASH:
+			state.stamina = state.max_stamina()
+			dashes_before = int(state.dashes)
 		DODGE: _spawn_dasher()
 		ULT:
 			ult_before = int(state.ult_uses)

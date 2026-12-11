@@ -173,6 +173,7 @@ func _ready() -> void:
 	state.apply_ship(App.selected_ship)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
+	state.stamina = state.max_stamina() # a start upgrade may add a dash cell
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)
@@ -231,6 +232,7 @@ func _open_start_upgrades() -> void:
 	start_picker.chosen.connect(func(id: String) -> void:
 		state.start_upgrade = id
 		App.start_upgrade = id
+		state.stamina = state.max_stamina() # a start upgrade may add a dash cell
 		state.paused = false
 		layer.queue_free()
 		start_picker = null)

@@ -114,7 +114,7 @@ func shaped(bullet: Dictionary) -> void:
 	var from := Vector2(bullet.pos)
 	var speed := Vector2(bullet.velocity).length()
 	var target := _enemy(int(bullet.get("aim_id", s.target_id))) # 연속 사격's follow-ups were fired at their own enemy
-	if sight_ready or is_equal_approx(_sight_at, float(s.elapsed)):
+	if sight_ready or _sight_at == float(s.elapsed):
 		_sight(bullet, target)
 		return
 	if target.is_empty() or speed <= 0.0: return
@@ -128,7 +128,7 @@ func shaped(bullet: Dictionary) -> void:
 func _sight(bullet: Dictionary, target: Dictionary) -> void:
 	var from := Vector2(bullet.pos)
 	var speed := Vector2(bullet.velocity).length()
-	var first := not is_equal_approx(_sight_at, float(s.elapsed))
+	var first := _sight_at != float(s.elapsed)
 	if first:
 		sight_ready = false
 		_sight_at = float(s.elapsed)
