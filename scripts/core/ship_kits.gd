@@ -35,6 +35,8 @@ const WEAPONS := {
 	# 루멘 fires no bullets (scripts/ships/lumen.gd): these numbers only let the ship screen's chart compare it (the beam's average
 	# over a ramp, reach 420).
 	"lumen": {"rate": 1.0, "damage": 1.4, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 4.0, "life": 420.0 / 304.75, "accel": 0.0, "max_speed": 0.0, "ignite": 3.0},
+	# 미러 fires no bullets either (scripts/ships/mirror.gd): about 2.6 disc hits a second in a crowd, a little fewer on one target.
+	"mirror": {"rate": 1.2, "damage": 1.0, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 13.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 2},
 }
 
 ## The text shown on the selection screen.
@@ -47,12 +49,14 @@ const TRAITS := {
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
 	"swarm": ["벌집", "처치할 때마다 6초 동안 작은 드론 합류 (최대 4대, 드론 피해의 50%)"],
 	"lumen": ["과열", "광선이 최대 위력으로 1초 비추면 대상이 3초 동안 불탐"],
+	"mirror": ["반사 장갑", "보호막으로 막은 탄은 3배 피해로 쏜 적에게 돌아감 · 대쉬 후 0.2초 안에 닿은 탄과 레이저는 받아쳐 돌려보냄"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
 	"swift": "연사 (두 배 빠르고 가벼운 탄)", "piercer": "가속 창 (점점 빨라지고 벽에 한 번 튕김)",
 	"swarm": "약한 주포 + 드론 3대 (최대 7대)",
 	"lumen": "지속 광선 (사거리 420, 같은 대상을 비추면 1.5초에 걸쳐 피해 +150%)",
+	"mirror": "튕기는 원반 (조준한 적 → 가장 가까운 적 → 벽, 공격 속도만큼 빨라짐)",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

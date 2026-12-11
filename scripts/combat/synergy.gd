@@ -373,6 +373,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"mirror": {
+		20: [
+			{"id": "perk_mirror_spectrum", "name": "분광 반사", "description": "원반이 벽에 튕길 때 빛 조각 3개가 퍼져 나감 (각 40%)"},
+			{"id": "perk_mirror_spin", "name": "가속 회전", "description": "원반이 맞힐 때마다 속도 +4% (최대 +40%), 2초 동안 못 맞히면 원래대로"},
+		],
+		30: [
+			{"id": "perk_mirror_giant", "name": "거대 원반", "description": "원반 크기 +50%, 원반 피해 +60%"},
+			{"id": "perk_mirror_revive", "name": "거울 부활", "description": "치명 피해를 막고 원반이 있는 곳으로 순간 이동해 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"lumen": {
 		20: [
 			{"id": "perk_lumen_branch", "name": "광선 분기", "description": "광선이 대상에서 가장 가까운 다른 적(220 안)으로 갈라져 50% 피해"},

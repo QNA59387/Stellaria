@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -65,6 +65,11 @@ const SHIPS := [
 		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 0.0, "shield": 20.0, "shield_regen": 0.5, "speed": 0.05, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "태양 렌즈", "desc": "5초 동안 모든 것을 꿰뚫는 굵은 광선이 최대 위력으로 적이 많은 쪽을 향해 돌아가며 불을 붙입니다. 궁극기가 30% 빨리 찹니다."},
 		"style": {"hull": Color("fff4e2"), "neon": Color("ffb13d"), "flame": Color("ffc46a"), "wide": 1.0, "wing": 0.9, "nose": 1.2}},
+	{"id": "mirror", "name": "미러", "role": "반사형", "attr": "방벽",
+		"desc": "직접 쏘지 않고, 사라지지 않는 원반이 적에서 적으로 튕기며 공격하는 기체. 보호막으로 막은 탄을 쏜 적에게 돌려보내고, 대쉬 직후에는 탄을 받아쳐 냅니다. 방벽 속성입니다.", "pros": "원반이 적 사이를 오가며 끊임없이 때리고 적 탄을 되돌려 보냄", "cons": "원반 한 개라 처음엔 다수전이 느리고, 받아치기는 타이밍이 필요",
+		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 20.0, "shield": 60.0, "shield_regen": 1.0, "barrier_wait": 4.0, "speed": 0.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "거울 결계", "desc": "4초 동안 기체에 닿는 모든 적 탄과 레이저를 유도탄으로 돌려보내고 피해를 받지 않습니다. 원반의 맞은편에 유령 원반이 나타나 똑같이 움직이며 때립니다."},
+		"style": {"hull": Color("eef8ff"), "neon": Color("9de8ff"), "flame": Color("b0ecff"), "wide": 1.1, "wing": 1.0, "nose": 1.0}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

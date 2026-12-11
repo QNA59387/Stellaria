@@ -3795,7 +3795,7 @@ func _draw_world() -> void:
 			draw_circle(bullet.pos, rr * 0.45, Color.WHITE)
 			glows.append([bullet.pos, rr * 4.5, Color(0.25, 0.9, 1.0, 0.72)])
 			continue
-		if String(bullet.get("style", "")) == "ice_return":
+		if String(bullet.get("style", "")) in ["ice_return", "mirror_return"]:
 			_draw_ice_return(bullet)
 			continue
 		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)

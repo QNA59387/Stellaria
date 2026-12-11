@@ -388,6 +388,10 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		if s.parry_time > 0.0 and s.Parry.catch(s,bullet,previous):
 			s.hostile.erase(bullet)
 			continue
+		# A new ship's own way with shots (미러: the parry after a dash, its ultimate, the shield sending them back).
+		if s.ship_module != null and s.ship_module.catch_shot(bullet,previous):
+			s.hostile.erase(bullet)
+			continue
 		# Source: hostile shots pass through the wreck during the death sequence.
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
 		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius):

@@ -52,6 +52,15 @@ func on_kill(_enemy: Dictionary) -> void:
 func on_dash(_direction: Vector2) -> void:
 	pass
 
+## An enemy shot is about to reach the ship (Effects.hostile_step, before it hits): true when the ship took it its own way (the shot
+## is then removed and does no damage).
+func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:
+	return false
+
+## A laser touched the ship (the laser sites call it after Parry.laser; the hit itself still goes through RunState.hurt).
+func on_laser(_owner_id: int, _hazard: Dictionary) -> void:
+	pass
+
 ## A fatal hit: true when the ship's own rule held it off (a tier 3 B revive perk).
 func save_from_death() -> bool:
 	return false

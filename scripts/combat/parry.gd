@@ -65,7 +65,11 @@ static func laser(s: RefCounted, owner_id: int, hazard: Dictionary) -> bool:
 	_spawn(s, Vector2(s.player), owner_id, LASER_DAMAGE, true)
 	return true
 
-static func _spawn(s: RefCounted, at: Vector2, owner_id: int, scale: float, lance: bool) -> void:
+## A shot sent back from `at` toward enemy `owner_id` (dead: the enemy nearest where it died). `scale` x the ship's attack, or
+## `damage` itself when it is not negative. `homing` false: it flies straight at where the target is now (미러's shield outside its
+## ultimate). `style` and `freezes` say how it looks and whether it freezes (미러's shards do not).
+static func send(s: RefCounted, at: Vector2, owner_id: int, scale: float, lance: bool, style: String = "ice_return", freezes: float = FREEZE_TIME,
+		damage: float = -1.0, homing: bool = true, source: String = "perk_frost_parry") -> void:
 	var target := _enemy(s, owner_id)
 	var home: Vector2 = Vector2(target.pos) if not target.is_empty() else Vector2((s.fallen.get(owner_id, {"pos": at}) as Dictionary).pos)
 	if target.is_empty():
@@ -73,10 +77,17 @@ static func _spawn(s: RefCounted, at: Vector2, owner_id: int, scale: float, lanc
 		if not target.is_empty(): owner_id = int(target.id)
 	var heading: Vector2 = at.direction_to(target.pos) if not target.is_empty() else Vector2.from_angle(s.rng.randf() * TAU)
 	if heading == Vector2.ZERO: heading = Vector2.UP
-	s.bullets.append({"pos": at, "velocity": heading * SPEED, "damage": s.attack_damage() * scale, "radius": 9.0 if lance else 6.0,
-		"age": 0.0, "hit": {}, "pierce": 0, "src": "perk_frost_parry", "style": "ice_return", "lance": lance,
-		"home_id": owner_id, "home_pos": home, "freezes": FREEZE_TIME, "boss_share": BOSS_SHARE})
+	var shot := {"pos": at, "velocity": heading * SPEED, "damage": damage if damage >= 0.0 else s.attack_damage() * scale, "radius": 9.0 if lance else 6.0,
+		"age": 0.0, "hit": {}, "pierce": 0, "src": source, "style": style, "lance": lance, "boss_share": BOSS_SHARE}
+	if homing:
+		shot.home_id = owner_id
+		shot.home_pos = home
+	if freezes > 0.0: shot.freezes = freezes
+	s.bullets.append(shot)
 	s.effect.emit("parry_return", at, at + heading * 40.0, 9.0 if lance else 6.0)
+
+static func _spawn(s: RefCounted, at: Vector2, owner_id: int, scale: float, lance: bool) -> void:
+	send(s, at, owner_id, scale, lance)
 
 ## Steers a returned ice shot (RunState's bullet loop, instead of Effects.steer): always at its target; a target that died hands
 ## the shot on to the living enemy nearest the spot it died on; with nobody left the shot flies on and leaves.
