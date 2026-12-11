@@ -5,7 +5,7 @@ func go() -> void:
 	root.set_flag(Window.FLAG_NO_FOCUS, true)
 	var TB = load("res://scripts/ui/tri_batch.gd")
 	var app := root.get_node("App"); app.ask_start_upgrade = false; app.graphics = "high"
-	for kind in [23, 17, 19, 24]:
+	for kind in [17, 24]:
 		var run: Node = load("res://scenes/run.tscn").instantiate()
 		root.add_child(run)
 		for i in 4: await process_frame

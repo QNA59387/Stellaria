@@ -125,7 +125,7 @@ func _paint_dash() -> void:
 func _paint_kinds() -> void:
 	# Original names (config.py METEORS): 궤도, 공허 지뢰, 산탄 / 레이저, 충격파, 증폭 / 프리즘, 부화.
 	var order := [23, 16, 8, 9, 25, 10, 17, 21, 24, 20, 22, 15]
-	var names := ["궤도", "공허 지뢰", "산탄", "레이저", "충격파", "증폭", "프리즘", "부화", "보물", "혜성", "저격", "중력 렌즈"]
+	var names := ["방패", "지뢰", "산탄", "레이저", "충격파", "강화", "프리즘", "소환", "보물", "혜성", "저격", "블랙홀"]
 	var font: Font = preload("res://assets/fonts/BMHANNAPro.ttf")
 	for i in order.size():
 		var kind: int = order[i]
@@ -140,11 +140,11 @@ func _paint_kinds() -> void:
 func _paint_all() -> void:
 	var font: Font = preload("res://assets/fonts/BMHANNAPro.ttf")
 	var cells := [
-		{"name": "소형", "size": "small"}, {"name": "일반(중형)", "size": "medium"}, {"name": "대형", "size": "large"},
-		{"name": "돌진", "dash": false}, {"name": "연쇄 돌진", "dash": true},
+		{"name": "소형", "size": "small"}, {"name": "중형", "size": "medium"}, {"name": "대형", "size": "large"},
+		{"name": "돌진", "dash": false}, {"name": "연속 돌진", "dash": true},
 	]
 	var order := [23, 16, 8, 9, 25, 10, 17, 21, 24, 20, 22, 15]
-	var names := ["궤도", "공허 지뢰", "산탄", "레이저", "충격파", "증폭", "프리즘", "부화", "보물", "혜성", "저격", "중력 렌즈"]
+	var names := ["방패", "지뢰", "산탄", "레이저", "충격파", "강화", "프리즘", "소환", "보물", "혜성", "저격", "블랙홀"]
 	for i in order.size(): cells.append({"name": names[i], "kind": order[i]})
 	for i in cells.size():
 		var cell: Dictionary = cells[i]
@@ -212,7 +212,7 @@ func _paint_comet_turn() -> void:
 ## The eight heavier designs at their real in-game size (logic radius * 1.18).
 func _paint_heavy() -> void:
 	var font: Font = preload("res://assets/fonts/BMHANNAPro.ttf")
-	var entries := [[6, "단발", 22.0], [7, "연사", 24.0], [12, "폭발", 23.0], [18, "맥동 성핵", 32.0], [19, "시공 도약", 24.0], [13, "성간 파쇄자", 57.0], [14, "종말의 관측자", 65.0], [26, "절단자", 100.0]]
+	var entries := [[6, "단발", 22.0], [7, "연사", 24.0], [12, "폭발", 23.0], [18, "성운 포격", 32.0], [19, "차원 이동", 24.0], [13, "별의 파괴자", 57.0], [14, "우주의 지배자", 65.0], [26, "차원 추격자", 100.0]]
 	for i in entries.size():
 		var kind: int = entries[i][0]
 		var radius: float = entries[i][2]
@@ -251,11 +251,11 @@ func _dummy_enemy(kind: int, radius: float, index: int, centre: Vector2) -> Dict
 func _paint_everything() -> void:
 	var font: Font = preload("res://assets/fonts/BMHANNAPro.ttf")
 	var entries := [
-		["소형", -1, 12.0], ["일반", -2, 21.0], ["대형", -3, 35.0], ["돌진", 4, 21.0], ["연쇄 돌진", 5, 14.0],
-		["단발", 6, 22.0], ["연사", 7, 24.0], ["산탄", 8, 27.0], ["레이저", 9, 29.0], ["증폭", 10, 34.0], ["폭발", 12, 23.0],
-		["성간 파쇄자", 13, 57.0], ["종말의 관측자", 14, 65.0], ["중력 렌즈", 15, 29.0], ["공허 지뢰", 16, 22.0], ["프리즘", 17, 26.0],
-		["맥동 성핵", 18, 32.0], ["시공 도약", 19, 24.0], ["혜성", 20, 23.0], ["부화", 21, 32.0], ["저격", 22, 23.0], ["궤도", 23, 40.0],
-		["보물", 24, 20.0], ["충격파", 25, 30.0], ["절단자", 26, 100.0]]
+		["소형", -1, 12.0], ["중형", -2, 21.0], ["대형", -3, 35.0], ["돌진", 4, 21.0], ["연속 돌진", 5, 14.0],
+		["단발", 6, 22.0], ["연사", 7, 24.0], ["산탄", 8, 27.0], ["레이저", 9, 29.0], ["강화", 10, 34.0], ["폭발", 12, 23.0],
+		["별의 파괴자", 13, 57.0], ["우주의 지배자", 14, 65.0], ["블랙홀", 15, 29.0], ["지뢰", 16, 22.0], ["프리즘", 17, 26.0],
+		["성운 포격", 18, 32.0], ["차원 이동", 19, 24.0], ["혜성", 20, 23.0], ["소환", 21, 32.0], ["저격", 22, 23.0], ["방패", 23, 40.0],
+		["보물", 24, 20.0], ["충격파", 25, 30.0], ["차원 추격자", 26, 100.0]]
 	for i in entries.size():
 		var kind: int = entries[i][1]
 		var radius: float = entries[i][2]

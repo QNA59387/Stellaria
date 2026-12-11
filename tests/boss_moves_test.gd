@@ -84,6 +84,12 @@ func verify() -> void:
 		Moves.fire(pair[0], pair[1])
 		lanes.append([pair[0].boss_hazards.size(), float(pair[0].boss_hazards[0].width)])
 	check(lanes[1][0] > lanes[0][0] and lanes[1][1] > lanes[0][1], "aimed lasers: more and wider in phase 2 (%s)" % str(lanes))
+	var clock_pair := arena(13, 2)
+	Moves.begin(clock_pair[0], clock_pair[1], 13)
+	Moves.fire(clock_pair[0], clock_pair[1])
+	var clock: Dictionary = clock_pair[0].boss_hazards[0]
+	check(bool(clock.get("clock", false)) and is_equal_approx(absf(float(clock.arc)), Moves.CLOCK_ARC), "clock laser warning stores the exact swept arc")
+	check(not is_zero_approx(float(clock.speed)) and is_equal_approx(float(clock.until), Moves.CLOCK_WARN + Moves.CLOCK_ARC / absf(float(clock.speed))), "clock laser warning direction and duration match the live sweep")
 
 	# --- Heavy patterns darken the screen while they telegraph ---
 	var pair := arena(13, 2)

@@ -59,7 +59,7 @@ static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: D
 			["최대 체력", whole(s.max_hp)], ["쉴드 능력치", whole(s.stat("shield"))]]],
 		["성장 기록", growth],
 		["보스 · 기타", [["중간 보스 처치", stat_time(s.mid_boss_time)], ["최종 보스 처치", stat_time(s.final_boss_time)],
-			["절단자 처치", whole(s.rush_kills)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
+			["차원 추격자 처치", whole(s.rush_kills)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
 			["가장 많이 처치", top_text], ["획득 배지", "%d / %d" % [earned, Badges.EVENT_BADGES.size() if event_set else catalog.badges.size()]], ["금 배지" if event_set else "다이아 이상", str(diamonds)]]],
 	]
 
@@ -134,7 +134,7 @@ static func ranking_detail_groups(row: Dictionary) -> Array:
 		["생존 기록", [["받은 피해", n.call("damage_taken")], ["쉴드 흡수", n.call("shield_absorbed")], ["피격", n.call("hits_taken")],
 			["회복", n.call("healed")], ["콤보 끊김", n.call("combo_breaks")], ["무적 방어", n.call("phase_blocks")]]],
 		["성장 기록", [["획득 경험치", n.call("xp_gained")], ["수집 오브", n.call("orbs_collected")], ["고등급 카드", n.call("high_cards")],
-			["파워 획득", n.call("powers_collected")], ["보물 상자", n.call("chests_opened")], ["절단자", n.call("rush_kills")]]],
+			["파워 획득", n.call("powers_collected")], ["보물 상자", n.call("chests_opened")], ["차원 추격자", n.call("rush_kills")]]],
 		["보스 기록", [["중간 보스", stat_time(row.get("mid_boss_time"))], ["최종 보스", stat_time(row.get("final_boss_time"))],
 			["전설 카드", str(int(row.get("legendary", 0)))], ["신화 카드", str(int(row.get("mythic", 0)))], ["신성 카드", str(int(row.get("divine", 0)))],
 			["플레이", "%s ~ %s" % [time_only(row.get("started_at")), time_only(row.get("ended_at"))]]]],

@@ -43,6 +43,9 @@ func _process(_dt: float) -> bool:
 			if t >= 2000 and last < 2000: Input.action_release("move_up")
 			if t >= 2300:
 				save("%02d_done" % page); _next(); return false
+		"special_draw":
+			if t >= 2500:
+				save("%02d" % page); _next(); return false
 		"keys":
 			if t >= 1500 and last < 1500: save("%02d" % page); menu.guide.open_controls()
 			if t >= 2300:

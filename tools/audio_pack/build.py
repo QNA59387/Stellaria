@@ -161,7 +161,7 @@ def build():
         variants=4 if key in ['enemy_dash','rush'] else 3 if key in ['shoot','hit_enemy','kill','xp','chain'] else 1
         if key in ['enemy_dash','rush']:
             voices=2; cooldown=.065; rms=-44 if key=='enemy_dash' else -43
-            label='돌진 운석 · 슈욱' if key=='enemy_dash' else '절단자 · 낮은 슈욱'
+            label='돌진 운석 · 슈욱' if key=='enemy_dash' else '차원 추격자 · 낮은 슈욱'
         files=[]
         for v in range(variants):
             x=source(pack,name,pitch*[1,.96,1.04][v%3],length,5000 if key in ['shoot','xp','hit_enemy','ambient'] else 6800)

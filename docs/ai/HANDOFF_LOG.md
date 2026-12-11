@@ -1851,3 +1851,11 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 1. 튜토리얼 체험 화면 A안(가로로 넓혀 그림 칸 채우기, guide_zone/test_zone BOX 인스턴스화).
 2. 마지막 튜토리얼 페이지 도감을 클릭 가능하게(인게임 ESC 패널처럼), 탭은 운석·강화만; "강화" 탭/보유 강화 등 → "카드"/"보유 카드" 이름 변경(카드 등급 '강화'와 혼동 금지).
 3. 위 변경들의 실제 화면 확인(보스 3페이즈 타이머, 해킹 동작, 거부 애니메이션), 전체 회귀, EXE 내보내기와 zip 3분할.
+
+## 2026-10-30 KST — 튜토리얼 가로 체험·실제 도감 — Codex
+
+- `TestZone`의 고정 BOX/VIEW/CENTRE를 기본값을 갖는 인스턴스 치수로 바꾸고, `GuideZone`에서만 588px 폭과 비례한 넓은 카메라를 준다. 기체 선택의 기존 308×308 체험은 호출하지 않아 그대로다. 더미·기체·벽·DPS·HUD·궁 게이지 유무 중앙 정렬·특전 패널은 모두 새 좌표계를 사용한다.
+- 마지막 튜토리얼 페이지는 정적 캡처 대신 실제 `PanelView`/`CodexBook`을 임시 `RunState`와 전체 관측 목록으로 띄운다. 탭은 운석·카드 두 개뿐이고 검색·필터·스크롤·항목 선택이 작동한다. 튜토리얼 `CodexBook`은 1128 관리자 입력과 테스트 소환을 무시하며 실제 런/저장 상태를 바꾸지 않는다.
+- 플레이어용 목록 명칭은 `보유 강화`/`강화`에서 `보유 카드`/`카드`로 바꿨다. 스페셜 카드 등급 상승의 강화, 강화 N회, ▲, `card_can_lift`, 운석 kind 10 강화는 건드리지 않았다.
+- 증거: `validation/guide/03.png`, `05.png`, `11.png`은 `--no-window --audio-driver Dummy` 캡처로 직접 확인했다. codex_book 38/0, operational_ui 90/0, ui_input_gate 118/0, card_lines 104/0, hack 25/0, hack_debt 5/0, lift_reroll 10/0, phase1 167/0, event_flow 52/0. Funplay UI 진단 0; 전체 6개 오류는 기존 `.claude/worktrees/...` 테스트다.
+- 완료 범위는 튜토리얼 A안/실제 도감/용어와 무음 자동 회귀다. 보스 3페이즈 타이머, 해킹 각 유형의 실제 화면, 스페셜 거부, 랭킹 화면의 장시간 상호작용 캡처는 전용 fixture가 필요해 아직 미확인이다. EXE는 내보내지 않았다.

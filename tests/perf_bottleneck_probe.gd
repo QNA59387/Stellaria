@@ -71,24 +71,21 @@ func percentile(sorted: Array[float], share: float) -> float:
 func measure(label: String, run: Node, warmup: int = WARMUP, sample_frames: int = FRAMES) -> void:
 	Engine.max_fps = 0
 	var world: Node = run.get_node("World")
-	for _i in warmup: await process_frame
+	for _i in warmup:
+		Engine.max_fps = 0
+		await process_frame
 	world.perf = {}
 	world.perf_on = true
 	var frame_ms: Array[float] = []
-	var process_ms: Array[float] = []
-	var physics_ms: Array[float] = []
 	var gpu_ms: Array[float] = []
 	for _i in sample_frames:
+		Engine.max_fps = 0
 		var before := Time.get_ticks_usec()
 		await process_frame
 		frame_ms.append(float(Time.get_ticks_usec() - before) / 1000.0)
-		process_ms.append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-		physics_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
 	world.perf_on = false
 	frame_ms.sort()
-	process_ms.sort()
-	physics_ms.sort()
 	gpu_ms.sort()
 	var avg := func(values: Array[float]) -> float:
 		var total := 0.0
@@ -100,9 +97,9 @@ func measure(label: String, run: Node, warmup: int = WARMUP, sample_frames: int 
 	sections.sort_custom(func(a: Array, b: Array) -> bool: return float(a[1]) > float(b[1]))
 	var top: Array[String] = []
 	for i in mini(12, sections.size()): top.append("%s=%.3f" % [sections[i][0], sections[i][1]])
-	print("BOTTLENECK %s objects[e=%d h=%d b=%d] frame avg=%.3f p95=%.3f p99=%.3f process avg=%.3f p95=%.3f physics=%.3f gpu=%.3f draws=%d" % [
+	print("BOTTLENECK %s objects[e=%d h=%d b=%d] frame avg=%.3f p95=%.3f p99=%.3f gpu=%.3f draws=%d" % [
 		label, run.state.enemies.size(), run.state.hostile.size(), run.state.bullets.size(), avg.call(frame_ms), percentile(frame_ms, 0.95),
-		percentile(frame_ms, 0.99), avg.call(process_ms), percentile(process_ms, 0.95), avg.call(physics_ms), avg.call(gpu_ms),
+		percentile(frame_ms, 0.99), avg.call(gpu_ms),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
 	print("PRIMS %s primitives=%d objects=%d" % [label, int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))])
 	print("SECTIONS %s %s" % [label, " ".join(top)])

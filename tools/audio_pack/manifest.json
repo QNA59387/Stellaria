@@ -188,7 +188,7 @@
     "group_voices": 2
   },
   "rush": {
-    "label": "절단자 · 낮은 슈욱",
+    "label": "차원 추격자 · 낮은 슈욱",
     "group": "02_위험",
     "files": [
       "02_위험/rush_01.wav",
@@ -296,7 +296,7 @@
     "lowpass_hz": 2400
   },
   "hatch": {
-    "label": "부화 · 분리 신호",
+    "label": "소환 · 분리 신호",
     "group": "02_위험",
     "files": [
       "02_위험/hatch_01.wav"
