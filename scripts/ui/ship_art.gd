@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]],
 }
 static var _textures := {}
 
@@ -119,6 +119,7 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"mirror": _mirror(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"reaper": _reaper(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"oracle": _oracle(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"phantom": _phantom(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -169,6 +170,21 @@ static func _lumen(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time
 	canvas.draw_circle(lens, 3.0, Color(1.0, 0.6 + 0.35 * heat, 0.25 + 0.6 * heat, 0.95) if not white else Color.WHITE)
 	canvas.draw_circle(at - f * 4.0, 3.0, Color(neon, 0.6 + 0.4 * heat))
 	_cockpit(canvas, at + f * 3.0, f, s, 9.0, 5.0, white, Color("ffd27a"))
+
+## 팬텀 (2026-12-12): a dagger -- a long narrow hull with a sharp nose, two thin fins swept far back, and a flickering electric core.
+static func _phantom(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	_flame(canvas, at - f * 14.0, f, s, flare, time, flame, 0.0)
+	for k: float in [-1.0, 1.0]:
+		var fin := PackedVector2Array([at + f * 2.0 + s * 4.0 * k, at - f * 15.0 + s * 16.0 * k, at - f * 12.0 + s * 8.0 * k, at - f * 6.0 + s * 4.0 * k])
+		_fill(canvas, fin, mid if k > 0 else shade)
+		_edge(canvas, fin, Color(neon, 0.9))
+	var body := PackedVector2Array([at + f * 20.0, at + f * 2.0 + s * 5.0, at - f * 13.0 + s * 3.0, at - f * 13.0 - s * 3.0, at + f * 2.0 - s * 5.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2]]), mid)
+	_edge(canvas, body, Color(neon, 0.95))
+	var spark := 0.6 + 0.4 * sin(time * 12.0)
+	canvas.draw_circle(at - f * 3.0, 2.6, Color.WHITE if white else Color(0.75, 0.9, 1.0, spark))
+	_cockpit(canvas, at + f * 7.0, f, s, 8.0, 4.0, white, Color("b4c8ff"))
 
 ## 오라클 (2026-12-12): a seer -- a slim diamond hull with a halo ring round its cockpit and two thin swept wings whose tips carry
 ## little twinkling stars.

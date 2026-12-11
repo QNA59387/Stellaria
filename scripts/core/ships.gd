@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -80,6 +80,11 @@ const SHIPS := [
 		"mods": {"crit": 0.1, "damage": 0.35, "flat_damage": 8.0185185, "hp": 30.0, "shield": 45.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.05, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "예언의 별", "desc": "체력이 가장 많은 적 5(보스 포함)에 별을 새기고 1.5초 뒤 각각 공격력 1500% 피해를 줍니다. 별이 새겨진 동안 그 적의 탄은 기체를 빗나갑니다."},
 		"style": {"hull": Color("eef2ff"), "neon": Color("8fa8ff"), "flame": Color("b0c4ff"), "wide": 0.95, "wing": 1.0, "nose": 1.2}},
+	{"id": "phantom", "name": "팬텀", "role": "섬광형", "attr": "전기",
+		"desc": "짧은 칼날 두 자루로 베고, 대쉬 대신 순간이동하며 지나간 자리의 적을 베는 기체. 떠난 자리의 잔상이 적의 공격을 끌어들입니다. 전기 속성입니다.", "pros": "순간이동으로 적 사이를 베고 빠지며, 잔상이 적 탄을 대신 받음", "cons": "칼날 사거리가 짧아 가까이 붙어야 하고 체력이 낮음",
+		"mods": {"crit": 0.12, "damage": 0.35, "flat_damage": 8.0185185, "hp": 20.0, "shield": 30.0, "shield_regen": 0.5, "barrier_wait": 5.0, "speed": 0.15, "special_dash": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "천 개의 섬광", "desc": "3초 동안 무적이 되어 적에게서 적으로 12번 순간이동하며, 지나간 자리의 적에게 공격력 300% 피해를 줍니다. 같은 보스는 최대 3번입니다."},
+		"style": {"hull": Color("e8eeff"), "neon": Color("6f8dff"), "flame": Color("9ab0ff"), "wide": 0.9, "wing": 1.1, "nose": 1.3}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

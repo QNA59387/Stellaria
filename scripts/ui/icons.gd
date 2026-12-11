@@ -12,7 +12,7 @@ const STATUS_COLORS := {"burn": Color("ff8a3c"), "slow": Color("8fe3ff"), "stun"
 	"frozen_0": Color("d8f6ff"), "frozen_1": Color("d8f6ff"), "frozen_2": Color("ffffff"), "thaw": Color("7fc8ff")}
 const ULT_COLORS := {
 	"orion": Color("5cf0ff"), "flare": Color("ff8a3c"), "splitter": Color("ffe45c"), "titan": Color("6fb4ff"), "swift": Color("b6f0ff"), "piercer": Color("c58cff"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("ff4d6d"), "oracle": Color("ffd76a"),
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("ff4d6d"), "oracle": Color("ffd76a"), "phantom": Color("8fb0ff"),
 }
 
 static func is_buff(kind: String) -> bool:

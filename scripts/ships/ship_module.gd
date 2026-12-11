@@ -23,6 +23,10 @@ func fire(_target: Dictionary, _dt: float) -> void:
 func step(_dt: float) -> void:
 	pass
 
+## Dash cells the ship's own rules add (RunState.max_stamina; 팬텀's 연속 섬광 +1).
+func bonus_cells() -> int:
+	return 0
+
 ## How many drones circle the ship and shoot (Effects.skills, world.gd).
 func drone_count() -> int:
 	return mini(7, int(s.stat("drone")))

@@ -53,6 +53,12 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 			var spin := time * 14.0
 			canvas.draw_arc(at + dir * r * 0.5, r * 1.3, spin, spin + 4.0, 12, Color(0.85, 0.7, 1.0, 0.8), 1.2, false)
 			glows.append([at, r * (2.5 + 2.0 * trail), Color(0.65, 0.35, 1.0, 0.35)])
+		"phantom":
+			# A short electric blade (팬텀, 2026-12-12): a pale diamond edge with a white spine and a faint wake.
+			canvas.draw_line(at - dir * r * 4.5, at - dir * r * 1.2, Color(0.55, 0.72, 1.0, 0.35), r * 1.1, false)
+			canvas.draw_colored_polygon(PackedVector2Array([at + dir * r * 2.8, at + side * r * 0.8, at - dir * r * 1.4, at - side * r * 0.8]), Color(0.62, 0.78, 1.0, 0.92))
+			canvas.draw_line(at - dir * r * 1.1, at + dir * r * 2.6, Color(1, 1, 1, 0.95), 1.4, false)
+			glows.append([at, r * 2.8, Color(0.5, 0.7, 1.0, 0.35)])
 		"oracle":
 			# A turning four-pointed star with a faint trail (오라클, 2026-12-12).
 			canvas.draw_line(at - dir * r * 7.0, at, Color(0.7, 0.85, 1.0, 0.35), r * 0.9, false)

@@ -385,6 +385,20 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"phantom": {
+		10: [
+			{"id": "perk_phantom_reach", "name": "대시 거리", "description": "순간이동 거리 +40%"},
+			{"id": "perk_parry", "name": "궁극 가속", "description": "궁극기 자동 충전 속도 +150%"},
+		],
+		20: [
+			{"id": "perk_phantom_shadow", "name": "그림자 분신", "description": "생긴 지 1초 안의 잔상이 기체와 함께 공격함"},
+			{"id": "perk_phantom_trail", "name": "번개 발자국", "description": "순간이동한 길이 1초 동안 전기를 띠어 지나는 적에게 피해"},
+		],
+		30: [
+			{"id": "perk_phantom_split", "name": "영혼 분리", "description": "순간이동하면 떠난 자리에 영혼이 남아 3초 동안 모든 적 탄을 끌어들이고, 그동안 적 탄이 기체를 지나감. 12초마다"},
+			{"id": "perk_phantom_ghost", "name": "유령화", "description": "치명 피해를 막고 2초 동안 유령이 되어 무적, 그 뒤 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"oracle": {
 		20: [
 			{"id": "perk_oracle_dodge", "name": "예지 회피", "description": "나를 죽일 탄이 몸을 스쳐 지나감 (60초마다, 탄만)"},

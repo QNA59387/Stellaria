@@ -1222,7 +1222,7 @@ func shield_draw_radius() -> float:
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
 func max_stamina() -> float:
-	return STAMINA_MAX + CELL * stat("special_dash") + (CELL if StartUpgrades.active(self, "su_swift_cruise") else 0.0) # 가속 항행: +1 cell
+	return STAMINA_MAX + CELL * stat("special_dash") + (CELL if StartUpgrades.active(self, "su_swift_cruise") else 0.0) + CELL * float(ship_module.bonus_cells() if ship_module != null else 0) # 가속 항행: +1 cell
 
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.

@@ -232,3 +232,9 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   the ship meanwhile. Perks: 예지 회피 (a lethal shot passes, 60 s; a shield that is up takes any hit, so it never counts as
   lethal), 별의 인도 (+50% at the ship to +10% at the zone's edge, linear), 운명 개변 (r 300, 75%), 미래 시야 (once a run, back
   to where the ship was 3 s before, at 50% health).
+- 팬텀 (scripts/ships/phantom.gd): blades 0.58x2 a volley (reach 300, pierce 1); blink 160 px (perk +40%), 250% on its line, 0.4 s
+  untouchable, 4 cells (+1 with 연속 섬광). Afterimages (1.5 s, at most 6): new enemy shots heading at the ship turn toward the
+  nearest one, shots touching one are gone, a 100% burst r 80 at the end. 번개 잔상: 40% zaps within 180 every 0.5 s, an afterimage
+  every 1.5 s of walking. 천 개의 섬광: 12 blinks over 3 s through the least-struck nearest enemy (300%, a boss at most 3).
+  영혼 분리: on a blink every 12 s, a soul lures every new shot for 3 s and shots pass the ship meanwhile. 유령화: 2 s ghost, then
+  50%, every 120 s.
