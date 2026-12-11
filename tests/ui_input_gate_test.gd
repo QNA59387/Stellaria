@@ -144,8 +144,13 @@ func verify() -> void:
 	check(menu.ranking != null and started_scene() == "","ENTER on the ranking entry opens the ranking, not the game")
 	drop_scene()
 	press(KEY_ESCAPE); await frames()
-	press(KEY_H); press(KEY_T); press(KEY_ESCAPE)
-	check(menu.ranking == null and menu.entries.visible and started_scene() == "","H, T and ESC are not menu keys any more")
+	press(KEY_H); press(KEY_ESCAPE)
+	check(menu.ranking == null and menu.entries.visible and started_scene() == "","H and ESC are not menu keys any more")
+	# T is the menu's 게임 안내 since 2026-12-12: the guide opens over the menu and closes back to it.
+	press(KEY_T); await frames()
+	check(menu.guide != null and started_scene() == "","T opens 게임 안내")
+	menu.guide.close(); await frames()
+	check(menu.guide == null and menu.entries.visible,"and it closes back to the menu")
 	# Ranking with many records: list scrolls, footer stays on screen, detail is one layer.
 	var store := Store.new(app.score_store_path)
 	var stored_all := true

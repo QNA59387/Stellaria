@@ -43,6 +43,10 @@ enabled=PackedStringArray("res://addons/funplay_mcp/plugin.cfg")
 timers/tooltip_delay_sec=3600.0
 theme/default_font_subpixel_positioning=0
 
+[internationalization]
+
+locale/fallback="ko"
+
 [layer_names]
 
 2d_physics/layer_1="Player"

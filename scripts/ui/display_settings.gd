@@ -18,11 +18,23 @@ static func resolution_buttons(column: Control, refresh: Callable, width: float 
 			game.set_resolution(index)
 			refresh.call())
 		choice.name = "Resolution_%d" % index
-	var full := _button(column, "전체 화면 켜기/끄기  /  F11", width, func() -> void:
+	# 전체 화면 and 언어 side by side, so the pause panel keeps its height (2026-12-12).
+	var screen_row := HBoxContainer.new()
+	screen_row.add_theme_constant_override("separation", 8)
+	column.add_child(screen_row)
+	var full := _button(screen_row, "전체 화면  /  F11", width, func() -> void:
 		var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		if is_full: game.apply_display())
 	full.name = "FullScreen"
+	full.custom_minimum_size.x = (width - 8.0) * 0.5
+	# 언어: 자동 (the device or system region) -> each language there is a translation for (Locale; 2026-12-12 user).
+	var Locale: GDScript = load("res://scripts/core/locale.gd")
+	var language := _button(screen_row, "언어  %s" % Locale.label(game.language), width, func() -> void:
+		game.set_language(Locale.next(game.language))
+		refresh.call())
+	language.name = "Language"
+	language.custom_minimum_size.x = (width - 8.0) * 0.5
 	# Graphics: 자동 -> 고사양 -> 저사양 -> 자동 (user request 2026-10-22).
 	var order := ["auto", "high", "low"]
 	# 그래픽 and 성능 기록 side by side (2026-10-24: 성능 기록 profiles each run; the report goes to the user folder's perf).

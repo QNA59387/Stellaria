@@ -198,3 +198,9 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
 - Perks per ship are live in code (Synergy.SHIP_PERKS / pairs_for); ships without their own set still get 오리온's tiers 2 and 3.
 - The whole UI is to be redesigned as well ("전체적인 UI도 변경해야 돼"): every screen, mobile-first; show the user mock-ups first.
 - Verification never shows a window, not even briefly: rendering runs only through tests/Run-Hidden.ps1.
+- Languages (2026-12-12 user: "언어 변경도 설정해서 할 수 있게 하고 현재 설정 지역에 따라 언어 적용 ... 언어를 제작하지는 말고 기능만"):
+  built -- 설정 > 언어 (자동 = device/system region, or a language), locale/<code>.po files are found at start, Korean is the
+  source and the fallback, `tools/extract_strings.py` writes locale/stellaria.pot (1,360 texts). No translation yet; composite
+  texts need tr() + format strings during the UI redesign; non-Latin scripts need fallback fonts.
+- Ships first (2026-12-12 user: "하던거 한다음에 기체 제작 먼저해줘 일단은 테스트로 다 사용 가능하게 해봐"): build the eight new
+  ships next, every ship selectable for testing (unlocks come with the meta phase).
