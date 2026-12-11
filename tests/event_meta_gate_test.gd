@@ -285,13 +285,8 @@ func verify_hostile_rows() -> void:
 	var ranking := Ranking.new()
 	root.add_child(ranking); ranking.setup(fresh("noid").path,app.source_catalog)
 	check(ranking.row_buttons.size() == 4,"the ranking screen lists such rows")
-	ranking.request_admin(); ranking.submit_pin(Ranking.ADMIN_PIN)
-	for row: Dictionary in ranking.ranked():
-		if row.has("id"): continue
-		ranking.begin_delete(row); ranking.confirm_admin()
-		ranking.cancel_admin(); ranking.request_admin(); ranking.submit_pin(Ranking.ADMIN_PIN)
-	check(fresh("noid").load_rows().size() == 4,"rows without an id cannot be wiped together through the admin screen")
 	ranking.queue_free()
+	# id or date of another type	ranking.queue_free()
 	# id or date of another type: a damaged file (set aside on the next save), never a script error.
 	for text: String in ["[{\"id\": null, \"name\": \"x\", \"score\": 5, \"time\": 1}]","[{\"id\": 12345, \"name\": \"y\", \"score\": 4, \"time\": 1}]",
 			"[{\"id\": \"a\", \"name\": \"x\", \"score\": 5, \"time\": 1, \"date\": null}]","[{\"id\": \"a\", \"name\": \"x\", \"score\": 5, \"time\": 1, \"date\": 20260101}]"]:
@@ -464,35 +459,7 @@ func verify_ranking_keys(catalog: Dictionary) -> void:
 	var closed := [0]
 	ranking.closed.connect(func() -> void: closed[0] += 1)
 	press(KEY_E,69,true)
-	check(ranking.admin_state == "pin" and is_instance_valid(ranking.field) and ranking.field.has_focus() and ranking.field.text == "","Shift+E opens an empty PIN field (the E itself is not typed into it)")
-	type_keys("9999"); press(KEY_ENTER)
-	check(ranking.admin_state == "pin" and ranking.message == "PIN이 올바르지 않습니다." and closed[0] == 0 and ranking.field.text == "","a wrong PIN is refused and the field is cleared")
-	type_keys("11289")
-	check(ranking.field.text == "1128","the PIN field holds four characters")
-	press(KEY_ENTER)
-	check(ranking.admin_state == "active" and closed[0] == 0,"the ENTER that confirms the PIN does not also close the ranking")
-	ranking.begin_edit(ranking.ranked()[1])
-	check(ranking.admin_state == "edit" and ranking.field.has_focus() and ranking.field.text == "22222 나","rename field focused with the current name")
-	type_keys("라")
-	press(KEY_ENTER)
-	check(ranking.admin_state == "active" and closed[0] == 0 and Store.new(path).load_rows()[1].name == "22222 나라" and ranking.detail_row == null,"the ENTER that confirms a rename does not also close the ranking")
-	ranking.begin_edit(ranking.ranked()[1])
+	check(ranking.find_children("*","LineEdit",true,false).is_empty() and closed[0] == 0,"Shift+E opens nothing (no admin mode since 2026-12-11)")
 	press(KEY_ESCAPE)
-	check(ranking.admin_state == "" and closed[0] == 0 and Store.new(path).load_rows()[1].name == "22222 나라","one ESC leaves the rename without changing or closing anything")
-	ranking.request_admin()
-	press(KEY_ESCAPE)
-	check(ranking.admin_state == "" and closed[0] == 0,"one ESC leaves the PIN prompt without closing the ranking")
-	ranking.request_admin(); ranking.submit_pin(Ranking.ADMIN_PIN)
-	ranking.begin_delete(ranking.ranked()[2])
-	press(KEY_ENTER)
-	check(ranking.admin_state == "active" and closed[0] == 0 and ids(Store.new(path).load_rows()) == ["k1","k2"],"ENTER deletes one record and does not also close the ranking")
-	press(KEY_ENTER)
-	check(ids(Store.new(path).load_rows()) == ["k1","k2"],"a second ENTER deletes nothing more")
-	# A record removed behind the screen's back (second admin, edited file).
-	if closed[0] == 0:
-		ranking.request_admin(); ranking.submit_pin(Ranking.ADMIN_PIN)
-	ranking.begin_delete(ranking.ranked()[1])
-	Store.new(path).admin_delete("k2")
-	ranking.confirm_admin()
-	check(ranking.message == "기록을 찾을 수 없습니다." and ids(Store.new(path).load_rows()) == ["k1"],"deleting an already deleted record reports it and harms nothing")
+	check(closed[0] == 1,"ESC closes the ranking")
 	ranking.queue_free(); await process_frame

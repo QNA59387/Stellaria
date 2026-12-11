@@ -57,29 +57,9 @@ func verify() -> void:
 	var text: String = book.page_text()
 	check(text.contains("중형") and text.contains("체력") and text.contains("접촉 피해") and text.contains("플레이어 쪽으로"), "the page of a known meteor has its name, numbers and skills")
 	check(book.preview != null and book.preview.world != null and book.preview.enemy.kind == 0, "the page has a picture of the meteor")
-	# Admin mode (2026-10-30 user): typing 1128 (no input box) shows the test summons; typing it again hides them.
-	var app := root.get_node("App")
-	app.admin_mode = false
+	# The 1128 admin mode and its test summons are gone (2026-12-11 user).
 	book.select(0)
-	check(not book.page_text().contains("테스트 소환"), "no test summons outside admin mode")
-	var type_code := func() -> void:
-		for code: int in [KEY_1, KEY_1, KEY_2, KEY_8]:
-			var key := InputEventKey.new()
-			key.keycode = code
-			key.pressed = true
-			book._input(key)
-	type_code.call()
-	await process_frame
-	check(bool(app.admin_mode) and book.page_text().contains("테스트 소환"), "typing 1128 turns admin mode on and shows the test summons")
-	type_code.call()
-	await process_frame
-	check(not bool(app.admin_mode) and not book.page_text().contains("테스트 소환"), "typing 1128 again turns it off")
-	type_code.call()
-	await process_frame
-	book.get_parent().remove_child(book)
-	check(not bool(app.admin_mode), "leaving the codex (closing it or another tab) turns admin mode off")
-	made[1].add_child(book)
-	await process_frame
+	check(not book.page_text().contains("테스트 소환"), "no test summons in the codex")
 	book.buttons[1].emit_signal("pressed")
 	await process_frame
 	check(book.selected == 1 and book.page_text().contains("???") and book.preview == null, "a locked meteor shows ??? and no picture")

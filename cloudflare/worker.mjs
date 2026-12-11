@@ -175,11 +175,8 @@ async function saveScore(request, env, event) {
 
 function isAdmin(request, env) {
   const secret = env.ADMIN_TOKEN || "";
-  if (secret.length >= 32 && request.headers.get("x-admin-token") === secret) return true;
-  // 2026-10-28 (user): anyone who knows the ranking's admin PIN may rename or delete, from any computer.
-  // ADMIN_PIN is a Worker secret; without it only the token works.
-  const pin = env.ADMIN_PIN || "";
-  return pin.length >= 4 && request.headers.get("x-admin-pin") === pin;
+  // 2026-12-11 (user): the ranking admin PIN is gone -- a PIN in the game client let anyone delete records. Only the token works.
+  return secret.length >= 32 && request.headers.get("x-admin-token") === secret;
 }
 
 async function adminMutation(request, env, event) {

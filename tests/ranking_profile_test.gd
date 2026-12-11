@@ -1,6 +1,6 @@
 extends SceneTree
 ## One ranking entry per participant (same 학번 + name; the newest record stands), the profile's 지난 기록 lists all of their records,
-## and an admin rename or delete covers all of them (2026-10-30 user). Headless, on a scratch score file.
+## (2026-10-30 user). Headless, on a scratch score file. The admin rename/delete went with the PIN on 2026-12-11.
 const Ranking = preload("res://scripts/ui/ranking.gd")
 const Store = preload("res://scripts/meta/score_store.gd")
 const PATH := "user://ranking_profile_test.json"
@@ -36,17 +36,6 @@ func verify() -> void:
 	ranking.open_detail(ranking.history_of(listed[1])[1])
 	check(String(ranking.detail_row.id) == "a1", "an older record opens from the history")
 	ranking.close_detail()
-	ranking.submit_pin("1128")
-	ranking.begin_edit(ranking.ranked()[1])
-	ranking.confirm_admin("10101 김철민")
-	var renamed: Array = store.load_rows().filter(func(r: Dictionary) -> bool: return String(r.name) == "10101 김철민")
-	check(renamed.size() == 2, "an admin rename covers every record of the participant")
-	var target: Dictionary = ranking.ranked().filter(func(r: Dictionary) -> bool: return String(r.name) == "10101 김철민")[0]
-	ranking.begin_delete(target)
-	ranking.confirm_admin()
-	var left: Array = store.load_rows()
-	check(left.size() == 2 and not left.any(func(r: Dictionary) -> bool: return String(r.name) == "10101 김철민"), "an admin delete removes every record of the participant")
-	check(ranking.ranked().size() == 2, "the list follows")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	print("RANKING_PROFILE checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

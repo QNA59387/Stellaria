@@ -116,13 +116,9 @@ func verify() -> void:
 	var ranking := preload("res://scripts/ui/ranking.gd").new()
 	root.add_child(ranking)
 	ranking.setup(work.path_join("ui-scores.json"), {}, transport)
-	ranking.request_admin()
-	var input: LineEdit = ranking.field
-	input.text = "12"
 	transport.status_changed.emit("공유 연결됨")
 	transport.rows_changed.emit()
-	check(ranking.field == input and input.text == "12", "network updates cannot destroy partially entered admin PIN")
-	check(ranking.show_shared, "admin stays on the shared list: edits there apply to every computer (2026-10-24)")
+	check(ranking.show_shared and ranking.find_children("*","LineEdit",true,false).is_empty(), "network updates keep the shared list; no admin field exists (2026-12-11)")
 	ranking.free()
 	transport.free()
 

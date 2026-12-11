@@ -16,8 +16,6 @@ var shared_leaderboard
 # record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
 # Set by the menu's tutorial entry; the next Run scene is a tutorial and is not recorded.
 var tutorial_mode := false
-## Admin mode for this session: typing 1128 in the codex turns it on or off (2026-10-30 user); it shows the codex test summons.
-var admin_mode := false
 ## The sortie's difficulty and the ones open so far (Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest after the final boss).
 var difficulty := "normal"
 var unlocked_difficulties: Array = ["easy", "normal"]

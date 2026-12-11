@@ -383,42 +383,6 @@ func _entry_button(i: int) -> Button:
 	button.mouse_entered.connect(func() -> void: if not button.button_pressed: select(i)) # the page opens under the mouse, no click needed
 	return button
 
-## Admin mode (2026-10-30 user): no input box -- the digits typed while the codex is open are watched, and 1128 turns admin mode on or
-## off. Digits that went into the search box are taken back out.
-var typed_digits := ""
-const ADMIN_CODE := "1128"
-
-func _input(event: InputEvent) -> void:
-	if tutorial_mode: return # 1128 must never enable the real run's admin tool here.
-	if not is_visible_in_tree() or not (event is InputEventKey) or not event.pressed or event.echo: return
-	var key := event as InputEventKey
-	var code: int = key.keycode if key.keycode != KEY_NONE else key.physical_keycode
-	var digit := -1
-	if code >= KEY_0 and code <= KEY_9: digit = code - KEY_0
-	elif code >= KEY_KP_0 and code <= KEY_KP_9: digit = code - KEY_KP_0
-	if digit < 0:
-		typed_digits = ""
-		return
-	typed_digits = (typed_digits + str(digit)).right(ADMIN_CODE.length())
-	if typed_digits != ADMIN_CODE: return
-	typed_digits = ""
-	toggle_admin.call_deferred()
-
-## Leaving the codex -- closing it or moving to another tab, which builds a new book -- ends admin mode (2026-10-30 user).
-func _exit_tree() -> void:
-	if tutorial_mode: return
-	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
-	if app != null: app.admin_mode = false
-
-func toggle_admin() -> void:
-	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
-	if app == null: return
-	app.admin_mode = not bool(app.admin_mode)
-	if search != null and search.text.ends_with(ADMIN_CODE):
-		search.text = search.text.left(search.text.length() - ADMIN_CODE.length())
-		search.text_changed.emit(search.text)
-	select(selected)
-
 func select(index: int) -> void:
 	if entries.is_empty():
 		_empty_page()
@@ -499,33 +463,11 @@ func _rule(colour: Color) -> Control:
 	rule.color = Color(colour, 0.5)
 	return rule
 
-## TEMPORARY test tool (user request 2026-10-29): summon the meteor of this page into the run, plain or infected. Not for bosses.
-## Shown only in admin mode (1128 typed in the codex, 2026-10-30 user).
-func _test_summon_row(kind: int) -> void:
-	if tutorial_mode: return
-	var app: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("App")
-	if app == null or not bool(app.admin_mode): return
-	var s: RefCounted = view.state
-	if s == null or not view.in_run or kind in s.BossFlow.KINDS: return
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var note := Rich.label("테스트 소환 · %s" % String(view.catalog.meteors[kind].name), 16) # named even while the page is ??? (test only)
-	row.add_child(note)
-	for infected in [false, true]:
-		var b := Button.new()
-		b.text = "감염체 소환" if infected else "소환"
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(130, 36)
-		b.pressed.connect(func() -> void: s.spawn_test_enemy(kind, infected))
-		row.add_child(b)
-	page_box.add_child(row)
-
 func _meteor_page(entry: Dictionary) -> void:
 	var kind: int = entry.id
 	var can_infect := CodexData.infected_available(kind)
 	var showing_infected := can_infect and infected_view
 	var colour: Color = Color("a64dff") if showing_infected else entry.colour
-	_test_summon_row(kind)
 	if not bool(entry.known):
 		page_box.add_child(_title("???", colour, 40))
 		page_box.add_child(Rich.label("아직 관측하지 못한 운석입니다.\n화면에서 마주치면 기록이 열립니다.", 20))

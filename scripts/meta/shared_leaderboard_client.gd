@@ -96,11 +96,9 @@ static func _read_admin_token() -> String:
 			if text.length() >= 32: return text
 	return ""
 
-## The PIN typed into the ranking (2026-10-28 user: anyone who knows it may administer, on any computer). Kept in memory only.
-var admin_pin := ""
-
+## Only a PC holding the admin token file can change shared rows; the ranking PIN was removed 2026-12-11 (user).
 func can_admin() -> bool:
-	return is_enabled() and (_admin_token != "" or admin_pin != "")
+	return is_enabled() and _admin_token != ""
 
 ## Rename (name != "") or delete a shared row for every computer; the answer comes as admin_finished.
 func admin_change(run_id: String, new_name: String = "") -> bool:
@@ -164,7 +162,6 @@ func _send(method: int, route: String, body: String = "") -> void:
 	var headers := ["Accept: application/json", "Authorization: Bearer " + state.token, "X-Event-ID: " + state.event_id]
 	if _request_kind == "admin":
 		if _admin_token != "": headers.append("X-Admin-Token: " + _admin_token)
-		if admin_pin != "": headers.append("X-Admin-Pin: " + admin_pin)
 	if body != "": headers.append("Content-Type: application/json")
 	var error := _http.request(state.url + route, headers, method, body)
 	if error != OK:
