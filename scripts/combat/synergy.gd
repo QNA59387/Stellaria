@@ -373,6 +373,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"lumen": {
+		20: [
+			{"id": "perk_lumen_branch", "name": "광선 분기", "description": "광선이 대상에서 가장 가까운 다른 적(220 안)으로 갈라져 50% 피해"},
+			{"id": "perk_lumen_mirror", "name": "반사 렌즈", "description": "사거리 +40% · 광선이 대상을 지나 벽에서 한 번 꺾이고, 그 길의 적에게 50% 피해"},
+		],
+		30: [
+			{"id": "perk_lumen_nova", "name": "초신성", "description": "최대 위력일 때 대상이 1초마다 폭발 (반경 90, 공격력 150%)"},
+			{"id": "perk_lumen_eclipse", "name": "일식", "description": "치명 피해를 막고 3초 동안 무적 · 광선 피해 2배, 끝나면 체력 40%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"swarm": {
 		20: [
 			{"id": "perk_swarm_focus", "name": "집중 사격", "description": "1초 안에 기체와 드론이 함께 맞힌 적에게 주는 피해 +50%"},

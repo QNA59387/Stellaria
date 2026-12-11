@@ -44,7 +44,7 @@ const EVENT_MAP := {
 	"ultimate_orion":"ultimate_orion", "ultimate_flare":"ultimate_flare",
 	"ultimate_splitter":"ultimate_splitter", "ultimate_titan":"ultimate_titan",
 	"ultimate_swift":"ultimate_swift", "ultimate_piercer":"ultimate_piercer",
-	"ultimate_swarm":"ultimate_splitter", # the new ships borrow a cue until they have their own
+	"ultimate_swarm":"ultimate_splitter", "ultimate_lumen":"ultimate_flare", # the new ships borrow a cue until they have their own
 	"upgrade":"upgrade", "divine":"divine",
 	"card_upgrade_success":"divine", "card_upgrade_fail":"shield_hit", "card_upgrade_break":"crystal_break", # 등급 상승 (2026-10-28) "boss":"boss", "boss_skill":"boss_skill",
 	"boss_laser":"boss_laser", "blast":"blast", "boss_phase":"boss_phase", "boss_roar":"boss_phase",

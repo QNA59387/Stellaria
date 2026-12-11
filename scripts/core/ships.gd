@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -60,6 +60,11 @@ const SHIPS := [
 		"mods": {"crit": 0.05, "damage": 0.25, "flat_damage": 4.0, "hp": 20.0, "shield": 25.0, "shield_regen": 0.4, "speed": 0.05, "drone": 3.0, "velocity": 0.1}, "cards": [],
 		"ultimate": {"name": "군단 호출", "desc": "6초 동안 드론이 두 배(최대 14대)가 되고 50% 빨리 쏩니다. 끝날 때 모든 드론이 적에게 돌격해 공격력 300% 피해를 줍니다."},
 		"style": {"hull": Color("efffe0"), "neon": Color("9dff3d"), "flame": Color("b6ff6a"), "wide": 1.2, "wing": 1.0, "nose": 0.9}},
+	{"id": "lumen", "name": "루멘", "role": "광선형", "attr": "화염",
+		"desc": "한 적에게 광선을 계속 쏘아 점점 강해지는 기체. 오래 비출수록 불이 붙습니다. 화염 속성입니다.", "pros": "한 대상을 녹이는 힘이 가장 강하고 궁극기가 빨리 참", "cons": "사거리가 짧고 대상을 바꾸면 위력이 처음부터 다시 오름",
+		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 0.0, "shield": 20.0, "shield_regen": 0.5, "speed": 0.05, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "태양 렌즈", "desc": "5초 동안 모든 것을 꿰뚫는 굵은 광선이 최대 위력으로 적이 많은 쪽을 향해 돌아가며 불을 붙입니다. 궁극기가 30% 빨리 찹니다."},
+		"style": {"hull": Color("fff4e2"), "neon": Color("ffb13d"), "flame": Color("ffc46a"), "wide": 1.0, "wing": 0.9, "nose": 1.2}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

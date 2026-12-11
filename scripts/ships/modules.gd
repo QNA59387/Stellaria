@@ -4,6 +4,7 @@ extends RefCounted
 
 const SCRIPTS := {
 	"swarm": preload("res://scripts/ships/swarm.gd"),
+	"lumen": preload("res://scripts/ships/lumen.gd"),
 }
 
 ## The module for `ship_id`, or null for a ship without one.

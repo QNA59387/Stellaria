@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]],
 }
 static var _textures := {}
 
@@ -115,6 +115,7 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"swift": _swift(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"piercer": _piercer(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"swarm": _swarm(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"lumen": _lumen(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -145,6 +146,26 @@ static func _swarm(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time
 		var on := 0.4 + 0.6 * maxf(0.0, sin(time * 5.0 - float(i)))
 		canvas.draw_circle(lamp, 1.5, Color(neon, on) if not white else Color.WHITE)
 	_cockpit(canvas, at + f * 4.0, f, s, 8.0, 5.0, white, Color("caff7a"))
+
+## 루멘 (2026-12-12): a lens ship -- a slim body ending in a ring-shaped lens at the nose, two thin crescent fins and a glowing core
+## that heats up through orange to white.
+static func _lumen(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	_flame(canvas, at - f * 13.0, f, s, flare * 1.1, time, flame, 0.0)
+	for k: float in [-1.0, 1.0]:
+		var fin := PackedVector2Array([at - f * 2.0 + s * 5.0 * k, at - f * 12.0 + s * 19.0 * k, at - f * 16.0 + s * 17.0 * k, at - f * 10.0 + s * 6.0 * k])
+		_fill(canvas, fin, mid if k > 0 else shade)
+		_edge(canvas, fin, Color(neon, 0.9))
+	var body := PackedVector2Array([at + f * 12.0 + s * 4.0, at - f * 12.0 + s * 5.0, at - f * 14.0, at - f * 12.0 - s * 5.0, at + f * 12.0 - s * 4.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2]]), mid)
+	_edge(canvas, body, Color(neon, 0.95))
+	var lens := at + f * 17.0
+	canvas.draw_arc(lens, 7.0, 0.0, TAU, 24, Color(neon, 0.95), 2.4, true)
+	canvas.draw_arc(lens, 4.2, 0.0, TAU, 20, Color(1.0, 0.9, 0.7, 0.8), 1.2, true)
+	var heat := 0.5 + 0.5 * sin(time * 4.0)
+	canvas.draw_circle(lens, 3.0, Color(1.0, 0.6 + 0.35 * heat, 0.25 + 0.6 * heat, 0.95) if not white else Color.WHITE)
+	canvas.draw_circle(at - f * 4.0, 3.0, Color(neon, 0.6 + 0.4 * heat))
+	_cockpit(canvas, at + f * 3.0, f, s, 9.0, 5.0, white, Color("ffd27a"))
 
 ## 오리온: the balanced delta: a slim body, two swept wings with a fold, a gem cockpit.
 static func _orion(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
