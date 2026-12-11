@@ -549,7 +549,7 @@ func _on_cards_requested() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# 교체 by key (user 2026-10-29): R rerolls the level-up card under the mouse while rerolls are left.
-	if event.is_action_pressed("card_reroll") and not event.is_echo() and modal_kind == "cards" and _is_basic_draw() and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0 and state.level_rerolls_left > 0:
+	if event.is_action_pressed("card_reroll") and not event.is_echo() and modal_kind == "cards" and _is_basic_draw() and not _real_chest() and not state.perk_draw and state.stat("special_reroll") > 0.0 and state.level_rerolls_left > 0:
 		var under := _card_under_mouse()
 		if under >= 0:
 			get_viewport().set_input_as_handled()
@@ -1435,7 +1435,7 @@ func _show_cards() -> void:
 			view = CardView.new()
 			view.run = self
 			view.index = i
-			if not state.special_draw and (state.stat("special_reroll") > 0.0 or state.stat("special_upgrade") > 0.0):
+			if state.stat("special_reroll") > 0.0 or (not state.special_draw and state.stat("special_upgrade") > 0.0):
 				view.custom_minimum_size.y = 394.0
 			card_row.add_child(view)
 			button = _button(view, face, _select_card.bind(i))
@@ -1450,15 +1450,16 @@ func _show_cards() -> void:
 		button.tooltip_text = ""
 		card_buttons.append(button)
 		button.gui_input.connect(_card_gui_input.bind(i))
-		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
-			# 2026-10-30 (user): a square box with a grey symbol only, side by side when both exist.
-			var both := state.stat("special_upgrade") > 0.0
+		if basic and not _real_chest() and not state.perk_draw and state.stat("special_reroll") > 0.0:
+			# 2026-10-30 (user): a square box with a grey symbol only, side by side when both exist. Special draws have it too
+			# (2026-12-11 user), without 강화 beside it.
+			var both := state.stat("special_upgrade") > 0.0 and not state.special_draw
 			var reroll := _button(view, "↻", _reroll_level_card.bind(i))
 			_icon_cell(reroll, CARD_CELL_LEFT if both else CARD_CELL_MID)
 			reroll.add_theme_font_size_override("font_size", 30) # ↻ sits small in the font: drawn larger to match ▲
 			# Not tied to the card being face up (2026-10-30: it looked darker than 강화 for a card dealt face down); it turns it over.
 			reroll.disabled = state.level_rerolls_left <= 0
-			reroll.tooltip_text = "이 카드만 같은 등급의 다른 카드로 새로고침 · 카드에 마우스를 두고 R"
+			reroll.tooltip_text = "이 스페셜 카드를 다른 스페셜 카드로 새로고침 · 카드에 마우스를 두고 R" if state.special_draw else "이 카드만 같은 등급의 다른 카드로 새로고침 · 카드에 마우스를 두고 R"
 		if basic and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
@@ -1468,7 +1469,7 @@ func _show_cards() -> void:
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
 			lift.disabled = state.wish_reward_active or state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
 		if i == 0: button.grab_focus()
-	if not state.wish_reward_active and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_reroll") > 0.0:
+	if not state.wish_reward_active and not _real_chest() and not state.perk_draw and state.stat("special_reroll") > 0.0:
 		var reroll_row := HBoxContainer.new()
 		reroll_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		modal_column.add_child(reroll_row)
@@ -1670,7 +1671,7 @@ func _card_under_mouse() -> int:
 
 ## A card 새로고침 can change now (the yellow frame on it, CardView).
 func card_can_reroll(index: int) -> bool:
-	if state.wish_reward_active or state.special_draw or state.chest_choices or state.perk_draw or not _is_basic_draw() or state.level_rerolls_left <= 0: return false
+	if state.wish_reward_active or _real_chest() or state.perk_draw or not _is_basic_draw() or state.level_rerolls_left <= 0: return false
 	if index < 0 or index >= state.cards.size() or bool(state.cards[index].get("destroyed", false)): return false
 	return not _cards_busy(index)
 

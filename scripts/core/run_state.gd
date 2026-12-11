@@ -2428,6 +2428,7 @@ func _show_next_wish_reward() -> bool:
 func reroll_level_card(index: int) -> bool:
 	# The special reroll perk refreshes one chosen level-up card while preserving
 	# its exact rarity.  Other offered cards are excluded to keep all three distinct.
+	if special_draw: return reroll_special_card(index)
 	if over or wish_reward_active or level_rerolls_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return false
 	var old: Dictionary = cards[index]
 	var candidates: Array[Dictionary] = []
@@ -2438,6 +2439,21 @@ func reroll_level_card(index: int) -> bool:
 	var fresh: Array[Dictionary] = [candidates[rng.randi_range(0, candidates.size() - 1)]]
 	Glitch.roll_offer(self, fresh)
 	cards[index] = fresh[0]
+	level_rerolls_left -= 1
+	event.emit("upgrade")
+	return true
+
+## 새로고침 in a special draw (2026-12-11 user): one shown special card becomes another special card that is not on offer and not yet
+## at its last stage. It spends the same 새로고침 count as the level-up cards.
+func reroll_special_card(index: int) -> bool:
+	if over or not special_draw or level_rerolls_left <= 0 or index < 0 or index >= cards.size(): return false
+	var shown: Array = cards.map(func(c: Dictionary) -> String: return String(c.id))
+	var candidates: Array[Dictionary] = []
+	for candidate: Dictionary in available_special_cards():
+		if bool(candidate.get("removed", false)) or String(candidate.id) in shown or int(owned.get(candidate.id, 0)) >= int(candidate.cap): continue
+		candidates.append(candidate)
+	if candidates.is_empty(): return false
+	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
 	level_rerolls_left -= 1
 	event.emit("upgrade")
 	return true
