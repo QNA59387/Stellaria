@@ -87,7 +87,7 @@ func verify() -> void:
 	s = fresh(); give(s, "summon_link", 2); s.stats["drone"] = 2.0
 	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * 1.24), "summon link +6% per rank per summon")
 	s = fresh(); give(s, "vital_power", 2); s.max_hp = 200.0
-	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * 1.64), "vital power 8% per 50 max health")
+	check(is_equal_approx(s.attack_damage(), s.base_damage * (1 + s.stat("damage")) * (1.0 + 0.072 * 2.0 * 4.0)), "vital power 7.2% per 50 max health (10% lower since d3910de)")
 	s = fresh(); give(s, "life_kill", 2); s.hp = 50.0
 	Synergy.on_kill(s, target(s, Vector2(800, 400)))
 	check(is_equal_approx(s.hp, 51.2), "life kill heals 0.6 per rank")

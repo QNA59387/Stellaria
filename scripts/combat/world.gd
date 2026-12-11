@@ -4,6 +4,7 @@ var state: RefCounted
 var flashes: Array[Dictionary] = []
 var chest_textures: Array[Texture2D] = []
 var skill_flashes: Array[Dictionary] = []
+var ice_flashes: Array[Dictionary] = [] # ICE_FX kinds, capped at ICE_FLASH_CAP apart from skill_flashes
 var boss_fx: Array[Dictionary] = [] # the staged death of a boss
 var _shake_power := 0.0
 var _shake_left := 0.0
@@ -79,6 +80,7 @@ var glow_back_layer: Node2D
 # CanvasLayer below the world. Warnings, shots and the ship are drawn by this node above them.
 var rock_layer: Node2D
 var edge_layer: Node2D
+var lite_layer: Node2D # quality 3: the plain bodies, behind the coats and the ice (review 2026-12-12)
 var rock_mesh := MeteorShapes.empty_mesh()
 var backdrop_layer: CanvasLayer
 ## Comparison switch for the debug scene: false shows the plain meteor design.
@@ -117,6 +119,7 @@ func bind(run_state: RefCounted) -> void:
 	if is_inside_tree(): RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	rock_layer = _shader_layer("Rocks", "res://shaders/rocklight.gdshader", _draw_rocks)
 	edge_layer = _shader_layer("Edges", "", _draw_edges)
+	lite_layer = _shader_layer("LiteBodies", "", _draw_lite_layer)
 	# Additive pass above the world for the few things that bloom (rims, flashes, comets).
 	glow_layer = Node2D.new()
 	glow_layer.name = "Glow"
@@ -170,7 +173,7 @@ func reset_preview(run_state: RefCounted) -> void:
 		if is_instance_valid(node):
 			node.get_parent().remove_child(node)
 			node.queue_free()
-	for key: String in ["flashes", "skill_flashes", "boss_fx", "glows", "contours", "ice_shapes", "impacts", "hit_glow", "comet_ghosts", "engine_trail", "dash_bursts", "_last_comet_heads", "_last_comet_motion", "_fire_recs", "_bar_recs", "_bodies", "_bodies_seen", "_coat_cache", "_frozen_looks"]:
+	for key: String in ["flashes", "skill_flashes", "boss_fx", "glows", "contours", "ice_shapes", "impacts", "hit_glow", "comet_ghosts", "engine_trail", "dash_bursts", "_last_comet_heads", "_last_comet_motion", "_fire_recs", "_bar_recs", "_bodies", "_bodies_seen", "_coat_cache", "_frozen_looks", "ice_flashes", "_bar_queue", "_status_marks"]:
 		get(key).clear()
 	_meteor_names.clear()
 	hit_numbers = HitNumbers.new()
@@ -218,6 +221,10 @@ func _connect_state_signals() -> void:
 			# it bursts (user request 2026-10-21: a real kill animation).
 			var body: Dictionary = state.last_dead_boss.duplicate(true) if not state.last_dead_boss.is_empty() and Vector2(state.last_dead_boss.pos).distance_to(at) < 2.0 else {}
 			boss_fx.append({"pos": at, "radius": radius, "age": 0.0, "body": body})
+			return
+		if ICE_FX.has(kind):
+			ice_flashes.append({"kind": kind, "pos": at, "to": to, "radius": radius, "life": float(ICE_FX[kind])})
+			if ice_flashes.size() > ICE_FLASH_CAP: ice_flashes.pop_front()
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
@@ -430,6 +437,10 @@ func _process(dt: float) -> void:
 			var flash: Dictionary = skill_flashes[flash_index]
 			flash.life -= dt
 			if flash.life <= 0: skill_flashes.remove_at(flash_index)
+		for flash_index in range(ice_flashes.size() - 1, -1, -1):
+			var flash: Dictionary = ice_flashes[flash_index]
+			flash.life -= dt
+			if flash.life <= 0: ice_flashes.remove_at(flash_index)
 		for hit_index in range(impacts.size() - 1, -1, -1):
 			var hit: Dictionary = impacts[hit_index]
 			hit.life -= dt
@@ -447,6 +458,7 @@ func _process(dt: float) -> void:
 	if rock_layer != null:
 		rock_layer.queue_redraw()
 		edge_layer.queue_redraw()
+		lite_layer.queue_redraw()
 		if rock_layer.material != null: rock_layer.material.set_shader_parameter("light", 1.0 if star_light else 0.0)
 	if perf_on and process_from > 0: _perf_add("world_process", process_from)
 
@@ -1241,6 +1253,164 @@ func _draw_corner_sweeps() -> void:
 ## Ice on a chilled enemy (user request 2026-10-21: it must fit the body, not a big circle over it): every crystal the body is drawn from
 ## gets a pale glassy coat, a lighter core and frost cracks from its middle; round the body's outline a bright icy rim with small
 ## frost needles pointing out, and a few glints that twinkle. Kinds that leave no drawn shape fall back to a lumpy outline at their drawn size.
+# --- 스위프트's ice (Freeze, Parry, SwiftKit; 2026-12-11) -------------------------------------------------------------
+## How long each ice flash plays (the effect signal's `kind`).
+const ICE_FX := {"ice_lock": 0.4, "ice_crack": 0.3, "ice_shatter": 0.7, "parry_flash": 0.45, "parry_return": 0.3, "ice_stasis": 0.6, "ice_nova": 0.9}
+const ICE_FLASH_CAP := 40
+
+## A shot 빙결 반사탄 sent back: a pale ice shard with a frost trail (a returned laser: a long lance with fins).
+func _draw_ice_return(bullet: Dictionary) -> void:
+	var at := Vector2(bullet.pos)
+	var heading: Vector2 = Vector2(bullet.velocity).normalized() if Vector2(bullet.velocity).length_squared() > 1.0 else Vector2.RIGHT
+	var side := heading.orthogonal()
+	var lance := bool(bullet.get("lance", false))
+	var r: float = float(bullet.get("radius", 6.0))
+	var front: float = r * (4.2 if lance else 2.6)
+	var back: float = r * (2.4 if lance else 1.6)
+	var wide: float = r * (0.85 if lance else 0.95)
+	var tail := PackedVector2Array([at - heading * back, at - heading * (back + r * (10.0 if lance else 7.0))])
+	draw_polyline_colors(tail, PackedColorArray([Color(0.85, 0.97, 1.0, 0.8), Color(0.45, 0.80, 1.0, 0.0)]), wide * 1.6, true)
+	var body := PackedVector2Array([at + heading * front, at + side * wide, at - heading * back, at - side * wide])
+	draw_colored_polygon(body, Color(0.70, 0.93, 1.0, 0.95))
+	var closed := PackedVector2Array(body)
+	closed.append(body[0])
+	draw_polyline(closed, Color(1, 1, 1, 0.95), 1.4, true)
+	draw_line(at - heading * back * 0.6, at + heading * front * 0.8, Color(1, 1, 1, 0.9), 1.2, true) # the bright spine
+	if lance:
+		for sign: float in [1.0, -1.0]:
+			draw_colored_polygon(PackedVector2Array([at - heading * back * 0.2 + side * wide * sign, at - heading * back * 1.1 + side * wide * 2.4 * sign, at - heading * back * 0.9 + side * wide * 0.6 * sign]), Color(0.78, 0.95, 1.0, 0.85))
+	var spin := real_elapsed * 9.0 + float(bullet.get("age", 0.0)) * 4.0
+	for k in 3:
+		var flake: Vector2 = at - heading * (back + r * (2.0 + 2.2 * float(k))) + side * sin(spin + float(k) * 2.0) * r * 0.9
+		draw_circle(flake, 1.4, Color(1, 1, 1, 0.7 - 0.2 * float(k)))
+	glows.append([at, r * (5.0 if lance else 3.6), Color(0.55, 0.88, 1.0, 0.65)])
+
+## 얼음 광선: a white-blue beam edged with frost spikes and flakes; its afterglow is a thin rime that fades.
+func _draw_ice_beam(beam: Dictionary) -> void:
+	var from := Vector2(beam.from)
+	var to := Vector2(beam.to)
+	var along: Vector2 = from.direction_to(to)
+	var side := along.orthogonal()
+	var length: float = from.distance_to(to)
+	if float(beam.life) <= 0.0:
+		var rime: float = clampf(float(beam.get("linger", 0.0)) / 0.5, 0.0, 1.0)
+		draw_line(from, to, Color(0.70, 0.92, 1.0, 0.22 * rime), 6.0, false)
+		draw_line(from, to, Color(1, 1, 1, 0.30 * rime), 1.5, false)
+		return
+	var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
+	draw_line(from, to, Color(0.55, 0.85, 1.0, 0.25 * fade), 18.0 * fade + 4.0, false)
+	draw_line(from, to, Color(0.85, 0.97, 1.0, 0.75 * fade), 7.0 * fade + 2.0, false)
+	draw_line(from, to, Color(1, 1, 1, 0.98 * fade), 2.6, false)
+	# Frost spikes along both edges, every 46 px, leaning back from the beam's way.
+	var spikes := PackedVector2Array()
+	var step := 46.0
+	var count := mini(60, int(length / step))
+	for k in count:
+		var base: Vector2 = from + along * (float(k) + 0.5) * step
+		var sign := 1.0 if k % 2 == 0 else -1.0
+		var reach: float = (7.0 + 4.0 * float((k * 7) % 3)) * fade
+		spikes.append(base + side * sign * 3.0)
+		spikes.append(base + side * sign * (3.0 + reach) - along * reach * 0.6)
+	if not spikes.is_empty(): draw_multiline(spikes, Color(0.92, 0.99, 1.0, 0.85 * fade), 1.4)
+	glows.append([from.lerp(to, 0.5), minf(160.0, length * 0.25), Color(0.6, 0.9, 1.0, 0.18 * fade)])
+
+## 냉기 궤적: a band of rime along the ship's way that fades from its tail, with frost flakes on it.
+func _draw_cold_trail() -> void:
+	var trail: Array = state.cold_trail
+	var life_max: float = state.SwiftKit.TRAIL_LIFE
+	var width: float = state.SwiftKit.TRAIL_RADIUS
+	for k in trail.size():
+		var point: Dictionary = trail[k]
+		var left: float = clampf(float(point.life) / life_max, 0.0, 1.0)
+		if k > 0:
+			var before: Dictionary = trail[k - 1]
+			draw_line(before.pos, point.pos, Color(0.55, 0.85, 1.0, 0.10 * left), width * 1.5, false)
+			draw_line(before.pos, point.pos, Color(0.85, 0.97, 1.0, 0.22 * left), 3.0, false)
+		draw_circle(point.pos, width * 0.75, Color(0.60, 0.88, 1.0, 0.07 * left))
+		if k % 3 == 0:
+			# A six-armed flake on every third point.
+			var c: Vector2 = Vector2(point.pos) + Vector2(sin(float(k) * 2.3), cos(float(k) * 1.7)) * width * 0.4
+			for arm in 3:
+				var d := Vector2.from_angle(float(arm) * PI / 3.0 + float(k))
+				draw_line(c - d * 4.5, c + d * 4.5, Color(1, 1, 1, 0.55 * left), 1.1, true)
+
+## 순간 동결: the ship inside a block of ice; cracks spread through it in its last half second.
+func _draw_ice_stasis() -> void:
+	var c: Vector2 = state.player
+	var left: float = float(state.ice_stasis)
+	var block := PackedVector2Array()
+	for i in 6: block.append(c + Vector2.from_angle(float(i) * TAU / 6.0 + PI / 6.0) * 40.0)
+	draw_colored_polygon(block, Color(0.62, 0.90, 1.0, 0.42))
+	var inner := PackedVector2Array()
+	for point: Vector2 in block: inner.append(c.lerp(point, 0.6))
+	draw_colored_polygon(inner, Color(0.92, 0.99, 1.0, 0.25))
+	var closed := PackedVector2Array(block)
+	closed.append(block[0])
+	draw_polyline(closed, Color(1, 1, 1, 0.95), 2.6, true)
+	for point: Vector2 in block: draw_line(c.lerp(point, 0.6), point, Color(0.85, 0.97, 1.0, 0.6), 1.2, true)
+	if left < 0.5: _ice_cracks(c, block, 6, 3.0, Color(1, 1, 1, 0.95))
+	var twinkle: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.006)
+	draw_line(c + Vector2(-26, -14), c + Vector2(-16, -14), Color(1, 1, 1, twinkle), 1.4, true)
+	draw_line(c + Vector2(-21, -19), c + Vector2(-21, -9), Color(1, 1, 1, twinkle), 1.4, true)
+	glows.append([c, 70.0, Color(0.55, 0.88, 1.0, 0.45)])
+
+## The ice flashes (ICE_FX): the freeze closing in, a crack, the shatter, the parry opening and returning, 순간 동결 and its nova.
+func _draw_ice_fx(flash: Dictionary) -> void:
+	var total: float = float(ICE_FX[flash.kind])
+	var go: float = clampf(1.0 - float(flash.life) / total, 0.0, 1.0)
+	var fade: float = 1.0 - go
+	var at := Vector2(flash.pos)
+	var r: float = float(flash.radius)
+	match String(flash.kind):
+		"ice_lock":
+			# Frost needles close in on the body, a ring tightens round it.
+			for k in 8:
+				var d := Vector2.from_angle(float(k) * TAU / 8.0 + 0.3)
+				var outer: Vector2 = at + d * r * (2.2 - 1.1 * go)
+				draw_line(outer, outer - d * r * 0.5, Color(0.85, 0.97, 1.0, 0.9 * fade), 2.0, true)
+			draw_arc(at, r * (1.8 - 0.7 * go), 0.0, TAU, 32, Color(0.75, 0.95, 1.0, 0.8 * fade), 2.0, true)
+		"ice_crack":
+			for k in 3:
+				var d := Vector2.from_angle(float(k) * TAU / 3.0 + r)
+				draw_polyline(PackedVector2Array([at, at + d * r * 0.5 + d.orthogonal() * 3.0, at + d * r * (0.8 + 0.3 * go)]), Color(1, 1, 1, 0.95 * fade), 1.6, true)
+			draw_arc(at, r * (0.5 + 0.5 * go), 0.0, TAU, 20, Color(0.85, 0.97, 1.0, 0.6 * fade), 1.4, true)
+		"ice_shatter":
+			# The ice bursts: a white flash, a ring and shards spinning out.
+			draw_circle(at, r * (0.6 + 0.6 * go), Color(0.92, 0.99, 1.0, 0.55 * fade * fade))
+			draw_arc(at, r * (0.8 + 1.4 * go), 0.0, TAU, 40, Color(0.80, 0.96, 1.0, 0.9 * fade), 3.0 * fade + 1.0, true)
+			for k in 12:
+				var d := Vector2.from_angle(float(k) * TAU / 12.0 + r * 0.37)
+				var spin: float = go * 6.0 + float(k)
+				var c: Vector2 = at + d * r * (0.5 + 2.2 * go)
+				var size: float = (3.5 + float(k % 3) * 2.0) * fade + 1.0
+				var shard := PackedVector2Array([c + Vector2.from_angle(spin) * size * 1.6, c + Vector2.from_angle(spin + 2.3) * size, c + Vector2.from_angle(spin + 4.0) * size * 0.8])
+				draw_colored_polygon(shard, Color(0.80, 0.96, 1.0, 0.95 * fade))
+			glows.append([at, r * 2.2, Color(0.6, 0.9, 1.0, 0.5 * fade)])
+		"parry_flash":
+			draw_arc(at, r * (0.25 + 0.75 * go), 0.0, TAU, 48, Color(0.80, 0.97, 1.0, 0.9 * fade), 3.0, true)
+			for k in 6:
+				var d := Vector2.from_angle(float(k) * TAU / 6.0)
+				var tip: Vector2 = at + d * r * (0.3 + 0.7 * go)
+				draw_line(tip - d * 12.0, tip + d * 6.0, Color(1, 1, 1, 0.9 * fade), 2.0, true)
+			glows.append([at, r * 0.8, Color(0.6, 0.9, 1.0, 0.4 * fade)])
+		"parry_return":
+			for arm in 3:
+				var d := Vector2.from_angle(float(arm) * PI / 3.0)
+				draw_line(at - d * (6.0 + 8.0 * go), at + d * (6.0 + 8.0 * go), Color(1, 1, 1, 0.9 * fade), 1.6, true)
+			draw_circle(at, 5.0 * fade + 1.0, Color(0.8, 0.96, 1.0, 0.8 * fade))
+		"ice_stasis":
+			draw_arc(at, r * (1.0 + 1.6 * go), 0.0, TAU, 40, Color(0.80, 0.96, 1.0, 0.85 * fade), 4.0 * fade + 1.0, true)
+			glows.append([at, r * 2.0, Color(0.6, 0.9, 1.0, 0.55 * fade)])
+		"ice_nova":
+			# The ice wave of 순간 동결 running out over the field.
+			var reach: float = r * (0.1 + 0.9 * go)
+			draw_arc(at, reach, 0.0, TAU, 96, Color(0.80, 0.96, 1.0, 0.85 * fade), 10.0 * fade + 2.0, true)
+			draw_arc(at, reach * 0.94, 0.0, TAU, 96, Color(1, 1, 1, 0.6 * fade), 2.0, true)
+			for k in 24:
+				var d := Vector2.from_angle(float(k) * TAU / 24.0)
+				draw_line(at + d * reach * 0.9, at + d * (reach + 14.0 * fade), Color(0.9, 0.98, 1.0, 0.8 * fade), 2.0, true)
+
+## The ice coat over a body (any cold: a cold zone, 냉기 궤적, 얼음 광선, a thaw, and under the crystal block of a freeze).
 func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
 	var polys: Array = _coat_polys(enemy)
 	if polys.is_empty():
@@ -1313,6 +1483,133 @@ func _draw_ice_coat(enemy: Dictionary, radius: float, time: float) -> void:
 			draw_line(glint - Vector2(0, 4) * tw, glint + Vector2(0, 4) * tw, Color(1, 1, 1, 0.9 * tw), 1.4, false)
 	_batch_flush()
 	glows.append([enemy.pos, radius * 1.2, Color(0.5, 0.85, 1.0, 0.16)])
+
+## 빙결 (Freeze, 2026-12-11 user: "1발도 안맞았을 때 1발 맞았을 때 2발 맞을 때" each look different): the enemy sits inside a crystal
+## of ice. 0 hits: a whole clear crystal with a bright rim, facets and a shine. 1 hit: three big cracks run from where it was struck.
+## 2 hits: it is splitting apart -- cracks everywhere, two chunks of the rim gone, the rim flickering and splinters falling off.
+## Real time drives the flicker and the splinters (the world clock stands still under 절대영도).
+func _draw_ice_block(enemy: Dictionary, radius: float, stage: int) -> void:
+	var c := Vector2(enemy.pos)
+	var hits := clampi(stage, 0, 2)
+	var seed_value: float = float(int(enemy.id))
+	var now: float = float(Time.get_ticks_msec()) * 0.001
+	var crystal := PackedVector2Array()
+	for i in 7:
+		var reach: float = radius * (1.28 + 0.16 * absf(sin(seed_value * 1.7 + float(i) * 2.3)))
+		crystal.append(c + Vector2.from_angle(float(i) * TAU / 7.0 + seed_value * 0.37) * reach)
+	var flicker: float = 0.5 + 0.5 * sin(now * 22.0 + seed_value) if hits == 2 else 0.0
+	var fill := Color(0.52, 0.84, 1.0, [0.40, 0.34, 0.28][hits])
+	var halo := Color(0.40, 0.75, 1.0, 0.30)
+	for i in crystal.size():
+		var a: Vector2 = crystal[i]
+		var b: Vector2 = crystal[(i + 1) % crystal.size()]
+		# A halo just outside the rim (in place of a wide line under it), then the crystal itself as a fan.
+		var a_out: Vector2 = c.lerp(a, 1.08)
+		var b_out: Vector2 = c.lerp(b, 1.08)
+		_ice_tri(a, b, b_out, halo)
+		_ice_tri(a, b_out, a_out, halo)
+		_ice_tri(c, a, b, fill)
+	# Facets: from each corner to a point a little up and left of the middle, where the light catches.
+	var heart: Vector2 = c + Vector2(-0.18, -0.22) * radius
+	for i in crystal.size(): _ice_line(false, crystal[i], heart, Color(0.88, 0.98, 1.0, 0.30))
+	_ice_tri(crystal[0].lerp(heart, 0.15), crystal[1].lerp(heart, 0.15), heart.lerp(crystal[1], 0.25), Color(1, 1, 1, 0.22 if hits < 2 else 0.12))
+	# The rim: whole at 0 and 1 hits; at 2 hits two edges are gone (chipped off).
+	var rim_tone: Color = Color(0.90, 0.99, 1.0, 0.95).lerp(Color.WHITE, flicker)
+	var gone := {}
+	if hits == 2:
+		gone[int(seed_value) % 7] = true
+		gone[(int(seed_value) + 3) % 7] = true
+	for i in crystal.size():
+		if not gone.has(i): _ice_line(true, crystal[i], crystal[(i + 1) % crystal.size()], rim_tone)
+	# Cracks from the struck spot: 3 big ones at 1 hit, 7 with forks at 2 hits; a dark line under each so they read on light ice.
+	if hits >= 1:
+		var struck: Vector2 = c + Vector2.from_angle(seed_value * 2.1) * radius * 0.35
+		var count := 3 if hits == 1 else 7
+		for k in count:
+			var tip: Vector2 = crystal[(k * 2 + int(seed_value)) % crystal.size()]
+			var bend: Vector2 = struck.lerp(tip, 0.5) + (tip - struck).orthogonal() * 0.12 * sin(seed_value + float(k) * 1.9)
+			var end: Vector2 = struck.lerp(tip, 0.97)
+			_ice_line(true, struck, bend, Color(0.10, 0.30, 0.55, 0.55))
+			_ice_line(true, bend, end, Color(0.10, 0.30, 0.55, 0.55))
+			_ice_line(false, struck, bend, Color(1, 1, 1, 0.98))
+			_ice_line(false, bend, end, Color(1, 1, 1, 0.98))
+			if hits == 2:
+				var fork: Vector2 = bend + (tip - struck).rotated(0.8 * (1.0 if k % 2 == 0 else -1.0)) * 0.28
+				_ice_line(false, bend, fork, Color(1, 1, 1, 0.85))
+		var dot: float = 3.0 + 1.5 * float(hits)
+		for k in 6: _ice_tri(struck, struck + Vector2.from_angle(float(k) * TAU / 6.0) * dot, struck + Vector2.from_angle(float(k + 1) * TAU / 6.0) * dot, Color(1, 1, 1, 0.9))
+	if hits == 2:
+		# Splinters falling from the gaps.
+		for k in 3:
+			var fall: float = fposmod(now * 0.9 + float(k) * 0.33 + seed_value * 0.1, 1.0)
+			var from_gap: Vector2 = crystal[(int(seed_value) + 3 * (k % 2)) % crystal.size()]
+			var at: Vector2 = from_gap + Vector2(4.0 * sin(float(k) * 3.0), 26.0 * fall)
+			var size: float = 3.5 * (1.0 - fall) + 1.0
+			var tone := Color(0.85, 0.97, 1.0, 0.9 * (1.0 - fall))
+			_ice_tri(at + Vector2(0, -size), at + Vector2(size * 0.6, 0), at + Vector2(0, size), tone)
+			_ice_tri(at + Vector2(0, -size), at + Vector2(0, size), at + Vector2(-size * 0.6, 0), tone)
+	glows.append([c, radius * 1.7, Color(0.55, 0.88, 1.0, 0.20 + 0.25 * flicker)])
+
+## The frozen enemies' ice is gathered over the frame and drawn in three calls (ICE batches below), not ~30 per enemy: 절대영도
+## freezes every enemy at once (review 2026-12-12: 100 frozen meteors were thousands of draw calls).
+var _ice_points := PackedVector2Array()
+var _ice_colours := PackedColorArray()
+var _ice_thick := PackedVector2Array()
+var _ice_thick_colours := PackedColorArray()
+var _ice_thin := PackedVector2Array()
+var _ice_thin_colours := PackedColorArray()
+
+func _ice_tri(a: Vector2, b: Vector2, c: Vector2, colour: Color) -> void:
+	_ice_points.append_array(PackedVector2Array([a, b, c]))
+	_ice_colours.append_array(PackedColorArray([colour, colour, colour]))
+
+func _ice_line(thick: bool, a: Vector2, b: Vector2, colour: Color) -> void:
+	if thick:
+		_ice_thick.append_array(PackedVector2Array([a, b]))
+		_ice_thick_colours.append(colour)
+	else:
+		_ice_thin.append_array(PackedVector2Array([a, b]))
+		_ice_thin_colours.append(colour)
+
+func _flush_ice() -> void:
+	if not _ice_points.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(_ice_points.size()), _ice_points, _ice_colours)
+	if _ice_thick.size() >= 2: draw_multiline_colors(_ice_thick, _ice_thick_colours, 2.6)
+	if _ice_thin.size() >= 2: draw_multiline_colors(_ice_thin, _ice_thin_colours, 1.4)
+	_ice_points = PackedVector2Array(); _ice_colours = PackedColorArray()
+	_ice_thick = PackedVector2Array(); _ice_thick_colours = PackedColorArray()
+	_ice_thin = PackedVector2Array(); _ice_thin_colours = PackedColorArray()
+
+## `count` cracks running from `middle` toward the corners of `poly`, each bent twice; from three on, every second one forks.
+func _ice_cracks(middle: Vector2, poly: PackedVector2Array, count: int, seed_value: float, tone: Color) -> void:
+	if count <= 0 or poly.size() < 3: return
+	for k in count:
+		var corner: Vector2 = poly[(k * poly.size() / count + int(seed_value) * 7) % poly.size()]
+		var side: Vector2 = (corner - middle).orthogonal() * 0.14
+		var one: Vector2 = middle.lerp(corner, 0.35) + side * sin(seed_value + float(k) * 1.7)
+		var two: Vector2 = middle.lerp(corner, 0.68) - side * cos(seed_value * 0.7 + float(k))
+		var tip: Vector2 = middle.lerp(corner, 0.95)
+		draw_polyline(PackedVector2Array([middle, one, two, tip]), tone, 1.5 if count > 3 else 1.3, true)
+		if count >= 3 and k % 2 == 0:
+			var fork: Vector2 = two + (tip - one).rotated(0.7) * 0.35
+			draw_line(two, fork, Color(tone, tone.a * 0.8), 1.0, true)
+
+## A frozen boss keeps its own picture (bodies are drawn by their kinds): a ring of ice round it that cracks the same way.
+func _draw_boss_ice(enemy: Dictionary, radius: float, stage: int) -> void:
+	var centre := Vector2(enemy.pos)
+	var hits := clampi(stage, 0, 2)
+	var seed_value: float = float(int(enemy.id))
+	var ring := PackedVector2Array()
+	for i in 14: ring.append(centre + Vector2.from_angle(float(i) * TAU / 14.0 + 0.1) * radius * (1.08 + 0.05 * sin(seed_value + float(i) * 2.7)))
+	var flicker: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.02) if hits == 2 else 0.0
+	var closed := PackedVector2Array(ring)
+	closed.append(ring[0])
+	draw_polyline(closed, Color(0.62, 0.92, 1.0, 0.30), 9.0, true)
+	draw_polyline(closed, Color(0.92, 0.99, 1.0, 0.95).lerp(Color.WHITE, flicker), 2.6, true)
+	for i in ring.size():
+		if i % 2 == 0: draw_line(ring[i], centre.lerp(ring[i], 0.86), Color(0.85, 0.97, 1.0, 0.55), 1.4, true) # facets toward the body
+	_ice_cracks(centre, ring, [0, 4, 8][hits], seed_value, Color(1, 1, 1, 0.85))
+	glows.append([centre, radius * 1.4, Color(0.55, 0.88, 1.0, 0.25 + 0.25 * flicker)])
 
 ## Fire on a burning enemy (user request 2026-10-22: the old big red disc looked wrong): like the ice, it follows the drawn body.
 ## Every piece glows from inside, deep red to orange, with molten cracks from its middle; the outline burns orange; flame tongues
@@ -1593,12 +1890,19 @@ func _lite_body(enemy: Dictionary, kind: int, at: Vector2, hit: float) -> void:
 		_lite_lines.append_array(PackedVector2Array([rim[k], rim[j]]))
 		_lite_line_colours.append(colour.lerp(Color.WHITE, 0.6))
 
+var _lite_frame: Array = []
 func _flush_lite_bodies() -> void:
-	if not _lite_points.is_empty():
-		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), EnemyBars.order(_lite_points.size()), _lite_points, _lite_colours)
-	if not _lite_lines.is_empty(): draw_multiline_colors(_lite_lines, _lite_line_colours, 1.5)
+	_lite_frame = [_lite_points, _lite_colours, _lite_lines, _lite_line_colours]
 	_lite_points = PackedVector2Array(); _lite_colours = PackedColorArray()
 	_lite_lines = PackedVector2Array(); _lite_line_colours = PackedColorArray()
+
+func _draw_lite_layer() -> void:
+	if _lite_frame.is_empty(): return
+	var points: PackedVector2Array = _lite_frame[0]
+	if not points.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(lite_layer.get_canvas_item(), EnemyBars.order(points.size()), points, _lite_frame[1])
+	var lines: PackedVector2Array = _lite_frame[2]
+	if not lines.is_empty(): lite_layer.draw_multiline_colors(lines, _lite_frame[3], 1.5)
 
 func _flame_tri(points: PackedVector2Array, colours: PackedColorArray, a: Vector2, b: Vector2, c: Vector2, colour: Color) -> void:
 	points.append_array(PackedVector2Array([a, b, c]))
@@ -1986,9 +2290,20 @@ func _draw_status(enemy: Dictionary) -> void:
 	if not big_boss and float(enemy.get("burn_time", 0.0)) > 0.0:
 		found.append("burn")
 		_draw_fire_coat(enemy, radius, time)
-	if (not big_boss and (state.Synergy.in_frost(state, enemy.pos) or float(state.ult_freeze) > 0.0)) or float(enemy.get("frozen", 0.0)) > 0.0: # 절대영도 ices everything (2026-10-22)
-		found.append("slow")
-		if not big_boss: _draw_ice_coat(enemy, radius, time)
+	var ice_stage: int = state.Freeze.stage(enemy)
+	if ice_stage >= 0:
+		# Frozen (Freeze): the icon carries the hits taken, the ice shows them too.
+		found.append("frozen_%d" % ice_stage)
+		if big_boss: _draw_boss_ice(enemy, radius, ice_stage)
+		else:
+			_draw_ice_coat(enemy, radius, time)
+			_draw_ice_block(enemy, radius, ice_stage)
+	else:
+		var thawing: bool = state.Freeze.thawing(state, enemy)
+		var chilled: bool = bool(enemy.get("on_trail", false)) or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("chill_until", -1.0)) > float(state.elapsed)
+		if thawing: found.append("thaw")
+		elif chilled: found.append("slow")
+		if (thawing or chilled) and not big_boss: _draw_ice_coat(enemy, radius, time)
 	if float(enemy.get("stun_time", 0.0)) > 0.0:
 		found.append("stun")
 		for k in 3:
@@ -2005,7 +2320,7 @@ func _draw_status(enemy: Dictionary) -> void:
 		draw_arc(enemy.pos, radius + 6.0, time * 2.0 + PI, time * 2.0 + PI + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, false)
 	var r := 9.0
 	var start: Vector2 = enemy.pos + Vector2(-float(found.size() - 1) * (r + 3.0), -radius - 38.0)
-	for i in found.size(): Icons.draw_status(self, found[i], start + Vector2(float(i) * (r * 2.0 + 6.0), 0.0), r, time)
+	if not found.is_empty(): _status_marks.append([found, start, r, time]) # drawn after the bodies and the ice (_draw_marks)
 
 ## The shape of a body that is not built of crystals the capture can read: the prism (its hexagonal
 ## frame), the cutter's arrowhead and the black hole's shadow. Empty for every other kind (the dash
@@ -2215,6 +2530,17 @@ static func _silhouette(polys: Array, close: float = 3.0) -> Array:
 
 ## The health bar over an enemy: a framed gauge as wide as the enemy, green turning amber and red, a white part for what was just lost,
 ## quarter ticks, the execution notch, and the numbers when it is the aimed target. Bosses use their own bar.
+## Health bars and status icons, after every body and the ice, so neither covers them.
+var _bar_queue: Array = []
+var _status_marks: Array = []
+func _draw_marks() -> void:
+	for entry: Array in _bar_queue: _draw_enemy_bar(entry[0], int(entry[1]))
+	for mark: Array in _status_marks:
+		var found: Array = mark[0]
+		for i in found.size(): Icons.draw_status(self, String(found[i]), Vector2(mark[1]) + Vector2(float(i) * (float(mark[2]) * 2.0 + 6.0), 0.0), float(mark[2]), float(mark[3]))
+	_bar_queue.clear()
+	_status_marks.clear()
+
 func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	if bool(enemy.get("mine_dead", false)): return # a killed void mine waiting to blow
 	var max_hp: float = float(enemy.max_hp)
@@ -2991,7 +3317,6 @@ func _draw() -> void:
 		state.elapsed = _frozen_at
 	else:
 		_frozen_at = -1.0
-		_frozen_looks.clear()
 	var perf_t := Time.get_ticks_usec() if perf_on else 0
 	_draw_world()
 	if perf_on: _perf_add("world", perf_t)
@@ -3008,6 +3333,8 @@ func _draw_world() -> void:
 		for enemy: Dictionary in state.enemies: alive[int(enemy.id)] = true
 		for id: int in _coat_cache.keys():
 			if not alive.has(id): _coat_cache.erase(id)
+		for id: int in _frozen_looks.keys():
+			if not alive.has(id): _frozen_looks.erase(id)
 	glows.clear()
 	_names.clear()
 	contours.clear()
@@ -3020,6 +3347,7 @@ func _draw_world() -> void:
 	if perf_on: _perf_add("boss_hazards", boss_t)
 	var sec_t := Time.get_ticks_usec() if perf_on else 0 # section timers (CPU pass 2026-10-23)
 	for field: Dictionary in state.fields: _draw_frost_field(field)
+	if not state.cold_trail.is_empty(): _draw_cold_trail()
 	for echo: Dictionary in state.void_echoes: _draw_void_echo(echo)
 	if not preview and not state.over: _draw_dash()
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.
@@ -3121,7 +3449,7 @@ func _draw_world() -> void:
 			var boss_flash: float = clampf(float(hit_glow.get(int(enemy.id), 0.0)) / FLASH_TIME, 0.0, 1.0)
 			glows.append([enemy.pos, float(enemy.radius) * 1.2, Color(1, 1, 1, 0.12 * boss_flash)])
 			flashing = false
-		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (float(state.ult_freeze) > 0.0 or float(enemy.get("frozen", 0.0)) > 0.0 or state.Synergy.in_frost(state, enemy.pos) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
+		var chilled: bool = kind not in [13, 14] and enemy.hp > 0 and (state.Freeze.frozen(enemy) or state.Freeze.thawing(state, enemy) or float(enemy.get("chill_until", -1.0)) > float(state.elapsed) or state.Synergy.in_frost(state, enemy.pos) or bool(enemy.get("on_trail", false)) or float(enemy.get("burn_time", 0.0)) > 0.0) # ice and fire both follow the body
 		# Performance (O1, 2026-10-22): a coat reads the body from a cache refreshed every COAT_REFRESH frames; only then is it captured.
 		var coat_fresh: bool = chilled and _coat_stale(enemy)
 		if chilled: _coated_now += 1
@@ -3172,10 +3500,11 @@ func _draw_world() -> void:
 			var looks_at: Vector2 = enemy.aim if (float(enemy.get("warning",0)) > 0 or float(enemy.get("laser",0)) > 0) and enemy.has("aim") else state.player
 			# A hacked meteor faces what it fights, not the ship (2026-10-30 user).
 			if int(enemy.get("hacked_left", 0)) > 0: looks_at = Vector2(enemy.get("hack_look", Vector2(enemy.pos) + Vector2(0, 60)))
-			# 절대영도: the cannons stay where they pointed when the freeze began (user report 2026-10-22: they kept turning to the ship).
-			if float(state.ult_freeze) > 0.0:
+			# Frozen: the cannons stay where they pointed when the ice came (user report 2026-10-22: they kept turning to the ship).
+			if state.Freeze.frozen(enemy):
 				if not _frozen_looks.has(int(enemy.id)): _frozen_looks[int(enemy.id)] = looks_at
 				looks_at = _frozen_looks[int(enemy.id)]
+			else: _frozen_looks.erase(int(enemy.id))
 			var at: Vector2 = Vector2(enemy.pos) + shake
 			var drawn: float = float(enemy.radius) * DRAW_SCALE
 			var spin: float = float(enemy.get("rotation",0.0)) + float(int(enemy.id) % 16) * 0.39
@@ -3417,15 +3746,17 @@ func _draw_world() -> void:
 			var shield_pos: Vector2 = Vector2(enemy.pos)+Vector2.from_angle(state.elapsed*2.1+shield_index*TAU/maxi(1,ally_shields.size()))*(float(enemy.radius)+20)
 			draw_circle(shield_pos,10,Color("38495f"))
 			draw_arc(shield_pos,10,0,TAU,20,Color("9bdbff"),2,false)
-		var bar_t := Time.get_ticks_usec() if perf_on else 0
-		if not bench_skip.has("bars"): _draw_enemy_bar(enemy, kind)
-		if perf_on: _perf_add("bars", bar_t)
 		var status_t := Time.get_ticks_usec() if perf_on else 0
 		if not bench_skip.has("status"): _draw_status(enemy)
+		if not bench_skip.has("bars"): _bar_queue.append([enemy, kind]) # after the ice (_draw_marks)
 		if perf_on:
 			_perf_add("status", status_t)
 			_perf_add("kind_%d" % kind, perf_t)
 	_flush_lite_bodies()
+	_flush_ice()
+	var bar_t := Time.get_ticks_usec() if perf_on else 0
+	_draw_marks()
+	if perf_on: _perf_add("bars", bar_t)
 	if perf_on: _perf_add("sec_prisms_enemy_loop", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_start_upgrade_marks()
 	for bullet: Dictionary in state.bullets:
@@ -3464,6 +3795,9 @@ func _draw_world() -> void:
 			draw_circle(bullet.pos, rr * 0.45, Color.WHITE)
 			glows.append([bullet.pos, rr * 4.5, Color(0.25, 0.9, 1.0, 0.72)])
 			continue
+		if String(bullet.get("style", "")) == "ice_return":
+			_draw_ice_return(bullet)
+			continue
 		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	# Falling stars (2026-10-24): a white-hot head with a long burning tail, sparks shed behind it, growing as it nears the ground,
@@ -3496,6 +3830,9 @@ func _draw_world() -> void:
 		draw_line(echo.from, echo.to, Color(0.3, 1.0, 0.45, 0.16 * left * flicker), 10.0, false)
 		draw_line(echo.from, echo.to, Color(0.7, 1.0, 0.75, 0.55 * left * flicker), 2.0, false)
 	for beam: Dictionary in state.beams:
+		if bool(beam.get("ice", false)):
+			_draw_ice_beam(beam)
+			continue
 		if float(beam.life) <= 0.0:
 			# The afterglow (Synergy.LASER_LINGER): a faint trace where the beam still hurts.
 			var glow_left: float = clampf(float(beam.get("linger", 0.0)) / 0.5, 0.0, 1.0)
@@ -3694,6 +4031,7 @@ func _draw_world() -> void:
 		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
 		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 		draw_set_transform(Vector2.ZERO)
+		if float(state.ice_stasis) > 0.0: _draw_ice_stasis() # 순간 동결
 		if state.stat("perk_mirror") > 0:
 			var ghost: Vector2 = state.mirror_position()
 			draw_set_transform(ghost, 0.0, Vector2.ONE * DRAW_SCALE * 0.9)
@@ -3716,6 +4054,7 @@ func _draw_world() -> void:
 		color.a = flash.life / 0.45
 		draw_arc(flash.pos, 8 + (1 - color.a) * (60 if flash.kind == "shield_break" else (85 if flash.kind == "death" else 25)), 0, TAU, 32, color, 2, false)
 	for fx: Dictionary in boss_fx: _draw_boss_death(fx)
+	for flash: Dictionary in ice_flashes: _draw_ice_fx(flash)
 	for flash: Dictionary in skill_flashes:
 		var alpha: float = minf(0.55,flash.life*1.1)
 		var color := Color(0.65,0.55,1,alpha)
@@ -3727,6 +4066,7 @@ func _draw_world() -> void:
 		if flash.kind == "revive_burst":
 			_draw_revive_burst(flash)
 			continue
+
 		if flash.kind == "shove":
 			# Meteors thrown aside (2026-10-29): a pale shock ring racing out with dust streaks.
 			var go: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)

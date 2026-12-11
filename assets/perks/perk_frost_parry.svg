@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 빙결 반사탄: a deflector arc sending an ice shard back, with a flake. Plain white silhouette, dark hairline (perk icon style). -->
+  <g fill="#ffffff" stroke="#05070b" stroke-width="2" stroke-linejoin="round">
+    <path d="M78 214.6A100 100 0 0 1 78 41.4L90 62.2A76 76 0 0 0 90 193.8Z"/>
+    <path d="M104 118h70v-20l58 30-58 30v-20h-70z"/>
+    <g transform="translate(178 62)">
+      <rect x="-30" y="-5" width="60" height="10" rx="3"/>
+      <rect x="-30" y="-5" width="60" height="10" rx="3" transform="rotate(60)"/>
+      <rect x="-30" y="-5" width="60" height="10" rx="3" transform="rotate(120)"/>
+      <circle r="9"/>
+    </g>
+  </g>
+</svg>

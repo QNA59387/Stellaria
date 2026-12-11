@@ -178,3 +178,23 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   versus 1v1 / 1v1v1 / 1v1v1v1 / 2v2 decided by score (sabotage cards above the level-up cards, opponents' progress visible, no
   score-multiplier specials), bots for co-op and versus. Order: single player and mobile first, then accounts and cloud save, then
   versus (parallel fields), then co-op (host-authoritative).
+
+## Decisions 2026-12-11 (fourth round)
+
+- 스위프트 rework (user, "정확히 읽고"; supersedes the third-round wall-bounce wording of 빙결 반사탄):
+  - 빙결 반사탄 (tier 2 A) is a right-click parry: 0.5 s window that blocks every hit; enemy shots within 150 px when it opens and
+    shots reaching the ship during it, and any laser touching the ship during it, go back as ice-coloured homing shots (a laser as an
+    ice lance) at the enemy that fired them; a dead shooter's shot goes to the living enemy nearest the spot where it died. A hit
+    freezes the enemy for 1 s. Numbers chosen by Claude (to tune with the user): 300% attack per shot, 600% per laser, bosses take
+    half, at most 12 returns per parry, 2 s wait (0.5 s if nothing was caught). Mobile needs a parry button (touch phase).
+  - Frozen enemies (절대영도 and the returned-shot freeze alike) take +100% from the ship's hits instead of +30%; the third hit breaks
+    the ice. The ice looks different at 0, 1 and 2 hits (whole crystal / three cracks / split with chunks missing and splinters).
+    Breaking: a one-off burst of 150% of the ship's attack, then 40% slower for 3 s ("빙결이 풀리면 그 적은 150%의 피해를 받아
+    그리고 3초간 이속 40% 감소" read as a burst; the 3 s belongs to the slow). Ice that melts by itself leaves no burst or slow.
+    Cold zones (빙결탄) and 냉기 궤적 only chill: 스위프트's +30% stays for those.
+  - 절대영도 (5 s) still stops enemy shots and boss hazards; every enemy is frozen by the rule above and breaks out individually.
+  - Other 스위프트 perks as built: 냉기 궤적 (1.5 s trail, 35% slow, 1 s on it freezes for 1 s), 얼음 광선 (beam 110%, 40% slow 1 s,
+    0.5 s afterglow), 순간 동결 (fatal hit held off at 50% health, 2 s in ice, then all enemies around freeze 2 s; every 120 s).
+- Perks per ship are live in code (Synergy.SHIP_PERKS / pairs_for); ships without their own set still get 오리온's tiers 2 and 3.
+- The whole UI is to be redesigned as well ("전체적인 UI도 변경해야 돼"): every screen, mobile-first; show the user mock-ups first.
+- Verification never shows a window, not even briefly: rendering runs only through tests/Run-Hidden.ps1.

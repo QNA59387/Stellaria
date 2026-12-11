@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 냉기 궤적: a ship darting up-right, leaving flakes behind it. Plain white silhouette, dark hairline (perk icon style). -->
+  <g fill="#ffffff" stroke="#05070b" stroke-width="2" stroke-linejoin="round">
+    <path d="M234 34L160 58L192 76L210 110Z"/>
+    <g transform="translate(150 108)">
+      <rect x="-28" y="-6" width="56" height="12" rx="4"/>
+      <rect x="-28" y="-6" width="56" height="12" rx="4" transform="rotate(60)"/>
+      <rect x="-28" y="-6" width="56" height="12" rx="4" transform="rotate(120)"/>
+    </g>
+    <g transform="translate(100 156)">
+      <rect x="-22" y="-5" width="44" height="10" rx="3"/>
+      <rect x="-22" y="-5" width="44" height="10" rx="3" transform="rotate(60)"/>
+      <rect x="-22" y="-5" width="44" height="10" rx="3" transform="rotate(120)"/>
+    </g>
+    <g transform="translate(58 200)">
+      <rect x="-16" y="-4" width="32" height="8" rx="3"/>
+      <rect x="-16" y="-4" width="32" height="8" rx="3" transform="rotate(60)"/>
+      <rect x="-16" y="-4" width="32" height="8" rx="3" transform="rotate(120)"/>
+    </g>
+  </g>
+</svg>

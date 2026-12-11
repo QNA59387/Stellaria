@@ -50,7 +50,7 @@ func verify() -> void:
 	var speeds := {}
 	for id: String in Ships.ids():
 		var ship_state := fresh(id)
-		speeds[id] = snappedf(1.0 + ship_state.stat("velocity"), 0.01)
+		speeds[id] = snappedf(ship_state.velocity_scale(), 0.01) # the ship's own offset is apart from the cards since 2026-12-11
 	var distinct := {}
 	for id: String in speeds: distinct[speeds[id]] = true
 	# Current table: 플레어 and 타이탄 share the base speed; the others differ.

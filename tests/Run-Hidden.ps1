@@ -67,7 +67,12 @@ $line = '"' + $programPath + '" ' + $Arguments
 if ($LogFile -ne "") {
 	$logPath = [System.IO.Path]::GetFullPath((Join-Path $WorkingDirectory $LogFile))
 	if (Test-Path $logPath) { Remove-Item $logPath -Force }
-	if ($programPath -match "Godot") { $line += ' --log-file "' + $logPath + '"' }
+	if ($programPath -match "Godot") {
+		# Engine options must come before " -- " (everything after it goes to the script as user arguments).
+		$logOption = ' --log-file "' + $logPath + '"'
+		$split = $line.IndexOf(' -- ')
+		if ($split -ge 0) { $line = $line.Substring(0, $split) + $logOption + $line.Substring($split) } else { $line += $logOption }
+	}
 }
 $code = [StellariaHiddenDesktop]::Run($line, $WorkingDirectory, $TimeoutSeconds * 1000)
 exit $code

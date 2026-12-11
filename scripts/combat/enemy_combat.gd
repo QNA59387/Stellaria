@@ -144,6 +144,6 @@ static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = V
 		elif int(e.kind) == 7: speed *= 2.0
 	var bullet := {"pos": origin, "velocity": Vector2.from_angle(angle) * speed,
 		"damage": float(DAMAGE[int(e.kind)]) * s.threat(0.12) * s.Synergy.enemy_damage_factor(s, e),
-		"radius": radius, "source": int(e.kind), "age": 0.0}
+		"radius": radius, "source": int(e.kind), "age": 0.0, "owner": int(e.id)}
 	s.hostile.append(bullet)
 	return bullet

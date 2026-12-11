@@ -47,7 +47,7 @@ static func card_allowed(stats: Dictionary, card: Dictionary) -> bool:
 	if effect in ["seeker_life", "seeker_speed", "seeker_dmg"] and float(stats.get("seeker", 0)) <= 0: return false
 	if effect == "summon_rate" and float(stats.get("drone", 0)) <= 0: return false
 	if effect == "summon_link" and float(stats.get("drone", 0)) + float(stats.get("orbit", 0)) <= 0: return false
-	if effect == "bullet_size" and float(stats.get("perk_laser", 0)) > 0: return false
+	if effect == "bullet_size" and beam_weapon(stats): return false
 	if effect == "arc_reach": return float(stats.get("cascade", 0)) > 0
 	if effect == "exec_pct" and minf(0.5, 0.25 * float(stats.get("execute", 0))) + 0.01 * float(stats.get("exec_pct", 0)) >= 0.5: return false
 	if effect == "drone" and float(stats.get("drone", 0)) >= 7: return false
@@ -352,7 +352,10 @@ static func execute_threshold(s: RefCounted, rank: float) -> float:
 	var base := minf(0.5, 0.25 * rank) if rank > 0 else 0.0
 	return minf(0.5, base + 0.01 * s.stat("exec_pct"))
 
-# --- Perks (specialties chosen at level 10, 20, 30; the same for every ship) -------------------------------
+# --- Perks (specialties chosen at level 10, 20, 30) ---------------------------------------------------------
+## The first pair is the same for every ship; the second and third differ per ship (2026-12-11 user: "각 기체마다 특전 다 다르게",
+## table in docs/ai/MOBILE_PLAN.md). PERK_PAIRS is 오리온's set; SHIP_PERKS replaces tiers 20 and 30 for the ships that have their
+## own already (the others keep 오리온's until theirs are made). Read a ship's set with pairs_for().
 const PERK_PAIRS := {
 	10: [
 		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
@@ -368,10 +371,56 @@ const PERK_PAIRS := {
 	],
 }
 
-static func perk_pair(level: int, owned: Dictionary) -> Array[Dictionary]:
+const SHIP_PERKS := {
+	"swift": {
+		20: [
+			{"id": "perk_frost_parry", "name": "빙결 반사탄", "description": "우클릭 패링: 0.5초 동안 모든 피해를 막고, 막은 적 탄과 레이저를 빙결탄으로 바꿔 쏜 적에게 유도해 돌려보냅니다 (탄 300%, 레이저 600%, 보스는 절반, 한 번에 최대 12발). 맞은 적은 1초 빙결. 대기 2초, 아무것도 막지 못하면 0.5초"},
+			{"id": "perk_cold_trail", "name": "냉기 궤적", "description": "지나간 자리에 1.5초 동안 냉기 궤적이 남습니다. 궤적 위 적은 35% 느려지고 냉기 피해 +30%를 받으며, 1초 동안 머문 적은 1초 빙결"},
+		],
+		30: [
+			{"id": "perk_ice_beam", "name": "얼음 광선", "description": "탄 대신 관통하는 얼음 광선 (피해 110%). 맞은 적은 1초 동안 40% 느려지고, 광선이 지나간 자리는 0.5초 동안 남습니다. 빙결된 적에게는 광선 한 번이 한 발입니다"},
+			{"id": "perk_ice_revive", "name": "순간 동결", "description": "치명 피해를 막고 체력 50%로 얼음 속에서 2초 동안 무적 (이동·사격 불가). 얼음이 깨지며 주위 모든 적을 2초 빙결시킵니다. 120초마다 다시 충전"},
+		],
+	},
+}
+
+## A ship's perk pairs by level key (10, 20, 30).
+static func pairs_for(ship_id: String) -> Dictionary:
+	var own: Dictionary = SHIP_PERKS.get(ship_id, {})
+	var pairs := {}
+	for level: int in PERK_PAIRS:
+		pairs[level] = own.get(level, PERK_PAIRS[level])
+	return pairs
+
+## Every perk of every ship once (name lookups: damage book, report, codex).
+static func all_perks() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var seen := {}
+	var sets: Array = [PERK_PAIRS]
+	for ship: String in SHIP_PERKS: sets.append(SHIP_PERKS[ship])
+	for pairs: Dictionary in sets:
+		for level: int in pairs:
+			for perk: Dictionary in pairs[level]:
+				if seen.has(perk.id): continue
+				seen[perk.id] = true
+				found.append(perk)
+	return found
+
+## A perk's entry by id (empty when unknown).
+static func perk_by_id(id: String) -> Dictionary:
+	for perk: Dictionary in all_perks():
+		if String(perk.id) == id: return perk
+	return {}
+
+## The ship shoots beams instead of bullets: 레이저 (오리온's set) or 얼음 광선 (스위프트).
+static func beam_weapon(stats: Dictionary) -> bool:
+	return float(stats.get("perk_laser", 0.0)) > 0.0 or float(stats.get("perk_ice_beam", 0.0)) > 0.0
+
+static func perk_pair(ship_id: String, level: int, owned: Dictionary) -> Array[Dictionary]:
 	var pair: Array[Dictionary] = []
-	if not PERK_PAIRS.has(level): return pair
-	for perk: Dictionary in PERK_PAIRS[level]:
+	var pairs := pairs_for(ship_id)
+	if not pairs.has(level): return pair
+	for perk: Dictionary in pairs[level]:
 		if int(owned.get(perk.id, 0)) > 0: return []
 		pair.append({"id": perk.id, "name": perk.name, "tier": 7, "effect": perk.id, "value": 1.0, "description": perk.description, "note": perk.get("note", ""), "cap": 1, "perk": true})
 	return pair
@@ -393,7 +442,10 @@ static func _afterglow(s: RefCounted, beam: Dictionary) -> void:
 		if enemy.hp <= 0 or hit_ids.has(int(enemy.id)) or bool(enemy.get("untargetable", false)): continue
 		if Geometry2D.get_closest_point_to_segment(enemy.pos, from, to).distance_to(enemy.pos) >= float(enemy.radius) + 5.0: continue
 		hit_ids[int(enemy.id)] = true
-		s.Effects.damage(s, enemy, float(beam.damage))
+		if bool(beam.get("ice", false)): s.SwiftKit.beam_touch(s, enemy)
+		# The afterglow is this firing's hit on an enemy the beam itself missed: the ice rules apply to it too.
+		s.Effects.damage(s, enemy, s.Freeze.on_hit(s, enemy, float(beam.damage)))
+		s.Freeze.after_hit(s, enemy)
 
 ## 벽 반사탄: the bullet bounces off the edge of the field once, +50% damage afterwards and free to hit again.
 static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
@@ -462,8 +514,11 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 	var shot := {"crit": crit, "damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
 	shot.disrupt = disrupt
 	shot.beam_hit = {} # every enemy this firing hit, on any segment: the afterglow skips them
+	# 얼음 광선 (스위프트): the same beam, weaker, slowing what it touches (SwiftKit.beam_touch).
+	shot.ice = s.SwiftKit.ice_beam(s)
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
-	var base: float = amount * 1.3 * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
+	var strength: float = s.SwiftKit.ICE_BEAM_DAMAGE if bool(shot.ice) else 1.3
+	var base: float = amount * strength * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]
 	var beam_field: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
 	var first := ray_exit(beam_field, from, direction)
@@ -503,7 +558,8 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 ## the enemies the firing already hit are skipped, so the usual damage does not grow.
 const LASER_LINGER := 0.5
 static func _add_beam(s: RefCounted, from: Vector2, to: Vector2, damage: float, shot: Dictionary) -> void:
-	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": LASER_LINGER, "damage": damage, "hit_ids": shot.beam_hit})
+	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": LASER_LINGER, "damage": damage, "hit_ids": shot.beam_hit,
+		"ice": bool(shot.get("ice", false))})
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:
 	var hits: Array[Dictionary] = []
@@ -516,16 +572,22 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.along) < float(b.along))
 	for hit: Dictionary in hits:
 		var enemy: Dictionary = hit.enemy
+		# One firing is one hit on ice ("광선 한 번이 한 발"): a later segment (after the wall bounce) still gets the frozen bonus but
+		# does not crack the ice again.
+		var again: bool = shot.has("beam_hit") and (shot.beam_hit as Dictionary).has(int(enemy.id))
 		if shot.has("beam_hit"): (shot.beam_hit as Dictionary)[int(enemy.id)] = true
+		if bool(shot.get("ice", false)) and int(enemy.id) >= 0: s.SwiftKit.beam_touch(s, enemy)
 		if int(enemy.id) < 0:
 			s.BossSpecial.hit_core(s, enemy, damage)
 		elif int(procs[0]) < 12:
 			procs[0] = int(procs[0]) + 1
 			shot["damage"] = damage
 			shot["hit"] = {}
+			shot["no_crack"] = again
 			s.Effects.impact(s, shot, enemy)
 		else:
-			s.Effects.damage(s, enemy, damage)
+			s.Effects.damage(s, enemy, s.Freeze.on_hit(s, enemy, damage, not again))
+			s.Freeze.after_hit(s, enemy)
 
 ## 돌아오는 탄: the bullet flies on to the edge of the field (or until its pierce runs out, see RunState) and then turns round,
 ## piercing everything on the way back for the shot's full original damage.
@@ -554,10 +616,3 @@ static func boomerang_step(s: RefCounted, bullet: Dictionary, dt: float) -> bool
 		return true
 	return false
 
-## 패링: reflects every enemy shot near the ship back at the nearest enemy and gives a moment of invulnerability.
-const PARRY_WINDOW := 0.5 # 2026-10-24: 0.5 s, blocks every attack, returns nothing
-const PARRY_COOLDOWN := 2.0
-const PARRY_FAIL_GAP := 0.5 # after a failed parry: a short gap instead of the wait, so it cannot be held down
-static func parry(s: RefCounted) -> bool:
-	# 궁극 가속 is passive-only: +150% automatic ultimate charge. It grants no active defence.
-	return false

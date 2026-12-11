@@ -12,6 +12,7 @@ const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체
 const FIXED := {
 	"main": ["무속성", "주포 사격"], "ram": ["무속성", "충돌"], "chain": ["전기", "연쇄 번개"],
 	"buff_explosion": ["무속성", "폭발 버프"], "rebound": ["전기", "도탄"], "shrapnel": ["무속성", "파편탄"],
+	"ice_shatter": ["빙결", "얼음 파쇄"], "perk_frost_parry": ["빙결", "빙결 반사탄"],
 }
 
 ## [attribute, name] of a source key in this run.
@@ -29,9 +30,8 @@ static func describe(s: RefCounted, key: String) -> Array:
 				break
 	for line: Dictionary in s.CardLines.LINES:
 		if names.is_empty() and (String(line.id) == key or String(line.get("stat", "")) == key): names.append(String(line.name))
-	for level: int in Synergy.PERK_PAIRS:
-		for perk: Dictionary in Synergy.PERK_PAIRS[level]:
-			if names.is_empty() and String(perk.id) == key: names.append(String(perk.name))
+	for perk: Dictionary in Synergy.all_perks():
+		if names.is_empty() and String(perk.id) == key: names.append(String(perk.name))
 	var attr := "무속성"
 	if FIXED.has(key):
 		attr = String(FIXED[key][0])

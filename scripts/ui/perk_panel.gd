@@ -25,7 +25,10 @@ var gauge: Control
 var gauge_part := 0.0
 var gauge_tier := 0
 
-func _init() -> void:
+var ship_id := ""
+
+func _init(ship: String = "") -> void:
+	ship_id = ship
 	name = "PerkPanel"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Keep the collapsed selector directly above the central vitals plate.  The
@@ -60,7 +63,8 @@ func _init() -> void:
 	plate.cut = 12.0
 	plate.size = body.size
 	body.add_child(plate)
-	var levels: Array = Synergy.PERK_PAIRS.keys()
+	var ship_pairs: Dictionary = Synergy.pairs_for(ship_id)
+	var levels: Array = ship_pairs.keys()
 	levels.sort()
 	for row in levels.size():
 		var level: int = levels[row]
@@ -71,7 +75,7 @@ func _init() -> void:
 		tag.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		body.add_child(tag)
-		var pair: Array = Synergy.PERK_PAIRS[level]
+		var pair: Array = ship_pairs[level]
 		for column in pair.size():
 			var perk: Dictionary = pair[column]
 			var slot := Button.new()
@@ -151,16 +155,17 @@ func update_perks(owned: Dictionary, level: int) -> void:
 	var taken := 0
 	for id: String in slots:
 		if owned.has(id): taken += 1
-	header.text = "특전  -  %d / %d   [F]" % [taken, Synergy.PERK_PAIRS.size()]
+	var ship_pairs: Dictionary = Synergy.pairs_for(ship_id)
+	header.text = "특전  -  %d / %d   [F]" % [taken, ship_pairs.size()]
 	for id: String in slots:
 		var entry: Dictionary = slots[id]
 		var button: Button = entry.button
 		var chosen := owned.has(id)
-		var level_perks: Array = Synergy.PERK_PAIRS[int(entry.level)]
+		var level_perks: Array = ship_pairs[int(entry.level)]
 		var sibling_taken := false
 		for perk: Dictionary in level_perks:
 			if owned.has(perk.id) and perk.id != id: sibling_taken = true
-		var keys: Array = Synergy.PERK_PAIRS.keys()
+		var keys: Array = ship_pairs.keys()
 		keys.sort()
 		var reached := gauge_tier > keys.find(int(entry.level)) or chosen
 		var colour := ACCENT.lerp(SECOND, 0.5)

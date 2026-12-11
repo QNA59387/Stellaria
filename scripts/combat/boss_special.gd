@@ -281,6 +281,7 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 		var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
 		if h.get("clock",false) and s.BossMoves.covered(s,h.from,s.player): in_gap = true
 		if not in_gap and closest.distance_to(s.hit_center()) < s.hit_radius()+float(h.width)/2:
+			s.Parry.laser(s, int(h.owner), h) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
 			s.hurt(h.damage); h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
 	return true
 

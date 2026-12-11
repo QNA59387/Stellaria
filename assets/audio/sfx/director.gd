@@ -36,6 +36,7 @@ const EVENT_MAP := {
 	"shield_cast":"shield_cast", "shield_break":"shield_break", "hit":"hurt", "kill":"kill", "xp":"xp",
 	"rush":"rush", "teleport":"teleport", "explosion":"explosion", "mine":"mine", "wave":"wave",
 	"gravity_pull":"blackhole_loop", "blackhole_collapse":"blackhole_collapse", "hatch":"hatch", "parry":"parry",
+	"ice_shatter":"crystal_break", "ice_stasis":"freeze", # 스위프트's ice (2026-12-11)
 	"warning_general":"warning_general", "warning_lethal":"warning_lethal", "warning_sniper":"warning_sniper", "projectile_curve":"projectile_curve",
 	"infected_rift_form":"infected_rift_form", "infected_emerge":"infected_emerge", "infected_death":"infected_death",
 	"enemy_dash":"enemy_dash", "disrupt_shot":"orion_disrupt",
@@ -52,7 +53,7 @@ const EFFECT_MAP := {
 	"singularity":"singularity", "sun":"sun", "judgment":"judgment", "execute":"execute",
 	"gravity":"gravity_pull", "buff":"buff", "shard_block":"shield_hit",
 	"enemy_explosion":"explosion", "satellite_break":"crystal_break",
-	"temporal_warning":"boss_skill", "mine_armed":"boss_skill", "pulse_core":"wave",
+	"temporal_warning":"boss_skill", "mine_armed":"boss_skill", "pulse_core":"wave", "ice_nova":"nova",
 }
 const FEEDBACK_MAP := {
 	"hit_enemy":"hit_enemy", "burn":"burn", "shield":"shield_hit", "revive":"revive",

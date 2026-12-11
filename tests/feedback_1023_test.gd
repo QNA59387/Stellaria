@@ -99,12 +99,12 @@ func _initialize() -> void:
 	pr.invincible = 0.0
 	var before: float = pr.hp + pr.shield
 	# perk_parry is now 궁극 가속 (passive ultimate charge): there is no active parry any more.
-	check(not Synergy.parry(pr), "궁극 가속 has no active parry")
+	check(not pr.try_parry(), "궁극 가속 has no active parry")
 	pr.hurt(50.0)
 	check(pr.hp + pr.shield < before, "so a hit lands")
 	var pf := fresh("orion")
-	pf.stats["perk_parry"] = 1.0
-	Synergy.parry(pf)
+	pf.stats["perk_frost_parry"] = 1.0 # the active parry is 스위프트's 빙결 반사탄 now (2026-12-11)
+	check(pf.try_parry(), "빙결 반사탄 opens a parry")
 	for i in 40: pf.tick(1.0 / 60.0, Vector2.ZERO, pf.player, false) # past the 0.5 s window (2026-10-24)
 	check(pf.parry_cd <= 0.5, "a parry that blocked nothing gives the wait back (%.2f)" % pf.parry_cd)
 	check(is_equal_approx(pf.LAST_WORD_RECHARGE, 120.0), "최후의 반격 recharges in 120 s")

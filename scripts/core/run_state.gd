@@ -34,6 +34,9 @@ const Ultimates = preload("res://scripts/core/ultimates.gd")
 const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const ShipKits = preload("res://scripts/core/ship_kits.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
+const Freeze = preload("res://scripts/combat/freeze.gd")
+const Parry = preload("res://scripts/combat/parry.gd")
+const SwiftKit = preload("res://scripts/ships/swift.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -127,7 +130,8 @@ var ult_storm := 0.0 # 스플리터: seconds of lightning left
 var ult_storm_tick := 0.0
 var ult_fortress := 0.0 # 타이탄: seconds nothing can hurt the ship
 var ult_absorbed := 0.0 # ... and the damage it held off
-var ult_freeze := 0.0 # 스위프트: seconds in which every enemy and enemy shot stands still
+var ult_freeze := 0.0 # 스위프트: seconds in which enemy shots stand still and every enemy is frozen (Freeze: three hits break it)
+var ult_freeze_cast := 0 # which 절대영도 an enemy's ice belongs to (Freeze.held catches each enemy once a cast)
 var ult_zone: Dictionary = {} # 피어서: the field cutting maximum health ({pos, radius, life, tick})
 var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
@@ -154,6 +158,13 @@ var last_word_ready_at := 0.0
 const LAST_WORD_RECHARGE := 120.0 # 90 -> 120 s (user 2026-10-23)
 var parry_landed := false
 var parry_power_until := -1.0 # 패링 that returned a shot: attack +30% until then
+var parry_serial := 0 # counts parries, so a laser is sent back once per parry (Parry.laser)
+var parry_returns := 0 # shots the open parry has sent back (Parry.MAX_RETURNS)
+var fallen := {} # enemy id -> where it died, for shots sent back to a shooter that is gone (Parry)
+var cold_trail: Array = [] # 냉기 궤적 points {pos, life} (SwiftKit)
+var cold_trail_box := Rect2()
+var ice_stasis := 0.0 # 순간 동결: seconds left inside the ice (SwiftKit)
+var ice_revive_ready_at := 0.0
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var falling_stars: Array[Dictionary] = [] # 유성우 / 별의 종언 stars on their way down (Effects.step_falling_stars)
 var beam_echoes: Array[Dictionary] = [] # 녹뢰 광선's lingering lines (ShipKits.step_echoes)
@@ -506,7 +517,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var stage_before: String = encounter_stage
 	if prof_on: _prof_mark("boss")
 	BossFlow.advance(self,dt)
-	if ult_freeze <= 0.0:
+	# Boss attacks wait while time stands still for them: 절대영도, or the boss itself frozen (its queued volleys, beams, marks and
+	# teleports would otherwise go on from a body that cannot move; review 2026-12-12).
+	if ult_freeze <= 0.0 and not Freeze.boss_frozen(self):
 		BossSpecial.advance(self,dt)
 		BossFlow.advance_attacks(self,dt)
 	SpecialEnemies.step_support(self,dt)
@@ -569,14 +582,20 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if parry_time > 0.0:
 		parry_time = maxf(0.0, parry_time - dt)
 		# A parry that blocked nothing gives its wait back (user request 2026-10-23).
-		if parry_time <= 0.0 and not parry_landed: parry_cd = minf(parry_cd, Synergy.PARRY_FAIL_GAP)
+		if parry_time <= 0.0 and not parry_landed: parry_cd = minf(parry_cd, Parry.FAIL_GAP)
 	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
 	if prof_on: _prof_mark("perks_seekers_hack")
 	Synergy.step_perks(self, dt)
+	SwiftKit.step(self, dt)
 	Synergy.step_seekers(self, dt)
 	Hack.step(self, dt)
 	Hack.step_ally_shots(self, dt)
 	if combo_timer <= 0: combo = 0
+	# 순간 동결: inside the ice the ship neither moves nor shoots (SwiftKit).
+	if ice_stasis > 0.0:
+		movement = Vector2.ZERO
+		firing = false
+		destination = Vector2.INF
 	if movement.length_squared() > 0: destination = Vector2.INF
 	elif destination != Vector2.INF:
 		if player.distance_to(destination) < 6: destination = Vector2.INF
@@ -702,7 +721,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if over: return
 		if enemy.hp <= 0 and int(enemy.kind) == 16 and not bool(enemy.get("mine_detonated", false)):
 			SpecialEnemies.arm_void_mine(enemy)
-		if enemy.hp <= 0 or ult_freeze > 0.0: continue # 절대영도: everything stands still
+		if enemy.hp <= 0: continue
+		if Freeze.held(self, enemy, dt): continue # frozen (절대영도, a returned ice shot, 냉기 궤적): it neither moves nor acts
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
@@ -714,8 +734,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		_scale_enemy_health(enemy)
 		enemy.previous_pos = enemy.pos
 		enemy.swept_contact = float(enemy.get("dash",0)) > 0
-		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos)
+		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos, false, bool(enemy.get("on_trail", false)))
 		if float(enemy.get("rewind_slow_until", -1.0)) > elapsed: enemy_dt *= 1.0 - Ultimates.REWIND_SLOW # 역행 shockwave slow
+		enemy_dt *= Freeze.time_scale(self, enemy) # thawing after broken ice, or chilled by 얼음 광선
 		if float(enemy.get("stun_time", 0.0)) > 0.0:
 			# 감전 스턴: the enemy neither moves nor fires while stunned.
 			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
@@ -724,6 +745,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		# The codex opens a meteor once it has been seen on screen (user request 2026-10-22: observed, not only killed).
 		if not discovered.has(int(enemy.kind)) and field.has_point(enemy.pos) and not bool(enemy.get("hatchling", false)): discovered[int(enemy.kind)] = true
 		if int(enemy.kind) in BossFlow.KINDS:
+			# 절대영도: a boss whose ice broke still starts no pattern and no charge until the ultimate ends (its attacks are held
+			# anyway; a charge across the field during the ult was the one thing that could still hit).
+			if ult_freeze > 0.0: continue
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
 		# Every meteor comes into the map before it does anything else (2026-12-11 user: snipers and others stopped outside the
@@ -776,7 +800,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if prof_on: _prof_mark("bullets")
 	for bullet: Dictionary in bullets.duplicate():
 		if bool(bullet.get("boomerang", false)) and Synergy.boomerang_step(self, bullet, dt): continue
-		Effects.steer(self, bullet, dt)
+		var homing_back := bullet.has("home_id") # a shot 빙결 반사탄 sent back: it goes for its shooter through everything else
+		if homing_back: Parry.steer(self, bullet, dt)
+		else: Effects.steer(self, bullet, dt)
 		var previous: Vector2 = bullet.pos
 		ShipKits.accelerate(bullet, dt)
 		bullet.pos += bullet.velocity * dt
@@ -788,8 +814,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if int(bullet.get("bounce_left", 0)) > 0 and Synergy.bounce_step(self, bullet): # 굴절 분열: the shot became two
 			bullets.erase(bullet)
 			continue
-		if _shard_block(bullet, previous): continue
-		if SpecialEnemies.intercept_prism(self,bullet,previous):
+		if not homing_back and _shard_block(bullet, previous): continue
+		if not homing_back and SpecialEnemies.intercept_prism(self,bullet,previous):
 			bullets.erase(bullet)
 			continue
 		# Resolve every crossed target in contact order; a pierced target cannot be hit twice.
@@ -799,6 +825,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			var first := INF
 			for enemy: Dictionary in _grid_near(previous, bullet.pos, float(bullet.get("radius", 4))):
 				if enemy.hp <= 0 or bullet.hit.has(enemy.id) or bool(enemy.get("mine_dead", false)): continue # a killed mine lets shots through
+				if homing_back and not Parry.may_hit(bullet, enemy): continue
 				var contact := segment_contact(previous, bullet.pos, enemy.pos, float(enemy.radius) + float(bullet.get("radius", 4)) + (10 if int(enemy.kind) == 24 else 0))
 				if contact < first:
 					first = contact
@@ -807,7 +834,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			var plate_hit: Array = [INF, -1]
 			var plate_owner: Dictionary = {}
 			for candidate: Dictionary in enemies:
-				if int(candidate.kind) != 14 or candidate.hp <= 0: continue
+				if homing_back or int(candidate.kind) != 14 or candidate.hp <= 0: continue
 				var found := SpecialEnemies.eye_plate_contact(self,candidate,previous,bullet.pos,float(bullet.get("radius",4)))
 				if float(found[0]) < float(plate_hit[0]):
 					plate_hit = found
@@ -816,7 +843,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				SpecialEnemies.hit_eye_plate(self,plate_owner,int(plate_hit[1]),float(bullet.damage),previous.lerp(bullet.pos,float(plate_hit[0])))
 				bullets.erase(bullet)
 				break
-			var satellite := SpecialEnemies.first_satellite_contact(self,bullet,previous)
+			var satellite: Dictionary = {} if homing_back else SpecialEnemies.first_satellite_contact(self,bullet,previous)
 			if not satellite.is_empty() and float(satellite.contact) < first:
 				SpecialEnemies.hit_satellite(self,bullet,satellite)
 				bullets.erase(bullet)
@@ -863,6 +890,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			continue
 		if enemy.hp <= 0:
 			enemies.erase(enemy)
+			Parry.remember(self, enemy)
 			if int(enemy.kind) == 15: event.emit("blackhole_collapse")
 			if bool(enemy.get("infected", false)): event.emit("infected_death")
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
@@ -1191,7 +1219,7 @@ func max_stamina() -> float:
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
 func try_dash(movement: Vector2, mouse: Vector2) -> bool:
-	if over or dying or paused or ult_rewind > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
+	if over or dying or paused or ult_rewind > 0.0 or ice_stasis > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
 	var direction := movement
 	if direction.length_squared() < 0.01 and destination != Vector2.INF: direction = player.direction_to(destination)
 	if direction.length_squared() < 0.01 and player.distance_to(mouse) > 8.0: direction = player.direction_to(mouse)
@@ -1340,6 +1368,7 @@ func queue_temporal_summon(at: Vector2, mini: bool = false) -> void:
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
+	if ice_stasis > 0.0: return # 순간 동결: inside the ice nothing hurts the ship (SwiftKit)
 	# A boundless hit (infected 레이저/저격, INF) is no bigger than all the ship has: the shield still stops it once, and nothing
 	# downstream (stored fortress power, records) sees infinity (2026-10-30).
 	# 철벽 요새 catching a boundless hit (infected 레이저 / 저격) stores the full 1000% at once (2026-10-30 user).
@@ -1404,6 +1433,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
+		if SwiftKit.save_from_death(self): return # 순간 동결
 		if stat("perk_lastword") > 0 and not last_word_used:
 			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health,
 			# a 40x blast, and it charges again after LAST_WORD_RECHARGE s (it was once a run).
@@ -1427,9 +1457,10 @@ func hurt(amount: float, lethal: bool = false) -> void:
 const REVIVE_INVULN := 1.0
 const REVIVE_PUSH_REACH := 340.0
 const REVIVE_PUSH_POWER := 1300.0
-func _revived() -> void:
+## `push` false: 순간 동결, whose nova has frozen everything near (a push could not move frozen meteors anyway).
+func _revived(push: bool = true) -> void:
 	invincible = maxf(invincible, REVIVE_INVULN)
-	SpecialEnemies.MeteorShove.shove(self, player, REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
+	if push: SpecialEnemies.MeteorShove.shove(self, player, REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
 	effect.emit("revive_burst", player, Vector2.ZERO, REVIVE_PUSH_REACH)
 	shake.emit(9.0, 0.4)
 	feedback.emit("revive", player)
@@ -1437,6 +1468,7 @@ func _revived() -> void:
 func start_death() -> void:
 	# Source start_death(): the result is settled DEATH_DURATION later by advance_frame.
 	if dying or over: return
+	ice_stasis = 0.0
 	hp = 0
 	dying = true
 	death_timer = DEATH_DURATION
@@ -1827,10 +1859,10 @@ func mirror_position() -> Vector2:
 	var bounds := player_bounds()
 	return (bounds.position + bounds.end - player).clamp(bounds.position, bounds.end)
 
-## One main-gun shot: a bullet, or a laser beam with the 레이저 perk.
+## One main-gun shot: a bullet, or a beam with the 레이저 perk (스위프트: 얼음 광선).
 func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, crit: bool = false, force_disrupt: bool = false) -> void:
 	# 2026-10-29 (user): 오리온 집중 교란's third shot stays its own shot under the laser perk (the beam had swallowed it).
-	if stat("perk_laser") > 0 and not force_disrupt: Synergy.fire_beam(self, at, direction, amount, crit, force_disrupt)
+	if Synergy.beam_weapon(stats) and not force_disrupt: Synergy.fire_beam(self, at, direction, amount, crit, force_disrupt)
 	else: fire_bullet(at, direction, amount, target_id, false, crit, force_disrupt)
 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
@@ -2166,7 +2198,7 @@ func card_compatible(card: Dictionary) -> bool:
 	if ShipKits.excluded(ship_id, card) or not Glitch.allowed(stats, card) or not Hack.allowed(stats, card): return false
 	if not Synergy.card_allowed(stats, card): return false
 	if effect == "bullet_size" and ship_id == "flare": return false
-	if stat("perk_laser") > 0 and effect in ["pierce", "homing", "velocity"]: return false
+	if Synergy.beam_weapon(stats) and effect in ["pierce", "homing", "velocity"]: return false
 	# A one-copy card may still add useful stats (HP, rate, luck, drones).
 	# Only true unlocks are redundant when their effect is already built in.
 	if effect in ["incendiary", "seeker", "homing", "knockback", "missile"] and stat(effect) > 0: return false
@@ -2251,7 +2283,7 @@ func perk_part() -> float:
 
 ## The pair offered at the current perk tier (the pairs keep their old level keys 10/20/30).
 func perk_level_key() -> int:
-	var keys: Array = Synergy.PERK_PAIRS.keys()
+	var keys: Array = Synergy.pairs_for(ship_id).keys()
 	keys.sort()
 	return int(keys[mini(perk_tier, keys.size() - 1)])
 
@@ -2261,7 +2293,7 @@ var auto_perk_draw := false
 ## The pair on offer now for the ALT picker (empty while the gauge is not full). A pair already taken moves the tier on.
 func perk_choices() -> Array[Dictionary]:
 	if over or dying or not perk_ready(): return []
-	var pair := Synergy.perk_pair(perk_level_key(), owned)
+	var pair := Synergy.perk_pair(ship_id, perk_level_key(), owned)
 	if pair.is_empty():
 		_consume_perk_charge()
 	return pair
@@ -2282,7 +2314,7 @@ func take_perk(index: int) -> bool:
 
 func _open_perk_draw() -> bool:
 	if not perk_ready(): return false
-	var pair := Synergy.perk_pair(perk_level_key(), owned)
+	var pair := Synergy.perk_pair(ship_id, perk_level_key(), owned)
 	if pair.is_empty():
 		_consume_perk_charge()
 		return false
@@ -2348,8 +2380,9 @@ func try_ultimate() -> bool:
 	Ultimates.activate(self, ship_id if ship_id != "" else Ships.DEFAULT)
 	return true
 
+## Right click: 스위프트's 빙결 반사탄 parry (Parry). False without the perk or while it recharges.
 func try_parry() -> bool:
-	return Synergy.parry(self)
+	return Parry.try(self)
 
 func _open_special_chest() -> bool:
 	# Source open_chest(7): the chest stays on the ground while every special card is capped.

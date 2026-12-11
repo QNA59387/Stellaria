@@ -455,7 +455,7 @@ func _apply_keys() -> void:
 
 func _register_inputs() -> void:
 	_apply_keys()
-	for action: String in ["move_to_pointer", "reroll_card"]:
+	for action: String in ["move_to_pointer", "reroll_card", "parry"]:
 		InputMap.add_action(action)
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT if action == "move_to_pointer" else MOUSE_BUTTON_RIGHT

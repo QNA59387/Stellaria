@@ -279,11 +279,12 @@ func _collect() -> void:
 				var count := int(s.owned.get(card.id, 0))
 				if tab == Info.OWNED and count == 0: continue
 				all_entries.append({"name": String(card.name), "colour": RARITY[7], "card": card, "count": count, "tier": 7, "dim": count == 0, "special": true})
-			var perk_keys: Array = s.Synergy.PERK_PAIRS.keys()
+			var ship_pairs: Dictionary = s.Synergy.pairs_for(String(s.ship_id))
+			var perk_keys: Array = ship_pairs.keys()
 			perk_keys.sort()
 			for stage in perk_keys.size():
 				var level: int = int(perk_keys[stage])
-				for perk: Dictionary in s.Synergy.PERK_PAIRS[level]:
+				for perk: Dictionary in ship_pairs[level]:
 					var taken := int(s.owned.get(perk.id, 0))
 					if tab == Info.OWNED and taken == 0: continue
 					all_entries.append({"name": String(perk.name), "colour": PERK_COLOUR, "perk": perk, "pair_key": level, "stage": stage + 1, "count": taken, "tier": -1, "dim": taken == 0})
@@ -646,9 +647,10 @@ func _perk_page(entry: Dictionary) -> void:
 	page_box.add_child(_rule(PERK_COLOUR))
 	page_box.add_child(Rich.label(String(perk.description), 24))
 	var other := ""
-	for pair_perk: Dictionary in view.state.Synergy.PERK_PAIRS[int(entry.pair_key)]:
+	for pair_perk: Dictionary in view.state.Synergy.pairs_for(String(view.state.ship_id))[int(entry.pair_key)]:
 		if String(pair_perk.id) != String(perk.id): other = String(pair_perk.name)
-	page_box.add_child(Rich.label("특전 게이지가 가득 찬 %d번째 선택에서 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 모든 기체에 같습니다. 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.stage), other], 17))
+	var shared := int(entry.stage) == 1
+	page_box.add_child(Rich.label("특전 게이지가 가득 찬 %d번째 선택에서 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 %s 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.stage), other, "모든 기체에 같습니다." if shared else "기체마다 다릅니다."], 17))
 	if int(entry.count) > 0: page_box.add_child(Rich.label("이번 판에서 고른 특전입니다.", 17))
 
 func _chip(text: String, colour: Color) -> Label:

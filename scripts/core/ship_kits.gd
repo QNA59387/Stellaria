@@ -38,7 +38,7 @@ const TRAITS := {
 	"flare": ["불씨", "불꽃이 닿으면 2.5초 불붙임, 불타는 적을 맞히면 화상 시간 +0.3초 (최대 8초)"],
 	"splitter": ["분열", "두 발씩 연발하며, 네 번째 공격은 4발씩 두 번 연발"],
 	"titan": ["장갑", "충돌 피해 60% 감소, 들이받으면 공격력 6배 피해 (닿을 때 한 번), 맞으면 2초간 이동 속도 +30%"],
-	"swift": ["질주", "처치 시 스테미나 +4, 얼어 있는 적에게 피해 +30%"],
+	"swift": ["질주", "처치 시 스테미나 +4, 냉기 위 적에게 피해 +30% (얼어붙은 적은 2배)"],
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
 }
 const WEAPON_TEXT := {
@@ -213,12 +213,12 @@ static func _interrupt_attacks(s: RefCounted, target: Dictionary) -> void:
 		for item: Dictionary in collection.duplicate():
 			if int(item.get("owner", item.get("boss_id", -999999))) == uid: collection.erase(item)
 
-## 스위프트 (2026-10-23): frozen or chilled enemies (in a cold zone, frozen, or under 절대영도) take FROZEN_BONUS more from its hits.
-const FROZEN_BONUS := 1.3
+## How much more the ship's next hit on `enemy` would do from ice (Freeze, 2026-12-11): frozen x2, and 스위프트's hits on a chilled
+## enemy (cold zone, 냉기 궤적) x1.3. Reading it counts no hit; Effects.impact applies the rule itself.
+const FROZEN_BONUS := 1.3 # the chill share (Freeze.CHILL_DAMAGE)
 static func frozen_factor(s: RefCounted, enemy: Dictionary) -> float:
-	if String(s.ship_id) != "swift": return 1.0
-	var cold: bool = float(enemy.get("frozen", 0.0)) > 0.0 or float(s.ult_freeze) > 0.0 or s.Synergy.in_frost(s, enemy.pos)
-	return FROZEN_BONUS if cold else 1.0
+	if s.Freeze.frozen(enemy): return s.Freeze.FROZEN_DAMAGE
+	return s.Freeze.chill_factor(s, enemy)
 
 ## 피어서's growth per enemy passed (+15% since 2026-10-23, was +12%).
 const PIERCE_GROWTH := 1.15

@@ -22,7 +22,13 @@ func _process(_dt: float) -> bool:
 	if frame == 5:
 		s = run.state
 		s.spawning = false
-		s._open_special_chest(); s.cards_requested.emit()
+		s._open_special_chest()
+		# The first card must have a next stage to preview (a one-stage card refuses the preview, 2026-12-11).
+		for card: Dictionary in s.special_pool:
+			if int(card.cap) >= 3 and not s.cards.any(func(c: Dictionary) -> bool: return String(c.id) == String(card.id)):
+				s.cards[0] = card.duplicate()
+				break
+		s.cards_requested.emit()
 	if frame == 300: run.reveal_all_cards()
 	if frame == 420:
 		var m := InputEventMouseMotion.new(); m.position = centre(); m.global_position = centre(); Input.parse_input_event(m)

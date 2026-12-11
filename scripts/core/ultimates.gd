@@ -7,7 +7,8 @@ extends RefCounted
 ##   플레어  태양 폭발    : a huge blast hurts everything on screen and sets it burning for 8 s; the burning spread when one dies.
 ##   스플리터 번개 폭풍    : for 3 s lightning keeps striking random enemies (three every 0.15 s), stunning them.
 ##   타이탄  철벽 요새    : 3 s in which nothing can hurt the ship; the damage it would have taken is stored and goes out as a shockwave.
-##   스위프트 절대영도    : 5 s in which every enemy, enemy shot and boss attack stands still (bosses too).
+##   스위프트 절대영도    : 5 s in which enemy shots and boss attacks stand still and every enemy is frozen (Freeze: x2 damage, the
+##                         third hit breaks the ice with a 150% burst and a 3 s slow; a boss stays put until the ult ends).
 ##   피어서  절대 균열    : a field at the ship's position (it stays there) that cuts enemies' maximum health by 5% every 0.25 s down to
 ##                         -50% (-25% for bosses) and returns 1 health to the ship for each enemy cut per tick.
 ## All timers live on the run state (`ult_*`) and are advanced by `step`.
@@ -74,7 +75,7 @@ static func activate(s: RefCounted, ship_id: String) -> void:
 		"flare": _flare(s)
 		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0; s.storm_kills = {}
 		"titan": s.ult_fortress = FORTRESS_TIME; s.ult_absorbed = 0.0
-		"swift": s.ult_freeze = FREEZE_TIME
+		"swift": s.Freeze.ultimate(s, FREEZE_TIME)
 		"piercer": s.ult_zone = {"pos": s.player, "radius": ZONE_RADIUS, "life": ZONE_TIME, "tick": 0.0}
 		_: _orion(s)
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 300.0 if ship_id != "flare" else 700.0)

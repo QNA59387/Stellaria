@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 순간 동결: the ship held inside a cracked ice block. Plain white silhouette, dark hairline (perk icon style). -->
+  <g fill="#ffffff" stroke="#05070b" stroke-width="2" stroke-linejoin="round">
+    <path fill-rule="evenodd" d="M218 76L218 180L128 232L38 180L38 76L128 24Z M128 62L178 172L128 150L78 172Z"/>
+  </g>
+  <path d="M218 76L190 102L200 124M38 180L70 166L64 146" fill="none" stroke="#05070b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

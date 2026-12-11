@@ -103,7 +103,8 @@ static func step_ghosts(s: RefCounted, dt: float) -> void:
 		var fallen := lerpf(ghost, float(enemy.hp), minf(1.0, dt * 9.0))
 		enemy.ghost = float(enemy.hp) if fallen - float(enemy.hp) < 0.4 else fallen
 
-static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -> float:
+## `trail`: the enemy is on 냉기 궤적 this tick (SwiftKit sets enemy.on_trail once a tick, body and all).
+static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false, trail: bool = false) -> float:
 	var power := 0.0
 	var found := false
 	for field: Dictionary in s.fields:
@@ -112,6 +113,8 @@ static func motion_scale(s: RefCounted, at: Vector2, projectile: bool = false) -
 			power = maxf(power,field.power) if projectile else (minf(power,field.power) if found else float(field.power))
 			found = true
 	if projectile and found: power = minf(0.9,power+0.01*s.stat("frost_bullet"))
+	# 냉기 궤적 (스위프트) slows the enemies on it like a cold zone; the bigger slow counts.
+	if trail and not projectile: power = maxf(power, s.SwiftKit.TRAIL_SLOW)
 	return maxf(0.3,1-s.stat("slow"))*(1-power)
 
 static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
@@ -144,8 +147,14 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if close > 0 and s.player.distance_to(enemy.pos) < CLOSE_RANGE: amount *= 1.0 + 0.70 * close # 2026-10-24: 70% (a narrow card beats the plain ones)
 	s.Synergy.focus_hit(s,bullet,enemy)
 	amount = s.Synergy.target_bonus(s,enemy,amount)
-	amount *= s.ShipKits.frozen_factor(s,enemy) # 스위프트: +30% on frozen or chilled enemies
+	# 빙결 (Freeze): a hit on ice does +100% and cracks it, the third breaks it (a 150% burst follows the hit, then 40% slower for
+	# 3 s); 스위프트's chill +30%. `no_crack`: a later segment of the same 얼음 광선 firing (one firing is one hit).
+	amount = s.Freeze.on_hit(s,enemy,amount,not bool(bullet.get("no_crack",false)))
+	if bullet.has("boss_share") and int(enemy.kind) in [13,14]: amount *= float(bullet.boss_share)
 	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
+	var broke: bool = s.Freeze.after_hit(s,enemy)
+	# A returned ice shot freezes what it hits, unless this very hit just broke the ice there.
+	if float(bullet.get("freezes",0.0)) > 0.0 and enemy.hp > 0 and not broke: s.Freeze.freeze(s,enemy,float(bullet.freezes))
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
 	if not bool(bullet.get("drone",false)): s.ShipKits.on_bullet_hit(s,bullet,enemy)
 	s.feedback.emit("hit_enemy",enemy.pos)
@@ -363,7 +372,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			var speed_now: float = Vector2(bullet.velocity).length()
 			for k in 8:
 				s.hostile.append({"pos": Vector2(bullet.pos), "velocity": Vector2.from_angle(float(k) * TAU / 8.0 + 0.2) * speed_now * 0.9,
-					"damage": float(bullet.damage) * 0.5, "radius": 6.0, "source": 6, "age": 0.0})
+					"damage": float(bullet.damage) * 0.5, "radius": 6.0, "source": 6, "age": 0.0, "owner": int(bullet.get("owner", -1))})
 			visual(s, "blast", bullet.pos, 40.0)
 			s.hostile.erase(bullet)
 			continue
@@ -371,6 +380,10 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
+		# 빙결 반사탄: a shot reaching the ship while the parry is open goes back to its shooter as ice (Parry).
+		if s.parry_time > 0.0 and s.Parry.catch(s,bullet,previous):
+			s.hostile.erase(bullet)
+			continue
 		# Source: hostile shots pass through the wreck during the death sequence.
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
 		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius):

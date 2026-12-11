@@ -184,11 +184,12 @@ static func odds_lines(s: RefCounted, rarities: Array) -> Array[String]:
 ## The 특전 list follows the gauge-based three-choice flow, not obsolete level gates.
 static func perk_lines(s: RefCounted) -> Array[String]:
 	var lines: Array[String] = ["특전 게이지가 가득 차면 ALT로 선택 창을 열어 두 특전 중 하나를 고릅니다 (판당 3번). 미리 보고 계획하세요.", ""]
-	var levels: Array = s.Synergy.PERK_PAIRS.keys()
+	var ship_pairs: Dictionary = s.Synergy.pairs_for(String(s.ship_id))
+	var levels: Array = ship_pairs.keys()
 	levels.sort()
 	for stage in levels.size():
 		var level: int = int(levels[stage])
-		var pair: Array = s.Synergy.PERK_PAIRS[level]
+		var pair: Array = ship_pairs[level]
 		var chosen := false
 		for perk: Dictionary in pair:
 			if s.perks.has(perk.id): chosen = true

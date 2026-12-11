@@ -424,7 +424,7 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed*(0.4 if infected else 1.0),
 			"damage":TEMPORAL_BULLET_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":7.0,
 			"source":19,"age":0.0,"temporal":true,"no_summon":bool(e.get("summoned",false)),"void_rift":infected and not bool(e.get("mini",false)),"retarget_at":1.0 if infected else lerpf(1.0,2.0,float(i)/float(count-1)),
-			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO})
+			"target_locked":false,"turn_left":0.0,"target_pos":Vector2.ZERO,"owner":int(e.id)})
 	s.event.emit("pulse_core_shot")
 
 static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
@@ -548,7 +548,7 @@ static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 		var angle: float = base_angle + deg_to_rad((float(i) - float(count - 1) * 0.5) * 8.0) if infected else float(i)*TAU/float(PULSE_BULLET_COUNT)
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
 			"damage":PULSE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":5.0,
-			"source":18,"age":0.0,"homing_timer":1.2 if infected else 0.0})
+			"source":18,"age":0.0,"homing_timer":1.2 if infected else 0.0,"owner":int(e.id)})
 	s.event.emit("enemy_shoot")
 
 static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
@@ -649,6 +649,8 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		var offset: Vector2 = s.player-e.pos
 		var muzzle_half_width := maxf(4.0,float(e.radius)*0.22) if infected else 7.0
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
+			# 빙결 반사탄: the beam that meets an open parry is sent back as an ice lance and stops (the parry blocks the hit too).
+			if s.Parry.laser(s, int(e.id), e): e.laser = 0.0
 			# Infected: a boundless hit, not a kill through the shield -- a shield still stops it once (2026-10-30 user).
 			s.hurt(INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
 
@@ -686,7 +688,7 @@ static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
 	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
-		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":false,"boundless":bool(e.get("infected",false))})
+		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":false,"boundless":bool(e.get("infected",false)),"owner":int(e.id)})
 	s.event.emit("sniper")
 
 static func _feed_lens(lens: Dictionary, count: int = 1) -> void:

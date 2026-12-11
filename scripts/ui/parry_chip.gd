@@ -13,7 +13,7 @@ func _init() -> void:
 	custom_minimum_size = Vector2(46, 46)
 	size = Vector2(46, 46)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tooltip_text = "패링"
+	tooltip_text = "빙결 반사탄 패링 (우클릭)"
 
 func _process(_dt: float) -> void:
 	if is_visible_in_tree() and (remaining > 0.0 or Engine.get_process_frames() % 2 == 0): queue_redraw() # the ready pulse at half rate (CPU pass 2026-10-23)

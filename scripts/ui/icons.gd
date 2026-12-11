@@ -8,7 +8,8 @@ const BUFF_COLORS := {
 	"explosion": Color("ff7048"), "repair": Color("52f497"), "phase": Color("b385ff"), "rapid": Color("48e6e7"),
 	"triple": Color("ffbd47"), "pierce": Color("68b5ff"), "overcharge": Color("ff5ca5"), "absorb": Color("be82ff"),
 }
-const STATUS_COLORS := {"burn": Color("ff8a3c"), "slow": Color("8fe3ff"), "stun": Color("ffe45c"), "exposed": Color("ff6b6b")}
+const STATUS_COLORS := {"burn": Color("ff8a3c"), "slow": Color("8fe3ff"), "stun": Color("ffe45c"), "exposed": Color("ff6b6b"),
+	"frozen_0": Color("d8f6ff"), "frozen_1": Color("d8f6ff"), "frozen_2": Color("ffffff"), "thaw": Color("7fc8ff")}
 const ULT_COLORS := {
 	"orion": Color("5cf0ff"), "flare": Color("ff8a3c"), "splitter": Color("ffe45c"), "titan": Color("6fb4ff"), "swift": Color("b6f0ff"), "piercer": Color("c58cff"),
 }
@@ -139,6 +140,22 @@ static func draw_status(canvas: CanvasItem, kind: String, c: Vector2, r: float, 
 				canvas.draw_line(p - Vector2(u * 0.35, 0), p + Vector2(u * 0.35, 0), col, 1.8, false)
 				canvas.draw_line(p - Vector2(0, u * 0.35), p + Vector2(0, u * 0.35), col, 1.8, false)
 			canvas.draw_circle(c, u * 0.25, Color.WHITE)
+		"frozen_0", "frozen_1", "frozen_2":
+			# 빙결 (Freeze): an ice block, and under it one pip per hit it has taken (three break it).
+			var block := PackedVector2Array()
+			for k in 6: block.append(c + Vector2.from_angle(float(k) * TAU / 6.0 + PI / 6.0) * u * 0.95 + Vector2(0, -u * 0.15))
+			canvas.draw_colored_polygon(block, Color(col, 0.55))
+			block.append(block[0])
+			canvas.draw_polyline(block, col, 1.4, false)
+			var hits := int(kind.substr(7))
+			for k in 2:
+				canvas.draw_circle(c + Vector2((float(k) - 0.5) * u * 0.9, u * 1.05), u * 0.22, col if k < hits else Color(col, 0.25))
+		"thaw":
+			# Thawing after broken ice: a cracked flake (takes more damage, slower).
+			for k in 6:
+				var d := Vector2.from_angle(float(k) * TAU / 6.0 - PI * 0.5)
+				canvas.draw_line(c, c + d * u * (1.15 if k % 2 == 0 else 0.7), col, 1.6, false)
+			canvas.draw_line(c + Vector2(-u, -u * 0.2), c + Vector2(u, u * 0.3), Color(1, 1, 1, 0.9), 1.3, false)
 		"exposed":
 			canvas.draw_arc(c, u * 0.8, 0.0, TAU, 14, col, 1.6, false)
 			canvas.draw_line(c + Vector2(-u * 1.15, 0), c + Vector2(u * 1.15, 0), col, 1.6, false)

@@ -649,6 +649,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("ultimate") and not event.is_echo():
 		state.try_ultimate()
 		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("parry") and not event.is_echo() and State.Parry.available(state):
+		state.try_parry() # 스위프트 빙결 반사탄 (right click)
+		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and state.fire_mode != "manual" and event.is_action_pressed("move_to_pointer"):
 		var bounds: Rect2 = state.player_bounds()
 		state.destination = get_global_mouse_position().clamp(bounds.position, bounds.end)
@@ -820,7 +823,7 @@ func _build_ui() -> void:
 	attribute_panel.set_expanded(false)
 	attribute_panel.chosen.connect(_choose_attribute)
 	root.add_child(attribute_panel)
-	perk_panel = PerkPanel.new()
+	perk_panel = PerkPanel.new(state.ship_id)
 	perk_panel.visible = tutorial == null
 	# 2026-10-28 (user): under the attribute window on the right, opening downward; _update_hud keeps it below the window.
 	perk_panel.position = Vector2(1280.0 - PerkPanel.WIDTH - 14.0, 128.0)
@@ -1094,7 +1097,7 @@ func buff_icon_entries() -> Dictionary:
 	var ult_info: Dictionary = State.Ships.by_id(ship_key).ultimate
 	var ult_rows: Array = [["ult_guard", state.ult_guard, State.Ultimates.GUARD_TIME, "받는 피해 절반"], ["ult_fire", state.ult_fire, State.Ultimates.FIRE_TIME, "불탄 적이 죽으면 불이 번집니다"],
 		["ult_storm", state.ult_storm, State.Ultimates.STORM_TIME, "무작위 적에게 번개가 내리칩니다"], ["ult_fortress", state.ult_fortress, State.Ultimates.FORTRESS_TIME, "모든 피해 무효 · 막은 피해를 모아 충격파로 돌려줍니다"],
-		["ult_freeze", state.ult_freeze, State.Ultimates.FREEZE_TIME, "적, 적 탄, 보스까지 모두 멈춥니다"]]
+		["ult_freeze", state.ult_freeze, State.Ultimates.FREEZE_TIME, "적 탄이 멈추고 적이 얼어붙습니다 · 언 적 피해 2배, 3번 맞으면 깨지며 150% 피해"]]
 	if not state.ult_zone.is_empty(): ult_rows.append(["ult_zone", float(state.ult_zone.life), State.Ultimates.ZONE_TIME, "영역 안 적의 최대 체력을 깎고 체력을 회복합니다"])
 	for row: Array in ult_rows:
 		var ult_left := float(row[1])
@@ -1203,10 +1206,11 @@ func _update_hud() -> void:
 		elif not perk_picker.open and _perk_paused:
 			_perk_paused = false
 			if modal_kind == "": state.paused = false
-	# 궁극 가속은 지속 효과라 예전 패링 쿨다운 칩을 표시하지 않는다.
-	parry_chip.visible = false
+	# The parry timer shows once 빙결 반사탄 is taken (궁극 가속 is passive and has none).
+	parry_chip.visible = State.Parry.available(state) and tutorial == null
 	pause_button.visible = tutorial == null
 	parry_chip.set("remaining", state.parry_cd)
+	parry_chip.set("period", State.Parry.COOLDOWN)
 	combo_guard_chip.visible = state.stat("special_combo") > 0.0 and tutorial == null
 	combo_guard_chip.text = "◆" if state.combo_guards > 0 else "◇"
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX

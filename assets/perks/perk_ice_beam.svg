@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- 얼음 광선: a beam with frost spikes along both edges. Plain white silhouette, dark hairline (perk icon style). -->
+  <g fill="#ffffff" stroke="#05070b" stroke-width="2" stroke-linejoin="round" transform="rotate(-45 128 128)">
+    <rect x="14" y="114" width="236" height="28" rx="6"/>
+    <path d="M44 114L58 84L72 114Z"/>
+    <path d="M108 114L124 78L140 114Z"/>
+    <path d="M176 114L190 84L204 114Z"/>
+    <path d="M76 142L90 172L104 142Z"/>
+    <path d="M142 142L158 178L174 142Z"/>
+    <path d="M206 142L220 172L234 142Z"/>
+    <circle cx="20" cy="128" r="24"/>
+  </g>
+</svg>

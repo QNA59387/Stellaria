@@ -118,18 +118,29 @@ func setup(source_catalog: Dictionary, id: String) -> void:
 	_fit_perk_picker()
 	perk_picker.picked.connect(func(index: int) -> void: if state != null: state.take_perk(index))
 	add_child(perk_picker)
-	perk_panel = PerkPanel.new()
-	perk_panel.open_down = true
-	perk_panel.position = Vector2(box_size.x * OVERSAMPLE - PerkPanel.WIDTH - 10.0, 10.0)
-	add_child(perk_panel)
+	_make_perk_panel(id)
 	audio = AudioDirector.new()
 	audio.name = "TestSFX"
 	add_child(audio)
 	choose(id)
 
 ## Starts the zone over with ship `id`.
+## The 특전 panel for ship `id` (the perk pairs differ per ship since 2026-12-11): made again when the ship changes.
+func _make_perk_panel(id: String) -> void:
+	var was_visible := true
+	if perk_panel != null:
+		was_visible = perk_panel.visible
+		remove_child(perk_panel)
+		perk_panel.queue_free()
+	perk_panel = PerkPanel.new(id)
+	perk_panel.open_down = true
+	perk_panel.position = Vector2(box_size.x * OVERSAMPLE - PerkPanel.WIDTH - 10.0, 10.0)
+	perk_panel.visible = was_visible
+	add_child(perk_panel)
+
 func choose(id: String, keep_upgrade: bool = false) -> void:
 	var ship_changed := id != ship_id
+	if ship_changed and perk_panel != null and String(perk_panel.get("ship_id")) != id: _make_perk_panel(id)
 	if ship_changed and perk_picker != null:
 		perk_picker.reset_context()
 		modal_kind = ""

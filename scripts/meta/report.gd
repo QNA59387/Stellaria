@@ -115,7 +115,7 @@ static func event_ranking_rows(rows: Array, tab: int) -> Array:
 ## The perks picked this run, or a dash.
 static func perk_text(s: RefCounted) -> String:
 	var names: Array[String] = []
-	for pair: Array in Synergy.PERK_PAIRS.values():
+	for pair: Array in Synergy.pairs_for(String(s.ship_id)).values():
 		for perk: Dictionary in pair:
 			if s.perks.has(perk.id): names.append(String(perk.name))
 	return " / ".join(names) if not names.is_empty() else "-"

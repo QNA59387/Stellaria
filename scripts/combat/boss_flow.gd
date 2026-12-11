@@ -234,7 +234,7 @@ static func _phase_three_clock(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var left: float = clampf(1.0 - float(e.p3_time) / AWAKEN_TIME, 0.0, 1.0)
 	var field: Rect2 = s.field
 	s.storm = {"pos": field.get_center(), "radius": field.size.length() * 0.5 * left}
-	if Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius) and not s.dying and not s.over:
+	if Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius) and not s.dying and not s.over and float(s.ice_stasis) <= 0.0:
 		# A steady drain, not a hit: no invincibility frames, and the last of it kills.
 		var drain: float = float(s.max_hp) * 0.25 * dt
 		if float(s.hp) > drain: s.hp = float(s.hp) - drain
@@ -283,7 +283,7 @@ static func _shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = 
 	var shot := {"pos":e.pos if origin == Vector2.INF else origin,
 		"velocity":Vector2.from_angle(angle)*speed,
 		"damage":RANGED_DAMAGE[int(e.kind)]*s.threat(0.12),
-		"radius":5.0,"source":int(e.kind),"age":0.0}
+		"radius":5.0,"source":int(e.kind),"age":0.0,"owner":int(e.id)}
 	s.hostile.append(shot)
 	s.event.emit("enemy_shoot")
 	return shot
@@ -377,6 +377,7 @@ static func advance_attacks(s: RefCounted, dt: float) -> void:
 		if previous < float(hazard.delay) and hazard.age >= hazard.delay: s.event.emit("boss_laser")
 		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65 and not bool(hazard.hit):
 			if s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
+				s.Parry.laser(s, int(hazard.owner), hazard) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
 				s.hurt(hazard.damage); hazard.hit = true
 		if hazard.age >= float(hazard.delay)+0.65: s.boss_hazards.erase(hazard)
 	s.BossSpecial.advance_marks(s,dt)

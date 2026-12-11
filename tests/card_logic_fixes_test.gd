@@ -110,6 +110,7 @@ func verify() -> void:
 		check(s.bullets.size() == row[1],"shot at %s is %s" % [row[0],"kept" if row[1] == 1 else "removed"])
 	s = fresh()
 	var far := foe(s,Vector2(1350,380)) # contact would need the shot at x >= 1326
+	far.thrown = true # it stays outside: no coming in first, no wall (2026-12-11 enter-first rule)
 	s.fire_bullet(Vector2(1200,380),Vector2.RIGHT,10.0)
 	for i in 40: tick(s,1.0/60)
 	check(far.hp == far.max_hp and s.bullets.is_empty(),"a shot leaving the screen cannot reach an enemy 60 px outside")

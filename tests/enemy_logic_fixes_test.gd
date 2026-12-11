@@ -104,9 +104,11 @@ func verify() -> void:
 	for i in 10: place(s,0,Vector2(100+80*i,200)) # ORDINARY_CAP is 10 (user's 작업본)
 	check(not s.has_spawn_slot(),"fixture: the enemy list is full")
 	s.enemies[0].pos = Vector2(-200,300)
+	s.enemies[0].thrown = true # a meteor that came in is held by the walls since 2026-10-29; only a thrown one flies out
 	tick(s)
 	check(s.enemies.size() == 9 and s.has_spawn_slot(),"a meteor pushed far outside frees its slot")
 	s = fresh(); s.stats.knockback = 3; e = place(s,1,Vector2(-140,380),1000.0); e.speed = 0.0
+	e.thrown = true # outside and free: otherwise it would come in first (2026-12-11) and the walls would hold it
 	s.player = Vector2(200,380)
 	s.fire_bullet(e.pos,Vector2.LEFT,1.0); tick(s)
 	check(e.velocity.x < -100,"fixture: knockback pushes the meteor away from the player")
