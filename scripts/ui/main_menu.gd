@@ -51,6 +51,7 @@ func _ready() -> void:
 	open_button.set("primary", true)
 	open_button.custom_minimum_size = Vector2(520, 64)
 	_button(column, "랭킹  /  R", open_ranking)
+	_button(column, "게임 안내  /  T", open_guide)
 	_button(column, "화면 설정", open_display)
 	_button(column, "종료", func() -> void: get_tree().quit())
 	open_button.grab_focus()
@@ -117,6 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if ranking != null or ship_select != null or guide != null or event.is_echo(): return
 	if event.is_action_pressed("leaderboard"): open_ranking()
+	elif event.is_action_pressed("tutorial"): open_guide()
 	elif event.is_action_pressed("confirm_action"):
 		# A focused entry is pressed by ENTER itself (on release); starting here would ignore the focus.
 		if get_viewport().gui_get_focus_owner() is Button: return
@@ -174,21 +176,33 @@ func close_ranking() -> void:
 	open_button.grab_focus()
 
 ## The start entry opens the ship selection (menu -> ship -> launch).
-## 게임 시작 (user 2026-10-29): the game guide comes first every time (skippable), then the ship choice. The hands-on tutorial run
-## and its menu entry are gone.
+## 게임 시작: the game guide comes first the very first time only (skippable), then the ship choice; after that 게임 시작 goes
+## straight to the ships and the menu's 게임 안내 shows the guide again (2026-12-11 user). The hands-on tutorial run is gone.
 var guide: Control
 func start_game(as_tutorial: bool = false) -> void:
 	if ship_select != null or ranking != null or guide != null: return
-	if not as_tutorial:
-		guide = load("res://scripts/ui/tutorial_slides.gd").new()
-		guide.name = "GameGuide"
-		entries.hide()
-		add_child(guide)
-		guide.finished.connect(func() -> void:
-			guide = null
-			_open_ship_select(), CONNECT_DEFERRED)
+	if not as_tutorial and not App.guide_seen:
+		_show_guide(func() -> void: _open_ship_select())
 		return
 	_open_ship_select(as_tutorial)
+
+## 게임 안내: the guide again, back to the menu afterwards.
+func open_guide() -> void:
+	if ship_select != null or ranking != null or guide != null or display_panel != null: return
+	_show_guide(func() -> void:
+		entries.show()
+		open_button.grab_focus(), "메뉴로  ▶")
+
+func _show_guide(after: Callable, last_label: String = "") -> void:
+	guide = load("res://scripts/ui/tutorial_slides.gd").new()
+	guide.name = "GameGuide"
+	if last_label != "": guide.set("last_label", last_label)
+	entries.hide()
+	add_child(guide)
+	guide.finished.connect(func() -> void:
+		guide = null
+		App.remember_guide_seen()
+		after.call(), CONNECT_DEFERRED)
 
 func _open_ship_select(as_tutorial: bool = false) -> void:
 	if ship_select != null or ranking != null: return

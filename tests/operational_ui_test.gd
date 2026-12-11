@@ -259,6 +259,15 @@ func verify() -> void:
 	check(menu.guide == null and menu.ship_select != null,"ENTER on the question skips the guide to the ship choice")
 	menu.close_ship_select(); await process_frame
 	check(menu.ship_select == null and menu.entries.visible,"closing the ship choice returns to the menu")
+	# The guide is shown once (2026-12-11 user): 게임 시작 then goes straight to the ships; 게임 안내 (T) shows it again.
+	check(app.guide_seen and menu_text.contains("게임 안내  /  T"),"the guide counts as seen and the menu has 게임 안내")
+	menu.start_game(); await process_frame
+	check(menu.guide == null and menu.ship_select != null,"게임 시작 goes straight to the ships after the first time")
+	menu.close_ship_select(); await process_frame
+	press(KEY_T); await process_frame
+	check(menu.guide != null and menu.ship_select == null,"T (게임 안내) shows the guide again")
+	menu.guide.close(); await process_frame; await process_frame
+	check(menu.guide == null and menu.ship_select == null and menu.entries.visible,"and closing it returns to the menu")
 	press(KEY_R)
 	check(menu.ranking != null,"R opens the ranking")
 	press(KEY_H)

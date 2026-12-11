@@ -19,6 +19,9 @@ var tutorial_mode := false
 ## The sortie's difficulty and the ones open so far (Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest after the final boss).
 var difficulty := "normal"
 var unlocked_difficulties: Array = ["easy", "normal"]
+## The game guide has been seen once (settings.json "guide_seen"): 게임 시작 then goes straight to the ships; the menu's 게임 안내
+## shows it again (2026-12-11 user: "튜토리얼은 한번만 보여주고 따로 버튼으로 다시 볼 수 있게 해").
+var guide_seen := false
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
@@ -177,6 +180,7 @@ func load_settings() -> void:
 		for id: Variant in opened:
 			if String(id) in Difficulty.IDS and String(id) not in unlocked_difficulties: unlocked_difficulties.append(String(id))
 	difficulty = Difficulty.safe_id(_read_settings().get("difficulty", "normal"))
+	guide_seen = bool(_read_settings().get("guide_seen", false))
 	if difficulty not in unlocked_difficulties: difficulty = "normal"
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	var saved_volumes: Variant = _read_settings().get("volumes", {})
@@ -291,6 +295,12 @@ func remember_difficulty(id: String) -> bool:
 	if id not in unlocked_difficulties: return false
 	difficulty = id
 	return _store_settings({"difficulty": id})
+
+## The guide was shown (or skipped): it does not come before 게임 시작 again.
+func remember_guide_seen() -> bool:
+	if guide_seen: return true
+	guide_seen = true
+	return _store_settings({"guide_seen": true})
 
 ## Opens a difficulty for good (the final boss fell on the one below).
 func unlock_difficulty(id: String) -> bool:

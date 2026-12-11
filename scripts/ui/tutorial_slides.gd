@@ -4,6 +4,8 @@ extends Control
 ## ENTER/SPACE goes on, ESC or 건너뛰기 skips straight to the ship choice. Every line here is checked against the game's own rules.
 
 signal finished
+## The last page's button: 출격 준비 before the first run, 메뉴로 when the menu's 게임 안내 opened it.
+var last_label := "출격 준비  ▶"
 
 const Fonts = preload("res://scripts/ui/fonts.gd")
 const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
@@ -152,7 +154,7 @@ func _layout() -> void:
 	_buttons.keys.position = Vector2(_art_rect().end.x + 36.0, r.end.y - 150.0); _buttons.keys.size = Vector2(220, 50)
 	_buttons.keys.visible = String(PAGES[page][1]) == "keys"
 	_buttons.prev.disabled = page == 0
-	_buttons.next.text = "출격 준비  ▶" if page == PAGES.size() - 1 else "다음  ▶"
+	_buttons.next.text = last_label if page == PAGES.size() - 1 else "다음  ▶"
 	if _stage != null:
 		_stage.position = _art_rect().position
 		_stage.size = ART / _stage.scale.x
