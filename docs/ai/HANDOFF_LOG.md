@@ -1878,3 +1878,11 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   - 스페셜 강화 확률 안 A(등급별, 에픽까지 대성공 5%).
 - 검증: 관련 테스트 전부 통과(ship 101/0, card_lines 105/0, special_core 23/0, hack_tools 7/0, laser_afterglow 5/0, special_reroll 7/0, boss_moves 169/0, boss_integration 100/0, enemy_combat 76/0, perk 57/0 등). 화면 캡처로 깜빡임 외 항목(보스바 보라색, 스페셜 새로고침 칸, 해킹 레이저·돌진) 확인.
 - 남은 일: 난이도 4단계, 신규 기체 8종(스웜→루멘→미러→리퍼→오라클→팬텀→그래비톤→스펙터), 기체별 특전, 균열·구역 전환, 메타(코인·레벨·스킬트리·상자·상점·업적), 학교 요소·랭킹 PIN 제거, 모바일 조작·최적화(이미지 굽기, C++), 광고·결제.
+
+## 2026-12-11 KST — 난이도 4단계·랭킹 PIN 제거 — Claude Opus 5.5
+
+- 난이도(`scripts/core/difficulty.gd`): 쉬움/보통/어려움/불가능. 보통=기존. 쉬움: 강한 운석 -40%, 감염 없음, 보스 60%, 차원 추격자 50%. 어려움: 운석 체력·피해 +30%, 이동 +15%, 공격 주기 -20%, 강한 운석 1분 일찍, 돌진 속도 +25%·거리 +30%, 보스 +50%, 감염 확률 2배·체력 +50%, 차원 추격자 최대 10·간격 2초. 불가능: 소형·중형·대형 없음, 감염 처음부터, 예측 조준·빠른 판단, 보스 2배. 쉬움·보통만 열림, 최종 보스 처치로 다음 난이도 해금(App.unlocked_difficulties, settings.json). 기체 선택 화면 왼쪽 아래에서 선택. 테스트 difficulty_test 13/0.
+- 미구현(다음): 어려움의 운석별 고유 특성 강화(산탄 탄 수 등), 불가능 보스 페이즈 +1·신규 패턴(차원 추격자 소환·즉사기·무적+패링).
+- 랭킹 관리자 PIN·Shift+E 관리 화면·도감 1128 관리자 모드(테스트 소환) 제거. 클라이언트는 PIN을 보내지 않고, 워커 코드는 토큰만 허용하도록 수정. 워커 배포는 Cloudflare 로그인이 없어 미실행(사용자 `npx wrangler login` 후 `npx wrangler deploy`, 남은 `ADMIN_PIN` 시크릿은 `npx wrangler secret delete ADMIN_PIN`).
+- 기체 합의안·기체별 특전·균열 목록을 `docs/ai/MOBILE_PLAN.md`에 기록.
+- 다음: 신규 기체(스웜부터), 기체별 특전 구조. 미결: 기체별 "전용 속성(새 카드 묶음)"을 만들지 여부.

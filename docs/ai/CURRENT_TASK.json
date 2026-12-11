@@ -1,9 +1,9 @@
 {
-    "task_id": "MOBILE-P0-20261211",
+    "task_id": "MOBILE-P1-20261211",
     "owner": "Claude",
     "agent": "Claude Opus 5.5 (Claude Code), solo since 2026-12-11 (Codex retired by the user)",
-    "status": "in_progress",
+    "status": "checkpoint",
     "started_at": "2026-12-11",
-    "scope": "Mobile conversion phase 0 (docs/ai/MOBILE_PLAN.md): meteor glow flicker, card % baseline per ship, infected speed, off-screen attacks, 차원 추격자 chase contact, final-boss mini cutters as real scaled cutters, revive vs 차원 추격자 (+ animation, push, 1 s invulnerability), Piercer ultimate purple on boss bars, laser afterglow 0.5 s, health/shield attack bucket cap, special-draw reroll with immediate count, hacking rules (ally damage from the player's attack weighted by shot interval; hacked laser fires lasers, hacked dashers dash at enemies).",
+    "scope": "Phase 0 fixes, hacking rules, 강화 odds, difficulty system and admin PIN removal done (see HANDOFF_LOG 2026-12-11). Next: new ships starting with 스웜, per-ship perk tables.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }
