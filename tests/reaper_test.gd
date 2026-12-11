@@ -221,6 +221,28 @@ func verify() -> void:
 	s.hp = 5.0; s.invincible = 0.0
 	s.hurt(1000.0)
 	check(s.dying, "once every 120 s")
+	# --- review fixes (2026-12-12) ----------------------------------------------------------------------------------------
+	s = fresh()
+	m = s.ship_module
+	var bled_twice := rock(s, Vector2(640, 300))
+	m._bleed(bled_twice, false)
+	step(s, Reaper.BLEED_TIME, false)
+	m._bleed(bled_twice, false) # refreshed right as it ran out
+	check(m.bleeding.size() == 1, "an enemy is on the bleed list once (%d)" % m.bleeding.size())
+	bled_twice.hp = bled_twice.max_hp
+	step(s, 2.0, false)
+	lost = bled_twice.max_hp - bled_twice.hp
+	check(lost >= m.hit_damage() * Reaper.BLEED * 9.0 * 0.99 and lost <= m.hit_damage() * Reaper.BLEED * 11.0 * 1.01, "and bleeds at the normal pace (%.1f in 2 s)" % lost)
+	var ally := rock(s, Vector2(400, 300), 1000.0)
+	m._bleed(ally, false)
+	ally.hacked_left = 50
+	ally.hp = 30.0
+	step(s, 0.5, false)
+	check(ally.hp > 0.0 and not m.bleeding.has(ally), "a meteor hacked while bleeding stops bleeding and is not executed")
+	s.Effects.impact(s, m.shot({"pos": Vector2(ally.pos), "velocity": Vector2.UP * 300.0, "damage": 1.0, "radius": 4.0, "hit": {}, "pierce": 0, "age": 0.0, "crit": false, "src": "main"}), ally)
+	check(ally.hp > 0.0, "a hit on a hacked ally under the line does not execute it")
+	s.active_buffs["triple"] = 5.0
+	check(m.throw_count() == 3, "the 다중 사격 pickup adds two scythes to a throw")
 	# --- cards ------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	check(not s.card_compatible({"id": "pierce", "effect": "pierce"}) and not s.card_compatible({"id": "homing", "effect": "homing"}), "scythes pass through everything: no pierce or homing cards")

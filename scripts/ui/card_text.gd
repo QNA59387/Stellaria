@@ -201,7 +201,8 @@ static func explain(s: RefCounted, term: String) -> String:
 		"충격파": return "기체 주위 250 거리의 운석에 공격력 200% 피해,\n그 안의 적 탄을 지웁니다."
 		"처형 기준":
 			var cut: float = s.Synergy.execute_threshold(s, maxf(1.0, s.stat("execute"))) if s != null else 0.25
-			return "체력이 이 비율 이하인 운석을 즉시 처치합니다 (지금 %d%%).\n보스는 제외." % roundi(cut * 100.0)
+			var boss_cut: float = s.Synergy.execute_threshold(s, maxf(1.0, s.stat("execute")), true) if s != null else 0.0
+			return "체력이 이 비율 이하인 운석을 즉시 처치합니다 (지금 %d%%).\n%s" % [roundi(cut * 100.0), "보스는 %d%%에서 처형" % roundi(boss_cut * 100.0) if boss_cut > 0.0 else "보스는 제외."]
 		"추가 탄환": return "쌍열 포신·이중 격발로 늘어난 탄.\n단계마다 피해 30% → 50% → 100%."
 		"보스 피해":
 			var boss: float = (s.stat("boss") if s != null else 0.0)
@@ -307,7 +308,9 @@ static func explain(s: RefCounted, term: String) -> String:
 			return "맞은 운석에서 가까운 운석으로 이어집니다.\n한 번 이어질 때마다 피해 %d%%" % roundi(55.0 * boost)
 		"처형":
 			var limit: float = s.Synergy.execute_threshold(s, s.stat("execute")) if s != null else 0.0
-			return "체력이 이 비율 이하인 운석을 바로 처치합니다.\n(보스 제외)\n현재 %d%% · 최대 50%%" % roundi(limit * 100.0)
+			var cap: float = s.Synergy.execute_cap(s) if s != null else 0.5
+			var boss_cap: float = s.Synergy.execute_cap(s, true) if s != null else 0.0
+			return "체력이 이 비율 이하인 운석을 바로 처치합니다.\n%s\n현재 %d%% · 최대 %d%%" % ["(보스는 최대 %d%%)" % roundi(boss_cap * 100.0) if boss_cap > 0.0 else "(보스 제외)", roundi(limit * 100.0), roundi(cap * 100.0)]
 		"폭발":
 			var share: int = 35
 			return "맞은 자리 둘레의 운석에게도 피해를 줍니다.\n탄 피해의 %d%%" % share

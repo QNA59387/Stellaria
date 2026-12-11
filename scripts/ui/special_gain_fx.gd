@@ -59,6 +59,7 @@ func _draw() -> void:
 		if spark_u >= 1.0: break
 		var at: Vector2 = from + Vector2(spark.dir) * float(spark.speed) * _ease(spark_u) * 0.9
 		var r: float = float(spark.size) * (1.0 - spark_u)
+		if r < 0.5: continue # a spark shrunk to nothing (a long frame) would be a degenerate polygon
 		var turn: float = float(spark.spin) * _t
 		draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r * 2.2).rotated(turn), at + Vector2(r, 0).rotated(turn), at + Vector2(0, r * 2.2).rotated(turn), at + Vector2(-r, 0).rotated(turn)]), Color(tint.lightened(0.4), 1.0 - spark_u))
 	# The plate: rays behind it while it holds, then it shrinks and flies.

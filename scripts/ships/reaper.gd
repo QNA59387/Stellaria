@@ -63,6 +63,9 @@ const EVADE_HEALTH := 0.5
 
 const EXCLUDED := ["homing", "pierce", "rebound", "knockback"]
 
+const ALIVE_CHECK := 0.5
+const NEAR_BAND := 90.0 # enemies this close to a lying scythe count a little toward its worth
+
 const TONE := Color(0.74, 0.46, 1.0)
 const RED_TONE := Color(1.0, 0.2, 0.3)
 
@@ -79,6 +82,7 @@ var _serial := 0
 var _volley := 0
 var _blood_cut := false
 var _foes: Array = [] # this frame's enemies and boss cores
+var _alive_clock := 0.0 # the bleed list drops enemies gone from the field (removed alive) every ALIVE_CHECK s
 
 func _upgrade(id: String) -> bool:
 	return s.StartUpgrades.active(s, id)
@@ -96,7 +100,7 @@ func cap_count() -> int:
 	return STORM_CAP if _perk("perk_reaper_storm") else CAP
 
 func throw_count() -> int:
-	return mini(MAX_THROW, 1 + int(s.stat("shots")))
+	return mini(MAX_THROW, 1 + int(s.stat("shots")) + (2 if s.active_buffs.has("triple") else 0)) # 다중 사격 pickup: +2 as on a volley
 
 func hit_damage() -> float:
 	return float(s.attack_damage()) * HIT * (1.0 + 0.35 * s.stat("plasma"))
@@ -199,17 +203,19 @@ func _fly_back(one: Dictionary, dt: float) -> void:
 	_sweep(one, from, next, flight_radius())
 	if arrived: one.gone = true
 
+## The enemies (and boss cores) that may be near the segment `a`-`b` widened by `radius`: RunState's shot grid when it matches
+## this frame's list (built last tick: GRID_SLACK covers a tick of movement), else all of them.
+func _near(a: Vector2, b: Vector2, radius: float) -> Array:
+	if s._grid.is_empty() or s._grid_list.size() != _foes.size(): return _foes
+	return s._grid_near(a, b, radius)
+
 ## Everything the scythe's path from `a` to `b` touches, once a flight.
 func _sweep(one: Dictionary, a: Vector2, b: Vector2, radius: float) -> void:
-	var margin := radius + 170.0
-	var low := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(margin, margin)
-	var high := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(margin, margin)
 	var heading := a.direction_to(b)
 	var hit: Dictionary = one.hit
-	for enemy: Dictionary in _foes:
+	for enemy: Dictionary in _near(a, b, radius):
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
 		var p := Vector2(enemy.pos)
-		if p.x < low.x or p.y < low.y or p.x > high.x or p.y > high.y: continue
 		var id := int(enemy.id)
 		if hit.has(id): continue
 		var reach := radius + float(enemy.radius)
@@ -241,21 +247,29 @@ func _lie(one: Dictionary, dt: float) -> void:
 	_lie_touch(one)
 
 ## What lies in the scythe: the first time an enemy is in it, the landing instant (or the red scythe's touch); every look, its bleed
-## is refreshed.
+## is refreshed. The same look prices the scythe for the cap (`worth`): the enemies in it (a boss counts 3) and a little for those
+## near it, more when they are heading in; on a tie the older one goes back first.
 func _lie_touch(one: Dictionary) -> void:
 	var at := Vector2(one.pos)
 	var radius: float = RED_AREA if bool(one.red) else area()
 	var seen: Dictionary = one.seen
-	for enemy: Dictionary in _foes:
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
-		var reach := radius + float(enemy.radius)
-		if at.distance_squared_to(enemy.pos) > reach * reach: continue
+	var worth := float(one.lay_at) * 0.000001
+	for enemy: Dictionary in _near(at, at, radius + NEAR_BAND):
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue # a hacked one gets its touch once freed
+		var gap: float = at.distance_to(enemy.pos) - float(enemy.radius)
+		if gap > radius:
+			if gap <= radius + NEAR_BAND and int(enemy.id) > 0:
+				var heading_in: bool = Vector2(enemy.get("velocity", Vector2.ZERO)).dot(at - Vector2(enemy.pos)) > 0.0
+				worth += (3.0 if int(enemy.kind) in [13, 14] else 1.0) * (0.3 if heading_in else 0.1)
+			continue
+		if int(enemy.id) > 0: worth += 3.0 if int(enemy.kind) in [13, 14] else 1.0
 		var id := int(enemy.id)
 		if not seen.has(id):
 			seen[id] = true
 			_touch(one, enemy, at.direction_to(enemy.pos))
-		elif not s.Hack.is_hacked(enemy):
+		else:
 			_bleed(enemy, bool(one.red))
+	one.worth = worth
 
 ## One touch of a scythe: the instant and the bleed (the red scythe: an execution, or a boss's cut).
 func _touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
@@ -291,36 +305,48 @@ func _after(enemy: Dictionary, before: float, source: String) -> void:
 # --- the bleed --------------------------------------------------------------------------------------------------------
 func _bleed(enemy: Dictionary, red: bool) -> void:
 	if enemy.hp <= 0 or int(enemy.id) < 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): return
-	if float(enemy.get("reap_time", 0.0)) <= 0.0 and float(enemy.get("reap_red", 0.0)) <= 0.0:
+	if not bool(enemy.get("reap_listed", false)):
+		# The list holds each enemy once (a timer that just ran out does not count as "not listed").
+		enemy.reap_listed = true
 		enemy.reap_tick = 0.0
 		bleeding.append(enemy)
 	if red: enemy.reap_red = BLEED_TIME
 	else: enemy.reap_time = BLEED_TIME
 
+func _unlist(enemy: Dictionary, index: int) -> void:
+	enemy.reap_listed = false
+	enemy.reap_time = 0.0
+	enemy.reap_red = 0.0
+	bleeding.remove_at(index)
+
 func _bleed_step(dt: float) -> void:
 	if bleeding.is_empty(): return
+	_alive_clock -= dt
 	var alive := {}
-	for enemy: Dictionary in s.enemies: alive[int(enemy.id)] = true
+	var check := _alive_clock <= 0.0
+	if check:
+		_alive_clock = ALIVE_CHECK
+		for enemy: Dictionary in s.enemies: alive[int(enemy.id)] = true
 	for k in range(bleeding.size() - 1, -1, -1):
 		var enemy: Dictionary = bleeding[k]
 		var normal := float(enemy.get("reap_time", 0.0))
 		var red := float(enemy.get("reap_red", 0.0))
-		if enemy.hp <= 0 or not alive.has(int(enemy.id)) or (normal <= 0.0 and red <= 0.0):
-			enemy.reap_time = 0.0
-			enemy.reap_red = 0.0
-			bleeding.remove_at(k)
+		# Gone, out of time, or hacked meanwhile (a hacked meteor fights for the ship: its bleed stops, as a touch would not start one).
+		if enemy.hp <= 0 or (check and not alive.has(int(enemy.id))) or (normal <= 0.0 and red <= 0.0) or s.Hack.is_hacked(enemy):
+			_unlist(enemy, k)
 			continue
 		enemy.reap_time = maxf(0.0, normal - dt)
 		enemy.reap_red = maxf(0.0, red - dt)
 		enemy.reap_tick = float(enemy.get("reap_tick", 0.0)) + dt
-		if float(enemy.reap_tick) < BLEED_TICK: continue
-		enemy.reap_tick = float(enemy.reap_tick) - BLEED_TICK
-		var share: float = (1.0 if normal > 0.0 else 0.0) + (RED_SHARE if red > 0.0 else 0.0)
-		var amount: float = hit_damage() * BLEED * share * _boss_bonus(enemy)
-		if s.rng.randf() < minf(1.0, 0.05 + s.stat("crit")): amount *= 2.0 + 0.01 * s.stat("crit_dmg")
-		var before := float(enemy.hp)
-		s.Effects.hit(s, "ult" if red > 0.0 and normal <= 0.0 else "main", enemy, amount, true, true, "drain")
-		_after(enemy, before, "main")
+		if float(enemy.reap_tick) >= BLEED_TICK:
+			enemy.reap_tick = float(enemy.reap_tick) - BLEED_TICK
+			var share: float = (1.0 if normal > 0.0 else 0.0) + (RED_SHARE if red > 0.0 else 0.0)
+			var amount: float = hit_damage() * BLEED * share * _boss_bonus(enemy)
+			if s.rng.randf() < minf(1.0, 0.05 + s.stat("crit")): amount *= 2.0 + 0.01 * s.stat("crit_dmg")
+			var before := float(enemy.hp)
+			s.Effects.hit(s, "ult" if red > 0.0 and normal <= 0.0 else "main", enemy, amount, true, true, "drain")
+			_after(enemy, before, "main")
+		if k < bleeding.size() and is_same(bleeding[k], enemy) and float(enemy.reap_time) <= 0.0 and float(enemy.reap_red) <= 0.0: _unlist(enemy, k)
 
 ## Bosses: the 보스 card, and 숨통 끊기 (Effects.impact adds the card itself; damage_factor gives it the rest).
 func _boss_bonus(enemy: Dictionary) -> float:
@@ -341,26 +367,9 @@ func _enforce_cap() -> void:
 		if int(one.state) == LYING and not bool(one.red): lying.append(one)
 	var extra := lying.size() - cap_count()
 	if extra <= 0: return
-	var worth := {}
-	for one: Dictionary in lying: worth[int(one.id)] = _worth(one)
-	lying.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(worth[int(a.id)]) < float(worth[int(b.id)]))
+	# `worth` comes from each scythe's last look (_lie_touch, at most LIE_CHECK s old; a scythe that just landed looked now).
+	lying.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.get("worth", 0.0)) < float(b.get("worth", 0.0)))
 	for k in extra: _recall(lying[k])
-
-## What a lying scythe is doing where it lies: the enemies in it (a boss counts 3) and a little for those near it, more when they
-## are coming toward it. On a tie the older one goes back first.
-func _worth(one: Dictionary) -> float:
-	var at := Vector2(one.pos)
-	var radius := area()
-	var value := float(one.lay_at) * 0.000001
-	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
-		var gap: float = at.distance_to(enemy.pos) - float(enemy.radius)
-		var weight := 3.0 if int(enemy.kind) in [13, 14] else 1.0
-		if gap <= radius: value += weight
-		elif gap <= radius + 90.0:
-			var coming: bool = Vector2(enemy.get("velocity", Vector2.ZERO)).dot(at - Vector2(enemy.pos)) > 0.0
-			value += weight * (0.3 if coming else 0.1)
-	return value
 
 func _recall(one: Dictionary) -> void:
 	if bool(one.red) or int(one.state) == BACK: return
@@ -375,7 +384,7 @@ func ship_action(_at: Vector2) -> bool:
 		if bool(one.red) or not int(one.state) in [OUT, LYING]: continue
 		_recall(one)
 		any = true
-	if any: s.event.emit("ship_special")
+	if any: s.event.emit("reaper_recall")
 	return any
 
 # --- 처형 ----------------------------------------------------------------------------------------------------------------
@@ -387,6 +396,7 @@ func bosslike(enemy: Dictionary) -> bool:
 	return int(enemy.kind) in BOSSLIKE
 
 func on_execute(_enemy: Dictionary) -> void:
+	if s.dying: return # the death has begun: no heal into it
 	s.heal(float(s.max_hp) * (BLOOD_HEAL if _perk("perk_reaper_blood") else EXEC_HEAL))
 	if _upgrade("su_reaper_soul"): s.add_ult(SOUL_CHARGE)
 
@@ -436,7 +446,7 @@ func _red_touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
 	if int(enemy.kind) in [13, 14] and not cut.has(int(enemy.id)):
 		cut[int(enemy.id)] = true
 		var before := float(enemy.hp)
-		s.Effects.hit(s, "ult", enemy, float(enemy.max_hp) * RED_BOSS_CUT, true, true, "blast")
+		s.Effects.hit(s, "ult", enemy, float(enemy.max_hp) * RED_BOSS_CUT, false, true, "blast") # no burning bonus: the cut is the 10%
 		_after(enemy, before, "ult")
 		if enemy.hp <= 0: return
 	_instant(enemy, Vector2(one.pos), heading, INSTANT * RED_SHARE, "ult")

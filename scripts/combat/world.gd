@@ -2002,6 +2002,7 @@ class BodyNode extends Node2D:
 		if world.perf_on: world._perf_add("cached_bodies", since)
 
 var _execute_at := 0.0
+var _execute_boss_at := 0.0
 var _bodies: Dictionary = {} # id -> {node, at, frame, next_frame, every}
 var _body_every := 1
 var _body_cache_on := false
@@ -2578,6 +2579,7 @@ func _draw_enemy_bar(enemy: Dictionary, kind: int) -> void:
 	else:
 		EnemyBars.draw_segmented(self, left, width, height, hp, max_hp, ghost, targeted, cut, state.elapsed)
 	var execute_at: float = _execute_at
+	if state.ship_module != null and bool(state.ship_module.bosslike(enemy)): execute_at = _execute_boss_at
 	if execute_at > 0.0:
 		EnemyBars.execute_zone(self, left, width, height, execute_at, hp / max_hp) # red, leaned like the bar (2026-10-28)
 		var notch: Vector2 = left + Vector2(width * execute_at + 3.0, 0)
@@ -3325,6 +3327,7 @@ func _draw() -> void:
 func _draw_world() -> void:
 	_body_frame_start()
 	_execute_at = state.Synergy.execute_threshold(state, state.stat("execute")) # once a frame, not per bar
+	_execute_boss_at = state.Synergy.execute_threshold(state, state.stat("execute"), true)
 	# Coats: last frame's count decides crowd mode; stale cache entries of gone enemies are dropped now and then.
 	_coat_crowd = _coated_now > COAT_CROWD or quality >= 2
 	_coated_now = 0

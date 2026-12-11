@@ -83,7 +83,7 @@ func muzzle() -> Vector2:
 
 ## How many beams: one, three with 분광; shot-count cards add one each (at EXTRA_SHARE).
 func beam_count() -> int:
-	return (PRISM_BEAMS if _upgrade("su_lumen_prism") else 1) + mini(4, int(s.stat("shots")))
+	return (PRISM_BEAMS if _upgrade("su_lumen_prism") else 1) + mini(4, int(s.stat("shots"))) + (2 if s.active_buffs.has("triple") else 0) # 다중 사격 pickup
 
 func _share(index: int) -> float:
 	var prism := PRISM_BEAMS if _upgrade("su_lumen_prism") else 1

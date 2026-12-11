@@ -69,7 +69,7 @@ func excluded(card: Dictionary) -> bool:
 	return String(card.get("effect", "")) in EXCLUDED
 
 func disc_count() -> int:
-	return mini(MAX_DISCS, 1 + int(s.stat("shots")) + int(s.stat("double_tap")))
+	return mini(MAX_DISCS, 1 + int(s.stat("shots")) + int(s.stat("double_tap")) + (2 if s.active_buffs.has("triple") else 0)) # 다중 사격 pickup: +2 while it lasts
 
 func disc_radius() -> float:
 	var size := DISC_RADIUS * (GUARD_SIZE if _upgrade("su_mirror_guard") else 1.0) * (GIANT_SIZE if _perk("perk_mirror_giant") else 1.0)

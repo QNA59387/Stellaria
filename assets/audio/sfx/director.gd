@@ -46,7 +46,9 @@ const EVENT_MAP := {
 	"ultimate_swift":"ultimate_swift", "ultimate_piercer":"ultimate_piercer",
 	"ultimate_swarm":"ultimate_splitter", "ultimate_lumen":"ultimate_flare", "ultimate_mirror":"ultimate_titan", "ultimate_reaper":"ultimate_piercer", # the new ships borrow a cue until they have their own
 	"upgrade":"upgrade", "divine":"divine",
-	"card_upgrade_success":"divine", "card_upgrade_fail":"shield_hit", "card_upgrade_break":"crystal_break", # 등급 상승 (2026-10-28) "boss":"boss", "boss_skill":"boss_skill",
+	"card_upgrade_success":"divine", "card_upgrade_fail":"shield_hit", "card_upgrade_break":"crystal_break", # 등급 상승 (2026-10-28)
+	"boss":"boss", "boss_skill":"boss_skill", # (these two had slipped into the comment above and stayed silent)
+	"reaper_recall":"ship_special",
 	"boss_laser":"boss_laser", "blast":"blast", "boss_phase":"boss_phase", "boss_roar":"boss_phase",
 }
 const EFFECT_MAP := {

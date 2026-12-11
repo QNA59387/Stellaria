@@ -67,7 +67,7 @@ static func hit(s: RefCounted, source: String, enemy: Dictionary, amount: float,
 ## emptied (the final boss's first bar evolves into phase 3; the last bar is a kill). Source rule: ally shields do not stop it and
 ## it is not in the damage statistic. The ship module hears of it (리퍼 heals).
 static func execute(s: RefCounted, enemy: Dictionary, source: String) -> void:
-	if enemy.hp <= 0: return
+	if enemy.hp <= 0 or s.Hack.is_hacked(enemy): return # a hacked meteor fights for the ship
 	enemy.hp = 0.0
 	enemy.last_damage_source = source
 	s.damaged.emit(enemy.pos,0.0,"execute",int(enemy.id),true)
@@ -202,7 +202,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	var threshold: float = s.Synergy.execute_line(s,execution,enemy)
 	# A boss (only 리퍼 executes them) only when this hit really landed: a shield, a transformation or the awakening stop it.
 	var landed: bool = not int(enemy.kind) in [13,14] or float(enemy.hp) < hp_before
-	if threshold > 0 and landed and enemy.hp > 0 and enemy.hp/enemy.max_hp < threshold:
+	if threshold > 0 and landed and enemy.hp > 0 and not s.Hack.is_hacked(enemy) and enemy.hp/enemy.max_hp < threshold:
 		execute(s,enemy,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main"))) # the executing shot owns the kill
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
