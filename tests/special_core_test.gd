@@ -55,27 +55,31 @@ func verify() -> void:
 		if bool(special.get("removed", false)): continue
 		if "선택 후" in CardRules.special_current_after_text(s, special): generic_previews.append(String(special.id))
 	check(generic_previews.is_empty(), "every active special has an explicit live preview, not a generic stage line: %s" % [generic_previews])
-	# 등급 상승: tries per level-up = stage, odds 60/25/15.
+	# 등급 상승 (강화): tries per level-up = stage.
 	s = fresh(); s.stats["special_upgrade"] = 2.0; level_up(s)
 	check(s.level_upgrades_left == 2, "stage 2: two tries a level-up")
-	var tally := {"success": 0, "fail": 0, "break": 0}
-	var rose := 0
-	var tried := 0
-	for i in 4000:
-		s.cards.clear(); s.level_upgrades_left = 1
-		s.cards.assign(s.draw_cards(s.available_cards(), 3))
-		var low := -1
-		for k in s.cards.size(): if int(s.cards[k].tier) < 5: low = k
-		if low < 0: continue
-		var before: int = int(s.cards[low].tier)
-		var r: String = s.upgrade_level_card(low)
-		tried += 1
-		tally[r] += 1
-		if r == "success" and int(s.cards[low].tier) == before + 1: rose += 1
-	var n := float(tried)
-	print("UPGRADE ", tally, " of ", tried)
-	check(absf(float(tally.success) / n - 0.60) < 0.04 and absf(float(tally.fail) / n - 0.25) < 0.04 and absf(float(tally["break"]) / n - 0.15) < 0.03, "about 60 / 25 / 15")
-	check(rose >= tally.success - 5, "a success becomes a card one rarity higher")
+	# 2026-12-11 (plan A): the odds by the card's current rarity, and a 5% 대성공 (two rarities) up to 에픽.
+	for tier: int in [0, 3, 5]:
+		var odds: Array = s.upgrade_odds(tier)
+		var tally := {"success": 0, "jackpot": 0, "fail": 0, "break": 0}
+		var rose := 0
+		var tried := 0
+		for i in 3000:
+			s.cards.clear(); s.level_upgrades_left = 1
+			s.cards.assign(s.draw_cards(s.available_cards(), 3))
+			var forced: Dictionary = s.cards[0].duplicate(true)
+			forced.tier = tier
+			s.cards[0] = forced
+			var r: String = s.upgrade_level_card(0)
+			tried += 1
+			tally[r] += 1
+			if (r == "success" and int(s.cards[0].tier) == tier + 1) or (r == "jackpot" and int(s.cards[0].tier) == tier + 2): rose += 1
+		var n := float(tried)
+		print("UPGRADE tier %d " % tier, tally, " of ", tried)
+		var up := float(tally.success + tally.jackpot) / n
+		check(absf(up - float(odds[0])) < 0.04 and absf(float(tally["break"]) / n - float(odds[2])) < 0.03, "tier %d: about %d%% up, %d%% break" % [tier, roundi(float(odds[0]) * 100.0), roundi(float(odds[2]) * 100.0)])
+		check(absf(float(tally.jackpot) / n - (0.05 if tier <= 3 else 0.0)) < 0.02, "tier %d: 대성공 about %d%%" % [tier, 5 if tier <= 3 else 0])
+		check(rose >= tally.success + tally.jackpot - 5, "tier %d: a success becomes a card one rarity higher, a 대성공 two" % tier)
 	# A broken card cannot be chosen; no try left -> nothing happens.
 	s = fresh(); s.cards.clear(); s.cards.assign(s.draw_cards(s.available_cards(), 3))
 	var broken: Dictionary = s.cards[0].duplicate(true); broken.destroyed = true; s.cards[0] = broken

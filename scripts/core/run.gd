@@ -1464,7 +1464,8 @@ func _show_cards() -> void:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
 			_icon_cell(lift, CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + CARD_CELL_GAP)
-			lift.tooltip_text = "이 카드 강화 시도 (성공 60% · 실패 25% · 파괴 15%) · 카드에 마우스를 두고 우클릭으로도 가능"
+			var odds: Array = State.upgrade_odds(int(state.cards[i].tier))
+			lift.tooltip_text = "이 카드 강화 시도 (성공 %d%% · 유지 %d%% · 파괴 %d%%%s) · 카드에 마우스를 두고 우클릭으로도 가능" % [roundi(float(odds[0]) * 100.0), roundi(float(odds[1]) * 100.0), roundi(float(odds[2]) * 100.0), " · 대성공 5%" if int(state.cards[i].tier) <= State.UPGRADE_DOUBLE_MAX_TIER else ""]
 			var target_card: Dictionary = state.cards[i]
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
 			lift.disabled = state.wish_reward_active or state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6
@@ -1654,7 +1655,7 @@ func _upgrade_level_card(index: int) -> void:
 		manual_reveals[index] = minf(manual_reveals[index], _turned_time()) if manual_reveals[index] >= 0.0 else _turned_time()
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
-		card_hint.text = {"success": "강화 성공!", "fail": "강화 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+		card_hint.text = {"success": "강화 성공!", "jackpot": "대성공! 두 등급 상승", "fail": "강화 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
 
 ## The reveal time of a card shown as already turned over. A negative reveal time means face down, so this never goes below 0: early
 ## in a draw (card_age under the flip time) a lift or reroll used to store a negative time, leaving the card covered in white and every

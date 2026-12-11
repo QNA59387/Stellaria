@@ -758,7 +758,7 @@ func _draw_upgrade_fx(rect: Rect2) -> void:
 		draw_line(Vector2(rect.position.x + 6.0, y), Vector2(rect.end.x - 6.0, y), Color(1, 1, 1, 0.9), 3.0, true)
 		draw_polyline(_closed(shape), Color(1, 1, 1, 0.5 + 0.5 * u), 2.0 + 4.0 * u + sin(t * 60.0) * u, true)
 		return
-	var colour: Color = {"success": Color(0.25, 1.0, 0.45), "fail": Color(1.0, 0.25, 0.25), "break": Color(0.02, 0.02, 0.03)}.get(String(fx.result), Color.WHITE)
+	var colour: Color = {"success": Color(0.25, 1.0, 0.45), "jackpot": Color(1.0, 0.85, 0.3), "fail": Color(1.0, 0.25, 0.25), "break": Color(0.02, 0.02, 0.03)}.get(String(fx.result), Color.WHITE)
 	if t < charge + flash:
 		var f := (t - charge) / flash
 		draw_colored_polygon(shape, Color(1, 1, 1, 0.92).lerp(colour, minf(1.0, f * 3.0)))

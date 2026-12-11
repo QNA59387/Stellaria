@@ -382,7 +382,7 @@ func setup(catalog: Dictionary, random_seed: int = -1) -> void:
 		else: special_pool.append(card)
 	# 2026-10-28 (user design): two core specials beside 선택 재구성.
 	special_pool.append({"id": "special_upgrade", "name": "강화", "tier": 7, "effect": "special_upgrade", "value": 0, "cap": 3,
-		"description": "레벨 업 카드의 등급을 올리는 시도 1회", "note": "성공 60% · 실패 25% · 파괴 15% · 단계당 +1회"})
+		"description": "레벨 업 카드의 등급을 올리는 시도 1회", "note": "등급이 높을수록 성공률이 낮아짐 · 단계당 +1회"})
 	special_pool.append({"id": "special_choice", "name": "선택지 확장", "tier": 7, "effect": "special_choice", "value": 0, "cap": 1,
 		"description": "카드 선택지 4장으로 증가", "note": "현재 3장 → 4장"})
 	for card: Dictionary in Glitch.CARDS: pool.append(card) # 글리치 (2026-10-28), epic family cards
@@ -1956,20 +1956,29 @@ func offer_size() -> int:
 ## 등급 상승 (2026-10-28 user design): on a level-up offer the player may try to raise one card's rarity, `special_upgrade` tries
 ## per level-up (1, 2, 3 by stage). 60%: the card becomes a random card one rarity higher; 25%: nothing changes; 15%: the card
 ## breaks, turns grey and cannot be chosen (user, same day: 30/10 -> 25/15). Returns "success" / "fail" / "break", or "" when the try was not possible.
-const UPGRADE_SUCCESS := 0.60
-const UPGRADE_FAIL := 0.25
+## 2026-12-11 (user chose plan A): the odds fall with the card's rarity -- [success, keep, break] by its current tier (일반 .. 신화) --
+## and up to 에픽 a 대성공 (UPGRADE_DOUBLE, taken from the success share) lifts it two rarities. A legendary card reached 신성 about
+## 36% of the time on one level-up before; now about 4.5%.
+const UPGRADE_ODDS := [[0.80, 0.15, 0.05], [0.70, 0.22, 0.08], [0.60, 0.28, 0.12], [0.45, 0.40, 0.15], [0.30, 0.50, 0.20], [0.15, 0.60, 0.25]]
+const UPGRADE_DOUBLE := 0.05
+const UPGRADE_DOUBLE_MAX_TIER := 3
+static func upgrade_odds(tier: int) -> Array:
+	return UPGRADE_ODDS[clampi(tier, 0, UPGRADE_ODDS.size() - 1)]
 var level_upgrades_left := 0
 func upgrade_level_card(index: int) -> String:
 	if over or wish_reward_active or level_upgrades_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return ""
 	var card: Dictionary = cards[index]
 	if bool(card.get("destroyed", false)) or int(card.tier) >= 6: return ""
 	level_upgrades_left -= 1
+	var odds := upgrade_odds(int(card.tier))
 	var roll := rng.randf()
-	var result := "success" if roll < UPGRADE_SUCCESS else ("fail" if roll < UPGRADE_SUCCESS + UPGRADE_FAIL else "break")
+	var result := "success" if roll < float(odds[0]) else ("fail" if roll < float(odds[0]) + float(odds[1]) else "break")
+	var steps := 1
+	if result == "success" and int(card.tier) <= UPGRADE_DOUBLE_MAX_TIER and roll < UPGRADE_DOUBLE: steps = 2
 	if result == "success":
 		var candidates: Array[Dictionary] = []
 		for candidate: Dictionary in available_cards():
-			if int(candidate.tier) != int(card.tier) + 1: continue
+			if int(candidate.tier) != int(card.tier) + steps: continue
 			if cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, candidate)): continue
 			candidates.append(candidate)
 		if candidates.is_empty():
@@ -1978,6 +1987,7 @@ func upgrade_level_card(index: int) -> String:
 			var fresh: Array[Dictionary] = [candidates[rng.randi_range(0, candidates.size() - 1)]]
 			Glitch.roll_offer(self, fresh)
 			cards[index] = fresh[0]
+			if steps == 2: result = "jackpot"
 	elif result == "break":
 		var broken := card.duplicate(true)
 		broken.destroyed = true
