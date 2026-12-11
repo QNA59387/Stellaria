@@ -726,6 +726,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if int(enemy.kind) in BossFlow.KINDS:
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
+		# Every meteor comes into the map before it does anything else (2026-12-11 user: snipers and others stopped outside the
+		# edge to aim at the ship and could not be shot). Bosses, 차원 추격자, the treasure meteor and thrown rocks keep their paths.
+		if not bool(enemy.get("entered", false)) and int(enemy.kind) not in [24, 26] and not bool(enemy.get("thrown", false)) and not Hack.is_hacked(enemy):
+			var inward: Vector2 = Vector2(enemy.pos).direction_to(play_rect().get_center())
+			enemy.velocity = inward * maxf(float(enemy.speed), 90.0)
+			enemy.pos += Vector2(enemy.velocity) * enemy_dt
+			continue
 		Hack.step_ally_attack(self, enemy, enemy_dt)
 		var cooldown: float = float(Difficulty.value(self, "cooldown"))
 		if cooldown < 1.0 and enemy.has("attack") and not Hack.is_hacked(enemy): enemy.attack = float(enemy.attack) - enemy_dt * (1.0 / cooldown - 1.0)
@@ -1044,6 +1051,9 @@ func _bump_enemies() -> void:
 			if d2 >= reach * reach: continue
 			var cutter_pair := int(a.kind) == 26 and int(b.kind) == 26
 			if not cutter_pair and (_keeps_path(a) or _keeps_path(b)): continue
+			# A 차원 추격자 that warns or dashes is never pushed: a bump between two of them turned a dash off its warned line onto a
+			# ship that was not on it (2026-12-11 user report).
+			if cutter_pair and (_cutter_locked(a) or _cutter_locked(b)): continue
 			var d := sqrt(d2)
 			var normal: Vector2 = offset / d if d > 0.001 else Vector2.from_angle(float(i * 7 + j) * 0.7)
 			var mass_a := float(a.radius) * float(a.radius)
@@ -1076,6 +1086,9 @@ func _contain_enemies() -> void:
 		if held.x != e.pos.x: e.velocity.x = absf(e.velocity.x) * signf(held.x - e.pos.x) * 0.8
 		if held.y != e.pos.y: e.velocity.y = absf(e.velocity.y) * signf(held.y - e.pos.y) * 0.8
 		e.pos = held
+
+func _cutter_locked(e: Dictionary) -> bool:
+	return String(e.get("rush_stage", "")) in ["warning", "dash"] or String(e.get("mc_stage", "")) in ["aim", "dash"]
 
 func _keeps_path(e: Dictionary) -> bool:
 	return int(e.kind) in BossFlow.KINDS or int(e.kind) == 24 or float(e.get("dash", 0.0)) > 0.0 or e.has("rush_entry") or e.hp <= 0
@@ -1223,6 +1236,10 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 	var enemy := {"id": uid, "kind": kind, "pos": at, "velocity": Vector2.ZERO, "hp": health, "max_hp": health, "radius": float(meteor.radius) * size_factor, "speed": float(meteor.speed) * 1.65 * speed_scale * 0.56 * speed_variation, "rotation": rng.randf() * TAU, "attack": rng.randf_range(0.8,1.6)}
 	enemy.age = 0.0
 	enemy.difficulty_scale = health_scale
+	# Made inside the map (hatchlings, summons, tests): it has already come in (the enter-first rule is for spawns at the edge).
+	var area := play_rect()
+	var margin: float = float(enemy.radius) * 0.6
+	if Rect2(area.position + Vector2(margin, margin), area.size - Vector2(margin, margin) * 2.0).has_point(at): enemy.entered = true
 	if not is_boss:
 		enemy.speed = float(enemy.speed) * float(Difficulty.value(self, "speed"))
 		enemy.damage_scale = float(Difficulty.value(self, "enemy_damage"))

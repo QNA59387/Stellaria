@@ -1000,6 +1000,8 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		else: e.pos = e.pos.move_toward(e.rush_entry,RUSH_SPEED*dt)
 		return
 	if e.rush_stage == "warning":
+		# The dash goes down the warned line, whatever nudged the cutter meanwhile (2026-12-11).
+		e.velocity = Vector2(e.pos).direction_to(e.aim) * RUSH_SPEED if Vector2(e.pos).distance_to(e.aim) > 1.0 else Vector2(e.velocity)
 		e.warning = maxf(0,float(e.warning)-dt)
 		if e.warning == 0:
 			e.rush_stage = "dash"; e.dash = 1.0; s.event.emit("rush")
