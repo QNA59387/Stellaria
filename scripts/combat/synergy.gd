@@ -407,7 +407,7 @@ static func refract_pieces(s: RefCounted, bullet: Dictionary, at: Vector2, veloc
 	# 2026-10-23: slower at first (10%), topping out at 60% of the lance's own top speed with every speed card counted;
 	# the pieces do not pierce, and the split flashes.
 	var speed: float = maxf(Vector2(velocity).length(), 300.0)
-	var top: float = float(s.ShipKits.weapon("piercer").max_speed) * (1.0 + s.stat("velocity")) * float(up.top_share)
+	var top: float = float(s.ShipKits.weapon("piercer").max_speed) * s.velocity_scale() * float(up.top_share)
 	for side in [-1.0, 1.0]:
 		var piece: Dictionary = bullet.duplicate(true)
 		piece.pos = at

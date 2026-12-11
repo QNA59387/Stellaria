@@ -106,7 +106,7 @@ static func stat_values(s: RefCounted) -> Array:
 		{"name": "치명타 확률", "value": minf(1.0, 0.05 + s.stat("crit")), "text": "%d%%" % roundi(minf(1.0, 0.05 + s.stat("crit")) * 100.0), "better": 1},
 		{"name": "발사 탄수", "value": shots, "text": "%d발" % int(shots), "better": 1},
 		{"name": "관통", "value": 1.0 + s.stat("pierce"), "text": "%d회" % (1 + int(s.stat("pierce"))), "better": 1},
-		{"name": "이동 속도", "value": 210.0 * minf(2.2, 1.0 + s.stat("speed")), "text": "%d" % int(210.0 * minf(2.2, 1.0 + s.stat("speed"))), "better": 1},
+		{"name": "이동 속도", "value": 210.0 * s.speed_scale(), "text": "%d" % int(210.0 * s.speed_scale()), "better": 1},
 		{"name": "대쉬", "value": s.max_stamina() / 20.0, "text": "%d칸" % int(s.max_stamina() / 20.0), "better": 1},
 		{"name": "체력 재생", "value": s.hp_regen_rate(), "text": "초당 %.1f" % s.hp_regen_rate(), "better": 1},
 		{"name": "보호막 재충전", "value": s.shield_regen_rate(), "text": "초당 %.2f" % s.shield_regen_rate(), "better": 1},
@@ -135,7 +135,7 @@ static func preview_weapon(s: RefCounted) -> Dictionary:
 	var synergy = load("res://scripts/combat/synergy.gd")
 	var kit: Dictionary = kits.weapon(String(s.ship_id))
 	var damage: float = s.attack_damage() * float(kit.damage) * kits.attack_factor(s)
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate) * kits.rate_factor(s) * synergy.crisis_rate(s) * synergy.focus_rate_factor(s)
+	var rate: float = 2.0 * s.rate_scale() * float(kit.rate) * kits.rate_factor(s) * synergy.crisis_rate(s) * synergy.focus_rate_factor(s)
 	var shots: float = float(mini(7, 1 + int(s.stat("shots")))) + float(kit.pellets)
 	if String(s.start_upgrade) == "su_splitter_triple": shots += 1.0
 	var barrel_bonus := float(s.barrel_bonus_shots())
@@ -179,14 +179,14 @@ static func raw_metrics(s: RefCounted) -> Array[Dictionary]:
 	var reach: float = 700.0 if float(kit.life) <= 0.0 else 304.75 * float(kit.speed) * float(kit.life)
 	if kit.has("falloff"): reach = 520.0 # no range limit, but it weakens with distance
 	var cells: float = s.max_stamina() / 20.0
-	var move: float = minf(2.2, 1.0 + s.stat("speed")) * (1.0 + 0.15 * (cells - 3.0))
+	var move: float = s.speed_scale() * (1.0 + 0.15 * (cells - 3.0))
 	var survive: float = s.max_hp + s.stat("shield") * 1.2 + s.stat("regen") * 30.0
 	var ult: float = float(ULT_RATING.get(String(s.ship_id), 6.0)) * load("res://scripts/core/ultimates.gd").charge_rate(String(s.ship_id))
 	return [
 		{"value": single, "text": "한 대상 초당 피해 %.0f (탄 피해 %.1f × 초당 %.1f회 × 적중 %.1f발, 치명 포함)" % [single, damage, rate, on_one]},
 		{"value": crowd, "text": "여러 적 처리: 관통 %d, 퍼짐, %s" % [int(pierce), "화상" if burn > 1.0 else "화상 없음"]},
 		{"value": reach, "text": "유효 사거리 약 %d" % int(reach)},
-		{"value": move, "text": "이동 ×%.2f, 대쉬 %d칸" % [minf(2.2, 1.0 + s.stat("speed")), int(cells)]},
+		{"value": move, "text": "이동 ×%.2f, 대쉬 %d칸" % [s.speed_scale(), int(cells)]},
 		{"value": survive, "text": "체력 %d + 보호막 %d, 재생 %.1f/초" % [int(s.max_hp), int(s.stat("shield")), s.stat("regen")]},
 		{"value": ult, "text": "궁극기 위력 %.0f × 충전 속도 %.2f" % [float(ULT_RATING.get(String(s.ship_id), 6.0)), load("res://scripts/core/ultimates.gd").charge_rate(String(s.ship_id))]},
 	]

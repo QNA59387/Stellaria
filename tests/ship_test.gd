@@ -58,7 +58,7 @@ func verify() -> void:
 	check(unknown.ship_id == "orion", "an unknown ship falls back to the default")
 	# --- Individual rules.
 	s = fresh("flare")
-	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and is_equal_approx(s.max_hp, 80.0) and int(210.0 * (1.0 + s.stat("speed"))) == 185, "플레어: fire, 80 health and speed 185")
+	check(s.attribute == "화염" and s.stat("incendiary") == 2.0 and is_equal_approx(s.max_hp, 80.0) and int(210.0 * s.speed_scale()) == 185 and is_zero_approx(s.stat("speed")), "플레어: fire, 80 health and speed 185")
 	s = fresh("splitter")
 	check(s.stat("shots") == 0.0 and is_equal_approx(2.0 * float(ShipKits.weapon("splitter").rate), 1.7) and is_equal_approx(0.05 + s.stat("crit"), 0.10), "스플리터: 1.7 attacks/s and 10% critical chance")
 	var split_pattern := []
@@ -67,7 +67,7 @@ func verify() -> void:
 	s = fresh("titan")
 	check(is_equal_approx(s.max_hp, 200.0) and is_equal_approx(s.max_stamina(), 40.0) and s.attribute == "방벽" and s.shield > 25.0, "타이탄: 200 health (2026-10-23 handoff), two dash cells, barrier, a bigger shield")
 	s = fresh("swift")
-	check(is_equal_approx(s.max_stamina(), 80.0) and s.stat("speed") > 0.4, "스위프트: four dash cells and fast")
+	check(is_equal_approx(s.max_stamina(), 80.0) and s.speed_scale() > 1.4, "스위프트: four dash cells and fast")
 	s = fresh("piercer")
 	var seeker_card: Dictionary = {}
 	for candidate: Dictionary in catalog.upgrades:

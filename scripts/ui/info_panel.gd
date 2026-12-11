@@ -69,10 +69,10 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 		if s.owned.has(card.id) and String(card.effect) in SPECIAL_EFFECTS: specials.append(String(card.name))
 	var lines: Array[String] = [
 		"공격력  %.1f" % s.attack_damage(),
-		"공격 속도  %.1f/초" % (2 * minf(4, 1 + s.stat("rate"))),
+		"공격 속도  %.1f/초" % (2.0 * s.rate_scale()),
 		"탄환 수  %d" % (1 + int(s.stat("shots"))),
 		"치명타  %d%%  (피해 %d%%)" % [roundi(minf(80, 5 + s.stat("crit") * 100)), roundi(200 + s.stat("crit_dmg"))],
-		"이동 속도  %.0f" % (210 * minf(2.2, 1 + s.stat("speed"))),
+		"이동 속도  %.0f" % (210.0 * s.speed_scale()),
 		"최대 체력  %.0f" % s.max_hp,
 		"초당 수리  %.1f" % s.stat("regen"),
 		"쉴드  %.0f/%.0f" % [s.shield, s.stat("shield")],
@@ -80,7 +80,7 @@ static func stat_lines(s: RefCounted) -> Array[String]:
 		"보호막 재충전 대기  %.1f초" % s.Synergy.shield_lock_time(s),
 		"대쉬 횟수  %d회" % int(floor(s.max_stamina() / s.CELL)),
 		"궁극기 충전 보너스  +%.0f%%" % (s.stat("ult_gain") * 100.0),
-		"탄환 속도  %.0f%%" % ((1.0 + s.stat("velocity")) * 100.0),
+		"탄환 속도  %.0f%%" % (s.velocity_scale() * 100.0),
 		"탄환 크기  %.0f%%" % ((1.0 + s.stat("size")) * 100.0),
 		"도탄  %d회" % int(s.stat("bounce")),
 		"관통  %d" % int(s.stat("pierce")),

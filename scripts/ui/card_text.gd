@@ -396,14 +396,15 @@ static func note(s: RefCounted, card: Dictionary) -> String:
 
 ## Where a catalog card's stat stands now and with the card (2026-10-24: 버프 드롭 확률 showed only its cap).
 static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
-	# 2026-10-24: totals from 100% (no plus sign), the ship's kit and its starting upgrade included, then what this card makes it.
+	# Totals from 100% (no plus sign): the cards alone, so every ship starts at 100% (2026-12-11 user: the ship's own rate and attack,
+	# its trait and its starting upgrade showed 68% / 132% before any card was taken).
 	var value := float(card.get("value", 0.0))
-	var kits: GDScript = s.ShipKits
+
 	var pct := func(now: float, after: float) -> String: return "현재 %d%% → %d%%" % [roundi(now * 100.0), roundi(after * 100.0)]
 	match String(card.get("effect", "")):
-		"damage": return pct.call((1.0 + s.stat("damage")) * kits.attack_factor(s), (1.0 + s.stat("damage") + value) * kits.attack_factor(s))
-		"rate": return pct.call((1.0 + s.stat("rate")) * kits.rate_factor(s), (1.0 + s.stat("rate") + value) * kits.rate_factor(s))
-		"speed": return pct.call((1.0 + s.stat("speed")) * kits.speed_factor(s), (1.0 + s.stat("speed") + value) * kits.speed_factor(s))
+		"damage": return pct.call(1.0 + s.stat("damage"), 1.0 + s.stat("damage") + value)
+		"rate": return pct.call(1.0 + s.stat("rate"), 1.0 + s.stat("rate") + value)
+		"speed": return pct.call(1.0 + s.stat("speed"), 1.0 + s.stat("speed") + value)
 		"velocity": return pct.call(1.0 + s.stat("velocity"), 1.0 + s.stat("velocity") + value)
 		"xp": return pct.call(1.0 + s.stat("xp"), 1.0 + s.stat("xp") + value)
 		"magnet": return pct.call(1.0 + s.stat("magnet"), 1.0 + s.stat("magnet") + value)

@@ -304,8 +304,10 @@ static func _draw_glow_shapes(canvas: CanvasItem, glow: Dictionary) -> void:
 		if not groups.has(width): groups[width] = [PackedVector2Array(), []]
 		var group: Array = groups[width]
 		var segments: PackedVector2Array = group[0]
-		# The glow is soft: a long loop is traced through every other point (2026-10-30 perf: half the glow triangles).
-		var stride := 3 if loop.size() > 36 else (2 if loop.size() > 10 else 1) # the boss's long rims every third point (2026-10-30)
+		# Only the boss's long rims (37+ points) are traced through every third point (2026-10-30 perf). A crystal's rim is traced in
+		# full: tracing every other corner of a 10-11 point silhouette drew an inscribed pentagon inside the meteor that flickered as
+		# the corner count crossed the threshold while it tumbled (2026-12-11 user report).
+		var stride := 3 if loop.size() > 36 else 1
 		var pieces := 0
 		var k := 0
 		while k < loop.size() - 1:

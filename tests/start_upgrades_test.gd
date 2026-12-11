@@ -277,7 +277,7 @@ func _initialize() -> void:
 	var pieces: Array = pr.bullets.filter(func(x: Dictionary) -> bool: return x.get("split", false))
 	check(removed and pieces.size() == 2 and pieces.all(func(x: Dictionary) -> bool: return is_equal_approx(float(x.damage), float(lance.damage) * 1.5)), "굴절 분열: the shot becomes two of 150%")
 	check(Vector2(pieces[0].velocity).normalized().dot(Vector2(pieces[1].velocity).normalized()) < 0.95, "they split apart")
-	check(is_equal_approx(float(pieces[0].max_speed), float(ShipKits.weapon("piercer").max_speed) * (1.0 + pr.stat("velocity")) * 0.18), "they speed up to 18% of the lance's top speed with speed cards (2026-10-24)")
+	check(is_equal_approx(float(pieces[0].max_speed), float(ShipKits.weapon("piercer").max_speed) * pr.velocity_scale() * 0.18), "they speed up to 18% of the lance's top speed with speed cards (2026-10-24)")
 	check(pieces.all(func(x: Dictionary) -> bool: return int(x.pierce) == 0), "split shots do not pierce")
 	pieces[0].pos = Vector2(-20, 400)
 	check(not Synergy.bounce_step(pr, pieces[0]), "a split shot bounces but does not split again")

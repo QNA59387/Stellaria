@@ -132,6 +132,13 @@ var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
 var ship_applied := false
+## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
+## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
+## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
+var ship_rate := 0.0
+var ship_damage := 0.0
+var ship_speed := 0.0
+var ship_velocity := 0.0
 var perk_draw := false # the level 10/20/30 choice between two perks is open
 var perks := {} # id -> true for the perks picked
 var special_pending := 0 # boss special draws waiting for the current draw to finish
@@ -581,7 +588,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if cruise_idle > StartUpgrades.value(self, "su_swift_cruise", "grace", 0.25): cruise_time = 0.0
 	ShipKits.step(self)
 	# 최후의 반격 works once a run (user 2026-10-28; it recharged every LAST_WORD_RECHARGE s).
-	var target_velocity := movement.limit_length() * 210.0 * minf(2.2, 1.0 + stat("speed")) * ShipKits.speed_factor(self)
+	var target_velocity := movement.limit_length() * 210.0 * speed_scale() * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if Hack.amp_on(self): target_velocity *= 1.0 + Hack.AMP_SPEED # a hacked 증폭 (2026-10-30)
 	if not dying and ult_rewind <= 0.0:
@@ -629,13 +636,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 플레어 is a flamethrower (user request 2026-10-23: not bullets, not one wave): a steady stream, see _flamethrower.
 	flame_on = ship_id == "flare" and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
 	_flamethrower(dt)
-	if ship_id == "flare": Hack.step_flame_clock(self, dt, 1.0 / (2.0 * minf(4, 1 + stat("rate")) * float(ShipKits.weapon(ship_id).rate)))
+	if ship_id == "flare": Hack.step_flame_clock(self, dt, 1.0 / (2.0 * rate_scale() * float(ShipKits.weapon(ship_id).rate)))
 	ShipKits.step_echoes(self, dt)
 	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if prof_on: _prof_mark("firing")
 	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
+		fire_timer = 1.0 / (2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
 		var fired_count := _volley(target, 1.0)
 		Hack.on_attack(self, target) # one basic attack (follow-up shots below do not count)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
@@ -1406,7 +1413,7 @@ const CONVERGE_MIN := 48.0
 ## The flame's reach: as far as the kit's flame flies (speed x life), about 270 px.
 func flame_reach() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	return 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life) * (Ultimates.FIRE_REACH if ult_fire > 0.0 else 1.0)
+	return 304.75 * velocity_scale() * float(kit.speed) * float(kit.life) * (Ultimates.FIRE_REACH if ult_fire > 0.0 else 1.0)
 
 ## The cone's half angle: 30 degrees, 15 more each side during 태양 폭발.
 func flame_half_angle() -> float:
@@ -1415,14 +1422,14 @@ func flame_half_angle() -> float:
 ## Damage a second of the stream on one enemy: four of the old five tongues' worth at the fire rate (the stream never misses inside).
 func flame_dps() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	var rate := 2.0 * minf(4, 1 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
+	var rate := 2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
 	if ult_fire > 0.0 and StartUpgrades.active(self, "su_flare_ring"): rate *= Ultimates.FIRE_RING_DAMAGE # 태양 폭발 with 전방위 화염
 	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets)) * 0.8 # a stream lands more than flying tongues did
 	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate * (1.0 + 0.7 * stat("double_tap"))
 
 func flame_rate_factor() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	return minf(3.0, minf(4.0, 1.0 + stat("rate")) * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self))
+	return minf(3.0, rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self))
 
 ## One flame ray, split at the first wall when the reflection perk is active.
 ## The two segments always share the original range; reflecting never creates a
@@ -1675,7 +1682,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	var accel_pair: bool = allow_special and StartUpgrades.active(self, "su_swift_twin") and swift_attacks % 2 == 0
 	if allow_special and StartUpgrades.active(self, "su_flare_ring"):
 		# 전방위 화염: the cone becomes a ring of flame round the ship, same reach, same damage per enemy.
-		var reach: float = 304.75 * (1 + stat("velocity")) * float(kit.speed) * float(kit.life)
+		var reach: float = 304.75 * velocity_scale() * float(kit.speed) * float(kit.life)
 		flame_rings.append({"r": 0.0, "reach": reach, "time": StartUpgrades.value(self, "su_flare_ring", "ring_time", 0.4), "age": 0.0, "hit": {}, "damage": attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self) * float(count) * 0.5})
 		event.emit("flame_shoot")
 		return count
@@ -1750,11 +1757,23 @@ func player_bounds() -> Rect2:
 func cull_rect() -> Rect2:
 	return Rect2(field.position - Vector2(40, 50), field.size + Vector2(80, 90))
 
+## Card fire rate (capped at +300%) times the ship's own rate.
+func rate_scale() -> float:
+	return minf(4.0, 1.0 + stat("rate")) * (1.0 + ship_rate)
+
+## Card move speed (capped at +120%) times the ship's own speed.
+func speed_scale() -> float:
+	return minf(2.2, 1.0 + stat("speed")) * (1.0 + ship_speed)
+
+## Card shot speed times the ship's own shot speed.
+func velocity_scale() -> float:
+	return (1.0 + stat("velocity")) * (1.0 + ship_velocity)
+
 func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
-	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self)
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.0 + ship_damage) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self)
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:
@@ -1770,7 +1789,7 @@ func _fire_main(at: Vector2, direction: Vector2, amount: float, target_id: int, 
 func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int = 0, drone: bool = false, crit: bool = false, force_disrupt: bool = false) -> void:
 	if bullets.size() >= 180: return
 	var shot_damage := amount * (1 + 0.35 * stat("plasma"))
-	var bullet := {"pos": at, "velocity": direction * 304.75 * (1 + stat("velocity")), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
+	var bullet := {"pos": at, "velocity": direction * 304.75 * velocity_scale(), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
 	if not drone:
 		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.
@@ -2050,6 +2069,10 @@ func apply_ship(id: Variant) -> bool:
 			"shield":
 				stats["shield"] = stat("shield") + value
 				shield = stat("shield")
+			"rate": ship_rate += value
+			"damage": ship_damage += value
+			"speed": ship_speed += value
+			"velocity": ship_velocity += value
 			_: stats[key] = stat(key) + value
 	for card_id: String in ship.cards:
 		for card: Dictionary in pool:

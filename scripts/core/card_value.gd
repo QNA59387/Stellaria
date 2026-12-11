@@ -36,7 +36,7 @@ static func metrics(s: RefCounted) -> Dictionary:
 	var shot: float = s.attack_damage() * float(kit.damage) * ShipKits.attack_factor(s) * (1.0 + 0.35 * s.stat("plasma"))
 	var p: float = minf(1.0, 0.05 + s.stat("crit"))
 	var crit: float = 1.0 + p * (1.0 + 0.01 * s.stat("crit_dmg"))
-	var rate: float = 2.0 * minf(4.0, 1.0 + s.stat("rate")) * float(kit.rate) * Synergy.crisis_rate(s) * Synergy.focus_rate_factor(s) * ShipKits.rate_factor(s)
+	var rate: float = 2.0 * s.rate_scale() * float(kit.rate) * Synergy.crisis_rate(s) * Synergy.focus_rate_factor(s) * ShipKits.rate_factor(s)
 	var shots: float = float(mini(7, 1 + int(s.stat("shots")))) + float(kit.pellets)
 	var barrel_bonus := float(s.barrel_bonus_shots())
 	var weighted_shots: float = shots - barrel_bonus + barrel_bonus * float(s.barrel_damage_factor())

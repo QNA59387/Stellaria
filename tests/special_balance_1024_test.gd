@@ -32,7 +32,8 @@ func _initialize() -> void:
 	await process_frame
 	var s := fresh()
 	for stage in 3: take(s, "special_power")
-	check(is_equal_approx(s.stat("damage"), 1.10) and is_equal_approx(s.stat("rate"), 0.75), "limit break totals (stages stack, 2026-10-29)")
+	# The ship's own +35% attack is kept apart from the card stats since 2026-12-11 (ship_damage).
+	check(is_equal_approx(s.stat("damage"), 0.75) and is_equal_approx(s.stat("rate"), 0.75) and is_equal_approx(s.ship_damage, 0.35), "limit break totals (stages stack, 2026-10-29)")
 	for stage in 3: take(s, "special_crit")
 	check(is_equal_approx(s.stat("crit"), 0.60) and is_equal_approx(s.stat("crit_dmg"), 155.0), "critical awakening totals (stages stack)")
 	for stage in 3: take(s, "special_score")
