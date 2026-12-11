@@ -49,7 +49,8 @@ static func card_allowed(stats: Dictionary, card: Dictionary) -> bool:
 	if effect == "summon_link" and float(stats.get("drone", 0)) + float(stats.get("orbit", 0)) <= 0: return false
 	if effect == "bullet_size" and beam_weapon(stats): return false
 	if effect == "arc_reach": return float(stats.get("cascade", 0)) > 0
-	if effect == "exec_pct" and minf(0.5, 0.25 * float(stats.get("execute", 0))) + 0.01 * float(stats.get("exec_pct", 0)) >= 0.5: return false
+	# (A ship with its own execution line has its own cap: RunState.card_compatible checks it with the ship's module.)
+	if effect == "exec_pct" and float(stats.get("exec_base", 0)) <= 0.0 and minf(0.5, 0.25 * float(stats.get("execute", 0))) + 0.01 * float(stats.get("exec_pct", 0)) >= 0.5: return false
 	if effect == "drone" and float(stats.get("drone", 0)) >= 7: return false
 	# Cards that count or strengthen summons wait until there is a summon (2026-10-30 user: 총사령관 offered with none).
 	if effect in ["summon_cmd", "summon_dmg"] and float(stats.get("drone", 0)) + float(stats.get("orbit", 0)) + float(stats.get("seeker", 0)) + float(stats.get("nebula", 0)) <= 0: return false
@@ -345,13 +346,24 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 			s.seekers.erase(seeker)
 
 # --- Absorb ---------------------------------------------------------------------------------------------
-## Health fraction at or under which a hit executes (0 = none). `rank` is the 처형 stage.
-static func execute_threshold(s: RefCounted, rank: float) -> float:
+## Health fraction at or under which a hit executes (0 = none). `rank` is the 처형 stage; `boss`: the line for a boss.
+static func execute_threshold(s: RefCounted, rank: float, boss: bool = false) -> float:
 	# Only two copies are offered: the first establishes a useful 25% identity and the second
 	# is the deliberate 50% cap.  Other execute-threshold bonuses still contribute but can
-	# never break that cap.
+	# never break that cap. A ship may start with its own line (`exec_base`, 리퍼 10%) and raise the caps (ShipModule.execute_cap:
+	# 리퍼 60%, bosses 10%; no other ship executes a boss).
 	var base := minf(0.5, 0.25 * rank) if rank > 0 else 0.0
-	return minf(0.5, base + 0.01 * s.stat("exec_pct"))
+	return minf(execute_cap(s, boss), s.stat("exec_base") + base + 0.01 * s.stat("exec_pct"))
+
+## The highest execution line the cards can reach for this ship (`boss`: on a boss).
+static func execute_cap(s: RefCounted, boss: bool = false) -> float:
+	if s.ship_module != null: return float(s.ship_module.execute_cap(boss))
+	return 0.0 if boss else 0.5
+
+## The line for `enemy` in particular: bosses (and what the ship counts as one) use the boss line.
+static func execute_line(s: RefCounted, rank: float, enemy: Dictionary) -> float:
+	var boss: bool = int(enemy.kind) in [13, 14] or (s.ship_module != null and bool(s.ship_module.bosslike(enemy)))
+	return execute_threshold(s, rank, boss)
 
 # --- Perks (specialties chosen at level 10, 20, 30) ---------------------------------------------------------
 ## The first pair is the same for every ship; the second and third differ per ship (2026-12-11 user: "각 기체마다 특전 다 다르게",
@@ -373,6 +385,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"reaper": {
+		20: [
+			{"id": "perk_reaper_spin", "name": "회전 낫", "description": "떨어진 낫의 범위 +30%"},
+			{"id": "perk_reaper_blood", "name": "피의 계약", "description": "처형 회복 1% → 3%, 최대 체력 -10%"},
+		],
+		30: [
+			{"id": "perk_reaper_storm", "name": "낫 폭풍", "description": "필드에 낫 최대 15개, 돌아오는 낫의 즉시 피해 2배"},
+			{"id": "perk_reaper_evade", "name": "죽음 회피", "description": "치명 피해를 막고 처형 기준 이하인 적을 모두 처형(처형마다 회복)한 뒤 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"mirror": {
 		20: [
 			{"id": "perk_mirror_spectrum", "name": "분광 반사", "description": "원반이 벽에 튕길 때 빛 조각 3개가 퍼져 나감 (각 40%)"},

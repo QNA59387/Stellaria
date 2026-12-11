@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]],
 }
 static var _textures := {}
 
@@ -117,6 +117,7 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"swarm": _swarm(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"lumen": _lumen(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"mirror": _mirror(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"reaper": _reaper(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -167,6 +168,41 @@ static func _lumen(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time
 	canvas.draw_circle(lens, 3.0, Color(1.0, 0.6 + 0.35 * heat, 0.25 + 0.6 * heat, 0.95) if not white else Color.WHITE)
 	canvas.draw_circle(at - f * 4.0, 3.0, Color(neon, 0.6 + 0.4 * heat))
 	_cockpit(canvas, at + f * 3.0, f, s, 9.0, 5.0, white, Color("ffd27a"))
+
+## 리퍼 (2026-12-12): a hooded reaper -- a narrow dark body under a hood with one violet eye, and two scythe blades for wings that
+## sweep back from the shoulders and hook forward at the tips.
+static func _reaper(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	_flame(canvas, at - f * 13.0, f, s, flare, time, flame, 0.0)
+	for k: float in [-1.0, 1.0]:
+		# A curved centre line from the shoulder to the tip, the blade around it tapering to a point (one shared tip vertex: a
+		# simple polygon whatever the heading).
+		var line: Array[Vector2] = []
+		for i in 9:
+			var t := float(i) / 8.0
+			line.append(at + f * (6.0 - 22.0 * t + 8.0 * t * t * t) + s * k * (5.0 + 16.0 * sin(t * PI * 0.62)))
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for i in 9:
+			var across: Vector2 = (line[mini(8, i + 1)] - line[maxi(0, i - 1)]).normalized().orthogonal()
+			var half := 3.6 * pow(1.0 - float(i) / 8.0, 0.7)
+			outer.append(line[i] + across * half)
+			inner.append(line[i] - across * half)
+		inner.reverse()
+		var blade := outer
+		blade.append_array(inner.slice(1))
+		_fill(canvas, blade, mid if k > 0 else shade)
+		_edge(canvas, blade, Color(neon, 0.9))
+	var body := PackedVector2Array([at + f * 15.0, at + f * 5.0 + s * 6.0, at - f * 12.0 + s * 4.0, at - f * 14.0, at - f * 12.0 - s * 4.0, at + f * 5.0 - s * 6.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2], body[3]]), mid)
+	_edge(canvas, body, Color(neon, 0.95))
+	var hood := at + f * 5.0
+	var hood_shape := PackedVector2Array()
+	for i in 9: hood_shape.append(hood + (f * cos(PI * float(i) / 8.0 - PI * 0.5) * 7.5 + s * sin(PI * float(i) / 8.0 - PI * 0.5) * 6.0))
+	_fill(canvas, hood_shape, deep)
+	_edge(canvas, hood_shape, Color(neon, 0.8), 1.0)
+	var glow := 0.65 + 0.35 * sin(time * 3.0)
+	canvas.draw_circle(hood + f * 2.5, 2.2, Color.WHITE if white else Color(neon.lightened(0.3), glow))
 
 ## 미러 (2026-12-12): a mirror shield -- a round faceted body like a polished buckler with two curved plates on the sides and a
 ## spinning disc cradle at the nose.

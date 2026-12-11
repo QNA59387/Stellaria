@@ -2220,7 +2220,7 @@ func card_compatible(card: Dictionary) -> bool:
 	if effect in ["incendiary", "seeker", "homing", "knockback", "missile"] and stat(effect) > 0: return false
 	if effect in ["freeze", "frost_shot"] and (stat("freeze") > 0 or stat("frost_shot") > 0): return false
 	if effect == "crit" and int(card.get("tier", 0)) < 7 and stat("crit") >= 0.95: return false
-	if effect in ["execute", "exec_pct"] and Synergy.execute_threshold(self, stat("execute")) >= 0.5: return false
+	if effect in ["execute", "exec_pct"] and Synergy.execute_threshold(self, stat("execute")) >= Synergy.execute_cap(self) - 0.0001: return false
 	if effect == "drone" and stat("drone") >= 7: return false
 	if effect == "rate" and stat("rate") >= 3.0: return false
 	if effect == "speed" and stat("speed") >= 1.2: return false

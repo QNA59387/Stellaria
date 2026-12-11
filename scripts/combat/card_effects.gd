@@ -63,6 +63,17 @@ static func hit(s: RefCounted, source: String, enemy: Dictionary, amount: float,
 	damage(s,enemy,amount,burn_bonus,count_health_damage,tag)
 	s.dmg_source = before
 
+## Kills `enemy` outright (처형): its health goes to 0 now and the death loop takes it like any kill -- a boss's bar ends as if
+## emptied (the final boss's first bar evolves into phase 3; the last bar is a kill). Source rule: ally shields do not stop it and
+## it is not in the damage statistic. The ship module hears of it (리퍼 heals).
+static func execute(s: RefCounted, enemy: Dictionary, source: String) -> void:
+	if enemy.hp <= 0: return
+	enemy.hp = 0.0
+	enemy.last_damage_source = source
+	s.damaged.emit(enemy.pos,0.0,"execute",int(enemy.id),true)
+	visual(s,"execute",enemy.pos,minf(160.0,float(enemy.radius)*2))
+	if s.ship_module != null: s.ship_module.on_execute(enemy)
+
 static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
@@ -154,6 +165,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	amount = s.Freeze.on_hit(s,enemy,amount,not bool(bullet.get("no_crack",false)))
 	if bullet.has("boss_share") and int(enemy.kind) in [13,14]: amount *= float(bullet.boss_share)
 	if s.ship_module != null: amount *= s.ship_module.damage_factor(bullet,enemy)
+	var hp_before := float(enemy.hp)
 	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	var broke: bool = s.Freeze.after_hit(s,enemy)
 	if s.ship_module != null: s.ship_module.on_hit(bullet,enemy)
@@ -187,13 +199,11 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 				other.burn_time = s.Synergy.burn_time(s)
 			visual(s,"blast",enemy.pos,spread)
 	var execution := float(bullet.get("execute",0))
-	var threshold: float = s.Synergy.execute_threshold(s,execution)
-	if threshold > 0 and not int(enemy.kind) in [13,14] and enemy.hp > 0 and enemy.hp/enemy.max_hp < threshold:
-		# Source sets hp to 0 directly: ally shields do not stop an execute and it is not in the damage statistic.
-		enemy.hp = 0.0
-		enemy.last_damage_source = String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")) # the executing shot owns the kill
-		s.damaged.emit(enemy.pos,0.0,"execute",int(enemy.id),true)
-		visual(s,"execute",enemy.pos,enemy.radius*2)
+	var threshold: float = s.Synergy.execute_line(s,execution,enemy)
+	# A boss (only 리퍼 executes them) only when this hit really landed: a shield, a transformation or the awakening stop it.
+	var landed: bool = not int(enemy.kind) in [13,14] or float(enemy.hp) < hp_before
+	if threshold > 0 and landed and enemy.hp > 0 and enemy.hp/enemy.max_hp < threshold:
+		execute(s,enemy,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main"))) # the executing shot owns the kill
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
 	if rank > 0 and is_finite(mass):

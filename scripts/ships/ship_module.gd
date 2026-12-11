@@ -5,6 +5,9 @@ extends RefCounted
 
 var s: RefCounted # the RunState
 
+## The card effects every shot of the ship carries (RunState.fire_bullet copies the same stats into its bullets).
+const CARD_KEYS := ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]
+
 func _init(state: RefCounted) -> void:
 	s = state
 
@@ -36,6 +39,12 @@ func rate_factor() -> float:
 func shaped(_bullet: Dictionary) -> void:
 	pass
 
+## A hit for Effects.impact made by the module itself (a beam tick, a disc, a scythe): `fields` plus the on-hit card effects
+## (미사일, 연쇄, 화상, 처형 ...) that every bullet of the ship carries.
+func shot(fields: Dictionary) -> Dictionary:
+	for key: String in CARD_KEYS: fields[key] = s.stat(key)
+	return fields
+
 ## Multiplier on one of the ship's hits (Effects.impact) before it lands.
 func damage_factor(_bullet: Dictionary, _enemy: Dictionary) -> float:
 	return 1.0
@@ -60,6 +69,26 @@ func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:
 ## A laser touched the ship (the laser sites call it after Parry.laser; the hit itself still goes through RunState.hurt).
 func on_laser(_owner_id: int, _hazard: Dictionary) -> void:
 	pass
+
+## The highest execution line (처형) the cards can reach: 50% for ordinary enemies, none for bosses (리퍼 raises both).
+func execute_cap(boss: bool) -> float:
+	return 0.0 if boss else 0.5
+
+## True when `enemy` counts as a boss for the execution line besides the bosses themselves (리퍼: 차원 추격자, 보물 운석).
+func bosslike(_enemy: Dictionary) -> bool:
+	return false
+
+## The ship executed `enemy` (Effects.execute; its health is already 0).
+func on_execute(_enemy: Dictionary) -> void:
+	pass
+
+## The ship's own button (PC: right click; mobile: the ship button later): true when it did something.
+func ship_action(_at: Vector2) -> bool:
+	return false
+
+## A left click on the field: true when the ship took it (리퍼's ultimate throws a scythe there), so it does not also move the ship.
+func field_click(_at: Vector2) -> bool:
+	return false
 
 ## A fatal hit: true when the ship's own rule held it off (a tier 3 B revive perk).
 func save_from_death() -> bool:

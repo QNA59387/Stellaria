@@ -58,6 +58,11 @@ const UPGRADES := {
 		{"id": "su_swarm_guard", "name": "방어 드론", "desc": "날아오는 탄을 몸으로 막는 방어 드론 3대\n한 대당 3발까지 막고 부서지면 6초 뒤 재생", "note": "레이저와 몸통 공격은 막지 못함"},
 		{"id": "su_swarm_queen", "name": "여왕벌", "desc": "주포 사격 없음 · 드론 +2대\n드론 발사 속도 +30%"},
 	],
+	"reaper": [
+		{"id": "su_reaper_executioner", "name": "처형 집행자", "desc": "처형 기준 최대치 60% → 80%\n보스 처형 기준 최대치 10% → 20%"},
+		{"id": "su_reaper_soul", "name": "영혼 수확", "desc": "처형할 때마다 궁극기 1% 충전"},
+		{"id": "su_reaper_finish", "name": "숨통 끊기", "desc": "보스가 잃은 체력 1%마다\n그 보스에게 주는 피해 +1.5%", "note": "상한 없음"},
+	],
 	"mirror": [
 		{"id": "su_mirror_parry", "name": "완벽한 받아치기", "desc": "대쉬 후 받아치기 시간 0.2초 → 0.5초\n받아치면 대쉬 한 칸 돌려받음"},
 		{"id": "su_mirror_prism", "name": "프리즘 원반", "desc": "원반이 적을 맞히면 작은 원반 2개가 갈라져 나감\n작은 원반은 한 번 맞히면 사라짐 (50%)"},

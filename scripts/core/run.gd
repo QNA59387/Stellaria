@@ -656,6 +656,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("ultimate") and not event.is_echo():
 		state.try_ultimate()
 		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("parry") and not event.is_echo() and state.ship_module != null and state.ship_module.ship_action(get_global_mouse_position()):
+		get_viewport().set_input_as_handled() # the ship's own button (리퍼: the scythes come back)
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("move_to_pointer") and not event.is_echo() and state.ship_module != null and state.ship_module.field_click(get_global_mouse_position()):
+		get_viewport().set_input_as_handled() # a left click the ship takes (리퍼's ultimate throws an execution scythe there)
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("parry") and not event.is_echo() and State.Parry.available(state):
 		state.try_parry() # 스위프트 빙결 반사탄 (right click)
 		get_viewport().set_input_as_handled()

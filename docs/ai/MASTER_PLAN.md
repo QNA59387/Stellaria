@@ -1,5 +1,8 @@
 # MASTER_PLAN — Stellaria migration and Claude/Codex execution contract
 
+> 2026-12-12: the mobile conversion follows [MASTER_PLAN_V2.md](MASTER_PLAN_V2.md) (Korean; built from the user's messages since
+> 2026-12-11, MOBILE_PLAN.md and the repository). This file remains the migration-era contract and history.
+
 Plan version: 1.1, revised 2026-10-12 KST (functional-first revision by user decision; 1.0 finalized the same day). Language: English for both agents.
 Owner: the user. Planning update only; no gameplay work is authorized by creating this file.
 

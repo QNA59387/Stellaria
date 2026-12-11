@@ -154,8 +154,9 @@ func _strike(disc: Dictionary, enemy: Dictionary, share: float) -> void:
 	if crit: amount *= 2.0 + 0.01 * s.stat("crit_dmg")
 	if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, amount)
 	else:
-		s.Effects.impact(s, {"pos": Vector2(disc.pos), "velocity": Vector2(disc.vel), "damage": amount, "radius": disc_radius(), "hit": {},
-			"pierce": 0, "age": 0.0, "crit": crit, "src": "main"}, enemy)
+		s.Effects.impact(s, shot({"pos": Vector2(disc.pos), "velocity": Vector2(disc.vel), "damage": amount, "radius": disc_radius(), "hit": {},
+			"pierce": 0, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+		if not discs.is_empty() and is_same(disc, discs[0]): s.Hack.on_attack(s, enemy) # the first disc's strikes count as the ship's attacks for the hack
 	disc.last_id = int(enemy.id)
 	disc.last_at = float(s.elapsed)
 	if _perk("perk_mirror_spin"):

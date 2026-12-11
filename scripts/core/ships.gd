@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -70,6 +70,11 @@ const SHIPS := [
 		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 20.0, "shield": 60.0, "shield_regen": 1.0, "barrier_wait": 4.0, "speed": 0.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "거울 결계", "desc": "4초 동안 기체에 닿는 모든 적 탄과 레이저를 유도탄으로 돌려보내고 피해를 받지 않습니다. 원반의 맞은편에 유령 원반이 나타나 똑같이 움직이며 때립니다."},
 		"style": {"hull": Color("eef8ff"), "neon": Color("9de8ff"), "flame": Color("b0ecff"), "wide": 1.1, "wing": 1.0, "nose": 1.0}},
+	{"id": "reaper", "name": "리퍼", "role": "처형형", "attr": "흡수",
+		"desc": "던진 낫이 떨어진 자리에 남아 닿는 적에게 출혈을 걸고, 체력이 낮은 적은 즉시 처형하는 기체. 우클릭으로 낫을 회수합니다. 흡수 속성입니다.", "pros": "깔아 둔 낫이 적 무리를 계속 베고, 처형할 때마다 체력 회복", "cons": "피해 대부분이 출혈이라 한 대상을 빨리 녹이지는 못함",
+		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 10.0, "shield": 20.0, "shield_regen": 0.5, "speed": 0.05, "velocity": 0.0, "exec_base": 0.1}, "cards": [],
+		"ultimate": {"name": "처형의 시간", "desc": "10초 동안 좌클릭으로 크고 붉은 처형 낫 3개를 하나씩 던집니다. 닿은 적은 즉시 처형되고, 보스는 낫마다 최대 체력 10%와 낫 피해 300%를 받습니다. 던지지 않은 낫은 시간이 끝나면 사라집니다."},
+		"style": {"hull": Color("f3eaff"), "neon": Color("b45cff"), "flame": Color("c98cff"), "wide": 1.0, "wing": 1.1, "nose": 1.1}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

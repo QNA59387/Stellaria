@@ -204,3 +204,22 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   texts need tr() + format strings during the UI redesign; non-Latin scripts need fallback fonts.
 - Ships first (2026-12-12 user: "하던거 한다음에 기체 제작 먼저해줘 일단은 테스트로 다 사용 가능하게 해봐"): build the eight new
   ships next, every ship selectable for testing (unlocks come with the meta phase).
+
+## Built 2026-12-12 (new ships as implemented; numbers are Claude's where the user set none)
+
+- Framework: scripts/ships/ship_module.gd (hooks), scripts/ships/modules.gd; every ship is selectable for testing (two-column list;
+  unlocks come with the meta phase). 스웜 `0ce4f64`, 루멘 `fd26d6b`, 미러 `d62f921`: as agreed above, numbers in scripts/ships/<id>.gd.
+- 리퍼 (scripts/ships/reaper.gd): a scythe's hit is 1.8x attack (instants 30% each for throw, landing and the way back; bleed 7.5%
+  every 0.2 s for 3 s, one bleed per enemy, refreshed, never longer); 1.6 throws a second before cards; lying area r 40 (회전 낫
+  x1.3); shot cards add scythes to a throw (up to 10), 연속 사격 throws again at the next enemy. Recall = right click (a left click
+  already moves the ship or fires in manual mode; during the ultimate a left click throws an execution scythe). Over the cap: when a
+  throw has fully landed, the lying scythes with the fewest enemies in or near them (a boss counts 3, enemies heading in count
+  more, the older goes first on a tie) come back until 10 (낫 폭풍 15) remain. Execution line: `exec_base` 10% + the cards, caps
+  60% (처형 집행자 80%); bosses, and the boss-like 차원 추격자 and 보물 운석, 10% (20%). A boss execution sets its bar to 0 and the
+  usual death path runs (final boss bar 1 -> evolution into phase 3, the last bar -> defeat). An execution heals 1% of maximum
+  health (피의 계약 3%, maximum health -10% once). Ultimate 처형의 시간: 10 s, 3 red scythes one click at a time, ordinary enemies
+  executed on touch, bosses 10% of maximum health once per scythe plus 300% instants and bleed; a landed one lies 1 s, fades 0.5 s.
+  Start upgrades 처형 집행자 / 영혼 수확 (1% ultimate per execution) / 숨통 끊기 (+1.5% per 1% missing, bosses only). 죽음 회피
+  recharges in 120 s like the other revive perks.
+- Found while building 리퍼: 루멘's beam ticks and 미러's discs did not carry the on-hit cards (미사일, 연쇄, 화상, 처형, 파편 ...)
+  and never counted as attacks for hacking (its duration, the 해킹 card's count); both fixed (ShipModule.shot, Hack.on_attack).

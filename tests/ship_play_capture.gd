@@ -1,5 +1,6 @@
 extends SceneTree
-## Captures a ship in play after a few seconds of real ticks (the new ships, 2026-12-12): `-- <ship_id> [upgrade_id] [perk ...]`.
+## Captures a ship in play after a few seconds of real ticks (the new ships, 2026-12-12): `-- <ship_id> [upgrade_id] [perk ...]`;
+## a word `ult` among the perks fires the ultimate a second in (and a left click on the field half a second later).
 ## Rendering only through tests/Run-Hidden.ps1 (a hidden desktop: no window ever shows). Writes validation/ship-<id>.png and, with
 ## `select`, the ship selection screen to validation/ship-select.png.
 
@@ -34,13 +35,20 @@ func capture() -> void:
 	s.treasure_next = INF
 	s.max_hp = 1.0e9; s.hp = 1.0e9
 	s.start_upgrade = app.start_upgrade
-	for k in range(2, args.size()): s.stats[args[k]] = 1.0
+	var ult := false
+	for k in range(2, args.size()):
+		if args[k] == "ult": ult = true
+		else: s.stats[args[k]] = 1.0
 	s.player = Vector2(640, 560)
 	for k in 7:
 		var e: Dictionary = s.spawn_enemy(Vector2(240 + 130 * k, 220 + 40 * (k % 2)), [0, 1, 6, 7, 2, 8, 0][k])
 		e.entered = true; e.max_hp = 4000.0; e.hp = 4000.0; e.speed = 12.0
 	# A few seconds of real play, firing at the nearest.
 	for frame in 150:
+		if ult and frame == 60:
+			s.ult_charge = s.Ultimates.MAX
+			s.try_ultimate()
+		if ult and frame == 120 and s.ship_module != null: s.ship_module.field_click(Vector2(500, 240))
 		s.advance_frame(1.0 / 60.0, Vector2(sin(float(frame) * 0.05), 0.0), Vector2(640, 260), true)
 		if s.cards.size() > 0: s.cards.clear()
 	s.paused = true

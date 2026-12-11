@@ -4,6 +4,6 @@
     "agent": "Claude Opus 5.5 (Claude Code), solo since 2026-12-11 (Codex retired by the user)",
     "status": "in_progress",
     "started_at": "2026-12-11",
-    "scope": "Done and committed: phase 0 fixes, hacking rules, 강화 odds, difficulty system, admin PIN removal, enter-first rule, 스위프트 rework with per-ship perk framework (b496130), 불가능 unlock by 1,000,000 points on 어려움 (90d2f2d). In design (Ultracode workflows): 어려움 per-meteor trait buffs, 불가능 boss +1 phase and final boss patterns (cutter summon, instant kill, invulnerable barrier broken by deflection), tier 2/3 perks of 플레어/스플리터/타이탄/피어서. The master plan (docs/ai/MOBILE_PLAN.md + upcoming master plan) adds the whole-UI redesign (user 2026-12-12).",
+    "scope": "Phase 1 of docs/ai/MASTER_PLAN_V2.md: the eight new ships, all selectable for testing. Done and committed: framework + 스웜, 루멘, 미러, 리퍼. Next: 오라클, 팬텀, 그래비톤, 스펙터, then the shared rules (revive chain, cutter path lock) and the roster close (P1-04, P1-12). Waiting on workflow results: 불가능 boss design, tier 2/3 perks of 플레어/스플리터/타이탄/피어서.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

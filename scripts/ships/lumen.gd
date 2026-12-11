@@ -166,8 +166,9 @@ func _strike(slot: Dictionary, enemy: Dictionary, ramp: float, share: float, mai
 	if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, amount)
 	elif int(slot.ticks) % PROC_EVERY == 0:
 		# Every PROC_EVERY ticks the hit goes through Effects.impact, so on-hit cards fire at a sane rate.
-		s.Effects.impact(s, {"pos": Vector2(enemy.pos), "velocity": muzzle().direction_to(enemy.pos) * 300.0, "damage": amount, "radius": 4.0,
-			"hit": {}, "pierce": 0, "age": 0.0, "crit": crit, "src": "main"}, enemy)
+		s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": muzzle().direction_to(enemy.pos) * 300.0, "damage": amount, "radius": 4.0,
+			"hit": {}, "pierce": 0, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+		if main: s.Hack.on_attack(s, enemy) # one attack for the hack (its duration, the 해킹 card's count)
 	else:
 		s.Effects.hit(s, "main", enemy, amount, true, true, "crit" if crit else "")
 	# 과열: OVERHEAT s at full ramp sets it burning.
