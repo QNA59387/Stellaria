@@ -35,7 +35,8 @@ func drone_rate() -> float:
 func rate_factor() -> float:
 	return 1.0
 
-## A bullet RunState just made: the ship may change it (look, pierce, homing ...).
+## A bullet RunState's gun just made (RunState.fire_bullet, the ship's own shots, not drones): the ship may change it (aim, pierce,
+## damage ...; 오라클 leads its target).
 func shaped(_bullet: Dictionary) -> void:
 	pass
 
@@ -65,6 +66,20 @@ func on_dash(_direction: Vector2) -> void:
 ## is then removed and does no damage).
 func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:
 	return false
+
+## The ship's zone for enemy shots, read once a tick by Effects.hostile_step: x = radius (0: none), y = the speed of a shot inside it
+## (오라클: half speed within 150).
+func shot_zone() -> Vector2:
+	return Vector2(0.0, 1.0)
+
+## An enemy shot has reached the ship: true when it passes through this time and flies on (오라클's 예지 회피, its marked
+## shooters). Mark the shot (`passed`) so it keeps passing on the next frames.
+func shot_misses(_shot: Dictionary) -> bool:
+	return false
+
+## The ship's shield just broke (RunState.hurt).
+func on_shield_break() -> void:
+	pass
 
 ## A laser touched the ship (the laser sites call it after Parry.laser; the hit itself still goes through RunState.hurt).
 func on_laser(_owner_id: int, _hazard: Dictionary) -> void:

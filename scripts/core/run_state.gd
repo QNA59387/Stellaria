@@ -1414,6 +1414,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			shield_lock = Synergy.shield_lock_time(self)
 			event.emit("shield_break")
 			Synergy.on_shield_break(self)
+			if ship_module != null: ship_module.on_shield_break()
 			# 비상 요새: the shield breaking from 1+ to 0 starts a 1.0 s fortress (once per break).
 			if StartUpgrades.active(self, "su_titan_emergency") and ult_fortress <= 0.0:
 				ult_fortress = StartUpgrades.value(self, "su_titan_emergency", "fortress_time", 0.0)
@@ -1897,6 +1898,7 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		# picture and firing cue communicate the coming radius-50 disruption.
 		if StartUpgrades.active(self, "su_orion_twin") and String(ship_id) == "orion":
 			bullet.disrupt = force_disrupt or (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
+	if not drone and ship_module != null: ship_module.shaped(bullet)
 	bullets.append(bullet)
 	shots_fired += 1
 

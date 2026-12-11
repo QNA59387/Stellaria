@@ -347,6 +347,10 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 	var base_scale: float = maxf(0.3, 1 - s.stat("slow"))
 	var no_fields: bool = s.fields.is_empty()
 	var wells := mini(4, int(s.stat("gravity")))
+	# The ship's zone (오라클: shots inside it fly slower; outside at full speed again).
+	var zone: Vector2 = s.ship_module.shot_zone() if s.ship_module != null else Vector2(0.0, 1.0)
+	var zone_reach := zone.x * zone.x
+	var ship_at: Vector2 = s.player
 	for bullet: Dictionary in s.hostile.duplicate():
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
 		if float(bullet.get("curve_rate", 0.0)) != 0.0:
@@ -391,7 +395,8 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			s.hostile.erase(bullet)
 			continue
 		var previous: Vector2 = bullet.pos
-		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))
+		var zone_scale: float = zone.y if zone.x > 0.0 and Vector2(bullet.pos).distance_squared_to(ship_at) < zone_reach else 1.0
+		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))*zone_scale
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
 		# 빙결 반사탄: a shot reaching the ship while the parry is open goes back to its shooter as ice (Parry).
@@ -404,7 +409,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			continue
 		# Source: hostile shots pass through the wreck during the death sequence.
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
-		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius):
+		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius) and not (s.ship_module != null and s.ship_module.shot_misses(bullet)):
 			if s.shield_up():
 				s.shield_hit_pos = s.shield_draw_center()+s.shield_draw_center().direction_to(bullet.pos)*s.shield_draw_radius() # the ripple on the drawn rim
 				s.shield_hit = 1.0

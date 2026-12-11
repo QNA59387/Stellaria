@@ -1,0 +1,397 @@
+extends "res://scripts/ships/ship_module.gd"
+## 오라클 (predictive star shots, 빙결 attribute, an achievement ship; docs/ai/MOBILE_PLAN.md, user changes 2026-12-11,
+## MASTER_PLAN_V2 0-2). RunState's own gun (오리온's damage) with fast star shots that lead their target: every shot is turned to
+## where the target will be when it arrives (its speed read from its last tick's move).
+##   Trait 예지 영역: enemy shots inside ZONE px of the ship fly at half speed; outside they are back at full speed.
+##   Start upgrades: (1) 탄막 역류: when the ship's shield breaks, every enemy shot inside the zone stops and, HOLD s later, flies back
+##     at its shooter (a dead shooter's: the enemy nearest where it died), boss shots too, at RETURN_SHARE x the shot's damage;
+##     (2) 운명의 족쇄: the third hit of the ship's shots on one enemy slows it 75%; FATE_WAIT s later a homing star flies at it -- it
+##     passes through every other enemy (hurting them) and only its hit frees the target; if the target died, the star flies to the
+##     spot and on until it leaves the field. Bosses are not slowed (the star still comes); (3) 선견: a crit makes the next attack
+##     three piercing shots at three predicted spots (the target and the two enemies nearest it), 80% each.
+##   Ultimate 예언의 별: the MARKS enemies with the most health (bosses too) are marked; MARK_TIME s later each takes 1500% of the
+##     attack; until then their shots miss the ship.
+##   Perks: 예지 회피 (a shot that would kill the ship passes through it; every 60 s; shots only), 별의 인도 (+50% damage to enemies
+##     in the zone next to the ship, falling to +10% at its edge), 운명 개변 (zone r 300, shots 75% slower), 미래 시야 (once a run:
+##     a fatal hit turns time back 3 s -- the ship returns to where it was then, at half health).
+
+const ZONE := 150.0
+const ZONE_SLOW := 0.5
+const LEAD_MAX := 1.5 # s ahead at most
+
+const HOLD := 0.35
+const RETURN_SHARE := 2.0
+
+const FATE_HITS := 3
+const FATE_SLOW := 0.75
+const FATE_WAIT := 1.0
+const FATE_SPEED := 900.0
+const FATE_TURN := 9.0
+const FATE_RADIUS := 9.0
+const FATE_DAMAGE := 1.5 # x attack on its target
+const FATE_PASS := 0.6 # x attack on every other enemy it passes
+const BOSSLIKE := [13, 14, 24, 26]
+
+const SIGHT_SPOTS := 3
+const SIGHT_SHARE := 0.8
+const SIGHT_SPREAD := 60.0 # px apart when fewer than three enemies are there
+
+const MARKS := 5
+const MARK_TIME := 1.5
+const MARK_DAMAGE := 15.0
+
+const DODGE_RECHARGE := 60.0
+const GUIDE_NEAR := 0.5
+const GUIDE_EDGE := 0.1
+const FATE_ZONE := 300.0
+const FATE_ZONE_SLOW := 0.75
+const VISION_BACK := 3.0
+const VISION_HEALTH := 0.5
+
+const GOLD := Color(1.0, 0.9, 0.55)
+const PALE := Color(0.72, 0.85, 1.0)
+
+var held: Array = [] # 탄막 역류: {pos, owner, damage, time}
+var fates: Array = [] # 운명의 족쇄: {target_id, wait, pos, vel, hit, lost, home, last, gone}
+var marks: Array = [] # 예언의 별: {id, time}
+var sight_ready := false
+var dodge_ready_at := 0.0
+var vision_used := false
+var _dt := 1.0 / 60.0
+var _sight_at := -1.0 # the tick a 선견 volley is going out
+var _sight_spots: Array = []
+var _sight_extra := false
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func _perk(id: String) -> bool:
+	return s.stat(id) > 0.0
+
+func zone_radius() -> float:
+	return FATE_ZONE if _perk("perk_oracle_fate") else ZONE
+
+func zone_slow() -> float:
+	return FATE_ZONE_SLOW if _perk("perk_oracle_fate") else ZONE_SLOW
+
+func shot_zone() -> Vector2:
+	return Vector2(zone_radius(), 1.0 - zone_slow())
+
+# --- leading the target -------------------------------------------------------------------------------------------------
+## An enemy's velocity: its last tick's move (RunState keeps `previous_pos`).
+func velocity_of(enemy: Dictionary) -> Vector2:
+	if not enemy.has("previous_pos"): return Vector2.ZERO
+	return (Vector2(enemy.pos) - Vector2(enemy.previous_pos)) / maxf(0.0001, _dt)
+
+## Where a shot from `from` at `speed` meets `enemy` (it flies straight on at its velocity), at most LEAD_MAX s ahead.
+func lead(from: Vector2, speed: float, enemy: Dictionary) -> Vector2:
+	var at := Vector2(enemy.pos)
+	var velocity := velocity_of(enemy)
+	if velocity.length_squared() < 1.0 or speed <= 0.0: return at
+	var offset := at - from
+	var a := velocity.dot(velocity) - speed * speed
+	var b := 2.0 * offset.dot(velocity)
+	var c := offset.dot(offset)
+	var time := -1.0
+	if absf(a) < 0.0001:
+		if absf(b) > 0.0001: time = -c / b
+	else:
+		var root := b * b - 4.0 * a * c
+		if root >= 0.0:
+			root = sqrt(root)
+			for t: float in [(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)]:
+				if t > 0.0 and (time < 0.0 or t < time): time = t
+	if time <= 0.0: return at
+	return at + velocity * minf(time, LEAD_MAX)
+
+func shaped(bullet: Dictionary) -> void:
+	if _sight_extra: return # 선견's own extra shots are aimed already
+	var from := Vector2(bullet.pos)
+	var speed := Vector2(bullet.velocity).length()
+	var target := _enemy(int(s.target_id))
+	if sight_ready or is_equal_approx(_sight_at, float(s.elapsed)):
+		_sight(bullet, target)
+		return
+	if target.is_empty() or speed <= 0.0: return
+	var direct := from.direction_to(target.pos)
+	var ahead := from.direction_to(lead(from, speed, target))
+	if direct != Vector2.ZERO and ahead != Vector2.ZERO: bullet.velocity = Vector2(bullet.velocity).rotated(direct.angle_to(ahead))
+
+# --- 선견 -------------------------------------------------------------------------------------------------------------------
+## The volley after a crit: its first shot goes for the first predicted spot, two more shots for the other two; all pierce, 80%.
+func _sight(bullet: Dictionary, target: Dictionary) -> void:
+	var from := Vector2(bullet.pos)
+	var speed := Vector2(bullet.velocity).length()
+	var first := not is_equal_approx(_sight_at, float(s.elapsed))
+	if first:
+		sight_ready = false
+		_sight_at = float(s.elapsed)
+		_sight_spots = _spots(from, speed, target)
+	bullet.pierce = maxi(int(bullet.get("pierce", 0)), 99)
+	bullet.damage = float(bullet.damage) * SIGHT_SHARE
+	bullet.sight = true
+	if _sight_spots.is_empty(): return
+	bullet.velocity = from.direction_to(_sight_spots[0]) * speed
+	if not first: return
+	# The other two spots: shots of their own, the same damage as this one before the 80%.
+	var amount: float = float(bullet.damage) / SIGHT_SHARE / (1.0 + 0.35 * s.stat("plasma"))
+	_sight_extra = true
+	for k in range(1, _sight_spots.size()):
+		var count_before: int = s.bullets.size()
+		s.fire_bullet(from, from.direction_to(_sight_spots[k]), amount, int(target.get("id", 0)), false, bool(bullet.get("crit", false)))
+		if s.bullets.size() > count_before:
+			var extra: Dictionary = s.bullets[s.bullets.size() - 1]
+			extra.pierce = maxi(int(extra.get("pierce", 0)), 99)
+			extra.damage = float(extra.damage) * SIGHT_SHARE
+			extra.sight = true
+	_sight_extra = false
+
+## Three spots: the target's and the two nearest enemies' predicted places, or spots beside the target's when there are fewer.
+func _spots(from: Vector2, speed: float, target: Dictionary) -> Array:
+	var spots: Array = []
+	var aim_at: Vector2 = Vector2(s.player) + Vector2(s.aim) * 400.0
+	if not target.is_empty():
+		aim_at = lead(from, speed, target)
+		spots.append(aim_at)
+		var others: Array = []
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or int(enemy.id) == int(target.id) or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			others.append(enemy)
+		others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(target.pos).distance_squared_to(a.pos) < Vector2(target.pos).distance_squared_to(b.pos))
+		for enemy: Dictionary in others:
+			if spots.size() >= SIGHT_SPOTS: break
+			spots.append(lead(from, speed, enemy))
+	else:
+		spots.append(aim_at)
+	var side := from.direction_to(aim_at).orthogonal()
+	var k := 1
+	while spots.size() < SIGHT_SPOTS:
+		spots.append(aim_at + side * SIGHT_SPREAD * (float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)))
+		k += 1
+	return spots
+
+func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
+	if bool(bullet.get("drone", false)) or String(bullet.get("src", "main")) != "main": return
+	if bool(bullet.get("crit", false)) and not bool(bullet.get("sight", false)) and _upgrade("su_oracle_sight"): sight_ready = true
+	if not _upgrade("su_oracle_fate") or enemy.hp <= 0 or bool(enemy.get("fate_bound", false)): return
+	enemy.fate_hits = int(enemy.get("fate_hits", 0)) + 1
+	if int(enemy.fate_hits) < FATE_HITS: return
+	enemy.fate_hits = 0
+	enemy.fate_bound = true
+	if not int(enemy.kind) in BOSSLIKE:
+		enemy.slow_power = FATE_SLOW
+		enemy.slow_until = INF # until its star lands
+	fates.append({"target_id": int(enemy.id), "wait": FATE_WAIT, "pos": Vector2.INF, "vel": Vector2.ZERO, "hit": {}, "lost": false,
+		"home": Vector2(enemy.pos), "last": Vector2(enemy.pos), "gone": false})
+	s.effect.emit("ice_crack", enemy.pos, Vector2.ZERO, float(enemy.radius))
+
+# --- every tick ---------------------------------------------------------------------------------------------------------
+func step(dt: float) -> void:
+	if dt > 0.0: _dt = dt
+	if s.over: return
+	_step_held(dt)
+	_step_fates(dt)
+
+func _step_held(dt: float) -> void:
+	for k in range(held.size() - 1, -1, -1):
+		var one: Dictionary = held[k]
+		one.time = float(one.time) - dt
+		if float(one.time) > 0.0: continue
+		held.remove_at(k)
+		s.Parry.send(s, Vector2(one.pos), int(one.owner), 0.0, false, "oracle_return", 0.0, float(one.damage), true, "su_oracle_backflow")
+
+func _step_fates(dt: float) -> void:
+	var any_gone := false
+	for star: Dictionary in fates:
+		var target := _enemy(int(star.target_id))
+		if not target.is_empty(): star.last = Vector2(target.pos)
+		if float(star.wait) > 0.0:
+			star.wait = float(star.wait) - dt
+			if float(star.wait) > 0.0: continue
+			star.pos = Vector2(s.player)
+			var aim_at: Vector2 = Vector2(target.pos) if not target.is_empty() else Vector2(star.last)
+			star.vel = Vector2(s.player).direction_to(aim_at) * FATE_SPEED
+			if Vector2(star.vel) == Vector2.ZERO: star.vel = Vector2.UP * FATE_SPEED
+		var at := Vector2(star.pos)
+		if target.is_empty() and not bool(star.lost):
+			star.lost = true # it goes to where its target died, and on
+			star.home = Vector2(star.last)
+		var goal: Vector2 = Vector2(target.pos) if not target.is_empty() else Vector2(star.home)
+		if not (bool(star.lost) and at.distance_to(star.home) < 24.0) and not bool(star.get("past", false)):
+			var wanted: Vector2 = at.direction_to(goal) * FATE_SPEED
+			if wanted != Vector2.ZERO: star.vel = Vector2(star.vel).lerp(wanted, minf(1.0, dt * FATE_TURN)).normalized() * FATE_SPEED
+		elif bool(star.lost): star.past = true # past the spot: straight on until it leaves the field
+		var next: Vector2 = at + Vector2(star.vel) * dt
+		star.pos = next
+		var hit: Dictionary = star.hit
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			var reach := FATE_RADIUS + float(enemy.radius)
+			if Geometry2D.get_closest_point_to_segment(enemy.pos, at, next).distance_squared_to(enemy.pos) > reach * reach: continue
+			if int(enemy.id) == int(star.target_id):
+				s.Effects.hit(s, "su_oracle_fate", enemy, float(s.attack_damage()) * FATE_DAMAGE, true, true, "frost")
+				_free(enemy)
+				s.effect.emit("blast", enemy.pos, Vector2.ZERO, 34.0)
+				star.gone = true
+				break
+			if hit.has(int(enemy.id)): continue
+			hit[int(enemy.id)] = true
+			s.Effects.hit(s, "su_oracle_fate", enemy, float(s.attack_damage()) * FATE_PASS, true, true, "frost")
+		if not bool(star.gone) and not Rect2(s.field).grow(60.0).has_point(next): star.gone = true
+		if bool(star.gone): any_gone = true
+	if any_gone:
+		for star: Dictionary in fates:
+			if bool(star.gone):
+				for enemy: Dictionary in s.enemies: # untargetable or not: nothing stays bound once its star is gone
+					if int(enemy.id) == int(star.target_id): _free(enemy)
+		fates = fates.filter(func(star: Dictionary) -> bool: return not bool(star.gone))
+
+func _free(enemy: Dictionary) -> void:
+	enemy.fate_bound = false
+	enemy.slow_until = -1.0
+
+# --- 탄막 역류 ---------------------------------------------------------------------------------------------------------------
+func on_shield_break() -> void:
+	if not _upgrade("su_oracle_backflow"): return
+	var reach := zone_radius()
+	var caught := 0
+	for shot: Dictionary in s.hostile.duplicate():
+		if Vector2(shot.pos).distance_to(s.player) > reach: continue
+		s.hostile.erase(shot)
+		held.append({"pos": Vector2(shot.pos), "owner": int(shot.get("owner", -1)), "damage": _shot_damage(shot) * RETURN_SHARE, "time": HOLD})
+		caught += 1
+	if caught > 0:
+		s.event.emit("parry")
+		s.effect.emit("parry_return", s.player, Vector2(s.player) + Vector2.UP * 40.0, reach)
+
+func _shot_damage(shot: Dictionary) -> float:
+	var raw := float(shot.get("damage", 1.0))
+	if is_inf(raw) or bool(shot.get("boundless", false)): return float(s.attack_damage()) * 5.0
+	return raw * (1.0 if int(shot.get("source", -1)) in [13, 14] else float(s.Effects.HOSTILE_SCALE))
+
+# --- shots that miss: 예지 회피 and the marked -------------------------------------------------------------------------------
+func shot_misses(shot: Dictionary) -> bool:
+	if bool(shot.get("passed", false)): return true
+	var owner := int(shot.get("owner", -1))
+	for mark: Dictionary in marks:
+		if int(mark.id) == owner:
+			shot.passed = true
+			return true
+	if _perk("perk_oracle_dodge") and float(s.elapsed) >= dodge_ready_at and _would_kill(shot):
+		dodge_ready_at = float(s.elapsed) + DODGE_RECHARGE
+		shot.passed = true
+		s.effect.emit("rewind_arrive", s.player, Vector2.ZERO, 30.0)
+		s.feedback.emit("phase", s.player)
+		return true
+	return false
+
+## Whether this shot, hitting now, would end the run (the shield takes a whole hit when it is up; invulnerability takes everything).
+func _would_kill(shot: Dictionary) -> bool:
+	if float(s.invincible) > 0.0 or s.dying: return false
+	var lethal := bool(shot.get("lethal", false))
+	if float(s.shield) > 0.0 and float(s.shield_lock) <= 0.0 and not lethal: return false
+	var raw := float(shot.get("damage", 1.0))
+	var amount: float = INF if bool(shot.get("boundless", false)) or is_inf(raw) else raw * (1.0 if int(shot.get("source", -1)) in [13, 14] else float(s.Effects.HOSTILE_SCALE))
+	return amount >= float(s.hp)
+
+# --- 별의 인도 ---------------------------------------------------------------------------------------------------------------
+func damage_factor(_bullet: Dictionary, enemy: Dictionary) -> float:
+	if not _perk("perk_oracle_guide"): return 1.0
+	var reach := zone_radius()
+	var gap: float = Vector2(enemy.pos).distance_to(s.player)
+	if gap > reach: return 1.0
+	return 1.0 + lerpf(GUIDE_NEAR, GUIDE_EDGE, gap / reach)
+
+# --- 예언의 별 ---------------------------------------------------------------------------------------------------------------
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	var pool: Array = []
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		pool.append(enemy)
+	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.hp) > float(b.hp))
+	marks = []
+	for k in mini(MARKS, pool.size()): marks.append({"id": int(pool[k].id), "time": MARK_TIME})
+
+func step_ultimate(dt: float) -> void:
+	for k in range(marks.size() - 1, -1, -1):
+		var mark: Dictionary = marks[k]
+		mark.time = float(mark.time) - dt
+		if float(mark.time) > 0.0: continue
+		marks.remove_at(k)
+		var enemy := _enemy(int(mark.id))
+		if enemy.is_empty(): continue
+		s.Effects.hit(s, "ult", enemy, float(s.attack_damage()) * MARK_DAMAGE, true, true, "crit")
+		s.effect.emit("blast", enemy.pos, Vector2.ZERO, float(enemy.radius) + 40.0)
+
+func ult_left() -> float:
+	var left := 0.0
+	for mark: Dictionary in marks: left = maxf(left, float(mark.time))
+	return left
+
+func ult_total() -> float:
+	return MARK_TIME
+
+# --- 미래 시야 ---------------------------------------------------------------------------------------------------------------
+func save_from_death() -> bool:
+	if not _perk("perk_oracle_vision") or vision_used: return false
+	vision_used = true
+	var log: Array = s.rewind_log
+	var back := int(round(VISION_BACK / 0.05)) # Ultimates.REWIND_STEP
+	var bounds: Rect2 = s.player_bounds()
+	if not log.is_empty():
+		var sample: Dictionary = log[maxi(0, log.size() - 1 - back)]
+		s.effect.emit("rewind_arrive", s.player, Vector2.ZERO, 40.0)
+		s.player = Vector2(sample.pos).clamp(bounds.position, bounds.end)
+	s.velocity = Vector2.ZERO
+	s.hp = maxf(1.0, float(s.max_hp) * VISION_HEALTH)
+	s._revived()
+	return true
+
+# --- helpers ----------------------------------------------------------------------------------------------------------
+func _enemy(id: int) -> Dictionary:
+	if id == 0: return {}
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.id) == id and enemy.hp > 0 and not bool(enemy.get("untargetable", false)): return enemy
+	return {}
+
+# --- drawing ----------------------------------------------------------------------------------------------------------
+func draw(canvas: Node2D, glows: Array) -> void:
+	var time := float(Time.get_ticks_msec()) * 0.001
+	# The zone: a faint ring where enemy shots slow down.
+	canvas.draw_arc(s.player, zone_radius(), 0.0, TAU, 72, Color(PALE, 0.16), 1.5, true)
+	for one: Dictionary in held:
+		var at := Vector2(one.pos)
+		canvas.draw_circle(at, 6.0, Color(PALE, 0.9))
+		canvas.draw_arc(at, 10.0, 0.0, TAU, 16, Color(1, 1, 1, 0.8), 1.5, true)
+		glows.append([at, 20.0, Color(PALE, 0.5)])
+	for star: Dictionary in fates:
+		var target := _enemy(int(star.target_id))
+		if not target.is_empty():
+			# The bound enemy: a ring of chains while it waits for its star.
+			var around: float = float(target.radius) + 8.0
+			for k in 6:
+				var a := time * 1.5 + float(k) * TAU / 6.0
+				canvas.draw_arc(target.pos, around, a, a + 0.6, 6, Color(PALE, 0.85), 2.2, true)
+		if Vector2(star.pos) == Vector2.INF: continue
+		var at := Vector2(star.pos)
+		var heading := Vector2(star.vel).normalized()
+		canvas.draw_line(at - heading * 26.0, at, Color(PALE, 0.5), 4.0, false)
+		_star(canvas, at, 9.0, time * 8.0, GOLD)
+		glows.append([at, 26.0, Color(GOLD, 0.55)])
+	for mark: Dictionary in marks:
+		var enemy := _enemy(int(mark.id))
+		if enemy.is_empty(): continue
+		var at: Vector2 = Vector2(enemy.pos) + Vector2(0, -float(enemy.radius) - 22.0)
+		var left: float = clampf(float(mark.time) / MARK_TIME, 0.0, 1.0)
+		_star(canvas, at, 11.0, time * 3.0, GOLD)
+		canvas.draw_arc(enemy.pos, float(enemy.radius) + 12.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, Color(GOLD, 0.9), 2.5, true)
+		glows.append([at, 30.0, Color(GOLD, 0.6)])
+
+func _star(canvas: Node2D, at: Vector2, size: float, turn: float, tone: Color) -> void:
+	var points := PackedVector2Array()
+	for k in 8: points.append(at + Vector2.from_angle(turn + float(k) * TAU / 8.0) * size * (1.0 if k % 2 == 0 else 0.38))
+	canvas.draw_colored_polygon(points, tone)
+	canvas.draw_circle(at, size * 0.3, Color.WHITE)

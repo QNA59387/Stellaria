@@ -223,3 +223,12 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   recharges in 120 s like the other revive perks.
 - Found while building 리퍼: 루멘's beam ticks and 미러's discs did not carry the on-hit cards (미사일, 연쇄, 화상, 처형, 파편 ...)
   and never counted as attacks for hacking (its duration, the 해킹 card's count); both fixed (ShipModule.shot, Hack.on_attack).
+- 오라클 (scripts/ships/oracle.gd): RunState's gun at 오리온's damage, shots 1.7x as fast, each turned to meet its target (speed
+  read from its last tick's move, at most 1.5 s ahead). Zone r 150: enemy shots at half speed inside. 탄막 역류: shield break ->
+  shots in the zone stop 0.35 s, then return homing at 2x their damage (boss shots too). 운명의 족쇄: 3rd hit -> 75% slow (not on
+  boss-like enemies) until a homing star (1 s later, 900 px/s) lands: 150% on the target, 60% on enemies it passes; a dead target's
+  star flies through the spot and off the field. 선견: after a crit the next volley is three piercing 80% shots at the target's and
+  the two nearest enemies' predicted spots. 예언의 별: the five enemies with the most health, 1500% after 1.5 s, their shots pass
+  the ship meanwhile. Perks: 예지 회피 (a lethal shot passes, 60 s; a shield that is up takes any hit, so it never counts as
+  lethal), 별의 인도 (+50% at the ship to +10% at the zone's edge, linear), 운명 개변 (r 300, 75%), 미래 시야 (once a run, back
+  to where the ship was 3 s before, at 50% health).

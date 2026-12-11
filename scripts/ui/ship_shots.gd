@@ -53,5 +53,13 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 			var spin := time * 14.0
 			canvas.draw_arc(at + dir * r * 0.5, r * 1.3, spin, spin + 4.0, 12, Color(0.85, 0.7, 1.0, 0.8), 1.2, false)
 			glows.append([at, r * (2.5 + 2.0 * trail), Color(0.65, 0.35, 1.0, 0.35)])
+		"oracle":
+			# A turning four-pointed star with a faint trail (오라클, 2026-12-12).
+			canvas.draw_line(at - dir * r * 7.0, at, Color(0.7, 0.85, 1.0, 0.35), r * 0.9, false)
+			var star := PackedVector2Array()
+			for k in 8: star.append(at + Vector2.from_angle(time * 9.0 + float(k) * TAU / 8.0) * r * (2.3 if k % 2 == 0 else 0.75))
+			canvas.draw_colored_polygon(star, Color(1.0, 0.95, 0.72))
+			canvas.draw_circle(at, r * 0.5, Color.WHITE)
+			glows.append([at, r * 3.2, Color(0.75, 0.85, 1.0, 0.4)])
 		_:
 			Visuals.player_bullet(canvas, at, velocity, radius, time)

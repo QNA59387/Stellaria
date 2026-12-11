@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -75,6 +75,11 @@ const SHIPS := [
 		"mods": {"crit": 0.05, "damage": 0.3, "flat_damage": 4.0, "hp": 10.0, "shield": 20.0, "shield_regen": 0.5, "speed": 0.05, "velocity": 0.0, "exec_base": 0.1}, "cards": [],
 		"ultimate": {"name": "처형의 시간", "desc": "10초 동안 좌클릭으로 크고 붉은 처형 낫 3개를 하나씩 던집니다. 닿은 적은 즉시 처형되고, 보스는 낫마다 최대 체력 10%와 낫 피해 300%를 받습니다. 던지지 않은 낫은 시간이 끝나면 사라집니다."},
 		"style": {"hull": Color("f3eaff"), "neon": Color("b45cff"), "flame": Color("c98cff"), "wide": 1.0, "wing": 1.1, "nose": 1.1}},
+	{"id": "oracle", "name": "오라클", "role": "예지형", "attr": "빙결",
+		"desc": "적이 갈 곳을 미리 읽고 별탄을 쏘는 기체. 기체 둘레의 적 탄은 느려집니다. 빙결 속성입니다.", "pros": "움직이는 적도 잘 맞히고, 가까이 온 적 탄을 피할 틈이 생김", "cons": "한 발의 위력은 평범하고, 영역 밖의 탄은 그대로",
+		"mods": {"crit": 0.1, "damage": 0.35, "flat_damage": 8.0185185, "hp": 30.0, "shield": 45.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.05, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "예언의 별", "desc": "체력이 가장 많은 적 5(보스 포함)에 별을 새기고 1.5초 뒤 각각 공격력 1500% 피해를 줍니다. 별이 새겨진 동안 그 적의 탄은 기체를 빗나갑니다."},
+		"style": {"hull": Color("eef2ff"), "neon": Color("8fa8ff"), "flame": Color("b0c4ff"), "wide": 0.95, "wing": 1.0, "nose": 1.2}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

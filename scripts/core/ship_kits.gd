@@ -39,6 +39,8 @@ const WEAPONS := {
 	"mirror": {"rate": 1.2, "damage": 1.0, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 13.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 2},
 	# 리퍼 throws scythes (scripts/ships/reaper.gd, rate as here): on one target a throw is worth its hit (1.8) x (90% of instants +
 	# the bleed's 37.5% a second spread over the throws) -- 1.134; they pass through everything.
+	# 오라클: 오리온's gun with fast star shots that lead their target (scripts/ships/oracle.gd turns each shot).
+	"oracle": {"rate": 1.1, "damage": 1.15, "pellets": 0, "spread": 1.0, "speed": 1.7, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"reaper": {"rate": 0.8, "damage": 1.8 * 1.134, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 16.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 4},
 }
 
@@ -52,6 +54,7 @@ const TRAITS := {
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
 	"swarm": ["벌집", "처치할 때마다 6초 동안 작은 드론 합류 (최대 4대, 드론 피해의 50%)"],
 	"lumen": ["과열", "광선이 최대 위력으로 1초 비추면 대상이 3초 동안 불탐"],
+	"oracle": ["예지 영역", "기체 반경 150 안의 적 탄은 50% 느려지고, 벗어나면 원래 속도"],
 	"reaper": ["처형", "체력 10% 이하인 적을 즉시 처형하고 최대 체력 1% 회복 · 보스는 10%에서 그 체력 칸이 끝남"],
 	"mirror": ["반사 장갑", "보호막으로 막은 탄은 3배 피해로 쏜 적에게 돌아감 · 대쉬 후 0.2초 안에 닿은 탄과 레이저는 받아쳐 돌려보냄"],
 }
@@ -61,6 +64,7 @@ const WEAPON_TEXT := {
 	"swarm": "약한 주포 + 드론 3대 (최대 7대)",
 	"lumen": "지속 광선 (사거리 420, 같은 대상을 비추면 1.5초에 걸쳐 피해 +150%)",
 	"mirror": "튕기는 원반 (조준한 적 → 가장 가까운 적 → 벽, 공격 속도만큼 빨라짐)",
+	"oracle": "적이 갈 곳을 노리는 빠른 별탄",
 	"reaper": "떨어진 자리에 남는 낫 (던질 때·떨어질 때·돌아올 때 즉시 30%, 3초 출혈) · 우클릭으로 회수",
 }
 

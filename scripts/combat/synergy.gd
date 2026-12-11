@@ -385,6 +385,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"oracle": {
+		20: [
+			{"id": "perk_oracle_dodge", "name": "예지 회피", "description": "나를 죽일 탄이 몸을 스쳐 지나감 (60초마다, 탄만)"},
+			{"id": "perk_oracle_guide", "name": "별의 인도", "description": "영역 안의 적에게 주는 피해 증가: 기체 가까이 +50%, 가장자리 +10%"},
+		],
+		30: [
+			{"id": "perk_oracle_fate", "name": "운명 개변", "description": "영역 반경 150 → 300, 영역 안 적 탄 감속 50% → 75%"},
+			{"id": "perk_oracle_vision", "name": "미래 시야", "description": "한 판에 한 번, 치명 피해를 받으면 3초 전 자리로 돌아가 체력 50%로 부활"},
+		],
+	},
 	"reaper": {
 		20: [
 			{"id": "perk_reaper_spin", "name": "회전 낫", "description": "떨어진 낫의 범위 +30%"},

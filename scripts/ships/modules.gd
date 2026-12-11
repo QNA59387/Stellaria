@@ -7,6 +7,7 @@ const SCRIPTS := {
 	"lumen": preload("res://scripts/ships/lumen.gd"),
 	"mirror": preload("res://scripts/ships/mirror.gd"),
 	"reaper": preload("res://scripts/ships/reaper.gd"),
+	"oracle": preload("res://scripts/ships/oracle.gd"),
 }
 
 ## The module for `ship_id`, or null for a ship without one.

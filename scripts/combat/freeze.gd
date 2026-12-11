@@ -79,6 +79,8 @@ static func time_scale(s: RefCounted, enemy: Dictionary) -> float:
 	var slow := 0.0
 	if thawing(s, enemy): slow = THAW_SLOW
 	if float(enemy.get("chill_until", -1.0)) > float(s.elapsed): slow = maxf(slow, CHILL_SLOW)
+	# A ship's own slow on one enemy (오라클 운명의 족쇄: 75% until its star lands): `slow_power` until `slow_until`.
+	if float(enemy.get("slow_until", -1.0)) > float(s.elapsed): slow = maxf(slow, float(enemy.get("slow_power", 0.0)))
 	return 1.0 - slow
 
 ## One of the ship's hits lands on `enemy` for `amount`: returns the amount after the freeze rules. A hit on ice gets the bonus and,

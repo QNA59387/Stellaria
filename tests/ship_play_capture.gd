@@ -1,6 +1,7 @@
 extends SceneTree
 ## Captures a ship in play after a few seconds of real ticks (the new ships, 2026-12-12): `-- <ship_id> [upgrade_id] [perk ...]`;
-## a word `ult` among the perks fires the ultimate a second in (and a left click on the field half a second later).
+## a word `ult` among the perks fires the ultimate 1.7 s in (and a left click on the field a third of a second later), so short
+## ultimates (오라클's marks) still show at the capture.
 ## Rendering only through tests/Run-Hidden.ps1 (a hidden desktop: no window ever shows). Writes validation/ship-<id>.png and, with
 ## `select`, the ship selection screen to validation/ship-select.png.
 
@@ -45,7 +46,7 @@ func capture() -> void:
 		e.entered = true; e.max_hp = 4000.0; e.hp = 4000.0; e.speed = 12.0
 	# A few seconds of real play, firing at the nearest.
 	for frame in 150:
-		if ult and frame == 60:
+		if ult and frame == 100:
 			s.ult_charge = s.Ultimates.MAX
 			s.try_ultimate()
 		if ult and frame == 120 and s.ship_module != null: s.ship_module.field_click(Vector2(500, 240))
