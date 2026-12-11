@@ -2849,7 +2849,7 @@ func _draw_boss_special() -> void:
 			var back: float = maxf(0.0, p - float(k) * 0.025)
 			trail.push_front([from.lerp(to, back), state.elapsed - float(k) * 0.03])
 		var blade := {"kind": 26, "id": int(slash.id), "velocity": from.direction_to(to) * 3000.0, "warning": 0.0, "dash": 1.0, "rush_trail": trail, "pos": head}
-		NeonKinds.draw(self, neon_lines, blade, head, maxf(56.0, float(slash.width) * 0.75), 0.0, state.elapsed, head + from.direction_to(to) * 200.0, 0.0)
+		NeonKinds.draw(self, neon_lines, blade, head, state.BossMoves.slash_blade_radius(slash), 0.0, state.elapsed, head + from.direction_to(to) * 200.0, 0.0)
 	for marker: Dictionary in state.boss_summons:
 		if marker.delay > 0.7: continue
 		draw_arc(marker.pos,36,0,TAU,32,Color("ffb466"),3,false)

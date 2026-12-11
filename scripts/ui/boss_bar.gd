@@ -31,6 +31,7 @@ var crystals := -1
 var heal_flash := 0.0
 ## Fraction of the maximum taken away by 절대 균열 (shown as a corrupted end of the groove).
 var cut := 0.0
+var _last_cut := 0.0
 var _last_value := -1.0
 ## A phase change sweeps light across the bar for PHASE_BURST seconds (user request 2026-10-20).
 var _last_phase := 1
@@ -54,6 +55,7 @@ func _init() -> void:
 	visibility_changed.connect(func() -> void:
 		if visible: _intro = 0.0
 		_last_value = -1.0
+		_last_cut = cut
 		_recent_damage = 0.0
 		_damage_window = 0.0)
 
@@ -68,6 +70,9 @@ func _process(dt: float) -> void:
 		if _damage_window <= 0.0: _damage_window = DAMAGE_WINDOW
 	if _last_value >= 0.0 and _last_value - value >= max_value * 0.01: _tremble = 1.0 # a big hit shakes the bar a little
 	_tremble = maxf(0.0, _tremble - dt * 4.0)
+	# Health cut by 절대 균열 shows as the violet stretch, not as the white "just lost" ghost (2026-12-11 user).
+	if cut > _last_cut + 0.0001 and origin > 0.0: _recent_damage = maxf(0.0, _recent_damage - (cut - _last_cut) * origin)
+	_last_cut = cut
 	_last_value = value
 	_flash = maxf(0.0, _flash - dt * 3.2)
 	if phase > _last_phase: _burst = PHASE_BURST
@@ -75,6 +80,21 @@ func _process(dt: float) -> void:
 	_burst = maxf(0.0, _burst - dt)
 	ghost_value = value + _recent_damage
 	queue_redraw()
+
+## 절대 균열's cut of the maximum: violet with drifting stripes and a magenta seam, as on the meteors' bars (EnemyBars.corrupted).
+func _corrupted(rect: Rect2, time: float) -> void:
+	if rect.size.x < 1.0: return
+	var pulse := 0.5 + 0.5 * sin(time * 4.0)
+	_b_rect(rect, Color(0.30, 0.06, 0.40, 0.97))
+	_b_rect(Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.5)), Color(0.46, 0.12, 0.62, 0.9))
+	var step := 7.0
+	var x := rect.position.x - rect.size.y + fposmod(time * 14.0, step) - step
+	while x < rect.end.x:
+		var a := Vector2(maxf(rect.position.x, x), rect.end.y - (maxf(rect.position.x, x) - x))
+		var b := Vector2(minf(rect.end.x, x + rect.size.y), rect.end.y - (minf(rect.end.x, x + rect.size.y) - x))
+		if b.x > a.x: _b_line(a, b, Color(0.85, 0.35, 1.0, 0.55 + 0.25 * pulse), 1.6)
+		x += step
+	_b_line(rect.position, Vector2(rect.position.x, rect.end.y), Color(1.0, 0.4, 0.95, 0.95), 2.0)
 
 func _poly(points: PackedVector2Array, fill: Color, edge: Color, edge_width: float = 1.5) -> void:
 	if Geometry2D.triangulate_polygon(points).is_empty(): return
@@ -222,7 +242,9 @@ func _draw_bar() -> void:
 	if ghost > fraction:
 		# Pure white (2026-10-24): drawn with the bar's tint undone.
 		_b_rect(Rect2(groove.position.x + full_width * fraction, groove.position.y, full_width * (ghost - fraction), groove.size.y), Color(1, 1, 1, 0.95))
-	if cut > 0.0: EnemyBars.corrupted(self, Rect2(groove.position + Vector2(live_width, 0), Vector2(groove.size.x - live_width, groove.size.y)), time)
+	# Drawn with the bar's own batched shapes: EnemyBars.corrupted drew straight away and the groove, sent later in the batch, covered it
+	# (the cut showed black on bosses, 2026-12-11 user).
+	if cut > 0.0: _corrupted(Rect2(groove.position + Vector2(live_width, 0), Vector2(groove.size.x - live_width, groove.size.y)), time)
 	var fill := Rect2(groove.position, Vector2(full_width * fraction, groove.size.y))
 	if fill.size.x > 0.5:
 		var hot := accent.lerp(Color(1.0, 0.15, 0.15), clampf((0.35 - fraction) / 0.35, 0.0, 1.0))

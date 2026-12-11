@@ -824,6 +824,11 @@ static func _plan_slashes(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 		var reach := area.size.length() * 0.75 + margin
 		s.boss_slashes.append({"owner": int(e.id), "id": int(e.id) * 100 + k, "from": through - direction * reach, "to": through + direction * reach, "width": width, "start": telegraph * 0.5 + SLASH_GAP * float(k) * 0.5, "at": telegraph + SLASH_GAP * float(k), "age": 0.0, "hit": false, "damage": damage(s, e, 1.2)})
 
+## The size of the scaled-down 차원 추격자 that rides each cut, drawn (World) and hitting (_advance_slashes) alike. Until 2026-12-11
+## the body was drawn this big but only a thinner lane hurt, so it could pass over the ship without a scratch (user report).
+static func slash_blade_radius(slash: Dictionary) -> float:
+	return maxf(56.0, float(slash.width) * 0.75)
+
 ## Where the cutter's head is along slash `slash` now (0..1), or -1 before it starts.
 static func slash_progress(slash: Dictionary) -> float:
 	var since := float(slash.age) - float(slash.at)
@@ -837,8 +842,9 @@ static func _advance_slashes(s: RefCounted, dt: float) -> void:
 		var p := slash_progress(slash)
 		if p >= 0.0 and not slash.hit:
 			var head: Vector2 = Vector2(slash.from).lerp(slash.to, p)
-			var nearest := Geometry2D.get_closest_point_to_segment(s.player, slash.from, head)
-			if nearest.distance_to(s.hit_center()) < float(slash.width) * 0.5 + s.hit_radius():
+			# The cutter's body and the lane behind it hurt (an ordinary hit, not a lethal one).
+			var nearest := Geometry2D.get_closest_point_to_segment(s.hit_center(), slash.from, head)
+			if nearest.distance_to(s.hit_center()) < maxf(float(slash.width) * 0.5, slash_blade_radius(slash) * 0.85) + s.hit_radius():
 				slash.hit = true
 				s.hurt(float(slash.damage))
 			if p >= 1.0: slash.hit = true
