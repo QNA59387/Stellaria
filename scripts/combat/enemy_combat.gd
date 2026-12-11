@@ -104,7 +104,10 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		# 단발: the big shot bursts into eight when it comes near the ship.
 		if infected and int(e.kind) == 6 and not bullet.is_empty(): bullet.burst_near = true
 	if hacked:
-		for bullet: Dictionary in s.hostile.slice(before): s.Hack.make_ally(s, e, bullet, s.Effects.HOSTILE_SCALE)
+		# Each shot carries its share of the time to the next volley (Hack.ally_hit), so a slow heavy shot hits hard.
+		var volley: Array = s.hostile.slice(before)
+		var interval: float = float(PERIOD[int(e.kind)]) / maxf(1.0, float(volley.size()))
+		for bullet: Dictionary in volley: s.Hack.make_ally(s, e, bullet, s.Effects.HOSTILE_SCALE, interval)
 	s.event.emit({6:"enemy_single_shot", 7:"enemy_rapid_shot", 8:"enemy_scatter_shot"}[int(e.kind)])
 	var period: float = PERIOD[int(e.kind)]
 	if bool(e.get("infected", false)) and int(e.kind) == 7: period /= 2.0 # infected 연사 twice as fast (2026-10-29 user; was 1.25x)

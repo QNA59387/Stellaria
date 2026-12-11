@@ -3505,7 +3505,7 @@ func _draw_world() -> void:
 		var beam_tone: Color = beam.get("colour", Color(0.3, 0.85, 1.0)) # 녹뢰 광선 is green, with a jagged edge so it differs by shape too
 		draw_line(beam.from, beam.to, Color(beam_tone, 0.22 * fade), 16.0 * fade + 4.0, false)
 		draw_line(beam.from, beam.to, Color(beam_tone.lerp(Color.WHITE, 0.4), 0.7 * fade), 6.0 * fade + 2.0, false)
-		if beam.has("colour"):
+		if beam.has("colour") and not bool(beam.get("plain", false)):
 			var along_beam: Vector2 = Vector2(beam.from).direction_to(beam.to)
 			var zig := PackedVector2Array()
 			for k in 40: zig.append(Vector2(beam.from) + along_beam * float(k) * 55.0 + along_beam.orthogonal() * (7.0 if k % 2 == 0 else -7.0) * fade)
@@ -3914,6 +3914,14 @@ func _draw_hack(glows: Array) -> void:
 		var y: float = float(enemy.pos.y) - r + scan * r * 2.0
 		var half: float = sqrt(maxf(0.0, r * r - pow(y - float(enemy.pos.y), 2.0)))
 		draw_line(Vector2(enemy.pos.x - half, y), Vector2(enemy.pos.x + half, y), Color(HACK_GLOW, 0.6), 1.5)
+		# A hacked 레이저 charging (Hack._ally_laser): a thin violet line along the coming beam, brightening.
+		if enemy.has("hack_laser_aim"):
+			var charge: float = 1.0 - clampf(float(enemy.get("hack_laser_t", 0.0)) / 0.5, 0.0, 1.0)
+			var dir_l: Vector2 = Vector2(enemy.pos).direction_to(enemy.hack_laser_aim)
+			draw_line(enemy.pos, Vector2(enemy.pos) + dir_l * 1600.0, Color(HACK_GLOW, 0.25 + 0.5 * charge), 1.5 + 2.5 * charge)
+		# A hacked dasher aiming (Hack._ally_dash): the lane it will charge down.
+		if String(enemy.get("hack_dash", "")) == "aim":
+			draw_line(enemy.pos, enemy.hack_dash_at, Color(HACK_GLOW, 0.55), 3.0)
 	for shot: Dictionary in state.hack_shots:
 		# 2026-10-28 (user: as distinct as Orion's disruption shot): a dark core inside a turning, broken hexagon of circuit light,
 		# a cyan/magenta split, and a trail of square glitch pixels -- nothing else in the game looks like it.
