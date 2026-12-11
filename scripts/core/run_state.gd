@@ -50,7 +50,7 @@ const INFECTED_PITY := 100
 const INFECTED_CAP := 3
 const INFECTED_HEALTH := 10.0
 const INFECTED_DAMAGE := 2.0
-const INFECTED_SPEED := 1.3
+const INFECTED_SPEED := 1.05 # 1.3 until 2026-12-11 (user: infected meteors were far too fast on every difficulty)
 const INFECTED_SIZE := 1.15
 const INFECTED_SPAWN_GRACE := 5.0
 ## Only skill-bearing, non-boss meteors can be infected. Basic bodies, treasure
@@ -1083,6 +1083,9 @@ func _resolve_enemy_contacts() -> void:
 	for enemy: Dictionary in enemies:
 		if over: return
 		if enemy.hp <= 0: continue
+		# A 차원 추격자 hurts only with the warned dash (step_rush, mini cutters in BossSpecial); its body never does (2026-12-11
+		# user: after leaving the screen it drifted back and hit the ship without any warning line).
+		if int(enemy.kind) == 26: continue
 		# Far meteors are skipped before any damage is worked out (2026-10-29 optimisation). The widest reach is a satellite
 		# ring or a crusher shard, both within a few radii of the body; a swept dash is checked along its path below.
 		var near: bool = centre.distance_to(enemy.pos) < float(enemy.radius) * 4.0 + 260.0 + ship_radius
@@ -1273,7 +1276,9 @@ func _infected_chase(enemy: Dictionary, dt: float) -> void:
 	var from: Vector2 = enemy.previous_pos
 	# A teleport or other authored displacement is never overwritten.
 	if from.distance_to(enemy.pos) > float(enemy.speed) * dt * 2.0 + 8.0: return
-	var desired := from.direction_to(player) * float(enemy.speed)
+	# 0.8 of its speed, near the plain chase (0.7): at the full speed it overrode that factor and an infected black hole ran
+	# about 1.86x a plain one (2026-12-11).
+	var desired := from.direction_to(player) * float(enemy.speed) * 0.8
 	enemy.pos = from + desired * dt
 	enemy.velocity = desired
 
@@ -1373,19 +1378,29 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			last_word_used = true
 			last_word_ready_at = elapsed + LAST_WORD_RECHARGE
 			hp = maxf(1.0, max_hp * 0.5)
-			invincible = 3.0
 			hostile.clear()
+			_revived()
 			for enemy: Dictionary in enemies:
 				if enemy.hp > 0 and player.distance_to(enemy.pos) < 520.0 + enemy.radius: Effects.hit(self, "perk_lastword", enemy, attack_damage() * 40.0, true, true, "blast")
 			Effects.visual(self, "judgment", player, 500)
-			feedback.emit("revive", player)
 			return
 		if stat("revive") > 0:
 			stats.revive = stat("revive") - 1
 			hp = max_hp
-			invincible = 3.0
-			feedback.emit("revive", player)
+			_revived()
 		else: start_death()
+
+## Coming back from a fatal hit (부활 cards, 최후의 반격), whatever dealt it -- a 차원 추격자 too (2026-12-11 user): one second of
+## invulnerability (3 s until then), the meteors around thrown back, and a burst of light on the ship.
+const REVIVE_INVULN := 1.0
+const REVIVE_PUSH_REACH := 340.0
+const REVIVE_PUSH_POWER := 1300.0
+func _revived() -> void:
+	invincible = maxf(invincible, REVIVE_INVULN)
+	SpecialEnemies.MeteorShove.shove(self, player, REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
+	effect.emit("revive_burst", player, Vector2.ZERO, REVIVE_PUSH_REACH)
+	shake.emit(9.0, 0.4)
+	feedback.emit("revive", player)
 
 func start_death() -> void:
 	# Source start_death(): the result is settled DEATH_DURATION later by advance_frame.

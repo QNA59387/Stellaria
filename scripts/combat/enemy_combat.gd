@@ -55,11 +55,17 @@ static func weighted(s: RefCounted, kinds: Array, weights: Dictionary) -> int:
 		if roll <= 0: return kind
 	return int(kinds.back())
 
+## Attacks start only once the whole body is on screen (2026-12-11 user: meteors hit from outside the map -- the check used the
+## centre alone, so a large meteor fired while mostly off screen). The top 78 px are the HUD.
+static func fully_inside(e: Dictionary) -> bool:
+	var r: float = float(e.get("radius", 0.0))
+	return e.pos.x - r > 0.0 and e.pos.x + r < 1280.0 and e.pos.y - r > 78.0 and e.pos.y + r < 720.0
+
 static func advance(e: Dictionary, dt: float) -> bool:
 	if int(e.kind) not in KINDS or e.hp <= 0: return false
 	e.attack -= dt
 	# Source checks bounds before movement; leaving resets the three-second grace.
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time) + dt if inside else 0.0
 	return inside and e.screen_time >= 3.0 and e.attack <= 0
 

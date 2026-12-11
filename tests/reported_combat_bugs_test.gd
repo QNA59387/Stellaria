@@ -19,7 +19,7 @@ func verify() -> void:
 	s.stats.revive = 1.0
 	s.hp = 10.0
 	s.hurt(75.0, true)
-	check(not s.dying and not s.over and s.hp == s.max_hp and s.stat("revive") == 0.0 and s.invincible >= 3.0, "a lethal cutter hit consumes revive and restores the player")
+	check(not s.dying and not s.over and s.hp == s.max_hp and s.stat("revive") == 0.0 and s.invincible >= 1.0, "a lethal cutter hit consumes revive and restores the player")
 	s = fresh()
 	s.stats.revive = 1.0
 	s.hp = 10.0

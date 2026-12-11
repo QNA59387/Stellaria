@@ -113,7 +113,7 @@ func verify() -> void:
 	# --- Revive, give-up, restart.
 	s = fresh(); s.stats.revive = 1
 	s.hurt(50)
-	check(not s.dying and not s.over and s.hp == 100 and s.invincible == 3,"revive prevents the sequence")
+	check(not s.dying and not s.over and s.hp == 100 and is_equal_approx(s.invincible, 1.0),"revive prevents the sequence (1 s invulnerability since 2026-12-11)")
 	s.invincible = 0; s.hurt(500)
 	check(s.dying and s.stat("revive") == 0,"second lethal hit starts it")
 	s = fresh(); results = [0]

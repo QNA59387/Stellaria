@@ -221,7 +221,7 @@ func _connect_state_signals() -> void:
 			return
 		for flash: Dictionary in skill_flashes:
 			if kind != "meteor_death" and flash.kind == kind and flash.life > 0.32 and flash.pos.distance_squared_to(at) < 576 and flash.to.distance_squared_to(to) < 576 and absf(flash.radius-radius) < 8: return
-		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.7 if kind in ["hack_on", "hack_off"] else 0.8 if kind == "hack_burst" else 0.5})
+		skill_flashes.append({"kind":kind,"pos":at,"to":to,"radius":radius,"life":0.9 if kind == "enemy_explosion" else 1.2 if kind == "ultimate" else 0.8 if kind == "rewind_arrive" else 0.9 if kind == "void_burst" else 0.55 if kind == "ult_bolt" else 0.6 if kind == "meteor_death" else 1.1 if kind == "buff_cast" else 1.0 if kind == "enemy_buff" else 0.9 if kind == "ult_refund" else 0.4 if kind == "refract_split" else 0.6 if kind == "star_impact" else 0.7 if kind in ["hack_on", "hack_off"] else 0.8 if kind == "hack_burst" else 1.2 if kind == "revive_burst" else 0.5})
 		if skill_flashes.size() > 48: skill_flashes.pop_front())
 
 ## Automatic quality for weak computers (user request 2026-10-22: school PCs with integrated graphics must run smoothly).
@@ -2597,6 +2597,34 @@ func _draw_plate_break(flash: Dictionary) -> void:
 		draw_line(start,start+direction.rotated(0.5)*length,Color(cyan.lerp(Color.WHITE,0.35),0.95*fade),2.5,false)
 	glows.append([at,scale*(1.2+progress),Color(cyan,0.55*fade)])
 
+## Coming back to life (2026-12-11 user): a column of light drops onto the ship, a white core flares, two shock rings throw the
+## meteors back to the push reach and golden sparks rise. 1.2 s.
+func _draw_revive_burst(flash: Dictionary) -> void:
+	var u: float = clampf(1.0 - float(flash.life) / 1.2, 0.0, 1.0)
+	var fade: float = 1.0 - u
+	var at: Vector2 = flash.pos
+	var reach: float = float(flash.radius)
+	var gold := Color(1.0, 0.86, 0.45)
+	# The column: wide and soft, then a bright thin heart, both narrowing as it fades.
+	var half: float = 46.0 * (1.0 - 0.6 * u)
+	draw_rect(Rect2(at.x - half, at.y - 760.0, half * 2.0, 760.0), Color(gold, 0.20 * fade * fade))
+	draw_rect(Rect2(at.x - half * 0.3, at.y - 760.0, half * 0.6, 760.0), Color(1.0, 0.98, 0.9, 0.55 * fade * fade))
+	# The flare on the ship.
+	draw_circle(at, 30.0 + 50.0 * u, Color(1.0, 0.95, 0.8, 0.6 * fade * fade))
+	draw_circle(at, 16.0 * fade + 4.0, Color(1, 1, 1, 0.9 * fade))
+	# Two rings racing out to where the meteors are thrown.
+	for ring in 2:
+		var go: float = clampf(u * 1.6 - float(ring) * 0.25, 0.0, 1.0)
+		if go <= 0.0: continue
+		var r: float = reach * (1.0 - pow(1.0 - go, 2.0))
+		draw_arc(at, r, 0.0, TAU, 72, Color(gold.lerp(Color.WHITE, 0.4), 0.9 * (1.0 - go)), 8.0 * (1.0 - go) + 1.5, true)
+	# Rising sparks.
+	for k in 18:
+		var lane: float = (float(k) / 17.0 - 0.5) * 120.0
+		var rise: float = fposmod(u * 1.4 + float(k) * 0.137, 1.0)
+		var p := at + Vector2(lane + sin(float(k) * 2.3 + u * 6.0) * 10.0, -rise * 220.0)
+		draw_circle(p, 2.5 * (1.0 - rise) + 0.8, Color(gold, fade * (1.0 - rise)))
+
 ## A shot landed on the meteor at `at`: flash on the side that faces the player.
 func _add_impact(at: Vector2) -> void:
 	for enemy: Dictionary in state.enemies:
@@ -3691,6 +3719,9 @@ func _draw_world() -> void:
 		elif flash.kind in ["mine_armed","mine_burst"]: color = Color(0.75,0.25,1,alpha)
 		elif flash.kind == "pulse_core": color = Color(1,0.70,0.25,alpha)
 		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(BUFFED.r,BUFFED.g,BUFFED.b,alpha)
+		if flash.kind == "revive_burst":
+			_draw_revive_burst(flash)
+			continue
 		if flash.kind == "shove":
 			# Meteors thrown aside (2026-10-29): a pale shock ring racing out with dust streaks.
 			var go: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)

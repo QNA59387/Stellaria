@@ -115,7 +115,7 @@ func verify() -> void:
 	take(s, "revive")
 	s.shield = 0
 	s.hurt(1000)
-	check(not s.over and s.hp == s.max_hp and s.invincible == 3 and s.stat("revive") == 0, "revive prevents first death and consumes charge")
+	check(not s.over and s.hp == s.max_hp and is_equal_approx(s.invincible, 1.0) and s.stat("revive") == 0, "revive prevents first death and consumes charge")
 	s.invincible = 0
 	s.hurt(1000)
 	check(s.dying and not s.over, "second lethal hit starts the death sequence")

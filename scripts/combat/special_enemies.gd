@@ -294,7 +294,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 			s.feedback.emit("hatch",e.pos)
 			s.event.emit("hatch")
 		return true
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	if e.dash > 0:
 		var travel := minf(dt,float(e.dash))
@@ -347,7 +347,7 @@ static func step_infected_dash_echoes(s: RefCounted, dt: float) -> void:
 		if float(echo.life) <= 0.0: s.infected_dash_echoes.erase(echo)
 static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	if e.warning <= 0:
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
@@ -385,7 +385,7 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 		e.hp = float(e.hp) - float(e.max_hp) * 0.33 * dt
 		if float(e.hp) <= 0.0: e.hp = 0.0; e.last_damage_source = "self"; return
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	# Source Game.tick: the movement code runs every tick; during the warning its target is
 	# zero, so the meteor glides to a halt instead of stopping dead.
@@ -429,7 +429,7 @@ static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 	# Approach normally and finish a mine-laying wind-up already in progress.
 	# Once detonation is requested it stops, turns white for one second, then bursts.
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	if bool(e.get("infected",false)) and not bool(e.get("infected_spawned_mine",false)):
 		e.infected_mine_timer = float(e.get("infected_mine_timer",1.0))-dt
 		if e.infected_mine_timer <= 0.0:
@@ -520,7 +520,7 @@ static func step_mines(s: RefCounted, dt: float) -> void:
 static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt: float = -1.0) -> void:
 	if warning_dt < 0: warning_dt = dt
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 	# It turns like a solid (user request 2026-10-18).
@@ -553,7 +553,7 @@ static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 	if int(e.get("wave_bursts", 0)) > 0:
@@ -614,7 +614,7 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var global_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 	var infected := bool(e.get("infected", false))
@@ -654,7 +654,7 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
 	e.attack -= dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var distance: float = e.pos.distance_to(s.player)
 	var factor := 1.0 if distance > 380 else (-0.65 if distance < 260 else 0.0)
@@ -790,7 +790,7 @@ static func step_support(s: RefCounted, dt: float) -> void:
 static func step_prism_enemy(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void:
 	e.attack = float(e.attack)-dt
 	e.prism_age = float(e.get("prism_age",0))+raw_dt
-	var inside: bool = e.pos.x > 0 and e.pos.x < 1280 and e.pos.y > 78 and e.pos.y < 720
+	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.get("screen_time",0))+dt if inside else 0.0
 	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 	if not bool(e.get("prism_first", false)) and inside and e.screen_time >= 0.5:
@@ -952,6 +952,12 @@ static func plate_contact(e: Dictionary, index: int, a: Vector2, b: Vector2, mar
 		if in_plate(e,index,a.lerp(b,t),margin): return t
 	return INF
 
+## Attacks start only once the whole body is on screen (2026-12-11 user: meteors hit from outside the map -- the check used the
+## centre alone, so a large meteor fired while mostly off screen). The top 78 px are the HUD.
+static func fully_inside(e: Dictionary) -> bool:
+	var r: float = float(e.get("radius", 0.0))
+	return e.pos.x - r > 0.0 and e.pos.x + r < 1280.0 and e.pos.y - r > 78.0 and e.pos.y + r < 720.0
+
 static func segments_near(a: Vector2, b: Vector2, c: Vector2, d: Vector2, radius: float) -> bool:
 	if Geometry2D.segment_intersects_segment(a,b,c,d) != null: return true
 	var first := minf(Geometry2D.get_closest_point_to_segment(a,c,d).distance_to(a),Geometry2D.get_closest_point_to_segment(b,c,d).distance_to(b))
@@ -1002,7 +1008,9 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 		if e.rush_timer == 0:
 			e.velocity = Vector2(640,360).direction_to(e.pos)*RUSH_SPEED
 			e.rush_stage = "exit"
-		else: drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.65,dt,3.0)
+		else:
+			# It waits off screen for its next run; it used to drift toward the ship here and could touch it unwarned (2026-12-11).
+			e.velocity = Vector2.ZERO
 		return
 	var old: Vector2 = e.pos
 	e.pos += e.velocity*dt
