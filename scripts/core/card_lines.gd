@@ -216,6 +216,8 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var base := 200.0 if String(line.id) == "crit_dmg" else 0.0 # 치명타 피해 starts at 200%
 	var note := "현재 %s%s → %s%s" % [number_text(base + current), unit, number_text(base + after), unit]
 	if String(line.id) in KEEP_LIMIT: note += "\n최대 %s%s" % [number_text(base + float(line.limit)), unit]
+	# Synergy.size_bonus: the attack from health and shield size is capped as one sum (2026-12-11 user).
+	if String(line.id) in ["giant", "body_scale"]: note += "\n체력·보호막 환산 공격력 합계 최대 +100%"
 	# These are two separate conditional cards. Show what this pick itself contributes,
 	# not the current accumulated stat and never the other card's stat.
 	if String(line.id) in ["crisis_atk", "crisis_rate"]:

@@ -412,6 +412,7 @@ static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
 		"crit_dmg": return "현재 %d%% → %d%%" % [roundi(200.0 + s.stat("crit_dmg")), roundi(200.0 + s.stat("crit_dmg") + value)]
 		"fire_power": return "현재 화상 %d%% → %d%%" % [roundi(s.Synergy.burn_scale(s) * 100.0), roundi((s.Synergy.burn_scale(s) + 0.15 * value) * 100.0)]
 		"hp": return "현재 %d → %d" % [roundi(float(s.max_hp)), roundi(float(s.max_hp) + value)]
+		"vital_power": return "체력·보호막 환산 공격력 합계 현재 +%d%%\n합계 최대 +100%%" % roundi(s.Synergy.size_bonus(s) * 100.0)
 		"shield": return "현재 %d → %d" % [roundi(s.stat("shield")), roundi(s.stat("shield") + value)]
 		"regen": return "현재 초당 %s → %s" % ["%.1f" % s.hp_regen_rate(), "%.1f" % (s.hp_regen_rate() + value)]
 		"buff_drop": return "현재 %s%% → %s%%" % ["%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop")) * 100.0), "%.1f" % (minf(0.08, 0.01 + s.stat("buff_drop") + value) * 100.0)]
