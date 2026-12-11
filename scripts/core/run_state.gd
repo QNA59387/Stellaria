@@ -19,6 +19,7 @@ const SpecialEnemies = preload("res://scripts/combat/special_enemies.gd")
 const BossFlow = preload("res://scripts/combat/boss_flow.gd")
 const Glitch = preload("res://scripts/core/glitch.gd")
 const Hack = preload("res://scripts/combat/hack.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 const BossSpecial = preload("res://scripts/combat/boss_special.gd")
 const BossFx = preload("res://scripts/combat/boss_fx.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
@@ -132,6 +133,8 @@ var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
 var ship_applied := false
+## The run's difficulty (Difficulty.IDS); its numbers scale spawns, health, damage, speed and attacks (2026-12-11 user).
+var difficulty_id := "normal"
 ## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
 ## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
 ## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
@@ -724,6 +727,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			BossFlow.step(self,enemy,enemy_dt,dt)
 			continue
 		Hack.step_ally_attack(self, enemy, enemy_dt)
+		var cooldown: float = float(Difficulty.value(self, "cooldown"))
+		if cooldown < 1.0 and enemy.has("attack") and not Hack.is_hacked(enemy): enemy.attack = float(enemy.attack) - enemy_dt * (1.0 / cooldown - 1.0)
 		if Hack.steer_hacked(self, enemy, enemy_dt):
 			# A hacked meteor works for the ship (Hack.steer_hacked); the shooting kinds still fire, at enemies.
 			if int(enemy.kind) in [6, 7, 8] and EnemyCombat.advance(enemy, enemy_dt): EnemyCombat.fire(self, enemy)
@@ -1209,14 +1214,20 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 	var health_scale := threat(0.18)
 	var health := float(meteor.hp) * size_factor * health_scale * (1.25 if kind == 15 else 1.0)
 	if is_boss: health *= 1.5
+	elif kind != 26: health *= float(Difficulty.value(self, "enemy_hp"))
 	# User rule 2026-10-16: round, fixed boss health - 3000 for the mid boss, 15000 for the final boss.
-	if kind == 13: health = BossFlow.MID_BOSS_HEALTH
-	elif kind == 14: health = BossFlow.FINAL_BOSS_HEALTH
+	if kind == 13: health = BossFlow.MID_BOSS_HEALTH * float(Difficulty.value(self, "boss_hp"))
+	elif kind == 14: health = BossFlow.FINAL_BOSS_HEALTH * float(Difficulty.value(self, "boss_hp"))
 	var speed_scale := 1 + elapsed / 500 if elapsed <= 300 else 1.6 + (elapsed - 300) / 250
 	var speed_variation := 1.0 if is_boss else rng.randf_range(0.8,1.2)
 	var enemy := {"id": uid, "kind": kind, "pos": at, "velocity": Vector2.ZERO, "hp": health, "max_hp": health, "radius": float(meteor.radius) * size_factor, "speed": float(meteor.speed) * 1.65 * speed_scale * 0.56 * speed_variation, "rotation": rng.randf() * TAU, "attack": rng.randf_range(0.8,1.6)}
 	enemy.age = 0.0
 	enemy.difficulty_scale = health_scale
+	if not is_boss:
+		enemy.speed = float(enemy.speed) * float(Difficulty.value(self, "speed"))
+		enemy.damage_scale = float(Difficulty.value(self, "enemy_damage"))
+		enemy.dash_speed_mult = float(Difficulty.value(self, "dash_speed"))
+		enemy.dash_time_mult = float(Difficulty.value(self, "dash_reach")) / float(Difficulty.value(self, "dash_speed"))
 	# Derive the same random speed factor used by spawn; dash speed has no time scale.
 	SpecialEnemies.initialize(enemy,float(enemy.speed)/(float(meteor.speed)*1.65*speed_scale))
 	if is_boss: BossFlow.initialize(enemy)
@@ -1224,9 +1235,9 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		var satellite_health := 55.0*threat(0.18)
 		enemy.satellites = [satellite_health,satellite_health,satellite_health]
 	if kind == 26:
-		# User request 2026-10-15: a fixed 100,000 hp.
-		enemy.hp = 100000.0
-		enemy.max_hp = 100000.0
+		# User request 2026-10-15: a fixed 100,000 hp (scaled by the difficulty since 2026-12-11).
+		enemy.hp = 100000.0 * float(Difficulty.value(self, "cutter_hp"))
+		enemy.max_hp = enemy.hp
 		SpecialEnemies.prepare_rush(self,enemy)
 	if kind in EnemyCombat.KINDS:
 		enemy.attack = rng.randf_range(0.8, 1.6)
@@ -1236,11 +1247,11 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		enemy.velocity = at.direction_to(Vector2(1280, 720) - at) * enemy.speed
 	if infected_spawn:
 		enemy.infected = true
-		enemy.max_hp = float(enemy.max_hp) * INFECTED_HEALTH
+		enemy.max_hp = float(enemy.max_hp) * INFECTED_HEALTH * float(Difficulty.value(self, "infected_hp"))
 		enemy.hp = enemy.max_hp
 		enemy.speed = float(enemy.speed) * INFECTED_SPEED
 		enemy.radius = float(enemy.radius) * INFECTED_SIZE
-		enemy.damage_scale = INFECTED_DAMAGE
+		enemy.damage_scale = INFECTED_DAMAGE * float(Difficulty.value(self, "enemy_damage"))
 		SpecialEnemies.apply_infected(enemy)
 		if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75 # infected 블랙홀 / 혜성 25% slower (2026-10-30)
 		event.emit("infected_rift_form")
@@ -1257,7 +1268,11 @@ func infected_count() -> int:
 	return count
 
 func _roll_infected_spawn() -> bool:
-	if final_boss_defeated_at < 0.0 or elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE: return false
+	if not bool(Difficulty.value(self, "infected")): return false
+	# 불가능: infected meteors from the start (after the first half minute); otherwise only after the final boss.
+	if bool(Difficulty.value(self, "infected_early")):
+		if elapsed < 30.0: return false
+	elif final_boss_defeated_at < 0.0 or elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE: return false
 	if infected_count() >= INFECTED_CAP: return false
 	var chosen: bool = infected_misses >= INFECTED_PITY - 1 or rng.randf() < infected_chance()
 	if chosen:
@@ -2543,4 +2558,4 @@ func spawn_test_enemy(kind: int, infected: bool) -> Dictionary:
 
 ## The chance a spawn is infected: 3% plus 0.1% for every 절단자 that has arrived this run.
 func infected_chance() -> float:
-	return INFECTED_CHANCE + INFECTED_CHANCE_PER_CUTTER * float(rush_spawned)
+	return (INFECTED_CHANCE + INFECTED_CHANCE_PER_CUTTER * float(rush_spawned)) * float(Difficulty.value(self, "infected_chance"))

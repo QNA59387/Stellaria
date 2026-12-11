@@ -25,7 +25,11 @@ const BossPatterns = preload("res://scripts/combat/boss_patterns.gd")
 const BossMoves = preload("res://scripts/combat/boss_moves.gd")
 const BossFinale = preload("res://scripts/combat/boss_finale.gd")
 ## At most this many 절단자 live at once (user request 2026-10-16); each gets its own bar.
-const MAX_RUSHERS := 5 # 2026-10-24: up to five, each with its bar
+const MAX_RUSHERS := 5 # 2026-10-24: up to five, each with its bar (보통; the difficulty sets it, max_rushers)
+
+## How many 차원 추격자 may be out at once on this run's difficulty (어려움 and 불가능: 10).
+static func max_rushers(s: RefCounted) -> int:
+	return int(s.Difficulty.value(s, "cutters"))
 const COLORS := {13:Color("ff8f5f"),14:Color("ff5a8c")}
 const PHASES := {13:2,14:3}
 # HP ratios (of the current bar) at which the next phase starts. The phase logic, the HUD markers
@@ -106,7 +110,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		_call(s, 13)
 	elif s.final_due >= 0 and not s.final_boss_spawned and s.elapsed >= s.final_due:
 		_call(s, 14)
-	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot() and rusher_count(s) < MAX_RUSHERS:
+	elif s.final_boss_defeated_at >= 0 and s.elapsed >= s.rush_next and s.has_spawn_slot() and rusher_count(s) < max_rushers(s):
 		var cutter: Dictionary = s.spawn_enemy(Vector2.INF,26)
 		# Arrival gaps: 30, 25, 20, 15, 10, 5, 5... The first arrival after
 		# a 5-second gap is 110k; each successful arrival thereafter adds 10k.
@@ -121,7 +125,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		# User request 2026-10-15: the first comes 30 s after the final boss falls, then the gap shrinks by
 		# 5 s each time (30, 25, 20, 15, 10, 5) and stays at 5 s.
 		s.rush_spawned += 1
-		s.rush_next = s.elapsed+maxf(5.0,30.0-5.0*float(s.rush_spawned))
+		s.rush_next = s.elapsed+maxf(float(s.Difficulty.value(s, "cutter_gap")),30.0-5.0*float(s.rush_spawned))
 		s.event.emit("rush_arrive")
 
 const WAIT_LIMIT := 25.0

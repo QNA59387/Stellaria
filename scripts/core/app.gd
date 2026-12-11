@@ -18,6 +18,9 @@ var shared_leaderboard
 var tutorial_mode := false
 ## Admin mode for this session: typing 1128 in the codex turns it on or off (2026-10-30 user); it shows the codex test summons.
 var admin_mode := false
+## The sortie's difficulty and the ones open so far (Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest after the final boss).
+var difficulty := "normal"
+var unlocked_difficulties: Array = ["easy", "normal"]
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
 var discovered: Dictionary = {}
@@ -169,6 +172,14 @@ func load_settings() -> void:
 	if max_fps not in MAX_FPS_CHOICES: max_fps = 60
 	apply_max_fps()
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
+	var Difficulty: GDScript = load("res://scripts/core/difficulty.gd")
+	unlocked_difficulties = ["easy", "normal"]
+	var opened: Variant = _read_settings().get("unlocked_difficulties", [])
+	if opened is Array:
+		for id: Variant in opened:
+			if String(id) in Difficulty.IDS and String(id) not in unlocked_difficulties: unlocked_difficulties.append(String(id))
+	difficulty = Difficulty.safe_id(_read_settings().get("difficulty", "normal"))
+	if difficulty not in unlocked_difficulties: difficulty = "normal"
 	resolution_index = clampi(int(_read_settings().get("resolution", 0)), 0, RESOLUTIONS.size() - 1)
 	var saved_volumes: Variant = _read_settings().get("volumes", {})
 	var saved_mutes: Variant = _read_settings().get("muted", {})
@@ -259,6 +270,35 @@ func remember_setting(key: String, value: Variant) -> bool:
 	if folder == null or folder.rename(temp, settings_path) != OK:
 		DirAccess.remove_absolute(temp)
 		return false
+	return true
+
+## Writes `changes` into settings.json, keeping the file's other keys (an atomic replace through a temp file).
+func _store_settings(changes: Dictionary) -> bool:
+	if settings_path == "": return true
+	var data := _read_settings()
+	data.merge(changes, true)
+	var temp := settings_path.get_basename() + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null: return false
+	file.store_string(JSON.stringify(data, "  "))
+	file.close()
+	var folder := DirAccess.open(settings_path.get_base_dir())
+	if folder == null or folder.rename(temp, settings_path) != OK:
+		DirAccess.remove_absolute(temp)
+		return false
+	return true
+
+## The chosen difficulty, if it is open.
+func remember_difficulty(id: String) -> bool:
+	if id not in unlocked_difficulties: return false
+	difficulty = id
+	return _store_settings({"difficulty": id})
+
+## Opens a difficulty for good (the final boss fell on the one below).
+func unlock_difficulty(id: String) -> bool:
+	if id == "" or id in unlocked_difficulties: return false
+	unlocked_difficulties.append(id)
+	_store_settings({"unlocked_difficulties": unlocked_difficulties})
 	return true
 
 ## Remembers the chosen ship in memory and in settings.json (other keys of the file are kept).

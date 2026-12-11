@@ -1029,7 +1029,7 @@ func _draw_boss_waiting() -> void:
 ## The next 절단자's last five seconds (2026-10-24: counted down like a boss): the number large at the top, with a ring that closes.
 func _draw_rush_countdown() -> void:
 	if state.final_boss_defeated_at < 0 or not state.BossFlow.current(state).is_empty(): return
-	if state.BossFlow.rusher_count(state) >= state.BossFlow.MAX_RUSHERS or not state.spawning: return
+	if state.BossFlow.rusher_count(state) >= state.BossFlow.max_rushers(state) or not state.spawning: return
 	var left: float = float(state.rush_next) - float(state.elapsed)
 	if left <= 0.0 or left > 5.0: return
 	var view := _view_rect()

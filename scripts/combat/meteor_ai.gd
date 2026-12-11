@@ -77,7 +77,7 @@ static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 		e.ai_t = 0.0
 	e.ai_t = float(e.get("ai_t", float(int(e.id) % 7) * DECIDE / 7.0)) - dt
 	if e.ai_t > 0.0 and e.has("ai_dir"): return Vector2(e.ai_dir) * speed * float(e.get("ai_pace", 1.0))
-	e.ai_t = DECIDE * _rng.randf_range(0.8, 1.2)
+	e.ai_t = DECIDE * _rng.randf_range(0.8, 1.2) / float(s.Difficulty.value(s, "ai")) # 불가능 decides more often (2026-12-11)
 	var infected := bool(e.get("infected", false))
 	var pos: Vector2 = e.pos
 	var from_ship: Vector2 = pos - player

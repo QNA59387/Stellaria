@@ -206,10 +206,11 @@ static func duration(kind: int) -> float:
 	return (0.336 * 0.7 if kind == 5 else 0.72) * 0.625
 
 static func dash_duration(e: Dictionary) -> float:
-	return duration(int(e.kind)) * (0.65 if bool(e.get("infected", false)) else 1.0)
+	return duration(int(e.kind)) * (0.65 if bool(e.get("infected", false)) else 1.0) * float(e.get("dash_time_mult", 1.0))
 
+## The difficulty's dash_speed / dash_reach arrive as dash_speed_mult and dash_time_mult (RunState.spawn_enemy, 2026-12-11).
 static func dash_speed(e: Dictionary) -> float:
-	return 1560.0 * float(e.speed_factor) * (2.0 if bool(e.get("infected", false)) else 1.0)
+	return 1560.0 * float(e.speed_factor) * (2.0 if bool(e.get("infected", false)) else 1.0) * float(e.get("dash_speed_mult", 1.0))
 
 static func dash_length(e: Dictionary) -> float:
 	return dash_speed(e) * dash_duration(e)

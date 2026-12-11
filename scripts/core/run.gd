@@ -169,6 +169,7 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
+	state.difficulty_id = App.difficulty
 	state.apply_ship(App.selected_ship)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
@@ -424,7 +425,13 @@ func drain_perf_sections() -> Dictionary:
 	_perf_sections = {}
 	return result
 
+## The final boss fell on this run: the next difficulty opens once (Difficulty.unlocks_after; tutorials and trials do not count).
+var _difficulty_opened := false
+
 func _physics_process(dt: float) -> void:
+	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null:
+		_difficulty_opened = true
+		App.unlock_difficulty(State.Difficulty.unlocks_after(String(state.difficulty_id)))
 	var perf_active: bool = App.perf_record or App.show_fps or App.fps_mode == "advanced"
 	var run_from := Time.get_ticks_usec() if perf_active else 0
 	_step_xp(dt)

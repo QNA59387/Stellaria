@@ -21,6 +21,8 @@ var catalog: Dictionary = {}
 var selected := Ships.DEFAULT
 var list_buttons := {}
 var launch_button: Button
+## The difficulty row left of the buttons (2026-12-11 user): 쉬움 / 보통 / 어려움 / 불가능, the closed ones locked with their condition.
+var difficulty_buttons := {}
 var back_button: Button
 var preview_view: Control
 var chart: Control
@@ -268,6 +270,7 @@ func setup(source_catalog: Dictionary, current: String, show_tutorial: bool = fa
 			get_tree().root.get_node("App").ask_start_upgrade = true
 		launched.emit(selected))
 	launch_button.set("primary", true)
+	if not tutorial_preview: _build_difficulty_row()
 	_choose(selected)
 	if tutorial_preview: _build_tutorial_preview()
 	launch_button.grab_focus()
@@ -345,6 +348,47 @@ func _label(at: Vector2, label_size: Vector2, font_size: int, colour: Color) -> 
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(label)
 	return label
+
+func _build_difficulty_row() -> void:
+	if get_tree() == null or not get_tree().root.has_node("App"): return
+	var app: Node = get_tree().root.get_node("App")
+	var Difficulty: GDScript = load("res://scripts/core/difficulty.gd")
+	var row := HBoxContainer.new()
+	row.name = "DifficultyRow"
+	row.position = Vector2(24, 634)
+	row.add_theme_constant_override("separation", 6)
+	add_child(row)
+	for id: String in Difficulty.IDS:
+		var open: bool = id in app.unlocked_difficulties
+		var button := Button.new()
+		button.text = Difficulty.name_of(id) if open else "🔒 " + Difficulty.name_of(id)
+		button.toggle_mode = true
+		button.disabled = not open
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(80, 44)
+		button.add_theme_font_size_override("font_size", 16)
+		button.add_theme_font_override("font", Fonts.ui_bold())
+		button.tooltip_text = "" if open else String(Difficulty.UNLOCK_TEXT.get(id, ""))
+		# The chosen one lit in its colour, the others dark, the closed ones grey.
+		var tone: Color = {"easy": Color("5fe3a1"), "normal": Color("4fd2ff"), "hard": Color("ffb347"), "impossible": Color("ff4f6d")}[id]
+		for state_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			var box := StyleBoxFlat.new()
+			var lit := state_name in ["pressed", "hover_pressed"]
+			box.bg_color = Color(tone, 0.28) if lit else (Color(0.05, 0.07, 0.11, 0.6) if state_name == "disabled" else Color(0.06, 0.09, 0.15, 0.92))
+			box.border_color = tone if lit else (Color(0.35, 0.38, 0.45, 0.5) if state_name == "disabled" else Color(tone, 0.45 if state_name != "hover" else 0.8))
+			box.set_border_width_all(2 if lit else 1)
+			box.set_corner_radius_all(5)
+			button.add_theme_stylebox_override(state_name, box)
+		button.add_theme_color_override("font_pressed_color", Color.WHITE)
+		button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+		button.add_theme_color_override("font_color", tone.lerp(Color.WHITE, 0.35))
+		button.add_theme_color_override("font_disabled_color", Color(0.45, 0.48, 0.55))
+		button.button_pressed = id == String(app.difficulty)
+		button.pressed.connect(func() -> void:
+			app.remember_difficulty(id)
+			for other: String in difficulty_buttons: difficulty_buttons[other].set_pressed_no_signal(other == String(app.difficulty)))
+		row.add_child(button)
+		difficulty_buttons[id] = button
 
 func _bottom_button(text: String, at: Vector2, action: Callable) -> Button:
 	var button: Button = PlateButton.new()
