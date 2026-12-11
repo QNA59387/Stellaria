@@ -143,3 +143,38 @@ during 스펙터's ultimate.
 Revives restore 50% health (일식 40%). Rift events kept: 감염 급증, 유성우 (max-health % damage to ship and meteors), 운석 러쉬,
 엘리트 침공 (affixes 보호막/가속/흡혈, no 분열), 차원 붕괴 (field -40% for 20 s), 현상금 표적, 시간 가속 (enemy move and attack +30%,
 XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 30 points x number of ships.
+
+## Decisions 2026-12-11 (third round)
+
+- Ship changes: 루멘 (2) max-health damage 3%/s on meteors, 0.5%/s on bosses; ultimate charges 30% faster. 스웜 (3) drone fire rate
+  +30%; tier 2: 집중 사격 +50% on a shared target, 재활용 replaced by +5% attack speed per drone; tier 3 모선 replaced by two laser
+  drones (infinite range, 1 s afterglow). 그래비톤: with multishot / multi-fire cards a new singularity that touches one merges into
+  it -- damage adds (three merged = 300%), radius grows less than linearly; black hole damage scales with the distance between ship
+  and meteor (not the time pulled) and pulled meteors take a weak DoT (a share of current health + nn% of the ship's attack).
+  미러: shot-count cards add discs (no Mirror-only cards; multishot and multi-fire cards stay); (2) 프리즘 splits on an enemy hit
+  (not a wall); (3) the disc blocks one enemy shot every 10 s and shows a shield outline while ready; 분광 반사 damage to be tuned.
+  리퍼 (3) +1.5% per 1% of boss health missing; ultimate: left click throws one red execution scythe at a time, the ones not thrown
+  within 10 s vanish; over the 10 cap (e.g. 9 out, 9 more thrown) the scythes that would do least where they landed are recalled
+  as soon as they land until 10 remain. 플레어 tier 2 B (회오리 불꽃 duplicated a start upgrade) -> fire spreads to nearby enemies
+  over a wide radius and spread fire spreads again. 스위프트 tier 2 A 빙결 반사탄: adds one wall bounce; the bounced shot homes on
+  the enemy it was fired at (dead: the enemy nearest its death spot) as an ice shot. 피어서 tier 2 A: 2 wall bounces.
+  오라클: 운명 개변 r 300, 75%; 별의 인도 +50% damage close to the ship falling to +10% at the zone's edge; 예지 회피: a shot that
+  would kill the ship passes through it (60 s cooldown; shots only, not lasers or dashes); (1) triggers when the shield breaks.
+- Every ship gets 2 more start upgrades (5 per ship); the skill tree unlocks up to 5.
+- Answers: 루멘 ultimate +30% charge yes; attributes = the existing ones (화염, 빙결, ...); hack release blast stays as it is
+  (deferred remainder x1.5); 스펙터 ultimate: hits on its hacked meteors land 100% at once AND are deferred as usual (drip and the
+  x1.5 release both still happen); mirror ghost disc point-symmetric about the ship; black hole r 450; 리퍼 ultimate: every
+  execution scythe deals its 10% boss damage.
+- Bugs as the user meant them: meteors (snipers etc.) aimed at the ship from outside the map and never came in -- every meteor must
+  enter the map before it acts; a 차원 추격자 turned mid-dash and hit a ship that was not on its path; the revive had no motion.
+- Difficulty unlocks: 쉬움/보통 at first, 어려움 after the final boss on 보통, 불가능 after 1,000,000 points on 어려움.
+- Score: kill score depends on the enemy's strength and infection, combos count; new cards whose stat grows with combo or score
+  (single player too).
+- Later (accounts and online): Google Play Games sign-in on Android, Google sign-in on PC, an account number for recovery, account
+  change and deletion, account level (earned with ship XP; coins and gems per level, a base-upgrade ticket every 5 levels), Google
+  Play achievements, cosmetics (themes, ship skins) for gems. Multiplayer up to 4: rooms (public list), friends, co-op (shared perk
+  and game level, the perk window pauses only when everyone opens it, card picks wait for all, different cards per player, special
+  cards by vote with ties random, 3 picks kept, no duplicate ships, separate scores, difficulty by player count, contribution report),
+  versus 1v1 / 1v1v1 / 1v1v1v1 / 2v2 decided by score (sabotage cards above the level-up cards, opponents' progress visible, no
+  score-multiplier specials), bots for co-op and versus. Order: single player and mobile first, then accounts and cloud save, then
+  versus (parallel fields), then co-op (host-authoritative).
