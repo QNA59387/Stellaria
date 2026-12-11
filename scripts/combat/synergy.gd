@@ -368,11 +368,24 @@ static func perk_pair(level: int, owned: Dictionary) -> Array[Dictionary]:
 		pair.append({"id": perk.id, "name": perk.name, "tier": 7, "effect": perk.id, "value": 1.0, "description": perk.description, "note": perk.get("note", ""), "cap": 1, "perk": true})
 	return pair
 
-## Per-tick perk upkeep: the laser flashes fade.
+## Per-tick perk upkeep: the laser flashes fade and their afterglow catches what crosses it.
 static func step_perks(s: RefCounted, dt: float) -> void:
 	for beam: Dictionary in s.beams.duplicate():
 		beam.life = float(beam.life) - dt
-		if beam.life <= 0.0: s.beams.erase(beam)
+		if beam.has("linger"):
+			beam.linger = float(beam.linger) - dt
+			if float(beam.linger) > 0.0: _afterglow(s, beam)
+		if beam.life <= 0.0 and float(beam.get("linger", 0.0)) <= 0.0: s.beams.erase(beam)
+
+static func _afterglow(s: RefCounted, beam: Dictionary) -> void:
+	var from: Vector2 = beam.from
+	var to: Vector2 = beam.to
+	var hit_ids: Dictionary = beam.hit_ids
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or hit_ids.has(int(enemy.id)) or bool(enemy.get("untargetable", false)): continue
+		if Geometry2D.get_closest_point_to_segment(enemy.pos, from, to).distance_to(enemy.pos) >= float(enemy.radius) + 5.0: continue
+		hit_ids[int(enemy.id)] = true
+		s.Effects.damage(s, enemy, float(beam.damage))
 
 ## 벽 반사탄: the bullet bounces off the edge of the field once, +50% damage afterwards and free to hit again.
 static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
@@ -440,6 +453,7 @@ static func ray_exit(field: Rect2, from: Vector2, direction: Vector2) -> Array:
 static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: float, crit: bool = false, disrupt: bool = false) -> void:
 	var shot := {"crit": crit, "damage": 0.0, "radius": 4.0, "hit": {}, "pierce": 999, "age": 0.0, "velocity": direction * 300.0}
 	shot.disrupt = disrupt
+	shot.beam_hit = {} # every enemy this firing hit, on any segment: the afterglow skips them
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
 	var base: float = amount * 1.3 * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]
@@ -447,7 +461,7 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 	var first := ray_exit(beam_field, from, direction)
 	var length: float = first[0]
 	_beam_segment(s, from, direction, length, base, shot, procs)
-	s.beams.append({"from": from, "to": from + direction * length, "life": 0.16, "max": 0.16})
+	_add_beam(s, from, from + direction * length, base, shot)
 	# 2026-10-28 (user): 반사탄 adds a second wall bounce to the beam too, and 굴절 분열 splits two pieces off at its first wall.
 	var bounces := 1 + (1 if s.stat("perk_bounce") > 0 else 0)
 	var start: Vector2 = from
@@ -463,7 +477,7 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 		exit = ray_exit(beam_field, corner, heading)
 		segment_damage *= 1.5
 		_beam_segment(s, corner, heading, exit[0], segment_damage, shot, procs)
-		s.beams.append({"from": corner, "to": corner + heading * float(exit[0]), "life": 0.16, "max": 0.16})
+		_add_beam(s, corner, corner + heading * float(exit[0]), segment_damage, shot)
 		start = corner
 	# 돌아오는 탄 (2026-10-28 user): after its bounces the beam turns at the next wall back toward the ship and stops on reaching it.
 	if s.stat("perk_boomerang") > 0:
@@ -473,8 +487,15 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 		var reach: float = turn_at.distance_to(home)
 		if reach > 1.0:
 			_beam_segment(s, turn_at, back, reach, segment_damage, shot, procs)
-			s.beams.append({"from": turn_at, "to": home, "life": 0.16, "max": 0.16})
+			_add_beam(s, turn_at, home, segment_damage, shot)
 	s.shots_fired += 1
+
+## The laser's afterglow (2026-12-11 user): the beam is drawn for 0.16 s, but its path keeps hurting for LASER_LINGER s. An enemy that
+## crosses it in that time -- a 차원 추격자 dashing through, which an instant beam always missed -- takes the segment's damage once;
+## the enemies the firing already hit are skipped, so the usual damage does not grow.
+const LASER_LINGER := 0.5
+static func _add_beam(s: RefCounted, from: Vector2, to: Vector2, damage: float, shot: Dictionary) -> void:
+	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": LASER_LINGER, "damage": damage, "hit_ids": shot.beam_hit})
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:
 	var hits: Array[Dictionary] = []
@@ -487,6 +508,7 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.along) < float(b.along))
 	for hit: Dictionary in hits:
 		var enemy: Dictionary = hit.enemy
+		if shot.has("beam_hit"): (shot.beam_hit as Dictionary)[int(enemy.id)] = true
 		if int(enemy.id) < 0:
 			s.BossSpecial.hit_core(s, enemy, damage)
 		elif int(procs[0]) < 12:

@@ -3496,6 +3496,11 @@ func _draw_world() -> void:
 		draw_line(echo.from, echo.to, Color(0.3, 1.0, 0.45, 0.16 * left * flicker), 10.0, false)
 		draw_line(echo.from, echo.to, Color(0.7, 1.0, 0.75, 0.55 * left * flicker), 2.0, false)
 	for beam: Dictionary in state.beams:
+		if float(beam.life) <= 0.0:
+			# The afterglow (Synergy.LASER_LINGER): a faint trace where the beam still hurts.
+			var glow_left: float = clampf(float(beam.get("linger", 0.0)) / 0.5, 0.0, 1.0)
+			draw_line(beam.from, beam.to, Color(beam.get("colour", Color(0.3, 0.85, 1.0)), 0.18 * glow_left), 5.0, false)
+			continue
 		var fade: float = clampf(float(beam.life) / float(beam.max), 0.0, 1.0)
 		var beam_tone: Color = beam.get("colour", Color(0.3, 0.85, 1.0)) # 녹뢰 광선 is green, with a jagged edge so it differs by shape too
 		draw_line(beam.from, beam.to, Color(beam_tone, 0.22 * fade), 16.0 * fade + 4.0, false)
