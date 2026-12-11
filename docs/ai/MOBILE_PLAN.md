@@ -62,4 +62,84 @@ PC: no ads and no purchases, ad rewards free, more gems from play. 3D ship/barri
 | 리퍼 | returning scythe, executes low-health meteors | 흡수 | achievement |
 | 오라클 | predictive shots, slows nearby enemy shots | 빙결 | achievement |
 
-Details (weapon, trait, three start upgrades, ultimate) are in the 2026-12-11 Claude report; copy them here once approved.
+### Agreed ship designs (user review 2026-12-11; "추천대로" for the open questions)
+
+Unlock: coins 루멘/스웜/미러; gem specials 스펙터/팬텀/그래비톤 (105-110% of the others' overall strength); achievements 리퍼/오라클.
+Dash cells: 오리온 3, 플레어 3, 스플리터 3, 타이탄 2, 스위프트 4 (5 with 가속 항행), 피어서 3, 루멘 3, 스웜 3, 그래비톤 3, 미러 3,
+팬텀 4 (5 with 연속 섬광), 스펙터 3, 리퍼 3, 오라클 3. Every ship gets its own attribute (question open: new attribute card groups
+per ship, e.g. 루멘 광휘 / 그래비톤 중력 / 미러 반사 / 팬텀 섬광 / 리퍼 수확 / 오라클 시간 -- confirm before building card lines).
+
+- **루멘** (beam, 화염): a continuous beam on the nearest enemy (range 420, ticks 0.1 s) ramping to +150% over 1.5 s on one target, ramp
+  lost on retarget. Trait 과열: 1 s at full ramp ignites (3 s burn). Start upgrades: (1) 분광 3 beams 45% each, ramp x2; (2) 집속 렌즈
+  ramp max +250%, half the ramp kept on retarget, +0.3% of the target's max health per second at full ramp; (3) 연쇄 점화: a kill moves
+  the beam to the nearest enemy keeping the ramp, overkill carries over, a full-ramp kill bursts (r 80, 100%). Ultimate 태양 렌즈 5 s:
+  thick piercing beam, ramp full, turns toward the crowd; ultimate charges 30% faster than other ships. No 레이저 perk.
+- **스웜** (drones, 소환): main gun 50% of Orion; 3 drones from the start (max 7). Trait 벌집: kills make 6 s mini drones (max 4).
+  (1) 자폭 편대: a drone dives every 10 s (300%), back after 1 s, the blast leaves +15% damage taken for 4 s; (2) 방어 드론 x3: no
+  attack, 3 blocks each, rebuilt 6 s later; they intercept incoming shots by body (most urgent shot first, fastest drone to its
+  path, one drone per shot, idle ones guard three directions, a 1-block drone takes the lesser threats; not lasers/bodies);
+  (3) 여왕벌: no main gun, +2 drones, drone fire rate +10% (no damage bonus). Ultimate 군단 호출 6 s: drones x2, +50% fire rate, a
+  final charge.
+- **그래비톤** (gravity, 무속성, gem): slow gravity shells (50% of Orion's rate), each makes a 1.5 s singularity (r 110) pulling
+  meteors, ticking every 0.25 s; no count limit (hidden safety cap 40). Trait 붕괴: +15% blast per pulled enemy. (1) 사건의 지평선
+  r +40%, +1 s; (2) 중력 렌즈 +25% damage taken, shown by a 취약 mark; (3) 중력 증폭: per enemy inside +8% damage, +5% radius,
+  +0.15 s (up to 10). Ultimate 블랙홀 5 s on the ship (follows it): non-boss meteors in r 450 spiral in, cannot move or attack and
+  do not hurt the ship; at the end up to 500% by time pulled and a push out; bosses only slowed 40%, still attack, take damage.
+- **미러** (disc, 방벽): the ship does not shoot; one disc that never disappears: the targeted enemy, then the nearest other enemy,
+  bouncing off walls; attack speed = disc speed; shot-count cards are not offered; more discs only from Mirror-only cards (전설 +1,
+  신화 +1, 신성 +1 and +30% disc damage). Trait 반사 장갑: shield-blocked shots return to the shooter x3; a shot touched within 0.2 s
+  after a dash is parried without shield cost. (1) parry window 0.5 s, a parry refunds a dash cell; (2) 프리즘 원반: a wall bounce
+  splits two small discs that vanish after one hit; (3) the disc also blocks enemy shots and is 30% larger, each block stalls it
+  0.1 s, no lasers or boss beams. Ultimate 거울 결계 4 s: reflected shots home, lasers reflect too, a ghost disc mirrors the disc
+  point-symmetrically about the ship. Ordinary parries and shield reflections reflect lasers as well.
+- **팬텀** (blink, 전기, gem; the user's favourite): two short blades (range 300, pierce 1); the dash is a blink that hurts along its
+  line (250%) with 0.4 s invulnerability; tier-1 perk 대시 무적 becomes 대시 거리 +40%. Trait 잔상: 1.5 s afterimages draw fire and
+  burst. (1) 연속 섬광 +1 cell, a dash kill refunds a cell; (2) 암살: after a dash the next attack crits +100%; (3) 번개 잔상: they
+  zap every 0.5 s and also appear every 1.5 s while moving. Ultimate 천 개의 섬광 3 s invulnerable, 12 auto blinks (300%, bosses 3).
+- **스펙터** (hacking, 해킹, gem): data shots (80%) stack hack marks, 5 = hacked (not bosses/infected), 2 at once without cards.
+  Trait 백도어: a hacked meteor's death fires its own attack once. (1) 봇넷 +2 at once, -30% duration; (2) 과부하 release blast 250%;
+  (3) 루트 권한: 5 marks on a boss seal its attacks 3 s and +20% damage taken (once per 30 s per boss), and hacked meteors attack
+  40% faster. Ultimate 시스템 장악 5 s: every ordinary meteor hacked, they also fight each other (unhacked first), release blasts
+  +50% radius; during it the ship's hits on hacked meteors land 100% at once and the release blast still comes.
+- **리퍼** (scythes, 흡수, achievement): thrown scythes stay where they land until recalled (mobile: recall button; PC: left or right
+  click), up to 10 on the field (a throw that would pass 10 recalls them all, e.g. 2 thrown with 9 out recalls the 9). Each of throw,
+  landing and return deals an instant 30%; damage over time 7.5% every 0.2 s for 3 s (refreshed, never longer); a landed scythe
+  keeps refreshing it on enemies in it. Execution: 10% and below; execution cards cap at 60% (others 50%); bosses executed at 10%
+  (cap 10%), a boss execution ends that phase like a kill (e.g. final boss phase 3), never the whole boss; an execution heals 1%.
+  (1) caps 80% / bosses 20%; (2) an execution charges 1% ultimate; (3) +1% damage to a boss per 1% of its health missing, no cap.
+  Ultimate 10 s: left click throws big red execution scythes (3): ordinary enemies executed; bosses take 10% max health (only one
+  scythe's % per cast, recommended) plus 300% of a normal scythe's instant and DoT; a landed one fades after 1 s.
+- **오라클** (predictive, 빙결, achievement): fast star shots that lead the target. Trait: enemy shots inside r 150 are 50% slower,
+  normal speed again outside. (1) every 3 s all enemy shots in r 150 stop and fly back at their shooters (a dead shooter: the enemy
+  nearest its death spot); boss shots only stop, returned damage 30% (recommended); (2) 3 hits on one enemy: 75% slow for 1 s, then a
+  homing shot (pierces others, not the target) whose hit ends the slow; if the target died it flies to the spot and on off screen;
+  (3) 선견: a crit fires the next attack at three predicted spots, piercing, 80% damage. Ultimate 예언의 별: 5 marked enemies
+  (bosses too), 1500% each 1.5 s later, their attacks miss while marked.
+
+Per-ship perks: tier 1 is shared (섬광 대쉬 / 궁극 가속; 팬텀: 대시 거리 +40% / 궁극 가속); tiers 2 and 3 differ per ship (table in
+the 2026-12-11 report: tier 3 = weapon transform or a revive variant). Hacking (all ships): hacked meteors' hits = 60% of the ship's
+attack per second between their shots (x 출력 탈취); damage to hacked meteors stays deferred (10% / 0.25 s, release 150%) except
+during 스펙터's ultimate.
+
+### Per-ship perks, tiers 2 and 3 [proposal 2026-12-11, accepted with "추천대로"]
+
+| Ship | Tier 2 A | Tier 2 B | Tier 3 A | Tier 3 B |
+|---|---|---|---|---|
+| 오리온 | 돌아오는 탄 | 벽 반사탄 | 레이저 (0.5 s afterglow) | 최후의 반격 |
+| 플레어 | 불길 지대 (1.5 s fire on the path) | 회오리 불꽃 (every 4th attack 360°) | 용의 숨결 (fire beam, range x2) | 불사조 (revive + burn all) |
+| 스플리터 | 연쇄 번개탄 (one chain) | 과충전 (4+4 every 3rd) | 레일건 (piercing rail 140%) | 비상 방전 (revive + 2 s stun around) |
+| 타이탄 | 파편 산탄 (2 shards behind a hit) | 돌격 장갑 (dash ram x2) | 요새 포격 (explosive shell r 120) | 불굴 (revive, full shield, 3 s 철벽) |
+| 스위프트 | 빙결 반사탄 (bounce, then freeze) | 냉기 궤적 (cold trail) | 얼음 광선 (40% slow beam) | 순간 동결 (2 s ice invuln, revive) |
+| 피어서 | 다중 반사 (3 wall bounces) | 흡혈 창 (0.5 hp per pierce) | 차원 창 (screen-wide lance) | 생명 착취 (revive from enemies' health) |
+| 루멘 | 광선 분기 (2nd enemy 50%) | 반사 렌즈 (one wall bend, +40% range) | 초신성 (target bursts each 1 s at full ramp) | 일식 (3 s invuln, beam x2, revive 40%) |
+| 스웜 | 집중 사격 (+30% on a shared target) | 재활용 (drones back at once) | 모선 (a drone every 2 s, +4) | 군단 희생 (drones sacrificed to revive) |
+| 그래비톤 | 연쇄 붕괴 (singularities merge) | 중력 장갑 (shots near the ship -20%) | 쌍성 (two orbiting singularities) | 사건 역전 (black hole at once + revive) |
+| 미러 | 분광 반사 (3 light shards on a wall bounce) | 가속 회전 (+speed per hit, max +40%) | 거대 원반 (size +50%, damage +60%) | 거울 부활 (blink to the disc and revive) |
+| 팬텀 | 그림자 분신 (afterimage copies attacks 1 s) | 번개 발자국 (1 s shock on the dash path) | 영혼 분리 (decoy + 3 s invisible) | 유령화 (2 s ghost, then revive) |
+| 스펙터 | 바이러스 확산 (3 marks to a neighbour on death) | 원격 제어 (hack +50% duration) | 좀비 네트워크 (links between hacked) | 백업 복원 (sacrifice a hacked meteor to revive) |
+| 리퍼 | 회전 낫 (landed scythe +30% area) | 피의 계약 (execution heals 3%, -10% max hp) | 낫 폭풍 (15 scythes, recall instant x2) | 죽음 회피 (execute all executable, heal per kill, revive) |
+| 오라클 | 예지 회피 (0.3 s slow-mo before a hit, 10 s) | 별의 인도 (+25% on enemies in the zone) | 운명 개변 (zone r 250, 70% slow) | 미래 시야 (rewind 3 s once a run) |
+
+Revives restore 50% health (일식 40%). Rift events kept: 감염 급증, 유성우 (max-health % damage to ship and meteors), 운석 러쉬,
+엘리트 침공 (affixes 보호막/가속/흡혈, no 분열), 차원 붕괴 (field -40% for 20 s), 현상금 표적, 시간 가속 (enemy move and attack +30%,
+XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 30 points x number of ships.
