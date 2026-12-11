@@ -52,6 +52,12 @@ const UPGRADES := {
 		{"id": "su_piercer_rift", "name": "이동 균열", "desc": "궁극기 절대 균열의 영역이 기체를 따라다님\n영역 회복량 +75% · 궁극기 충전 2배 빠름",
 			"rift_heal": 1.75, "rift_charge": 2.0, "rift_cut": 0.75},
 	],
+	# The new ships keep their numbers in their own module (scripts/ships/<id>.gd); these entries name and describe them.
+	"swarm": [
+		{"id": "su_swarm_dive", "name": "자폭 편대", "desc": "10초마다 드론 하나가 목표에 돌격해 공격력 300% 피해\n폭발에 맞은 적은 4초 동안 받는 피해 +15% · 드론은 1초 뒤 복귀"},
+		{"id": "su_swarm_guard", "name": "방어 드론", "desc": "날아오는 탄을 몸으로 막는 방어 드론 3대\n한 대당 3발까지 막고 부서지면 6초 뒤 재생", "note": "레이저와 몸통 공격은 막지 못함"},
+		{"id": "su_swarm_queen", "name": "여왕벌", "desc": "주포 사격 없음 · 드론 +2대\n드론 발사 속도 +30%"},
+	],
 }
 
 ## The three choices for a ship.

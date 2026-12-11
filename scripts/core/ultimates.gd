@@ -71,6 +71,11 @@ static func locked(s: RefCounted) -> bool:
 	return false
 
 static func activate(s: RefCounted, ship_id: String) -> void:
+	if s.ship_module != null and s.ship_module.has_ultimate():
+		s.ship_module.ultimate()
+		s.effect.emit("ultimate", s.player, Vector2.ZERO, 300.0)
+		s.shake.emit(8.0, 0.5)
+		return
 	match ship_id:
 		"flare": _flare(s)
 		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0; s.storm_kills = {}
@@ -185,6 +190,7 @@ static func step(s: RefCounted, dt: float) -> void:
 	s.ult_guard = maxf(0.0, s.ult_guard - dt)
 	s.ult_fire = maxf(0.0, s.ult_fire - dt)
 	s.ult_freeze = maxf(0.0, s.ult_freeze - dt)
+	if s.ship_module != null: s.ship_module.step_ultimate(dt)
 	if s.ult_storm > 0.0:
 		s.ult_storm -= dt
 		s.ult_storm_tick -= dt

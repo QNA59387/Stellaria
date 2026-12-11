@@ -139,16 +139,19 @@ func setup(source_catalog: Dictionary, current: String, show_tutorial: bool = fa
 	rule.size = Vector2(1140, 2)
 	rule.color = Color(ACCENT, 0.4)
 	add_child(rule)
-	# Left: the list.
-	var list := VBoxContainer.new()
-	list.position = Vector2(40, 118)
-	list.add_theme_constant_override("separation", 8)
+	# Left: the list, two columns since the new ships (2026-12-12; it is laid out again with the UI redesign).
+	var list := GridContainer.new()
+	list.columns = 2
+	list.position = Vector2(40, 108)
+	list.add_theme_constant_override("h_separation", 6)
+	list.add_theme_constant_override("v_separation", 6)
 	add_child(list)
 	for ship: Dictionary in Ships.SHIPS:
 		var button: Button = PlateButton.new()
 		button.name = "Ship_" + String(ship.id)
-		button.text = "%s  /  %s" % [ship.name, ship.role]
-		button.custom_minimum_size = Vector2(300, 62)
+		button.text = String(ship.name)
+		button.tooltip_text = String(ship.role)
+		button.custom_minimum_size = Vector2(147, 52)
 		button.toggle_mode = true
 		button.colour = ship.style.get("neon", ACCENT)
 		button.pressed.connect(_choose.bind(String(ship.id)))
@@ -324,6 +327,7 @@ const SHORT := {
 	"titan": {"desc": "단단하게 들이받는 방어 기체.", "ult": "6초 무적 돌진, 끝에 충격파 (최대 1000%)", "weapon": "산탄 5발 (가까울수록 강함)", "trait": "충돌 피해 -60%, 들이받기 6배"},
 	"swift": {"desc": "빠르게 움직이며 얼리는 기체.", "ult": "5초간 적 탄 정지, 모든 적 빙결 (언 적 피해 2배, 3번 맞으면 깨지며 150%)", "weapon": "빠른 연사", "trait": "처치 시 스테미나 +4, 냉기 위 적 피해 +30%"},
 	"piercer": {"desc": "한 발로 꿰뚫는 관통 기체.", "ult": "영역 안 적 최대 체력 감소 + 회복", "weapon": "가속 창 (벽 반사)", "trait": "관통마다 피해 +15%"},
+	"swarm": {"desc": "드론 무리로 싸우는 소환 기체.", "ult": "6초간 드론 2배·연사 +50%, 끝에 전원 돌격 (300%)", "weapon": "약한 주포 + 드론 3대", "trait": "처치 시 6초 소형 드론 (최대 4)"},
 }
 
 var upgrade_picker: Control

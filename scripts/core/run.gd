@@ -1106,6 +1106,8 @@ func buff_icon_entries() -> Dictionary:
 		["ult_storm", state.ult_storm, State.Ultimates.STORM_TIME, "무작위 적에게 번개가 내리칩니다"], ["ult_fortress", state.ult_fortress, State.Ultimates.FORTRESS_TIME, "모든 피해 무효 · 막은 피해를 모아 충격파로 돌려줍니다"],
 		["ult_freeze", state.ult_freeze, State.Ultimates.FREEZE_TIME, "적 탄이 멈추고 적이 얼어붙습니다 · 언 적 피해 2배, 3번 맞으면 깨지며 150% 피해"]]
 	if not state.ult_zone.is_empty(): ult_rows.append(["ult_zone", float(state.ult_zone.life), State.Ultimates.ZONE_TIME, "영역 안 적의 최대 체력을 깎고 체력을 회복합니다"])
+	if state.ship_module != null and state.ship_module.ult_left() > 0.0:
+		ult_rows.append(["ult_module", state.ship_module.ult_left(), state.ship_module.ult_total(), String(ult_info.get("desc", ""))])
 	for row: Array in ult_rows:
 		var ult_left := float(row[1])
 		if ult_left <= 0.0: continue

@@ -37,6 +37,7 @@ const Progression = preload("res://scripts/core/progression_flow.gd")
 const Freeze = preload("res://scripts/combat/freeze.gd")
 const Parry = preload("res://scripts/combat/parry.gd")
 const SwiftKit = preload("res://scripts/ships/swift.gd")
+const ShipModules = preload("res://scripts/ships/modules.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -164,6 +165,8 @@ var fallen := {} # enemy id -> where it died, for shots sent back to a shooter t
 var cold_trail: Array = [] # 냉기 궤적 points {pos, life} (SwiftKit)
 var cold_trail_box := Rect2()
 var ice_stasis := 0.0 # 순간 동결: seconds left inside the ice (SwiftKit)
+## The new ships' own rules (scripts/ships/<id>.gd, ShipModule), made in apply_ship; null for the original six.
+var ship_module: RefCounted = null
 var ice_revive_ready_at := 0.0
 var beams: Array[Dictionary] = [] # laser flashes (drawing only)
 var falling_stars: Array[Dictionary] = [] # 유성우 / 별의 종언 stars on their way down (Effects.step_falling_stars)
@@ -587,6 +590,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if prof_on: _prof_mark("perks_seekers_hack")
 	Synergy.step_perks(self, dt)
 	SwiftKit.step(self, dt)
+	if ship_module != null: ship_module.step(dt)
 	Synergy.step_seekers(self, dt)
 	Hack.step(self, dt)
 	Hack.step_ally_shots(self, dt)
@@ -663,8 +667,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if prof_on: _prof_mark("firing")
-	if ship_id != "flare" and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
-		fire_timer = 1.0 / (2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self))
+	var own_gun: bool = ship_module != null and ship_module.own_gun()
+	if own_gun and firing and not dying and ult_rewind <= 0.0 and not target.is_empty(): ship_module.fire(target, dt)
+	if ship_id != "flare" and not own_gun and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
+		var module_rate: float = ship_module.rate_factor() if ship_module != null else 1.0
+		fire_timer = 1.0 / (2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self) * module_rate)
 		var fired_count := _volley(target, 1.0)
 		Hack.on_attack(self, target) # one basic attack (follow-up shots below do not count)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
@@ -906,6 +913,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			Synergy.on_kill(self, enemy)
 			Ultimates.on_kill(self, enemy)
 			ShipKits.on_kill(self, enemy)
+			if ship_module != null: ship_module.on_kill(enemy)
 			SpecialEnemies.comet_death(self, enemy)
 			if over: return
 			if enemy.kind == 24:
@@ -1229,6 +1237,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	dash_dir = direction.normalized()
 	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
+	if ship_module != null: ship_module.on_dash(dash_dir)
 	event.emit("dash")
 	return true
 
@@ -1434,6 +1443,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	event.emit("hit")
 	if hp <= 0:
 		if SwiftKit.save_from_death(self): return # 순간 동결
+		if ship_module != null and ship_module.save_from_death(): return
 		if stat("perk_lastword") > 0 and not last_word_used:
 			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health,
 			# a 40x blast, and it charges again after LAST_WORD_RECHARGE s (it was once a run).
@@ -2172,7 +2182,12 @@ func apply_ship(id: Variant) -> bool:
 			break
 	attribute = String(ship.attr)
 	stamina = max_stamina()
+	ship_module = ShipModules.make(self, ship_id)
 	return true
+
+## How many drones circle the ship (a ship module may change it: 스웜's ultimate doubles them).
+func drone_count() -> int:
+	return ship_module.drone_count() if ship_module != null else mini(7, int(stat("drone")))
 
 func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) -> Array[Dictionary]:
 	available = available.filter(card_compatible)
@@ -2196,6 +2211,7 @@ func attribute_odds() -> Dictionary:
 func card_compatible(card: Dictionary) -> bool:
 	var effect := String(card.get("effect", ""))
 	if ShipKits.excluded(ship_id, card) or not Glitch.allowed(stats, card) or not Hack.allowed(stats, card): return false
+	if ship_module != null and ship_module.excluded(card): return false
 	if not Synergy.card_allowed(stats, card): return false
 	if effect == "bullet_size" and ship_id == "flare": return false
 	if Synergy.beam_weapon(stats) and effect in ["pierce", "homing", "velocity"]: return false

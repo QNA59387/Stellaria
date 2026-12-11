@@ -30,6 +30,8 @@ const WEAPONS := {
 	# 2026-10-28 (Claude, user delegated): 10%, not 15% -- seekers need kills and add nothing against a boss, where 15% left
 	# single-target DPS at 62.4 against Orion's 91.6; crowds still gain about 10% from the seekers.
 	"piercer": {"rate": 0.8, "damage": 2.3 * 0.90, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
+	# 스웜 (2026-12-12): the main gun is half of 오리온's; the drones do the work (scripts/ships/swarm.gd).
+	"swarm": {"rate": 1.1, "damage": 1.15 * 0.5, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 3.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 }
 
 ## The text shown on the selection screen.
@@ -40,10 +42,12 @@ const TRAITS := {
 	"titan": ["장갑", "충돌 피해 60% 감소, 들이받으면 공격력 6배 피해 (닿을 때 한 번), 맞으면 2초간 이동 속도 +30%"],
 	"swift": ["질주", "처치 시 스테미나 +4, 냉기 위 적에게 피해 +30% (얼어붙은 적은 2배)"],
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
+	"swarm": ["벌집", "처치할 때마다 6초 동안 작은 드론 합류 (최대 4대, 드론 피해의 50%)"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
 	"swift": "연사 (두 배 빠르고 가벼운 탄)", "piercer": "가속 창 (점점 빨라지고 벽에 한 번 튕김)",
+	"swarm": "약한 주포 + 드론 3대 (최대 7대)",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

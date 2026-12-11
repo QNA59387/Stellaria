@@ -11,7 +11,8 @@ extends RefCounted
 
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
-const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0")}
+const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
+	"swarm": Color("9dff3d")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -20,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -53,6 +54,12 @@ const SHIPS := [
 		"mods": {"crit": 0.15, "damage": 0.9, "rate": -0.15, "speed": 0.15, "pierce": 1.0, "leech": 1.0, "seeker": 1.0, "velocity": 0.65}, "cards": [],
 		"ultimate": {"name": "절대 균열", "desc": "내 위치에 영역을 만들어 4초 동안 0.25초마다 적의 최대 체력을 8%씩 깎고, 적 하나당 체력 1을 회복합니다. 보스는 한 번에 최대 25%씩 깎이며, 같은 보스에게 두 번 쓰면 그 보스가 죽을 때까지 궁극기가 잠깁니다."},
 		"style": {"hull": Color("efe6ff"), "neon": Color("b58cff"), "flame": Color("c8a4ff"), "wing": 0.8, "nose": 1.5, "wide": 0.9}},
+	# The new ships (2026-12-12, docs/ai/MOBILE_PLAN.md "Agreed ship designs"); their rules live in scripts/ships/<id>.gd.
+	{"id": "swarm", "name": "스웜", "role": "드론형", "attr": "소환",
+		"desc": "약한 주포 대신 드론 세 대를 데리고 시작하는 소환 기체. 처치할 때마다 작은 드론이 잠시 합류합니다. 소환 속성입니다.", "pros": "드론이 알아서 싸워 다수전과 생존이 안정적", "cons": "주포가 약하고 드론이 없으면 화력이 낮음",
+		"mods": {"crit": 0.05, "damage": 0.25, "flat_damage": 4.0, "hp": 20.0, "shield": 25.0, "shield_regen": 0.4, "speed": 0.05, "drone": 3.0, "velocity": 0.1}, "cards": [],
+		"ultimate": {"name": "군단 호출", "desc": "6초 동안 드론이 두 배(최대 14대)가 되고 50% 빨리 쏩니다. 끝날 때 모든 드론이 적에게 돌격해 공격력 300% 피해를 줍니다."},
+		"style": {"hull": Color("efffe0"), "neon": Color("9dff3d"), "flame": Color("b6ff6a"), "wide": 1.2, "wing": 1.0, "nose": 0.9}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

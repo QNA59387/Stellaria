@@ -22,7 +22,7 @@ func verify() -> void:
 	var catalog: Dictionary = root.get_node("App").source_catalog
 	var card_ids := {}
 	for card: Dictionary in catalog.upgrades: card_ids[card.id] = true
-	check(Ships.ids().size() == 6 and Ships.ids()[0] == "orion", "six ships, the default first")
+	check(Ships.ids().size() >= 6 and Ships.ids()[0] == "orion" and Ships.ids().slice(0, 6) == ["orion", "flare", "splitter", "titan", "swift", "piercer"], "the six original ships first, the default first (the new ships follow, 2026-12-12)")
 	for ship: Dictionary in Ships.SHIPS:
 		check(ship.cards.is_empty(), "%s has no start cards" % ship.id)
 		var s := fresh(ship.id)
@@ -37,14 +37,19 @@ func verify() -> void:
 		check(s.ship_id == ship.id and s.ship_applied, "%s is recorded on the state" % ship.id)
 		check(s.owned.is_empty() and s.draw_count == 0 and s.high_cards == 0, "%s: starts with no cards at all" % ship.id)
 		check(is_equal_approx(s.hp, s.max_hp) and s.shield <= s.stat("shield") + 0.001 and is_equal_approx(s.stamina, s.max_stamina()), "%s starts at full health, shield and stamina" % ship.id)
-	# --- One attribute per ship, never neutral, none shared.
+	# --- One attribute per ship. The original six: never neutral, none shared, switched on by their base stats. The new ships
+	# (2026-12-12) take one of the existing groups (user: no new attribute card groups); 그래비톤 is 무속성, 스펙터 해킹.
 	var attrs := {}
+	var original := ["orion", "flare", "splitter", "titan", "swift", "piercer"]
 	for ship: Dictionary in Ships.SHIPS:
+		if not original.has(String(ship.id)):
+			check(String(ship.attr) in ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "무속성"], "%s has an existing attribute" % ship.id)
+			continue
 		check(String(ship.attr) != "무속성" and String(ship.attr) in ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력"], "%s has a real attribute" % ship.id)
 		attrs[ship.attr] = true
 		var source := fresh(ship.id)
 		check(Synergy.active(source.stats, String(ship.attr)), "%s's attribute is switched on by its base stats" % ship.id)
-	check(attrs.size() == 6, "six ships, six different attributes")
+	check(attrs.size() == 6, "six original ships, six different attributes")
 	# --- Applied exactly once.
 	var s := fresh("flare")
 	var snapshot: Dictionary = s.stats.duplicate()

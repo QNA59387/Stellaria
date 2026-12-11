@@ -1,0 +1,12 @@
+extends RefCounted
+## The ships whose rules live in their own module (scripts/ships/<id>.gd, extending ShipModule). The original six keep theirs in
+## ship_kits.gd, start_upgrades.gd and ultimates.gd; 스위프트's perks are in scripts/ships/swift.gd (static helpers).
+
+const SCRIPTS := {
+	"swarm": preload("res://scripts/ships/swarm.gd"),
+}
+
+## The module for `ship_id`, or null for a ship without one.
+static func make(s: RefCounted, ship_id: String) -> RefCounted:
+	var script: GDScript = SCRIPTS.get(ship_id)
+	return script.new(s) if script != null else null

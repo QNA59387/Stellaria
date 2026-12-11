@@ -257,7 +257,8 @@ static func summon_scale(s: RefCounted) -> float:
 	return 1.0 + 0.35 * s.stat("summon_power") + 0.01 * s.stat("summon_dmg")
 
 static func drone_interval(s: RefCounted) -> float:
-	return 0.55 * (1.0 - 0.15 * level(s, "소환")) / (1.0 + 0.01 * s.stat("summon_rate"))
+	var ship_rate: float = s.ship_module.drone_rate() if s.get("ship_module") != null else 1.0
+	return 0.55 * (1.0 - 0.15 * level(s, "소환")) / (1.0 + 0.01 * s.stat("summon_rate")) / ship_rate
 
 # --- Barrier --------------------------------------------------------------------------------------------
 static func shield_regen_bonus(s: RefCounted) -> float:
@@ -372,6 +373,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"swarm": {
+		20: [
+			{"id": "perk_swarm_focus", "name": "집중 사격", "description": "1초 안에 기체와 드론이 함께 맞힌 적에게 주는 피해 +50%"},
+			{"id": "perk_swarm_rate", "name": "군집 가속", "description": "드론 한 대마다 기체와 드론의 공격 속도 +5%"},
+		],
+		30: [
+			{"id": "perk_swarm_lasers", "name": "레이저 드론", "description": "레이저 드론 2대 추가: 1초마다 사거리 무한의 관통 레이저 (공격력 120%), 지나간 자리는 1초 동안 남음"},
+			{"id": "perk_swarm_sacrifice", "name": "군단 희생", "description": "치명 피해를 막고 체력 50%로 부활: 드론이 모두 주변에서 폭발 (드론마다 공격력 300%), 4초마다 한 대씩 돌아옴. 120초마다 다시 충전"},
+		],
+	},
 	"swift": {
 		20: [
 			{"id": "perk_frost_parry", "name": "빙결 반사탄", "description": "우클릭 패링: 0.5초 동안 모든 피해를 막고, 막은 적 탄과 레이저를 빙결탄으로 바꿔 쏜 적에게 유도해 돌려보냅니다 (탄 300%, 레이저 600%, 보스는 절반, 한 번에 최대 12발). 맞은 적은 1초 빙결. 대기 2초, 아무것도 막지 못하면 0.5초"},
@@ -557,8 +568,8 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 ## crosses it in that time -- a 차원 추격자 dashing through, which an instant beam always missed -- takes the segment's damage once;
 ## the enemies the firing already hit are skipped, so the usual damage does not grow.
 const LASER_LINGER := 0.5
-static func _add_beam(s: RefCounted, from: Vector2, to: Vector2, damage: float, shot: Dictionary) -> void:
-	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": LASER_LINGER, "damage": damage, "hit_ids": shot.beam_hit,
+static func _add_beam(s: RefCounted, from: Vector2, to: Vector2, damage: float, shot: Dictionary, linger: float = LASER_LINGER) -> void:
+	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": linger, "damage": damage, "hit_ids": shot.beam_hit,
 		"ice": bool(shot.get("ice", false))})
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:

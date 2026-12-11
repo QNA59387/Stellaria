@@ -3998,7 +3998,7 @@ func _draw_world() -> void:
 	for i in gravity:
 		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*1.8+i*TAU/gravity)*84
 		CompanionArt.gravity_orb(self, at, state.elapsed + float(i), glows)
-	var drones := mini(7,int(state.stat("drone")))
+	var drones: int = state.drone_count()
 	for i in drones:
 		var at := Effects.drone_position(state,i,drones)
 		var drone_target: Dictionary = {}
@@ -4006,6 +4006,7 @@ func _draw_world() -> void:
 			if int(enemy.id) == state.target_id: drone_target = enemy
 		var facing: Vector2 = at.direction_to(drone_target.pos) if not drone_target.is_empty() else state.aim
 		CompanionArt.drone(self, at, facing, state.elapsed + float(i) * 0.37, glows)
+	if state.ship_module != null: state.ship_module.draw(self, glows) # the new ships' own things (scripts/ships/<id>.gd)
 	if not preview:
 		_draw_ultimate_fx()
 		var menace_t := Time.get_ticks_usec() if perf_on else 0
@@ -4065,6 +4066,13 @@ func _draw_world() -> void:
 		elif flash.kind in ["enemy_buff","buff_cast"]: color = Color(BUFFED.r,BUFFED.g,BUFFED.b,alpha)
 		if flash.kind == "revive_burst":
 			_draw_revive_burst(flash)
+			continue
+		if flash.kind == "swarm_charge":
+			# 스웜's last charge: a drone streaking from its place to the enemy it hits.
+			var go: float = clampf(1.0 - float(flash.life) / 0.5, 0.0, 1.0)
+			var head: Vector2 = Vector2(flash.pos).lerp(flash.to, minf(1.0, go * 1.6))
+			draw_line(Vector2(flash.pos).lerp(flash.to, maxf(0.0, go * 1.6 - 0.35)), head, Color(0.75, 1.0, 0.4, 0.9 * (1.0 - go)), 3.0, false)
+			draw_circle(head, 4.0, Color(1, 1, 1, 0.9 * (1.0 - go)))
 			continue
 
 		if flash.kind == "shove":

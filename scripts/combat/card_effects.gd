@@ -30,6 +30,8 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
+	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.
+	if float(enemy.get("vuln_until",-1.0)) > float(s.elapsed): amount *= 1.0+float(enemy.get("vuln",0.0))
 	var shields: Array = enemy.get("ally_shields",[])
 	if not shields.is_empty():
 		shields.remove_at(0)
@@ -151,8 +153,10 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	# 3 s); 스위프트's chill +30%. `no_crack`: a later segment of the same 얼음 광선 firing (one firing is one hit).
 	amount = s.Freeze.on_hit(s,enemy,amount,not bool(bullet.get("no_crack",false)))
 	if bullet.has("boss_share") and int(enemy.kind) in [13,14]: amount *= float(bullet.boss_share)
+	if s.ship_module != null: amount *= s.ship_module.damage_factor(bullet,enemy)
 	hit(s,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main")),enemy,amount,true,true,"crit" if bool(bullet.get("crit",false)) else "")
 	var broke: bool = s.Freeze.after_hit(s,enemy)
+	if s.ship_module != null: s.ship_module.on_hit(bullet,enemy)
 	# A returned ice shot freezes what it hits, unless this very hit just broke the ice there.
 	if float(bullet.get("freezes",0.0)) > 0.0 and enemy.hp > 0 and not broke: s.Freeze.freeze(s,enemy,float(bullet.freezes))
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
@@ -279,14 +283,14 @@ static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2)
 				enemy[key] = float(s.elapsed) + ORBIT_GAP
 				hit(s,"orbit",enemy,s.attack_damage()*ORBIT_HIT*s.Synergy.summon_scale(s),true,true,"summon")
 	s.drone_timer -= dt
-	if s.stat("drone") > 0 and s.drone_timer <= 0:
+	if s.drone_count() > 0 and s.drone_timer <= 0:
 		var targets := nearby(s,mouse,INF)
 		if not s.boss_cores.is_empty():
 			targets.assign(s.boss_cores)
 			targets.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return mouse.distance_squared_to(a.pos) < mouse.distance_squared_to(b.pos))
 		if not targets.is_empty():
 			s.drone_timer = s.Synergy.drone_interval(s)
-			var count := mini(7,int(s.stat("drone")))
+			var count: int = s.drone_count()
 			for i in count:
 				var at := drone_position(s,i,count)
 				# Source shot(): a homing drone round follows the player's aim target, not the drone's own.
