@@ -166,5 +166,63 @@ func verify() -> void:
 	s.hp = 5.0; s.invincible = 0.0
 	s.hurt(1000.0)
 	check(s.dying, "once a run")
+	# --- review fixes (2026-12-12) ----------------------------------------------------------------------------------------
+	s = fresh("su_oracle_fate")
+	m = s.ship_module
+	var jumper := rock(s, Vector2(640, 250))
+	for k in 3: main_hit(s, jumper)
+	step(s, Oracle.FATE_WAIT + 0.15, false)
+	jumper.pos = Vector2(760, 400) # leaps beside the star (시공 도약, a shove)
+	jumper.hp = jumper.max_hp
+	step(s, Oracle.FATE_FLIGHT + 0.5, false)
+	check(m.fates.is_empty() and not bool(jumper.get("fate_bound", false)) and is_equal_approx(s.Freeze.time_scale(s, jumper), 1.0), "a target that leaps beside the star is still struck and freed")
+	check(absf((jumper.max_hp - jumper.hp) - s.attack_damage() * Oracle.FATE_DAMAGE) < 1.0, "with its 150%")
+	var dies_close := rock(s, Vector2(640, 250))
+	for k in 3: main_hit(s, dies_close)
+	step(s, Oracle.FATE_WAIT + 0.3, false)
+	dies_close.pos = Vector2(720, 330)
+	dies_close.hp = 0.0
+	step(s, 3.0, false)
+	check(m.fates.is_empty(), "a star whose target dies right beside it does not circle the spot")
+	s = fresh()
+	m = s.ship_module
+	s.stats["perk_oracle_dodge"] = 1.0
+	s.max_hp = 100.0; s.hp = 20.0; s.shield = 0.0; s.shield_lock = 99.0; s.invincible = 0.0
+	s.phase_charges = 1
+	enemy_shot(s, Vector2(640, 545), Vector2(0, 300), -1, 500.0)
+	step(s, 0.2, false)
+	check(s.phase_charges == 0 and float(m.dodge_ready_at) == 0.0 and not s.dying, "a 무적 charge takes the hit: 예지 회피 is not spent")
+	check(not s.would_kill(1000.0) and s.would_kill(1000.0) == false, "would_kill: invulnerable after the charge")
+	s.invincible = 0.0
+	s.shield = 10.0; s.shield_lock = 0.0
+	check(not s.would_kill(1000.0) and s.would_kill(1000.0, true), "a shield takes any ordinary hit, not a lethal one")
+	s = fresh("su_oracle_backflow")
+	m = s.ship_module
+	for k in 40: enemy_shot(s, Vector2(560 + 4 * k, 470), Vector2.ZERO)
+	s.shield = 5.0; s.shield_lock = 0.0; s.invincible = 0.0
+	s.hurt(10.0)
+	check(m.held.size() == Oracle.RETURN_MAX, "탄막 역류 sends back at most %d at once (%d)" % [Oracle.RETURN_MAX, m.held.size()])
+	s = fresh()
+	m = s.ship_module
+	var marked := rock(s, Vector2(640, 200))
+	m.marks = [{"id": int(marked.id), "time": 0.2}]
+	var through := {"owner": int(marked.id)}
+	check(m.shot_misses(through), "a marked enemy's shot passes")
+	m.marks = []
+	s.elapsed += Oracle.PASS_TIME + 0.1
+	check(not m.shot_misses(through), "and can hit again once it has flown clear and the mark is gone")
+	s = fresh("su_oracle_sight")
+	m = s.ship_module
+	s.stats["shots"] = 2.0
+	var a := rock(s, Vector2(640, 300))
+	rock(s, Vector2(780, 280))
+	rock(s, Vector2(500, 280))
+	main_hit(s, a, true)
+	s.fire_timer = 0.0
+	step(s, 1.0 / 60.0)
+	sight = s.bullets.filter(func(b: Dictionary) -> bool: return bool(b.get("sight", false)))
+	var spots_hit := {}
+	for b: Dictionary in sight: spots_hit[int(b.get("aim_id", 0))] = true
+	check(sight.size() == 5 and spots_hit.size() == 3, "with 발사 수 the volley covers the three spots (%d shots, %d spots)" % [sight.size(), spots_hit.size()])
 	print("ORACLE checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

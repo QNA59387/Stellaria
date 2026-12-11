@@ -46,6 +46,12 @@ func shot(fields: Dictionary) -> Dictionary:
 	for key: String in CARD_KEYS: fields[key] = s.stat(key)
 	return fields
 
+## The enemies (and boss cores) that may be within `radius` of the segment `a`-`b`: RunState's shot grid (built each tick;
+## GRID_SLACK covers a tick of movement) when it matches the live lists, else all of them.
+func near(a: Vector2, b: Vector2, radius: float) -> Array:
+	if s._grid.is_empty() or s._grid_list.size() != s.enemies.size() + s.boss_cores.size(): return s.enemies + s.boss_cores
+	return s._grid_near(a, b, radius)
+
 ## Multiplier on one of the ship's hits (Effects.impact) before it lands.
 func damage_factor(_bullet: Dictionary, _enemy: Dictionary) -> float:
 	return 1.0

@@ -1374,6 +1374,21 @@ func queue_temporal_summon(at: Vector2, mini: bool = false) -> void:
 	temporal_summons.append({"pos":at.clamp(BOUNDS.position,BOUNDS.end),"life":0.8,"duration":0.8,"mini":mini})
 	effect.emit("temporal_warning",at,Vector2.ZERO,42)
 
+## Whether hurt(amount, lethal) now would take the last health, before any revive -- hurt()'s own order, changing nothing (오라클's
+## 예지 회피 asks before a shot lands).
+func would_kill(amount: float, lethal: bool = false) -> bool:
+	if over or dying or amount <= 0: return false
+	if ice_stasis > 0.0 or parry_time > 0.0 or ult_fortress > 0.0 or invincible > 0: return false
+	if is_inf(amount): amount = max_hp + maxf(0.0, shield) + 1.0
+	amount = ShipKits.focus_guard(self, amount)
+	if ult_guard > 0.0: amount *= 0.5
+	if phase_charges > 0: return false
+	if shield > 0 and shield_lock <= 0 and not lethal: return false
+	amount *= Synergy.hp_hit_factor(self)
+	if lethal: amount = maxf(amount, hp)
+	if tutorial_safe: return false
+	return amount >= hp
+
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
 	if over or dying or amount <= 0: return
@@ -1881,6 +1896,7 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 	var shot_damage := amount * (1 + 0.35 * stat("plasma"))
 	var bullet := {"pos": at, "velocity": direction * 304.75 * velocity_scale(), "damage": shot_damage, "return_damage": shot_damage, "radius": 4.0 * bullet_size_factor(), "pierce": int(stat("pierce")) + (3 if active_buffs.has("pierce") else 0), "hit": {}, "age": 0.0, "drone": drone, "crit": crit, "boomerang": stat("perk_boomerang") > 0 and not drone, "bounce_left": 1 if stat("perk_bounce") > 0 and not drone else 0, "launch_angle": direction.angle(), "target_id": target_id if stat("homing") > 0 else 0}
 	for key: String in ["missile","cascade","incendiary","execute","knockback","rebound","shrapnel"]: bullet[key] = stat(key)
+	bullet.aim_id = target_id # the enemy this shot was fired at (a ship module may lead it)
 	if not drone:
 		# The ship's own gun (ShipKits, 2026-10-22): speed, hitbox, reach, acceleration and look.
 		var kit: Dictionary = ShipKits.weapon(ship_id)
