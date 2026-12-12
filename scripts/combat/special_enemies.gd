@@ -355,9 +355,37 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		e.aim = s.player
 		e.warning = lead
 		e.velocity = Vector2.ZERO
+		if int(e.kind) == 4 and e.dash_left == 0: pincer(s, e)
 	else:
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*(0.5 if e.attack > lead else 1.0),dt)
 	return true
+
+## 불가능 협공 (MASTER_PLAN_V2 P4-02, Claude 값 2026-12-12): when a 돌진 starts its first warning, the ready 돌진 standing furthest
+## round the ship from it (at least PINCER_ANGLE apart, its own charge due within PINCER_READY s) starts its warning too, so the two
+## come from both sides at once. One partner per warning; a meteor that was just pulled in does not pull another.
+const PINCER_ANGLE := deg_to_rad(100.0)
+const PINCER_READY := 1.2
+static func pincer(s: RefCounted, e: Dictionary) -> void:
+	if not MeteorAI.tactics_on(s) or s.Hack.is_hacked(e): return
+	if float(e.get("pincer_at", -INF)) >= float(s.elapsed) - 0.01: return
+	var mine: Vector2 = Vector2(e.pos) - Vector2(s.player)
+	var partner: Dictionary = {}
+	var widest := PINCER_ANGLE
+	for other: Dictionary in s.enemies:
+		if other == e or int(other.kind) != 4 or other.hp <= 0 or s.Hack.is_hacked(other): continue
+		if float(other.dash) > 0.0 or float(other.warning) > 0.0 or int(other.get("dash_left", 0)) != 0: continue
+		if float(other.attack) > PINCER_READY or not fully_inside(other) or float(other.get("screen_time", 0.0)) < 0.15: continue
+		var apart := absf(mine.angle_to(Vector2(other.pos) - Vector2(s.player)))
+		if apart >= widest:
+			widest = apart
+			partner = other
+	if partner.is_empty(): return
+	partner.aim = s.player
+	partner.warning = 0.85
+	partner.attack = minf(float(partner.attack), 0.85)
+	partner.velocity = Vector2.ZERO
+	partner.pincer_at = float(s.elapsed)
+	e.pincer_at = float(s.elapsed)
 
 static func step_infected_dash_echoes(s: RefCounted, dt: float) -> void:
 	for echo: Dictionary in s.infected_dash_echoes.duplicate():

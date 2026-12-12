@@ -15,6 +15,12 @@ extends RefCounted
 ##   방패       only the SHIELD_TAKERS ranged meteors nearest a 방패 hide behind it, and only when the spot behind it is worth it
 ##              (inside their range and not much further than where they stand)
 ## Infected meteors only chase, harder. Dash kinds, bosses, 차원 추격자, 보물, 지뢰 and hatchlings keep their own movement.
+## 불가능 tactics (MASTER_PLAN_V2 P4-02 [DIFF-IMP], Claude 값 2026-12-12), only while the difficulty's `ai` is above 1:
+##   포위  a plain chaser further than ENCIRCLE_NEAR from the ship slides round it to the emptiest of the three nearest of SECTORS
+##         sectors (the one the ship is heading into counts HEADING_BONUS emptier), so the meteors close the way out instead of
+##         queueing up behind it
+##   회피  a meteor with a ship shot on course to hit it within DODGE_TIME s steers off the shot's line (DODGE_WEIGHT)
+##   협공  SpecialEnemies.pincer: a 돌진 that starts its warning brings one ready 돌진 on the far side of the ship into warning with it
 
 const ROLE := {0: "chase", 1: "chase", 2: "chase", 15: "chase", 25: "chase", 19: "chase",
 	6: "ranged", 7: "ranged", 8: "ranged", 9: "ranged", 22: "ranged", 18: "ranged", 17: "ranged",
@@ -33,11 +39,20 @@ const SHIELD_TAKERS := 2
 const SPACING := 140.0
 const COMET_LEAD := 0.4
 const COMET_SHARE := 0.5
+const SECTORS := 8
+const ENCIRCLE_NEAR := 230.0
+const ENCIRCLE_REACH := 760.0
+const HEADING_BONUS := 1.5
+const DODGE_REACH := 260.0
+const DODGE_TIME := 0.6
+const DODGE_WEIGHT := 2.0
 
 ## The state being stepped (set once a tick by RunState: the movement helpers are static).
 static var current: RefCounted
 ## Off: meteors go straight at the ship as before (tests compare the two).
 static var enabled := true
+## Off: no 불가능 tactics even on 불가능 (tests compare the two).
+static var tactics_allowed := true
 ## Its own generator, so the steering never shifts the run's other random draws (spawns, cards, crits).
 static var _rng := RandomNumberGenerator.new()
 
@@ -86,8 +101,16 @@ static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 	var goal := player
 	var pace := 1.0
 	e.ai_goal = role # what it is doing now (tests and debugging): its role, or "amp" / "leave" / "hide"
+	var tactics: bool = tactics_on(s) and not s.Hack.is_hacked(e)
 	if not infected:
 		match role:
+			"chase":
+				# 불가능 포위: further out, slide round to the emptiest nearby side of the ship while closing in.
+				if tactics and dist > ENCIRCLE_NEAR:
+					var bearing := encircle_bearing(s, e)
+					if absf(angle_difference(bearing, out_dir.angle())) > 0.01:
+						goal = player + Vector2.from_angle(bearing) * maxf(ENCIRCLE_NEAR * 0.8, dist * 0.75)
+						e.ai_goal = "encircle"
 			"ranged":
 				var band: Array = BAND.get(kind, [280.0, 450.0])
 				var want := clampf(dist, float(band[0]), float(band[1]))
@@ -153,14 +176,71 @@ static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 	var scores: Array[float] = []
 	var area: Rect2 = s.field.grow(-60.0)
 	var goal_weight := 1.6 if infected else 1.0
+	# 불가능 회피: off the line of a ship shot that is about to hit it.
+	var away := dodge(s, e) if tactics else Vector2.ZERO
+	if away != Vector2.ZERO:
+		options.append(away.normalized())
+		e.ai_goal = "dodge"
 	for dir: Vector2 in options:
 		var score := dir.dot(to_goal) * goal_weight - dir.dot(crowd) * 1.1
+		if away != Vector2.ZERO: score += dir.dot(away.normalized()) * DODGE_WEIGHT * minf(1.0, away.length())
 		if not area.has_point(pos + dir * 90.0): score -= 0.8
 		scores.append(score)
 	var pick := _softmax_pick(scores, RANDOMNESS * (0.6 if infected else 1.0))
 	e.ai_dir = options[pick]
 	e.ai_pace = pace
 	return Vector2(e.ai_dir) * speed * pace
+
+## The 불가능 tactics are on (the difficulty's `ai` above 1, and steering on at all).
+static func tactics_on(s: RefCounted) -> bool:
+	return enabled and tactics_allowed and s != null and float(s.Difficulty.value(s, "ai")) > 1.0
+
+## 포위: the bearing (from the ship) a chaser should take -- its own, or the centre of the emptier of the sectors either side of it.
+## Occupancy counts every living meteor within ENCIRCLE_REACH of the ship but `e`; the sector the ship is heading into counts
+## HEADING_BONUS emptier, and moving one sector over costs a little so a crowd does not all swap sides.
+static func encircle_bearing(s: RefCounted, e: Dictionary) -> float:
+	var player: Vector2 = s.player
+	var mine := (Vector2(e.pos) - player).angle()
+	var width := TAU / float(SECTORS)
+	var counts: Array[float] = []
+	counts.resize(SECTORS)
+	counts.fill(0.0)
+	for other: Dictionary in s.enemies:
+		if other == e or other.hp <= 0: continue
+		var gap: Vector2 = Vector2(other.pos) - player
+		if gap.length_squared() > ENCIRCLE_REACH * ENCIRCLE_REACH or gap.length_squared() < 1.0: continue
+		counts[posmod(roundi(gap.angle() / width), SECTORS)] += 1.0
+	var heading := -1
+	if Vector2(s.velocity).length() > 30.0: heading = posmod(roundi(Vector2(s.velocity).angle() / width), SECTORS)
+	var own := posmod(roundi(mine / width), SECTORS)
+	var best := own
+	var best_score := INF
+	for step in [0, -1, 1]:
+		var sector := posmod(own + step, SECTORS)
+		var score: float = counts[sector] + 0.35 * absf(float(step)) - (HEADING_BONUS if sector == heading else 0.0)
+		if score < best_score - 0.0001:
+			best_score = score
+			best = sector
+	return mine if best == own else float(best) * width
+
+## 회피: the way off the line of the ship shots about to hit `e` (zero when none is), longer the sooner the hit.
+static func dodge(s: RefCounted, e: Dictionary) -> Vector2:
+	var away := Vector2.ZERO
+	var pos: Vector2 = e.pos
+	for bullet: Dictionary in s.bullets:
+		var gap: Vector2 = pos - Vector2(bullet.get("pos", Vector2.INF))
+		if gap.length_squared() > DODGE_REACH * DODGE_REACH: continue
+		var velocity: Vector2 = bullet.get("velocity", Vector2.ZERO)
+		var speed2 := velocity.length_squared()
+		if speed2 < 1.0: continue
+		var t := gap.dot(velocity) / speed2
+		if t <= 0.0 or t > DODGE_TIME: continue
+		var miss: Vector2 = gap - velocity * t
+		var reach := float(e.radius) + float(bullet.get("radius", 4.0)) + 12.0
+		if miss.length() > reach: continue
+		var side := miss.normalized() if miss.length_squared() > 0.01 else velocity.orthogonal().normalized()
+		away += side * (1.0 - t / DODGE_TIME)
+	return away
 
 ## How many meteors passing `wanted` are nearer to `anchor` than `e` is.
 static func _rank_near(s: RefCounted, e: Dictionary, anchor: Dictionary, wanted: Callable) -> int:
