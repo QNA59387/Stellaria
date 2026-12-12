@@ -207,7 +207,7 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 		execute(s,enemy,String(bullet.get("src","drone" if bool(bullet.get("drone",false)) else "main"))) # the executing shot owns the kill
 	rank = float(bullet.get("knockback",0))
 	var mass: float = MASSES[clampi(int(enemy.kind),0,MASSES.size()-1)]
-	if rank > 0 and is_finite(mass):
+	if rank > 0 and is_finite(mass) and not s.SpecialEnemies.rush_locked(enemy): # a 차원 추격자 keeps its warned line
 		enemy.velocity += s.player.direction_to(enemy.pos)*260*rank/maxf(0.25,mass) # 2026-10-29: harder again (150, first 55)
 		s.SpecialEnemies.MeteorShove.mark(s, enemy) # a meteor knocked into a wall takes its wall damage
 	var rebounds := int(bullet.get("rebound",0))

@@ -103,10 +103,10 @@ static func save_from_death(s: RefCounted) -> bool:
 	return true
 
 static func _stasis_over(s: RefCounted) -> void:
-	Freeze.freeze_around(s, s.player, NOVA_RADIUS, NOVA_FREEZE)
+	s._revived() # the push, the second of invulnerability and the burst of light (every revive pushes, MASTER_PLAN_V2 P1-04) ...
+	Freeze.freeze_around(s, s.player, NOVA_RADIUS, NOVA_FREEZE) # ... then the nova freezes what is near (they fly on when it thaws)
 	s.effect.emit("ice_nova", s.player, Vector2.ZERO, NOVA_RADIUS)
 	s.event.emit("ice_shatter")
-	s._revived(false) # the second of invulnerability and the burst of light; no push, the nova holds them
 
 ## Seconds until 순간 동결 is ready again (0 = ready); the HUD reads it.
 static func stasis_wait(s: RefCounted) -> float:

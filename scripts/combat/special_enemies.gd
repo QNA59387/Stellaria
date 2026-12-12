@@ -968,6 +968,12 @@ static func segments_near(a: Vector2, b: Vector2, c: Vector2, d: Vector2, radius
 	var second := minf(Geometry2D.get_closest_point_to_segment(c,a,b).distance_to(c),Geometry2D.get_closest_point_to_segment(d,a,b).distance_to(d))
 	return minf(first,second) <= radius
 
+## A 차원 추격자 on its warned line (the warning or the dash): nothing may move it off that line or cut its warning short --
+## shockwaves, knockback and seals keep away (MASTER_PLAN_V2 P1-04; 2026-12-11 user: it turned mid-dash onto a ship that was not
+## on its path).
+static func rush_locked(e: Dictionary) -> bool:
+	return int(e.get("kind", -1)) == 26 and String(e.get("rush_stage", "")) in ["warning", "dash"]
+
 static func prepare_rush(s: RefCounted, e: Dictionary) -> void:
 	var direction := Vector2.from_angle(s.rng.randf()*TAU)
 	var distances: Array[float] = []

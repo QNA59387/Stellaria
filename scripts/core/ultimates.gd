@@ -175,7 +175,7 @@ static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 			seal_time = s.StartUpgrades.value(s, "su_orion_collapse", "seal_boss" if boss_hit else "seal", seal_time)
 		enemy.seal_until = maxf(float(enemy.get("seal_until", 0.0)), float(s.elapsed) + seal_time)
 		enemy.seal_length = enemy.seal_until - float(s.elapsed)
-		if int(enemy.kind) in [13, 14]: continue
+		if int(enemy.kind) in [13, 14] or s.SpecialEnemies.rush_locked(enemy): continue # bosses stand; a 차원 추격자 keeps its line
 		var away := offset.normalized() if distance > 0.01 else Vector2.UP
 		enemy.pos = Vector2(enemy.pos) + away * (REWIND_PUSH + float(enemy.radius) - distance) * 0.7
 		enemy.velocity = Vector2(enemy.get("velocity", Vector2.ZERO)) + away * 260.0

@@ -735,8 +735,13 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
-			enemy.warning = 0.0
-			enemy.dash = 0.0
+			if SpecialEnemies.rush_locked(enemy):
+				# A 차원 추격자 keeps its warned line: the warning stays up and its dash waits for the seal to end (cutting the warning
+				# made it dash a tick after the seal); a dash under way goes on along its line.
+				if String(enemy.rush_stage) == "warning": enemy.warning = maxf(float(enemy.warning), 0.05)
+			else:
+				enemy.warning = 0.0
+				enemy.dash = 0.0
 			enemy.laser = 0.0
 		# Include enemies spawned during this tick; existing enemies are already
 		# scaled before burn. The stored scale makes this second call idempotent.
@@ -1487,9 +1492,10 @@ func hurt(amount: float, lethal: bool = false) -> void:
 const REVIVE_INVULN := 1.0
 const REVIVE_PUSH_REACH := 340.0
 const REVIVE_PUSH_POWER := 1300.0
-## `push` false: 순간 동결, whose nova has frozen everything near (a push could not move frozen meteors anyway).
+## Every revive pushes (MASTER_PLAN_V2 P1-04, user: "부활할 때 주위 적을 밀어줘"); `push` false is kept for a caller that must not.
+## The invulnerability is exactly REVIVE_INVULN s: the fatal hit's own (1 s + 피격 무적 cards) does not carry over.
 func _revived(push: bool = true) -> void:
-	invincible = maxf(invincible, REVIVE_INVULN)
+	invincible = REVIVE_INVULN
 	if push: SpecialEnemies.MeteorShove.shove(self, player, REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
 	effect.emit("revive_burst", player, Vector2.ZERO, REVIVE_PUSH_REACH)
 	shake.emit(9.0, 0.4)

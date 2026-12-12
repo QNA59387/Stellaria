@@ -1986,3 +1986,11 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 루멘 궁 충전: "다른 기체보다 빠르게"를 문자 그대로 — 가장 빠른 다른 기체(오리온 1.30) × 1.3 = 1.69(#1).
 - 스웜 집중 사격: 기체+드론뿐 아니라 드론끼리 1초 안 같은 적도 +50%(#5, 여왕벌은 주포가 없어 발동 못 하던 문제).
 - 검증: mirror 20/0, lumen 20/0, swarm 25/0, oracle 44/0, ship 189/0, swift_freeze 71/0, ultimates 29/0, boss_foundation·boss_integration·boss_special·flare_laser·laser_afterglow 통과.
+
+## 2026-12-12 KST — 차트 보강·명단 계약 테스트·P1-04 공용 규칙 — Claude Opus 5.5
+
+- 선택 화면 차트(P1-12): ShipModule.preview_dps로 드론(스웜 25→91)·순간이동(팬텀 75→99)·해킹 아군(스펙터 57→87) 반영, 루멘 차트용 무기값을 평균 증폭 광선(1.4→1.76)으로. `tests/ship_roster_test.gd` 339/0(14기 모두 모든 표·훅, 신규 8기 모듈·전용 특전·시작 업그레이드, 대쉬 칸 표).
+- P1-04 차원 추격자 경로 고정: `SpecialEnemies.rush_locked`(경고·돌진 단계). 오리온 역행 충격파가 밀지 않음, 넉백 카드가 돌진 방향을 꺾지 않음(돌진 중에는 속도를 다시 계산하지 않아 넉백이 경로를 바꾸던 문제), 봉인이 경고 시간을 자르지 않고 돌진만 봉인 끝까지 미룸(전에는 봉인 직후 1틱 만에 돌진). `tests/cutter_lock_test.gd` 7/0.
+- P1-04 부활 규칙: 모든 부활은 밀쳐내기(순간 동결도 밀친 뒤 빙결, 플랜 3-2 #3), 부활 직후 무적은 정확히 1초(피격 무적 카드로 늘지 않음; 일식·유령화·순간 동결 고유 무적은 그 앞에 따로). `tests/revive_rules_test.gd` 23/0(부활 카드·최후의 반격·미러·리퍼·오라클·그래비톤·스웜·스펙터·스위프트).
+- 미처리(UI 개편 때): 튜토리얼 속성 슬라이드와 게임 안내 체험 구역의 기체 목록은 원래 6기 그대로(속성 설명용 예시라 동작 문제 없음).
+- 검증: swift_freeze 71/0, ultimates 29/0, lethal_rush 8/0, cutter_shared_sync 29/0, card_logic_fixes, perk, ship 189/0, 신규 기체 테스트 전부 통과. enemy_logic_fixes는 기존 간헐 실패 1건(단독 3회 연속 통과).
