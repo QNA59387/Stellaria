@@ -3,7 +3,8 @@ extends "res://scripts/ships/ship_module.gd"
 ## gun fires data shots (80% of 오리온's); every hit of one leaves a hack mark, and the fifth mark hacks the meteor (Hack.apply: it
 ## fights for the ship for a number of the ship's attacks), at most HACK_SLOTS + 1 at once without cards (bosses, boss-like and
 ## infected meteors are never hacked). The 해킹 cards work without their entry card (hack_ship in ships.gd).
-##   Trait 백도어: a meteor that dies while hacked fires its attack once more -- BACKDOOR_SHOTS ally shots at the nearest enemies.
+##   Trait 백도어: a meteor that dies while hacked fires its attack once more -- its own attack where it has one (Hack.final_attack),
+##   otherwise BACKDOOR_SHOTS ally shots at the nearest enemies.
 ##   Start upgrades: (1) 봇넷: +2 hacked at once, hacks 30% shorter; (2) 과부하: the release burst 150% -> 250%; (3) 루트 권한: five
 ##     marks on a boss seal its attacks 3 s and it takes +20% (once every 30 s a boss), and hacked meteors attack 40% faster.
 ##   Every release burst also splashes RELEASE_SPLASH of itself on enemies within RELEASE_RADIUS (x1.5 for the ultimate's release);
@@ -147,8 +148,12 @@ func on_kill(enemy: Dictionary) -> void:
 			add_marks(next, VIRUS_MARKS)
 			s.effect.emit("chain", enemy.pos, Vector2(next.pos), 0.0)
 
-## The dying hacked meteor's last attack: ally shots at the nearest unhacked enemies.
+## The dying hacked meteor's last attack: its own attack where it has one (Hack.final_attack, P1-10), otherwise ally shots at the
+## nearest unhacked enemies.
 func _backdoor(enemy: Dictionary) -> void:
+	if s.Hack.final_attack(s, enemy):
+		s.effect.emit("hack_burst", enemy.pos, Vector2.ZERO, float(enemy.radius))
+		return
 	var targets: Array = []
 	for other: Dictionary in s.enemies:
 		if other.hp <= 0 or other == enemy or s.Hack.is_hacked(other) or bool(other.get("untargetable", false)) or not s.field.has_point(other.pos): continue

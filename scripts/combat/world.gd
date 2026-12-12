@@ -3398,12 +3398,19 @@ func _draw_world() -> void:
 		# a white-hot edge and a bloom, all moving with the front.
 		var front: float = float(wave.radius)
 		var wave_alpha: float = Special.wave_alpha(wave) if not wave.has("fade") else clampf(float(wave.fade) / 0.55, 0.0, 1.0)
-		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(0.40,0.70,1.0,0.22 * wave_alpha),26,false)
-		draw_arc(wave.pos,front,0,TAU,72,Color(0.40,0.78,1.0,0.95 * wave_alpha),9,false)
-		draw_arc(wave.pos,front,0,TAU,72,Color(0.92,0.98,1.0,wave_alpha),3,false)
-		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(0.55,0.82,1.0,0.65 * wave_alpha),2,false)
-		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(0.4,0.8,1,0.45 * wave_alpha)])
-		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(0.4,0.8,1,0.45 * wave_alpha)])
+		# A hacked 충격파's ring (P1-10) is the hack violet, so it reads as the ship's side.
+		var ally_wave: bool = bool(wave.get("ally", false))
+		var band := Color(0.62,0.36,1.0) if ally_wave else Color(0.40,0.70,1.0)
+		var ring := Color(0.66,0.40,1.0) if ally_wave else Color(0.40,0.78,1.0)
+		var edge_hot := Color(0.96,0.90,1.0) if ally_wave else Color(0.92,0.98,1.0)
+		var inner := Color(0.76,0.55,1.0) if ally_wave else Color(0.55,0.82,1.0)
+		var bloom := Color(0.66,0.40,1.0) if ally_wave else Color(0.4,0.8,1.0)
+		draw_arc(wave.pos,maxf(1,front-14),0,TAU,72,Color(band,0.22 * wave_alpha),26,false)
+		draw_arc(wave.pos,front,0,TAU,72,Color(ring,0.95 * wave_alpha),9,false)
+		draw_arc(wave.pos,front,0,TAU,72,Color(edge_hot,wave_alpha),3,false)
+		draw_arc(wave.pos,maxf(1,front-10),0,TAU,72,Color(inner,0.65 * wave_alpha),2,false)
+		glows.append([Vector2(wave.pos)+Vector2(front,0),18.0,Color(bloom,0.45 * wave_alpha)])
+		glows.append([Vector2(wave.pos)-Vector2(front,0),18.0,Color(bloom,0.45 * wave_alpha)])
 	for pickup: Dictionary in state.buff_pickups:
 		# An effect orb in the buff's colour with its symbol; the name and effect are on the HUD icon after pickup.
 		# The last 3 s (2026-10-24): a slow blink -- long on, long off (0.8 s a beat, 0.5 s at the very end) -- "pick me up now".

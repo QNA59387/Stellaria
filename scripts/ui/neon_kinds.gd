@@ -572,6 +572,8 @@ static func _prism_edge_shapes(canvas: CanvasItem, glow: Dictionary, edge: Dicti
 	var sky := Color(0.45, 0.80, 1.0)
 	var deep := Color(0.04, 0.16, 0.42)
 	var ice := Color(0.86, 0.96, 1.0)
+	if bool(edge.get("ally", false)): # a hacked 프리즘's ring (P1-10) in the hack violet
+		sky = Color(0.74, 0.46, 1.0); deep = Color(0.20, 0.05, 0.40); ice = Color(0.95, 0.86, 1.0)
 	# The face's outward normal decides its tone: six sides, six different planes.
 	var outward := ((a + b) * 0.5 - center).normalized()
 	var lit := clampf(0.5 + 0.5 * outward.dot(NeonCut.LIGHT_2D), 0.0, 1.0)

@@ -606,9 +606,18 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 			continue
 		# 2026-10-29 (user): the ring fades over its last WAVE_FADE_TIME s of travel and is gone at its full reach (it used to stand
 		# there for 1 s and then fade); it stops hurting once it is mostly faded.
-		wave.radius = minf(float(wave.limit),float(wave.radius)+WAVE_SPEED*wave_dt)
+		var ally := bool(wave.get("ally", false))
+		wave.radius = minf(float(wave.limit),float(wave.radius)+WAVE_SPEED*(dt if ally else wave_dt))
 		if float(wave.radius) >= float(wave.limit):
 			s.waves.erase(wave)
+			continue
+		if ally:
+			# A hacked 충격파's ring (Hack._ally_wave, P1-10): every unhacked enemy its front passes is hit once; never the ship.
+			if wave_alpha(wave) <= 0.35: continue
+			for enemy: Dictionary in s.enemies.duplicate():
+				if enemy.hp <= 0 or int(enemy.id) == int(wave.get("owner", -1)) or s.Hack.is_hacked(enemy) or bool(enemy.get("untargetable", false)): continue
+				var gap: float = Vector2(wave.pos).distance_to(enemy.pos)
+				if old_radius - float(enemy.radius) - 6.0 <= gap and gap <= float(wave.radius) + float(enemy.radius) + 6.0: s.Hack.strike(s, wave.volley, enemy)
 			continue
 		var distance: float = wave.pos.distance_to(s.hit_center())
 		if not bool(wave.hit) and wave_alpha(wave) > 0.35 and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
@@ -741,6 +750,11 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			s.event.emit("shield_cast")
 	for lens: Dictionary in living:
 		if int(lens.kind) != 15 or float(s.ult_freeze) > 0.0: continue # 절대영도: the lens stands still too
+		if s.Hack.is_hacked(lens):
+			# Hacked (P1-10): it pulls and crushes the enemies instead (Hack._ally_lens); it leaves the ship, its shots and the
+			# experience alone. The disc still turns with how much it is feeding.
+			lens.spin = float(lens.get("spin", 0.0)) + dt * (1.6 + 1.4 * float(lens.get("feeding", 0.0)))
+			continue
 		lens.lens_sound_timer = maxf(0,float(lens.get("lens_sound_timer",0))-dt)
 		var pulled := false
 		var growth_scale := float(lens.radius) / maxf(1.0, float(lens.get("lens_base_radius", lens.radius)))
@@ -789,8 +803,11 @@ static func step_support(s: RefCounted, dt: float) -> void:
 		orbit.support_timer = float(orbit.get("support_timer",SHIELD_PERIOD))-dt
 		if orbit.support_timer > 0: continue
 		orbit.support_timer = float(orbit.support_timer)+SHIELD_PERIOD
+		# P1-10: a hacked 방패 shields only the hacked meteors round it, an unhacked one never shields a hacked meteor.
+		var hacked_side: bool = s.Hack.is_hacked(orbit)
 		for target: Dictionary in living:
 			if target == orbit or orbit.pos.distance_to(target.pos) > SHIELD_RADIUS: continue
+			if s.Hack.is_hacked(target) != hacked_side: continue
 			target.ally_shields = [{"life":4.0,"active":true}]
 		s.effect.emit("shield_cast",orbit.pos,Vector2.ZERO,SHIELD_RADIUS)
 		s.event.emit("shield_cast")
@@ -817,10 +834,23 @@ static func prism_line(owner: Dictionary, edge: Dictionary) -> Array[Vector2]:
 	# The source angle lives in y-up space; negate it so the hexagon turns the same way on screen.
 	return [owner.pos+Vector2.from_angle(-angle)*float(edge.radius),owner.pos+Vector2.from_angle(-(angle+TAU/6.0))*float(edge.radius)]
 
-static func emit_prism(s: RefCounted, e: Dictionary) -> void:
+static func emit_prism(s: RefCounted, e: Dictionary, ally: Dictionary = {}) -> void:
 	var owned := 0
 	for edge: Dictionary in s.prism_waves:
 		if int(edge.owner) == int(e.id): owned += 1
+	if not ally.is_empty():
+		# A hacked 프리즘 (Hack._ally_prism, P1-10): Hack.PRISM_TIERS violet rings sharing one volley; they cut enemies, not the
+		# ship, and the ship's shots pass through them.
+		if owned >= 18 or s.prism_waves.size() >= 216: return
+		for tier in s.Hack.PRISM_TIERS:
+			for side in 6:
+				var ally_edge := {"owner":int(e.id),"tier":tier,"side":side,"radius":float(e.radius)*(0.5+0.25*float(tier)),"hp":1.0,"age":0.0,
+					"infected":false,"ally":true,"volley":ally}
+				var ally_line := prism_line(e,ally_edge)
+				ally_edge.a = ally_line[0]; ally_edge.b = ally_line[1]; ally_edge.old_a = ally_line[0]; ally_edge.old_b = ally_line[1]
+				s.prism_waves.append(ally_edge)
+		s.event.emit("wave")
+		return
 	var infected := bool(e.get("infected", false))
 	if owned >= (60 if infected else 18) or s.prism_waves.size() >= 216: return
 	e.prism_casts = int(e.get("prism_casts", 0)) + 1
@@ -855,12 +885,19 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 		edge.old_a = edge.a; edge.old_b = edge.b
 		var line := prism_line(owners[int(edge.owner)],edge)
 		edge.a = line[0]; edge.b = line[1]
+		if bool(edge.get("ally", false)):
+			for enemy: Dictionary in s.enemies.duplicate():
+				if enemy.hp <= 0 or int(enemy.id) == int(edge.owner) or s.Hack.is_hacked(enemy) or bool(enemy.get("untargetable", false)): continue
+				if (edge.volley as Dictionary).ids.has(int(enemy.id)): continue
+				if Geometry2D.get_closest_point_to_segment(enemy.pos,edge.a,edge.b).distance_to(enemy.pos) <= float(enemy.radius)+4.0+int(edge.tier):
+					s.Hack.strike(s, edge.volley, enemy)
+			continue
 		if Geometry2D.get_closest_point_to_segment(s.player,edge.a,edge.b).distance_to(s.player) <= 11.5+int(edge.tier):
 			s.hurt(7.0*s.threat(0.12)*(1+int(edge.tier)*0.3))
 
 static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2) -> bool:
 	for edge: Dictionary in s.prism_waves:
-		if edge.hp <= 0: continue
+		if edge.hp <= 0 or bool(edge.get("ally", false)): continue
 		var radius: float = float(bullet.get("radius",4))+3+int(edge.tier)
 		if segments_near(previous,bullet.pos,edge.a,edge.b,radius) or segments_near(previous,bullet.pos,edge.old_a,edge.old_b,radius) or segments_near(previous,bullet.pos,edge.old_a,edge.a,radius) or segments_near(previous,bullet.pos,edge.old_b,edge.b,radius):
 			var dealt := minf(float(edge.hp),float(bullet.damage))
