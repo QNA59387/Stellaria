@@ -1528,7 +1528,7 @@ const CONVERGE_MIN := 48.0
 ## The flame's reach: as far as the kit's flame flies (speed x life), about 270 px.
 func flame_reach() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
-	return 304.75 * velocity_scale() * float(kit.speed) * float(kit.life) * (Ultimates.FIRE_REACH if ult_fire > 0.0 else 1.0)
+	return 304.75 * velocity_scale() * float(kit.speed) * float(kit.life) * (Ultimates.FIRE_REACH if ult_fire > 0.0 else 1.0) * (float(ship_module.flame_reach_factor()) if ship_module != null else 1.0)
 
 ## The cone's half angle: 30 degrees, 15 more each side during 태양 폭발.
 func flame_half_angle() -> float:
@@ -1648,6 +1648,7 @@ func flame_reflected_covers(at: Vector2, radius: float) -> bool:
 	return false
 
 func flame_covers(at: Vector2, radius: float) -> bool:
+	if ship_module != null and ship_module.breath_on(): return ship_module.breath_covers(at, radius) # 용의 숨결's jet
 	var offset := at - player
 	if offset.length() - radius > flame_reach(): return false
 	if StartUpgrades.active(self, "su_flare_ring"): return true
@@ -1695,6 +1696,7 @@ func _flamethrower(dt: float) -> void:
 		flame_spawn -= 1.0
 		var facing := aim if aim.length_squared() > 0.0 else Vector2.UP
 		var direction := Vector2.from_angle(rng.randf() * TAU) if ring else facing.rotated(rng.randf_range(-flame_half_angle(), flame_half_angle()) * 0.9)
+		if ship_module != null and ship_module.breath_on(): direction = ship_module.breath_puff_dir(facing, ring) # 용의 숨결: a jet
 		var speed := flame_reach() / FLAME_PUFF_LIFE * rng.randf_range(0.85, 1.05)
 		var values := {"pos": player + direction * 18.0, "vel": direction * speed + velocity * 0.4, "age": 0.0,
 			"seed": rng.randf(), "returning": stat("perk_boomerang") > 0.0, "turned": false, "bounced": false, "return_age": 0.0}
@@ -1739,7 +1741,7 @@ func _flamethrower(dt: float) -> void:
 		# Laser is a perk bonus: the ordinary Flare DPS remains the baseline and the
 		# perk's +30% is added on top instead of dividing that baseline among rays.
 		# A wall-reflected segment retains the reflection perk's +50% modifier.
-		var path_damage := amount * ring_factor * (1.3 if laser_flame else 1.0) * (2.0 if stat("perk_boomerang") > 0.0 else 1.0)
+		var path_damage := amount * ring_factor * (1.3 if laser_flame else 1.0) * (2.0 if stat("perk_boomerang") > 0.0 else 1.0) * (float(ship_module.flame_factor()) if ship_module != null else 1.0)
 		# A ring already covers every direction, so its reflected path overlaps the direct circle; reflected contact still earns the
 		# perk's +50%. The cone keeps the old reflected-only rule to avoid double-rewarding an overlap.
 		if reflected and (ring or not direct): path_damage *= 1.5
@@ -1748,6 +1750,7 @@ func _flamethrower(dt: float) -> void:
 		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)
 		else: Effects.impact(self, {"damage": dealt, "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0, "crit": crit, "flame": true}, enemy)
+	if ship_module != null: ship_module.on_flame_tick(span) # 불길 지대 lights the ground under the flame
 	# The flame itself is a continuous loop in Run (2026-10-28 user: the repeated short cue broke up and was loud); the laser keeps its cue.
 	if laser_flame: event.emit("laser")
 

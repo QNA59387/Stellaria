@@ -1786,6 +1786,16 @@ func _draw_flame_area() -> void:
 	var a1 := facing + half
 	var t: float = float(state.elapsed)
 	var show := _flame_show
+	if state.ship_module != null and state.ship_module.breath_on():
+		# 용의 숨결: the jets themselves (the same shape the hit test uses), hot at the nozzle, red at the far end.
+		for shape: PackedVector2Array in state.ship_module.jet_shapes():
+			var hot := Color(Color(1.0, 0.9, 0.55).lerp(deep, red * 0.6), 0.45 * show)
+			var cold := Color(Color(1.0, 0.3, 0.08).lerp(deep, red), 0.22 * show)
+			draw_polygon(shape, PackedColorArray([hot, cold, cold, hot]))
+			var rim := PackedVector2Array(shape)
+			rim.append(shape[0])
+			draw_polyline(rim, Color(1.0, 0.72, 0.32, 0.55 * show), 1.5, true)
+		return
 	var laser_flame: bool = state.stat("perk_laser") > 0.0
 	var bounce: bool = state.stat("perk_bounce") > 0.0
 	var flame_rays: Array = state.flame_fan_segments() if bounce or laser_flame else []
@@ -3351,6 +3361,7 @@ func _draw_world() -> void:
 	var sec_t := Time.get_ticks_usec() if perf_on else 0 # section timers (CPU pass 2026-10-23)
 	for field: Dictionary in state.fields: _draw_frost_field(field)
 	if not state.cold_trail.is_empty(): _draw_cold_trail()
+	if state.ship_module != null: state.ship_module.draw_ground(self) # 플레어's 불길 지대
 	for echo: Dictionary in state.void_echoes: _draw_void_echo(echo)
 	if not preview and not state.over: _draw_dash()
 	# The comet's trail is its damage zone itself, drawn as one ribbon exactly as wide as the zone.

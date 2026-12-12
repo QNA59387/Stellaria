@@ -385,6 +385,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"flare": {
+		20: [
+			{"id": "perk_fire_field", "name": "불길 지대", "description": "화염이 닿은 바닥이 1.5초 동안 불탐. 불길 위의 적은 초당 화염 피해의 40%를 더 받고 불이 붙음"},
+			{"id": "perk_wildfire", "name": "들불", "description": "불타는 적이 0.5초마다 240 안의 다른 적에게 불을 옮김. 옮은 불은 3초 동안 초당 화염 피해의 35%, 다시 번지며 최대 3번"},
+		],
+		30: [
+			{"id": "perk_dragon_breath", "name": "용의 숨결", "description": "화염 대신 사거리 2배의 화염 줄기 (피해 150%). 전방위 화염이면 줄기 8개, 태양 폭발 중에는 2배 굵어짐"},
+			{"id": "perk_phoenix", "name": "불사조", "description": "치명 피해를 막고 체력 50%로 부활: 적 탄이 모두 사라지고 모든 적이 5초 동안 초당 공격력 400%로 불탐. 120초마다 다시 충전"},
+		],
+	},
 	"spectre": {
 		20: [
 			{"id": "perk_spectre_virus", "name": "바이러스 확산", "description": "표식이나 해킹이 있던 운석이 죽으면 가장 가까운 적에게 표식 3개"},

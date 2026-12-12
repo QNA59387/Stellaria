@@ -3,6 +3,7 @@ extends RefCounted
 ## ship_kits.gd, start_upgrades.gd and ultimates.gd; 스위프트's perks are in scripts/ships/swift.gd (static helpers).
 
 const SCRIPTS := {
+	"flare": preload("res://scripts/ships/flare.gd"), # the original ship: its own perks only (the flame stays in RunState)
 	"swarm": preload("res://scripts/ships/swarm.gd"),
 	"lumen": preload("res://scripts/ships/lumen.gd"),
 	"mirror": preload("res://scripts/ships/mirror.gd"),

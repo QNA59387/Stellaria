@@ -129,6 +129,34 @@ func hack_infighting() -> bool:
 func on_hack_release(_enemy: Dictionary, _burst: float) -> void:
 	pass
 
+## 플레어's flamethrower asks (RunState._flamethrower, flame_covers, flame_reach): whether 용의 숨결's jet replaces the cone, whether a
+## body is inside it, the reach and damage factors, the puffs' direction; and tells every damage tick.
+func breath_on() -> bool:
+	return false
+
+func breath_covers(_at: Vector2, _radius: float) -> bool:
+	return false
+
+func flame_reach_factor() -> float:
+	return 1.0
+
+func flame_factor() -> float:
+	return 1.0
+
+func breath_puff_dir(facing: Vector2, _ring: bool) -> Vector2:
+	return facing
+
+func on_flame_tick(_span: float) -> void:
+	pass
+
+## 용의 숨결's jets as polygons (world.gd draws them in place of the cone); empty without it.
+func jet_shapes() -> Array:
+	return []
+
+## Drawn on the ground layer, under the meteors (world.gd, right after the cold trail; 플레어's 불길 지대).
+func draw_ground(_canvas: Node2D) -> void:
+	pass
+
 ## The ship screen's one-target damage a second (Ships.raw_metrics) with what the gun alone leaves out: drones, blinks, hacked
 ## allies. `dps` is the gun's figure, crits included.
 func preview_dps(dps: float) -> float:
