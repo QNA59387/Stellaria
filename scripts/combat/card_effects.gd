@@ -23,7 +23,8 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	# A hacked meteor takes a hit in drips instead (2026-10-30 user): 10% of it every 0.25 s while hacked; the rest bursts at 150% when the hack ends.
 	if s.Hack.is_hacked(enemy) and tag != "hack_drip" and tag != "hack_burst":
 		s.Hack.defer(enemy, amount)
-		return
+		# 스펙터's 시스템 장악: the hit also lands in full at once (the drip and the release burst still come).
+		if s.ship_module == null or not s.ship_module.hack_through(): return
 	if int(enemy.kind) in [13,14] and (s.BossSpecial.shielded(s,enemy) or s.BossFx.transforming(enemy) or s.BossFinale.active(enemy) or bool(enemy.get("awakened",false))):
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return

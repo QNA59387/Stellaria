@@ -58,6 +58,11 @@ const UPGRADES := {
 		{"id": "su_swarm_guard", "name": "방어 드론", "desc": "날아오는 탄을 몸으로 막는 방어 드론 3대\n한 대당 3발까지 막고 부서지면 6초 뒤 재생", "note": "레이저와 몸통 공격은 막지 못함"},
 		{"id": "su_swarm_queen", "name": "여왕벌", "desc": "주포 사격 없음 · 드론 +2대\n드론 발사 속도 +30%"},
 	],
+	"spectre": [
+		{"id": "su_spectre_botnet", "name": "봇넷", "desc": "동시 해킹 +2\n해킹 지속 -30%"},
+		{"id": "su_spectre_overload", "name": "과부하", "desc": "해킹 해제 폭발 150% → 250%"},
+		{"id": "su_spectre_root", "name": "루트 권한", "desc": "보스에 표식 5개: 3초 동안 공격 봉인, 받는 피해 +20% (보스마다 30초에 1번)\n해킹된 운석의 공격 속도 +40%"},
+	],
 	"graviton": [
 		{"id": "su_graviton_horizon", "name": "사건의 지평선", "desc": "특이점 반경 +40%\n지속 시간 +1초"},
 		{"id": "su_graviton_lens", "name": "중력 렌즈", "desc": "특이점 안의 적은 받는 피해 +25%\n(취약 표식, 나온 뒤 1초 유지)"},

@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -90,6 +90,11 @@ const SHIPS := [
 		"mods": {"crit": 0.05, "damage": 0.35, "flat_damage": 8.0185185, "hp": 30.0, "shield": 40.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "블랙홀", "desc": "5초 동안 기체에 블랙홀이 생겨 따라다니며, 반경 450 안의 운석을 빨아들여 붙잡습니다. 붙잡힌 운석은 움직이거나 공격하지 못하고 기체를 해치지 못하며, 끝날 때 기체에 가까울수록 큰 피해(최대 공격력 500%)를 받고 튕겨 나갑니다. 보스는 40% 느려지기만 합니다."},
 		"style": {"hull": Color("efe8ff"), "neon": Color("9b6bff"), "flame": Color("b89cff"), "wide": 1.15, "wing": 0.95, "nose": 0.95}},
+	{"id": "spectre", "name": "스펙터", "role": "해킹형", "attr": "해킹",
+		"desc": "데이터탄으로 해킹 표식을 쌓아, 다섯 개가 되면 그 운석을 해킹해 아군으로 부리는 기체. 해킹된 운석은 죽을 때도 공격을 한 번 더 남깁니다. 해킹 속성입니다.", "pros": "적을 아군으로 바꿔 수 싸움을 뒤집고, 해킹 카드가 처음부터 효과를 냄", "cons": "데이터탄의 위력이 낮고, 보스는 해킹할 수 없음",
+		"mods": {"crit": 0.08, "damage": 0.35, "flat_damage": 8.0185185, "hp": 20.0, "shield": 40.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.08, "velocity": 0.0, "hack_ship": 1.0}, "cards": [],
+		"ultimate": {"name": "시스템 장악", "desc": "5초 동안 보스가 아닌 모든 운석을 해킹합니다. 해킹되지 않은 적이 없으면 서로 공격하고, 그동안 해킹된 운석에게 준 피해는 곧바로 모두 들어가면서 지연 피해와 해제 폭발도 그대로 남습니다."},
+		"style": {"hull": Color("e8fff2"), "neon": Color("4dffa8"), "flame": Color("8affc4"), "wide": 1.05, "wing": 1.05, "nose": 1.0}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

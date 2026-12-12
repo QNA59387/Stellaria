@@ -385,6 +385,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"spectre": {
+		20: [
+			{"id": "perk_spectre_virus", "name": "바이러스 확산", "description": "표식이나 해킹이 있던 운석이 죽으면 가장 가까운 적에게 표식 3개"},
+			{"id": "perk_spectre_remote", "name": "원격 제어", "description": "해킹 지속 +50%"},
+		],
+		30: [
+			{"id": "perk_spectre_network", "name": "좀비 네트워크", "description": "해킹된 운석끼리 선으로 이어지고, 선에 닿은 적은 0.25초마다 피해"},
+			{"id": "perk_spectre_backup", "name": "백업 복원", "description": "치명 피해를 받으면 해킹된 운석 하나를 희생해 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"graviton": {
 		20: [
 			{"id": "perk_graviton_chain", "name": "연쇄 붕괴", "description": "붕괴 폭발이 닿은 다른 특이점도 곧바로 붕괴, 이어질 때마다 피해 +20%"},

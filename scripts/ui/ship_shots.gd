@@ -53,6 +53,12 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 			var spin := time * 14.0
 			canvas.draw_arc(at + dir * r * 0.5, r * 1.3, spin, spin + 4.0, 12, Color(0.85, 0.7, 1.0, 0.8), 1.2, false)
 			glows.append([at, r * (2.5 + 2.0 * trail), Color(0.65, 0.35, 1.0, 0.35)])
+		"spectre":
+			# A data packet (스펙터, 2026-12-12): a small bright square with a trail of bits.
+			for k in 3: canvas.draw_rect(Rect2(at - dir * r * (2.0 + 1.8 * float(k)) - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), Color(0.4, 1.0, 0.7, 0.6 - 0.18 * float(k)))
+			canvas.draw_colored_polygon(PackedVector2Array([at + dir * r * 1.4, at + side * r * 1.4, at - dir * r * 1.4, at - side * r * 1.4]), Color(0.55, 1.0, 0.78))
+			canvas.draw_circle(at, r * 0.45, Color.WHITE)
+			glows.append([at, r * 3.0, Color(0.3, 1.0, 0.6, 0.4)])
 		"phantom":
 			# A short electric blade (팬텀, 2026-12-12): a pale diamond edge with a white spine and a faint wake.
 			canvas.draw_line(at - dir * r * 4.5, at - dir * r * 1.2, Color(0.55, 0.72, 1.0, 0.35), r * 1.1, false)

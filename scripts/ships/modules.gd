@@ -10,6 +10,7 @@ const SCRIPTS := {
 	"oracle": preload("res://scripts/ships/oracle.gd"),
 	"phantom": preload("res://scripts/ships/phantom.gd"),
 	"graviton": preload("res://scripts/ships/graviton.gd"),
+	"spectre": preload("res://scripts/ships/spectre.gd"),
 }
 
 ## The module for `ship_id`, or null for a ship without one.

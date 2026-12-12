@@ -245,3 +245,11 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   step. Black hole: 5 s on the ship, r 450, held meteors (RunState skips their update and their body hits) spiral in at 1.3 rad/s
   and 80 px/s to 46 px, bleed 1% current health + 15% attack every 0.5 s, the end 500% x (1 - distance / 450, at least 0.2) and a
   shove; boss-like meteors 40% slower inside. 쌍성: two r 70 wells orbiting at 115 px.
+- 스펙터 (scripts/ships/spectre.gd): data shots 0.92 (80% of 오리온's); a mark a hit, the fifth hacks (Hack.apply), 2 at once
+  (hack_slots 1 on top of Hack.limit's 1; 봇넷 +2 and x0.7 length; 원격 제어 x1.5); the hack cards work without the entry card
+  (hack_ship). 백도어: 3 ally shots at the nearest unhacked enemies on a hacked meteor's death (its own attack once P1-10 is
+  done). Release bursts splash 50% within 90 px (x1.5 radius during the ultimate); 과부하 makes the burst 250%. 루트 권한: 5 marks
+  on a boss seal it 3 s with +20% damage taken, every 30 s a boss; hacked meteors' attack clocks run 40% faster. 시스템 장악: 5 s,
+  every hackable meteor hacked (hacked_left 999, released at the end), infighting when no unhacked enemy is left, hits on hacked
+  meteors land in full and are held too. 좀비 네트워크: each hacked meteor linked to its nearest within 360, 40% every 0.25 s on
+  the line. 백업 복원: spends a hacked meteor for a 50% revive, every 120 s.

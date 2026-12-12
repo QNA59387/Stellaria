@@ -43,7 +43,8 @@ const CARDS := [
 static func allowed(stats: Dictionary, card: Dictionary) -> bool:
 	if not String(card.get("id", "")).begins_with("hack_"): return true
 	if String(card.effect) == "hack": return float(stats.get("hack", 0.0)) <= 0.0
-	return float(stats.get("hack", 0.0)) > 0.0
+	# 스펙터 hacks by itself (hack_ship): the hack upgrades work without the entry card.
+	return float(stats.get("hack", 0.0)) > 0.0 or float(stats.get("hack_ship", 0.0)) > 0.0
 
 static func is_hacked(enemy: Dictionary) -> bool:
 	return int(enemy.get("hacked_left", 0)) > 0
@@ -57,10 +58,11 @@ static func need(s: RefCounted) -> int:
 	return maxi(2, HACK_EVERY - int(s.stat("hack_need")))
 
 static func limit(s: RefCounted) -> int:
-	return 1 + int(s.stat("hack_max"))
+	return 1 + int(s.stat("hack_max")) + (int(s.ship_module.hack_slots()) if s.ship_module != null else 0)
 
 static func length(s: RefCounted) -> int:
-	return HACK_LENGTH + int(s.stat("hack_time"))
+	var factor: float = float(s.ship_module.hack_length_factor()) if s.ship_module != null else 1.0
+	return maxi(1, int(round(float(HACK_LENGTH + int(s.stat("hack_time"))) * factor)))
 
 static func power(s: RefCounted) -> float:
 	return POWER[clampi(int(s.stat("hack_power")), 0, POWER.size() - 1)]
@@ -106,8 +108,10 @@ static func release(s: RefCounted, enemy: Dictionary) -> void:
 	for part: Array in enemy.get("hack_debt", []): owed += float(part[0]) * float(part[1])
 	enemy.hack_debt = []
 	if owed > 0.0 and enemy.hp > 0:
+		var burst: float = owed * BURST_SHARE * (float(s.ship_module.hack_burst_factor()) if s.ship_module != null else 1.0)
 		s.effect.emit("hack_burst", enemy.pos, Vector2.ZERO, float(enemy.radius))
-		s.Effects.hit(s, String(s.dmg_source), enemy, owed * BURST_SHARE, false, true, "hack_burst")
+		s.Effects.hit(s, String(s.dmg_source), enemy, burst, false, true, "hack_burst")
+		if s.ship_module != null: s.ship_module.on_hack_release(enemy, burst)
 
 static func outstanding_debt(enemy: Dictionary) -> float:
 	var owed := 0.0
@@ -197,6 +201,18 @@ static func step(s: RefCounted, dt: float) -> void:
 		shot.pos = struck.pos
 		shot.velocity = Vector2(struck.pos).direction_to(next.pos) * SHOT_SPEED
 
+## What a hacked meteor attacks: the nearest unhacked enemy; while the ship lets them fight each other (스펙터's 시스템 장악) and none
+## is left, the nearest other enemy.
+static func ally_target(s: RefCounted, from: Vector2, exclude: int = -1) -> Dictionary:
+	var target := nearest_unhacked(s, from, exclude)
+	if not target.is_empty() or s.ship_module == null or not s.ship_module.hack_infighting(): return target
+	var best := INF
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or int(enemy.id) == exclude or bool(enemy.get("untargetable", false)) or not s.field.has_point(enemy.pos): continue
+		var d: float = from.distance_to(enemy.pos)
+		if d < best: best = d; target = enemy
+	return target
+
 ## The nearest unhacked, living, targetable enemy on the field to `from` (not `exclude`), or {}.
 static func nearest_unhacked(s: RefCounted, from: Vector2, exclude: int = -1, reach: float = INF) -> Dictionary:
 	var best := reach
@@ -231,7 +247,7 @@ static func prefer(s: RefCounted, chosen: Dictionary) -> Dictionary:
 ## A hacked shooter's shot: aimed at the nearest unhacked enemy; none on the field means it waits (section 10.3). Returns the angle,
 ## or NAN to hold fire.
 static func ally_angle(s: RefCounted, e: Dictionary) -> float:
-	var target := nearest_unhacked(s, e.pos, int(e.id))
+	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty(): return NAN
 	return Vector2(e.pos).angle_to_point(target.pos)
 
@@ -296,7 +312,7 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 		else:
 			_move(e, (to_ship - to_ship.normalized() * 140.0) * 1.5 if to_ship.length() > 1.0 else Vector2.ZERO, dt)
 		return true
-	var target := nearest_unhacked(s, e.pos, int(e.id))
+	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty():
 		_move(e, Vector2.ZERO, dt)
 		return true
@@ -376,7 +392,7 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 			s.event.emit("enemy_dash")
 		return
 	e.hack_dash_t = float(e.get("hack_dash_t", 0.6)) - dt
-	var target := nearest_unhacked(s, e.pos, int(e.id))
+	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty(): return
 	e.hack_look = target.pos
 	if float(e.hack_dash_t) <= 0.0:
@@ -431,7 +447,7 @@ static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or int(e.kind) in TOOL_KINDS or bool(e.get("hack_rammer", false)) or dt <= 0.0: return
 	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt
 	if float(e.hack_ally_attack) > 0.0: return
-	var target := nearest_unhacked(s, e.pos, int(e.id))
+	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty():
 		e.hack_ally_attack = 0.2
 		return

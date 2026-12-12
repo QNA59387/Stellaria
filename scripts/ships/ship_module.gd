@@ -107,6 +107,27 @@ func bosslike(_enemy: Dictionary) -> bool:
 func on_execute(_enemy: Dictionary) -> void:
 	pass
 
+## The hacking rules a ship changes (Hack asks; 스펙터): extra hacked at once, the hack length factor, the release burst factor,
+## whether hits on hacked meteors also land at once, and whether hacked meteors may fight each other.
+func hack_slots() -> int:
+	return 0
+
+func hack_length_factor() -> float:
+	return 1.0
+
+func hack_burst_factor() -> float:
+	return 1.0
+
+func hack_through() -> bool:
+	return false
+
+func hack_infighting() -> bool:
+	return false
+
+## A hacked meteor's release burst of `burst` just landed on `enemy` (스펙터 splashes it round).
+func on_hack_release(_enemy: Dictionary, _burst: float) -> void:
+	pass
+
 ## The ship's own button (PC: right click; mobile: the ship button later): true when it did something.
 func ship_action(_at: Vector2) -> bool:
 	return false
