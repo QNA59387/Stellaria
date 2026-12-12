@@ -220,12 +220,15 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 			enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
 			if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
 		"piercer":
-			if StartUpgrades.active(s, "su_piercer_infinite"):
-				# 무한 관통: +30% of the shot's first damage per enemy passed, up to +300%; the shot grows 5% a pierce, up to +50%.
+			if bullet.has("beam_hit"): pass # a beam (차원 창) grows in Synergy._beam_segment; its shot.damage is set per hit
+			elif StartUpgrades.active(s, "su_piercer_infinite"):
+				# 무한 관통: +30% of the shot's first damage per enemy passed, up to +350%; the shot grows 5% a pierce, up to +60%.
+				# The first damage is the launch damage times the wall bounces' gain (2026-12-12: it used to wipe the bounce's x1.5).
 				var up: Dictionary = StartUpgrades.find("su_piercer_infinite")
 				if not bullet.has("base_damage"): bullet.base_damage = float(bullet.damage); bullet.base_radius = float(bullet.radius)
 				bullet.pierced = int(bullet.get("pierced", 0)) + 1
-				bullet.damage = float(bullet.base_damage) * (1.0 + minf(float(up.pierce_damage_max), float(up.pierce_damage) * float(bullet.pierced)))
+				var first := float(bullet.get("launch_damage", bullet.base_damage)) * float(bullet.get("bounce_gain", 1.0))
+				bullet.damage = first * (1.0 + minf(float(up.pierce_damage_max), float(up.pierce_damage) * float(bullet.pierced)))
 				bullet.radius = float(bullet.base_radius) * (1.0 + minf(float(up.pierce_size_max), float(up.pierce_size) * float(bullet.pierced)))
 			else:
 				bullet.damage = float(bullet.damage) * PIERCE_GROWTH

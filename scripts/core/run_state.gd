@@ -742,6 +742,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if bool(enemy.get("stun_hold", false)):
 			# A hard stun (스플리터's 비상 방전): it neither moves nor acts, its own clocks too, until the stun is over.
 			enemy.stun_time = maxf(0.0, float(enemy.get("stun_time", 0.0)) - dt)
+			# Its contact this tick is where it stands (a held dash meteor kept its old swept line through the ship and hit it again).
+			enemy.previous_pos = enemy.pos
+			enemy.swept_contact = false
 			if float(enemy.stun_time) > 0.0: continue
 			enemy.erase("stun_hold")
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
@@ -899,7 +902,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullet.damage = full
 			elif int(bullet.get("proc_cap", 0)) > 0 and bullet.hit.size() > int(bullet.proc_cap):
 				# Past a rail's first ones (레일건): plain damage, no on-hit cards (a rail through a crowd would set off hundreds).
-				Effects.hit(self, "main", victim, float(bullet.damage), true, true, "crit" if bool(bullet.get("crit", false)) else "")
+				# The ice rules still apply (frost on the hit, 빙결 after it), as on every other plain hit.
+				Effects.hit(self, "main", victim, Freeze.on_hit(self, victim, float(bullet.damage)), true, true, "crit" if bool(bullet.get("crit", false)) else "")
+				Freeze.after_hit(self, victim)
 			else: Effects.impact(self, bullet, victim)
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				if bool(bullet.get("boomerang", false)) and not bool(bullet.get("returning", false)):
@@ -908,7 +913,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullets.erase(bullet)
 				break
 		var returning := bool(bullet.get("returning", false))
-		if (bullet.age >= (2.4 if bullet.get("drone", false) else 6.0) and (not returning or bullet.age >= 12.0)) or (not returning and not cull_rect().has_point(bullet.pos)): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
+		# A shot with wall bounces left lives 2 s longer for each (피어서's 다중 반사 on the 1.75x final-boss field).
+		if (bullet.age >= (2.4 if bullet.get("drone", false) else 6.0 + 2.0 * float(bullet.get("bounce_left", 0))) and (not returning or bullet.age >= 12.0)) or (not returning and not cull_rect().has_point(bullet.pos)): bullets.erase(bullet) # Source: -40..1320 by 50 px above / 40 px below.
 	if prof_on: _prof_mark("hostile")
 	if ult_freeze <= 0.0: Effects.hostile_step(self, dt)
 	if prof_on: _prof_mark("enemy_post")
@@ -1557,6 +1563,7 @@ func start_death() -> void:
 const MUZZLE_SIDE := 9.0
 ## Below this distance, or when the target is not ahead of a muzzle, shots fly straight along the aim.
 const CONVERGE_MIN := 48.0
+const OVERCHARGE_GAP := 6.0 # 과충전's bundle: the shots at most this far apart across the nose
 
 ## One volley of the main gun at `target`, every shot at `factor` of its damage.
 ## Aim (user request 2026-10-20): the shots leave from side-by-side muzzles and the middle ones are
@@ -1849,6 +1856,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	var centre := player + aim * 20
 	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
 	var near := centre.distance_to(target_at) < CONVERGE_MIN
+	var charged_pull: bool = String(ship_id) == "splitter" and ship_module != null and bool(ship_module.get("charged"))
 	var barrel_added := mini(count, barrel_bonus_shots())
 	var ordinary_count := count - barrel_added
 	for i in count:
@@ -1863,6 +1871,11 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
 		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)
+		if charged_pull:
+			# 과충전: the pull's shots leave as a tight bundle across the nose (min(6, 30/(n-1)) px apart, no fan) and close on the
+			# target (ShipModule.shaped aims each one); from two muzzles they would draw as two.
+			origin = centre + side * place * minf(OVERCHARGE_GAP, 30.0 / maxf(1.0, float(count - 1)))
+			fan = 0.0
 		var heading := aim
 		if not near and origin.direction_to(target_at).dot(aim) > 0.5: heading = origin.direction_to(target_at)
 		if accel_pair:
@@ -1888,7 +1901,8 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	var shot_cue := "shoot"
 	if disrupt_sound: shot_cue = "disrupt_shot"
 	elif accel_pair: shot_cue = "swift_accel"
-	elif String(ship_id) == "splitter" and int(volleys) % 4 == 0: shot_cue = "splitter_burst"
+	elif String(ship_id) == "splitter" and int(volleys) % (int(ship_module.burst_every()) if ship_module != null else 4) == 0: shot_cue = "splitter_burst" # 과충전: every 3rd
+	elif stat("perk_rift_lance") > 0: shot_cue = "rift_lance" # 차원 창 (the laser's cue until it has its own)
 	event.emit(shot_cue)
 	return count
 

@@ -47,6 +47,30 @@ func verify() -> void:
 	var drone_shot := {"pos": Vector2(640, 300), "velocity": Vector2.UP * 500.0, "damage": 100.0, "radius": 4.0, "hit": {}, "pierce": 0, "age": 0.0, "crit": false, "drone": true}
 	s.Effects.impact(s, drone_shot, struck)
 	check(nearby.hp == nearby.max_hp, "drone shots do not leap")
+	var marked_shot := {"pos": Vector2(640, 300), "velocity": Vector2.UP * 500.0, "damage": 100.0, "radius": 4.0, "hit": {}, "pierce": 0, "age": 0.0, "crit": false, "drone": false}
+	s.Effects.impact(s, marked_shot, struck)
+	check(Dictionary(marked_shot.hit).has(int(nearby.id)) and int(marked_shot.pierce) == 1, "the leap counts as the shot's hit on that enemy, and its pierce is given back")
+	# Through the bullet loop: a piercing shot that leapt to the rock behind does not hit it again on the way.
+	s = fresh()
+	s.stats["perk_chain_bolt"] = 1.0
+	s.stats["pierce"] = 1.0
+	struck = rock(s, Vector2(640, 400))
+	var behind := rock(s, Vector2(640, 250))
+	var farther := rock(s, Vector2(640, 60))
+	s.bullets.clear()
+	s.fire_bullet(Vector2(640, 520), Vector2.UP, 100.0)
+	var dealt: float = float(s.bullets[0].damage)
+	step(s, 1.5, false)
+	check(absf((behind.max_hp - behind.hp) - dealt * Splitter.LEAP_SHARE) < 0.5 and farther.hp < farther.max_hp, "a pierce-1 shot: the leap's 70%% on the rock behind, no second hit, and it flies on to the next (%.1f of %.1f)" % [behind.max_hp - behind.hp, dealt])
+	var ally := rock(s, Vector2(500, 400))
+	ally.hacked_left = 50.0
+	var hidden := rock(s, Vector2(780, 400))
+	hidden.untargetable = true
+	var alone := rock(s, Vector2(640, 600))
+	var leap_shot := {"pos": Vector2(640, 600), "velocity": Vector2.UP * 500.0, "damage": 100.0, "radius": 4.0, "hit": {}, "pierce": 0, "age": 0.0, "crit": false, "drone": false}
+	struck.hp = struck.max_hp
+	s.Effects.impact(s, leap_shot, alone)
+	check(ally.hp == ally.max_hp and hidden.hp == hidden.max_hp and struck.hp < struck.max_hp, "it skips a hacked meteor and an untargetable one")
 	# --- 과충전 ---------------------------------------------------------------------------------------------------------------
 	var plain := fresh()
 	var bursts_plain: Array = []
@@ -69,6 +93,34 @@ func verify() -> void:
 	s.ship_module.shaped(charged_shot)
 	check(is_equal_approx(float(charged_shot.damage), 13.0) and is_equal_approx(float(charged_shot.radius), 4.0 * Splitter.OVERCHARGE_SIZE), "a charged shot: 130%, 40% larger")
 	check(Vector2(charged_shot.velocity).normalized().distance_to(Vector2(600, 540).direction_to(aimed.pos)) < 0.001, "and straight at the aim point")
+	# The burst sound follows 과충전's cadence: every 3rd pull, both taps.
+	s = fresh()
+	s.stats["perk_overcharge"] = 1.0
+	rock(s, Vector2(640, 250))
+	var cues: Array = []
+	var state := s
+	s.event.connect(func(name: String) -> void:
+		if name in ["shoot", "splitter_burst"]: cues.append([int(state.volleys), name]))
+	step(s, 6.0)
+	var bursts_ok := not cues.is_empty() and cues.any(func(c: Array) -> bool: return String(c[1]) == "splitter_burst")
+	for c: Array in cues:
+		if (int(c[0]) % 3 == 0) != (String(c[1]) == "splitter_burst"): bursts_ok = false
+	check(bursts_ok, "splitter_burst on pulls 3, 6, 9 with 과충전 (%d cues)" % cues.size())
+	# The overcharged pull leaves as a tight bundle: shots at most 6 px apart across the nose, no two from one muzzle.
+	s = fresh()
+	s.stats["perk_overcharge"] = 1.0
+	var bundle_target := rock(s, Vector2(640, 150))
+	s.target_id = int(bundle_target.id)
+	s.volleys = 2
+	s.bullets.clear()
+	var taps: int = s.ShipKits.extra_shots(s)
+	s._volley(bundle_target, 1.0, 1 + taps, true)
+	var starts: Array = s.bullets.map(func(b: Dictionary) -> float: return Vector2(b.pos).x)
+	starts.sort()
+	var gaps_ok := starts.size() == 4
+	for k in range(1, starts.size()):
+		if absf(float(starts[k]) - float(starts[k - 1]) - 6.0) > 0.5: gaps_ok = false
+	check(gaps_ok and s.bullets.all(func(b: Dictionary) -> bool: return String(b.style) == "splitter_charged"), "과충전's four shots leave 6 px apart and draw as charged shots (%s)" % str(starts))
 	# --- 레일건 -----------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	s.stats["perk_railgun"] = 1.0
@@ -102,11 +154,30 @@ func verify() -> void:
 	check(Vector2(close.pos).distance_to(s.player) >= Splitter.CLEAR_GAP + float(close.radius) - 1.0, "one right beside the ship is set apart first")
 	check(float(boss.get("seal_until", -1.0)) > s.elapsed and not bool(boss.get("stun_hold", false)), "a boss is sealed, not stunned")
 	check(int(boss.get("move", 0)) == 0, "and its telegraphed move is dropped, not fired")
+	check(float(close.get("shoved_until", -1.0)) <= s.elapsed and Vector2(close.get("velocity", Vector2.ZERO)).length() < 1.0, "no shove: the stun holds them where they are")
 	var held_at := Vector2(near_far.pos)
 	near_far.velocity = Vector2(100, 0)
 	step(s, 1.0, false)
 	check(Vector2(near_far.pos).distance_to(held_at) < 0.5, "a stunned meteor does not move")
 	step(s, 1.2, false)
 	check(not bool(near_far.get("stun_hold", false)), "and is free after 2 s")
+	# A meteor stunned in the middle of a dash does not hit the ship along its old line when the invulnerability ends.
+	s = fresh()
+	s.stats["perk_discharge"] = 1.0
+	var dasher := rock(s, s.player + Vector2(0, -150))
+	dasher.dash = 0.5; dasher.swept_contact = true; dasher.previous_pos = s.player + Vector2(0, 150)
+	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
+	s.hurt(1000.0)
+	step(s, 1.8, false)
+	check(not s.dying and s.hp >= 49.0, "a meteor held mid-dash does not hit the ship from its old line (%.1f health)" % s.hp)
+	# A 차원 추격자 within reach gives up its run.
+	s = fresh()
+	s.stats["perk_discharge"] = 1.0
+	var chaser: Dictionary = s.spawn_enemy(s.player + Vector2(0, -300), 26)
+	chaser.max_hp = 1.0e8; chaser.hp = 1.0e8; chaser.pos = s.player + Vector2(0, -300) # it arrives from outside the field
+	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
+	s.hurt(1000.0)
+	step(s, 1.0 / 60.0, false)
+	check(String(chaser.get("rush_stage", "")) == "exit", "a 차원 추격자 gives up its run")
 	print("SPLITTER_PERKS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

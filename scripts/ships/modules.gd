@@ -6,6 +6,7 @@ const SCRIPTS := {
 	"flare": preload("res://scripts/ships/flare.gd"), # the original ship: its own perks only (the flame stays in RunState)
 	"splitter": preload("res://scripts/ships/splitter.gd"), # the original ship: its own perks only
 	"titan": preload("res://scripts/ships/titan.gd"), # the original ship: its own perks only (the shotgun, rams and 철벽 요새 stay put)
+	"piercer": preload("res://scripts/ships/piercer.gd"), # the original ship: its own perks only (the lance and its trait stay put)
 	"swarm": preload("res://scripts/ships/swarm.gd"),
 	"lumen": preload("res://scripts/ships/lumen.gd"),
 	"mirror": preload("res://scripts/ships/mirror.gd"),

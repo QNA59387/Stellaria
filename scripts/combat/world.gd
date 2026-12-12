@@ -3812,7 +3812,7 @@ func _draw_world() -> void:
 		if String(bullet.get("style", "")) in ["ice_return", "mirror_return", "oracle_return"]:
 			_draw_ice_return(bullet)
 			continue
-		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows)
+		ShipShots.draw(self, String(bullet.get("style", "")), bullet.pos, bullet.velocity, float(bullet.get("radius", 4)), real_elapsed + float(bullet.get("age", 0.0)), glows, bullet)
 		glows.append([bullet.pos, 15.0, Color(0.25, 0.7, 1.0, 0.55)])
 	# Falling stars (2026-10-24): a white-hot head with a long burning tail, sparks shed behind it, growing as it nears the ground,
 	# and a shadow mark where it will land.
@@ -3844,6 +3844,7 @@ func _draw_world() -> void:
 		draw_line(echo.from, echo.to, Color(0.3, 1.0, 0.45, 0.16 * left * flicker), 10.0, false)
 		draw_line(echo.from, echo.to, Color(0.7, 1.0, 0.75, 0.55 * left * flicker), 2.0, false)
 	for beam: Dictionary in state.beams:
+		if bool(beam.get("rift", false)): continue # 차원 창: the piercer module draws its spears and rifts in one batch
 		if bool(beam.get("ice", false)):
 			_draw_ice_beam(beam)
 			continue

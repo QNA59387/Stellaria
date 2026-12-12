@@ -2,14 +2,17 @@ extends RefCounted
 ## Each ship's shot (user request 2026-10-22: colour, trail and shape per ship; the hitbox follows the drawn size, see ShipKits):
 ##   오리온   a cyan needle with a short three-step trail (the old look)
 ##   플레어   tongues of flame in a short cone (the Ember rework, 2026-10-23)
-##   스플리터 a green diamond with two thin side trails
+##   스플리터 a green diamond with two thin side trails (과충전: splitter_charged, bigger, white core, zigzag sparks; 레일건: splitter_rail)
 ##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail (요새 포격's shell: titan_shell)
 ##   스위프트 a thin yellow dart with a long fine streak
-##   피어서   a violet lance whose light trail grows with its speed, a ring turning round its tip
+##   피어서   a violet lance whose light trail grows with its speed, a ring turning round its tip; it runs hotter with every wall it
+##            has hit (violet, pink, white-pink: 다중 반사) and has a crimson core with 흡혈 창
 
 const Visuals = preload("res://scripts/ui/visuals.gd")
+## 피어서's lance after 0, 1 and 2+ walls (다중 반사): violet, pink, white-pink.
+const LANCE_HEAT: Array[Color] = [Color(0.72, 0.45, 1.0), Color(1.0, 0.5, 0.85), Color(1.0, 0.82, 0.96)]
 
-static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vector2, radius: float, time: float, glows: Array) -> void:
+static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vector2, radius: float, time: float, glows: Array, shot: Dictionary = {}) -> void:
 	var dir := velocity.normalized() if velocity.length_squared() > 0.001 else Vector2.RIGHT
 	var side := dir.orthogonal()
 	var r := maxf(radius, 3.0)
@@ -45,14 +48,33 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 		"piercer":
 			var speed := velocity.length()
 			var trail := clampf(speed / 1100.0, 0.1, 1.0)
-			canvas.draw_line(at, at - dir * r * (3.0 + 14.0 * trail), Color(0.75, 0.5, 1.0, 0.45), r * 1.2, false)
-			canvas.draw_line(at, at - dir * r * (2.0 + 8.0 * trail), Color(0.95, 0.85, 1.0, 0.8), r * 0.5, false)
+			# Walls hit so far (bounced, not on the split pieces): longer trail, wider glow, hotter body.
+			var heat := 0 if bool(shot.get("split", false)) else mini(2, int(shot.get("bounced", 0)))
+			var body: Color = LANCE_HEAT[heat]
+			var stretch := 1.0 + 0.35 * float(heat)
+			canvas.draw_line(at, at - dir * r * (3.0 + 14.0 * trail) * stretch, Color(body.lerp(Color(0.75, 0.5, 1.0), 0.5), 0.45), r * 1.2, false)
+			canvas.draw_line(at, at - dir * r * (2.0 + 8.0 * trail) * stretch, Color(0.95, 0.85, 1.0, 0.8), r * 0.5, false)
 			var lance := PackedVector2Array([at + dir * r * 3.0, at + side * r * 0.6, at - dir * r * 1.5, at - side * r * 0.6])
-			canvas.draw_colored_polygon(lance, Color(0.72, 0.45, 1.0))
-			canvas.draw_line(at - dir * r * 1.2, at + dir * r * 2.8, Color(1, 1, 1), 1.2, false)
+			canvas.draw_colored_polygon(lance, body)
+			canvas.draw_line(at - dir * r * 1.2, at + dir * r * 2.8, Color(0.86, 0.32, 0.62) if bool(shot.get("vamp", false)) else Color(1, 1, 1), 1.2, false)
 			var spin := time * 14.0
 			canvas.draw_arc(at + dir * r * 0.5, r * 1.3, spin, spin + 4.0, 12, Color(0.85, 0.7, 1.0, 0.8), 1.2, false)
-			glows.append([at, r * (2.5 + 2.0 * trail), Color(0.65, 0.35, 1.0, 0.35)])
+			glows.append([at, r * (2.5 + 2.0 * trail) * (1.0 + 0.3 * float(heat)), Color(body, 0.35)])
+		"splitter_charged":
+			# 과충전 (2026-12-12): the green diamond 1.4x bigger (the radius carries it) with a white core, brighter side trails and two
+			# tiny zigzag sparks flickering on its sides.
+			for k in [-1.0, 1.0]:
+				canvas.draw_line(at + side * r * 0.6 * k, at + side * r * 0.6 * k - dir * r * 6.5, Color(0.6, 1.0, 0.72, 0.8), 2.0, false)
+			var charged := PackedVector2Array([at + dir * r * 2.2, at + side * r, at - dir * r * 1.4, at - side * r])
+			canvas.draw_colored_polygon(charged, Color(0.45, 1.0, 0.62))
+			canvas.draw_polyline(charged + PackedVector2Array([charged[0]]), Color(0.95, 1.0, 0.95), 1.4, false)
+			canvas.draw_circle(at + dir * r * 0.3, r * 0.42, Color(1, 1, 1))
+			var flick := 1.0 if fmod(time * 18.0, 2.0) < 1.0 else -1.0
+			for k in [-1.0, 1.0]:
+				var base: Vector2 = at + side * r * 1.35 * k
+				canvas.draw_polyline(PackedVector2Array([base - dir * r * 0.8, base + side * r * 0.35 * k * flick - dir * r * 0.2,
+					base + dir * r * 0.3, base + side * r * 0.35 * k * flick + dir * r * 0.8]), Color(0.85, 1.0, 0.9, 0.9), 1.0, false)
+			glows.append([at, r * 3.4, Color(0.5, 1.0, 0.65, 0.42)])
 		"splitter_rail":
 			# 레일건 (2026-12-12): a long white-green bolt with a wide glow.
 			canvas.draw_line(at - dir * r * 16.0, at + dir * r * 2.0, Color(0.45, 1.0, 0.6, 0.4), r * 1.9, false)

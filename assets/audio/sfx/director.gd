@@ -31,7 +31,7 @@ const CUE_GAIN_DB := {
 	"ship_special": -4.0,
 }
 const EVENT_MAP := {
-	"shoot":"shoot", "flame_shoot":"flame_shoot", "enemy_shoot":"enemy_shoot", "sniper":"sniper", "laser":"laser",
+	"shoot":"shoot", "flame_shoot":"flame_shoot", "enemy_shoot":"enemy_shoot", "sniper":"sniper", "laser":"laser", "rift_lance":"laser", "life_siphon":"execute",
 	"enemy_single_shot":"enemy_single_shot", "enemy_rapid_shot":"enemy_rapid_shot", "enemy_scatter_shot":"enemy_scatter_shot", "pulse_core_shot":"pulse_core_shot",
 	"shield_cast":"shield_cast", "shield_break":"shield_break", "hit":"hurt", "kill":"kill", "xp":"xp",
 	"rush":"rush", "teleport":"teleport", "explosion":"explosion", "mine":"mine", "wave":"wave",

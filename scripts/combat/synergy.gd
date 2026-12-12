@@ -6,6 +6,7 @@ extends RefCounted
 ##  - New synergy cards (fire_power, frost_brittle, ...) are plain stat cards; this module reads them.
 ## Pure rules; the callers are run_state.gd (damage, kills, shield break) and card_effects.gd (hits).
 
+const PiercerModule = preload("res://scripts/ships/piercer.gd") # 차원 창's numbers and growth (the beam lives here)
 const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력"]
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
@@ -420,6 +421,16 @@ const SHIP_PERKS := {
 			{"id": "perk_indomitable", "name": "불굴", "description": "치명 피해를 막고 체력 50%, 보호막 가득으로 부활: 곧바로 철벽 요새 3초 (궁극기 게이지는 그대로). 120초마다 다시 충전"},
 		],
 	},
+	"piercer": {
+		20: [
+			{"id": "perk_multi_bounce", "name": "다중 반사", "description": "창이 벽에서 1번이 아니라 2번 튕깁니다. 튕길 때마다 피해 ×1.5 (두 번 튕기면 225%)"},
+			{"id": "perk_vampire_lance", "name": "흡혈 창", "description": "창이 적을 맞힐 때마다 체력 1 회복 (초당 최대 6). 체력이 가득 차 있으면 그만큼 보호막을 채웁니다"},
+		],
+		30: [
+			{"id": "perk_rift_lance", "name": "차원 창", "description": "탄 대신 화면 끝까지 즉시 뻗는 창 (피해 130%, 모든 적 관통, 관통 가속 최대 3배, 벽 반사 유지). 지나간 자리는 1초 동안 찢어져 뒤늦게 닿은 적도 한 번 맞습니다"},
+			{"id": "perk_life_siphon", "name": "생명 착취", "description": "치명 피해를 막고 체력 50%로 부활: 반경 450 안의 적 탄이 사라지고, 적은 최대 체력 25%를 빼앗깁니다 (공격력 6~40배, 보스 4%). 120초마다 다시 충전"},
+		],
+	},
 	"flare": {
 		20: [
 			{"id": "perk_fire_field", "name": "불길 지대", "description": "화염이 닿은 바닥이 1.5초 동안 불탐. 불길 위의 적은 초당 화염 피해의 40%를 더 받고 불이 붙음"},
@@ -554,9 +565,9 @@ static func perk_by_id(id: String) -> Dictionary:
 		if String(perk.id) == id: return perk
 	return {}
 
-## The ship shoots beams instead of bullets: 레이저 (오리온's set) or 얼음 광선 (스위프트).
+## The ship shoots beams instead of bullets: 레이저 (오리온's set), 얼음 광선 (스위프트) or 차원 창 (피어서).
 static func beam_weapon(stats: Dictionary) -> bool:
-	return float(stats.get("perk_laser", 0.0)) > 0.0 or float(stats.get("perk_ice_beam", 0.0)) > 0.0
+	return float(stats.get("perk_laser", 0.0)) > 0.0 or float(stats.get("perk_ice_beam", 0.0)) > 0.0 or float(stats.get("perk_rift_lance", 0.0)) > 0.0
 
 static func perk_pair(ship_id: String, level: int, owned: Dictionary) -> Array[Dictionary]:
 	var pair: Array[Dictionary] = []
@@ -580,10 +591,19 @@ static func _afterglow(s: RefCounted, beam: Dictionary) -> void:
 	var from: Vector2 = beam.from
 	var to: Vector2 = beam.to
 	var hit_ids: Dictionary = beam.hit_ids
+	var rift := bool(beam.get("rift", false))
+	var low := Vector2(minf(from.x, to.x), minf(from.y, to.y))
+	var high := Vector2(maxf(from.x, to.x), maxf(from.y, to.y))
 	for enemy: Dictionary in s.enemies:
+		# The stretch's box first (차원 창 keeps up to 24 rifts for 1 s: most enemies are rejected here, before the lookups and the
+		# segment math).
+		var reach := float(enemy.radius) + 5.0
+		var at: Vector2 = enemy.pos
+		if at.x < low.x - reach or at.x > high.x + reach or at.y < low.y - reach or at.y > high.y + reach: continue
 		if enemy.hp <= 0 or hit_ids.has(int(enemy.id)) or bool(enemy.get("untargetable", false)): continue
-		if Geometry2D.get_closest_point_to_segment(enemy.pos, from, to).distance_to(enemy.pos) >= float(enemy.radius) + 5.0: continue
+		if Geometry2D.get_closest_point_to_segment(at, from, to).distance_to(at) >= reach: continue
 		hit_ids[int(enemy.id)] = true
+		if rift and s.ship_module != null: s.ship_module.lance_hit(enemy)
 		if bool(beam.get("ice", false)): s.SwiftKit.beam_touch(s, enemy)
 		# The afterglow is this firing's hit on an enemy the beam itself missed: the ice rules apply to it too.
 		s.Effects.damage(s, enemy, s.Freeze.on_hit(s, enemy, float(beam.damage)))
@@ -599,6 +619,11 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 	elif bullet.pos.y > edge.end.y: bullet.pos.y = edge.end.y; bullet.velocity.y = -absf(bullet.velocity.y); bounced = true
 	if not bounced: return false
 	bullet.bounce_left = int(bullet.bounce_left) - 1
+	bullet.bounced = int(bullet.get("bounced", 0)) + 1 # walls this shot has hit (피어서's lance glows hotter)
+	if s.ship_module != null:
+		var normal := Vector2(signf(edge.get_center().x - bullet.pos.x) if bullet.pos.x <= edge.position.x or bullet.pos.x >= edge.end.x else 0.0,
+			signf(edge.get_center().y - bullet.pos.y) if bullet.pos.y <= edge.position.y or bullet.pos.y >= edge.end.y else 0.0)
+		s.ship_module.on_bounce(bullet, bullet.pos, normal.normalized() if normal.length_squared() > 0.0 else -Vector2(bullet.velocity).normalized())
 	# 굴절 분열 (피어서): the shot that bounces is replaced by two shots of 75% each, splitting apart, starting at half speed and
 	# speeding up to twice the lance's top speed; they may bounce again but never split again (true = remove the original).
 	if s.StartUpgrades.active(s, "su_piercer_refract") and not bool(bullet.get("split", false)) and not bool(bullet.get("refracted", false)):
@@ -612,6 +637,7 @@ static func bounce_step(s: RefCounted, bullet: Dictionary) -> bool:
 			return false
 		return true
 	bullet.damage = float(bullet.damage) * 1.5
+	bullet.bounce_gain = float(bullet.get("bounce_gain", 1.0)) * 1.5 # 무한 관통 rebuilds from it (ShipKits.on_bullet_hit)
 	bullet.hit = {}
 	bullet.target_id = 0
 	return false
@@ -624,6 +650,7 @@ static func refract_pieces(s: RefCounted, bullet: Dictionary, at: Vector2, veloc
 	var speed: float = maxf(Vector2(velocity).length(), 300.0)
 	var top: float = float(s.ShipKits.weapon("piercer").max_speed) * s.velocity_scale() * float(up.top_share)
 	for side in [-1.0, 1.0]:
+		if s.bullets.size() >= 180: return # the cap fire_bullet and Effects.secondary keep (a full list would stop the main gun)
 		var piece: Dictionary = bullet.duplicate(true)
 		piece.pos = at
 		piece.split = true
@@ -637,6 +664,9 @@ static func refract_pieces(s: RefCounted, bullet: Dictionary, at: Vector2, veloc
 		piece.radius = float(bullet.get("radius", 5.0)) * 0.55 # small (2026-10-24)
 		piece.pierce = 0
 		piece.hit = {}
+		piece.launch_damage = float(piece.damage)
+		piece.bounce_gain = 1.0
+		piece.bounced = 0
 		s.bullets.append(piece)
 
 ## Distance along `direction` from `from` to the edge of the field, and whether the edge hit is a side wall.
@@ -658,17 +688,22 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 	shot.beam_hit = {} # every enemy this firing hit, on any segment: the afterglow skips them
 	# 얼음 광선 (스위프트): the same beam, weaker, slowing what it touches (SwiftKit.beam_touch).
 	shot.ice = s.SwiftKit.ice_beam(s)
+	# 차원 창 (피어서): the beam lance -- it grows with every enemy the firing passes and leaves a rift that hurts for 1 s.
+	shot.rift = not bool(shot.ice) and s.stat("perk_rift_lance") > 0.0
+	shot.passed = 0
 	for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]: shot[key] = s.stat(key)
-	var strength: float = s.SwiftKit.ICE_BEAM_DAMAGE if bool(shot.ice) else 1.3
+	var strength: float = s.SwiftKit.ICE_BEAM_DAMAGE if bool(shot.ice) else (PiercerModule.RIFT_LANCE_DAMAGE if bool(shot.rift) else 1.3)
+	var linger: float = PiercerModule.RIFT_TIME if bool(shot.rift) else LASER_LINGER
 	var base: float = amount * strength * (1.0 + 0.35 * s.stat("plasma")) # 70% -> 130% (2026-10-23: it could be worse than plain shots)
 	var procs := [0]
 	var beam_field: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
 	var first := ray_exit(beam_field, from, direction)
 	var length: float = first[0]
 	_beam_segment(s, from, direction, length, base, shot, procs)
-	_add_beam(s, from, from + direction * length, base, shot)
+	_add_beam(s, from, from + direction * length, base, shot, linger)
 	# 2026-10-28 (user): 반사탄 adds a second wall bounce to the beam too, and 굴절 분열 splits two pieces off at its first wall.
-	var bounces := 1 + (1 if s.stat("perk_bounce") > 0 else 0)
+	# 다중 반사 (피어서) one more.
+	var bounces := 1 + (1 if s.stat("perk_bounce") > 0 else 0) + (int(s.ship_module.extra_bounces()) if s.ship_module != null else 0)
 	var start: Vector2 = from
 	var heading := direction
 	var exit: Array = first
@@ -679,10 +714,11 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 			refract_pieces(s, {"damage": amount, "radius": 5.0, "crit": crit, "age": 0.0, "hit": {}, "style": String(s.ship_id)}, corner, heading * 600.0)
 		if bool(exit[1]): heading.x = -heading.x
 		else: heading.y = -heading.y
+		if s.ship_module != null: s.ship_module.on_bounce(shot, corner, Vector2(signf(heading.x), 0.0) if bool(exit[1]) else Vector2(0.0, signf(heading.y)))
 		exit = ray_exit(beam_field, corner, heading)
 		segment_damage *= 1.5
 		_beam_segment(s, corner, heading, exit[0], segment_damage, shot, procs)
-		_add_beam(s, corner, corner + heading * float(exit[0]), segment_damage, shot)
+		_add_beam(s, corner, corner + heading * float(exit[0]), segment_damage, shot, linger)
 		start = corner
 	# 돌아오는 탄 (2026-10-28 user): after its bounces the beam turns at the next wall back toward the ship and stops on reaching it.
 	if s.stat("perk_boomerang") > 0:
@@ -692,7 +728,7 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 		var reach: float = turn_at.distance_to(home)
 		if reach > 1.0:
 			_beam_segment(s, turn_at, back, reach, segment_damage, shot, procs)
-			_add_beam(s, turn_at, home, segment_damage, shot)
+			_add_beam(s, turn_at, home, segment_damage, shot, linger)
 	s.shots_fired += 1
 
 ## The laser's afterglow (2026-12-11 user): the beam is drawn for 0.16 s, but its path keeps hurting for LASER_LINGER s. An enemy that
@@ -701,7 +737,8 @@ static func fire_beam(s: RefCounted, from: Vector2, direction: Vector2, amount: 
 const LASER_LINGER := 0.5
 static func _add_beam(s: RefCounted, from: Vector2, to: Vector2, damage: float, shot: Dictionary, linger: float = LASER_LINGER) -> void:
 	s.beams.append({"from": from, "to": to, "life": 0.16, "max": 0.16, "linger": linger, "damage": damage, "hit_ids": shot.beam_hit,
-		"ice": bool(shot.get("ice", false))})
+		"ice": bool(shot.get("ice", false)), "rift": bool(shot.get("rift", false))})
+	if bool(shot.get("rift", false)): PiercerModule.limit_rifts(s) # at most 24 rifts hurt at once (the oldest stops)
 
 static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, length: float, damage: float, shot: Dictionary, procs: Array) -> void:
 	var hits: Array[Dictionary] = []
@@ -712,8 +749,12 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 		if along <= 0.0 or along > length + float(enemy.radius) or absf(offset.cross(direction)) >= float(enemy.radius) + 5.0: continue
 		hits.append({"enemy": enemy, "along": along})
 	hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.along) < float(b.along))
+	var rift := bool(shot.get("rift", false))
+	var segment_damage := damage
 	for hit: Dictionary in hits:
 		var enemy: Dictionary = hit.enemy
+		# 차원 창's 관통 가속: every enemy this firing passed (any stretch; boss cores not counted) raises the next ones.
+		if rift: damage = segment_damage * PiercerModule.growth(s, shot)
 		# One firing is one hit on ice ("광선 한 번이 한 발"): a later segment (after the wall bounce) still gets the frozen bonus but
 		# does not crack the ice again.
 		var again: bool = shot.has("beam_hit") and (shot.beam_hit as Dictionary).has(int(enemy.id))
@@ -730,6 +771,8 @@ static func _beam_segment(s: RefCounted, from: Vector2, direction: Vector2, leng
 		else:
 			s.Effects.damage(s, enemy, s.Freeze.on_hit(s, enemy, damage, not again))
 			s.Freeze.after_hit(s, enemy)
+			if rift and s.ship_module != null: s.ship_module.lance_hit(enemy) # 흡혈 창 past the first twelve
+		if rift and int(enemy.id) >= 0: shot.passed = int(shot.get("passed", 0)) + 1
 
 ## 돌아오는 탄: the bullet flies on to the edge of the field (or until its pierce runs out, see RunState) and then turns round,
 ## piercing everything on the way back for the shot's full original damage.

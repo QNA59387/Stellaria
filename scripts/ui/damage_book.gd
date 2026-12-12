@@ -16,6 +16,7 @@ const FIXED := {
 	# The original ships' own perks whose damage belongs to an attribute (the names come from Synergy.all_perks).
 	"perk_fire_field": ["화염", "불길 지대"], "perk_wildfire": ["화염", "들불"], "perk_phoenix": ["화염", "불사조"],
 	"perk_chain_bolt": ["전기", "연쇄 번개탄"], "perk_discharge": ["전기", "비상 방전"],
+	"perk_life_siphon": ["흡수", "생명 착취"],
 }
 
 ## [attribute, name] of a source key in this run.

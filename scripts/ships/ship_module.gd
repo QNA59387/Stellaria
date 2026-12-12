@@ -76,6 +76,18 @@ func on_dash(_direction: Vector2) -> void:
 func on_ram(_enemy: Dictionary, _amount: float) -> void:
 	pass
 
+## Wall bounces a main-gun lance or beam gets on top of its own (피어서's 다중 반사).
+func extra_bounces() -> int:
+	return 0
+
+## A shot of the ship (or a beam's corner) bounced off the wall at `at`; `normal` points back into the field.
+func on_bounce(_shot: Dictionary, _at: Vector2, _normal: Vector2) -> void:
+	pass
+
+## A hit of the ship's beam that skips Effects.impact (past the first twelve, the afterglow): 피어서's 흡혈 창 still counts it.
+func lance_hit(_enemy: Dictionary) -> void:
+	pass
+
 ## A shot of the ship marked `burst` touched `victim` (or reached its aim point: `victim` empty) at `at`; RunState then removes it
 ## (타이탄's 요새 포격: the shell's blast).
 func shot_burst(_bullet: Dictionary, _victim: Dictionary, _at: Vector2) -> void:

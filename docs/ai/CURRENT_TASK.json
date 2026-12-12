@@ -4,6 +4,6 @@
     "agent": "Claude Opus 5.5 (Claude Code), solo since 2026-12-11 (Codex retired by the user)",
     "status": "in_progress",
     "started_at": "2026-12-12",
-    "scope": "Phase 3 of docs/ai/MASTER_PLAN_V2.md, the original ships' own perks, continued in Claude Duet on branch claude/titan-piercer-perks. Done: 플레어 (P3-02), 스플리터 (P3-03), 타이탄 (P3-04, wired and tested). Next: P3-05 피어서, one review for 스플리터 + 타이탄 + 피어서, then P3-06 and on down MASTER_PLAN_V2.",
+    "scope": "Phase 3 of docs/ai/MASTER_PLAN_V2.md, the original ships' own perks, continued in Claude Duet on branch claude/titan-piercer-perks. Done: 플레어 (P3-02), 스플리터 (P3-03), 타이탄 (P3-04), 피어서 (P3-05), one review for 스플리터 + 타이탄 + 피어서 with its fixes. Next: P3-06 (오리온 fallback removal, 14-ship perk checks), then on down MASTER_PLAN_V2.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

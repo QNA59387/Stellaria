@@ -36,6 +36,8 @@ var charged := false # this pull is overcharged (set on its first tap, ShipKits.
 var discharge_ready_at := 0.0
 var discharge_due := false
 var _leaps: Array = [] # [from, to, life] drawn a moment
+var _muzzle := 0.0 # 과충전's flash at the nose, seconds left
+const MUZZLE_TIME := 0.2
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
@@ -51,6 +53,7 @@ func burst_every() -> int:
 ## ShipKits.extra_shots marks every pull: overcharged or not (the follow-up taps keep it).
 func mark_pull(volley: int) -> void:
 	charged = _perk("perk_overcharge") and volley % OVERCHARGE_EVERY == 0
+	if charged: _muzzle = MUZZLE_TIME # a white-green flash ring at the nose
 
 # --- 과충전: the overcharged pull's shots --------------------------------------------------------------------------------------
 func shaped(bullet: Dictionary) -> void:
@@ -58,6 +61,7 @@ func shaped(bullet: Dictionary) -> void:
 	bullet.damage = float(bullet.damage) * OVERCHARGE_DAMAGE
 	bullet.radius = float(bullet.get("radius", 4.0)) * OVERCHARGE_SIZE
 	bullet.charged = true
+	bullet.style = "splitter_charged"
 	# Straight at the aim point (no fan): the target, else along the aim.
 	var target := _enemy(int(bullet.get("aim_id", s.target_id)))
 	var from := Vector2(bullet.pos)
@@ -72,6 +76,11 @@ func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
 	var target := _leap_target(bullet, enemy)
 	if target.is_empty(): return
 	target.leap_mark_until = float(s.elapsed) + LEAP_MARK
+	# The leap counts as this shot's hit on that enemy, so a piercing shot flying on cannot hit it a second time; the pierce it
+	# would use is given back.
+	if bullet.has("hit"):
+		bullet.hit[int(target.id)] = true
+		bullet.pierce = int(bullet.get("pierce", 0)) + 1
 	var leap := shot({"pos": Vector2(target.pos), "velocity": Vector2(enemy.pos).direction_to(target.pos) * 300.0, "damage": float(bullet.damage) * LEAP_SHARE,
 		"radius": 4.0, "hit": {}, "pierce": 0, "age": 0.0, "crit": bool(bullet.get("crit", false)), "src": "perk_chain_bolt"})
 	s.Effects.impact(s, leap, target)
@@ -127,7 +136,7 @@ func save_from_death() -> bool:
 	if not _perk("perk_discharge") or float(s.elapsed) < discharge_ready_at: return false
 	discharge_ready_at = float(s.elapsed) + DISCHARGE_RECHARGE
 	s.hp = maxf(1.0, float(s.max_hp) * DISCHARGE_HEALTH)
-	s._revived()
+	s._revived(false) # no shove: the payload holds the enemies where they are (a shove's velocity fired when the stun ended)
 	discharge_due = true # the blast comes on the next tick (not inside hurt(), which runs inside the hazard, shot and body loops)
 	return true
 
@@ -135,6 +144,7 @@ func step(_dt: float) -> void:
 	if discharge_due and not s.dying and not s.over:
 		discharge_due = false
 		_discharge()
+	_muzzle = maxf(0.0, _muzzle - _dt)
 	for leap: Array in _leaps: leap[2] = float(leap[2]) - _dt
 	if not _leaps.is_empty(): _leaps = _leaps.filter(func(leap: Array) -> bool: return float(leap[2]) > 0.0)
 
@@ -164,6 +174,8 @@ func _discharge() -> void:
 			enemy.stun_hold = true
 			var keep := CLEAR_GAP + float(enemy.radius)
 			if offset.length() < keep: enemy.pos = at + (offset.normalized() if offset.length() > 0.5 else Vector2.UP) * keep
+			enemy.previous_pos = enemy.pos # its contact starts where it is held, not on the line it was dashing along
+			enemy.swept_contact = false
 		if _leaps.size() < 24: _leaps.append([at, Vector2(enemy.pos), 0.35])
 	s.effect.emit("blast", at, Vector2.ZERO, DISCHARGE_RADIUS)
 	s.event.emit("ultimate_splitter")
@@ -176,6 +188,11 @@ func _enemy(id: int) -> Dictionary:
 	return {}
 
 func draw(canvas: Node2D, glows: Array) -> void:
+	if _muzzle > 0.0:
+		var fade := _muzzle / MUZZLE_TIME
+		var nose: Vector2 = Vector2(s.player) + Vector2(s.aim) * 20.0
+		canvas.draw_arc(nose, 16.0 * (1.5 - 0.5 * fade), 0.0, TAU, 24, Color(0.85, 1.0, 0.9, 0.9 * fade), 2.0, true)
+		glows.append([nose, 26.0, Color(0.5, 1.0, 0.65, 0.5 * fade)])
 	for leap: Array in _leaps:
 		var life: float = clampf(float(leap[2]) / 0.22, 0.0, 1.0)
 		var a: Vector2 = leap[0]
