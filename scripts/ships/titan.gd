@@ -5,8 +5,8 @@ extends "res://scripts/ships/ship_module.gd"
 ##     SPALL_REACH of the exit point, inside SPALL_CONE of the pellet's heading; one candidate takes both) for SPALL_SHARE of the
 ##     pellet's landed damage each. A spall stops where a shot would (the mid boss's shards, the observer's plates, 방패
 ##     satellites), never sets off on-hit cards and never spalls again; at most SPALL_BUDGET a tick.
-##   돌격 장갑: every dash ram lands again (booked apart: the ram's damage x2), and what a dash rammed is thrown aside when the dash
-##     ends -- THROW_SPEED / its mass, THROW_FORWARD ahead -- and into a wall within 1.2 s it takes 30% of its maximum health
+##   돌격 장갑: every dash ram lands again (booked apart: the ram's damage x2; the first RunState.RAM_DASH_HITS rams of a dash on each
+##     enemy), and what a dash rammed is thrown aside when the dash ends -- THROW_SPEED / its mass, THROW_FORWARD ahead -- and into a wall within 1.2 s it takes 30% of its maximum health
 ##     (MeteorShove). Bosses, the treasure meteor, 차원 추격자, boss summons and hacked meteors are not thrown.
 ##   요새 포격: every attack fires one shell instead of its pellets, carrying all of them without falloff. It bursts on the first body
 ##     it touches (or at the aim point): that one takes it in full with the on-hit cards, everything else within the blast radius
@@ -89,7 +89,7 @@ func _spall(heading: Vector2, victim: Dictionary, landed: float, crit: bool, ski
 		if spall_budget <= 0: return
 		spall_budget -= 1
 		var target: Dictionary = picks[mini(k, picks.size() - 1)][1]
-		var amount := landed * SPALL_SHARE * (1.0 + s.stat("boss") if int(target.kind) in [13, 14] else 1.0)
+		var amount: float = landed * SPALL_SHARE * (1.0 + s.stat("boss") if int(target.kind) in [13, 14] else 1.0)
 		var stop := _spall_blocked(exit, Vector2(target.pos), amount)
 		if stop != Vector2.INF:
 			_add_fx(["spall", exit, stop, SPALL_FX, 0.0])
@@ -133,7 +133,9 @@ func _spall_blocked(a: Vector2, b: Vector2, amount: float) -> Vector2:
 # --- 돌격 장갑 -----------------------------------------------------------------------------------------------------------------
 ## RunState's dash ram on `enemy` just landed for `amount`: it lands again (booked apart), and the enemy is marked for the throw.
 func on_ram(enemy: Dictionary, amount: float) -> void:
-	if not _perk("perk_ram_armor") or float(s.dash_time) <= 0.0: return
+	if not _perk("perk_ram_armor") or float(s.dash_time) <= 0.0 or enemy.hp <= 0: return
+	# The extra hit keeps to RAM_DASH_HITS rams per enemy per dash (a dash rams every tick of overlap: 7 times through the mid boss).
+	if int(enemy.get("ram_dash", -1)) == int(s.dash_serial) and int(enemy.get("ram_hits", 0)) > int(s.RAM_DASH_HITS): return
 	s.Effects.hit(s, "perk_ram_armor", enemy, amount, false, false)
 	var id := int(enemy.id)
 	if rammed.has(id): return
@@ -216,7 +218,7 @@ func shot_burst(bullet: Dictionary, victim: Dictionary, at: Vector2) -> void:
 		if int(enemy.id) < 0:
 			s.BossSpecial.hit_core(s, enemy, amount * SHELL_SPLASH)
 			continue
-		var splash := amount * SHELL_SPLASH * (1.0 + s.stat("boss") if int(enemy.kind) in [13, 14] else 1.0)
+		var splash: float = amount * SHELL_SPLASH * (1.0 + s.stat("boss") if int(enemy.kind) in [13, 14] else 1.0)
 		splash = s.Freeze.on_hit(s, enemy, splash)
 		s.Effects.hit(s, "perk_siege_shell", enemy, splash, true, true, "crit" if crit else "blast")
 		s.Freeze.after_hit(s, enemy)

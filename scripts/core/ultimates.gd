@@ -86,7 +86,12 @@ static func activate(s: RefCounted, ship_id: String) -> void:
 	match ship_id:
 		"flare": _flare(s)
 		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0; s.storm_kills = {}
-		"titan": s.ult_fortress = FORTRESS_TIME; s.ult_absorbed = 0.0
+		"titan":
+			# Cast while a fortress already stands (불굴's, 비상 요새's): it runs its whole time again, keeps what it stored and bursts at
+			# full power (it used to reset the store and keep 비상 요새's half burst and empty shield).
+			if float(s.ult_fortress) <= 0.0: s.ult_absorbed = 0.0
+			s.ult_fortress = FORTRESS_TIME
+			s.fortress_half = false
 		"swift": s.Freeze.ultimate(s, FREEZE_TIME)
 		"piercer": s.ult_zone = {"pos": s.player, "radius": ZONE_RADIUS, "life": ZONE_TIME, "tick": 0.0}
 		_: _orion(s)

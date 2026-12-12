@@ -2054,3 +2054,12 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 사용자 결정 대기: 대쉬 들이받기 적마다 3회 제한(사양 권장이지만 기본 게임 변경) — 지금 코드는 제한 없이 돌격 장갑만 '2배'.
 - 그다음: P3-05 피어서 특전 → 스플리터·타이탄·피어서 묶음 검토(서브에이전트) → P3-06(오리온 특전 대체 제거, 14기 특전 중복 검사).
 - 로컬에만 있는 브랜치 `claude/pensive-volhard-5b322e`(b9d000c, 다른 세션의 오래된 테스트 2개 수정)는 main에 합쳐지지 않았고 올리지 않았음.
+
+## 2026-12-12 KST — P3-04 타이탄 특전 연결·테스트 (Claude Duet) — Claude Opus 5.5
+
+- 이어서 작업한 곳: Claude Duet 클라우드 세션(리눅스, Godot 4.6.3 헤드리스). 브랜치 `claude/titan-piercer-perks`.
+- 연결(지난 항목의 순서 1~6): `modules.gd`에 "titan"; `Synergy.SHIP_PERKS["titan"]`(파편 산탄·돌격 장갑 / 요새 포격·불굴, 사양 문구와 note); RunState 접촉 처리에서 대쉬 들이받기 직후 `ship_module.on_ram`, 철벽 요새 충전은 0.2초 간격이 지났을 때만(대쉬 중 매 틱 40% 충전되던 기존 버그 수정); 탄 루프의 `burst` 탄 분기(접촉 시·life_max 도달 시 `shot_burst` 후 삭제); ShipModule 기본 훅 `on_ram`·`shot_burst`; `ship_shots.gd` 'titan_shell' 모양; `Ultimates.activate` 타이탄 분기는 요새가 이미 켜져 있으면 3초로 연장·흡수량 유지·`fortress_half=false`(불굴·비상 요새 중 재시전, 비상 요새 35% 버스트 버그 수정).
+- 대쉬 들이받기 제한(사용자 결정 대기): `RunState.dash_serial`(대쉬마다 +1), `RAM_DASH_HITS = 3`, `RAM_CAP_EVERY_SHIP = false`. 지금은 기본 게임 그대로(제한 없음)이고 돌격 장갑의 추가 피해만 적마다 대쉬당 3회까지. 사용자가 '모든 기체 3회'를 고르면 상수 하나만 true로.
+- `titan.gd` 수정: 타입 추론 오류 2곳(`amount`, `splash`를 float로 명시), on_ram의 3회 제한.
+- 검증: `tests/titan_perks_test.gd` 60/0(쌍 구성, 파편 산탄 10, 돌격 장갑 13, 요새 포격 14, 불굴 8). 변이 확인: on_hit·on_ram·_throw·volley·shot_burst·save_from_death를 각각 무력화하면 3~9개씩 실패. 전체 회귀 127개(`*_test.gd`): 새 실패 없음. 실패 4개는 수정 전 main(07d60e4)에서도 같음 — event_flow·event_meta_gate·score_store(읽기 전용 파일 고정물: 이 환경은 root라 읽기 전용이 안 막힘), perf_boss_pixel(렌더 전용). lift_reroll_flow는 4개 병렬 부하에서 멈췄고 단독 10/0(벽시계 대기).
+- 확인 못 함: 화면 캡처(이 환경에는 Run-Hidden.ps1/숨김 데스크톱이 없음), 학교 노트북 프레임.

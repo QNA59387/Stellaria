@@ -3,7 +3,7 @@ extends RefCounted
 ##   오리온   a cyan needle with a short three-step trail (the old look)
 ##   플레어   tongues of flame in a short cone (the Ember rework, 2026-10-23)
 ##   스플리터 a green diamond with two thin side trails
-##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail
+##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail (요새 포격's shell: titan_shell)
 ##   스위프트 a thin yellow dart with a long fine streak
 ##   피어서   a violet lance whose light trail grows with its speed, a ring turning round its tip
 
@@ -58,6 +58,18 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 			canvas.draw_line(at - dir * r * 16.0, at + dir * r * 2.0, Color(0.45, 1.0, 0.6, 0.4), r * 1.9, false)
 			canvas.draw_line(at - dir * r * 14.0, at + dir * r * 2.0, Color(0.92, 1.0, 0.94), r * 0.7, false)
 			glows.append([at, r * 4.5, Color(0.4, 1.0, 0.55, 0.5)])
+		"titan_shell":
+			# 요새 포격 (2026-12-12): a heavy capsule slug with a white-hot core, a turning hexagonal rim and a short trail of three rings.
+			for k in 3: canvas.draw_circle(at - dir * r * (1.6 + 1.3 * float(k)), r * (0.75 - 0.18 * float(k)), Color(0.24, 0.55, 1.0, 0.45 - 0.12 * float(k)))
+			canvas.draw_line(at - dir * r * 0.5, at + dir * r * 0.5, Color(0.24, 0.55, 1.0), r * 1.6, false)
+			canvas.draw_circle(at + dir * r * 0.5, r * 0.8, Color(0.24, 0.55, 1.0))
+			canvas.draw_circle(at - dir * r * 0.5, r * 0.8, Color(0.24, 0.55, 1.0))
+			canvas.draw_line(at - dir * r * 0.4, at + dir * r * 0.6, Color(0.95, 0.98, 1.0), r * 0.7, false)
+			var turn := time * 6.0
+			var rim := PackedVector2Array()
+			for k in 7: rim.append(at + Vector2.from_angle(turn + float(k) * TAU / 6.0) * r * 1.45)
+			canvas.draw_polyline(rim, Color(0.75, 0.88, 1.0, 0.85), 1.5, false)
+			glows.append([at, 36.0, Color(0.35, 0.6, 1.0, 0.45)])
 		"spectre":
 			# A data packet (스펙터, 2026-12-12): a small bright square with a trail of bits.
 			for k in 3: canvas.draw_rect(Rect2(at - dir * r * (2.0 + 1.8 * float(k)) - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), Color(0.4, 1.0, 0.7, 0.6 - 0.18 * float(k)))

@@ -72,6 +72,15 @@ func on_kill(_enemy: Dictionary) -> void:
 func on_dash(_direction: Vector2) -> void:
 	pass
 
+## A ram (RunState._resolve_enemy_contacts) just landed on `enemy` for `amount` (타이탄's 돌격 장갑 lands it again).
+func on_ram(_enemy: Dictionary, _amount: float) -> void:
+	pass
+
+## A shot of the ship marked `burst` touched `victim` (or reached its aim point: `victim` empty) at `at`; RunState then removes it
+## (타이탄's 요새 포격: the shell's blast).
+func shot_burst(_bullet: Dictionary, _victim: Dictionary, _at: Vector2) -> void:
+	pass
+
 ## An enemy shot is about to reach the ship (Effects.hostile_step, before it hits): true when the ship took it its own way (the shot
 ## is then removed and does no damage).
 func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:

@@ -100,6 +100,13 @@ var logic_usec := 0 # microseconds the simulation took since the world last read
 var bounce_box := Rect2() # the bounce from a collision (2026-10-24)
 var dash_time := 0.0
 var dashes := 0 # every dash so far (the tutorial counts them: a blink has no dash_time)
+var dash_serial := 0 # numbers each dash, so a ram can tell which dash it belongs to (enemy keys ram_dash / ram_hits)
+## A dash passes through bodies and rams them on every tick of overlap: 3 rams through a 소형/중형, 5 through a 대형, 7 through the mid
+## boss. RAM_DASH_HITS caps the rams per enemy per dash (docs/ai/SHIP_PERKS_OLD4_SPEC_20261212.md, 돌격 장갑 prerequisite).
+## RAM_CAP_EVERY_SHIP: the cap for every ship's plain ram (a base-game change waiting on the user, 2026-12-12); while it is false only
+## 돌격 장갑's extra hit keeps to the cap.
+const RAM_DASH_HITS := 3
+const RAM_CAP_EVERY_SHIP := false
 var ult_charge := 0.0 # 0..Ultimates.MAX
 var ult_uses := 0
 var ult_guard := 0.0 # (재정비, before 2026-10-22: seconds of halved damage taken)
@@ -830,7 +837,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if bullet.has("travel"): bullet.travel = float(bullet.travel) + Vector2(bullet.velocity).length() * dt
 		bullet.age += dt
 		if float(bullet.get("life_max", 0.0)) > 0.0 and float(bullet.age) >= float(bullet.life_max):
-			bullets.erase(bullet) # the 타이탄's pellets carry only so far
+			# The 타이탄's pellets carry only so far; 요새 포격's shell bursts where it was aimed.
+			if bool(bullet.get("burst", false)) and ship_module != null: ship_module.shot_burst(bullet, {}, Vector2(bullet.get("aim_at", bullet.pos)))
+			bullets.erase(bullet)
 			continue
 		if int(bullet.get("bounce_left", 0)) > 0 and Synergy.bounce_step(self, bullet): # 굴절 분열: the shot became two
 			bullets.erase(bullet)
@@ -876,6 +885,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				feedback.emit("hit_enemy", previous.lerp(bullet.pos, first))
 				break
 			bullet.hit[victim.id] = true
+			if bool(bullet.get("burst", false)) and ship_module != null:
+				# 요새 포격: the shell bursts on the first body it touches (the ship module deals the blast).
+				ship_module.shot_burst(bullet, victim, previous.lerp(bullet.pos, first))
+				bullets.erase(bullet)
+				break
 			if int(victim.id) < 0: BossSpecial.hit_core(self,victim,float(bullet.damage))
 			elif bullet.has("falloff"):
 				# The shotgun's damage falls with distance (ShipKits.range_factor); the pellet keeps its own number.
@@ -1176,12 +1190,25 @@ func _resolve_enemy_contacts() -> void:
 			var solid: bool = int(enemy.kind) not in [4,5,26] and dash_time <= 0.0
 			# Solid bodies (user decision 2026-10-24): one exchange per contact -- the ship takes the body hit, the meteor the ram --
 			# then both are pushed apart by their masses; the pair cannot exchange again for COLLIDE_GAP s. A dash passes through.
-			if elapsed >= float(enemy.get("collide_next", -1.0)) or not solid:
+			var gap_ok: bool = elapsed >= float(enemy.get("collide_next", -1.0))
+			if gap_ok or not solid:
 				if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
-				if int(enemy.kind) not in [4,5,26]:
-					enemy.collide_next = elapsed + (Ultimates.FORTRESS_RAM_GAP if ult_fortress > 0.0 else collide_gap)
-					Effects.hit(self,"ram",enemy,ShipKits.ram_damage(self),false,false)
-					if ult_fortress > 0.0: ult_absorbed += Ultimates.FORTRESS_RAM_CHARGE * max_hp
+				if over: return
+				if int(enemy.kind) not in [4,5,26] and enemy.hp > 0:
+					# A dash ram is counted per enemy per dash (RAM_DASH_HITS; 돌격 장갑 reads ram_hits).
+					var dash_ram := dash_time > 0.0
+					var rams: int = int(enemy.get("ram_hits", 0)) if dash_ram and int(enemy.get("ram_dash", -1)) == dash_serial else 0
+					if not (dash_ram and RAM_CAP_EVERY_SHIP and rams >= RAM_DASH_HITS):
+						enemy.collide_next = elapsed + (Ultimates.FORTRESS_RAM_GAP if ult_fortress > 0.0 else collide_gap)
+						if dash_ram:
+							enemy.ram_dash = dash_serial
+							enemy.ram_hits = rams + 1
+						var ram: float = ShipKits.ram_damage(self)
+						Effects.hit(self,"ram",enemy,ram,false,false)
+						if ship_module != null: ship_module.on_ram(enemy, ram)
+						# 철벽 요새 stores 40% of the maximum health a ram, at most once per FORTRESS_RAM_GAP (a dash used to store it
+						# on every tick of overlap).
+						if ult_fortress > 0.0 and gap_ok: ult_absorbed += Ultimates.FORTRESS_RAM_CHARGE * max_hp
 			if solid and body_hit: _push_apart(enemy, reach)
 
 ## How long a ship-meteor pair waits before another exchange (tuned 2026-10-24 by tests/collision_tune.gd).
@@ -1255,6 +1282,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	dashes += 1
 	dash_dir = direction.normalized()
 	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
+	dash_serial += 1
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
 	if ship_module != null: ship_module.on_dash(dash_dir)
 	event.emit("dash")
