@@ -36,6 +36,7 @@ const ShipKits = preload("res://scripts/core/ship_kits.gd")
 const Progression = preload("res://scripts/core/progression_flow.gd")
 const Freeze = preload("res://scripts/combat/freeze.gd")
 const Parry = preload("res://scripts/combat/parry.gd")
+const ScoreRules = preload("res://scripts/core/score_rules.gd")
 const SwiftKit = preload("res://scripts/ships/swift.gd")
 const ShipModules = preload("res://scripts/ships/modules.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
@@ -1035,7 +1036,8 @@ func _record_defeat(enemy: Dictionary) -> void:
 	max_combo = maxi(max_combo,combo)
 	combo_timer = 2.5
 	var definition: Dictionary = meteors[enemy.kind]
-	add_score(int(float(definition.score)*combo_multiplier(combo)))
+	# P5-01: base score × the meteor's real strength × infected × combo (ScoreRules).
+	add_score(ScoreRules.kill_score(self, enemy, float(definition.score), combo))
 	# Timed self-detonation is not a player defeat and cannot unlock the codex.
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
@@ -1340,6 +1342,11 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 	# User rule 2026-10-16: round, fixed boss health - 3000 for the mid boss, 15000 for the final boss.
 	if kind == 13: health = BossFlow.MID_BOSS_HEALTH * float(Difficulty.value(self, "boss_hp"))
 	elif kind == 14: health = BossFlow.FINAL_BOSS_HEALTH * float(Difficulty.value(self, "boss_hp"))
+	# Its health against the catalog value, for the kill score (P5-01): size × time growth × difficulty.
+	var nominal_health := float(meteor.hp) * (1.25 if kind == 15 else 1.0)
+	if kind == 13: nominal_health = BossFlow.MID_BOSS_HEALTH
+	elif kind == 14: nominal_health = BossFlow.FINAL_BOSS_HEALTH
+	var health_ratio := health / nominal_health if nominal_health > 0.0 else 1.0
 	var speed_scale := 1 + elapsed / 500 if elapsed <= 300 else 1.6 + (elapsed - 300) / 250
 	var speed_variation := 1.0 if is_boss else rng.randf_range(0.8,1.2)
 	var enemy := {"id": uid, "kind": kind, "pos": at, "velocity": Vector2.ZERO, "hp": health, "max_hp": health, "radius": float(meteor.radius) * size_factor, "speed": float(meteor.speed) * 1.65 * speed_scale * 0.56 * speed_variation, "rotation": rng.randf() * TAU, "attack": rng.randf_range(0.8,1.6)}
@@ -1368,6 +1375,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		# User request 2026-10-15: a fixed 100,000 hp (scaled by the difficulty since 2026-12-11).
 		enemy.hp = 100000.0 * float(Difficulty.value(self, "cutter_hp"))
 		enemy.max_hp = enemy.hp
+		health_ratio = float(Difficulty.value(self, "cutter_hp"))
 		SpecialEnemies.prepare_rush(self,enemy)
 	if kind in EnemyCombat.KINDS:
 		enemy.attack = rng.randf_range(0.8, 1.6)
@@ -1385,6 +1393,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		SpecialEnemies.apply_infected(enemy)
 		if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75 # infected 블랙홀 / 혜성 25% slower (2026-10-30)
 		event.emit("infected_rift_form")
+	ScoreRules.note_spawn(self, enemy, health_ratio)
 	enemies.append(enemy)
 	# The infected system can set this flag before appending or emit the rift cue
 	# while staging its portal; keeping the hook here avoids coupling audio to its AI.
