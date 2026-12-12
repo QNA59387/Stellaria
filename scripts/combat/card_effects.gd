@@ -354,6 +354,8 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 	var zone: Vector2 = s.ship_module.shot_zone() if s.ship_module != null else Vector2(0.0, 1.0)
 	var zone_reach := zone.x * zone.x
 	var ship_at: Vector2 = s.player
+	# A hacked 프리즘's violet rings stop hostile shots and break (2026-12-12 user); none on the field costs nothing.
+	var ally_edges: Array = s.SpecialEnemies.ally_prism_edges(s) if not s.prism_waves.is_empty() else []
 	for bullet: Dictionary in s.hostile.duplicate():
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
 		if float(bullet.get("curve_rate", 0.0)) != 0.0:
@@ -402,6 +404,9 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		bullet.pos += bullet.velocity*dt*(base_scale if no_fields else motion_scale(s,bullet.pos,true))*zone_scale
 		bullet.age = float(bullet.get("age",0))+dt
 		var radius := float(bullet.get("radius",5))
+		if not ally_edges.is_empty() and s.SpecialEnemies.shot_breaks_ally_prism(s, bullet, previous, ally_edges):
+			s.hostile.erase(bullet)
+			continue
 		# 빙결 반사탄: a shot reaching the ship while the parry is open goes back to its shooter as ice (Parry).
 		if s.parry_time > 0.0 and s.Parry.catch(s,bullet,previous):
 			s.hostile.erase(bullet)

@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-12 HACK-AUDIT (Claude Duet, 브랜치 claude/titan-piercer-perks, 은찬 님 요청): 해킹된 적 19종 자기 공격 점검 — 소형·중형·대형 몸통 박치기(기본탄 대신), 연속 돌진 연쇄 돌진, 해킹 프리즘의 옛 적대 고리 제거와 보라 고리가 적 탄·레이저·충격파에 부서짐, 해킹 방패 판이 함선을 때리던 것 수정. hack_every_kind_test 146/0.
+
 > 2026-12-12 P4-02 DIFF-IMP (Claude Duet, 브랜치 claude/titan-piercer-perks): 불가능 운석 전술 추가 — 포위(빈 쪽으로 돌아 들어가 함선 진로 차단), 탄 회피(0.6초 안에 맞을 탄에서 비켜남), 협공(돌진 2마리가 함선 양쪽에서 동시에). 불가능에서만, Claude 값. meteor_ai_tactics_test 21/0.
 
 > 2026-12-12 P4-01 DIFF-HARD-TRAITS (Claude Duet, 브랜치 claude/titan-piercer-perks): 어려움·불가능에서 특수 운석 18종마다 특성 하나씩 강화(산탄 7/9발, 방패 판 4/5장, 소환 6/7, 레이저 길고 굵게, 성운 32/36발 등, 표는 difficulty.gd KIND_TRAITS, Claude 값). 어려움 돌진 속도 이중 곱(×1.44) 수정 → ×1.25. difficulty_traits_test 93/0.

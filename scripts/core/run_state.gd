@@ -1201,7 +1201,8 @@ func _resolve_enemy_contacts() -> void:
 		var near: bool = centre.distance_to(enemy.pos) < float(enemy.radius) * 4.0 + 260.0 + ship_radius
 		if not near and not bool(enemy.get("swept_contact", false)): continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
-		if SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount)
+		# A hacked 방패's plates do not hurt the ship either (2026-12-12 audit: they did, beside the body that does not).
+		if not Hack.is_hacked(enemy) and SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount)
 		if int(enemy.kind) == 13:
 			for shard_at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
 				if hit_center().distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + hit_radius(): hurt(amount * 0.6)

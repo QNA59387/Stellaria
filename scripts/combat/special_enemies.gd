@@ -651,6 +651,7 @@ static func wave_alpha(wave: Dictionary) -> float:
 
 static func step_waves(s: RefCounted, dt: float) -> void:
 	var wave_dt := dt*maxf(0.3,1.0-s.stat("slow"))
+	var ally_edges: Array = ally_prism_edges(s) if not s.prism_waves.is_empty() and not s.waves.is_empty() else []
 	for wave: Dictionary in s.waves.duplicate():
 		var old_radius: float = float(wave.radius)
 		if float(wave.get("fade", 0.0)) > 0.0:
@@ -672,6 +673,7 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 				var gap: float = Vector2(wave.pos).distance_to(enemy.pos)
 				if old_radius - float(enemy.radius) - 6.0 <= gap and gap <= float(wave.radius) + float(enemy.radius) + 6.0: s.Hack.strike(s, wave.volley, enemy)
 			continue
+		if not ally_edges.is_empty() and wave_alpha(wave) > 0.35: ring_breaks_ally_prism(s, wave.pos, old_radius, float(wave.radius), ally_edges)
 		var distance: float = wave.pos.distance_to(s.hit_center())
 		if not bool(wave.hit) and wave_alpha(wave) > 0.35 and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
 			# The dash crosses a wave safely even without the dash-invulnerability upgrade.
@@ -715,6 +717,7 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		var direction: Vector2 = e.pos.direction_to(e.aim)
 		var offset: Vector2 = s.player-e.pos
 		var muzzle_half_width: float = (maxf(4.0,float(e.radius)*0.22) if infected else 7.0) * float(e.get("laser_width_mult", 1.0))
+		beam_breaks_ally_prism(s, e.pos, direction, muzzle_half_width)
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
 			# 빙결 반사탄: the beam that meets an open parry is sent back as an ice lance and stops (the parry blocks the hit too).
 			if s.Parry.laser(s, int(e.id), e): e.laser = 0.0
@@ -930,6 +933,10 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 		if edge.hp <= 0 or edge.age >= lifetime or not owners.has(int(edge.owner)):
 			s.prism_waves.erase(edge)
 			continue
+		# Hacked (2026-12-12 user: "프리즘은 적만 공격"): the hostile rings it cast before go at once; only its violet rings cut.
+		if not bool(edge.get("ally", false)) and s.Hack.is_hacked(owners[int(edge.owner)]):
+			s.prism_waves.erase(edge)
+			continue
 		edge.age = float(edge.age)+dt
 		# Fast at first, slowing down: 2.6x the old speed at the start, decaying.
 		var tier_speed := 19.5 * (1.0 + 0.5 * float(edge.tier))
@@ -966,6 +973,52 @@ static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2
 				continue
 			return true
 	return false
+
+## A hacked 프리즘's violet rings break on the enemies' attacks (2026-12-12 user: "적 탄환에 프리즘 부숴지는 거"), as its hostile
+## rings break on the ship's shots: a hostile shot that crosses one breaks it and stops there; a hostile laser beam or shockwave
+## ring breaks every one it crosses and goes on. These read the ally edges once (ally_prism_edges) so a tick without a hacked
+## prism costs nothing.
+static func ally_prism_edges(s: RefCounted) -> Array:
+	var found: Array = []
+	for edge: Dictionary in s.prism_waves:
+		if bool(edge.get("ally", false)) and float(edge.hp) > 0.0: found.append(edge)
+	return found
+
+static func _break_ally_edge(s: RefCounted, edge: Dictionary) -> void:
+	edge.hp = 0.0
+	s.effect.emit("hack_fizzle", (Vector2(edge.a) + Vector2(edge.b)) * 0.5, Vector2.ZERO, 14.0)
+
+## A hostile shot from `previous` to its position: true when it broke an ally ring (the caller removes the shot).
+static func shot_breaks_ally_prism(s: RefCounted, bullet: Dictionary, previous: Vector2, edges: Array) -> bool:
+	var at: Vector2 = bullet.pos
+	var radius: float = float(bullet.get("radius", 4))
+	var travel: float = previous.distance_to(at)
+	for edge: Dictionary in edges:
+		if float(edge.hp) <= 0.0: continue
+		var a: Vector2 = edge.a
+		var b: Vector2 = edge.b
+		# Cheap reject: the shot is nowhere near this side's span.
+		if at.distance_to((a + b) * 0.5) > a.distance_to(b) * 0.5 + a.distance_to(edge.old_a) + travel + radius + 8.0: continue
+		var reach: float = radius + 3.0 + int(edge.tier)
+		if segments_near(previous, at, a, b, reach) or segments_near(previous, at, edge.old_a, edge.old_b, reach):
+			_break_ally_edge(s, edge)
+			return true
+	return false
+
+## A hostile beam from `from` along `direction` (half width `half_width`) breaks every ally ring side it crosses.
+static func beam_breaks_ally_prism(s: RefCounted, from: Vector2, direction: Vector2, half_width: float) -> void:
+	if s.prism_waves.is_empty(): return
+	var to: Vector2 = from + direction * 3000.0
+	for edge: Dictionary in ally_prism_edges(s):
+		if segments_near(from, to, edge.a, edge.b, half_width + 3.0 + int(edge.tier)): _break_ally_edge(s, edge)
+
+## A hostile shockwave ring whose front went from `inner` to `outer` round `centre` breaks every ally ring side it passed.
+static func ring_breaks_ally_prism(s: RefCounted, centre: Vector2, inner: float, outer: float, edges: Array) -> void:
+	for edge: Dictionary in edges:
+		if float(edge.hp) <= 0.0: continue
+		var near: float = Geometry2D.get_closest_point_to_segment(centre, edge.a, edge.b).distance_to(centre)
+		var far: float = maxf(centre.distance_to(edge.a), centre.distance_to(edge.b))
+		if near <= outer + 6.0 and far >= inner - 6.0: _break_ally_edge(s, edge)
 
 ## The crystal shards that circle the 성간 파쇄자 (always 3 since 2026-10-16). They stop every shot and never break
 ## (user request 2026-10-16). The drawing in neon_kinds `_crusher` uses the same numbers: orbit = radius x 1.18 x 0.92 x 1.85.

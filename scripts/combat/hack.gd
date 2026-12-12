@@ -282,9 +282,21 @@ const DASH_KINDS := [4, 5, 20] # 돌진, 연속 돌진, 혜성: they charge the 
 const TOOL_KINDS := [4, 5, 9, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 25] # their own ally shot is replaced by what they do
 const ALLY_DASH_PERIOD := 2.6
 const ALLY_DASH_AIM := 0.45
+## 연속 돌진 hops on and on like its own chain (2026-12-12 audit: one short hop every 2.6 s never reached a target 400 away): after
+## each hop it rests ALLY_CHAIN_REST s, aims ALLY_DASH_AIM s (its own chain warning) and hops again (Claude value).
+const ALLY_CHAIN_REST := 0.2
 const ALLY_LASER_PERIOD := 2.4
 const ALLY_LASER_CHARGE := 0.5
 const HATCH_PERIOD := 1.6
+## 소형 / 중형 / 대형 (2026-12-12 user: "소중대 운석은 몸통 박치기"): no shot any more; each flies into the nearest unhacked enemy, hits
+## it with its body, bounces off and comes again. One ram is worth the plain shot's share of the time between rams (the ally rule
+## above), so the small one rams often and lightly, the large one seldom and hard (RAM_PERIOD, Claude values).
+const RAM_KINDS := [0, 1, 2]
+const RAM_PERIOD := {1: 1.0, 0: 1.4, 2: 2.0}
+const RAM_SPEED := 2.4 # times its own speed (at least RAM_MIN_SPEED) on the way in
+const RAM_MIN_SPEED := 110.0
+const RAM_BACK := 0.7 # share of the way-in speed it bounces back with
+const RAM_KNOCK := 140.0 # the push the enemy takes, divided by its mass (MeteorShove.MASSES); its own drift brakes it
 
 static func _move(e: Dictionary, desired: Vector2, dt: float, response: float = 3.0) -> void:
 	var decay := exp(-response * dt)
@@ -330,6 +342,9 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 	var to: Vector2 = Vector2(target.pos) - Vector2(e.pos)
 	var d: float = to.length()
 	e.hack_look = target.pos
+	if kind in RAM_KINDS and not bool(e.get("hack_rammer", false)):
+		_ally_ram(s, e, target, dt)
+		return true
 	if kind == 16 or bool(e.get("hack_rammer", false)):
 		# 지뢰 and the hatched rammers fly at it and spend themselves there.
 		_move(e, to.normalized() * speed * (2.4 if kind == 16 else 2.0), dt, 5.0)
@@ -375,7 +390,8 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 	return true
 
 ## A hacked 돌진 / 연속 돌진 / 혜성 (2026-12-11 user): it picks the nearest enemy, faces it for ALLY_DASH_AIM s and charges through it
-## at its own dash speed, hitting and throwing every enemy on the way once; then it rests until the next charge.
+## at its own dash speed, hitting and throwing every enemy on the way once; then it rests until the next charge (연속 돌진: a short
+## rest, then the next hop of its chain).
 static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var stage := String(e.get("hack_dash", ""))
 	if stage == "dash":
@@ -389,12 +405,13 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 			if Geometry2D.get_closest_point_to_segment(other.pos, old, e.pos).distance_to(other.pos) < float(other.radius) + float(e.radius): struck.append(other)
 		struck.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return old.distance_squared_to(a.pos) < old.distance_squared_to(b.pos))
 		for other: Dictionary in struck: strike(s, charge, other)
-		s.SpecialEnemies.MeteorShove.shove(s, e.pos, float(e.radius) + 60.0, 900.0, e, false)
+		# Only what it touches is thrown: a wider push threw the target out ahead of a short 연속 돌진 hop before it was hit.
+		s.SpecialEnemies.MeteorShove.shove(s, e.pos, float(e.radius) + 4.0, 900.0, e, false)
 		e.hack_dash_left = float(e.hack_dash_left) - dt
 		if float(e.hack_dash_left) <= 0.0 or not s.field.grow(-float(e.radius)).has_point(e.pos):
 			e.pos = Vector2(e.pos).clamp(s.field.position + Vector2(e.radius, e.radius), s.field.end - Vector2(e.radius, e.radius))
 			e.hack_dash = ""
-			e.hack_dash_t = ALLY_DASH_PERIOD
+			e.hack_dash_t = ALLY_CHAIN_REST if int(e.kind) == 5 else ALLY_DASH_PERIOD
 			e.velocity = Vector2.ZERO
 			e.dash = 0.0
 		return
@@ -407,7 +424,8 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 			var time: float = s.SpecialEnemies.dash_duration(e) if int(e.kind) in [4, 5] else 0.55
 			e.velocity = Vector2(e.pos).direction_to(e.hack_dash_at) * speed
 			e.hack_dash_left = time * 1.4 # a little further than its own dash, so it goes through the target
-			e.hack_dash_volley = volley(ally_hit(s, ALLY_DASH_PERIOD) * 1.5)
+			var rest: float = ALLY_CHAIN_REST + ALLY_DASH_AIM if int(e.kind) == 5 else ALLY_DASH_PERIOD
+			e.hack_dash_volley = volley(ally_hit(s, rest) * 1.5)
 			e.hack_dash = "dash"
 			s.event.emit("enemy_dash")
 		return
@@ -419,6 +437,39 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 		e.hack_dash = "aim"
 		e.hack_dash_at = Vector2(target.pos)
 		e.hack_dash_t = ALLY_DASH_AIM
+
+## What one ram of a hacked rock is worth: the plain shot's base and share, for the time between its rams.
+static func ram_damage(s: RefCounted, e: Dictionary) -> float:
+	var period: float = float(RAM_PERIOD.get(int(e.kind), 1.4))
+	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) * period / ALLY_ATTACK_PERIOD + ally_hit(s, period)
+
+## A hacked 소형 / 중형 / 대형: it charges the target with its body; on contact it hits it once (ram_damage), throws it a little
+## (not a boss, the treasure or a cutter; a small push its own drift brakes, so it is not thrown out of reach) and bounces back,
+## then rests until its next ram.
+static func _ally_ram(s: RefCounted, e: Dictionary, target: Dictionary, dt: float) -> void:
+	var to: Vector2 = Vector2(target.pos) - Vector2(e.pos)
+	var d: float = to.length()
+	var heading: Vector2 = to / d if d > 0.5 else Vector2.UP
+	var speed: float = maxf(RAM_MIN_SPEED, float(e.get("speed", 60.0))) * RAM_SPEED
+	e.hack_look = target.pos
+	e.hack_ram_t = float(e.get("hack_ram_t", 0.3)) - dt * attack_rate(s)
+	if float(e.hack_ram_t) > 0.0:
+		# Resting after a ram: it drifts back out to a short distance and waits there.
+		var rest := Vector2.ZERO
+		if d < float(target.radius) + float(e.radius) + 70.0: rest = -heading * speed * 0.25
+		_move(e, rest, dt, 2.0)
+		return
+	_move(e, heading * speed, dt, 5.0)
+	if d > float(target.radius) + float(e.radius) + 6.0: return
+	s.Effects.hit(s, "hack", target, ram_damage(s, e), true, true, "")
+	s.effect.emit("hack_burst", Vector2(e.pos) + heading * float(e.radius), Vector2.ZERO, float(e.radius) * 0.8)
+	if int(target.kind) not in BOSS_KINDS and not bool(target.get("boss_summoned", false)):
+		var mass: float = float(s.SpecialEnemies.MeteorShove.MASSES.get(int(target.kind), 1.2))
+		var own: float = float(s.SpecialEnemies.MeteorShove.MASSES.get(int(e.kind), 1.0))
+		target.velocity = Vector2(target.get("velocity", Vector2.ZERO)) + heading * RAM_KNOCK * clampf(own / mass, 0.5, 1.5)
+	e.velocity = -heading * speed * RAM_BACK
+	e.hack_ram_t = float(RAM_PERIOD.get(int(e.kind), 1.4))
+	e.hack_rams = int(e.get("hack_rams", 0)) + 1
 
 ## A hacked 레이저 (2026-12-11 user): it charges ALLY_LASER_CHARGE s at the nearest enemy (a thin violet line), then fires a violet
 ## beam to the edge of the field that hits every enemy on it once.
@@ -678,10 +729,10 @@ static func step_amplify(s: RefCounted) -> void:
 static func amp_on(s: RefCounted) -> bool:
 	return float(s.hack_amp_until) > float(s.elapsed)
 
-## Non-shooting and special meteors also fight for the player while hacked. Their own exotic player-facing
-## patterns stay disabled; instead they fire a clear purple ally shot at the nearest unhacked enemy.
+## The plain purple ally shot at the nearest unhacked enemy, for a hacked kind with no own attack (every kind in play has one now:
+## the shooters fire their own shots, the rocks ram, the rest are TOOL_KINDS); kept as the fallback.
 static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
-	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or int(e.kind) in TOOL_KINDS or bool(e.get("hack_rammer", false)) or dt <= 0.0: return
+	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or int(e.kind) in TOOL_KINDS or int(e.kind) in RAM_KINDS or bool(e.get("hack_rammer", false)) or dt <= 0.0: return
 	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt * attack_rate(s)
 	if float(e.hack_ally_attack) > 0.0: return
 	var target := ally_target(s, e.pos, int(e.id))
