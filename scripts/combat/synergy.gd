@@ -382,25 +382,28 @@ static func execute_line(s: RefCounted, rank: float, enemy: Dictionary) -> float
 	return execute_threshold(s, rank, boss)
 
 # --- Perks (specialties chosen at level 10, 20, 30) ---------------------------------------------------------
-## The first pair is the same for every ship; the second and third differ per ship (2026-12-11 user: "각 기체마다 특전 다 다르게",
-## table in docs/ai/MOBILE_PLAN.md). PERK_PAIRS is 오리온's set; SHIP_PERKS replaces tiers 20 and 30 for the ships that have their
-## own already (the others keep 오리온's until theirs are made). Read a ship's set with pairs_for().
-const PERK_PAIRS := {
-	10: [
-		{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
-		{"id": "perk_parry", "name": "궁극 가속", "description": "궁극기 자동 충전 속도 +150%"},
-	],
-	20: [
-		{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적을 무한 관통 (피해 100%)"},
-		{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%)"},
-	],
-	30: [
-		{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저 (피해 130%, 무한 관통), 벽 반사 시 피해 +50%"},
-		{"id": "perk_lastword", "name": "최후의 반격", "description": "치명 피해를 막고 체력 50%로 한 번 부활합니다. 적 탄 제거 + 공격력 40배 폭발"},
-	],
-}
+## The first pair is the same for every ship (팬텀 has its own, P1-08); the second and third differ per ship (2026-12-11 user:
+## "각 기체마다 특전 다 다르게", table in docs/ai/MOBILE_PLAN.md). Every one of the 14 ships has its own tiers 20 and 30 in
+## SHIP_PERKS, 오리온 included -- 오리온's set (돌아오는 탄, 벽 반사탄, 레이저, 최후의 반격) is 오리온's alone (P3-06). Read a
+## ship's set with pairs_for().
+const SHARED_PERKS: Array = [
+	{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
+	{"id": "perk_parry", "name": "궁극 가속", "description": "궁극기 자동 충전 속도 +150%"},
+]
+## The ship pairs_for() reads for the empty id (no ship applied: plain stats in headless tests) -- the starting ship.
+const DEFAULT_PERK_SHIP := "orion"
 
 const SHIP_PERKS := {
+	"orion": {
+		20: [
+			{"id": "perk_boomerang", "name": "돌아오는 탄", "description": "탄이 되돌아오며 모든 적을 무한 관통 (피해 100%)"},
+			{"id": "perk_bounce", "name": "벽 반사탄", "description": "벽에서 1번 반사 (반사 후 피해 +50%)"},
+		],
+		30: [
+			{"id": "perk_laser", "name": "레이저", "description": "탄 대신 레이저 (피해 130%, 무한 관통, 0.5초 잔광), 벽 반사 시 피해 +50%"},
+			{"id": "perk_lastword", "name": "최후의 반격", "description": "치명 피해를 막고 체력 50%로 한 번 부활합니다. 적 탄 제거 + 공격력 40배 폭발"},
+		],
+	},
 	"splitter": {
 		20: [
 			{"id": "perk_chain_bolt", "name": "연쇄 번개탄", "description": "탄이 처음 맞힌 적에게서 240 안의 가장 가까운 다른 적에게 번개로 튀어 탄 피해의 70% (명중 효과 포함, 탄마다 한 번)"},
@@ -537,19 +540,21 @@ const SHIP_PERKS := {
 	},
 }
 
-## A ship's perk pairs by level key (10, 20, 30).
+## A ship's perk pairs by level key (10, 20, 30): tier 10 shared unless the ship has its own, tiers 20 and 30 the ship's own.
+## No ship falls back to another's set; only the empty id (no ship applied) reads the starting ship's.
 static func pairs_for(ship_id: String) -> Dictionary:
-	var own: Dictionary = SHIP_PERKS.get(ship_id, {})
-	var pairs := {}
-	for level: int in PERK_PAIRS:
-		pairs[level] = own.get(level, PERK_PAIRS[level])
-	return pairs
+	var key := DEFAULT_PERK_SHIP if ship_id == "" else ship_id
+	if not SHIP_PERKS.has(key):
+		push_error("Synergy.pairs_for: no perks for ship '%s'" % ship_id)
+		return {}
+	var own: Dictionary = SHIP_PERKS[key]
+	return {10: own.get(10, SHARED_PERKS), 20: own[20], 30: own[30]}
 
 ## Every perk of every ship once (name lookups: damage book, report, codex).
 static func all_perks() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
 	var seen := {}
-	var sets: Array = [PERK_PAIRS]
+	var sets: Array = [{10: SHARED_PERKS}]
 	for ship: String in SHIP_PERKS: sets.append(SHIP_PERKS[ship])
 	for pairs: Dictionary in sets:
 		for level: int in pairs:

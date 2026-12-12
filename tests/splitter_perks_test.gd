@@ -138,7 +138,8 @@ func verify() -> void:
 	s = fresh()
 	s.stats["perk_discharge"] = 1.0
 	var close := rock(s, Vector2(660, 540))
-	var near_far := rock(s, Vector2(640, 200))
+	var near_far := rock(s, Vector2(640, 140)) # past the shove's reach, within the blast's
+	near_far.velocity = Vector2(100, 0) # its own motion: kept for the stun's end
 	var beyond := rock(s, Vector2(100, 60))
 	var boss: Dictionary = s.spawn_enemy(Vector2(800, 300), 13)
 	boss.max_hp = 1.0e8; boss.hp = 1.0e8
@@ -154,22 +155,30 @@ func verify() -> void:
 	check(Vector2(close.pos).distance_to(s.player) >= Splitter.CLEAR_GAP + float(close.radius) - 1.0, "one right beside the ship is set apart first")
 	check(float(boss.get("seal_until", -1.0)) > s.elapsed and not bool(boss.get("stun_hold", false)), "a boss is sealed, not stunned")
 	check(int(boss.get("move", 0)) == 0, "and its telegraphed move is dropped, not fired")
-	check(float(close.get("shoved_until", -1.0)) <= s.elapsed and Vector2(close.get("velocity", Vector2.ZERO)).length() < 1.0, "no shove: the stun holds them where they are")
+	var close_from: float = Vector2(close.pos).distance_to(s.player)
 	var held_at := Vector2(near_far.pos)
-	near_far.velocity = Vector2(100, 0)
+	near_far.speed = 200.0 # it would steer at the ship if it could
 	step(s, 1.0, false)
-	check(Vector2(near_far.pos).distance_to(held_at) < 0.5, "a stunned meteor does not move")
-	step(s, 1.2, false)
+	check(Vector2(close.pos).distance_to(s.player) > close_from + 20.0, "the revive's shove still carries the meteor beside it off (P1-04) (%.0f -> %.0f)" % [close_from, Vector2(close.pos).distance_to(s.player)])
+	check(Vector2(near_far.pos).distance_to(held_at) < 0.5, "a stunned meteor does not steer at the ship")
+	step(s, 0.9, false)
+	check(Vector2(close.get("stun_slide", Vector2.ZERO)).length() < 60.0 and Vector2(close.velocity).length() < 1.0, "the throw is spent before the stun ends (%.0f px/s left)" % Vector2(close.get("stun_slide", Vector2.ZERO)).length())
+	check(Vector2(near_far.velocity).is_equal_approx(Vector2(100, 0)) and Vector2(near_far.pos).distance_to(held_at) < 0.5, "its own motion waits for the stun's end (%s)" % [near_far.velocity])
+	step(s, 0.3, false)
 	check(not bool(near_far.get("stun_hold", false)), "and is free after 2 s")
 	# A meteor stunned in the middle of a dash does not hit the ship along its old line when the invulnerability ends.
 	s = fresh()
 	s.stats["perk_discharge"] = 1.0
 	var dasher := rock(s, s.player + Vector2(0, -150))
 	dasher.dash = 0.5; dasher.swept_contact = true; dasher.previous_pos = s.player + Vector2(0, 150)
+	dasher.velocity = Vector2(0, 1560) # charging at the ship: the shove does not cancel it, and the slide must not carry it in
 	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
 	s.hurt(1000.0)
+	step(s, 1.0 / 60.0, false)
+	var dasher_from: float = Vector2(dasher.pos).distance_to(s.player)
 	step(s, 1.8, false)
 	check(not s.dying and s.hp >= 49.0, "a meteor held mid-dash does not hit the ship from its old line (%.1f health)" % s.hp)
+	check(Vector2(dasher.pos).distance_to(s.player) >= dasher_from - 0.5, "nor slides in on its charge (%.0f -> %.0f)" % [dasher_from, Vector2(dasher.pos).distance_to(s.player)])
 	# A 차원 추격자 within reach gives up its run.
 	s = fresh()
 	s.stats["perk_discharge"] = 1.0

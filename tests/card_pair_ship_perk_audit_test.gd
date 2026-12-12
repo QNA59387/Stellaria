@@ -41,10 +41,11 @@ func verify() -> void:
 				check(apply(s, eligible[j]), "%s failed pair %s + %s" % [ship, eligible[i].id, eligible[j].id])
 				check(finite_state(s), "%s non-finite pair %s + %s" % [ship, eligible[i].id, eligible[j].id])
 				card_pairs += 1
-	var perks: Array[Dictionary] = []
-	for level: int in Synergy.PERK_PAIRS:
-		for perk: Dictionary in Synergy.PERK_PAIRS[level]: perks.append(perk)
 	for ship: String in Ships.ids():
+		var perks: Array[Dictionary] = [] # each ship's own set (P3-06: no ship falls back to 오리온's)
+		var pairs: Dictionary = Synergy.pairs_for(ship)
+		for level: int in pairs:
+			for perk: Dictionary in pairs[level]: perks.append(perk)
 		var starts: Array = [{}] + Starts.of(ship)
 		for start: Dictionary in starts:
 			for i in perks.size():

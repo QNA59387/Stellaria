@@ -95,10 +95,27 @@ func verify() -> void:
 	cards[0].fill(cards[1], Info.CARDS)
 	# Since 2026-10-20 the catalogue also lists the attribute card lines, the special grade and the perks.
 	var perk_count := 0
-	for level: int in s.Synergy.PERK_PAIRS: perk_count += (s.Synergy.PERK_PAIRS[level] as Array).size()
+	var codex_pairs: Dictionary = s.Synergy.pairs_for(String(s.ship_id))
+	for level: int in codex_pairs: perk_count += (codex_pairs[level] as Array).size()
 	var line_card_count := 0
 	for line: Dictionary in s.CardLines.LINES: line_card_count += (line.values as Array).size()
 	check(cards[0].book.entries.size() == s.pool.size() + line_card_count + s.special_pool.size() + perk_count, "the card codex lists every ordinary card, every line rarity, special and perk")
+	# The perks are the ship's own (P3-06); 팬텀's own first perk is not called the same for every ship, 궁극 가속 is.
+	var ph := State.new()
+	ph.setup(catalog, 5)
+	ph.apply_ship("phantom")
+	ph.spawning = false
+	var ph_cards := view_of(ph, {})
+	ph_cards[0].fill(ph_cards[1], Info.CARDS)
+	var ph_pages := {}
+	for i in ph_cards[0].book.entries.size():
+		var ph_entry: Dictionary = ph_cards[0].book.entries[i]
+		if not ph_entry.has("perk"): continue
+		ph_cards[0].book.select(i)
+		ph_pages[String(ph_entry.perk.id)] = ph_cards[0].book.page_text()
+	check(ph_pages.has("perk_phantom_reach") and ph_pages.has("perk_phantom_ghost") and not ph_pages.has("perk_boomerang"), "팬텀's codex lists its own perks (%s)" % [ph_pages.keys()])
+	check(String(ph_pages.get("perk_phantom_reach", "")).contains("기체마다 다릅니다") and String(ph_pages.get("perk_parry", "")).contains("모든 기체에 같습니다"), "팬텀's own first perk is its own, 궁극 가속 is everyone's")
+	ph_cards[2].queue_free()
 	var common: Dictionary = cards[0].book.entries[0]
 	check(int(common.tier) == 0 and cards[0].book.page_text().contains(String(common.card.description).substr(0, 4)), "the first card is a common one and its page reads its effect")
 	var owned_state := State.new()

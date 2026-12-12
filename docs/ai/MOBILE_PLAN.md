@@ -195,7 +195,7 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   - 절대영도 (5 s) still stops enemy shots and boss hazards; every enemy is frozen by the rule above and breaks out individually.
   - Other 스위프트 perks as built: 냉기 궤적 (1.5 s trail, 35% slow, 1 s on it freezes for 1 s), 얼음 광선 (beam 110%, 40% slow 1 s,
     0.5 s afterglow), 순간 동결 (fatal hit held off at 50% health, 2 s in ice, then all enemies around freeze 2 s; every 120 s).
-- Perks per ship are live in code (Synergy.SHIP_PERKS / pairs_for); ships without their own set still get 오리온's tiers 2 and 3.
+- Perks per ship are live in code (Synergy.SHIP_PERKS / pairs_for): all 14 ships have their own tiers 2 and 3 (P3-06, 2026-12-12); 오리온's set is 오리온's alone.
 - The whole UI is to be redesigned as well ("전체적인 UI도 변경해야 돼"): every screen, mobile-first; show the user mock-ups first.
 - Verification never shows a window, not even briefly: rendering runs only through tests/Run-Hidden.ps1.
 - Languages (2026-12-12 user: "언어 변경도 설정해서 할 수 있게 하고 현재 설정 지역에 따라 언어 적용 ... 언어를 제작하지는 말고 기능만"):

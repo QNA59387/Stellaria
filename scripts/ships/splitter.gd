@@ -35,6 +35,7 @@ const DISCHARGE_HEALTH := 0.5
 var charged := false # this pull is overcharged (set on its first tap, ShipKits.extra_shots)
 var discharge_ready_at := 0.0
 var discharge_due := false
+var _before_shove := {} # enemy id -> its velocity before 비상 방전's revive shove (the stun keeps that; the throw is slid off)
 var _leaps: Array = [] # [from, to, life] drawn a moment
 var _muzzle := 0.0 # 과충전's flash at the nose, seconds left
 const MUZZLE_TIME := 0.2
@@ -136,7 +137,10 @@ func save_from_death() -> bool:
 	if not _perk("perk_discharge") or float(s.elapsed) < discharge_ready_at: return false
 	discharge_ready_at = float(s.elapsed) + DISCHARGE_RECHARGE
 	s.hp = maxf(1.0, float(s.max_hp) * DISCHARGE_HEALTH)
-	s._revived(false) # no shove: the payload holds the enemies where they are (a shove's velocity fired when the stun ended)
+	_before_shove.clear()
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0: _before_shove[int(enemy.id)] = Vector2(enemy.get("velocity", Vector2.ZERO))
+	s._revived() # the shove stays (P1-04: every revive pushes); the stunned meteors slide off on it while held (RunState stun_hold)
 	discharge_due = true # the blast comes on the next tick (not inside hurt(), which runs inside the hazard, shot and body loops)
 	return true
 
@@ -172,11 +176,17 @@ func _discharge() -> void:
 			s.ShipKits._interrupt_attacks(s, enemy)
 			enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), STUN_TIME)
 			enemy.stun_hold = true
+			# The revive's throw becomes its slide while held; its own motion (a treasure meteor's path) waits for the stun's end.
+			var before: Vector2 = _before_shove.get(int(enemy.id), Vector2(enemy.velocity))
+			enemy.stun_slide = Vector2(enemy.velocity) - before
+			enemy.velocity = before
+			enemy.shoved_until = -1.0; enemy.shove_left = 0.0 # the throw is spent in the slide, never against a wall later
 			var keep := CLEAR_GAP + float(enemy.radius)
 			if offset.length() < keep: enemy.pos = at + (offset.normalized() if offset.length() > 0.5 else Vector2.UP) * keep
 			enemy.previous_pos = enemy.pos # its contact starts where it is held, not on the line it was dashing along
 			enemy.swept_contact = false
 		if _leaps.size() < 24: _leaps.append([at, Vector2(enemy.pos), 0.35])
+	_before_shove.clear()
 	s.effect.emit("blast", at, Vector2.ZERO, DISCHARGE_RADIUS)
 	s.event.emit("ultimate_splitter")
 

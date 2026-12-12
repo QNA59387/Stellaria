@@ -649,7 +649,7 @@ func _perk_page(entry: Dictionary) -> void:
 	var other := ""
 	for pair_perk: Dictionary in view.state.Synergy.pairs_for(String(view.state.ship_id))[int(entry.pair_key)]:
 		if String(pair_perk.id) != String(perk.id): other = String(pair_perk.name)
-	var shared := int(entry.stage) == 1
+	var shared: bool = view.state.Synergy.SHARED_PERKS.any(func(p: Dictionary) -> bool: return String(p.id) == String(perk.id)) # 팬텀's own first perk is not
 	page_box.add_child(Rich.label("특전 게이지가 가득 찬 %d번째 선택에서 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 %s 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.stage), other, "모든 기체에 같습니다." if shared else "기체마다 다릅니다."], 17))
 	if int(entry.count) > 0: page_box.add_child(Rich.label("이번 판에서 고른 특전입니다.", 17))
 

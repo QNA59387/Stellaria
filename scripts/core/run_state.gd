@@ -745,8 +745,26 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			# Its contact this tick is where it stands (a held dash meteor kept its old swept line through the ship and hit it again).
 			enemy.previous_pos = enemy.pos
 			enemy.swept_contact = false
-			if float(enemy.stun_time) > 0.0: continue
+			if float(enemy.stun_time) > 0.0:
+				# The revive's shove (P1-04, the user's rule: every revive pushes) still slides it off: stun_slide is the throw alone
+				# (스플리터 takes it out of the velocity, which waits for the stun's end), braked hard -- about 1/6 of its speed in px --
+				# and stopped inside the edge _contain_enemies keeps, so it never bounces back onto the ship. It steers at nothing.
+				var thrown := Vector2(enemy.get("stun_slide", Vector2.ZERO))
+				if thrown.length_squared() > 1.0:
+					var slide := exp(-STUN_SLIDE_BRAKE * dt)
+					enemy.pos += thrown * (1.0 - slide) / STUN_SLIDE_BRAKE
+					thrown *= slide
+					if bool(enemy.get("entered", false)):
+						var area := play_rect()
+						var reach := float(enemy.radius) * 0.6
+						var held := Vector2(clampf(enemy.pos.x, area.position.x + reach, area.end.x - reach), clampf(enemy.pos.y, area.position.y + reach, area.end.y - reach))
+						if held.x != enemy.pos.x: thrown.x = 0.0
+						if held.y != enemy.pos.y: thrown.y = 0.0
+						enemy.pos = held
+					enemy.stun_slide = thrown
+				continue
 			enemy.erase("stun_hold")
+			enemy.erase("stun_slide")
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
@@ -1514,8 +1532,9 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		if SwiftKit.save_from_death(self): return # 순간 동결
 		if ship_module != null and ship_module.save_from_death(): return
 		if stat("perk_lastword") > 0 and not last_word_used:
-			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health,
-			# a 40x blast, and it charges again after LAST_WORD_RECHARGE s (it was once a run).
+			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health and
+			# a 40x blast. It works once a run (last_word_used); last_word_ready_at / LAST_WORD_RECHARGE are kept for the reuse rule the
+			# user has not settled yet (MASTER_PLAN_V2 3-2 #2: whether every revive recharges every 120 s).
 			last_word_used = true
 			last_word_ready_at = elapsed + LAST_WORD_RECHARGE
 			hp = maxf(1.0, max_hp * 0.5)
@@ -1536,6 +1555,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 const REVIVE_INVULN := 1.0
 const REVIVE_PUSH_REACH := 340.0
 const REVIVE_PUSH_POWER := 1300.0
+const STUN_SLIDE_BRAKE := 6.0 # a hard-stunned meteor's slide on the revive's throw (비상 방전, stun_slide) dies away this fast
 ## Every revive pushes (MASTER_PLAN_V2 P1-04, user: "부활할 때 주위 적을 밀어줘"); `push` false is kept for a caller that must not.
 ## The invulnerability is exactly REVIVE_INVULN s: the fatal hit's own (1 s + 피격 무적 cards) does not carry over.
 func _revived(push: bool = true) -> void:
