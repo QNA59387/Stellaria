@@ -805,7 +805,13 @@ const COVER_RADIUS := 34.0
 
 ## --- #23 구역 절단 (final boss): the cutter comes in from beyond the edge and slashes straight across
 ## the field, lane after lane (vertical, horizontal, the two diagonals in turn; the last one through
-## the ship), and leaves on the far side. Each lane shows first; the cut hurts where it passes. ---
+## the ship), and leaves on the far side. Each lane shows first; the cut hurts where it passes.
+## Since P2-02 (2026-12-12, plan BOSS-FINAL-MINI-REAL) every cut is ridden by a real scaled 차원 추격자 (kind 26), made by the
+## rule of the half-health mini cutters (BossSpecial.make_cutter: one health, cannot be targeted, still catches shots, goes with
+## its boss): it appears where its lane comes in over the edge as the lane's warning shows, waits there facing along the lane,
+## dashes along that lane alone at the cut's speed and is gone once it has left the far side. Its body is what hurts -- once a
+## cut, an ordinary hit (shield first, never lethal by itself) -- not the scar it leaves. The pattern's ending, the boss being
+## interrupted or going takes its cutters with it (keeps_cut). ---
 const SLASH_GAP := 0.55
 const SLASH_TIME := 0.32
 const SLASH_LINGER := 0.45
@@ -822,12 +828,42 @@ static func _plan_slashes(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 		var direction := [Vector2.DOWN, Vector2.RIGHT, Vector2(1, 1).normalized(), Vector2(1, -1).normalized()][kind_of] as Vector2
 		if k % 2 == 1: direction = -direction
 		var reach := area.size.length() * 0.75 + margin
-		s.boss_slashes.append({"owner": int(e.id), "id": int(e.id) * 100 + k, "from": through - direction * reach, "to": through + direction * reach, "width": width, "start": telegraph * 0.5 + SLASH_GAP * float(k) * 0.5, "at": telegraph + SLASH_GAP * float(k), "age": 0.0, "hit": false, "damage": damage(s, e, 1.2)})
+		var slash := {"owner": int(e.id), "id": int(e.id) * 100 + k, "from": through - direction * reach, "to": through + direction * reach, "width": width, "start": telegraph * 0.5 + SLASH_GAP * float(k) * 0.5, "at": telegraph + SLASH_GAP * float(k), "age": 0.0, "hit": false, "damage": damage(s, e, 1.2)}
+		# Where along the lane (0..1) the cutter waits, just inside the edge it comes over, and where it has left the far side.
+		var body := slash_cutter_radius(slash)
+		var inside := _clip(slash.from, slash.to, Rect2(s.field).grow(-body * 0.5))
+		if inside.x < 0.0: inside = _clip(slash.from, slash.to, Rect2(s.field))
+		var gone := _clip(slash.from, slash.to, Rect2(s.field).grow(body * 1.3))
+		slash.enter_t = inside.x if inside.x >= 0.0 else 0.5
+		slash.leave_t = gone.y if gone.x >= 0.0 else 1.0
+		s.boss_slashes.append(slash)
 
-## The size of the scaled-down 차원 추격자 that rides each cut, drawn (World) and hitting (_advance_slashes) alike. Until 2026-12-11
-## the body was drawn this big but only a thinner lane hurt, so it could pass over the ship without a scratch (user report).
+## The part of segment a-b inside `box`, as (t_in, t_out) along it, or (-1, -1) when it misses the box.
+static func _clip(a: Vector2, b: Vector2, box: Rect2) -> Vector2:
+	var t_in := 0.0
+	var t_out := 1.0
+	var d := b - a
+	for axis in 2:
+		var low: float = box.position[axis]
+		var high: float = box.end[axis]
+		if absf(d[axis]) < 0.0001:
+			if a[axis] < low or a[axis] > high: return Vector2(-1.0, -1.0)
+			continue
+		var t1: float = (low - a[axis]) / d[axis]
+		var t2: float = (high - a[axis]) / d[axis]
+		t_in = maxf(t_in, minf(t1, t2))
+		t_out = minf(t_out, maxf(t1, t2))
+	if t_in > t_out: return Vector2(-1.0, -1.0)
+	return Vector2(t_in, t_out)
+
+## The visible size of the scaled-down 차원 추격자 that rides each cut (drawn half-width: the warning band shows this). Until
+## 2026-12-11 the body was drawn this big but only a thinner lane hurt, so it could pass over the ship without a scratch (user report).
 static func slash_blade_radius(slash: Dictionary) -> float:
 	return maxf(56.0, float(slash.width) * 0.75)
+
+## The cutter's hit circle: World draws a meteor DRAW_SCALE (1.18) times its radius, so this is the body it shows.
+static func slash_cutter_radius(slash: Dictionary) -> float:
+	return slash_blade_radius(slash) * 0.85
 
 ## Where the cutter's head is along slash `slash` now (0..1), or -1 before it starts.
 static func slash_progress(slash: Dictionary) -> float:
@@ -835,21 +871,64 @@ static func slash_progress(slash: Dictionary) -> float:
 	if since < 0.0: return -1.0
 	return clampf(since / SLASH_TIME, 0.0, 1.0)
 
+## The cutter riding `slash`, or {} (not made yet, or gone).
+static func slash_cutter(s: RefCounted, slash: Dictionary) -> Dictionary:
+	var id := int(slash.get("cutter", -1))
+	if id < 0: return {}
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.id) == id: return enemy
+	return {}
+
+## False once the cut `cutter` rides is gone (pattern over, boss interrupted, slashes cleared): the cutter goes too
+## (SpecialEnemies.step asks every tick it is not held).
+static func keeps_cut(s: RefCounted, cutter: Dictionary) -> bool:
+	for slash: Dictionary in s.boss_slashes:
+		if int(slash.get("cutter", -1)) == int(cutter.id): return true
+	return false
+
+static func _drop_cutter(s: RefCounted, slash: Dictionary) -> void:
+	var cutter := slash_cutter(s, slash)
+	if not cutter.is_empty(): s.enemies.erase(cutter)
+	slash.cutter = -2 # made and gone: never made again
+
 static func _advance_slashes(s: RefCounted, dt: float) -> void:
 	for slash: Dictionary in s.boss_slashes.duplicate():
-		if s.BossSpecial.owner(s, int(slash.owner)).is_empty(): s.boss_slashes.erase(slash); continue
+		var boss: Dictionary = s.BossSpecial.owner(s, int(slash.owner))
+		if boss.is_empty():
+			_drop_cutter(s, slash)
+			s.boss_slashes.erase(slash)
+			continue
 		slash.age = float(slash.age) + dt
+		var from: Vector2 = slash.from
+		var to: Vector2 = slash.to
+		var cutter := slash_cutter(s, slash)
+		if not slash.has("cutter") and float(slash.age) >= float(slash.start):
+			# Its lane starts to show: the cutter comes over the edge and waits there, facing along the lane (its velocity points
+			# the way it will go; nothing moves it but this).
+			cutter = s.BossSpecial.make_cutter(s, int(boss.id), from.lerp(to, float(slash.enter_t)), slash_cutter_radius(slash), "slash")
+			cutter.mc_stage = "aim"
+			cutter.aim = to
+			cutter.velocity = from.direction_to(to) * from.distance_to(to) / SLASH_TIME
+			slash.cutter = int(cutter.id)
 		var p := slash_progress(slash)
-		if p >= 0.0 and not slash.hit:
-			var head: Vector2 = Vector2(slash.from).lerp(slash.to, p)
-			# The cutter's body and the lane behind it hurt (an ordinary hit, not a lethal one).
-			var nearest := Geometry2D.get_closest_point_to_segment(s.hit_center(), slash.from, head)
-			if nearest.distance_to(s.hit_center()) < maxf(float(slash.width) * 0.5, slash_blade_radius(slash) * 0.85) + s.hit_radius():
+		if p >= 0.0 and not cutter.is_empty():
+			var was: Vector2 = cutter.pos
+			var now := from.lerp(to, maxf(p, float(slash.enter_t)))
+			cutter.mc_stage = "dash"
+			cutter.dash = 1.0
+			cutter.pos = now
+			s.SpecialEnemies.push_rush_trail(s, cutter)
+			# Its body hurts once a cut, along the way it went this tick (it crosses the field in a few ticks).
+			if not slash.hit and Geometry2D.get_closest_point_to_segment(s.hit_center(), was, now).distance_to(s.hit_center()) < float(cutter.radius) + s.hit_radius():
 				slash.hit = true
 				s.hurt(float(slash.damage))
-			if p >= 1.0: slash.hit = true
+			if p >= float(slash.leave_t) or p >= 1.0:
+				slash.hit = true
+				_drop_cutter(s, slash)
 		if p >= 0.0 and p < 1.0 and float(slash.get("cut_t", -1.0)) < 0.0:
 			slash.cut_t = 0.0
 			s.shake.emit(8.0, 0.25)
 			s.event.emit("dash")
-		if float(slash.age) > float(slash.at) + SLASH_TIME + SLASH_LINGER: s.boss_slashes.erase(slash)
+		if float(slash.age) > float(slash.at) + SLASH_TIME + SLASH_LINGER:
+			_drop_cutter(s, slash)
+			s.boss_slashes.erase(slash)

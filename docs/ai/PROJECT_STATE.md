@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-12 P2-02 FINAL-CUT-REAL (Claude Duet, 브랜치 claude/titan-piercer-perks): 최종 보스 #23 구역 절단의 칼날을 컷마다 실제 축소 차원 추격자 개체로(가장자리에서 등장·대기 → 차선만 돌진 → 반대편으로 나가 사라짐, 보이는 몸 = 판정, 컷당 1회 일반 피해, 패턴·보스와 함께 제거). 반체력 미니 절단자가 화면 밖에 생기던 버그 수정. boss_moves 182/0, 전체 회귀 새 실패 없음. 다음: P2-03 스위프트 마감.
+
 > 2026-12-12 P3-06 PERKS-FINAL (Claude Duet, 브랜치 claude/titan-piercer-perks): 오리온 특전 대체 제거(SHARED_PERKS + 14기 SHIP_PERKS, pairs_for는 빈 id만 오리온), 부활형 14종 규칙 테스트 전면 재작성(revive_rules 135/0), 새 perk_sets 680/0, 팬텀 도감 공용 표기 수정, 비상 방전 기절 미끄러짐을 밀친 속도만으로. 전체 회귀 새 실패 없음. 남은 것: 특전 아이콘 49개(그림), 그래비톤 블랙홀이 부활 밀쳐내기를 지움(결정). 다음: P2-02 최종 보스 구역 절단 실제 개체.
 
 > 2026-12-12 P3-05 PIERCER + REVIEW (Claude Duet, 브랜치 claude/titan-piercer-perks): 피어서 특전 4종(다중 반사·흡혈 창·차원 창·생명 착취) 구현·테스트, 스플리터·타이탄·피어서 묶음 검토 반영(비상 방전 대쉬 기절 재피격·밀쳐내기, 연쇄 번개탄 이중 명중, 과충전 효과음·다발, 레일 빙결). piercer_perks 60/0, splitter_perks 31/0, 전체 회귀 새 실패 없음. 다음: P3-06 특전 마감.

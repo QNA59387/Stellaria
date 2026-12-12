@@ -253,7 +253,11 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
 		return true
 	if int(e.kind) == 26:
-		if e.has("mini_cutter"): return true # the final boss's mini cutters move in BossSpecial.step_mini_cutters
+		if e.has("mini_cutter"):
+			# The final boss's mini cutters move in BossSpecial.step_mini_cutters, the cutters of #23 in BossMoves._advance_slashes;
+			# a cut's cutter goes when its cut does (pattern cleared, boss interrupted).
+			if String(e.mini_cutter) == "slash" and not s.BossMoves.keeps_cut(s, e): s.enemies.erase(e)
+			return true
 		step_rush(s,e,raw_dt)
 		return true
 	if int(e.kind) == 19:

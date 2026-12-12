@@ -160,12 +160,23 @@ const MINI_DASH_SPEED := 1300.0
 
 static func _spawn_mini_cutter(s: RefCounted, boss: Dictionary, size: String, at: Vector2) -> void:
 	var spec: Dictionary = MINI_CUTTER[size]
+	var cutter := make_cutter(s, int(boss.id), at, float(spec.radius), size)
+	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.player; cutter.dash = 0.0
+
+## A scaled 차원 추격자 the final boss calls, `size` naming it ("mini", "tiny"; "slash" for the cuts of #23, BossMoves): made at
+## `at` with one health, untargetable (its body still catches shots), a boss summon that nothing pushes, and gone with its boss
+## (BossFlow). It is moved only by its own step (SpecialEnemies.step leaves every mini_cutter alone). spawn_enemy sends a new
+## 차원 추격자 off to its rush entry beyond the edge; until 2026-12-12 (P2-02) the minis kept that place, so they waited and
+## dashed out of sight and were gone the moment their dash began.
+static func make_cutter(s: RefCounted, boss_id: int, at: Vector2, radius: float, size: String) -> Dictionary:
 	var cutter: Dictionary = s.spawn_enemy(at, 26)
-	cutter.mini_cutter = size; cutter.mini_owner = int(boss.id)
-	cutter.max_hp = 1.0; cutter.hp = 1.0; cutter.radius = float(spec.radius)
+	cutter.pos = at; cutter.rush_entry = at; cutter.rush_trail = []
+	cutter.mini_cutter = size; cutter.mini_owner = boss_id
+	cutter.max_hp = 1.0; cutter.hp = 1.0; cutter.radius = radius
 	cutter.speed = 0.0; cutter.velocity = Vector2.ZERO; cutter.boss_summoned = true; cutter.entered = true
 	cutter.untargetable = true
-	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.player; cutter.dash = 0.0
+	cutter.warning = 0.0; cutter.dash = 0.0
+	return cutter
 
 static func step_mini_cutters(s: RefCounted, dt: float) -> void:
 	for boss: Dictionary in s.enemies:
@@ -174,7 +185,7 @@ static func step_mini_cutters(s: RefCounted, dt: float) -> void:
 			_spawn_mini_cutter(s, boss, "mini", Vector2(boss.pos) + Vector2(0, float(boss.radius) + 40.0))
 			s.event.emit("boss_skill")
 	for cutter: Dictionary in s.enemies.duplicate():
-		if not cutter.has("mini_cutter") or cutter.hp <= 0: continue
+		if not cutter.has("mini_cutter") or cutter.hp <= 0 or String(cutter.mini_cutter) == "slash": continue
 		var spec: Dictionary = MINI_CUTTER[String(cutter.mini_cutter)]
 		if String(cutter.mc_stage) == "aim":
 			cutter.aim = s.player

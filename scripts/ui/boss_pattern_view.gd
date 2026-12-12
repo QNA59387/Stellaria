@@ -709,9 +709,9 @@ static func crystal(c: CanvasItem, s: RefCounted, crystal: Dictionary, glows: Ar
 	c.draw_rect(Rect2(at + Vector2(-r, r + 16.0), Vector2(2.0 * r, 4.0)), Color(0.05, 0.1, 0.08, 0.8))
 	c.draw_rect(Rect2(at + Vector2(-r, r + 16.0), Vector2(2.0 * r * health, 4.0)), CRYSTAL_COLOUR)
 
-## #23: each lane first as a warning band across the field (filling, chevrons running along it), then
-## the cut -- a hot magenta scar drawn behind the cutter's head (the world draws the cutter itself) --
-## fading after it has passed.
+## #23: each lane first as a warning band across the field (filling, chevrons running along it), as wide as the cutter's body
+## that will come down it (P2-02: the band was the narrower scar's width, so a body hit could land outside it), then the cut --
+## a hot magenta scar drawn behind the cutter's head (the cutter is a real meteor, drawn with the others) -- fading after it has passed.
 static func slashes(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 	var time: float = s.elapsed
 	var col := Color(1.0, 0.25, 0.70)
@@ -722,6 +722,7 @@ static func slashes(c: CanvasItem, s: RefCounted, glows: Array) -> void:
 		var side := along.orthogonal() * float(slash.width) * 0.5
 		var p := BossMoves.slash_progress(slash)
 		if p < 0.0:
+			side = along.orthogonal() * BossMoves.slash_blade_radius(slash)
 			if float(slash.age) < float(slash.start): continue
 			var ready := clampf((float(slash.age) - float(slash.start)) / maxf(0.01, float(slash.at) - float(slash.start)), 0.0, 1.0)
 			c.draw_colored_polygon(PackedVector2Array([a + side, b + side, b - side, a - side]), Color(col, 0.06 + 0.16 * ready))
