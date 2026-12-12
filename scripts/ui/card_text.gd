@@ -344,7 +344,7 @@ static func _zone_base(s: RefCounted) -> float:
 	return 0.25 if s.stat("frost_shot") > 0 else 0.0
 
 const LIVE := ["fire_burn", "fire_time", "frost_slow", "frost_area", "frost_time", "frost_rate", "frost_count", "frost_bullet", "shock_count",
-	"shock_range", "shock_dmg", "barrier_charge", "barrier_wait", "hp_pct", "summon_dmg", "kill_heal", "regen"]
+	"shock_range", "shock_dmg", "barrier_charge", "barrier_wait", "hp_pct", "summon_dmg", "kill_heal", "regen", "giant", "body_scale"]
 
 static func _live_value(s: RefCounted, id: String) -> Array:
 	var Syn: GDScript = s.Synergy
@@ -366,6 +366,8 @@ static func _live_value(s: RefCounted, id: String) -> Array:
 		"summon_dmg": return [Syn.summon_scale(s) * 100.0, "%"]
 		"kill_heal": return [s.stat("kill_heal"), ""]
 		"regen": return [s.hp_regen_rate(), "/초"]
+		# 거목 / 강철 환산: the attack both give together (they share one cap; MASTER_PLAN_V2 P2-01).
+		"giant", "body_scale": return [Syn.size_bonus(s) * 100.0, "%"]
 	return []
 
 static func _num(v: float) -> String:
@@ -384,6 +386,7 @@ static func line_note(s: RefCounted, card: Dictionary) -> String:
 	if id == "hp_pct": s.max_hp = float(s.max_hp) - hp_gain
 	s.stats[stat_key] = before
 	var text := "현재 %s%s → %s%s" % [_num(float(now[0])), now[1], _num(float(after[0])), after[1]]
+	if id in ["giant", "body_scale"]: text = "현재 합계 +%s%% → +%s%%" % [_num(float(now[0])), _num(float(after[0]))]
 	var old := String(card.get("note", ""))
 	if old.contains("\n"): text += old.substr(old.find("\n")) # keep the cap line
 	return text

@@ -36,6 +36,16 @@ func verify() -> void:
 		var s := fresh(id)
 		return float(s.spawn_enemy(Vector2(-300, 300), 26).max_hp)
 	check(is_equal_approx(cutter.call("easy"), 50000.0) and is_equal_approx(cutter.call("normal"), 100000.0), "쉬움: 차원 추격자 with half health")
+	# The way they really come: after the final boss, through BossFlow.advance (it set the health again and lost the 쉬움 half).
+	var arrived := func(id: String) -> float:
+		var s := fresh(id)
+		s.spawning = true
+		s.final_boss_defeated_at = 0.0; s.final_boss_spawned = true; s.mid_boss_spawned = true; s.elapsed = 1000.0; s.rush_next = 0.0
+		s.BossFlow.advance(s, 1.0 / 60.0)
+		for e: Dictionary in s.enemies:
+			if int(e.kind) == 26: return float(e.max_hp)
+		return -1.0
+	check(is_equal_approx(arrived.call("easy"), 50000.0) and is_equal_approx(arrived.call("normal"), 100000.0), "and as they arrive after the final boss (%.0f / %.0f)" % [arrived.call("easy"), arrived.call("normal")])
 	check(fresh("hard").BossFlow.max_rushers(fresh("hard")) == 10 and fresh("normal").BossFlow.max_rushers(fresh("normal")) == 5, "어려움: up to 10 차원 추격자 (보통 5)")
 	var hard_dash: Dictionary = fresh("hard").spawn_enemy(Vector2(640, 300), 4)
 	var plain_dash: Dictionary = fresh("normal").spawn_enemy(Vector2(640, 300), 4)

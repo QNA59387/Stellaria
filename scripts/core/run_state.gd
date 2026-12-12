@@ -2078,11 +2078,11 @@ func upgrade_level_card(index: int) -> String:
 	var steps := 1
 	if result == "success" and int(card.tier) <= UPGRADE_DOUBLE_MAX_TIER and roll < UPGRADE_DOUBLE: steps = 2
 	if result == "success":
-		var candidates: Array[Dictionary] = []
-		for candidate: Dictionary in available_cards():
-			if int(candidate.tier) != int(card.tier) + steps: continue
-			if cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, candidate)): continue
-			candidates.append(candidate)
+		var candidates: Array[Dictionary] = _upgrade_candidates(card, steps)
+		if candidates.is_empty() and steps == 2:
+			# A 대성공 with nothing two rarities up is a plain success, never worse than one (MASTER_PLAN_V2 P2-01).
+			steps = 1
+			candidates = _upgrade_candidates(card, steps)
 		if candidates.is_empty():
 			result = "fail" # nothing one rarity higher is left to become: it stays as it was
 		else:
@@ -2099,6 +2099,15 @@ func upgrade_level_card(index: int) -> String:
 			cards = draw_cards(available_cards(), offer_size())
 	event.emit("card_upgrade_" + result)
 	return result
+
+## The cards `card` may become `steps` rarities up: in the pool, not already on offer.
+func _upgrade_candidates(card: Dictionary, steps: int) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	for candidate: Dictionary in available_cards():
+		if int(candidate.tier) != int(card.tier) + steps: continue
+		if cards.any(func(c: Dictionary) -> bool: return Glitch.same(c, candidate)): continue
+		candidates.append(candidate)
+	return candidates
 
 func choose_card(index: int) -> bool:
 	# Compatibility path for deterministic bots: first input selects, the same

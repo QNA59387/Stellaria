@@ -117,7 +117,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		# A full field does not consume a tier.
 		var growth_steps := maxi(0, int(s.rush_spawned) - 4)
 		var extra_health := 10000.0 * float(growth_steps)
-		cutter.max_hp = 100000.0 + extra_health
+		cutter.max_hp = (100000.0 + extra_health) * float(s.Difficulty.value(s, "cutter_hp")) # 쉬움: half (it was lost here)
 		cutter.hp = cutter.max_hp
 		cutter.radius = float(cutter.radius) * (1.0 + 0.01 * float(growth_steps))
 		cutter.boss = true
