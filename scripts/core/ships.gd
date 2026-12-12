@@ -213,6 +213,7 @@ static func raw_metrics(s: RefCounted) -> Array[Dictionary]:
 	# On one target: a shotgun lands all its pellets up close, a flame cone about half of its tongues.
 	var on_one: float = shots * (0.6 if String(s.ship_id) == "flare" else 1.0)
 	var single: float = float(weapon.dps) * (1.0 if String(s.ship_id) == "flare" else crit)
+	if s.ship_module != null: single = float(s.ship_module.preview_dps(single)) # drones, blinks, hacked allies
 	var pierce: float = minf(4.0, 1.0 + s.stat("pierce") + float(kit.get("pierce", 0)))
 	var spread: float = 1.0 + 0.25 * float(kit.spread) * (shots - 1.0)
 	var burn: float = 1.5 if s.stat("incendiary") > 0 or kit.has("ignite") else 1.0

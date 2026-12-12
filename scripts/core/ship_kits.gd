@@ -32,9 +32,9 @@ const WEAPONS := {
 	"piercer": {"rate": 0.8, "damage": 2.3 * 0.90, "pellets": 0, "spread": 0.8, "speed": 0.35, "radius": 5.0, "life": 0.0, "accel": 1500.0, "max_speed": 1100.0, "bounce": 1},
 	# 스웜 (2026-12-12): the main gun is half of 오리온's; the drones do the work (scripts/ships/swarm.gd).
 	"swarm": {"rate": 1.1, "damage": 1.15 * 0.5, "pellets": 0, "spread": 1.0, "speed": 1.0, "radius": 3.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	# 루멘 fires no bullets (scripts/ships/lumen.gd): these numbers only let the ship screen's chart compare it (the beam's average
-	# over a ramp, reach 420).
-	"lumen": {"rate": 1.0, "damage": 1.4, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 4.0, "life": 420.0 / 304.75, "accel": 0.0, "max_speed": 0.0, "ignite": 3.0},
+	# 루멘 fires no bullets (scripts/ships/lumen.gd): these numbers only let the ship screen's chart compare it -- the beam held on
+	# one target (BEAM_DPS 1.6 x attack a second, ramping to x2.5; about x2.2 on average): 1.6 x 2.2 / 2 = 1.76; reach 420.
+	"lumen": {"rate": 1.0, "damage": 1.76, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 4.0, "life": 420.0 / 304.75, "accel": 0.0, "max_speed": 0.0, "ignite": 3.0},
 	# 미러 fires no bullets either (scripts/ships/mirror.gd): about 2.6 disc hits a second in a crowd, a little fewer on one target.
 	"mirror": {"rate": 1.2, "damage": 1.0, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 13.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 2},
 	# 리퍼 throws scythes (scripts/ships/reaper.gd, rate as here): on one target a throw is worth its hit (1.8) x (90% of instants +

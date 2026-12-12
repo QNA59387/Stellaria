@@ -129,6 +129,11 @@ func hack_infighting() -> bool:
 func on_hack_release(_enemy: Dictionary, _burst: float) -> void:
 	pass
 
+## The ship screen's one-target damage a second (Ships.raw_metrics) with what the gun alone leaves out: drones, blinks, hacked
+## allies. `dps` is the gun's figure, crits included.
+func preview_dps(dps: float) -> float:
+	return dps
+
 ## The ship's own button (PC: right click; mobile: the ship button later): true when it did something.
 func ship_action(_at: Vector2) -> bool:
 	return false

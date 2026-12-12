@@ -86,6 +86,12 @@ func _perk(id: String) -> bool:
 func bonus_cells() -> int:
 	return 1 if _upgrade("su_phantom_chain") else 0
 
+## The ship screen: a blink through the target every PREVIEW_BLINK s (a cell comes back in about that while moving).
+const PREVIEW_BLINK := 3.0
+func preview_dps(dps: float) -> float:
+	var crit: float = 1.0 + minf(1.0, 0.05 + s.stat("crit"))
+	return dps + float(s.attack_damage()) * BLINK_DAMAGE / PREVIEW_BLINK * crit
+
 func blink_reach() -> float:
 	return BLINK * (BLINK_REACH_UP if _perk("perk_phantom_reach") else 1.0)
 

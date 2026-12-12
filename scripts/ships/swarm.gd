@@ -90,6 +90,11 @@ func drone_rate() -> float:
 	if _perk("perk_swarm_rate"): rate *= 1.0 + RATE_PER_DRONE * float(drone_count())
 	return rate
 
+## The ship screen: the drones' shots on one target (Effects.skills: 60% of the attack each, every drone interval).
+func preview_dps(dps: float) -> float:
+	var crit: float = 1.0 + minf(1.0, 0.05 + s.stat("crit"))
+	return dps + float(drone_count()) * float(s.attack_damage()) * 0.6 * float(s.Synergy.summon_scale(s)) / float(s.Synergy.drone_interval(s)) * crit
+
 func rate_factor() -> float:
 	return 1.0 + RATE_PER_DRONE * float(drone_count()) if _perk("perk_swarm_rate") else 1.0
 

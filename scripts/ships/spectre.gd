@@ -57,6 +57,10 @@ func _upgrade(id: String) -> bool:
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+## The ship screen: the hacked meteors fighting for the ship (a second's worth each, as many as may be hacked at once).
+func preview_dps(dps: float) -> float:
+	return dps + float(s.Hack.limit(s)) * float(s.Hack.ally_hit(s, 1.0))
+
 # --- the hack rules the module changes (Hack asks) --------------------------------------------------------------------------
 func hack_slots() -> int:
 	return HACK_SLOTS + (BOTNET_SLOTS if _upgrade("su_spectre_botnet") else 0)
