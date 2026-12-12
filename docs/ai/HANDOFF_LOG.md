@@ -2009,3 +2009,10 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 단순화(사양 대비): 빠르게 지나가는 적의 줄기 통과 판정(이전 틱 이동선 검사)은 생략, 바닥 칸은 삼각형 묶음 대신 원 두 개로 그림(최대 400칸, 불꽃 혀는 32칸까지).
 - 검증: `tests/flare_perks_test.gd` 23/0, ship·perk·flare_laser·flare_perf·flare_text_1024·ship_roster 통과. 숨김 캡처(불길 지대+들불, 용의 숨결 줄기) 확인.
 - 다음: 스플리터 → 타이탄 → 피어서 특전, 그 뒤 오리온 대체(fallback) 제거(P3-06).
+
+## 2026-12-12 KST — 스플리터 특전 (P3-03) — Claude Opus 5.5
+
+- `scripts/ships/splitter.gd`(원래 기체: 특전만 모듈에): 연쇄 번개탄(주포 탄의 첫 명중이 240 안의 가장 가까운 다른 적에게 70% 번개, 명중 효과 포함, 탄마다 1번, 같은 일제사격의 탄은 서로 다른 이웃으로), 과충전(분열이 4번째 대신 3번째마다, 삼중 분열이면 그 공격만 4발씩; 그 공격의 탄은 130%·크기 1.4배·조준점으로 모임), 레일건(탭마다 탄 대신 레일 한 발 = 대체한 탄 수 × 140%, 4배 속도(최대 3000), 모두 관통, 처음 12명만 명중 효과), 비상 방전(50% 부활 + 다음 틱에 반경 450 적 탄 제거, 적 600% + 2초 강한 기절(갱신 자체를 멈춤), 보스는 공격 중단 + 2초 봉인, 차원 추격자는 돌진 포기, 바로 옆 적은 60px 밖으로).
+- 훅: ShipModule `volley`(RunState._volley가 탭마다 물음), `burst_every`/`mark_pull`(ShipKits.extra_shots), 탄 `proc_cap`(명중 효과 상한), 적 루프의 `stun_hold`(강한 기절), 탄 모양 "splitter_rail".
+- 부활 밀쳐내기는 P1-04 규칙대로 포함(사양은 밀쳐내기 없음).
+- 검증: `tests/splitter_perks_test.gd` 22/0, ship·perk·ship_roster·card_logic_fixes·start_upgrades·special_balance_1024 통과. 숨김 캡처(레일·연쇄 번개) 확인.

@@ -263,10 +263,14 @@ const PIERCE_GROWTH := 1.15
 static func extra_shots(s: RefCounted) -> int:
 	if String(s.ship_id) != "splitter": return 0
 	s.volleys = int(s.volleys) + 1
+	if s.ship_module != null: s.ship_module.mark_pull(int(s.volleys)) # 과충전 marks its pull
 	var base_count := 1 + int(s.stat("shots"))
-	if StartUpgrades.active(s, "su_splitter_triple"): return maxi(0, int(StartUpgrades.find("su_splitter_triple").shots) - base_count)
+	var every: int = int(s.ship_module.burst_every()) if s.ship_module != null else 4 # 과충전: every 3rd
+	if StartUpgrades.active(s, "su_splitter_triple"):
+		if every != 4 and int(s.volleys) % every == 0: return 3 # 과충전 with 삼중 분열: four a tap on its pull
+		return maxi(0, int(StartUpgrades.find("su_splitter_triple").shots) - base_count)
 	# Trait: three ordinary two-tap attacks, then one two-tap attack with four projectiles per tap.
-	return 3 if int(s.volleys) % 4 == 0 else 0
+	return 3 if int(s.volleys) % every == 0 else 0
 
 ## 녹뢰 광선: every fifth attack (volley, not bullet) a green beam through every enemy on the aim line. It is a sure critical whose
 ## final damage is 250% of the shot with the base critical multiplier; critical-damage cards raise it further (the base multiplier is

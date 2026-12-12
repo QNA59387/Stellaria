@@ -129,6 +129,18 @@ func hack_infighting() -> bool:
 func on_hack_release(_enemy: Dictionary, _burst: float) -> void:
 	pass
 
+## A tap of RunState's gun (RunState._volley, follow-up taps too): true when the ship fired it its own way instead (스플리터's
+## 레일건: one rail carrying the tap's shots).
+func volley(_target: Dictionary, _factor: float, _count: int) -> bool:
+	return false
+
+## 스플리터's 분열: which pull bursts (ShipKits.extra_shots), and the pull mark (과충전).
+func burst_every() -> int:
+	return 4
+
+func mark_pull(_volley: int) -> void:
+	pass
+
 ## 플레어's flamethrower asks (RunState._flamethrower, flame_covers, flame_reach): whether 용의 숨결's jet replaces the cone, whether a
 ## body is inside it, the reach and damage factors, the puffs' direction; and tells every damage tick.
 func breath_on() -> bool:

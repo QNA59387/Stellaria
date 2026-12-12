@@ -4,6 +4,7 @@ extends RefCounted
 
 const SCRIPTS := {
 	"flare": preload("res://scripts/ships/flare.gd"), # the original ship: its own perks only (the flame stays in RunState)
+	"splitter": preload("res://scripts/ships/splitter.gd"), # the original ship: its own perks only
 	"swarm": preload("res://scripts/ships/swarm.gd"),
 	"lumen": preload("res://scripts/ships/lumen.gd"),
 	"mirror": preload("res://scripts/ships/mirror.gd"),

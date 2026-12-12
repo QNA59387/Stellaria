@@ -732,6 +732,11 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if enemy.hp <= 0: continue
 		if Freeze.held(self, enemy, dt): continue # frozen (절대영도, a returned ice shot, 냉기 궤적): it neither moves nor acts
 		if float(enemy.get("held_until", -1.0)) > elapsed: continue # held by the ship (그래비톤's black hole): it neither moves nor acts
+		if bool(enemy.get("stun_hold", false)):
+			# A hard stun (스플리터's 비상 방전): it neither moves nor acts, its own clocks too, until the stun is over.
+			enemy.stun_time = maxf(0.0, float(enemy.get("stun_time", 0.0)) - dt)
+			if float(enemy.stun_time) > 0.0: continue
+			enemy.erase("stun_hold")
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
@@ -876,6 +881,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				bullet.damage = full * ShipKits.range_factor(bullet)
 				Effects.impact(self, bullet, victim)
 				bullet.damage = full
+			elif int(bullet.get("proc_cap", 0)) > 0 and bullet.hit.size() > int(bullet.proc_cap):
+				# Past a rail's first ones (레일건): plain damage, no on-hit cards (a rail through a crowd would set off hundreds).
+				Effects.hit(self, "main", victim, float(bullet.damage), true, true, "crit" if bool(bullet.get("crit", false)) else "")
 			else: Effects.impact(self, bullet, victim)
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				if bool(bullet.get("boomerang", false)) and not bool(bullet.get("returning", false)):
@@ -1804,6 +1812,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 		flame_rings.append({"r": 0.0, "reach": reach, "time": StartUpgrades.value(self, "su_flare_ring", "ring_time", 0.4), "age": 0.0, "hit": {}, "damage": attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self) * float(count) * 0.5})
 		event.emit("flame_shoot")
 		return count
+	if ship_module != null and ship_module.volley(target, factor, count): return count # 스플리터's 레일건: one rail for the tap
 	var shot_base := attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self)
 	var bullet_start := bullets.size()
 	var side := aim.orthogonal()
