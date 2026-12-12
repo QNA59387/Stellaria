@@ -2315,7 +2315,7 @@ func _draw_status(enemy: Dictionary) -> void:
 				draw_line(prev, next, Color(1.0, 0.95, 0.4, 0.95), 2.2, false)
 				prev = next
 		glows.append([enemy.pos, radius * 1.8, Color(1.0, 0.9, 0.3, 0.22)])
-	if float(enemy.get("exposed_until", 0.0)) > time:
+	if float(enemy.get("exposed_until", 0.0)) > time or float(enemy.get("vuln_until", -1.0)) > time:
 		found.append("exposed")
 		draw_arc(enemy.pos, radius + 6.0, time * 2.0, time * 2.0 + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, false)
 		draw_arc(enemy.pos, radius + 6.0, time * 2.0 + PI, time * 2.0 + PI + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, false)

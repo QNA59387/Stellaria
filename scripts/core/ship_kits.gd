@@ -39,6 +39,9 @@ const WEAPONS := {
 	"mirror": {"rate": 1.2, "damage": 1.0, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 13.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 2},
 	# 리퍼 throws scythes (scripts/ships/reaper.gd, rate as here): on one target a throw is worth its hit (1.8) x (90% of instants +
 	# the bleed's 37.5% a second spread over the throws) -- 1.134; they pass through everything.
+	# 그래비톤 fires its own gravity shells (scripts/ships/graviton.gd): half 오리온's rate; on one target a shell is worth about
+	# six singularity ticks (25%) and the collapse (85% +15%) -- 2.45x.
+	"graviton": {"rate": 0.55, "damage": 2.45, "pellets": 0, "spread": 0.0, "speed": 1.4, "radius": 9.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3},
 	# 팬텀: two short blades side by side (a volley of 2 that converges), reach 300, each passes through one enemy; the blink does
 	# the rest (scripts/ships/phantom.gd).
 	"phantom": {"rate": 1.1, "damage": 0.58, "pellets": 1, "spread": 0.3, "speed": 1.6, "radius": 6.0, "life": 300.0 / (304.75 * 1.6), "accel": 0.0, "max_speed": 0.0, "pierce": 1},
@@ -57,6 +60,7 @@ const TRAITS := {
 	"piercer": ["관통 가속", "탄이 적을 하나 뚫을 때마다 그 탄의 피해 +12%, 처치 시 추적 소환수 생성"],
 	"swarm": ["벌집", "처치할 때마다 6초 동안 작은 드론 합류 (최대 4대, 드론 피해의 50%)"],
 	"lumen": ["과열", "광선이 최대 위력으로 1초 비추면 대상이 3초 동안 불탐"],
+	"graviton": ["붕괴", "특이점이 끝날 때 붕괴 폭발 · 끌어당긴 적 하나마다 폭발 피해 +15%"],
 	"phantom": ["잔상", "순간이동한 자리에 1.5초 잔상이 남아 적 탄을 끌어들이고 받아 내며, 사라질 때 터짐"],
 	"oracle": ["예지 영역", "기체 반경 150 안의 적 탄은 50% 느려지고, 벗어나면 원래 속도"],
 	"reaper": ["처형", "체력 10% 이하인 적을 즉시 처형하고 최대 체력 1% 회복 · 보스는 10%에서 그 체력 칸이 끝남"],
@@ -69,6 +73,7 @@ const WEAPON_TEXT := {
 	"lumen": "지속 광선 (사거리 420, 같은 대상을 비추면 1.5초에 걸쳐 피해 +150%)",
 	"mirror": "튕기는 원반 (조준한 적 → 가장 가까운 적 → 벽, 공격 속도만큼 빨라짐)",
 	"oracle": "적이 갈 곳을 노리는 빠른 별탄",
+	"graviton": "느린 중력탄 → 1.5초 특이점 (반경 110, 0.25초마다 25%, 운석을 끌어당김, 닿는 특이점과 합쳐짐)",
 	"phantom": "짧은 칼날 두 자루 (사거리 300, 1번 관통) · 대쉬는 지나간 자리를 베는 순간이동 (250%)",
 	"reaper": "떨어진 자리에 남는 낫 (던질 때·떨어질 때·돌아올 때 즉시 30%, 3초 출혈) · 우클릭으로 회수",
 }

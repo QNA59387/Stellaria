@@ -731,6 +731,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			SpecialEnemies.arm_void_mine(enemy)
 		if enemy.hp <= 0: continue
 		if Freeze.held(self, enemy, dt): continue # frozen (절대영도, a returned ice shot, 냉기 궤적): it neither moves nor acts
+		if float(enemy.get("held_until", -1.0)) > elapsed: continue # held by the ship (그래비톤's black hole): it neither moves nor acts
 		# 시간 붕괴's seal: it moves and collides as usual but starts no attack (no shot, no charge, no boss pattern) until it ends.
 		if float(enemy.get("seal_until", -1.0)) > elapsed:
 			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.3)
@@ -1141,6 +1142,7 @@ func _resolve_enemy_contacts() -> void:
 		# A 차원 추격자 hurts only with the warned dash (step_rush, mini cutters in BossSpecial); its body never does (2026-12-11
 		# user: after leaving the screen it drifted back and hit the ship without any warning line).
 		if int(enemy.kind) == 26: continue
+		if float(enemy.get("held_until", -1.0)) > elapsed: continue # held by the ship (그래비톤's black hole): it does not hurt it
 		# Far meteors are skipped before any damage is worked out (2026-10-29 optimisation). The widest reach is a satellite
 		# ring or a crusher shard, both within a few radii of the body; a swept dash is checked along its path below.
 		var near: bool = centre.distance_to(enemy.pos) < float(enemy.radius) * 4.0 + 260.0 + ship_radius

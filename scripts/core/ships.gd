@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -85,6 +85,11 @@ const SHIPS := [
 		"mods": {"crit": 0.12, "damage": 0.35, "flat_damage": 8.0185185, "hp": 20.0, "shield": 30.0, "shield_regen": 0.5, "barrier_wait": 5.0, "speed": 0.15, "special_dash": 1.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "천 개의 섬광", "desc": "3초 동안 무적이 되어 적에게서 적으로 12번 순간이동하며, 지나간 자리의 적에게 공격력 300% 피해를 줍니다. 같은 보스는 최대 3번입니다."},
 		"style": {"hull": Color("e8eeff"), "neon": Color("6f8dff"), "flame": Color("9ab0ff"), "wide": 0.9, "wing": 1.1, "nose": 1.3}},
+	{"id": "graviton", "name": "그래비톤", "role": "중력형", "attr": "무속성",
+		"desc": "느린 중력탄이 터진 자리에 특이점을 만들어 운석을 끌어모으고, 끝에 붕괴하며 터지는 기체. 붙어 있는 특이점은 하나로 합쳐집니다. 무속성입니다.", "pros": "적을 한데 모아 한꺼번에 처리하고, 블랙홀로 적을 붙잡아 둠", "cons": "탄이 느리고 연사가 낮아 빠른 적을 맞히기 어려움",
+		"mods": {"crit": 0.05, "damage": 0.35, "flat_damage": 8.0185185, "hp": 30.0, "shield": 40.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "블랙홀", "desc": "5초 동안 기체에 블랙홀이 생겨 따라다니며, 반경 450 안의 운석을 빨아들여 붙잡습니다. 붙잡힌 운석은 움직이거나 공격하지 못하고 기체를 해치지 못하며, 끝날 때 기체에 가까울수록 큰 피해(최대 공격력 500%)를 받고 튕겨 나갑니다. 보스는 40% 느려지기만 합니다."},
+		"style": {"hull": Color("efe8ff"), "neon": Color("9b6bff"), "flame": Color("b89cff"), "wide": 1.15, "wing": 0.95, "nose": 0.95}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

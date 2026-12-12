@@ -385,6 +385,16 @@ const PERK_PAIRS := {
 }
 
 const SHIP_PERKS := {
+	"graviton": {
+		20: [
+			{"id": "perk_graviton_chain", "name": "연쇄 붕괴", "description": "붕괴 폭발이 닿은 다른 특이점도 곧바로 붕괴, 이어질 때마다 피해 +20%"},
+			{"id": "perk_graviton_armor", "name": "중력 장갑", "description": "기체 반경 150 안의 적 탄 속도 -20%"},
+		],
+		30: [
+			{"id": "perk_graviton_twin", "name": "쌍성", "description": "기체 둘레를 도는 특이점 2개가 늘 따라다님 (반경 70, 0.25초마다 25%)"},
+			{"id": "perk_graviton_reverse", "name": "사건 역전", "description": "치명 피해를 막고 곧바로 블랙홀을 열며 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 	"phantom": {
 		10: [
 			{"id": "perk_phantom_reach", "name": "대시 거리", "description": "순간이동 거리 +40%"},

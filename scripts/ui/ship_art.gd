@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]], "graviton": [[-14.0, -6.0, 0.9], [-14.0, 6.0, 0.9]],
 }
 static var _textures := {}
 
@@ -120,6 +120,7 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"reaper": _reaper(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"oracle": _oracle(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"phantom": _phantom(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"graviton": _graviton(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -170,6 +171,23 @@ static func _lumen(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time
 	canvas.draw_circle(lens, 3.0, Color(1.0, 0.6 + 0.35 * heat, 0.25 + 0.6 * heat, 0.95) if not white else Color.WHITE)
 	canvas.draw_circle(at - f * 4.0, 3.0, Color(neon, 0.6 + 0.4 * heat))
 	_cockpit(canvas, at + f * 3.0, f, s, 9.0, 5.0, white, Color("ffd27a"))
+
+## 그래비톤 (2026-12-12): a heavy ring ship -- a broad rounded hull holding a dark core inside a turning ring, two short stubby wings.
+static func _graviton(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 14.0 + s * 6.0 * k, f, s, flare * 0.9, time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var wing := PackedVector2Array([at + f * 2.0 + s * 11.0 * k, at - f * 6.0 + s * 20.0 * k, at - f * 12.0 + s * 17.0 * k, at - f * 9.0 + s * 10.0 * k])
+		_fill(canvas, wing, mid if k > 0 else shade)
+		_edge(canvas, wing, Color(neon, 0.9))
+	var body := PackedVector2Array()
+	for i in 10: body.append(at + (f * cos(float(i) * TAU / 10.0) * 15.0 + s * sin(float(i) * TAU / 10.0) * 12.0))
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2], body[3]]), mid)
+	_edge(canvas, body, Color(neon, 0.95))
+	var core := at + f * 1.0
+	canvas.draw_circle(core, 6.5, Color.WHITE if white else Color(0.08, 0.02, 0.16))
+	canvas.draw_arc(core, 8.5, time * 3.0, time * 3.0 + 4.2, 16, Color(neon, 0.95), 2.0, true)
+	canvas.draw_arc(core, 8.5, time * 3.0 + PI, time * 3.0 + PI + 1.2, 8, Color(1, 1, 1, 0.7), 1.4, true)
 
 ## 팬텀 (2026-12-12): a dagger -- a long narrow hull with a sharp nose, two thin fins swept far back, and a flickering electric core.
 static func _phantom(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:

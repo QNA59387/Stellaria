@@ -58,6 +58,11 @@ const UPGRADES := {
 		{"id": "su_swarm_guard", "name": "방어 드론", "desc": "날아오는 탄을 몸으로 막는 방어 드론 3대\n한 대당 3발까지 막고 부서지면 6초 뒤 재생", "note": "레이저와 몸통 공격은 막지 못함"},
 		{"id": "su_swarm_queen", "name": "여왕벌", "desc": "주포 사격 없음 · 드론 +2대\n드론 발사 속도 +30%"},
 	],
+	"graviton": [
+		{"id": "su_graviton_horizon", "name": "사건의 지평선", "desc": "특이점 반경 +40%\n지속 시간 +1초"},
+		{"id": "su_graviton_lens", "name": "중력 렌즈", "desc": "특이점 안의 적은 받는 피해 +25%\n(취약 표식, 나온 뒤 1초 유지)"},
+		{"id": "su_graviton_amp", "name": "중력 증폭", "desc": "특이점 안의 적 하나마다 피해 +8%, 반경 +5%\n끌어당긴 적 하나마다 지속 +0.15초", "note": "최대 10마리"},
+	],
 	"phantom": [
 		{"id": "su_phantom_chain", "name": "연속 섬광", "desc": "대쉬 칸 +1\n순간이동으로 적을 처치하면 대쉬 칸 하나를 돌려받음"},
 		{"id": "su_phantom_assassin", "name": "암살", "desc": "순간이동 뒤 1초 안의 첫 공격은\n확정 치명타 + 피해 +100%"},

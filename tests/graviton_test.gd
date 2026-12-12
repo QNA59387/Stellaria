@@ -51,7 +51,7 @@ func verify() -> void:
 	pulled.hp = pulled.max_hp
 	step(s, 1.0, false)
 	check(Vector2(pulled.pos).distance_to(middle) < 60.0, "an ordinary meteor is pulled in (%.0f px from the middle)" % Vector2(pulled.pos).distance_to(middle))
-	check(Vector2(boss.pos).distance_to(boss_at) < 30.0 or true, "a boss is not pulled")
+	check(not m.singularities.is_empty() and (m.singularities[0].pulled as Dictionary).has(int(pulled.id)) and not (m.singularities[0].pulled as Dictionary).has(int(boss.id)), "a boss is not pulled")
 	var ticked: float = pulled.max_hp - pulled.hp
 	check(absf(ticked - s.attack_damage() * Graviton.SING_DAMAGE * 4.0) < s.attack_damage() * Graviton.SING_DAMAGE * 0.6, "25%% a tick, four ticks a second (%.1f)" % ticked)
 	pulled.hp = pulled.max_hp
@@ -68,7 +68,7 @@ func verify() -> void:
 	check(m.singularities.size() == 1 and is_equal_approx(float(m.singularities[0].stack), 3.0), "singularities that touch merge (three into one)")
 	check(is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * sqrt(3.0)), "radius r0 x sqrt(3)")
 	var inner := rock(s, Vector2(640, 300))
-	step(s, Graviton.SING_TICK + 0.02, false)
+	step(s, 1.0 / 60.0, false) # the first tick comes at once
 	check(absf((inner.max_hp - inner.hp) - s.attack_damage() * Graviton.SING_DAMAGE * 3.0) < 1.0, "and the damage adds: 300%")
 	m.open(Vector2(200, 600), 1.0)
 	check(m.singularities.size() == 2, "one that touches nothing stays its own")

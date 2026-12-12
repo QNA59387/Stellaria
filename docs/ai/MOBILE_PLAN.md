@@ -238,3 +238,10 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   every 1.5 s of walking. 천 개의 섬광: 12 blinks over 3 s through the least-struck nearest enemy (300%, a boss at most 3).
   영혼 분리: on a blink every 12 s, a soul lures every new shot for 3 s and shots pass the ship meanwhile. 유령화: 2 s ghost, then
   50%, every 120 s.
+- 그래비톤 (scripts/ships/graviton.gd): own shells (rate 0.55 like ShipKits, 430 px/s, reach 560); a singularity 1.5 s, r 110,
+  25% a 0.25 s tick per merged singularity, pulls ordinary meteors (not boss-like) at 130 px/s to 18 px from its middle; every new
+  one that touches another merges (damage adds, r0 x sqrt(n) up to 2.5x, time restarts); hidden cap 40. Collapse 85% x stack,
+  +15% per pulled enemy. 연쇄 붕괴: the shockwave sets off singularities within 2x the radius (touching ones have merged), +20% a
+  step. Black hole: 5 s on the ship, r 450, held meteors (RunState skips their update and their body hits) spiral in at 1.3 rad/s
+  and 80 px/s to 46 px, bleed 1% current health + 15% attack every 0.5 s, the end 500% x (1 - distance / 450, at least 0.2) and a
+  shove; boss-like meteors 40% slower inside. 쌍성: two r 70 wells orbiting at 115 px.

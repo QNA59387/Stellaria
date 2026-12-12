@@ -12,7 +12,8 @@ extends "res://scripts/ships/ship_module.gd"
 ##   Ultimate 블랙홀 ULT_TIME s on the ship (it follows): ordinary meteors within ULT_RADIUS spiral in and can neither move nor attack
 ##     nor hurt the ship; a weak bleed every 0.5 s (1% of current health + 15% of the attack); at the end up to 500% (more the
 ##     closer to the ship) and a push out. Bosses and boss-like meteors are not pulled: 40% slower inside, attacking and hurt as usual.
-##   Perks: 연쇄 붕괴 (a collapse blast that reaches another singularity collapses it at once, +20% each step), 중력 장갑 (enemy shots
+##   Perks: 연쇄 붕괴 (a collapse's shockwave, CHAIN_REACH x its radius, sets off the singularities it reaches -- touching ones have
+##     merged already -- +20% each step), 중력 장갑 (enemy shots
 ##     within 150 of the ship are 20% slower), 쌍성 (two singularities circle the ship for good), 사건 역전 (a fatal hit opens the
 ##     black hole at once and the ship comes back at half health; every 120 s).
 
@@ -55,6 +56,7 @@ const ULT_PUSH := 900.0
 const ULT_BOSS_SLOW := 0.4
 
 const CHAIN_STEP := 0.2
+const CHAIN_REACH := 2.0 # 연쇄 붕괴: how far a collapse sets off others (x its radius); singularities that touch have merged already
 const ARMOR_RADIUS := 150.0
 const ARMOR_SLOW := 0.2
 const TWIN_ORBIT := 115.0
@@ -252,7 +254,7 @@ func _collapse(one: Dictionary, step: int) -> void:
 	if not _perk("perk_graviton_chain"): return
 	for other: Dictionary in singularities:
 		if bool(other.gone): continue
-		if at.distance_to(other.pos) <= radius + radius_of(other): _collapse(other, step + 1)
+		if at.distance_to(other.pos) <= radius * CHAIN_REACH + radius_of(other): _collapse(other, step + 1)
 
 # --- 쌍성 ------------------------------------------------------------------------------------------------------------------
 func twin_positions() -> Array:
