@@ -12,7 +12,10 @@ const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체
 const FIXED := {
 	"main": ["무속성", "주포 사격"], "ram": ["무속성", "충돌"], "chain": ["전기", "연쇄 번개"],
 	"buff_explosion": ["무속성", "폭발 버프"], "rebound": ["전기", "도탄"], "shrapnel": ["무속성", "파편탄"],
-	"ice_shatter": ["빙결", "얼음 파쇄"], "perk_frost_parry": ["빙결", "빙결 반사탄"],
+	"ice_shatter": ["빙결", "얼음 파쇄"], "perk_frost_parry": ["빙결", "빙결 반사탄"], "wall": ["무속성", "벽 충돌"],
+	# The original ships' own perks whose damage belongs to an attribute (the names come from Synergy.all_perks).
+	"perk_fire_field": ["화염", "불길 지대"], "perk_wildfire": ["화염", "들불"], "perk_phoenix": ["화염", "불사조"],
+	"perk_chain_bolt": ["전기", "연쇄 번개탄"], "perk_discharge": ["전기", "비상 방전"],
 }
 
 ## [attribute, name] of a source key in this run.

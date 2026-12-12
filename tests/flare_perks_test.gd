@@ -47,6 +47,15 @@ func verify() -> void:
 	check(ahead.hp < ahead.max_hp, "the burning ground hurts what stands on it after the flame has gone")
 	step(s, 2.0, false)
 	check(m.cells.is_empty(), "and it goes out after 1.5 s")
+	# Under the flame the ground always burns, past the cap too: the cells left behind go out first.
+	for k in Flare.FIELD_CAP + 50: m.cells[Vector2i(-100 - k, -100)] = 0.5 + 0.001 * float(k)
+	s.aim = Vector2.UP
+	m._lay_field()
+	var under: int = 0
+	for key: Vector2i in m.cells:
+		if float(m.cells[key]) == Flare.FIELD_LIFE: under += 1
+	check(under > 0 and m.cells.size() == Flare.FIELD_CAP and not m.cells.has(Vector2i(-100, -100)), "past the cap the oldest left-behind cells go out, the flame's stay (%d under the flame)" % under)
+	m.cells.clear()
 	var walker := rock(s, Vector2(400, 300))
 	m.cells[Vector2i(int(400.0 / Flare.FIELD_CELL), int(300.0 / Flare.FIELD_CELL))] = 1.0
 	m.field_clock = 0.0
@@ -78,6 +87,9 @@ func verify() -> void:
 	step(s, 1.0, false)
 	check(second.hp < second.max_hp, "the spread fire burns")
 	check(Flare.WILD_MAX_GEN == 3, "three hops at most")
+	# A touch of the flame ends the spread fire (it never stacks with the flame) and makes the enemy a generation-0 source.
+	m.on_hit({"flame": true}, third)
+	check(float(third.get("wild_until", 0.0)) < s.elapsed and m._generation(third) == 0, "the flame's touch ends the spread fire on it")
 	# --- 용의 숨결 ---------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module
@@ -104,8 +116,11 @@ func verify() -> void:
 	s.hostile.append({"pos": Vector2(640, 400), "velocity": Vector2.ZERO, "damage": 1.0, "radius": 5.0, "source": 0, "age": 0.0, "owner": -1})
 	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
 	s.hurt(1000.0)
-	check(not s.dying and absf(s.hp - 50.0) < 0.5 and s.hostile.is_empty(), "불사조: back at half health, every enemy shot gone")
-	check(float(a.get("phoenix_until", -1.0)) > s.elapsed and float(b.get("phoenix_until", -1.0)) > s.elapsed and float(a.get("burn_time", 0.0)) >= Flare.PHOENIX_TIME - 0.01, "every enemy burns")
+	check(not s.dying and absf(s.hp - 50.0) < 0.5, "불사조: back at half health")
+	check(s.hostile.size() == 1 and float(a.get("phoenix_until", -1.0)) < 0.0, "the fire comes on the next tick, not inside hurt()")
+	step(s, 1.0 / 60.0, false)
+	check(s.hostile.is_empty(), "then every enemy shot is gone")
+	check(float(a.get("phoenix_until", -1.0)) > s.elapsed and float(b.get("phoenix_until", -1.0)) > s.elapsed and float(a.get("burn_time", 0.0)) >= Flare.PHOENIX_TIME - 0.05, "and every enemy burns")
 	var hp_a: float = a.hp
 	step(s, Flare.PHOENIX_TIME, false)
 	var burned: float = hp_a - a.hp

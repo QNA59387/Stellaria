@@ -94,12 +94,14 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 		field.life -= dt
 		field.age = float(field.get("age",0.0))+dt # for the zone's opening look (world.gd)
 		if field.life <= 0: s.fields.erase(field)
+	var scale := -1.0 # Synergy.burn_scale walks the cards: once a tick, not once a burning enemy (150 burning cost 4.5 ms a frame)
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.get("burn_time",0)) > 0:
+			if scale < 0.0: scale = s.Synergy.burn_scale(s)
 			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
 			# Every fire also burns 1% of the maximum health a second at its base (user request 2026-10-23; bosses a tenth, BOSS_BURN).
 			var base_burn: float = float(enemy.max_hp) * BURN_MAX_HP * (BOSS_BURN if int(enemy.kind) in [13,14] else 1.0)
-			hit(s,"incendiary",enemy,(float(enemy.burn)+base_burn)*s.Synergy.burn_scale(s)*minf(dt,enemy.burn_time),false,false,"burn") # the cards scale the whole burn (2026-10-24)
+			hit(s,"incendiary",enemy,(float(enemy.burn)+base_burn)*scale*minf(dt,enemy.burn_time),false,false,"burn") # the cards scale the whole burn (2026-10-24)
 			enemy.burn_time = maxf(0, enemy.burn_time-dt)
 
 ## The white part of a health bar waits while hits keep coming, then falls to the real health in a moment.

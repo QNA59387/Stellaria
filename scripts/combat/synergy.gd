@@ -67,11 +67,26 @@ static func tag_text(card: Dictionary) -> String:
 	return "" if tags.is_empty() else "[%s]" % "/".join(PackedStringArray(tags))
 
 ## Ranks owned in a family.
+## The pool walk is asked on every hit (attack, shock and burn levels), so the totals are kept for the run's current owned cards and
+## pool (one entry: the state, the owned dictionary's hash and the pool size) and worked out again only when those change.
+static var _count_owner := 0
+static var _count_key := 0
+static var _count_pool := -1
+static var _counts := {}
 static func count(s: RefCounted, family: String) -> int:
+	var owner := s.get_instance_id()
+	var key: int = s.owned.hash()
+	if owner != _count_owner or key != _count_key or s.pool.size() != _count_pool:
+		_count_owner = owner
+		_count_key = key
+		_count_pool = s.pool.size()
+		_counts = {}
+	if _counts.has(family): return int(_counts[family])
 	var total := 0
 	for card: Dictionary in s.pool:
 		var owned := int(s.owned.get(card.id, 0))
 		if owned > 0 and family in tags_of(card): total += owned
+	_counts[family] = total
 	return total
 
 ## 0 below three ranks, 1 from three, 2 from six.

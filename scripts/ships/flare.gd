@@ -8,8 +8,8 @@ extends "res://scripts/ships/ship_module.gd"
 ##     second for WILD_TIME s -- and that fire spreads on, WILD_MAX_GEN hops at most (fire moves one hop a pass: a visible wave).
 ##   용의 숨결: the cone becomes a jet BREATH_REACH x as long (to the wall), BREATH_DAMAGE x; with 전방위 화염 eight jets; twice as
 ##     wide during 태양 폭발.
-##   불사조: a fatal hit is held off -- half health, every enemy shot gone, every enemy burning PHOENIX_BURN x the attack a second
-##     for PHOENIX_TIME s; every 120 s.
+##   불사조: a fatal hit is held off -- half health, and on the next tick every enemy shot is gone and every enemy burns
+##     PHOENIX_BURN x the attack a second for PHOENIX_TIME s; every 120 s.
 
 const FIELD_CELL := 40.0
 const FIELD_LIFE := 1.5
@@ -17,9 +17,11 @@ const FIELD_MARGIN := 12.0
 const FIELD_BODY := 20.0
 const FIELD_SHARE := 0.40
 const FIELD_TICK := 0.2
-const FIELD_CAP := 400
-const FIELD_EVICT := 0.75
+const FIELD_CAP := 400 # cells left burning behind the flame; the ones under it always burn
 const IGNITE_TIME := 2.5
+const GROUND_REBUILD := 0.05 # the burning ground is one triangle batch, rebuilt at most 20 times a second (its fade steps with it)
+const GROUND_FADES := 8
+const GROUND_TONGUES := 32
 
 const WILD_TICK := 0.5
 const WILD_RADIUS := 240.0
@@ -43,13 +45,31 @@ const PHOENIX_TIME := 5.0
 const PHOENIX_BURN := 4.0
 const PHOENIX_RECHARGE := 120.0
 const PHOENIX_HEALTH := 0.5
+const PHOENIX_FX := 0.9
+
+const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
 
 var cells := {} # Vector2i -> seconds left (불길 지대)
 var field_clock := 0.0
 var wild_clock := 0.0
 var layer_clock := 0.0
 var phoenix_ready_at := 0.0
+var phoenix_due := false
+var _phoenix_fx := 0.0
 var _hops: Array = [] # [from, to] of this pass's spreads, drawn a moment
+# 용의 숨결's jets for this tick ([axis, length, width factor] each), worked out once and shared by every hit test and the drawing.
+var _jets_cache: Array = []
+var _jets_at := -1.0
+var _jets_from := Vector2.INF
+var _jets_aim := Vector2.INF
+var _jets_wide := -1.0
+# The burning ground's batch (draw_ground).
+var _ground_points := PackedVector2Array()
+var _ground_colours := PackedColorArray()
+var _ground_built_at := -1.0
+var _ground_count := -1
+var _ground_shape := PackedVector2Array()
+var _ground_tones: Array = []
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
@@ -79,36 +99,47 @@ func _jet_axes() -> Array:
 	for k in BREATH_JETS: axes.append(facing.rotated(float(k) * TAU / float(BREATH_JETS)))
 	return axes
 
-## Whether `at` (a body of `radius`) is inside the jet: along the axis up to its length (the wall stops it), within a half-width
-## that grows from the nozzle.
-func breath_covers(at: Vector2, radius: float) -> bool:
-	var from: Vector2 = s.player
+## The jets of this tick: [axis, length (the wall stops it), width factor] each, worked out once a tick (the ship, its aim and
+## 태양 폭발 are the key) and shared by every hit test, the ground and the drawing.
+func _jets() -> Array:
+	var wide: float = BREATH_ULT_WIDTH if float(s.ult_fire) > 0.0 else 1.0
+	var now := float(s.elapsed)
+	if now == _jets_at and Vector2(s.player) == _jets_from and Vector2(s.aim) == _jets_aim and wide == _jets_wide: return _jets_cache
+	_jets_at = now
+	_jets_from = s.player
+	_jets_aim = s.aim
+	_jets_wide = wide
 	var reach: float = s.flame_reach()
 	var box: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
-	var wide: float = BREATH_ULT_WIDTH if float(s.ult_fire) > 0.0 else 1.0
-	for axis: Vector2 in _jet_axes():
-		var offset := at - from
+	_jets_cache = []
+	for axis: Vector2 in _jet_axes(): _jets_cache.append([axis, minf(reach, float(s.Synergy.ray_exit(box, _jets_from, axis)[0])), wide])
+	return _jets_cache
+
+## Whether a body of `radius` at `offset` from the ship is inside a jet: along its axis up to its length, within a half-width that
+## grows from the nozzle.
+static func _jets_cover(jets: Array, offset: Vector2, radius: float) -> bool:
+	for jet: Array in jets:
+		var axis: Vector2 = jet[0]
 		var along := offset.dot(axis)
-		if along < -radius: continue
-		var length := minf(reach, float(s.Synergy.ray_exit(box, from, axis)[0]))
-		if along > length + radius: continue
-		var half := (BREATH_NEAR + BREATH_GROWTH * clampf(along, 0.0, length)) * wide
+		if along < -radius or along > float(jet[1]) + radius: continue
+		var half := (BREATH_NEAR + BREATH_GROWTH * clampf(along, 0.0, float(jet[1]))) * float(jet[2])
 		if absf(offset.cross(axis)) <= half + radius: return true
 	return false
+
+func breath_covers(at: Vector2, radius: float) -> bool:
+	return _jets_cover(_jets(), at - Vector2(s.player), radius)
 
 ## The jets as polygons, exactly the hit test's shape: from the nozzle out to the wall or the reach, widening as it goes.
 func jet_shapes() -> Array:
 	var shapes: Array = []
 	if not breath_on(): return shapes
 	var from: Vector2 = s.player
-	var reach: float = s.flame_reach()
-	var box: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
-	var wide: float = BREATH_ULT_WIDTH if float(s.ult_fire) > 0.0 else 1.0
-	for axis: Vector2 in _jet_axes():
-		var length := minf(reach, float(s.Synergy.ray_exit(box, from, axis)[0]))
+	for jet: Array in _jets():
+		var axis: Vector2 = jet[0]
+		var length := float(jet[1])
 		var side := axis.orthogonal()
-		var near := BREATH_NEAR * wide
-		var far := (BREATH_NEAR + BREATH_GROWTH * length) * wide
+		var near := BREATH_NEAR * float(jet[2])
+		var far := (BREATH_NEAR + BREATH_GROWTH * length) * float(jet[2])
 		shapes.append(PackedVector2Array([from + side * near, from + axis * length + side * far, from + axis * length - side * far, from - side * near]))
 	return shapes
 
@@ -116,41 +147,74 @@ func jet_shapes() -> Array:
 func on_flame_tick(_span: float) -> void:
 	if _perk("perk_fire_field"): _lay_field()
 
+## A touch of the flame: the flame's own fire takes over -- the spread fire and its memory end (they never stack with the flame),
+## and the enemy is a generation-0 source again.
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
-	if bool(bullet.get("flame", false)): enemy.flame_touch_at = float(s.elapsed)
+	if not bool(bullet.get("flame", false)): return
+	enemy.flame_touch_at = float(s.elapsed)
+	if enemy.has("wild_memory"):
+		enemy.wild_until = -1.0
+		enemy.wild_memory = -1.0
 
-## 불길 지대: every cell whose middle the flame covers (grown by FIELD_MARGIN) burns again for FIELD_LIFE s.
+## 불길 지대: every cell whose middle the flame covers (grown by FIELD_MARGIN) burns again for FIELD_LIFE s. Past FIELD_CAP the cells
+## with the least life left go out first; the ones under the flame were just set full, so they always stay.
 func _lay_field() -> void:
 	var from: Vector2 = s.player
-	var reach: float = float(s.flame_reach()) + FIELD_MARGIN
+	var shape := _flame_shape()
+	var reach: float = float(shape.reach) + FIELD_MARGIN
 	var box: Rect2 = s.bounce_box if s.bounce_box.has_area() else Rect2(s.field)
 	var low := Vector2i(floori((from.x - reach) / FIELD_CELL), floori((from.y - reach) / FIELD_CELL))
 	var high := Vector2i(floori((from.x + reach) / FIELD_CELL), floori((from.y + reach) / FIELD_CELL))
-	if cells.size() >= FIELD_CAP:
-		for key: Vector2i in cells.keys():
-			if float(cells[key]) < FIELD_EVICT: cells.erase(key)
 	for x in range(low.x, high.x + 1):
 		for y in range(low.y, high.y + 1):
-			var key := Vector2i(x, y)
 			var centre := Vector2((float(x) + 0.5) * FIELD_CELL, (float(y) + 0.5) * FIELD_CELL)
-			if not box.has_point(centre): continue
-			if not s.flame_covers(centre, FIELD_MARGIN): continue
-			if not cells.has(key) and cells.size() >= FIELD_CAP: continue
-			cells[key] = FIELD_LIFE
+			if not box.has_point(centre) or not _covers(shape, centre - from, FIELD_MARGIN): continue
+			cells[Vector2i(x, y)] = FIELD_LIFE
+	if cells.size() > FIELD_CAP: _trim_field()
+
+func _trim_field() -> void:
+	var fading: Array = []
+	for key: Vector2i in cells:
+		if float(cells[key]) < FIELD_LIFE: fading.append(key)
+	fading.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return float(cells[a]) < float(cells[b]))
+	for k in mini(cells.size() - FIELD_CAP, fading.size()): cells.erase(fading[k])
+
+## The flame's shape, worked out once for a lay and then tested per cell with plain arithmetic (RunState.flame_covers works the
+## shape out again on every call). The test-only 레이저 / 벽 반사탄 flames keep RunState's exact test.
+func _flame_shape() -> Dictionary:
+	var reach: float = float(s.flame_reach())
+	if s.stat("perk_laser") > 0.0 or s.stat("perk_bounce") > 0.0: return {"reach": reach, "exact": true}
+	if breath_on(): return {"reach": reach, "jets": _jets()}
+	var facing: Vector2 = Vector2(s.aim) if Vector2(s.aim).length_squared() > 0.0 else Vector2.UP
+	return {"reach": reach, "ring": s.StartUpgrades.active(s, "su_flare_ring"), "facing": facing, "half": float(s.flame_half_angle())}
+
+func _covers(shape: Dictionary, offset: Vector2, radius: float) -> bool:
+	if shape.has("jets"): return _jets_cover(shape.jets, offset, radius)
+	if shape.has("exact"): return s.flame_covers(Vector2(s.player) + offset, radius)
+	var d := offset.length()
+	if d - radius > float(shape.reach): return false
+	if bool(shape.ring): return true
+	return absf(Vector2(shape.facing).angle_to(offset)) <= float(shape.half) + atan2(radius, maxf(1.0, d))
 
 ## The flame's damage a second on one enemy (용의 숨결 included), the yardstick of the ground and the spreading fire.
 func stream_dps() -> float:
 	return float(s.flame_dps()) * flame_factor()
 
-## Sets `enemy` alight like a touch of the flame.
-func ignite(enemy: Dictionary, seconds: float) -> void:
+## Sets `enemy` alight like a touch of the flame. `burn` is the flame's burn share (attack x 0.25): a caller lighting many works it
+## out once (attack_damage() walks the card pool).
+func ignite(enemy: Dictionary, seconds: float, burn: float = -1.0) -> void:
 	if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): return
-	enemy.burn = maxf(float(enemy.get("burn", 0.0)), float(s.attack_damage()) * 0.25)
+	if burn < 0.0: burn = float(s.attack_damage()) * 0.25
+	enemy.burn = maxf(float(enemy.get("burn", 0.0)), burn)
 	enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), seconds)
 
 # --- every tick -----------------------------------------------------------------------------------------------------------------
 func step(dt: float) -> void:
 	if s.over: return
+	if phoenix_due and not s.dying:
+		phoenix_due = false
+		_phoenix()
+	_phoenix_fx = maxf(0.0, _phoenix_fx - dt)
 	if not cells.is_empty():
 		if not _perk("perk_fire_field"): cells.clear()
 		else: _step_field(dt)
@@ -173,11 +237,12 @@ func _step_field(dt: float) -> void:
 	if field_clock > 0.0: return
 	field_clock += FIELD_TICK
 	var amount: float = stream_dps() * FIELD_SHARE * FIELD_TICK
+	var burn: float = float(s.attack_damage()) * 0.25
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy) or bool(enemy.get("mine_dead", false)): continue
 		if not _on_fire_ground(Vector2(enemy.pos), float(enemy.radius) + FIELD_BODY): continue
 		s.Effects.hit(s, "perk_fire_field", enemy, amount, true, true, "burn")
-		ignite(enemy, IGNITE_TIME)
+		ignite(enemy, IGNITE_TIME, burn)
 
 ## Whether a lit cell's middle lies within `reach` of `at` (only the cells under its box are looked at).
 func _on_fire_ground(at: Vector2, reach: float) -> bool:
@@ -190,43 +255,56 @@ func _on_fire_ground(at: Vector2, reach: float) -> bool:
 			if centre.distance_squared_to(at) <= reach * reach: return true
 	return false
 
-## 들불: one pass -- every burning enemy (a generation under WILD_MAX_GEN) lights the unlit ones within WILD_RADIUS.
+## 들불: one pass -- every burning enemy (a generation under WILD_MAX_GEN) lights the unlit ones within WILD_RADIUS. The sources
+## (with their generation) are listed once at the start of the pass, so the fire moves one hop a pass; pairs compare by id and
+## squared distance.
 func _spread() -> void:
 	var now := float(s.elapsed)
-	var sources: Array = []
+	var source_at := PackedVector2Array()
+	var source_id := PackedInt32Array()
+	var source_gen := PackedInt32Array()
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy) or not s.field.has_point(enemy.pos): continue
 		if float(enemy.get("burn_time", 0.0)) <= 0.0: continue
-		if _generation(enemy) >= WILD_MAX_GEN: continue
-		sources.append(enemy)
-	if sources.is_empty(): return
+		var gen := _generation(enemy)
+		if gen >= WILD_MAX_GEN: continue
+		source_at.append(enemy.pos)
+		source_id.append(int(enemy.id))
+		source_gen.append(gen)
+	if source_at.is_empty(): return
 	_hops = []
 	var dps: float = stream_dps() * WILD_SHARE
+	var burn: float = float(s.attack_damage()) * 0.25
+	var count := source_at.size()
 	for target: Dictionary in s.enemies:
 		if target.hp <= 0 or bool(target.get("untargetable", false)) or s.Hack.is_hacked(target) or bool(target.get("mine_dead", false)): continue
-		if not s.field.has_point(target.pos): continue
 		if now < float(target.get("wild_memory", -1.0)) or now < float(target.get("phoenix_until", -1.0)): continue
 		if now - float(target.get("flame_touch_at", -99.0)) < FLAME_GRACE: continue
-		var best: Dictionary = {}
+		var at: Vector2 = target.pos
+		if not s.field.has_point(at): continue
+		var id := int(target.id)
+		var reach := WILD_RADIUS + float(target.radius)
+		var reach_sq := reach * reach
+		var best := -1
 		var best_gen := 99
 		var best_d := INF
-		for source: Dictionary in sources:
-			if source == target: continue
-			var d: float = Vector2(source.pos).distance_to(target.pos)
-			if d > WILD_RADIUS + float(target.radius): continue
-			var gen := _generation(source)
+		for k in count:
+			if source_id[k] == id: continue
+			var d := at.distance_squared_to(source_at[k])
+			if d > reach_sq: continue
+			var gen := source_gen[k]
 			if gen < best_gen or (gen == best_gen and d < best_d):
 				best_gen = gen
 				best_d = d
-				best = source
-		if best.is_empty(): continue
+				best = k
+		if best < 0: continue
 		var real: bool = float(target.get("burn_time", 0.0)) > 0.0 and now >= float(target.get("wild_memory", -1.0))
 		target.wild_gen = 0 if real else best_gen + 1
 		target.wild_until = now + WILD_TIME
 		target.wild_memory = now + WILD_TIME + WILD_GRACE
 		target.wild_dps = dps
-		ignite(target, WILD_TIME)
-		if _hops.size() < WILD_FX: _hops.append([Vector2(best.pos), Vector2(target.pos), 0.3])
+		ignite(target, WILD_TIME, burn)
+		if _hops.size() < WILD_FX: _hops.append([source_at[best], at, 0.3])
 
 func _generation(enemy: Dictionary) -> int:
 	return int(enemy.get("wild_gen", 0)) if float(s.elapsed) < float(enemy.get("wild_memory", -1.0)) else 0
@@ -249,38 +327,92 @@ func save_from_death() -> bool:
 	if not _perk("perk_phoenix") or float(s.elapsed) < phoenix_ready_at: return false
 	phoenix_ready_at = float(s.elapsed) + PHOENIX_RECHARGE
 	s.hp = maxf(1.0, float(s.max_hp) * PHOENIX_HEALTH)
+	s._revived()
+	phoenix_due = true # the fire comes on the next tick (hurt() runs inside the hazard, shot and body loops)
+	return true
+
+func _phoenix() -> void:
 	s.hostile.clear()
 	var now := float(s.elapsed)
 	var dps: float = float(s.attack_damage()) * PHOENIX_BURN
+	var burn: float = float(s.attack_damage()) * 0.25
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy) or bool(enemy.get("mine_dead", false)): continue
 		enemy.phoenix_until = now + PHOENIX_TIME
 		enemy.phoenix_dps = dps
 		enemy.wild_until = -1.0
 		enemy.wild_memory = -1.0
-		ignite(enemy, PHOENIX_TIME)
-	s._revived()
-	s.effect.emit("revive_burst", s.player, Vector2.ZERO, 420.0)
-	return true
+		ignite(enemy, PHOENIX_TIME, burn)
+	_phoenix_fx = PHOENIX_FX
+	s.event.emit("ultimate_flare")
 
 # --- drawing ------------------------------------------------------------------------------------------------------------------
-## The burning ground, under the meteors (world.gd calls it right after the cold trail).
+## The burning ground, under the meteors (world.gd calls it right after the cold trail): one triangle batch for every cell (two
+## soft glows each), rebuilt when the cells change or every GROUND_REBUILD s, and one line batch for the first GROUND_TONGUES
+## cells' flame tongues -- two draw calls however much burns (the Iris Xe laptop is bound by draw calls).
 func draw_ground(canvas: Node2D) -> void:
 	if cells.is_empty(): return
+	var now := float(s.elapsed)
+	if cells.size() != _ground_count or now - _ground_built_at >= GROUND_REBUILD or now < _ground_built_at: _build_ground()
+	if not _ground_points.is_empty():
+		RenderingServer.canvas_item_add_triangle_array(canvas.get_canvas_item(), EnemyBars.order(_ground_points.size()), _ground_points, _ground_colours)
 	var time := float(Time.get_ticks_msec()) * 0.001
-	var drawn := 0
+	var lines := PackedVector2Array()
+	var tones := PackedColorArray()
 	for key: Vector2i in cells:
+		if tones.size() >= GROUND_TONGUES: break
 		var fade: float = clampf(float(cells[key]) / 0.5, 0.0, 1.0)
-		var jitter := Vector2(float((key.x * 73 + key.y * 37) % 17) - 8.0, float((key.x * 29 + key.y * 61) % 17) - 8.0)
-		var centre := Vector2((float(key.x) + 0.5) * FIELD_CELL, (float(key.y) + 0.5) * FIELD_CELL) + jitter
-		canvas.draw_circle(centre, 26.0, Color(0.85, 0.18, 0.04, 0.18 * fade))
-		canvas.draw_circle(centre + Vector2(0, -3), 15.0, Color(1.0, 0.55, 0.15, 0.14 * fade))
-		drawn += 1
-		if drawn <= 32:
-			var sway := sin(time * 7.0 + float(key.x * 3 + key.y)) * 3.0
-			canvas.draw_line(centre, centre + Vector2(sway, -12.0 - 4.0 * fade), Color(1.0, 0.85, 0.4, 0.6 * fade), 2.0, true)
+		var centre := _cell_spot(key)
+		lines.append(centre)
+		lines.append(centre + Vector2(sin(time * 7.0 + float(key.x * 3 + key.y)) * 3.0, -12.0 - 4.0 * fade))
+		tones.append(Color(1.0, 0.85, 0.4, 0.6 * fade))
+	if not tones.is_empty(): canvas.draw_multiline_colors(lines, tones, 2.0)
+
+## A cell's drawn middle: its centre with a fixed jitter, so the patches do not line up.
+static func _cell_spot(key: Vector2i) -> Vector2:
+	var jitter := Vector2(float(posmod(key.x * 73 + key.y * 37, 17)) - 8.0, float(posmod(key.x * 29 + key.y * 61, 17)) - 8.0)
+	return Vector2((float(key.x) + 0.5) * FIELD_CELL, (float(key.y) + 0.5) * FIELD_CELL) + jitter
+
+func _build_ground() -> void:
+	if _ground_shape.is_empty(): _ground_template()
+	_ground_points = PackedVector2Array()
+	_ground_colours = PackedColorArray()
+	for key: Vector2i in cells:
+		var level := int(round(clampf(float(cells[key]) / 0.5, 0.0, 1.0) * float(GROUND_FADES)))
+		if level <= 0: continue
+		_ground_points.append_array(Transform2D(0.0, _cell_spot(key)) * _ground_shape)
+		_ground_colours.append_array(_ground_tones[level])
+	_ground_built_at = float(s.elapsed)
+	_ground_count = cells.size()
+
+## One cell's look around the origin: a wide dark red glow and a smaller orange one a little higher, each a fan of GROUND_SIDES
+## triangles bright in the middle and clear at the rim; its colours at every fade level.
+const GROUND_SIDES := 8
+func _ground_template() -> void:
+	for layer in 2:
+		var radius := 26.0 if layer == 0 else 15.0
+		var middle := Vector2.ZERO if layer == 0 else Vector2(0.0, -3.0)
+		for k in GROUND_SIDES:
+			_ground_shape.append_array(PackedVector2Array([middle, middle + Vector2.from_angle(float(k) * TAU / float(GROUND_SIDES)) * radius,
+				middle + Vector2.from_angle(float(k + 1) * TAU / float(GROUND_SIDES)) * radius]))
+	_ground_tones = []
+	for level in GROUND_FADES + 1:
+		var fade := float(level) / float(GROUND_FADES)
+		var tones := PackedColorArray()
+		for layer in 2:
+			var core := Color(0.85, 0.18, 0.04, 0.32 * fade) if layer == 0 else Color(1.0, 0.55, 0.15, 0.26 * fade)
+			var rim := Color(core.r, core.g, core.b, 0.05 * fade if layer == 0 else 0.0)
+			for k in GROUND_SIDES: tones.append_array(PackedColorArray([core, rim, rim]))
+		_ground_tones.append(tones)
 
 func draw(canvas: Node2D, glows: Array) -> void:
+	if _phoenix_fx > 0.0:
+		# 불사조: a ring of fire racing out from the ship and a tall flare on it.
+		var go := 1.0 - _phoenix_fx / PHOENIX_FX
+		var r := 60.0 + 620.0 * go
+		canvas.draw_arc(s.player, r, 0.0, TAU, 64, Color(1.0, 0.55, 0.12, 0.8 * (1.0 - go)), 10.0 * (1.0 - go) + 2.0, true)
+		canvas.draw_arc(s.player, r * 0.86, 0.0, TAU, 56, Color(1.0, 0.85, 0.35, 0.5 * (1.0 - go)), 3.0, true)
+		glows.append([s.player, 120.0 * (1.0 - go) + 40.0, Color(1.0, 0.5, 0.1, 0.6 * (1.0 - go))])
 	for hop: Array in _hops:
 		var life: float = clampf(float(hop[2]) / 0.3, 0.0, 1.0)
 		canvas.draw_line(hop[0], hop[1], Color(1.0, 0.5, 0.12, 0.55 * life), 3.0, true)
