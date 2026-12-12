@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-12 P5-04 XP-TIER (Claude Duet, 브랜치 claude/titan-piercer-perks): 경험치 수정 7등급(… 251+ 신화 진분홍·빛살, 601+ 신성 청록·별빛), 3-2 #40 곡선을 '수정 단위가 5분마다 ×1.5'로 적용(경험치 값·요구량 그대로라 레벨업 속도 같음). xp_tiers_test 39/0. 봇 판에서는 전설까지 드물게, 신화·신성은 아직 안 나옴(열린 결정). 렌더링이 xvfb로 됨: P5-03 강화 연출·7등급 캡처 눈으로 확인.
+
 > 2026-12-12 P5-03 CARD-ENH-FX (Claude Duet, 브랜치 claude/titan-piercer-perks): 강화 충전 시간이 등급별로 0.8→1.8초, 실패·파괴 게이지는 93%까지 올랐다가 떨어짐, 결과 소리는 번쩍임 때(클릭 즉시 아님), 대성공 소리 연결. lift_fx_test 33/0. 화면 캡처는 렌더링 없어 미확인.
 
 > 2026-12-12 P5-01 SCORE-KILL (Claude Duet, 브랜치 claude/titan-piercer-perks): 처치 점수 = 기본 점수 × 강도(√(체력 비율 × 공격 비율): 시간 성장·난이도·증폭 포함) × 감염 ×3 × 콤보(그대로), Claude 값(scripts/core/score_rules.gd). score_rules_test 26/0. 무적 봇 어려움 15분: 예전 27.6만 → 새 규칙 109만(100만 점 불가능 해금은 최종 보스 뒤 몇 분 버텨야 닿는 목표로 남음).

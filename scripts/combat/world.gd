@@ -3105,7 +3105,7 @@ func _draw_glow() -> void:
 		perf["glow_spots"] = float(perf.get("glow_spots", 0.0)) + float(glows.size())
 
 const XpArt = preload("res://scripts/ui/xp_art.gd")
-var xp_textures: Array[Texture2D] = [preload("res://assets/xp/xp_0.png"), preload("res://assets/xp/xp_1.png"), preload("res://assets/xp/xp_2.png"), preload("res://assets/xp/xp_3.png"), preload("res://assets/xp/xp_4.png")]
+var xp_textures: Array[Texture2D] = [preload("res://assets/xp/xp_0.png"), preload("res://assets/xp/xp_1.png"), preload("res://assets/xp/xp_2.png"), preload("res://assets/xp/xp_3.png"), preload("res://assets/xp/xp_4.png"), preload("res://assets/xp/xp_5.png"), preload("res://assets/xp/xp_6.png")] # 신화, 신성 (P5-04)
 var _xp_pops_seen := 0
 var xp_pop_life := 0.0
 

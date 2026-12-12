@@ -1065,9 +1065,15 @@ func _drop_gem(enemy: Dictionary) -> void:
 				"velocity":Vector2.RIGHT.rotated(rng.randf()*TAU)*rng.randf_range(90,170),"attract":0.0})
 	_maybe_drop_absorb(enemy.pos)
 
-## One ordinary meteor's experience right now: the unit the gem grades count in (2026-10-24).
+## The unit the crystal grades count in (2026-10-24: one ordinary meteor's experience, so every ordinary crystal was 1 unit all run).
+## P5-04 [XP-DROP-GROWTH, XP-REQ-GROWTH] (3-2 #40, Claude 값 2026-12-12): the unit now grows xp_unit_growth times slower than the
+## experience, so an ordinary kill's crystal is worth 1.5 times as many units every 5 minutes (1 → 1.5 → 2.25 → 3.4) and late
+## crystals merge into the high grades. The experience itself and the level requirement are unchanged in value, so levelling is
+## exactly as fast as before; measured in units, the requirement grows with the drops (×1.5 every 5 minutes).
+static var xp_unit_growth := 1.5 # a static var only so tests/xp_grade_probe.gd can compare curves
+const XP_UNIT_GROWTH_SECONDS := 300.0
 func xp_unit() -> float:
-	return maxf(1.0, 6.0 * ORDINARY_XP_BONUS * pow(1 + elapsed / 180, 1.25))
+	return maxf(1.0, 6.0 * ORDINARY_XP_BONUS * pow(1 + elapsed / 180, 1.25) / pow(xp_unit_growth, maxf(0.0, elapsed) / XP_UNIT_GROWTH_SECONDS))
 
 ## Experience left lying about (2026-10-24, made rarer the same day): once 60 gems wait on the field or one has lain 45 s, a kill may
 ## drop an 흡수 pickup, more likely the more is waiting, certain at 200 gems or 90 s. Only one at a time, and at least ABSORB_GAP s
