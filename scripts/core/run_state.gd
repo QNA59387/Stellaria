@@ -1351,14 +1351,18 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 	if not is_boss:
 		enemy.speed = float(enemy.speed) * float(Difficulty.value(self, "speed"))
 		enemy.damage_scale = float(Difficulty.value(self, "enemy_damage"))
-		enemy.dash_speed_mult = float(Difficulty.value(self, "dash_speed"))
+		# The movement speed above already reaches the charge through speed_factor, so the charge takes only what is left:
+		# 어려움 charges at x1.25, not 1.15 x 1.25 = 1.44 (P4-01, MASTER_PLAN_V2 3-2 #43).
+		enemy.dash_speed_mult = float(Difficulty.value(self, "dash_speed")) / float(Difficulty.value(self, "speed"))
 		enemy.dash_time_mult = float(Difficulty.value(self, "dash_reach")) / float(Difficulty.value(self, "dash_speed"))
 	# Derive the same random speed factor used by spawn; dash speed has no time scale.
 	SpecialEnemies.initialize(enemy,float(enemy.speed)/(float(meteor.speed)*1.65*speed_scale))
+	if not is_boss: SpecialEnemies.apply_difficulty(self, enemy)
 	if is_boss: BossFlow.initialize(enemy)
 	if kind == 23:
 		var satellite_health := 55.0*threat(0.18)
-		enemy.satellites = [satellite_health,satellite_health,satellite_health]
+		enemy.satellites = []
+		for plate in 3 + int(Difficulty.kind_value(self, "plate_extra")): enemy.satellites.append(satellite_health) # 3, more on 어려움 / 불가능 (P4-01)
 	if kind == 26:
 		# User request 2026-10-15: a fixed 100,000 hp (scaled by the difficulty since 2026-12-11).
 		enemy.hp = 100000.0 * float(Difficulty.value(self, "cutter_hp"))

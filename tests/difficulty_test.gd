@@ -49,7 +49,8 @@ func verify() -> void:
 	check(fresh("hard").BossFlow.max_rushers(fresh("hard")) == 10 and fresh("normal").BossFlow.max_rushers(fresh("normal")) == 5, "어려움: up to 10 차원 추격자 (보통 5)")
 	var hard_dash: Dictionary = fresh("hard").spawn_enemy(Vector2(640, 300), 4)
 	var plain_dash: Dictionary = fresh("normal").spawn_enemy(Vector2(640, 300), 4)
-	var ratio: float = fresh("hard").SpecialEnemies.dash_length(hard_dash) / fresh("normal").SpecialEnemies.dash_length(plain_dash) * float(plain_dash.speed_factor) / float(hard_dash.speed_factor)
+	# The same seed rolls the same speed; since P4-01 the length is x1.3 outright (the movement speed no longer adds on, 3-2 #43).
+	var ratio: float = fresh("hard").SpecialEnemies.dash_length(hard_dash) / fresh("normal").SpecialEnemies.dash_length(plain_dash) * float(plain_dash.speed_factor) * 1.15 / float(hard_dash.speed_factor)
 	check(absf(ratio - 1.3) < 0.02, "어려움: a 돌진 charges 30%% further (%.2f)" % ratio)
 	# Infection.
 	var easy := fresh("easy")

@@ -3704,7 +3704,7 @@ func _draw_world() -> void:
 			draw_line(enemy.aim + Vector2(0, -target_ring - 8.0), enemy.aim + Vector2(0, target_ring + 8.0), Color(lane, 0.8), 2.0)
 			glows.append([enemy.pos, 60.0 + 30.0 * progress, Color(lane, 0.25)])
 		if kind == 10:
-			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.BUFF_PERIOD))/Special.BUFF_PERIOD,0,1)
+			var buff_progress: float = clampf(1.0-float(enemy.get("buff_timer",Special.buff_period(enemy)))/Special.buff_period(enemy),0,1)
 			# The infected one reaches every meteor on screen (2026-10-29 user): its field covers the whole screen, steady, no growing ring.
 			var field_r: float = 1500.0 if bool(enemy.get("infected", false)) else Special.BUFF_RADIUS
 			if bool(enemy.get("infected", false)): buff_progress = 0.6
@@ -3746,7 +3746,7 @@ func _draw_world() -> void:
 			draw_colored_polygon(core,Color("cdffaa"))
 			draw_polyline(PackedVector2Array(Array(core)+[core[0]]),Color("f5ffe1"),1.5,false)
 		elif kind == 21:
-			if int(enemy.hatch_count) < Special.HATCH_TOTAL:
+			if int(enemy.hatch_count) < Special.hatch_total(enemy):
 				if enemy.attack < 1:
 					draw_arc(enemy.pos,enemy.radius+15+4*sin(state.elapsed*14),0,TAU,32,enemy_color,2,false)
 					draw_string(UI_FONT,enemy.pos+Vector2(-34,enemy.radius+29),"소환 준비",HORIZONTAL_ALIGNMENT_CENTER,68,12,enemy_color)

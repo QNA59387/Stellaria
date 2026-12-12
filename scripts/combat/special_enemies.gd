@@ -4,6 +4,7 @@ extends RefCounted
 const Muzzle = preload("res://scripts/combat/muzzle.gd")
 const MeteorAI = preload("res://scripts/combat/meteor_ai.gd")
 const MeteorShove = preload("res://scripts/combat/meteor_shove.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 ## User request 2026-10-15: comet trails last longer (source: 4.095 s) and several comets must all
 ## keep their trails, so the shared cap is raised (source: 220 points for all of them together).
 const MINE_SPIN := 1.3
@@ -166,6 +167,25 @@ static func initialize(e: Dictionary, speed_factor: float) -> void:
 	e.aim = e.pos
 	e.speed_factor = speed_factor
 
+## 어려움·불가능 meteor traits that live on the meteor itself (P4-01; Difficulty.KIND_TRAITS): RunState.spawn_enemy stamps them
+## right after initialize(), so the drawing (which has no run state) reads the same numbers as the rules.
+static func apply_difficulty(s: RefCounted, e: Dictionary) -> void:
+	match int(e.kind):
+		9: e.laser_width_mult = float(Difficulty.kind_value(s, "laser_width"))
+		10:
+			e.buff_scale = float(Difficulty.kind_value(s, "buff_period"))
+			e.buff_timer = buff_period(e)
+		16: e.mine_scale = float(Difficulty.kind_value(s, "mine_radius"))
+		21: e.hatch_total = HATCH_TOTAL + int(Difficulty.kind_value(s, "hatch_extra"))
+
+## How many small meteors a (not infected) 소환 carries: 5, more on 어려움 / 불가능.
+static func hatch_total(e: Dictionary) -> int:
+	return int(e.get("hatch_total", HATCH_TOTAL))
+
+## The 증폭's charge time (3 s, 1 s infected), shorter on 어려움 / 불가능.
+static func buff_period(e: Dictionary) -> float:
+	return (1.0 if bool(e.get("infected", false)) else BUFF_PERIOD) * float(e.get("buff_scale", 1.0))
+
 static func apply_infected(e: Dictionary) -> void:
 	match int(e.kind):
 		15:
@@ -274,7 +294,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		return true
 	if int(e.kind) == 20:
 		var comet_speed := 1.4 if bool(e.get("infected", false)) else 0.7
-		var comet_turn := 2.125 if bool(e.get("infected", false)) else 0.85
+		var comet_turn: float = (2.125 if bool(e.get("infected", false)) else 0.85) * float(Difficulty.kind_value(s, "comet_turn"))
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*comet_speed,dt,comet_turn)
 		e.rotation += dt*0.3
 		emit_comet_trail(s,e)
@@ -289,9 +309,9 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 			return true
 		# 집중 (user 2026-10-29): with no satellite left it stands still and focuses, taking one back every FOCUS_GAIN s until
 		# all are back; it summons nothing while focusing. Gaining satellites and summoning are separate clocks.
-		if _hatcher_focus(s, e, dt, HATCH_TOTAL, FOCUS_GAIN, "hatch_count", true): return true
+		if _hatcher_focus(s, e, dt, hatch_total(e), FOCUS_GAIN, "hatch_count", true): return true
 		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-		if e.attack <= 0 and int(e.hatch_count) < HATCH_TOTAL:
+		if e.attack <= 0 and int(e.hatch_count) < hatch_total(e):
 			# Drop the next circling small meteor where it is now.
 			hatch_at(s,e,hatch_orbit_position(e,int(e.hatch_count)))
 			e.hatch_count = int(e.hatch_count)+1
@@ -312,17 +332,19 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 			e.velocity *= 0.12
 			if int(e.kind) == 5:
 				e.dash_left = 1
-				e.attack = 0.225 if bool(e.get("infected", false)) else 0.45
+				e.attack = (0.225 if bool(e.get("infected", false)) else 0.45) * float(Difficulty.kind_value(s, "chain_warn"))
 			else: e.attack = 0.30 if e.dash_left > 0 else 2.6
 		return true
-	var lead := 0.45 if int(e.kind) == 5 else (0.30 if e.dash_left > 0 else 0.85)
+	# 연속 돌진: the stop between charges is its warning; 어려움 / 불가능 shorten both (P4-01).
+	var lead: float = 0.45 * float(Difficulty.kind_value(s, "chain_warn")) if int(e.kind) == 5 else (0.30 if e.dash_left > 0 else 0.85)
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-dt)
 		drift(e,Vector2.ZERO,dt,6.0)
 		if e.warning == 0:
 			if int(e.kind) == 5: e.dash_left = 1
 			else:
-				if e.dash_left == 0: e.dash_left = 1
+				# 돌진: 어려움 / 불가능 add one / two more charges in a row, 0.3 s apart (P4-01).
+				if e.dash_left == 0: e.dash_left = 1 + int(Difficulty.kind_value(s, "dash_chain"))
 				e.dash_left -= 1
 			e.velocity = e.pos.direction_to(e.aim) * dash_speed(e)
 			e.dash = dash_duration(e)
@@ -420,7 +442,7 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 static func fire_temporal_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	var infected := bool(e.get("infected", false))
-	var count := 12 if infected else (SUMMONED_BULLET_COUNT if e.get("summoned",false) else TEMPORAL_BULLET_COUNT)
+	var count: int = 12 if infected else (SUMMONED_BULLET_COUNT if e.get("summoned",false) else TEMPORAL_BULLET_COUNT + int(Difficulty.kind_value(s, "warp_extra")))
 	for i in count:
 		if s.hostile.size() >= 240: break
 		var angle := i*TAU/count
@@ -473,7 +495,8 @@ static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.last_damage_source = "self"
 
 static func mine_blast_radius(e: Dictionary) -> float:
-	return INFECTED_MINE_BLAST_RADIUS if bool(e.get("infected",false)) or bool(e.get("infected_spawned_mine",false)) else MINE_RADIUS
+	var base := INFECTED_MINE_BLAST_RADIUS if bool(e.get("infected",false)) or bool(e.get("infected_spawned_mine",false)) else MINE_RADIUS
+	return base * float(e.get("mine_scale", 1.0)) # larger on 어려움 / 불가능 (P4-01)
 
 static func spawn_infected_mine(s: RefCounted, e: Dictionary) -> void:
 	if s.BossFlow.fighting(s) or not s.has_minion_slot(): return
@@ -544,12 +567,12 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	var infected := bool(e.get("infected", false))
-	var count := 11 if infected else PULSE_BULLET_COUNT
+	var count: int = 11 if infected else PULSE_BULLET_COUNT + int(Difficulty.kind_value(s, "pulse_extra"))
 	var base_angle: float = Vector2(e.pos).angle_to_point(Vector2(s.player))
 	for i in count:
 		if s.hostile.size() >= 240: break
 		# An 80-degree fan with gentle steering narrows safe space without collapsing into one point.
-		var angle: float = base_angle + deg_to_rad((float(i) - float(count - 1) * 0.5) * 8.0) if infected else float(i)*TAU/float(PULSE_BULLET_COUNT)
+		var angle: float = base_angle + deg_to_rad((float(i) - float(count - 1) * 0.5) * 8.0) if infected else float(i)*TAU/float(count)
 		s.hostile.append({"pos":e.pos,"velocity":Vector2.from_angle(angle)*speed,
 			"damage":PULSE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)),"radius":5.0,
 			"source":18,"age":0.0,"homing_timer":1.2 if infected else 0.0,"owner":int(e.id)})
@@ -566,7 +589,7 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 		if e.wave_burst_timer <= 0.0:
 			e.wave_burst_timer += 0.7
 			e.wave_bursts = int(e.wave_bursts) - 1
-			emit_shockwave(s, e, true)
+			emit_shockwave(s, e, bool(e.get("infected", false)))
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
 		e.warning = 1.0
 		e.attack = 4.0
@@ -577,8 +600,10 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 		if e.warning == 0:
 			var infected := bool(e.get("infected", false))
 			emit_shockwave(s, e, infected)
-			if infected:
-				e.wave_bursts = 2
+			# Infected: two more rings 0.7 s apart; 어려움 / 불가능 give the plain one one / two more the same way (P4-01).
+			var bursts: int = 2 if infected else int(Difficulty.kind_value(s, "wave_extra"))
+			if bursts > 0:
+				e.wave_bursts = bursts
 				e.wave_burst_timer = 0.7
 
 static func emit_shockwave(s: RefCounted, e: Dictionary, infected: bool) -> void:
@@ -653,14 +678,15 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 	if e.warning > 0:
 		e.warning = maxf(0,float(e.warning)-global_dt)
 		if e.warning == 0:
-			e.laser = 0.08 if infected else LASER_DURATION
+			e.laser = 0.08 if infected else LASER_DURATION * float(Difficulty.kind_value(s, "laser_time"))
+			e.laser_full = e.laser # how long this beam lasts (the drawing fades over it)
 			e.attack = 3.0
 			s.event.emit("laser")
 	if e.laser > 0:
 		e.laser = maxf(0,float(e.laser)-global_dt)
 		var direction: Vector2 = e.pos.direction_to(e.aim)
 		var offset: Vector2 = s.player-e.pos
-		var muzzle_half_width := maxf(4.0,float(e.radius)*0.22) if infected else 7.0
+		var muzzle_half_width: float = (maxf(4.0,float(e.radius)*0.22) if infected else 7.0) * float(e.get("laser_width_mult", 1.0))
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
 			# 빙결 반사탄: the beam that meets an open parry is sent back as an ice lance and stops (the parry blocks the hit too).
 			if s.Parry.laser(s, int(e.id), e): e.laser = 0.0
@@ -700,7 +726,7 @@ static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float =
 
 static func fire_sniper(s: RefCounted, e: Dictionary) -> void:
 	if s.hostile.size() >= 240: return
-	var speed := SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30
+	var speed: float = SNIPER_BASE_SPEED*(1.0+minf(1.0,s.elapsed/600.0))*0.30*float(Difficulty.kind_value(s, "sniper_speed"))
 	s.hostile.append({"pos":Muzzle.origin(22,e.pos,float(e.radius),e.aim),"velocity":e.pos.direction_to(e.aim)*speed,
 		"damage":SNIPER_DAMAGE*s.threat(0.12)*s.Synergy.enemy_damage_factor(s,e),"radius":3.0,"source":22,"age":0.0,"lethal":false,"boundless":bool(e.get("infected",false)),"owner":int(e.id)})
 	s.event.emit("sniper")
@@ -729,10 +755,10 @@ static func step_support(s: RefCounted, dt: float) -> void:
 			enemy.ally_shields = shields
 	for amplifier: Dictionary in living:
 		if int(amplifier.kind) != 10: continue
-		var buff_period := 1.0 if bool(amplifier.get("infected",false)) else BUFF_PERIOD
-		amplifier.buff_timer = float(amplifier.get("buff_timer",buff_period))-dt
+		var period := buff_period(amplifier)
+		amplifier.buff_timer = float(amplifier.get("buff_timer",period))-dt
 		if amplifier.buff_timer > 0: continue
-		amplifier.buff_timer = float(amplifier.buff_timer)+buff_period
+		amplifier.buff_timer = float(amplifier.buff_timer)+period
 		for target: Dictionary in living:
 			if int(target.kind) in [10,13,14,26]: continue
 			if not bool(amplifier.get("infected",false)) and amplifier.pos.distance_to(target.pos) > BUFF_RADIUS: continue
@@ -789,7 +815,7 @@ static func step_support(s: RefCounted, dt: float) -> void:
 		var player_offset: Vector2 = Vector2(lens.pos) - Vector2(s.player)
 		if player_offset.length() > 1.0 and player_offset.length() < absorb_radius * 1.25:
 			var pull_ratio := 1.0 - player_offset.length() / (absorb_radius * 1.25)
-			s.player_knock += player_offset.normalized() * (170.0 + 230.0 * pull_ratio) * dt
+			s.player_knock += player_offset.normalized() * (170.0 + 230.0 * pull_ratio) * float(Difficulty.kind_value(s, "lens_pull")) * dt
 			pulled = true
 		# Feeding (user request 2026-10-21): rises fast while shots are being pulled in, falls slowly; the
 		# drawing turns the disc faster and brighter with it. `spin` is the disc's accumulated turn.
@@ -852,9 +878,11 @@ static func emit_prism(s: RefCounted, e: Dictionary, ally: Dictionary = {}) -> v
 		s.event.emit("wave")
 		return
 	var infected := bool(e.get("infected", false))
-	if owned >= (60 if infected else 18) or s.prism_waves.size() >= 216: return
+	# 어려움 / 불가능 (P4-01): it builds up to one / two more rings than the three on 보통.
+	var ring_cap: int = 3 + int(Difficulty.kind_value(s, "prism_rings"))
+	if owned >= (60 if infected else 6 * ring_cap) or s.prism_waves.size() >= 216: return
 	e.prism_casts = int(e.get("prism_casts", 0)) + 1
-	var ring_count := 5 if infected else mini(3, int(e.prism_casts))
+	var ring_count := 5 if infected else mini(ring_cap, int(e.prism_casts))
 	for tier in ring_count:
 		var hp: float = (2.0 + float(tier) * 1.25)*maxf(1,float(e.max_hp)/100.0)
 		for side in 6:
@@ -930,8 +958,10 @@ static func satellite_position(e: Dictionary, index: int) -> Vector3:
 	var infected_orbit := bool(e.get("infected", false)) and satellites.size() >= 9
 	var layer := index / 3 if infected_orbit else 0
 	var slot := index % 3 if infected_orbit else index
+	# Three plates per ring; a plain shield with more of them (어려움 / 불가능, P4-01) spaces them evenly.
+	var per_ring := 3 if infected_orbit else maxi(3, satellites.size())
 	# Each outer ring is rotated into the gaps of the previous ring.
-	var angle := float(e.age) * 1.8 + slot * TAU / 3.0 + (float(layer) * PI / 3.0 if infected_orbit else 0.0)
+	var angle := float(e.age) * 1.8 + slot * TAU / float(per_ring) + (float(layer) * PI / 3.0 if infected_orbit else 0.0)
 	var distance := float(e.radius) + 18.0 + (float(layer) * (plate_half_width(e) * 2.0 + 8.0) if infected_orbit else 0.0)
 	# Negated: the source orbits counter-clockwise in y-up space.
 	var position: Vector2 = e.pos+Vector2.from_angle(-angle)*distance
@@ -975,6 +1005,13 @@ static func player_hits_satellite(e: Dictionary, player: Vector2, player_radius:
 		if in_plate(e,index,player,player_radius): return true
 	return false
 
+## How much of the orbit one plate covers: 100 degrees, narrower when more than three plates share a ring (어려움 / 불가능,
+## P4-01) so they never overlap -- more plates to break, about the same cover.
+static func shield_arc(e: Dictionary) -> float:
+	var satellites: Array = e.get("satellites", [])
+	var per_ring := 3 if bool(e.get("infected", false)) and satellites.size() >= 9 else maxi(3, satellites.size())
+	return minf(SHIELD_ARC, TAU / float(per_ring) * 0.85)
+
 ## Half the thickness of a shield plate.
 static func plate_half_width(e: Dictionary) -> float:
 	return maxf(4.0,float(e.radius)*0.18)
@@ -985,7 +1022,7 @@ static func in_plate(e: Dictionary, index: int, point: Vector2, margin: float) -
 	var middle: Vector2 = Vector2(sat.x,sat.y)-e.pos
 	var offset: Vector2 = point-e.pos
 	if absf(offset.length()-middle.length()) > plate_half_width(e)+margin: return false
-	var reach := SHIELD_ARC*0.5+margin/maxf(1.0,middle.length())
+	var reach := shield_arc(e)*0.5+margin/maxf(1.0,middle.length())
 	return absf(middle.angle_to(offset)) <= reach
 
 ## First fraction (0..1) of the segment a->b that touches the plate, INF if none. Sampled finely
@@ -1073,7 +1110,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if Geometry2D.get_closest_point_to_segment(s.hit_center(),old,e.pos).distance_to(s.hit_center()) < float(e.radius)+s.hit_radius():
 		s.hurt(75.0*s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
-		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN; e.dash = 0.0; e.velocity = Vector2.ZERO
+		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN * float(Difficulty.kind_value(s, "rush_rest")); e.dash = 0.0; e.velocity = Vector2.ZERO
 
 static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
 	# User rule (2026-10-12): hatchlings are short-lived minions outside the ordinary ceiling.
@@ -1085,7 +1122,7 @@ static func hatch(s: RefCounted, e: Dictionary, offsets: Array) -> void:
 
 ## Where the hatching meteor's `index`-th circling small meteor is now (they turn with age).
 static func hatch_orbit_position(e: Dictionary, index: int) -> Vector2:
-	return e.pos+Vector2.from_angle(float(e.age)*0.9+index*TAU/HATCH_TOTAL)*float(e.radius)*2.0
+	return e.pos+Vector2.from_angle(float(e.age)*0.9+index*TAU/float(hatch_total(e)))*float(e.radius)*2.0
 
 static func hatch_at(s: RefCounted, e: Dictionary, position: Vector2) -> void:
 	if s.BossFlow.fighting(s) or not s.has_minion_slot(): return

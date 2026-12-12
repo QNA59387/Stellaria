@@ -1,6 +1,7 @@
 extends RefCounted
 ## Arcade engine.py: basic ranged enemies only; lasers/snipers remain phase three.
 const Muzzle = preload("res://scripts/combat/muzzle.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 const KINDS := [6, 7, 8]
 const MAX_COMETS := 2
 const DAMAGE := {6: 8.0, 7: 6.0, 8: 7.0}
@@ -99,7 +100,9 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 					bullet.curve_rate = deg_to_rad(34.0) * float(i % 3 - 1)
 					bullet.regroup = 0.6 # 산탄: after 0.6 s the lanes stop for a moment and come back at the ship
 		else:
-			for i in range(-2, 3): shot(s, e, angle + i * 0.16, origin)
+			# 어려움·불가능 (P4-01): the fan gains pellets at the same 0.16 rad spacing (5 / 7 / 9).
+			var half: int = 2 + int(Difficulty.kind_value(s, "spread_extra")) / 2
+			for i in range(-half, half + 1): shot(s, e, angle + i * 0.16, origin)
 	else:
 		var infected := bool(e.get("infected", false)) and not hacked
 		# 불가능 (ai > 1): the shot leads where the ship is heading (2026-12-11).
@@ -107,10 +110,11 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		if lead > 0.0 and not hacked:
 			var flight_time: float = origin.distance_to(s.player) / maxf(1.0, shot_speed(s, e))
 			angle = origin.angle_to_point(s.player + Vector2(s.velocity) * flight_time * lead)
-		if infected and int(e.kind) == 7:
-			# 연사: every third shot aims where the ship is heading.
+		# 연사: infected, every third shot aims where the ship is heading; 어려움 / 불가능 (P4-01) every third / second one too.
+		var lead_every: int = 3 if infected else (0 if hacked else int(Difficulty.kind_value(s, "rapid_lead")))
+		if int(e.kind) == 7 and lead_every > 0:
 			e.rapid_count = int(e.get("rapid_count", 0)) + 1
-			if int(e.rapid_count) % 3 == 0:
+			if int(e.rapid_count) % lead_every == 0:
 				var flight: float = origin.distance_to(s.player) / maxf(1.0, shot_speed(s, e))
 				angle = origin.angle_to_point(s.player + Vector2(s.velocity) * flight)
 		var bullet := shot(s, e, angle, origin)
@@ -132,16 +136,15 @@ static func shot_speed(s: RefCounted, e: Dictionary) -> float:
 	if bool(e.get("infected", false)):
 		if int(e.kind) == 6: speed *= 1.5
 		elif int(e.kind) == 7: speed *= 2.0
+	if int(e.kind) == 6: speed *= float(Difficulty.kind_value(s, "single_speed"))
 	return speed
 
 static func shot(s: RefCounted, e: Dictionary, angle: float, origin: Vector2 = Vector2.INF) -> Dictionary:
 	if s.hostile.size() >= 240: return {}
 	if origin == Vector2.INF: origin = e.pos
-	var speed: float = 330.0 * (1.0 + minf(1.0, s.elapsed / 600.0)) * 0.30
+	var speed: float = shot_speed(s, e)
 	var radius := 5.0
-	if bool(e.get("infected", false)):
-		if int(e.kind) == 6: speed *= 1.5; radius *= 6.0
-		elif int(e.kind) == 7: speed *= 2.0
+	if bool(e.get("infected", false)) and int(e.kind) == 6: radius *= 6.0
 	var bullet := {"pos": origin, "velocity": Vector2.from_angle(angle) * speed,
 		"damage": float(DAMAGE[int(e.kind)]) * s.threat(0.12) * s.Synergy.enemy_damage_factor(s, e),
 		"radius": radius, "source": int(e.kind), "age": 0.0, "owner": int(e.id)}

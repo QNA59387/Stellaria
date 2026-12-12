@@ -39,6 +39,46 @@ const TABLE := {
 		"dash_speed": 1.35, "dash_reach": 1.4, "early": 120.0, "no_plain": true, "cutters": 10, "cutter_gap": 2.0, "ai": 1.8, "reward": 2.5},
 }
 
+## 어려움·불가능 meteor traits (P4-01 [DIFF-HARD-TRAITS], Claude 값 2026-12-12): every skill meteor gets one sharper rule on top of
+## the table above; 불가능 is never softer than 어려움. 쉬움 and 보통 read KIND_TRAITS_BASE (the game as it was). Infected meteors keep
+## their own counts (방패 9장, 부화 10발, 프리즘 5겹, 산탄 18줄, 성운 11발, 차원 이동 12발, 충격파 3번); the multipliers still reach them.
+## Read with `kind_value(s, key)`.
+const KIND_TRAITS_BASE := {
+	"dash_chain": 0, # 4 돌진: extra charges in a row (a short 0.3 s warning between them)
+	"chain_warn": 1.0, # 5 연속 돌진: x the 0.45 s stop and warning between charges
+	"single_speed": 1.0, # 6 단발: x its shot speed
+	"rapid_lead": 0, # 7 연사: every n-th shot aims where the ship is heading (0 = never)
+	"spread_extra": 0, # 8 산탄: extra pellets on the fan (plan: +2)
+	"laser_time": 1.0, # 9 레이저: x how long the beam stays
+	"laser_width": 1.0, # 9 레이저: x the beam's width (hit and look)
+	"buff_period": 1.0, # 10 증폭: x the time it takes to charge
+	"lens_pull": 1.0, # 15 블랙홀: x its pull on the ship
+	"mine_radius": 1.0, # 16 지뢰: x the blast radius
+	"prism_rings": 0, # 17 프리즘: extra rings it can build up to (3 on 보통)
+	"pulse_extra": 0, # 18 성운 포격: extra shots in its ring (24 on 보통)
+	"warp_extra": 0, # 19 차원 이동: extra shots after a jump (10 on 보통)
+	"comet_turn": 1.0, # 20 혜성: x how sharply it turns
+	"hatch_extra": 0, # 21 소환: extra small meteors it carries (5 on 보통)
+	"sniper_speed": 1.0, # 22 저격: x its shot speed
+	"plate_extra": 0, # 23 방패: extra plates (3 on 보통; they share the same arc of the orbit)
+	"wave_extra": 0, # 25 충격파: extra rings after the first, 0.7 s apart
+	"rush_rest": 1.0, # 26 차원 추격자: x the 2 s rest between rushes
+}
+const KIND_TRAITS := {
+	"hard": {"dash_chain": 1, "chain_warn": 0.85, "single_speed": 1.25, "rapid_lead": 3, "spread_extra": 2, "laser_time": 1.25,
+		"laser_width": 1.2, "buff_period": 0.8, "lens_pull": 1.3, "mine_radius": 1.25, "prism_rings": 1, "pulse_extra": 8, "warp_extra": 4,
+		"comet_turn": 1.3, "hatch_extra": 1, "sniper_speed": 1.25, "plate_extra": 1, "wave_extra": 1, "rush_rest": 0.8},
+	"impossible": {"dash_chain": 2, "chain_warn": 0.75, "single_speed": 1.4, "rapid_lead": 2, "spread_extra": 4, "laser_time": 1.4,
+		"laser_width": 1.35, "buff_period": 0.65, "lens_pull": 1.5, "mine_radius": 1.4, "prism_rings": 2, "pulse_extra": 12, "warp_extra": 6,
+		"comet_turn": 1.5, "hatch_extra": 2, "sniper_speed": 1.4, "plate_extra": 2, "wave_extra": 2, "rush_rest": 0.65},
+}
+
+## A meteor trait of run state `s`'s difficulty (the 보통 value when the state has none).
+static func kind_value(s: RefCounted, key: String) -> Variant:
+	var id := DEFAULT
+	if s != null and s.get("difficulty_id") != null: id = safe_id(s.get("difficulty_id"))
+	return KIND_TRAITS.get(id, {}).get(key, KIND_TRAITS_BASE[key])
+
 static func safe_id(id: Variant) -> String:
 	return String(id) if String(id) in IDS else DEFAULT
 

@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-12 P4-01 DIFF-HARD-TRAITS (Claude Duet, 브랜치 claude/titan-piercer-perks): 어려움·불가능에서 특수 운석 18종마다 특성 하나씩 강화(산탄 7/9발, 방패 판 4/5장, 소환 6/7, 레이저 길고 굵게, 성운 32/36발 등, 표는 difficulty.gd KIND_TRAITS, Claude 값). 어려움 돌진 속도 이중 곱(×1.44) 수정 → ×1.25. difficulty_traits_test 93/0.
+
 > 2026-12-12 P1-10 HACK-OWN-ATTACK (Claude Duet, 브랜치 claude/titan-piercer-perks): 해킹된 블랙홀·프리즘·성운 포격·차원 이동·저격·방패·충격파가 보라 일반탄 대신 자기 공격으로 해킹 안 된 적을 공격(함선 무피해). 다중 대상은 첫 적 100%·이후 25%(레이저·돌진·지뢰 포함, Claude 값). 스펙터 백도어가 자기 공격 재사용. 다음: 마스터 플랜 순서의 남은 비결정 항목.
 
 > 2026-12-12 P2-03 SWIFT-FINISH (Claude Duet, 브랜치 claude/titan-piercer-perks): 우클릭 충돌 회귀 테스트(카드 위 = 등급 상승·교체·미리보기, 전투·레벨업 연출 중 필드 = 패링). 카드가 막 뜬 0.3초 안의 우클릭이 카드를 바꾸던 문제 수정(왼쪽 클릭과 같은 문). 저사양(품질 3) 냉기 코팅이 가벼운 몸체 테두리에 맞음. 파쇄·패링 수치는 사용자 체감 확인 대기(3-2 #23). 다음: P1-10 해킹 고유 공격.

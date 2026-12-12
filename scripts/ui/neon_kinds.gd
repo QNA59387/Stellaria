@@ -99,6 +99,7 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 	NeonGem.draw(canvas, glow, center, body * 0.60, turn, "small", int(options.seed), float(options.hit), colour)
 	var satellites: Array = enemy.get("satellites", [])
 	var thick := Special.plate_half_width(enemy) * 2.0
+	var arc := Special.shield_arc(enemy)
 	for index in satellites.size():
 		if float(satellites[index]) <= 0.0: continue
 		var sat := Special.satellite_position(enemy, index)
@@ -110,14 +111,14 @@ static func _shield(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cen
 		# The ends are cut at a slant (the outer edge is longer than the inner one), like an armour plate.
 		for i in steps + 1:
 			var f := float(i) / float(steps)
-			var a_out := mid_angle - Special.SHIELD_ARC * 0.5 + Special.SHIELD_ARC * f
-			var a_in := mid_angle - Special.SHIELD_ARC * 0.43 + Special.SHIELD_ARC * 0.86 * f
+			var a_out := mid_angle - arc * 0.5 + arc * f
+			var a_in := mid_angle - arc * 0.43 + arc * 0.86 * f
 			outer.append(center + Vector2.from_angle(a_out) * (distance + thick * 0.5))
 			inner.append(center + Vector2.from_angle(a_in) * (distance - thick * 0.5))
 		var points := PackedVector2Array()
 		var colours := PackedColorArray()
 		for i in steps:
-			var out := Vector2.from_angle(mid_angle - Special.SHIELD_ARC * 0.5 + Special.SHIELD_ARC * (float(i) + 0.5) / float(steps))
+			var out := Vector2.from_angle(mid_angle - arc * 0.5 + arc * (float(i) + 0.5) / float(steps))
 			var lit := clampf(0.5 + 0.5 * out.dot(NeonCut.LIGHT_2D), 0.0, 1.0)
 			var top := colour.darkened(0.55).lerp(colour.lerp(Color.WHITE, 0.30), lit)
 			var low := top.darkened(0.35)
@@ -205,7 +206,7 @@ static func _amplifier(canvas: CanvasItem, glow: Dictionary, center: Vector2, bo
 ## its moment nears, and a neon arc counts down to it.
 static func _hatcher(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, center: Vector2, body: float, turn: float, elapsed: float, colour: Color, options: Dictionary) -> void:
 	var infected := bool(enemy.get("infected", false))
-	var total := Special.INFECTED_HATCH_TOTAL if infected else Special.HATCH_TOTAL
+	var total := Special.INFECTED_HATCH_TOTAL if infected else Special.hatch_total(enemy)
 	var interval := Special.INFECTED_HATCH_INTERVAL if infected else Special.HATCH_INTERVAL
 	# The infected hatcher reloads ten charges instead of permanently incrementing hatch_count.
 	# Draw those ten live charges so the picture always agrees with what it can still summon.
@@ -444,7 +445,7 @@ static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 	var warning := float(enemy.get("warning", 0.0))
 	var firing := float(enemy.get("laser", 0.0))
 	var infected := bool(enemy.get("infected", false))
-	var beam_width := body * 0.50 if infected else 11.0
+	var beam_width: float = (body * 0.50 if infected else 11.0) * float(enemy.get("laser_width_mult", 1.0)) # wider on 어려움 / 불가능 (P4-01)
 	var charge := 1.0 if firing > 0.0 else (0.55 + 0.45 * sin(elapsed * 14.0) if warning > 0.0 else 0.35)
 	var radius := body * 0.88
 	var violet: Color = INFECTED_LIGHT if infected else NeonGem.COLOUR["large"]
@@ -464,7 +465,7 @@ static func _beam(canvas: CanvasItem, glow: Dictionary, enemy: Dictionary, cente
 			var at := muzzle + Vector2.from_angle(facing.angle() + (float(i) - 2.5) * 0.5) * body * (1.4 - 1.3 * phase)
 			NeonCut.mote(canvas, glow, at, maxf(1.0, body * 0.05), colour, phase)
 	if firing > 0.0:
-		var fade := clampf(firing / (0.08 if infected else Special.LASER_DURATION), 0.0, 1.0)
+		var fade := clampf(firing / float(enemy.get("laser_full", 0.08 if infected else Special.LASER_DURATION)), 0.0, 1.0)
 		var width := beam_width * (0.25 + 0.75 * fade)
 		TriBatch.on(canvas).line(muzzle, far, Color(colour, 0.25 * fade), width * 3.2, false)
 		TriBatch.on(canvas).line(muzzle, far, Color(colour, 0.9 * fade), width, false)
