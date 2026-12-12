@@ -1881,16 +1881,28 @@ var _lite_line_colours := PackedColorArray()
 func lite_bodies() -> bool:
 	return quality >= 3
 
+## Whether this enemy is drawn as a plain lite body (quality 3): not bosses, heal crystals or what a boss calls up.
+func _lite_drawn(enemy: Dictionary, kind: int) -> bool:
+	return lite_bodies() and kind not in state.BossFlow.KINDS and not enemy.get("heal_crystal", false) and not enemy.get("boss_summoned", false)
+
+## The lite body's rim: a seven-cornered stone round `at`. The status coats, the hit flash and the aim outline follow this same
+## rim at quality 3, since there is no crystal drawing to read the shape from (P2-03: the ice coat fits the body there).
+func _lite_rim(enemy: Dictionary, at: Vector2) -> PackedVector2Array:
+	var r: float = float(enemy.radius) * DRAW_SCALE
+	var turn: float = float(enemy.get("rotation", 0.0)) + float(int(enemy.id) % 16) * 0.39
+	var rim := PackedVector2Array()
+	for k in LITE_SIDES: rim.append(at + Vector2.from_angle(turn + float(k) * TAU / float(LITE_SIDES)) * r * (0.86 + 0.14 * absf(sin(float(int(enemy.id) * 7 + k * 13)))))
+	return rim
+
+const LITE_SIDES := 7
+
 func _lite_body(enemy: Dictionary, kind: int, at: Vector2, hit: float) -> void:
 	var colour: Color = NeonKinds.colour_of(kind) if kind in NeonKinds.KINDS else (NeonSpecials.colour_of(kind == 5) if kind in Special.DASH_KINDS else ORDINARY_NAME_COLOUR.get(kind, Special.COLORS.get(kind, Color(0.7, 0.6, 1.0))))
 	if bool(enemy.get("infected",false)): colour = INFECTED
-	var r: float = float(enemy.radius) * DRAW_SCALE
-	var turn: float = float(enemy.get("rotation", 0.0)) + float(int(enemy.id) % 16) * 0.39
-	var sides := 7
+	var sides := LITE_SIDES
 	var lit := colour.lerp(Color.WHITE, 0.35 + 0.5 * hit)
 	var shade := colour.darkened(0.45).lerp(Color.WHITE, 0.4 * hit)
-	var rim := PackedVector2Array()
-	for k in sides: rim.append(at + Vector2.from_angle(turn + float(k) * TAU / float(sides)) * r * (0.86 + 0.14 * absf(sin(float(int(enemy.id) * 7 + k * 13)))))
+	var rim := _lite_rim(enemy, at)
 	for k in sides:
 		var j := (k + 1) % sides
 		var face_lit: bool = (rim[k] - at).dot(Vector2(-0.55, -0.85)) > 0.0
@@ -3493,7 +3505,8 @@ func _draw_world() -> void:
 		# A hit meteor trembles for the length of the flash; its hitbox does not move.
 		var shake := Vector2.ZERO
 		if hit_part > 0: shake = Vector2(Visuals.noise(int(enemy.id), int(state.elapsed * 90.0)) - 0.5, Visuals.noise(int(enemy.id) + 7, int(state.elapsed * 90.0)) - 0.5) * 2.0 * hit_part
-		if lite_bodies() and kind not in state.BossFlow.KINDS and not enemy.get("heal_crystal", false) and not enemy.get("boss_summoned", false):
+		var lite_drawn := _lite_drawn(enemy, kind)
+		if lite_drawn:
 			_lite_body(enemy, kind, Vector2(enemy.pos) + shake, hit_part)
 		elif enemy.get("heal_crystal",false):
 			BossPatternView.crystal(self, state, enemy, glows, hit_part)
@@ -3587,7 +3600,8 @@ func _draw_world() -> void:
 			var explicit: PackedVector2Array = _drawn_shape(enemy, kind)
 			var polys: Array = []
 			# (A neon-drawn kind follows what was drawn even when the old flat outline table also has an entry for it: that table does not match the crystals.)
-			if not explicit.is_empty(): polys = [explicit]
+			if lite_drawn: polys = [_lite_rim(enemy, Vector2(enemy.pos))] # quality 3: nothing was drawn to read; the coat fits the lite body
+			elif not explicit.is_empty(): polys = [explicit]
 			elif is_neon: polys = _drawn_polys(Vector2(enemy.pos), float(enemy.radius) * DRAW_SCALE * float(TARGET_REACH.get(kind, 1.25)))
 			if kind == 13:
 				# The crusher: its shards sit near the edge of the reach and its body swells, so the reach is wide; the drifting

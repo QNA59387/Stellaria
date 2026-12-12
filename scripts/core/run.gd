@@ -1592,6 +1592,11 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 			_swallow_release = false
 			get_viewport().set_input_as_handled()
 			return
+	# P2-03: a right click in the first moment the cards show (CARD_GATE_DELAY), or with a button held since they appeared, is
+	# swallowed like an early left click: 스위프트's parry press meant for the fight must not lift, break, swap or turn a card.
+	if event.is_action_pressed("reroll_card") and not card_gate_open():
+		get_viewport().set_input_as_handled()
+		return
 	# Right-click reroll (source main.py on_mouse_press / engine.py reroll_card).
 	# A special card with one level only has no further level to show: it does not turn over (user 2026-10-29).
 	# 2026-10-29 (user): the face is the next stage (stage 1 when none is owned); right click shows only the stages after it, then the
