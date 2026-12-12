@@ -2157,6 +2157,8 @@ const UPGRADE_DOUBLE_MAX_TIER := 3
 static func upgrade_odds(tier: int) -> Array:
 	return UPGRADE_ODDS[clampi(tier, 0, UPGRADE_ODDS.size() - 1)]
 var level_upgrades_left := 0
+## The run screen plays the lift's result sound itself when the charge ends (P5-03); a bare state sounds it at once.
+var upgrade_sound_deferred := false
 func upgrade_level_card(index: int) -> String:
 	if over or wish_reward_active or level_upgrades_left <= 0 or special_draw or chest_choices or perk_draw or index < 0 or index >= cards.size(): return ""
 	var card: Dictionary = cards[index]
@@ -2187,7 +2189,7 @@ func upgrade_level_card(index: int) -> String:
 		# Every card broken: a fresh offer, so a level-up never locks.
 		if cards.all(func(c: Dictionary) -> bool: return bool(c.get("destroyed", false))):
 			cards = draw_cards(available_cards(), offer_size())
-	event.emit("card_upgrade_" + result)
+	if not upgrade_sound_deferred: event.emit("card_upgrade_" + result)
 	return result
 
 ## The cards `card` may become `steps` rarities up: in the pool, not already on offer.

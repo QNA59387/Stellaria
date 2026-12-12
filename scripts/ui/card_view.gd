@@ -84,7 +84,7 @@ const GREY_SHADER := "shader_type canvas_item;\nvoid fragment() { float g = dot(
 func _process(_dt: float) -> void:
 	if run == null or index >= run.state.cards.size(): return
 	# A card broken by 등급 상승 turns black and white (2026-10-28).
-	var fx_on: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH
+	var fx_on: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < fx_charge(run, run.upgrade_fx) + run.UPGRADE_FLASH
 	var broken: bool = (bool(run.state.cards[index].get("destroyed", false)) and not fx_on) or (run.state.special_draw and _reverse >= 0.25)
 	if broken and material == null:
 		var grey := ShaderMaterial.new()
@@ -116,7 +116,7 @@ func _process(_dt: float) -> void:
 	var revealing: bool = revealed >= 0.0 and float(run.card_age) - revealed < FLIP_TIME + BURST_TIME
 	var moving: bool = not is_equal_approx(before_lift, _lift) or not is_equal_approx(before_dim, _dim) or not is_equal_approx(before_reverse, _reverse)
 	_redraw_elapsed += _dt
-	var upgrading: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < 1.6
+	var upgrading: bool = not run.upgrade_fx.is_empty() and int(run.upgrade_fx.index) == index and float(run.card_age) - float(run.upgrade_fx.start) < fx_charge(run, run.upgrade_fx) + run.UPGRADE_FLASH + run.UPGRADE_CLEAR + 0.1
 	var active: bool = float(run.card_age) < 3.0 or hovered or revealing or moving or upgrading or _denied() >= 0.0
 	# A glitch card keeps moving (2026-10-28 user request: its glitch should animate), redrawn at 30 Hz only.
 	var glitchy: bool = index < run.state.cards.size() and (run.state.cards[index].has("glitch") or bool(run.state.cards[index].get("glitch_family", false)))
@@ -159,6 +159,32 @@ func _update_emphasis(dt: float) -> void:
 func is_pointed() -> bool:
 	return _art_rect().has_point(get_local_mouse_position())
 
+## 등급 상승 timing (P5-03 [CARD-ENH-FX], Claude 값 2026-12-12): the whitening charge takes longer the higher the card's rarity before
+## the lift (일반 0.8 s as before → 신화 1.8 s), and on a fail or a break the gauge climbs almost to the top, hangs, then drops.
+const LIFT_CHARGE_BY_TIER := [0.8, 0.9, 1.05, 1.25, 1.5, 1.8]
+const LIFT_FAIL_PEAK := 0.93 # how close a failing gauge gets
+const LIFT_FAIL_TURN := 0.78 # the share of the charge it spends climbing to that peak
+const LIFT_FAIL_DROP := 0.18 # where it has fallen to when the charge ends
+
+## How long the charge lasts for a card of rarity `tier` (before the lift).
+static func lift_charge(tier: int) -> float:
+	return float(LIFT_CHARGE_BY_TIER[clampi(tier, 0, LIFT_CHARGE_BY_TIER.size() - 1)])
+
+## The charge time of the running lift `fx` (its own, or the screen's UPGRADE_CHARGE for an effect made without one).
+static func fx_charge(screen, fx: Dictionary) -> float:
+	return float(fx.charge) if fx.has("charge") else float(screen.UPGRADE_CHARGE)
+
+## How full the gauge is at `u` (0..1 of the charge): a success fills steadily to the top; a fail or a break eases up to
+## LIFT_FAIL_PEAK, never touching the top, then falls back to LIFT_FAIL_DROP before the red / black flash.
+static func lift_gauge(u: float, result: String) -> float:
+	u = clampf(u, 0.0, 1.0)
+	if result != "fail" and result != "break": return u
+	if u < LIFT_FAIL_TURN:
+		var climb := u / LIFT_FAIL_TURN
+		return LIFT_FAIL_PEAK * (1.0 - (1.0 - climb) * (1.0 - climb)) # slows as it nears the top
+	var fall := (u - LIFT_FAIL_TURN) / (1.0 - LIFT_FAIL_TURN)
+	return lerpf(LIFT_FAIL_PEAK, LIFT_FAIL_DROP, fall * fall) # hangs, then drops
+
 static func suspense_time(tier: int) -> float:
 	return float(SUSPENSE[clampi(tier, 0, SUSPENSE.size() - 1)])
 
@@ -190,7 +216,7 @@ func _is_perk() -> bool:
 
 func _tier() -> int:
 	var fx: Dictionary = run.upgrade_fx
-	if not fx.is_empty() and int(fx.index) == index and fx.has("before") and float(run.card_age) - float(fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH:
+	if not fx.is_empty() and int(fx.index) == index and fx.has("before") and float(run.card_age) - float(fx.start) < fx_charge(run, fx) + run.UPGRADE_FLASH:
 		return clampi(int(fx.before.tier), 0, TIER_COLORS.size() - 1) # the old rarity until the flash
 	return clampi(int(run.state.cards[index].tier), 0, TIER_COLORS.size() - 1)
 
@@ -399,7 +425,7 @@ func _draw() -> void:
 	var card: Dictionary = run.state.cards[index]
 	# While 등급 상승 is still whitening or flashing, the old card is shown; the new one appears as the colour clears.
 	var fx: Dictionary = run.upgrade_fx
-	if not fx.is_empty() and int(fx.index) == index and float(run.card_age) - float(fx.start) < run.UPGRADE_CHARGE + run.UPGRADE_FLASH and fx.has("before"):
+	if not fx.is_empty() and int(fx.index) == index and float(run.card_age) - float(fx.start) < fx_charge(run, fx) + run.UPGRADE_FLASH and fx.has("before"):
 		card = fx.before
 	var tier := _tier()
 	var hovered := _art_rect().has_point(get_local_mouse_position()) and dealt >= 1.0
@@ -746,17 +772,22 @@ func _draw_upgrade_fx(rect: Rect2) -> void:
 	if fx.is_empty() or int(fx.index) != index: return
 	var t: float = float(run.card_age) - float(fx.start)
 	if t < 0.0: return # stale future-timestamp FX must never paint a card white
-	var charge: float = run.UPGRADE_CHARGE
+	var charge: float = fx_charge(run, fx)
 	var flash: float = run.UPGRADE_FLASH
 	var clear: float = run.UPGRADE_CLEAR
 	if t > charge + flash + clear: return
 	var shape := _cut_points(rect)
 	if t < charge:
+		# The gauge (P5-03): a white tide rising up the card; a failing one stops just short of the top and sinks, its line reddening.
 		var u := t / charge
-		draw_colored_polygon(shape, Color(1, 1, 1, 0.92 * u * u))
-		var y := rect.end.y - rect.size.y * u
-		draw_line(Vector2(rect.position.x + 6.0, y), Vector2(rect.end.x - 6.0, y), Color(1, 1, 1, 0.9), 3.0, true)
-		draw_polyline(_closed(shape), Color(1, 1, 1, 0.5 + 0.5 * u), 2.0 + 4.0 * u + sin(t * 60.0) * u, true)
+		var g := lift_gauge(u, String(fx.result))
+		var sinking := 0.0
+		if String(fx.result) in ["fail", "break"] and u > LIFT_FAIL_TURN: sinking = (u - LIFT_FAIL_TURN) / (1.0 - LIFT_FAIL_TURN)
+		var line := Color(1, 1, 1, 0.9).lerp(Color(1.0, 0.3, 0.3, 0.95), sinking)
+		draw_colored_polygon(shape, Color(1, 1, 1, 0.92 * g * g))
+		var y := rect.end.y - rect.size.y * g
+		draw_line(Vector2(rect.position.x + 6.0, y), Vector2(rect.end.x - 6.0, y), line, 3.0, true)
+		draw_polyline(_closed(shape), Color(line, 0.5 + 0.5 * g), 2.0 + 4.0 * g + sin(t * 60.0) * g, true)
 		return
 	var colour: Color = {"success": Color(0.25, 1.0, 0.45), "jackpot": Color(1.0, 0.85, 0.3), "fail": Color(1.0, 0.25, 0.25), "break": Color(0.02, 0.02, 0.03)}.get(String(fx.result), Color.WHITE)
 	if t < charge + flash:

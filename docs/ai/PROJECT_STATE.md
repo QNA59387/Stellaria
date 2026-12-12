@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-12 P5-03 CARD-ENH-FX (Claude Duet, 브랜치 claude/titan-piercer-perks): 강화 충전 시간이 등급별로 0.8→1.8초, 실패·파괴 게이지는 93%까지 올랐다가 떨어짐, 결과 소리는 번쩍임 때(클릭 즉시 아님), 대성공 소리 연결. lift_fx_test 33/0. 화면 캡처는 렌더링 없어 미확인.
+
 > 2026-12-12 P5-01 SCORE-KILL (Claude Duet, 브랜치 claude/titan-piercer-perks): 처치 점수 = 기본 점수 × 강도(√(체력 비율 × 공격 비율): 시간 성장·난이도·증폭 포함) × 감염 ×3 × 콤보(그대로), Claude 값(scripts/core/score_rules.gd). score_rules_test 26/0. 무적 봇 어려움 15분: 예전 27.6만 → 새 규칙 109만(100만 점 불가능 해금은 최종 보스 뒤 몇 분 버텨야 닿는 목표로 남음).
 
 > 2026-12-12 HACK-AUDIT (Claude Duet, 브랜치 claude/titan-piercer-perks, 은찬 님 요청): 해킹된 적 19종 자기 공격 점검 — 소형·중형·대형 몸통 박치기(기본탄 대신), 연속 돌진 연쇄 돌진, 해킹 프리즘의 옛 적대 고리 제거와 보라 고리가 적 탄·레이저·충격파에 부서짐, 해킹 방패 판이 함선을 때리던 것 수정. hack_every_kind_test 146/0.

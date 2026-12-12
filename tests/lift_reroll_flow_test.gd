@@ -35,7 +35,9 @@ func run() -> void:
 		if is_instance_valid(v) and v.get_parent() is Control: (v.get_parent() as Control).queue_redraw()
 	await frames(10)
 	check(not r.upgrade_fx.is_empty() and float(r.upgrade_fx.start) == fx_start, "hovering or redrawing other cards does not restart or cut the lift")
-	var until := Time.get_ticks_msec() + 1700
+	# The charge is longer for a rarer card (P5-03): wait for this lift's own length.
+	var lift_time: float = float(r.upgrade_fx.get("charge", r.UPGRADE_CHARGE)) + r.UPGRADE_FLASH + r.UPGRADE_CLEAR
+	var until := Time.get_ticks_msec() + int(lift_time * 1000.0) + 500
 	while Time.get_ticks_msec() < until: await process_frame
 	check(not r._cards_busy(1), "after the lift the cards are free again")
 	# 2026-10-30 user bug: a lift right after the cards are dealt (card_age under the flip time) left the card face down under white.

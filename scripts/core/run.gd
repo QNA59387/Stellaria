@@ -169,6 +169,7 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	state.setup(App.source_catalog)
+	state.upgrade_sound_deferred = true # the lift's result sound plays at the flash (_sound_lift, P5-03)
 	state.difficulty_id = App.difficulty
 	state.apply_ship(App.selected_ship)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
@@ -454,6 +455,7 @@ func _physics_process(dt: float) -> void:
 	if modal_kind != "cards": pass
 	elif not state.cards.is_empty() and modal_kind == "cards":
 		card_age += dt # the special draw plays like the ordinary one
+		_sound_lift(false)
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
 		var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
 		var warn_now: bool = left <= CARD_AUTO_WARNING_TIME and not state.special_draw and not state.chest_choices
@@ -1415,6 +1417,7 @@ func _show_cards() -> void:
 	var continuing_special: bool = state.special_draw and state.special_picks > 0 and not card_key.is_empty()
 	if key != card_key and not continuing_special:
 		# A new draw or a reroll restarts the reveal clock (source card_key / reroll_card).
+		_sound_lift(true)
 		upgrade_fx.clear() # never carry a completed lift animation into a new offer
 		card_key = key
 		card_age = 0.0
@@ -1637,7 +1640,7 @@ func _card_gui_input(event: InputEvent, index: int) -> void:
 func _cards_busy(index: int) -> bool:
 	if not upgrade_fx.is_empty():
 		var fx_elapsed: float = card_age - float(upgrade_fx.start)
-		if fx_elapsed >= 0.0 and fx_elapsed < UPGRADE_CHARGE + UPGRADE_FLASH + UPGRADE_CLEAR: return true
+		if fx_elapsed >= 0.0 and fx_elapsed < CardView.fx_charge(self, upgrade_fx) + UPGRADE_FLASH + UPGRADE_CLEAR: return true
 	if card_replaced_at.has(index) and card_age - float(card_replaced_at[index]) < CardView.DEAL_TIME + CardView.FLIP_TIME + 0.2: return true
 	return false
 
@@ -1659,7 +1662,7 @@ func _reroll_level_card(index: int) -> void:
 ## 등급 상승 on one card: success turns it over again as its new self; a fail or a break keeps it face up (a break greys it).
 ## The running 등급 상승 effect on one card: {index, start (card_age), result}; CardView draws it.
 var upgrade_fx: Dictionary = {}
-const UPGRADE_CHARGE := 0.8
+const UPGRADE_CHARGE := 0.8 # a 일반 card's charge; each lift carries its own by rarity (CardView.lift_charge, P5-03)
 const UPGRADE_FLASH := 0.35
 const UPGRADE_CLEAR := 0.35
 
@@ -1674,12 +1677,15 @@ func _upgrade_level_card(index: int) -> void:
 	if result == "": return
 	var redrawn: bool = state.cards.map(func(c: Dictionary) -> String: return String(c.id)) != previous_ids and result == "break"
 	_show_cards()
-	if redrawn: return # every card broke: a fresh offer with its own reveal
+	if redrawn:
+		state.event.emit("card_upgrade_" + result) # every card broke: a fresh offer with its own reveal, the sound at once
+		return
 	card_age = previous_age
 	manual_reveals = previous_reveals
-	# 2026-10-29 (user): no re-deal -- the card stays face up, whitens over UPGRADE_CHARGE s, flashes the result colour
-	# (green success, red fail, black break) and clears onto what it became.
-	upgrade_fx = {"index": index, "start": card_age, "result": result, "before": before}
+	# 2026-10-29 (user): no re-deal -- the card stays face up, whitens over its charge, flashes the result colour
+	# (green success, red fail, black break) and clears onto what it became. P5-03: the charge is longer for a rarer card,
+	# and the result's sound waits for the flash (_sound_lift) so it does not give the result away while the gauge climbs.
+	upgrade_fx = {"index": index, "start": card_age, "result": result, "before": before, "charge": CardView.lift_charge(int(before.get("tier", 0)))}
 	if index < manual_reveals.size():
 		# Failure and destruction must remain readable.  Older input could activate the
 		# control while its card was still face-down, leaving an unknown but clickable card.
@@ -1687,6 +1693,14 @@ func _upgrade_level_card(index: int) -> void:
 		card_replaced_at.erase(index)
 	if card_hint != null and is_instance_valid(card_hint):
 		card_hint.text = {"success": "강화 성공!", "jackpot": "대성공! 두 등급 상승", "fail": "강화 실패 · 그대로 유지", "break": "카드가 파괴되었습니다"}[result]
+
+## The running lift's result sound, once, when its charge ends and the colour flashes (or at once when `now`, e.g. a new offer
+## replaces the cards mid-charge). The state holds the sound back on this screen (RunState.upgrade_sound_deferred).
+func _sound_lift(now: bool) -> void:
+	if upgrade_fx.is_empty() or bool(upgrade_fx.get("sounded", false)) or not upgrade_fx.has("result"): return
+	if not now and card_age - float(upgrade_fx.start) < CardView.fx_charge(self, upgrade_fx): return
+	upgrade_fx.sounded = true
+	state.event.emit("card_upgrade_" + String(upgrade_fx.result))
 
 ## The reveal time of a card shown as already turned over. A negative reveal time means face down, so this never goes below 0: early
 ## in a draw (card_age under the flip time) a lift or reroll used to store a negative time, leaving the card covered in white and every
