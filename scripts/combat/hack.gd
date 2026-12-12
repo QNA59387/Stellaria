@@ -40,11 +40,15 @@ const CARDS := [
 		"description": "해킹탄이 터지며\n주위 적을 모두 해킹"},
 ]
 
+## The upgrades that work for a ship that hacks by itself (스펙터, hack_ship) without the entry card: the rest change the hack shot,
+## which only the entry card fires.
+const SHIP_HACK_EFFECTS := ["hack_time", "hack_power", "hack_max"]
+
 static func allowed(stats: Dictionary, card: Dictionary) -> bool:
 	if not String(card.get("id", "")).begins_with("hack_"): return true
 	if String(card.effect) == "hack": return float(stats.get("hack", 0.0)) <= 0.0
-	# 스펙터 hacks by itself (hack_ship): the hack upgrades work without the entry card.
-	return float(stats.get("hack", 0.0)) > 0.0 or float(stats.get("hack_ship", 0.0)) > 0.0
+	if float(stats.get("hack", 0.0)) > 0.0: return true
+	return float(stats.get("hack_ship", 0.0)) > 0.0 and String(card.effect) in SHIP_HACK_EFFECTS
 
 static func is_hacked(enemy: Dictionary) -> bool:
 	return int(enemy.get("hacked_left", 0)) > 0
@@ -66,6 +70,11 @@ static func length(s: RefCounted) -> int:
 
 static func power(s: RefCounted) -> float:
 	return POWER[clampi(int(s.stat("hack_power")), 0, POWER.size() - 1)]
+
+## How much faster hacked meteors' attack clocks run (스펙터's 루트 권한); each clock runs on the meteor's own time, so freezes and
+## stuns hold it as usual.
+static func attack_rate(s: RefCounted) -> float:
+	return float(s.ship_module.hack_attack_rate()) if s.ship_module != null else 1.0
 
 static func hacked_count(s: RefCounted) -> int:
 	var n := 0
@@ -208,7 +217,7 @@ static func ally_target(s: RefCounted, from: Vector2, exclude: int = -1) -> Dict
 	if not target.is_empty() or s.ship_module == null or not s.ship_module.hack_infighting(): return target
 	var best := INF
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or int(enemy.id) == exclude or bool(enemy.get("untargetable", false)) or not s.field.has_point(enemy.pos): continue
+		if enemy.hp <= 0 or int(enemy.id) == exclude or bool(enemy.get("untargetable", false)) or int(enemy.kind) == 24 or not s.field.has_point(enemy.pos): continue
 		var d: float = from.distance_to(enemy.pos)
 		if d < best: best = d; target = enemy
 	return target
@@ -296,6 +305,8 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 	e.warning = 0.0
 	e.dash = 0.0
 	e.laser = 0.0
+	# The shooting kinds' own clock (EnemyCombat.advance runs it by dt after this): the faster share on top.
+	if kind in [6, 7, 8] and e.has("attack"): e.attack = float(e.attack) - dt * (attack_rate(s) - 1.0)
 	if kind in DASH_KINDS:
 		_ally_dash(s, e, dt)
 		return true
@@ -336,7 +347,7 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 			s.enemies.erase(e)
 		return true
 	if kind == 21:
-		e.hack_hatch = float(e.get("hack_hatch", 0.4)) - dt
+		e.hack_hatch = float(e.get("hack_hatch", 0.4)) - dt * attack_rate(s)
 		if float(e.hack_hatch) <= 0.0 and s.has_minion_slot() and not s.BossFlow.fighting(s):
 			e.hack_hatch = HATCH_PERIOD
 			var child: Dictionary = s.spawn_enemy(Vector2(e.pos) + to.normalized() * float(e.radius), 1)
@@ -391,7 +402,7 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 			e.hack_dash = "dash"
 			s.event.emit("enemy_dash")
 		return
-	e.hack_dash_t = float(e.get("hack_dash_t", 0.6)) - dt
+	e.hack_dash_t = float(e.get("hack_dash_t", 0.6)) - dt * attack_rate(s)
 	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty(): return
 	e.hack_look = target.pos
@@ -403,7 +414,7 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 ## A hacked 레이저 (2026-12-11 user): it charges ALLY_LASER_CHARGE s at the nearest enemy (a thin violet line), then fires a violet
 ## beam to the edge of the field that hits every enemy on it once.
 static func _ally_laser(s: RefCounted, e: Dictionary, target: Dictionary, dt: float) -> void:
-	e.hack_laser_t = float(e.get("hack_laser_t", 1.0)) - dt
+	e.hack_laser_t = float(e.get("hack_laser_t", 1.0)) - dt * attack_rate(s)
 	if e.has("hack_laser_aim"):
 		e.hack_look = e.hack_laser_aim
 		if float(e.hack_laser_t) > 0.0: return
@@ -445,7 +456,7 @@ static func amp_on(s: RefCounted) -> bool:
 ## patterns stay disabled; instead they fire a clear purple ally shot at the nearest unhacked enemy.
 static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if not is_hacked(e) or int(e.kind) in [6, 7, 8] or int(e.kind) in TOOL_KINDS or bool(e.get("hack_rammer", false)) or dt <= 0.0: return
-	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt
+	e.hack_ally_attack = float(e.get("hack_ally_attack", 0.0)) - dt * attack_rate(s)
 	if float(e.hack_ally_attack) > 0.0: return
 	var target := ally_target(s, e.pos, int(e.id))
 	if target.is_empty():

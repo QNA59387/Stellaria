@@ -6,10 +6,11 @@ extends "res://scripts/ships/ship_module.gd"
 ##   Trait 백도어: a meteor that dies while hacked fires its attack once more -- BACKDOOR_SHOTS ally shots at the nearest enemies.
 ##   Start upgrades: (1) 봇넷: +2 hacked at once, hacks 30% shorter; (2) 과부하: the release burst 150% -> 250%; (3) 루트 권한: five
 ##     marks on a boss seal its attacks 3 s and it takes +20% (once every 30 s a boss), and hacked meteors attack 40% faster.
-##   Every release burst also splashes RELEASE_SPLASH of itself on enemies within RELEASE_RADIUS (x1.5 during the ultimate).
+##   Every release burst also splashes RELEASE_SPLASH of itself on enemies within RELEASE_RADIUS (x1.5 for the ultimate's release);
+##     a hacked one takes it as a held hit. A meteor its own release burst kills dies hacked (백도어, 바이러스 확산).
 ##   Ultimate 시스템 장악 ULT_TIME s: every ordinary meteor is hacked, newcomers too; with no unhacked enemy left they fight each other;
 ##     the ship's hits on hacked meteors land in full at once and are held as usual (drip and the release burst still come); at the end
-##     they are all released.
+##     they are all released (one hacked before keeps the rest of its own hack), each back to its own attacks only after a moment.
 ##   Perks: 바이러스 확산 (a marked or hacked meteor's death gives the nearest enemy 3 marks), 원격 제어 (hacks last 50% longer),
 ##     좀비 네트워크 (lines between hacked meteors hurt enemies on them), 백업 복원 (a fatal hit: a hacked meteor is spent and the ship
 ##     comes back at half health; every 120 s).
@@ -31,6 +32,9 @@ const BOSSLIKE := [13, 14, 24, 26]
 
 const ULT_TIME := 5.0
 const ULT_SPLASH := 1.5
+const ULT_HOLD := 999 # hacked_left while the ultimate holds a meteor
+const ULT_WAKE_MIN := 0.8 # a meteor let go at the end attacks again after 0.8-1.6 s (not all of them at once)
+const ULT_WAKE_MAX := 1.6
 
 const VIRUS_MARKS := 3
 const VIRUS_REACH := 220.0
@@ -45,7 +49,8 @@ const TONE := Color(0.82, 0.45, 1.0)
 const CODE := Color(0.55, 1.0, 0.75)
 
 var ult_time := 0.0
-var ult_hacked := {} # enemy id -> true: hacked by the ultimate
+var ult_hacked := {} # enemy id -> what was left of its own hack when the ultimate took it (0: not hacked before)
+var _ending := false # the ultimate is letting them all go (its release loop)
 var root_ready := {} # boss id -> elapsed it may be sealed again
 var net_tick := 0.0
 var backup_ready_at := 0.0
@@ -79,13 +84,23 @@ func hack_through() -> bool:
 func hack_infighting() -> bool:
 	return ult_time > 0.0
 
-## A release burst of `burst` on `enemy`: it splashes on the enemies around.
+## 루트 권한: hacked meteors attack 40% faster (Hack runs their attack clocks this much faster, on their own time).
+func hack_attack_rate() -> float:
+	return 1.0 + ROOT_RATE if _upgrade("su_spectre_root") else 1.0
+
+## A release burst of `burst` on `enemy`: it splashes on the enemies around -- a hacked one takes it as a held hit, like any hit,
+## except in the ultimate's release, where everything takes it at once (held, the splashes would swell the bursts still to come).
+## A burst that kills the meteor counts as a hacked death (백도어, 바이러스 확산): its hack ended only a moment before the burst.
 func on_hack_release(enemy: Dictionary, burst: float) -> void:
 	if burst <= 0.0: return
-	var radius := RELEASE_RADIUS * (ULT_SPLASH if ult_time > 0.0 else 1.0)
+	if enemy.hp <= 0: enemy.hack_died = true
+	var radius := RELEASE_RADIUS * (ULT_SPLASH if ult_time > 0.0 or _ending else 1.0)
 	for other: Dictionary in near(enemy.pos, enemy.pos, radius):
 		if other == enemy or other.hp <= 0 or int(other.id) < 0 or bool(other.get("untargetable", false)): continue
 		if Vector2(other.pos).distance_to(enemy.pos) > radius + float(other.radius): continue
+		if s.Hack.is_hacked(other) and not _ending:
+			s.Hack.defer(other, burst * RELEASE_SPLASH)
+			continue
 		s.Effects.hit(s, "hack", other, burst * RELEASE_SPLASH, false, true, "hack_burst")
 	s.effect.emit("hack_blast", enemy.pos, Vector2.ZERO, radius)
 
@@ -105,6 +120,7 @@ func add_marks(enemy: Dictionary, count: int) -> void:
 		if _upgrade("su_spectre_root") and int(enemy.kind) in [13, 14] and float(s.elapsed) >= float(root_ready.get(int(enemy.id), 0.0)):
 			root_ready[int(enemy.id)] = float(s.elapsed) + ROOT_EVERY
 			enemy.seal_until = maxf(float(enemy.get("seal_until", -1.0)), float(s.elapsed) + ROOT_SEAL)
+			enemy.seal_length = float(enemy.seal_until) - float(s.elapsed) # the seal ring's full length
 			enemy.vuln = maxf(float(enemy.get("vuln", 0.0)) if float(enemy.get("vuln_until", -1.0)) > float(s.elapsed) else 0.0, ROOT_VULN)
 			enemy.vuln_until = float(s.elapsed) + ROOT_SEAL
 			enemy.hack_marks = 0
@@ -116,7 +132,7 @@ func add_marks(enemy: Dictionary, count: int) -> void:
 
 # --- 백도어 and 바이러스 확산 -------------------------------------------------------------------------------------------------
 func on_kill(enemy: Dictionary) -> void:
-	var was_hacked: bool = s.Hack.is_hacked(enemy)
+	var was_hacked: bool = s.Hack.is_hacked(enemy) or bool(enemy.get("hack_died", false))
 	if was_hacked: _backdoor(enemy)
 	if _perk("perk_spectre_virus") and (was_hacked or int(enemy.get("hack_marks", 0)) > 0):
 		var next: Dictionary = {}
@@ -150,12 +166,6 @@ func _backdoor(enemy: Dictionary) -> void:
 # --- every tick -------------------------------------------------------------------------------------------------------------
 func step(dt: float) -> void:
 	if s.over: return
-	# 루트 권한: hacked meteors attack 40% faster (their attack clocks run on).
-	if _upgrade("su_spectre_root"):
-		for enemy: Dictionary in s.enemies:
-			if enemy.hp <= 0 or not s.Hack.is_hacked(enemy): continue
-			if enemy.has("attack"): enemy.attack = float(enemy.attack) - dt * ROOT_RATE
-			if enemy.has("hack_ally_attack"): enemy.hack_ally_attack = float(enemy.hack_ally_attack) - dt * ROOT_RATE
 	if _perk("perk_spectre_network"): _step_network(dt)
 	else: _links = []
 
@@ -203,9 +213,10 @@ func ultimate() -> void:
 func _take_all() -> void:
 	for enemy: Dictionary in s.enemies:
 		if not s.Hack.hackable(enemy): continue
+		var id := int(enemy.id)
+		if not ult_hacked.has(id): ult_hacked[id] = int(enemy.hacked_left) if s.Hack.is_hacked(enemy) else 0
 		if not s.Hack.is_hacked(enemy): s.Hack.apply(s, enemy)
-		enemy.hacked_left = 999 # held by the ultimate (it lets them go at its end)
-		ult_hacked[int(enemy.id)] = true
+		enemy.hacked_left = ULT_HOLD # held by the ultimate (it lets them go at its end)
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -214,8 +225,19 @@ func step_ultimate(dt: float) -> void:
 		_take_all()
 		return
 	ult_time = 0.0
-	for enemy: Dictionary in s.enemies:
-		if ult_hacked.has(int(enemy.id)) and enemy.hp > 0 and s.Hack.is_hacked(enemy): s.Hack.release(s, enemy)
+	_ending = true
+	for enemy: Dictionary in s.enemies.duplicate():
+		if enemy.hp <= 0 or not s.Hack.is_hacked(enemy): continue
+		var id := int(enemy.id)
+		# Hacked apart from the ultimate in its last tick: keeps its own hack (one hatched from a held meteor took the hold: let go).
+		if not ult_hacked.has(id) and int(enemy.hacked_left) < ULT_HOLD / 2: continue
+		var own := int(ult_hacked.get(id, 0))
+		if own > 0:
+			enemy.hacked_left = own # hacked before the ultimate: the rest of its own hack
+			continue
+		s.Hack.release(s, enemy)
+		if enemy.has("attack"): enemy.attack = maxf(float(enemy.attack), s.rng.randf_range(ULT_WAKE_MIN, ULT_WAKE_MAX))
+	_ending = false
 	ult_hacked = {}
 
 func ult_left() -> float:
@@ -227,21 +249,27 @@ func ult_total() -> float:
 # --- 백업 복원 ---------------------------------------------------------------------------------------------------------------
 func save_from_death() -> bool:
 	if not _perk("perk_spectre_backup") or float(s.elapsed) < backup_ready_at: return false
-	var spent: Dictionary = {}
-	for enemy: Dictionary in s.enemies:
-		if enemy.hp > 0 and s.Hack.is_hacked(enemy):
-			spent = enemy
-			break
+	var spent := _backup_pick()
 	if spent.is_empty(): return false
 	backup_ready_at = float(s.elapsed) + BACKUP_RECHARGE
 	spent.hacked_left = 0
 	spent.hack_debt = []
+	if int(spent.kind) == 16: spent.mine_detonated = true # spent, not blown: it does not arm and go off by the revived ship
 	spent.hp = 0.0 # spent for the ship: its death loop takes it (no backdoor shot: it is no longer hacked)
 	s.effect.emit("hack_burst", spent.pos, Vector2.ZERO, float(spent.radius) * 2.0)
 	s.effect.emit("chain", spent.pos, Vector2(s.player), 0.0)
 	s.hp = maxf(1.0, float(s.max_hp) * BACKUP_HEALTH)
 	s._revived()
 	return true
+
+## The hacked meteor 백업 복원 spends: any but a 지뢰 first, and never a mine already set to blow.
+func _backup_pick() -> Dictionary:
+	var mine: Dictionary = {}
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or not s.Hack.is_hacked(enemy) or bool(enemy.get("untargetable", false)): continue
+		if int(enemy.kind) != 16: return enemy
+		if mine.is_empty() and not bool(enemy.get("mine_pending", false)) and not bool(enemy.get("mine_armed", false)): mine = enemy
+	return mine
 
 # --- drawing ----------------------------------------------------------------------------------------------------------------
 func draw(canvas: Node2D, glows: Array) -> void:

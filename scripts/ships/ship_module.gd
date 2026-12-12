@@ -125,6 +125,10 @@ func hack_through() -> bool:
 func hack_infighting() -> bool:
 	return false
 
+## How much faster hacked meteors' attack clocks run (스펙터's 루트 권한: 1.4).
+func hack_attack_rate() -> float:
+	return 1.0
+
 ## A hacked meteor's release burst of `burst` just landed on `enemy` (스펙터 splashes it round).
 func on_hack_release(_enemy: Dictionary, _burst: float) -> void:
 	pass

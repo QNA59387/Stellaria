@@ -745,6 +745,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				# made it dash a tick after the seal); a dash under way goes on along its line.
 				if String(enemy.rush_stage) == "warning": enemy.warning = maxf(float(enemy.warning), 0.05)
 			else:
+				# A boss caught in a telegraph drops that move (a zeroed warning alone made BossFlow fire it at once).
+				if int(enemy.kind) in BossFlow.KINDS and int(enemy.get("move", 0)) != 0 and float(enemy.get("warning", 0.0)) > 0.0: BossFlow._cancel_move(self, enemy)
 				enemy.warning = 0.0
 				enemy.dash = 0.0
 			enemy.laser = 0.0

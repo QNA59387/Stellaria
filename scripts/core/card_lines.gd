@@ -242,10 +242,19 @@ static func group_of(card: Dictionary) -> String:
 	var tags := Synergy.tags_of(card)
 	return NEUTRAL if tags.is_empty() else String(tags[0])
 
-## Draw odds in percent for every group, for the chosen attribute. Seven attributes at 5, neutral at 40, the chosen one +25.
+## Draw odds in percent for every group, for the chosen attribute: the chosen one 25%, each other attribute 2%, 해킹 its fixed 5%,
+## neutral the rest. A ship whose own attribute is 해킹 (스펙터) has it as its chosen attribute like any other: 해킹 25%, the seven
+## others 2% each, neutral the rest.
 static func odds(chosen: String) -> Dictionary:
 	var weights := {}
 	var total := 0.0
+	if chosen == HACK:
+		for group: String in GROUPS: weights[group] = BASE_WEIGHT
+		weights[HACK] = BASE_WEIGHT + CHOSEN_BONUS
+		weights[NEUTRAL] = 0.0
+		for group: String in weights: total += float(weights[group])
+		weights[NEUTRAL] = 100.0 - total
+		return weights
 	for group: String in GROUPS:
 		if group == HACK: continue
 		var weight: float = NEUTRAL_WEIGHT if group == NEUTRAL else BASE_WEIGHT

@@ -91,6 +91,7 @@ func verify() -> void:
 	var boss: Dictionary = s.spawn_enemy(Vector2(800, 300), 13)
 	boss.max_hp = 1.0e8; boss.hp = 1.0e8
 	s.hostile.append({"pos": Vector2(640, 400), "velocity": Vector2.ZERO, "damage": 1.0, "radius": 5.0, "source": 0, "age": 0.0, "owner": -1})
+	s.BossMoves.begin(s, boss, s.BossFlow.BossPatterns.next(s.rng, boss, int(boss.phase))) # in its first telegraph
 	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
 	s.hurt(1000.0)
 	check(not s.dying and absf(s.hp - 50.0) < 0.5, "비상 방전: back at half health")
@@ -100,6 +101,7 @@ func verify() -> void:
 	check(beyond.hp == beyond.max_hp, "not beyond 450")
 	check(Vector2(close.pos).distance_to(s.player) >= Splitter.CLEAR_GAP + float(close.radius) - 1.0, "one right beside the ship is set apart first")
 	check(float(boss.get("seal_until", -1.0)) > s.elapsed and not bool(boss.get("stun_hold", false)), "a boss is sealed, not stunned")
+	check(int(boss.get("move", 0)) == 0, "and its telegraphed move is dropped, not fired")
 	var held_at := Vector2(near_far.pos)
 	near_far.velocity = Vector2(100, 0)
 	step(s, 1.0, false)

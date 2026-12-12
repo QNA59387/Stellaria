@@ -239,7 +239,9 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 		if bonus > 0.0: s.Effects.hit(s, "main", enemy, float(bullet.damage) * bonus, false, true, "burn")
 
 static func _interrupt_attacks(s: RefCounted, target: Dictionary) -> void:
-	# Movement remains available, but every active attack state stops immediately.
+	# Movement remains available, but every active attack state stops immediately (a boss drops its move too: a zeroed warning
+	# alone made BossFlow fire a telegraphed move at once, and a move under way played on).
+	if int(target.kind) in s.BossFlow.KINDS and int(target.get("move", 0)) != 0: s.BossFlow._cancel_move(s, target)
 	target.warning = 0.0; target.dash = 0.0; target.laser = 0.0
 	target.attack = maxf(float(target.get("attack", 0.0)), 0.3)
 	for key: String in ["pattern", "pattern_step", "move_id", "charge", "beam"]: target.erase(key)
