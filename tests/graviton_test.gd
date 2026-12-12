@@ -65,7 +65,7 @@ func verify() -> void:
 	m.open(Vector2(640, 300), 1.0)
 	m.open(Vector2(700, 300), 1.0)
 	m.open(Vector2(600, 330), 1.0)
-	check(m.singularities.size() == 1 and is_equal_approx(float(m.singularities[0].stack), 3.0), "singularities that touch merge (three into one)")
+	check(m.singularities.size() == 1 and is_equal_approx(m.stack_of(m.singularities[0]), 3.0), "singularities that touch merge (three into one)")
 	check(is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * sqrt(3.0)), "radius r0 x sqrt(3)")
 	var inner := rock(s, Vector2(640, 300))
 	step(s, 1.0 / 60.0, false) # the first tick comes at once
@@ -78,7 +78,7 @@ func verify() -> void:
 	s = fresh("su_graviton_horizon")
 	m = s.ship_module
 	m.open(Vector2(640, 300), 1.0)
-	check(is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * 1.4) and is_equal_approx(float(m.singularities[0].time), Graviton.SING_TIME + 1.0), "사건의 지평선: radius +40%, +1 s")
+	check(is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * 1.4) and is_equal_approx(m.time_of(m.singularities[0]), Graviton.SING_TIME + 1.0), "사건의 지평선: radius +40%, +1 s")
 	s = fresh("su_graviton_lens")
 	m = s.ship_module
 	var lensed := rock(s, Vector2(660, 300))
@@ -89,9 +89,9 @@ func verify() -> void:
 	m = s.ship_module
 	for k in 4: rock(s, Vector2(600 + 25 * k, 300))
 	m.open(Vector2(640, 300), 1.0)
-	var time_before: float = float(m.singularities[0].time)
+	var time_before: float = m.time_of(m.singularities[0])
 	step(s, 0.05, false)
-	check(int(m.singularities[0].inside) == 4 and float(m.singularities[0].time) > time_before - 0.05 + 4.0 * Graviton.AMP_TIME - 0.01, "중력 증폭: four inside, +0.15 s each")
+	check(int(m.singularities[0].inside) == 4 and m.time_of(m.singularities[0]) > time_before - 0.05 + 4.0 * Graviton.AMP_TIME - 0.01, "중력 증폭: four inside, +0.15 s each")
 	check(is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * 1.2) and is_equal_approx(m._amp(m.singularities[0]), 1.32), "and +5% radius, +8% damage each")
 	# --- the black hole -----------------------------------------------------------------------------------------------------
 	s = fresh()
@@ -118,9 +118,9 @@ func verify() -> void:
 	m = s.ship_module
 	s.stats["perk_graviton_chain"] = 1.0
 	m.open(Vector2(640, 300), 1.0)
-	m.singularities[0].time = 0.01
+	m.singularities[0].layers[0].left = 0.01
 	m.open(Vector2(640 + Graviton.SING_RADIUS * 2.2, 300), 1.0)
-	m.singularities[1].time = 1.4
+	m.singularities[1].layers[0].left = 1.4
 	step(s, 0.05, false)
 	check(m.singularities.is_empty(), "연쇄 붕괴: a collapse sets off the singularity it reaches")
 	s.stats["perk_graviton_armor"] = 1.0
@@ -138,5 +138,55 @@ func verify() -> void:
 	s.hurt(1000.0)
 	check(not s.dying and m.ult_time > 0.0 and absf(s.hp - 50.0) < 0.5, "사건 역전: a fatal hit opens the black hole and the ship lives at half health")
 	check(not s.card_compatible({"id": "pierce", "effect": "pierce"}), "shells do not pierce")
+	# --- review fixes (2026-12-12) ----------------------------------------------------------------------------------------
+	s = fresh()
+	m = s.ship_module
+	var fed := rock(s, Vector2(640, 300))
+	var most := 0.0
+	for k in 22:
+		m.open(Vector2(640, 300), 1.0)
+		step(s, 0.45, false)
+		if not m.singularities.is_empty(): most = maxf(most, m.stack_of(m.singularities[0]))
+	check(most <= 4.01, "fed without pause, a well holds only the layers still running (at most %.1f)" % most)
+	step(s, Graviton.SING_TIME + 0.2, false)
+	check(m.singularities.is_empty(), "and it is gone once the feeding stops")
+	s = fresh()
+	m = s.ship_module
+	s.stats["crit"] = 1.0
+	var critted := rock(s, Vector2(640, 300))
+	m.open(Vector2(640, 300), 1.0)
+	step(s, 1.0 / 60.0, false)
+	check(absf((critted.max_hp - critted.hp) - s.attack_damage() * Graviton.SING_DAMAGE * (2.0 + 0.01 * s.stat("crit_dmg"))) < 0.5, "ticks can crit")
+	s = fresh()
+	m = s.ship_module
+	var prism: Dictionary = s.spawn_enemy(Vector2(640, 300), 17)
+	prism.entered = true
+	var rock_of_boss := rock(s, Vector2(500, 350))
+	rock_of_boss.boss_summoned = true
+	var laser: Dictionary = s.spawn_enemy(Vector2(780, 350), 9)
+	laser.entered = true
+	laser.laser = 1.0; laser.warning = 0.5
+	var turned := rock(s, Vector2(640, 420))
+	s.ult_charge = s.Ultimates.MAX
+	s.try_ultimate()
+	step(s, 0.2, false)
+	check(float(prism.get("held_until", -1.0)) < s.elapsed and float(rock_of_boss.get("held_until", -1.0)) < s.elapsed, "the black hole holds no prism and no boss rock")
+	check(float(laser.get("held_until", -1.0)) > s.elapsed and float(laser.laser) == 0.0 and float(laser.warning) == 0.0, "what a held meteor was about to do is called off")
+	turned.hacked_left = 50
+	step(s, 0.2, false)
+	check(float(turned.get("held_until", -1.0)) < s.elapsed, "one hacked meanwhile is let go")
+	var turned_hp: float = turned.hp
+	step(s, Graviton.ULT_TIME, false)
+	check(turned.hp == turned_hp and s.Hack.outstanding_debt(turned) == 0.0, "and the end blow spares it")
+	check(float(laser.get("attack", 0.0)) > 0.0, "a released meteor waits before it attacks")
+	s = fresh()
+	m = s.ship_module
+	s.stats["perk_graviton_reverse"] = 1.0
+	s.ult_charge = s.Ultimates.MAX
+	s.try_ultimate()
+	step(s, 4.0, false)
+	s.max_hp = 100.0; s.hp = 5.0; s.shield = 0.0; s.invincible = 0.0; s.shield_lock = 99.0
+	s.hurt(1000.0)
+	check(m.ult_time > Graviton.ULT_TIME - 0.1, "사건 역전 starts an open black hole over")
 	print("GRAVITON checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

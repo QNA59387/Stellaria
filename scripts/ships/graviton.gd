@@ -4,18 +4,21 @@ extends "res://scripts/ships/ship_module.gd"
 ## the spot it was fired at becomes a singularity: SING_TIME s, radius SING_RADIUS, pulling ordinary meteors toward its middle and
 ## hurting what is inside every SING_TICK s; at the end it collapses with a blast. No count limit (a hidden cap of SING_CAP).
 ##   Merging (user: "주위에 중력장이 있으면 그 중력장과 합쳐지게", every new singularity): one that touches a singularity already there
-##     merges into it -- the damage adds (three merged: 300%), the radius grows less (r0 x sqrt(n), at most MERGE_MAX), its time
-##     starts again.
-##   Trait 붕괴: the collapse blast is +15% for every enemy the singularity pulled.
+##     merges into it as a layer -- while layers overlap their damage adds (three merged: 300%) and the radius grows less (r0 x
+##     sqrt(n), at most MERGE_MAX). Each layer keeps its own SING_TIME and collapses for its own share when it runs out (2026-12-12
+##     review: a well fed without pause had become permanent and endlessly strong); the well is gone with its last layer.
+##   Trait 붕괴: a layer's collapse is +15% for every enemy pulled while it lasted (up to PULL_COUNT).
 ##   Start upgrades: (1) 사건의 지평선: radius +40%, +1 s; (2) 중력 렌즈: enemies inside take +25% damage (a mark, 1 s after
 ##     leaving); (3) 중력 증폭: for every enemy inside +8% damage and +5% radius, and every enemy it pulls adds 0.15 s (up to 10).
+##   Ticks and collapses roll crits; every PROC_EVERY-th tick and every collapse go through Effects.impact (the on-hit cards).
 ##   Ultimate 블랙홀 ULT_TIME s on the ship (it follows): ordinary meteors within ULT_RADIUS spiral in and can neither move nor attack
-##     nor hurt the ship; a weak bleed every 0.5 s (1% of current health + 15% of the attack); at the end up to 500% (more the
-##     closer to the ship) and a push out. Bosses and boss-like meteors are not pulled: 40% slower inside, attacking and hurt as usual.
+##     nor hurt the ship (what they were about to do is called off); a weak bleed every 0.5 s (1% of current health + 15% of the
+##     attack); at the end up to 500% (more the closer to the ship) and a push out. Not held: bosses and boss-like meteors (40%
+##     slower inside), a boss's summoned rocks and crystals, and the meteors whose attacks work from afar (블랙홀 운석, 지뢰, 프리즘).
 ##   Perks: 연쇄 붕괴 (a collapse's shockwave, CHAIN_REACH x its radius, sets off the singularities it reaches -- touching ones have
-##     merged already -- +20% each step), 중력 장갑 (enemy shots
-##     within 150 of the ship are 20% slower), 쌍성 (two singularities circle the ship for good), 사건 역전 (a fatal hit opens the
-##     black hole at once and the ship comes back at half health; every 120 s).
+##     merged already -- +20% each step), 중력 장갑 (enemy shots within 150 of the ship are 20% slower), 쌍성 (two singularities
+##     circle the ship for good), 사건 역전 (a fatal hit opens the black hole at once and the ship comes back at half health; every
+##     120 s).
 
 const SHELL_RATE := 0.55 # like ShipKits rates: 2 x this shells a second before cards (half of 오리온's 1.1)
 const SHELL_SPEED := 430.0
@@ -26,13 +29,15 @@ const SHELL_SPREAD := 0.22 # rad between the shells of one volley
 const SING_TIME := 1.5
 const SING_RADIUS := 110.0
 const SING_TICK := 0.25
-const SING_DAMAGE := 0.25 # x attack a tick on what is inside, per merged singularity
+const SING_DAMAGE := 0.25 # x attack a tick on what is inside, per layer
 const SING_PULL := 130.0 # px/s toward the middle
 const SING_CORE := 18.0 # they gather down to this far from the middle
 const SING_CAP := 40
 const MERGE_MAX := 2.5
-const COLLAPSE := 0.85 # x attack, per merged singularity
+const COLLAPSE := 0.85 # x attack, per layer
 const COLLAPSE_PER := 0.15
+const PULL_COUNT := 10 # 붕괴 counts at most this many pulled enemies a layer
+const PROC_EVERY := 4
 
 const HORIZON_RADIUS := 1.4
 const HORIZON_TIME := 1.0
@@ -54,6 +59,7 @@ const ULT_BLEED_ATTACK := 0.15
 const ULT_END := 5.0
 const ULT_PUSH := 900.0
 const ULT_BOSS_SLOW := 0.4
+const ULT_RELEASE_WAIT := 0.8 # a released meteor attacks no sooner than this
 
 const CHAIN_STEP := 0.2
 const CHAIN_REACH := 2.0 # 연쇄 붕괴: how far a collapse sets off others (x its radius); singularities that touch have merged already
@@ -65,12 +71,13 @@ const TWIN_SPIN := 1.4
 const REVERSE_RECHARGE := 120.0
 const REVERSE_HEALTH := 0.5
 const BOSSLIKE := [13, 14, 24, 26]
+const FAR_ACTING := [15, 16, 17] # 블랙홀 운석 (eats experience, pulls the ship), 지뢰 (its blast), 프리즘 (its rings): never held
 
 const TONE := Color(0.62, 0.42, 1.0)
 const RIM := Color(0.85, 0.7, 1.0)
 
 var shells: Array = [] # {pos, to, vel, share, gone}
-var singularities: Array = [] # {pos, stack, time, total, tick, pulled, amp_pulled, chain, gone}
+var singularities: Array = [] # {pos, layers: [{share, left, base, amp}], total, tick, ticks, pulled, inside, gone}
 var follow_ups: Array = [] # 연속 사격: {at, share}
 var throw_timer := 0.0
 var ult_time := 0.0
@@ -104,13 +111,33 @@ func base_radius() -> float:
 func base_time() -> float:
 	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0)
 
+## The live layers' shares: how many singularities this well is now.
+func stack_of(one: Dictionary) -> float:
+	var total := 0.0
+	for layer: Dictionary in one.layers: total += float(layer.share)
+	return total
+
+func time_of(one: Dictionary) -> float:
+	var left := 0.0
+	for layer: Dictionary in one.layers: left = maxf(left, float(layer.left))
+	return left
+
 func radius_of(one: Dictionary) -> float:
-	var grow: float = minf(MERGE_MAX, sqrt(float(one.stack)))
+	var grow: float = clampf(sqrt(maxf(1.0, stack_of(one))), 1.0, MERGE_MAX)
 	var amp := 1.0 + AMP_RADIUS * float(mini(AMP_MAX, int(one.get("inside", 0)))) if _upgrade("su_graviton_amp") else 1.0
 	return base_radius() * grow * amp
 
 func attack() -> float:
 	return float(s.attack_damage()) * (1.0 + 0.35 * s.stat("plasma"))
+
+## What a singularity or the twins may move: no boss-like meteor, no boss's rock or crystal, nothing on a warned dash.
+func _pullable(enemy: Dictionary) -> bool:
+	if int(enemy.kind) in BOSSLIKE or bool(enemy.get("boss_summoned", false)) or bool(enemy.get("heal_crystal", false)): return false
+	return float(enemy.get("dash", 0.0)) <= 0.0 and not enemy.has("rush_entry")
+
+## What the black hole may hold: pullable, and not one whose attack works from afar.
+func _holdable(enemy: Dictionary) -> bool:
+	return _pullable(enemy) and not int(enemy.kind) in FAR_ACTING
 
 # --- the shells ---------------------------------------------------------------------------------------------------------
 func fire(target: Dictionary, _dt: float) -> void:
@@ -124,6 +151,7 @@ func fire(target: Dictionary, _dt: float) -> void:
 
 func _volley(at: Vector2, share: float) -> void:
 	var count: int = mini(7, 1 + int(s.stat("shots")) + (2 if s.active_buffs.has("triple") else 0))
+	var ordinary: int = count - mini(count, int(s.barrel_bonus_shots())) # 쌍열 포신's extra shells at its share, as on a volley
 	var from: Vector2 = Vector2(s.player) + Vector2(s.aim) * 20.0
 	var heading := from.direction_to(at)
 	if heading == Vector2.ZERO: heading = Vector2.UP
@@ -131,7 +159,8 @@ func _volley(at: Vector2, share: float) -> void:
 	for k in count:
 		var turn := (float(k) - float(count - 1) * 0.5) * SHELL_SPREAD
 		var dir := heading.rotated(turn)
-		shells.append({"pos": from, "to": from + dir * reach, "vel": dir * SHELL_SPEED * float(s.velocity_scale()), "share": share, "gone": false})
+		var part: float = share * (float(s.barrel_damage_factor()) if k >= ordinary else 1.0)
+		shells.append({"pos": from, "to": from + dir * reach, "vel": dir * SHELL_SPEED * float(s.velocity_scale()), "share": part, "gone": false})
 	s.event.emit("shoot")
 
 func step(dt: float) -> void:
@@ -157,18 +186,19 @@ func _step_shells(dt: float) -> void:
 		shell.pos = next
 		var touched := false
 		for enemy: Dictionary in near(from, next, SHELL_RADIUS):
-			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
+			if enemy.hp <= 0: continue
 			var reach := SHELL_RADIUS + float(enemy.radius)
-			if Geometry2D.get_closest_point_to_segment(enemy.pos, from, next).distance_squared_to(enemy.pos) <= reach * reach:
-				touched = true
-				break
+			if Geometry2D.get_closest_point_to_segment(enemy.pos, from, next).distance_squared_to(enemy.pos) > reach * reach: continue
+			if bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
+			touched = true
+			break
 		if touched or arrived or not Rect2(s.field).grow(40.0).has_point(next):
 			shell.gone = true
 			any_gone = true
 			if touched or arrived: open(next, float(shell.share))
 	if any_gone: shells = shells.filter(func(shell: Dictionary) -> bool: return not bool(shell.gone))
 
-## A new singularity at `at`, or a merge into the one it touches.
+## A new singularity at `at`, or a new layer of the one it touches.
 func open(at: Vector2, share: float) -> void:
 	var r0 := base_radius()
 	var into: Dictionary = {}
@@ -181,17 +211,18 @@ func open(at: Vector2, share: float) -> void:
 			into = one
 	if into.is_empty() and singularities.size() >= SING_CAP:
 		for one: Dictionary in singularities: # at the hidden cap it joins the nearest
+			if bool(one.gone): continue
 			var gap: float = at.distance_to(one.pos)
 			if gap < best:
 				best = gap
 				into = one
 	if not into.is_empty():
-		into.stack = float(into.stack) + share
-		into.time = maxf(float(into.time), base_time())
-		into.total = maxf(float(into.total), float(into.time))
+		(into.layers as Array).append({"share": share, "left": base_time(), "base": (into.pulled as Dictionary).size(), "amp": 0})
+		into.total = maxf(float(into.total), time_of(into))
 		s.effect.emit("gravity", into.pos, Vector2.ZERO, radius_of(into))
 		return
-	singularities.append({"pos": at, "stack": share, "time": base_time(), "total": base_time(), "tick": 0.0, "pulled": {}, "inside": 0, "chain": 0, "gone": false})
+	singularities.append({"pos": at, "layers": [{"share": share, "left": base_time(), "base": 0, "amp": 0}], "total": base_time(), "tick": 0.0, "ticks": 0,
+		"pulled": {}, "inside": 0, "gone": false})
 	s.event.emit("gravity_pull")
 
 func _step_singularities(dt: float) -> void:
@@ -200,61 +231,94 @@ func _step_singularities(dt: float) -> void:
 		if bool(one.gone):
 			any_gone = true
 			continue
-		one.time = float(one.time) - dt
+		for layer: Dictionary in one.layers: layer.left = float(layer.left) - dt
 		var at := Vector2(one.pos)
 		var radius := radius_of(one)
 		var pulled: Dictionary = one.pulled
 		var inside := 0
 		var tick := float(one.tick) - dt
 		var hurt_now := tick <= 0.0
-		if hurt_now: tick += SING_TICK
+		if hurt_now:
+			tick += SING_TICK
+			one.ticks = int(one.ticks) + 1
 		one.tick = tick
+		var stack := stack_of(one)
 		for enemy: Dictionary in near(at, at, radius):
-			if enemy.hp <= 0 or int(enemy.id) < 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			if enemy.hp <= 0 or int(enemy.id) < 0: continue
 			var gap: float = at.distance_to(enemy.pos)
 			if gap > radius + float(enemy.radius) * 0.5: continue
+			if bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
 			inside += 1
 			var id := int(enemy.id)
-			if not int(enemy.kind) in BOSSLIKE:
+			if _pullable(enemy):
 				if not pulled.has(id):
 					pulled[id] = true
-					if _upgrade("su_graviton_amp") and pulled.size() <= AMP_MAX: one.time = float(one.time) + AMP_TIME
+					if _upgrade("su_graviton_amp"):
+						for layer: Dictionary in one.layers:
+							if int(layer.amp) < AMP_MAX:
+								layer.amp = int(layer.amp) + 1
+								layer.left = float(layer.left) + AMP_TIME
 				if gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * dt))
 			if _upgrade("su_graviton_lens"):
 				enemy.vuln = maxf(float(enemy.get("vuln", 0.0)) if float(enemy.get("vuln_until", -1.0)) > float(s.elapsed) else 0.0, LENS_VULN)
 				enemy.vuln_until = float(s.elapsed) + LENS_TIME
-			if hurt_now:
-				var amount: float = attack() * SING_DAMAGE * float(one.stack) * _amp(one)
-				s.Effects.hit(s, "main", enemy, amount, true, true, "")
+			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE * stack * _amp(one), int(one.ticks) % PROC_EVERY == 0, "main", "")
 		one.inside = inside
-		if float(one.time) <= 0.0:
-			_collapse(one, 0)
+		# Layers that ran out collapse for their own share; the well goes with its last one.
+		var spent: Array = []
+		for layer: Dictionary in one.layers:
+			if float(layer.left) <= 0.0: spent.append(layer)
+		for layer: Dictionary in spent:
+			(one.layers as Array).erase(layer)
+			_burst(one, float(layer.share), mini(PULL_COUNT, pulled.size() - int(layer.base)), 0)
+		if (one.layers as Array).is_empty():
+			one.gone = true
 			any_gone = true
+			_chain(one, 0)
 	if any_gone: singularities = singularities.filter(func(one: Dictionary) -> bool: return not bool(one.gone))
 
 func _amp(one: Dictionary) -> float:
 	if not _upgrade("su_graviton_amp"): return 1.0
 	return 1.0 + AMP_DAMAGE * float(mini(AMP_MAX, int(one.get("inside", 0))))
 
-## The end of a singularity: a blast over its radius, +15% for each enemy it pulled; 연쇄 붕괴 sets off the ones it reaches.
-func _collapse(one: Dictionary, step: int) -> void:
-	if bool(one.gone): return
-	one.gone = true
+## One hit of the ship's gravity: a crit roll; through Effects.impact (the on-hit cards) when `procs`.
+func _strike(enemy: Dictionary, from: Vector2, amount: float, procs: bool, source: String, tag: String) -> void:
+	var crit: bool = s.rng.randf() < minf(1.0, 0.05 + s.stat("crit"))
+	if crit: amount *= 2.0 + 0.01 * s.stat("crit_dmg")
+	if int(enemy.id) < 0:
+		s.BossSpecial.hit_core(s, enemy, amount)
+	elif procs:
+		var heading: Vector2 = from.direction_to(enemy.pos) if from != Vector2(enemy.pos) else Vector2.UP
+		s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": heading * 300.0, "damage": amount, "radius": 8.0, "hit": {}, "pierce": 0,
+			"age": 0.0, "crit": crit, "src": source}), enemy)
+	else:
+		s.Effects.hit(s, source, enemy, amount, true, true, "crit" if crit else tag)
+
+## A layer's collapse: a blast over the well's radius for its share, +15% for each enemy pulled while it lasted.
+func _burst(one: Dictionary, share: float, pulled_count: int, step: int) -> void:
 	var at := Vector2(one.pos)
 	var radius := radius_of(one)
-	var amount: float = attack() * COLLAPSE * float(one.stack) * (1.0 + COLLAPSE_PER * float((one.pulled as Dictionary).size())) * _amp(one) * (1.0 + CHAIN_STEP * float(step))
+	var amount: float = attack() * COLLAPSE * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step))
 	for enemy: Dictionary in near(at, at, radius):
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
-		if int(enemy.id) > 0 and s.Hack.is_hacked(enemy): continue
+		if enemy.hp <= 0: continue
 		if at.distance_to(enemy.pos) > radius + float(enemy.radius): continue
-		if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, amount)
-		else: s.Effects.hit(s, "main", enemy, amount, true, true, "blast")
+		if bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
+		_strike(enemy, at, amount, true, "main", "blast")
 	s.effect.emit("blast", at, Vector2.ZERO, radius)
 	s.event.emit("blackhole_collapse")
+
+## 연쇄 붕괴: a well that has gone sets off the singularities its shockwave reaches -- every layer at once, +20% a step.
+func _chain(one: Dictionary, step: int) -> void:
 	if not _perk("perk_graviton_chain"): return
+	var at := Vector2(one.pos)
+	var reach: float = radius_of(one) * CHAIN_REACH if not (one.layers as Array).is_empty() else base_radius() * CHAIN_REACH
 	for other: Dictionary in singularities:
-		if bool(other.gone): continue
-		if at.distance_to(other.pos) <= radius * CHAIN_REACH + radius_of(other): _collapse(other, step + 1)
+		if bool(other.gone) or other == one: continue
+		if at.distance_to(other.pos) > reach + radius_of(other): continue
+		other.gone = true
+		for layer: Dictionary in other.layers: _burst(other, float(layer.share), mini(PULL_COUNT, (other.pulled as Dictionary).size() - int(layer.base)), step + 1)
+		(other.layers as Array).clear()
+		_chain(other, step + 1)
 
 # --- 쌍성 ------------------------------------------------------------------------------------------------------------------
 func twin_positions() -> Array:
@@ -267,11 +331,12 @@ func _step_twins(dt: float) -> void:
 	if hurt_now: twin_tick += SING_TICK
 	for at: Vector2 in twin_positions():
 		for enemy: Dictionary in near(at, at, TWIN_RADIUS):
-			if enemy.hp <= 0 or int(enemy.id) < 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			if enemy.hp <= 0 or int(enemy.id) < 0: continue
 			var gap: float = at.distance_to(enemy.pos)
 			if gap > TWIN_RADIUS + float(enemy.radius) * 0.5: continue
-			if not int(enemy.kind) in BOSSLIKE and gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * 0.6 * dt))
-			if hurt_now: s.Effects.hit(s, "perk_graviton_twin", enemy, attack() * SING_DAMAGE, true, true, "")
+			if bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			if _pullable(enemy) and gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * 0.6 * dt))
+			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE, false, "perk_graviton_twin", "")
 
 # --- 블랙홀 ------------------------------------------------------------------------------------------------------------------
 func has_ultimate() -> bool:
@@ -290,17 +355,29 @@ func step_ultimate(dt: float) -> void:
 	var bleed := ult_tick <= 0.0
 	if bleed: ult_tick += ULT_BLEED_TICK
 	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
 		var offset: Vector2 = Vector2(enemy.pos) - centre
 		var gap := offset.length()
 		var id := int(enemy.id)
-		if int(enemy.kind) in BOSSLIKE:
-			if gap <= ULT_RADIUS + float(enemy.radius):
+		if s.Hack.is_hacked(enemy):
+			if ult_held.has(id): # hacked meanwhile: an ally now, let go
+				ult_held.erase(id)
+				enemy.held_until = -1.0
+			continue
+		if not _holdable(enemy):
+			if int(enemy.kind) in BOSSLIKE and gap <= ULT_RADIUS + float(enemy.radius):
 				enemy.slow_power = maxf(float(enemy.get("slow_power", 0.0)) if float(enemy.get("slow_until", -1.0)) > float(s.elapsed) else 0.0, ULT_BOSS_SLOW)
 				enemy.slow_until = maxf(float(enemy.get("slow_until", -1.0)), float(s.elapsed) + 0.1)
 			continue
-		if not ult_held.has(id) and gap > ULT_RADIUS + float(enemy.radius): continue
-		ult_held[id] = true
+		if not ult_held.has(id):
+			if gap > ULT_RADIUS + float(enemy.radius): continue
+			ult_held[id] = true
+			# Whatever it was about to do is called off (it would go off from point blank when let go).
+			enemy.warning = 0.0
+			enemy.laser = 0.0
+			enemy.laser_pause = 0.0
+			enemy.dash = 0.0
+			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 1.0)
 		# Held: it cannot move or attack (RunState skips it) and it does not hurt the ship; it turns round the ship and sinks in.
 		enemy.held_until = float(s.elapsed) + 0.1
 		var core: float = ULT_CORE + float(enemy.radius)
@@ -308,17 +385,20 @@ func step_ultimate(dt: float) -> void:
 		var angle := offset.angle() + ULT_SPIN * dt
 		enemy.pos = centre + Vector2.from_angle(angle) * inward
 		enemy.velocity = Vector2.ZERO
-		if bleed: s.Effects.hit(s, "ult", enemy, float(enemy.hp) * ULT_BLEED_HP + attack() * ULT_BLEED_ATTACK, true, true, "drain")
+		if enemy.has("trail_pos"): enemy.trail_pos = enemy.pos # a 혜성 lays no trail across the ship when let go
+		if bleed: _strike(enemy, centre, float(enemy.hp) * ULT_BLEED_HP + attack() * ULT_BLEED_ATTACK, false, "ult", "drain")
 	if ult_time <= 0.0: _ult_end(centre)
 
-## The end: everything held takes up to 500%, more the closer it is to the ship, and is pushed out.
+## The end: everything still held takes up to 500%, more the closer it is to the ship, and is pushed out.
 func _ult_end(centre: Vector2) -> void:
 	for enemy: Dictionary in s.enemies:
 		if not ult_held.has(int(enemy.id)) or enemy.hp <= 0: continue
 		enemy.held_until = -1.0
+		enemy.attack = maxf(float(enemy.get("attack", 0.0)), ULT_RELEASE_WAIT)
+		if s.Hack.is_hacked(enemy): continue
 		var gap: float = centre.distance_to(enemy.pos)
 		var share: float = ULT_END * clampf(1.0 - gap / ULT_RADIUS, 0.2, 1.0)
-		s.Effects.hit(s, "ult", enemy, attack() * share, true, true, "blast")
+		_strike(enemy, centre, attack() * share, true, "ult", "blast")
 	ult_held = {}
 	s.SpecialEnemies.MeteorShove.shove(s, centre, ULT_RADIUS, ULT_PUSH, {}, false)
 	s.effect.emit("blast", centre, Vector2.ZERO, 180.0)
@@ -336,7 +416,8 @@ func save_from_death() -> bool:
 	reverse_ready_at = float(s.elapsed) + REVERSE_RECHARGE
 	s.hp = maxf(1.0, float(s.max_hp) * REVERSE_HEALTH)
 	if ult_time <= 0.0: ultimate()
-	s._revived(false) # the black hole holds what is near; no push
+	else: ult_time = ULT_TIME # a black hole already open starts over
+	s._revived()
 	return true
 
 # --- drawing ----------------------------------------------------------------------------------------------------------
@@ -348,7 +429,7 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		canvas.draw_arc(at, SHELL_RADIUS + 2.0, time * 6.0, time * 6.0 + 4.0, 12, Color(RIM, 0.9), 2.0, true)
 		glows.append([at, 22.0, Color(TONE, 0.45)])
 	for one: Dictionary in singularities:
-		_vortex(canvas, Vector2(one.pos), radius_of(one), time, clampf(float(one.time) / maxf(0.01, float(one.total)), 0.0, 1.0), float(one.stack), glows)
+		_vortex(canvas, Vector2(one.pos), radius_of(one), time, clampf(time_of(one) / maxf(0.01, float(one.total)), 0.0, 1.0), stack_of(one), glows)
 	if _perk("perk_graviton_twin"):
 		for at: Vector2 in twin_positions(): _vortex(canvas, at, TWIN_RADIUS, time, 1.0, 1.0, glows)
 	if ult_time > 0.0:

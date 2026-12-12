@@ -140,11 +140,13 @@ func _throw(at: Vector2, share: float, red: bool = false) -> void:
 	if heading == Vector2.ZERO: heading = Vector2.UP
 	var side := heading.orthogonal()
 	var box := _field()
+	var ordinary: int = count - (0 if red else mini(count, int(s.barrel_bonus_shots()))) # 쌍열 포신's extra scythes at its share
 	for k in count:
 		var to: Vector2 = (at + side * (float(k) - float(count - 1) * 0.5) * SPREAD).clamp(box.position, box.end)
 		_serial += 1
 		scythes.append({"id": _serial, "state": OUT, "pos": from, "to": to, "hit": {}, "seen": {}, "volley": _volley,
-			"spin": s.rng.randf() * TAU, "red": red, "share": share, "life": RED_STAY, "cut": {}, "lay_at": -1.0, "check": 0.0, "gone": false})
+			"spin": s.rng.randf() * TAU, "red": red, "share": share * (float(s.barrel_damage_factor()) if k >= ordinary else 1.0), "life": RED_STAY,
+			"cut": {}, "lay_at": -1.0, "check": 0.0, "gone": false})
 	s.event.emit("shoot")
 
 ## 연속 사격: each later throw goes for the enemy nearest the first target (spreading the field), or the first target again.
