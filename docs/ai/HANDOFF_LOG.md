@@ -1978,3 +1978,11 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 해석·선택(사용자 확인 대상): 백도어는 고유 공격 대신 아군탄 3발(플랜 P1-10 '해킹 고유 공격'이 완성되면 그 공격으로 교체), 해제 폭발의 범위(90, 50%)는 사용자가 말한 "해킹 폭발의 범위"를 위해 새로 둔 값, 데이터탄 80%·좀비 네트워크 40%는 Claude 값. 해킹 속성의 카드 뽑기 비중(해킹 5% 고정)은 그대로.
 - 검증: `tests/spectre_test.gd` 23/0, hack·hack_debt·hack_tools, ship 189/0, perk·graviton·reaper·phantom·oracle 통과. 숨김 캡처 `validation/ship-spectre.png`, 표식·해킹 그림 `validation/spectre-marks.png`, 선택 화면 14기(`validation/ship-select.png`) 확인.
 - 신규 기체 8종 모두 시험용으로 선택 가능. 다음: 스펙터 독립 검토 → 1단계 보강(오라클 반환 3배·루멘 궁 충전 기준·미러 궁 조정 등 플랜 3-2 기본값) → P1-04 공용 규칙 → P1-12 명단 마감 → 플랜 순서.
+
+## 2026-12-12 KST — 1단계 보강(플랜 3-2 기본값) — Claude Opus 5.5
+
+- 미러 거울 결계(#8): 4초 전체 무적 제거 → 닿는 적 탄·레이저만 평소의 2배로 유도 반사하고 피해 없음, 몸통 충돌은 받음. 이를 위해 레이저 처리 3곳(특수 운석 레이저, 보스 레이저 2종)이 ShipModule.on_laser의 반환값(true = 기체가 받아 처리)을 보고 피해를 생략.
+- 오라클 탄막 역류 반환 피해 2배 → 3배(#13).
+- 루멘 궁 충전: "다른 기체보다 빠르게"를 문자 그대로 — 가장 빠른 다른 기체(오리온 1.30) × 1.3 = 1.69(#1).
+- 스웜 집중 사격: 기체+드론뿐 아니라 드론끼리 1초 안 같은 적도 +50%(#5, 여왕벌은 주포가 없어 발동 못 하던 문제).
+- 검증: mirror 20/0, lumen 20/0, swarm 25/0, oracle 44/0, ship 189/0, swift_freeze 71/0, ultimates 29/0, boss_foundation·boss_integration·boss_special·flare_laser·laser_afterglow 통과.

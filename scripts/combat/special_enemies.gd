@@ -651,9 +651,9 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
 			# 빙결 반사탄: the beam that meets an open parry is sent back as an ice lance and stops (the parry blocks the hit too).
 			if s.Parry.laser(s, int(e.id), e): e.laser = 0.0
-			if s.ship_module != null: s.ship_module.on_laser(int(e.id), e)
+			var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(e.id), e)
 			# Infected: a boundless hit, not a kill through the shield -- a shield still stops it once (2026-10-30 user).
-			s.hurt(INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
+			if not taken: s.hurt(INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt

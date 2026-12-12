@@ -7,7 +7,7 @@ extends "res://scripts/ships/ship_module.gd"
 ##     keeps half the ramp, at full ramp +3% of the target's maximum health a second, bosses 0.5%); 연쇄 점화 (a kill passes the beam
 ##     to the nearest enemy with its ramp and the overkill, a full-ramp kill bursts r 80 for 100%).
 ##   Ultimate 태양 렌즈 ULT_TIME s: a thick beam to the edge of the field that pierces everything, full ramp, turning toward the
-##     crowd; the ultimate charges 30% faster (Ultimates.CHARGE_RATE).
+##     crowd; the ultimate charges 30% faster than the fastest other ship (Ultimates.charge_rate).
 ##   Perks: 광선 분기 (the beam forks from its target to the nearest other enemy for 50%), 반사 렌즈 (reach +40%, the beam goes on
 ##     past its target, bends once at the wall and hurts what is on that line for 50%), 초신성 (at full ramp the target bursts every
 ##     1 s, r 90 for 150%), 일식 (a fatal hit is held off: 3 s invulnerable with the beam doubled, then back at 40% health; 120 s).

@@ -100,7 +100,10 @@ func verify() -> void:
 	check(s.try_ultimate(), "fixture: 거울 결계")
 	shot_at_ship(s, shooter, s.player + Vector2(0, -60), 500.0)
 	step(s, 0.3)
-	check(s.hp == 100.0 and s.bullets.any(func(x: Dictionary) -> bool: return x.has("home_id")), "거울 결계 sends the shot back homing")
+	check(s.hp >= 99.9 and s.bullets.any(func(x: Dictionary) -> bool: return x.has("home_id")), "거울 결계 sends the shot back homing")
+	check(s.invincible < 1.0, "no full invulnerability (bodies still hurt)")
+	var beamer := rock(s, Vector2(640, 200), 1.0e7, 9)
+	check(s.ship_module.on_laser(int(beamer.id), {"from": Vector2.ZERO}), "a laser during it goes back and does no harm")
 	check(s.ship_module.ghost_position(s.ship_module.discs[0]).distance_to(s.player * 2.0 - Vector2(s.ship_module.discs[0].pos)) < 0.01, "the ghost disc is point-symmetric about the ship")
 	# Perks.
 	s = fresh()

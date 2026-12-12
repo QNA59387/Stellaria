@@ -91,9 +91,10 @@ func shot_misses(_shot: Dictionary) -> bool:
 func on_shield_break() -> void:
 	pass
 
-## A laser touched the ship (the laser sites call it after Parry.laser; the hit itself still goes through RunState.hurt).
-func on_laser(_owner_id: int, _hazard: Dictionary) -> void:
-	pass
+## A laser touched the ship (the laser sites call it after Parry.laser): true when the ship took it its own way and it does not
+## hurt (미러's 거울 결계 sends it back harmlessly); false: the hit goes through RunState.hurt as usual.
+func on_laser(_owner_id: int, _hazard: Dictionary) -> bool:
+	return false
 
 ## The highest execution line (처형) the cards can reach: 50% for ordinary enemies, none for bosses (리퍼 raises both).
 func execute_cap(boss: bool) -> float:

@@ -40,10 +40,14 @@ const ECHO_TIME := 10.0
 const ECHO_CUT := 0.3
 const ECHO_DRAIN := 3.0
 
-## 루멘's ultimate charges 30% faster (2026-12-11 user: "궁극기는 다른 적보다 순환 빠르게").
-const MODULE_CHARGE := {"lumen": 1.3}
+## 루멘's ultimate charges 30% faster than the fastest other ship (2026-12-11 user: "궁극기는 다른 적보다 순환 빠르게";
+## MASTER_PLAN_V2 3-2 #1, literal: faster than every ship -- 1.30 x 1.3 = 1.69).
+const ABOVE_FASTEST := {"lumen": 1.3}
 static func charge_rate(ship_id: String) -> float:
-	if MODULE_CHARGE.has(ship_id): return float(MODULE_CHARGE[ship_id])
+	if ABOVE_FASTEST.has(ship_id):
+		var fastest := 0.0
+		for other: String in CHARGE_RATE: fastest = maxf(fastest, float(CHARGE_RATE[other]))
+		return fastest * float(ABOVE_FASTEST[ship_id])
 	return float(CHARGE_RATE.get(ship_id, 1.0))
 const REWIND_TIME := 0.6
 const REWIND_SPAN := 5.0

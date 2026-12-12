@@ -7,7 +7,8 @@ extends "res://scripts/ships/ship_module.gd"
 ##   Start upgrades: (1) parry window 0.5 s and a parry gives back the dash cell; (2) 프리즘 원반: an enemy hit splits two small
 ##     discs off that vanish after one hit; (3) the disc is 30% larger and stops one enemy shot every 10 s (a shield outline while
 ##     it is ready).
-##   Ultimate 거울 결계 ULT_TIME s: every shot that reaches the ship goes back homing, lasers too, and a ghost disc copies the disc
+##   Ultimate 거울 결계 ULT_TIME s: every shot and laser that reaches the ship goes back homing at ULT_REFLECT x the usual return and
+##     does it no harm (bodies still do: no full invulnerability, MASTER_PLAN_V2 3-2 #8), and a ghost disc copies the disc
 ##     point-symmetrically about the ship.
 ##   Perks: 분광 반사 (3 light shards at a wall bounce, 40% each), 가속 회전 (+4% speed a hit, up to +40%, gone after 2 s without a
 ##     hit), 거대 원반 (+50% size, +60% damage), 거울 부활 (a fatal hit is held off: the ship blinks to the disc and comes back at half
@@ -32,6 +33,7 @@ const GUARD_EVERY := 10.0
 const GUARD_SIZE := 1.3
 
 const ULT_TIME := 4.0
+const ULT_REFLECT := 2.0
 const SHARD_SHARE := 0.4
 const SPIN_STEP := 0.04
 const SPIN_MAX := 0.4
@@ -227,8 +229,8 @@ func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 	if not s.segment_hits(previous, shot.pos, s.hit_center(), reach): return false
 	var damage := _shot_damage(shot)
 	if ult_time > 0.0:
-		# 거울 결계: everything goes back, homing, and nothing hurts.
-		_send(shot, damage, true)
+		# 거울 결계: every shot goes back, homing, at twice the return, and does no harm.
+		_send(shot, damage * ULT_REFLECT, true)
 		return true
 	if parry_open():
 		_send(shot, damage, true)
@@ -242,14 +244,15 @@ func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 
 ## A laser touched the ship (the laser sites, after Parry.laser): it goes back while the parry is open, the ultimate runs or
 ## the shield is up -- once per laser per dash.
-func on_laser(owner_id: int, hazard: Dictionary) -> void:
-	if not (ult_time > 0.0 or parry_open() or (s.shield_up() and float(s.shield) > 0.0)): return
+func on_laser(owner_id: int, hazard: Dictionary) -> bool:
+	if not (ult_time > 0.0 or parry_open() or (s.shield_up() and float(s.shield) > 0.0)): return false
 	var key := "%d:%d" % [hash(hazard), int(dash_at * 10.0)]
-	if _laser_seen.has(key): return
-	_laser_seen[key] = true
-	if _laser_seen.size() > 64: _laser_seen.clear()
-	s.Parry.send(s, Vector2(s.player), owner_id, s.Parry.LASER_DAMAGE, true, "mirror_return", 0.0, -1.0, true, "su_mirror_reflect")
-	if parry_open(): _parried()
+	if not _laser_seen.has(key):
+		_laser_seen[key] = true
+		if _laser_seen.size() > 64: _laser_seen.clear()
+		s.Parry.send(s, Vector2(s.player), owner_id, s.Parry.LASER_DAMAGE * (ULT_REFLECT if ult_time > 0.0 else 1.0), true, "mirror_return", 0.0, -1.0, true, "su_mirror_reflect")
+		if parry_open(): _parried()
+	return ult_time > 0.0 # 거울 결계: the laser does no harm
 
 func _shot_damage(shot: Dictionary) -> float:
 	var raw := float(shot.get("damage", 1.0))
@@ -273,7 +276,6 @@ func has_ultimate() -> bool:
 
 func ultimate() -> void:
 	ult_time = ULT_TIME
-	s.invincible = maxf(float(s.invincible), ULT_TIME) # "피해를 받지 않습니다": lasers and bodies too
 
 func step_ultimate(dt: float) -> void:
 	ult_time = maxf(0.0, ult_time - dt)

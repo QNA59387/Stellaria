@@ -87,7 +87,7 @@ func verify() -> void:
 	check(s.try_ultimate(), "fixture: 태양 렌즈 fires")
 	step(s, 1.0)
 	check(line.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "태양 렌즈 pierces the whole line")
-	check(is_equal_approx(s.Ultimates.charge_rate("lumen"), 1.3), "the ultimate charges 30% faster")
+	check(is_equal_approx(s.Ultimates.charge_rate("lumen"), 1.3 * 1.3), "the ultimate charges 30% faster than the fastest other ship")
 	# Perks.
 	s = fresh()
 	s.stats["perk_lumen_branch"] = 1.0

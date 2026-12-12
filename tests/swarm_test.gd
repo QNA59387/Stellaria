@@ -96,6 +96,9 @@ func verify() -> void:
 	s.stats["perk_swarm_focus"] = 1.0
 	s.ship_module.on_hit({"drone": false}, both)
 	check(is_equal_approx(s.ship_module.damage_factor({"drone": true}, both), 1.0 + Swarm.FOCUS_BONUS), "집중 사격: +50% on a shared target")
+	var drones_only := rock(s, Vector2(400, 300))
+	s.ship_module.on_hit({"drone": true}, drones_only)
+	check(is_equal_approx(s.ship_module.damage_factor({"drone": true}, drones_only), 1.0 + Swarm.FOCUS_BONUS), "drones among themselves count too (여왕벌)")
 	s.stats["perk_swarm_rate"] = 1.0
 	check(is_equal_approx(s.ship_module.rate_factor(), 1.0 + 0.05 * 3.0), "군집 가속: +5% a drone")
 	s.stats["perk_swarm_lasers"] = 1.0

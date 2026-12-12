@@ -97,7 +97,9 @@ func damage_factor(bullet: Dictionary, enemy: Dictionary) -> float:
 	if not _perk("perk_swarm_focus"): return 1.0
 	var now := float(s.elapsed)
 	var from_drone := bool(bullet.get("drone", false))
-	var other := float(enemy.get("swarm_main_at" if from_drone else "swarm_drone_at", -99.0))
+	# The ship and a drone, or drones among themselves (MASTER_PLAN_V2 3-2 #5: 여왕벌 has no gun), on one target within FOCUS_WINDOW.
+	var other := float(enemy.get("swarm_drone_at", -99.0))
+	if from_drone: other = maxf(other, float(enemy.get("swarm_main_at", -99.0)))
 	return 1.0 + FOCUS_BONUS if now - other <= FOCUS_WINDOW else 1.0
 
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:

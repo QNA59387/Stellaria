@@ -20,7 +20,7 @@ const ZONE_SLOW := 0.5
 const LEAD_MAX := 1.5 # s ahead at most
 
 const HOLD := 0.35
-const RETURN_SHARE := 2.0
+const RETURN_SHARE := 3.0 # MASTER_PLAN_V2 3-2 #13
 const RETURN_MAX := 30 # shots sent back at once at most (the nearest; the others just vanish) -- every returned shot steers
 
 const FATE_HITS := 3

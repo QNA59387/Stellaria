@@ -378,8 +378,9 @@ static func advance_attacks(s: RefCounted, dt: float) -> void:
 		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65 and not bool(hazard.hit):
 			if s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
 				s.Parry.laser(s, int(hazard.owner), hazard) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
-				if s.ship_module != null: s.ship_module.on_laser(int(hazard.owner), hazard)
-				s.hurt(hazard.damage); hazard.hit = true
+				var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(hazard.owner), hazard)
+				if not taken: s.hurt(hazard.damage)
+				hazard.hit = true
 		if hazard.age >= float(hazard.delay)+0.65: s.boss_hazards.erase(hazard)
 	s.BossSpecial.advance_marks(s,dt)
 
