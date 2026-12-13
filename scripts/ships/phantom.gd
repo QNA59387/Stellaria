@@ -1,6 +1,8 @@
 extends "res://scripts/ships/ship_module.gd"
 ## 팬텀 (blink, 전기 attribute, a gem ship -- 105-110% of the others; docs/ai/MOBILE_PLAN.md, user changes 2026-12-11; the user's
-## favourite: keep its character). RunState's gun fires two short blades (reach 300, each pierces one enemy). The dash is a blink:
+## favourite: keep its character). The gun (2026-12-13 user, "따다다당"): a volley of DAGGERS daggers thrown THROW_GAP s apart, then
+## COOLDOWN s before the next volley; attack speed shortens both. Each dagger (reach 300) bounces from the enemy it hits to the nearest
+## enemy it has not hit yet, BOUNCES times, BOUNCE_SHARE of its damage each time (it steers after that enemy). The dash is a blink:
 ## the ship is at once BLINK px further (대시 거리 +40% with the tier 1 perk that replaces 섬광 대쉬), everything on the line takes
 ## BLINK_DAMAGE, and the ship is untouchable for BLINK_GUARD s. 4 dash cells (special_dash in ships.gd), 5 with 연속 섬광.
 ##   Trait 잔상: every blink leaves an afterimage where the ship was, for IMAGE_TIME s: it draws enemy fire (shots aimed at the ship
@@ -8,8 +10,9 @@ extends "res://scripts/ships/ship_module.gd"
 ##   Start upgrades: (1) 연속 섬광: +1 dash cell, a blink that kills gives its cell back (once a blink); (2) 암살: the first attack
 ##     within ASSASSIN_TIME s after a blink is a sure crit with +100% damage; (3) 번개 잔상: afterimages zap the nearest enemy every
 ##     ZAP_EVERY s, and moving without blinking leaves one every WALK_IMAGE s.
-##   Ultimate 천 개의 섬광 ULT_TIME s: untouchable; ULT_BLINKS blinks on their own, one every ULT_TIME / ULT_BLINKS s, each through
-##     an enemy for ULT_DAMAGE (a boss is the target of at most ULT_BOSS of them).
+##   Ultimate 천 개의 섬광 ULT_TIME s: untouchable; ULT_BLINKS blinks on their own, one every ULT_TIME / ULT_BLINKS s (0.075 s,
+##     2026-12-13 user; was 12 blinks of 300%: the same 3600% in all), each through an enemy for ULT_DAMAGE (a boss is struck at most
+##     ULT_BOSS times: 900% as before).
 ##   Perks: 대시 거리 +40% / 궁극 가속 (tier 1), 그림자 분신 (for SHADOW_TIME s an afterimage fires with the ship), 번개 발자국 (the
 ##     blink line stays charged TRAIL_TIME s), 영혼 분리 (a blink leaves a soul that draws all fire for SOUL_TIME s while the ship is
 ##     unseen -- shots pass it; every SOUL_RECHARGE s), 유령화 (a fatal hit: GHOST_TIME s as a ghost, untouchable, then back at
@@ -35,9 +38,18 @@ const ZAP_DAMAGE := 0.4
 const WALK_IMAGE := 1.5
 
 const ULT_TIME := 3.0
-const ULT_BLINKS := 12
-const ULT_DAMAGE := 3.0
-const ULT_BOSS := 3
+const ULT_BLINKS := 40 # one every 0.075 s
+const ULT_DAMAGE := 0.9
+const ULT_BOSS := 10
+const ULT_SOUND_GAP := 0.15 # the blink sound at most this often during the ultimate
+
+const DAGGERS := 4
+const THROW_GAP := 0.07 # s between the daggers of a volley, before attack speed
+const COOLDOWN := 0.5 # s from a volley's last dagger to the next volley, before attack speed
+const BOUNCES := 3
+const BOUNCE_SHARE := 0.75 # x the dagger's damage on each enemy it bounces to
+const BOUNCE_REACH := 260.0
+const BOUNCE_TURN := 10.0 # how hard a bounced dagger steers after its enemy
 
 const SHADOW_TIME := 1.0
 const TRAIL_TIME := 1.0
@@ -70,10 +82,17 @@ var ult_clock := 0.0
 var ult_left_blinks := 0
 var ult_boss_hits := {}
 var ult_struck := {} # enemy id -> blinks aimed at it this ultimate (the next goes for the least struck)
-var _assassin_tick := -1.0
 var _shadow_copy := false
 var pending_dir := Vector2.ZERO # a blink asked for between ticks (input while the world stands still): done on the next tick
 var ult_boss_struck := {} # boss id -> its hits from the ultimate's blinks (at most ULT_BOSS)
+var throws: Array = [] # the volley's daggers still to throw: their damage shares (연속 사격 adds a second round at its share)
+var throw_clock := 0.0 # s to the next dagger of the volley
+var cooldown := 0.0 # s to the next volley
+var volley_target := 0
+var _volley_spot := Vector2.INF # manual fire at nothing: where the volley goes
+var _assassin_volley := false
+var _bounce_copy := false
+var _ult_sound_at := -100.0
 var _image_spots := PackedVector2Array() # this tick's afterimages, for the shot checks
 var _image_box := Rect2()
 
@@ -85,6 +104,94 @@ func _perk(id: String) -> bool:
 
 func bonus_cells() -> int:
 	return 1 if _upgrade("su_phantom_chain") else 0
+
+func own_gun() -> bool:
+	return true
+
+## Attack speed: the cards and the ship's rate, as RunState's gun reads them. It shortens the gap and the cooldown alike.
+func attack_speed() -> float:
+	return maxf(0.05, float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)) * float(s.Synergy.focus_rate_factor(s)) * float(s.ShipKits.rate_factor(s)))
+
+# --- the daggers ------------------------------------------------------------------------------------------------------
+func fire(target: Dictionary, _dt: float) -> void:
+	if not throws.is_empty() or cooldown > 0.0: return
+	throws = []
+	for k in DAGGERS: throws.append(1.0)
+	var tap: float = float(s.double_tap_damage_factor())
+	for n in int(s.stat("double_tap")):
+		for k in DAGGERS: throws.append(tap)
+	volley_target = int(target.get("id", 0))
+	_volley_spot = Vector2(target.pos)
+	throw_clock = 0.0
+	# 암살: the first volley within ASSASSIN_TIME s after a blink -- all its daggers.
+	_assassin_volley = _upgrade("su_phantom_assassin") and not assassin_used and float(s.elapsed) - blink_at <= ASSASSIN_TIME
+	if _assassin_volley: assassin_used = true
+	s.Hack.on_attack(s, target) # one attack a volley
+	_throw_due()
+
+## Throws the daggers that are due (several in one tick at high attack speed); the last one starts the cooldown.
+func _throw_due() -> void:
+	while not throws.is_empty() and throw_clock <= 0.0:
+		var target := _enemy(volley_target) if volley_target != 0 else {}
+		if target.is_empty() and volley_target != 0: target = _enemy(int(s.target_id)) # its enemy died: the rest go for the next
+		if target.is_empty():
+			if volley_target != 0 or _volley_spot == Vector2.INF or s.dying:
+				throws.clear()
+				_end_volley()
+				return
+			target = {"id": 0, "pos": _volley_spot, "radius": 0.0, "hp": 1.0, "kind": -1}
+		var share: float = float(throws.pop_front())
+		var heading: Vector2 = Vector2(s.player).direction_to(target.pos)
+		if heading != Vector2.ZERO: s.aim = heading
+		s._volley(target, share)
+		throw_clock += THROW_GAP / attack_speed()
+	if throws.is_empty(): _end_volley()
+
+func _end_volley() -> void:
+	if cooldown <= 0.0: cooldown = COOLDOWN / attack_speed()
+	_assassin_volley = false
+
+## The nearest living enemy within BOUNCE_REACH of `from` that this dagger has not hit yet.
+func _bounce_target(from: Vector2, hit: Dictionary) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := BOUNCE_REACH * BOUNCE_REACH
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or hit.has(enemy.id) or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		var d: float = from.distance_squared_to(enemy.pos)
+		if d < best_d:
+			best_d = d
+			best = enemy
+	return best
+
+## A dagger that stopped in `enemy` flies on to the next one.
+func _bounce(bullet: Dictionary, enemy: Dictionary) -> void:
+	var hit: Dictionary = (bullet.hit as Dictionary).duplicate()
+	var next := _bounce_target(Vector2(enemy.pos), hit)
+	if next.is_empty(): return
+	var from := Vector2(enemy.pos)
+	var count_before: int = s.bullets.size()
+	_bounce_copy = true
+	s.fire_bullet(from, from.direction_to(next.pos), 1.0, int(next.id), false, bool(bullet.get("crit", false)))
+	_bounce_copy = false
+	if s.bullets.size() <= count_before: return
+	var copy: Dictionary = s.bullets[s.bullets.size() - 1]
+	copy.damage = float(bullet.get("dagger_damage", bullet.damage)) * BOUNCE_SHARE
+	copy.dagger_damage = float(bullet.get("dagger_damage", bullet.damage))
+	copy.bounces = int(bullet.bounces) - 1
+	copy.dagger_pierce = int(bullet.get("dagger_pierce", 0))
+	copy.hit = hit
+	copy.pierce = int(copy.dagger_pierce) + hit.size() # it still passes through as many new enemies as the thrown one
+	copy.seek_id = int(next.id)
+	copy.life_max = BOUNCE_REACH * 1.3 / maxf(1.0, Vector2(copy.velocity).length())
+	copy.boomerang = false
+	copy.bounce_left = 0
+	copy.bounced = true
+
+func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
+	if bool(bullet.get("drone", false)) or String(bullet.get("src", "main")) != "main": return
+	if int(bullet.get("bounces", 0)) <= 0: return
+	if (bullet.hit as Dictionary).size() <= int(bullet.get("pierce", 0)): return # it flies on through this one
+	_bounce(bullet, enemy)
 
 ## The ship screen: a blink through the target every PREVIEW_BLINK s (a cell comes back in about that while moving).
 const PREVIEW_BLINK := 3.0
@@ -135,9 +242,11 @@ func _blink(start: Vector2, direction: Vector2, reach: float, share: float, ulti
 			if int(ult_boss_struck.get(int(enemy.id), 0)) >= ULT_BOSS: continue
 			ult_boss_struck[int(enemy.id)] = int(ult_boss_struck.get(int(enemy.id), 0)) + 1
 		_strike(enemy, share, "ult" if ultimate else "main")
-	flashes.append({"a": start, "b": end, "time": 0.25})
+	flashes.append({"a": start, "b": end, "time": 0.25 if not ultimate else 0.15})
 	if _perk("perk_phantom_trail") and not ultimate: trails.append({"a": start, "b": end, "time": TRAIL_TIME, "tick": 0.0})
-	s.event.emit("teleport")
+	if not ultimate or float(s.elapsed) - _ult_sound_at >= ULT_SOUND_GAP:
+		if ultimate: _ult_sound_at = float(s.elapsed)
+		s.event.emit("teleport")
 	return end
 
 func _strike(enemy: Dictionary, share: float, source: String) -> void:
@@ -157,15 +266,19 @@ func _strike(enemy: Dictionary, share: float, source: String) -> void:
 
 # --- the shots: 암살, 그림자 분신 -------------------------------------------------------------------------------------------
 func shaped(bullet: Dictionary) -> void:
-	if _shadow_copy: return
-	# 암살: the first attack after a blink (all its shots) is a sure crit at +100%.
-	if _upgrade("su_phantom_assassin") and float(s.elapsed) - blink_at <= ASSASSIN_TIME and (not assassin_used or _assassin_tick == float(s.elapsed)):
-		assassin_used = true
-		_assassin_tick = float(s.elapsed)
+	if _bounce_copy: return # a bounce: _bounce sets it up
+	bullet.bounces = BOUNCES
+	bullet.dagger_pierce = int(bullet.get("pierce", 0))
+	if _shadow_copy:
+		bullet.dagger_damage = float(bullet.damage)
+		return
+	# 암살: the first volley after a blink (all its daggers) is a sure crit at +100%.
+	if _assassin_volley:
 		if not bool(bullet.get("crit", false)):
 			bullet.damage = float(bullet.damage) * (2.0 + 0.01 * s.stat("crit_dmg"))
 			bullet.crit = true
 		bullet.damage = float(bullet.damage) * 2.0
+	bullet.dagger_damage = float(bullet.damage)
 	# 그림자 분신: a young afterimage fires the same shot from where it stands (each blade from its own side).
 	if _perk("perk_phantom_shadow") and not images.is_empty():
 		var target_id := int(bullet.get("aim_id", s.target_id))
@@ -192,6 +305,20 @@ func _add_image(at: Vector2, soul: bool) -> void:
 
 func step(dt: float) -> void:
 	if s.over: return
+	if not throws.is_empty():
+		throw_clock -= dt
+		_throw_due()
+	elif cooldown > 0.0: cooldown = maxf(0.0, cooldown - dt)
+	# Bounced daggers steer after the enemy they bounced to.
+	for bullet: Dictionary in s.bullets:
+		var id := int(bullet.get("seek_id", 0))
+		if id == 0: continue
+		var goal := _enemy(id)
+		if goal.is_empty():
+			bullet.seek_id = 0
+			continue
+		var speed: float = Vector2(bullet.velocity).length()
+		bullet.velocity = Vector2(bullet.velocity).lerp(Vector2(bullet.pos).direction_to(goal.pos) * speed, minf(1.0, dt * BOUNCE_TURN))
 	if pending_dir != Vector2.ZERO:
 		if s.dying: pending_dir = Vector2.ZERO
 		else: _do_blink()

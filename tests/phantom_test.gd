@@ -1,5 +1,5 @@
 extends SceneTree
-## 팬텀 (2026-12-12, docs/ai/MOBILE_PLAN.md + MASTER_PLAN_V2 P1-08): two short blades, the blink dash (line damage, 0.4 s guard,
+## 팬텀 (2026-12-12, docs/ai/MOBILE_PLAN.md + MASTER_PLAN_V2 P1-08; daggers 2026-12-13): four bouncing daggers a volley, the blink dash (line damage, 0.4 s guard,
 ## 4 cells), afterimages that draw fire and burst, 연속 섬광 / 암살 / 번개 잔상, 천 개의 섬광 and the perks. Headless.
 const State = preload("res://scripts/core/run_state.gd")
 const Phantom = preload("res://scripts/ships/phantom.gd")
@@ -34,17 +34,49 @@ func enemy_shot(s: RefCounted, at: Vector2, velocity: Vector2, owner: int = -1, 
 	return shot
 
 func verify() -> void:
-	# --- blades ---------------------------------------------------------------------------------------------------------
+	# --- daggers (2026-12-13 user: four daggers "따다다당", 0.5 s, attack speed shortens both) -------------------------------
 	var s := fresh()
 	var m: RefCounted = s.ship_module
-	check(m != null and not m.own_gun(), "팬텀 fires RunState's gun")
+	check(m != null and m.own_gun(), "팬텀 throws its own daggers")
 	check(is_equal_approx(s.max_stamina() / s.CELL, 4.0), "four dash cells")
-	rock(s, Vector2(640, 380))
-	step(s, 0.1)
-	var blades: Array = s.bullets.filter(func(b: Dictionary) -> bool: return String(b.get("style", "")) == "phantom")
-	check(blades.size() == 2, "two blades a volley (%d)" % blades.size())
+	var mark := rock(s, Vector2(640, 380))
+	var fired_at: Array = []
+	var shots_before: int = s.shots_fired
+	for f in int(0.78 * 60.0):
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(mark.pos), true)
+		for k in s.shots_fired - shots_before: fired_at.append(float(f) / 60.0)
+		shots_before = s.shots_fired
+	check(fired_at.size() == 5, "a volley of four daggers, then the next volley (%d in 0.78 s)" % fired_at.size())
+	if fired_at.size() >= 5:
+		check(absf(float(fired_at[3]) - float(fired_at[0]) - 3.0 * Phantom.THROW_GAP) < 0.04, "0.07 s apart (%.2f s for the four)" % (float(fired_at[3]) - float(fired_at[0])))
+		check(absf(float(fired_at[4]) - float(fired_at[3]) - Phantom.COOLDOWN) < 0.04, "0.5 s before the next volley (%.2f)" % (float(fired_at[4]) - float(fired_at[3])))
 	var reach: float = 304.75 * s.velocity_scale() * float(s.ShipKits.weapon("phantom").speed) * float(s.ShipKits.weapon("phantom").life)
 	check(absf(reach - 300.0) < 1.0, "reach 300 (%.0f)" % reach)
+	s = fresh()
+	m = s.ship_module
+	s.stats["rate"] = 1.0 # attack speed x2
+	mark = rock(s, Vector2(640, 380))
+	step(s, 0.2, true, Vector2(mark.pos))
+	check(s.shots_fired == 4 and absf(m.cooldown - Phantom.COOLDOWN / 2.0) < 0.15, "attack speed shortens the gap and the cooldown (%d thrown, cooldown %.2f)" % [s.shots_fired, m.cooldown])
+	# Each dagger bounces between enemies three times, 75% each.
+	s = fresh()
+	m = s.ship_module
+	var chain: Array = []
+	for k in 5: chain.append(rock(s, Vector2(640 + 120 * k, 380)))
+	s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(chain[0].pos), true)
+	m.throws.clear() # just the one dagger
+	step(s, 2.0, false)
+	var plain_dagger: float = s.attack_damage() * float(s.ShipKits.weapon("phantom").damage)
+	check(absf((chain[0].max_hp - chain[0].hp) - plain_dagger) < 0.05, "the dagger hits its target (%.2f)" % (chain[0].max_hp - chain[0].hp))
+	check(range(1, 4).all(func(k: int) -> bool: return absf((chain[k].max_hp - chain[k].hp) - plain_dagger * Phantom.BOUNCE_SHARE) < 0.05), "then bounces to three more enemies for 75% each")
+	check(chain[4].hp == chain[4].max_hp, "and no further")
+	s = fresh()
+	m = s.ship_module
+	var lone := rock(s, Vector2(640, 380))
+	s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(lone.pos), true)
+	m.throws.clear()
+	step(s, 1.0, false)
+	check(absf((lone.max_hp - lone.hp) - plain_dagger) < 0.05, "alone, it does not bounce back to the same enemy")
 	# --- the blink --------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module
@@ -84,17 +116,15 @@ func verify() -> void:
 	# --- 암살 ------------------------------------------------------------------------------------------------------------------
 	s = fresh("su_phantom_assassin")
 	m = s.ship_module
-	rock(s, Vector2(640, 300))
+	var far := rock(s, Vector2(640, 60)) # out of the daggers' reach: they stay in flight to be looked at
 	s.try_dash(Vector2(1, 0), Vector2(640, 300))
-	s.fire_timer = 0.0
-	step(s, 1.0 / 60.0)
+	step(s, 0.3, true, Vector2(far.pos))
 	var sure: Array = s.bullets.filter(func(b: Dictionary) -> bool: return String(b.get("style", "")) == "phantom")
 	var plain: float = s.attack_damage() * float(s.ShipKits.weapon("phantom").damage)
-	check(not sure.is_empty() and sure.all(func(b: Dictionary) -> bool: return bool(b.crit) and absf(float(b.damage) - plain * 2.0 * 2.0) < 0.05), "암살: the attack after a blink is a sure crit at +100%")
+	check(sure.size() == 4 and sure.all(func(b: Dictionary) -> bool: return bool(b.crit) and absf(float(b.damage) - plain * 2.0 * 2.0) < 0.05), "암살: the volley after a blink is all sure crits at +100%% (%d)" % sure.size())
 	s.bullets.clear()
-	s.fire_timer = 0.0
-	step(s, 1.0 / 60.0)
-	check(s.bullets.all(func(b: Dictionary) -> bool: return not bool(b.get("crit", false))), "only the first attack")
+	step(s, 0.6, true, Vector2(far.pos))
+	check(not s.bullets.is_empty() and s.bullets.all(func(b: Dictionary) -> bool: return not bool(b.get("crit", false))), "only that volley")
 	# --- 번개 잔상 ----------------------------------------------------------------------------------------------------------
 	s = fresh("su_phantom_storm")
 	m = s.ship_module
@@ -112,9 +142,12 @@ func verify() -> void:
 	boss.max_hp = 1.0e8; boss.hp = 1.0e8
 	s.ult_charge = s.Ultimates.MAX
 	check(s.try_ultimate() and s.invincible >= Phantom.ULT_TIME, "천 개의 섬광: untouchable for 3 s")
-	step(s, Phantom.ULT_TIME + 0.1, false)
-	check(m.ult_left_blinks == 0 and crowd.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "twelve blinks through the enemies")
-	check(int(m.ult_boss_hits.get(int(boss.id), 0)) <= Phantom.ULT_BOSS, "a boss is the target of at most three")
+	step(s, 0.5, false)
+	check(absi(m.ult_left_blinks - (Phantom.ULT_BLINKS - 7)) <= 1, "a blink every 0.075 s (%d left after 0.5 s)" % m.ult_left_blinks)
+	check(is_equal_approx(Phantom.ULT_TIME / float(Phantom.ULT_BLINKS), 0.075) and is_equal_approx(Phantom.ULT_DAMAGE * Phantom.ULT_BLINKS, 36.0), "40 blinks of 90%: the old 3600% in all")
+	step(s, Phantom.ULT_TIME - 0.4, false)
+	check(m.ult_left_blinks == 0 and crowd.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "forty blinks through the enemies")
+	check(int(m.ult_boss_hits.get(int(boss.id), 0)) <= Phantom.ULT_BOSS, "a boss is the target of at most ten")
 	# --- perks ----------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module
@@ -132,7 +165,7 @@ func verify() -> void:
 	s.bullets.clear()
 	s.fire_timer = 0.0
 	step(s, 1.0 / 60.0)
-	check(s.bullets.size() == 4, "그림자 분신: the afterimage fires with the ship (%d shots)" % s.bullets.size())
+	check(s.bullets.size() == 2, "그림자 분신: the afterimage throws each dagger with the ship (%d shots on the first throw)" % s.bullets.size())
 	s = fresh()
 	m = s.ship_module
 	s.stats["perk_phantom_trail"] = 1.0
@@ -175,7 +208,7 @@ func verify() -> void:
 	s.ult_charge = s.Ultimates.MAX
 	s.try_ultimate()
 	step(s, Phantom.ULT_TIME + 0.1, false)
-	check(int(m.ult_boss_struck.get(int(guarded.id), 0)) <= Phantom.ULT_BOSS and guarded.max_hp - guarded.hp <= s.attack_damage() * Phantom.ULT_DAMAGE * 2.0 * 3.0 + 1.0, "the ultimate hits a boss at most three times, aimed at it or not (%d)" % int(m.ult_boss_struck.get(int(guarded.id), 0)))
+	check(int(m.ult_boss_struck.get(int(guarded.id), 0)) <= Phantom.ULT_BOSS and guarded.max_hp - guarded.hp <= s.attack_damage() * Phantom.ULT_DAMAGE * 2.0 * float(Phantom.ULT_BOSS) + 1.0, "the ultimate hits a boss at most ten times, aimed at it or not (%d)" % int(m.ult_boss_struck.get(int(guarded.id), 0)))
 	s = fresh()
 	m = s.ship_module
 	var inside := rock(s, Vector2(640, 300))
