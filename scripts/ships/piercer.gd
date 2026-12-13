@@ -53,6 +53,35 @@ var _flash := 0.0
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+# --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
+## ult_boss_lock: 절대 균열 locks after Ultimates.BOSS_CASTS casts on a living boss (user 2026-10-23). excluded_*: the lance pierces
+## and seeks on its own.
+const KIT := {"ult_boss_lock": true, "excluded_effects": ["pierce", "seeker"], "excluded_ids": ["pierce", "seeker"]}
+
+## The lance grows with every enemy it passes (ShipKits.PIERCE_GROWTH a hit; 무한 관통 its own way).
+func gun_hit(bullet: Dictionary, _enemy: Dictionary) -> void:
+	if bullet.has("beam_hit"): return # a beam (차원 창) grows in Synergy._beam_segment; its shot.damage is set per hit
+	if s.StartUpgrades.active(s, "su_piercer_infinite"):
+		# 무한 관통: +30% of the shot's first damage per enemy passed, up to +350%; the shot grows 5% a pierce, up to +60%.
+		# The first damage is the launch damage times the wall bounces' gain (2026-12-12: it used to wipe the bounce's x1.5).
+		var up: Dictionary = s.StartUpgrades.find("su_piercer_infinite")
+		if not bullet.has("base_damage"):
+			bullet.base_damage = float(bullet.damage)
+			bullet.base_radius = float(bullet.radius)
+		bullet.pierced = int(bullet.get("pierced", 0)) + 1
+		var first := float(bullet.get("launch_damage", bullet.base_damage)) * float(bullet.get("bounce_gain", 1.0))
+		bullet.damage = first * (1.0 + minf(float(up.pierce_damage_max), float(up.pierce_damage) * float(bullet.pierced)))
+		bullet.radius = float(bullet.base_radius) * (1.0 + minf(float(up.pierce_size_max), float(up.pierce_size) * float(bullet.pierced)))
+	else:
+		bullet.damage = float(bullet.damage) * s.ShipKits.PIERCE_GROWTH
+
+## 절대 균열.
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	s.ult_zone = {"pos": s.player, "radius": s.Ultimates.ZONE_RADIUS, "life": s.Ultimates.ZONE_TIME, "tick": 0.0}
+
 func excluded(card: Dictionary) -> bool:
 	# The beam lance has no bullet to widen (the beam rule already drops pierce, homing and velocity).
 	return _perk("perk_rift_lance") and String(card.get("effect", "")) == "bullet_size"
@@ -290,3 +319,14 @@ static func _filled(count: int, color: Color) -> PackedColorArray:
 	colors.resize(count)
 	colors.fill(color)
 	return colors
+
+## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
+func draw_ult_cast(canvas: Node2D, _glows: Array, cast: float, at: Vector2, reach: float, _col: Color, _view: Rect2) -> void:
+	var fade: float = 1.0 - cast
+	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
+	canvas.draw_circle(at, reach * 0.55 * quick, Color(0.12, 0.02, 0.2, 0.55 * fade))
+	for i in 30:
+		var swirl: float = float(i) * 2.399 + cast * 5.0
+		var rr: float = reach * (1.0 - cast) * fposmod(float(i) * 0.137 + 0.2, 1.0)
+		canvas.draw_circle(at + Vector2.from_angle(swirl) * rr, 3.0 * fade + 1.0, Color(0.95, 0.7, 1.0, 0.85 * fade))
+	canvas.draw_arc(at, reach * (1.0 - 0.8 * cast), 0.0, TAU, 96, Color(0.9, 0.5, 1.0, 0.9 * fade), 6.0, false)

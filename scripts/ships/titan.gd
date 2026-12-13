@@ -55,6 +55,21 @@ var _fx: Array = [] # [kind, a, b, life, size]
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+# --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
+## heavy_hull: rams hard and takes less from contact (ShipKits.ram_damage / contact_taken_factor). hurt_rush: 1.3x speed for
+## hurt_rush_time s after a hit. excluded_*: no homing (its pellets spread on purpose).
+const KIT := {"heavy_hull": true, "hurt_rush": 1.3, "hurt_rush_time": 2.0, "excluded_effects": ["homing"], "excluded_ids": ["seek"]}
+
+## 요새. Cast while a fortress already stands (불굴's, 비상 요새's): it runs its whole time again, keeps what it stored and bursts at
+## full power (it used to reset the store and keep 비상 요새's half burst and empty shield).
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	if float(s.ult_fortress) <= 0.0: s.ult_absorbed = 0.0
+	s.ult_fortress = s.Ultimates.FORTRESS_TIME
+	s.fortress_half = false
+
 func excluded(card: Dictionary) -> bool:
 	# One shell: pierce means nothing to it.
 	return _perk("perk_siege_shell") and String(card.get("effect", "")) == "pierce"
@@ -346,3 +361,19 @@ func draw(canvas: Node2D, glows: Array) -> void:
 					for j in 6: plate.append(p + Vector2.from_angle(float(j) * TAU / 6.0) * 7.0)
 					canvas.draw_colored_polygon(plate, Color(TITAN_BLUE, 0.85 * (1.0 - maxf(0.0, t - 0.6) / 0.4)))
 				if t > 0.55 and t < 0.75: glows.append([s.player, 70.0, Color(1, 1, 1, 0.5)])
+
+## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
+func draw_ult_cast(canvas: Node2D, _glows: Array, cast: float, at: Vector2, reach: float, col: Color, view: Rect2) -> void:
+	var fade: float = 1.0 - cast
+	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
+	var burst: bool = reach > 400.0 # the shockwave ending the fortress is the biggest ring
+	for k in 2:
+		var ring: float = clampf(cast * 1.3 - float(k) * 0.2, 0.0, 1.0)
+		var hex := PackedVector2Array()
+		for i in 7: hex.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + 0.5) * reach * (0.15 + 0.85 * ring))
+		canvas.draw_colored_polygon(hex.slice(0, 6), Color(col, 0.08 * (1.0 - ring)))
+		canvas.draw_polyline(hex, Color(0.85, 0.95, 1.0, 0.95 * (1.0 - ring)), 8.0 * (1.0 - ring) + 2.0, false)
+	for i in 6:
+		var d := Vector2.from_angle(float(i) * TAU / 6.0 + 0.5)
+		canvas.draw_line(at + d * reach * 0.1, at + d * reach * (0.15 + 0.85 * quick), Color(0.85, 0.95, 1.0, 0.8 * fade), 3.0, false)
+	if burst: canvas.draw_rect(view, Color(1, 1, 1, 0.2 * fade * fade))

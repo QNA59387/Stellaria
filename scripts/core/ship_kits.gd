@@ -1,5 +1,6 @@
 extends RefCounted
 const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const ShipModules = preload("res://scripts/ships/modules.gd")
 ## Each ship's own gun and trait (user request 2026-10-22: different attack styles and a trait per ship, the examples were not meant
 ## literally). RunState asks this table when it fires, moves shots, takes a hit or kills; the world draws each ship's shots its own way.
 ##
@@ -89,22 +90,17 @@ static func weapon(ship_id: String) -> Dictionary:
 	return WEAPONS.get(ship_id, WEAPONS.orion)
 
 ## Cards a ship is never offered (2026-10-23: they do nothing for it); the codex lists them under 사용 불가능 for that ship.
-const EXCLUDED := {
-	"flare": ["seek", "rebound", "arc", "pierce", "plasma", "knockback", "incendiary",
-		"velocity_0", "velocity_1", "velocity_2", "velocity_3", "velocity_4"],
-	"titan": ["seek"],
-	"piercer": ["pierce", "seeker"],
-}
+## The ship's kit traits (ShipModules.kit: the KIT table of scripts/ships/<id>.gd; P3-01). Works for any object with a ship_id
+## (CardValue's probe copies have no module).
+static func traits(s: Object) -> Dictionary:
+	var id: Variant = s.get("ship_id")
+	return ShipModules.kit(id if id is String else "")
 
+## Cards a ship is never offered by effect or by id (KIT excluded_effects / excluded_ids: 플레어, 타이탄, 피어서).
 static func excluded(ship_id: String, card: Dictionary) -> bool:
-	var effect := String(card.get("effect", ""))
-	if ship_id == "flare" and effect in ["velocity", "incendiary", "pierce", "homing", "plasma", "knockback"]: return true
-	# 2026-10-29 (user): the flame has no shots to add to or to break on a hit -- no extra-shot cards (shots, the barrel line) and
-	# no on-hit shot effects (fragments, chained shots, missiles, ricochets) for 플레어.
-	if ship_id == "flare" and (effect in ["shots", "shrapnel", "cascade", "missile", "rebound"] or String(card.get("id", "")) in ["double", "scatter", "volley"]): return true
-	if ship_id == "piercer" and effect in ["pierce", "seeker"]: return true
-	if ship_id == "titan" and effect == "homing": return true
-	return String(card.get("id", "")) in EXCLUDED.get(ship_id, [])
+	var kit: Dictionary = ShipModules.kit(ship_id)
+	if String(card.get("effect", "")) in kit.get("excluded_effects", []): return true
+	return String(card.get("id", "")) in kit.get("excluded_ids", [])
 
 ## Moves an accelerating shot's speed on (the piercer's lance).
 static func accelerate(bullet: Dictionary, dt: float) -> void:
@@ -116,7 +112,7 @@ static func accelerate(bullet: Dictionary, dt: float) -> void:
 
 ## The attack factor from the ship's trait at this moment (오리온's 집중).
 static func focused(s: RefCounted) -> bool:
-	return String(s.ship_id) == "orion" and float(s.elapsed) - float(s.last_hit_at) >= 3.0
+	return bool(traits(s).get("focus", false)) and float(s.elapsed) - float(s.last_hit_at) >= 3.0
 
 static func attack_factor(s: RefCounted) -> float:
 	# 완벽주의자 makes the focus +50% in all (not +30% and +50% on top).
@@ -132,7 +128,7 @@ static func rate_factor(s: RefCounted) -> float:
 		var up: Dictionary = StartUpgrades.find("su_swift_combo")
 		var steps := mini(int(up.combo_max), int(s.combo) / int(up.combo_step))
 		factor *= 1.0 + float(up.combo_rate) * float(steps)
-	if String(s.ship_id) == "splitter" and float(s.ult_storm) > 0.0: factor *= 1.3
+	if bool(traits(s).get("storm", false)) and float(s.ult_storm) > 0.0: factor *= 1.3
 	return factor
 
 ## 완벽주의자: the first hit taken in focus is halved (the hit then ends the focus as usual).
@@ -147,8 +143,8 @@ static func speed_factor(s: RefCounted) -> float:
 	if StartUpgrades.active(s, "su_swift_cruise"):
 		var up: Dictionary = StartUpgrades.find("su_swift_cruise")
 		factor = 1.0 + float(up.ramp_speed) * clampf(float(s.cruise_time) / float(up.ramp_time), 0.0, 1.0)
-	elif String(s.ship_id) == "titan" and float(s.trait_speed_until) > float(s.elapsed): factor = 1.3
-	if String(s.ship_id) == "splitter" and float(s.ult_storm) > 0.0: factor *= 1.3
+	elif float(traits(s).get("hurt_rush", 0.0)) > 0.0 and float(s.trait_speed_until) > float(s.elapsed): factor = float(traits(s).hurt_rush)
+	if bool(traits(s).get("storm", false)) and float(s.ult_storm) > 0.0: factor *= 1.3
 	return factor
 
 ## Each tick: 오리온's 집중 adds 30% maximum health while it holds (regeneration fills it) and takes it back when hit.
@@ -170,21 +166,23 @@ static func range_factor(bullet: Dictionary) -> float:
 	return lerpf(1.0, float(falloff[2]), u)
 
 static func contact_taken_factor(s: RefCounted) -> float:
-	return StartUpgrades.value(s, "su_titan_heavy", "contact_taken", 0.4) if String(s.ship_id) == "titan" else 1.0
+	return StartUpgrades.value(s, "su_titan_heavy", "contact_taken", 0.4) if bool(traits(s).get("heavy_hull", false)) else 1.0
 
 static func ram_damage(s: RefCounted) -> float:
-	if String(s.ship_id) != "titan": return 25.0
+	if not bool(traits(s).get("heavy_hull", false)): return 25.0
 	# 초중 장갑: x2 while the shield holds at least 1.
 	var bonus: float = StartUpgrades.value(s, "su_titan_heavy", "ram_bonus", 1.0) if float(s.shield) >= 1.0 else 1.0
 	return s.attack_damage() * 6.0 * bonus
 
 static func on_hurt(s: RefCounted) -> void:
 	s.last_hit_at = s.elapsed
-	if String(s.ship_id) == "titan": s.trait_speed_until = s.elapsed + 2.0
+	var rush_time := float(traits(s).get("hurt_rush_time", 0.0)) # 타이탄: faster for a moment after a hit
+	if rush_time > 0.0: s.trait_speed_until = s.elapsed + rush_time
 
 static func on_kill(s: RefCounted, enemy: Dictionary) -> void:
-	if String(s.ship_id) == "swift" and not bool(enemy.get("hatchling", false)):
-		s.stamina = minf(s.max_stamina(), s.stamina + 4.0 + StartUpgrades.value(s, "su_swift_cruise", "kill_stamina", 0.0))
+	var kill_dash := float(traits(s).get("kill_stamina", 0.0)) # 스위프트: a kill refills dash
+	if kill_dash > 0.0 and not bool(enemy.get("hatchling", false)):
+		s.stamina = minf(s.max_stamina(), s.stamina + kill_dash + StartUpgrades.value(s, "su_swift_cruise", "kill_stamina", 0.0))
 	# 전투 충전: a kill while the shield holds refills 5 (never past the maximum, not while broken).
 	if StartUpgrades.active(s, "su_titan_charge") and float(s.shield) >= 1.0 and float(s.shield_lock) <= 0.0:
 		s.shield = minf(s.stat("shield"), float(s.shield) + StartUpgrades.value(s, "su_titan_charge", "kill_shield", 0.0))
@@ -216,25 +214,8 @@ static func on_bullet_hit(s: RefCounted, bullet: Dictionary, enemy: Dictionary) 
 			target.seal_until = maxf(float(target.get("seal_until", 0.0)), float(s.elapsed) + duration)
 			target.seal_length = maxf(float(target.get("seal_length", 0.0)), duration)
 			_interrupt_attacks(s, target)
-	match String(s.ship_id):
-		"flare":
-			# The flame sets what it touches alight (최대 체력 비례 base burn, card_effects BURN_MAX_HP).
-			enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), float(weapon("flare").get("ignite", 0.0)))
-			enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
-			if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
-		"piercer":
-			if bullet.has("beam_hit"): pass # a beam (차원 창) grows in Synergy._beam_segment; its shot.damage is set per hit
-			elif StartUpgrades.active(s, "su_piercer_infinite"):
-				# 무한 관통: +30% of the shot's first damage per enemy passed, up to +350%; the shot grows 5% a pierce, up to +60%.
-				# The first damage is the launch damage times the wall bounces' gain (2026-12-12: it used to wipe the bounce's x1.5).
-				var up: Dictionary = StartUpgrades.find("su_piercer_infinite")
-				if not bullet.has("base_damage"): bullet.base_damage = float(bullet.damage); bullet.base_radius = float(bullet.radius)
-				bullet.pierced = int(bullet.get("pierced", 0)) + 1
-				var first := float(bullet.get("launch_damage", bullet.base_damage)) * float(bullet.get("bounce_gain", 1.0))
-				bullet.damage = first * (1.0 + minf(float(up.pierce_damage_max), float(up.pierce_damage) * float(bullet.pierced)))
-				bullet.radius = float(bullet.base_radius) * (1.0 + minf(float(up.pierce_size_max), float(up.pierce_size) * float(bullet.pierced)))
-			else:
-				bullet.damage = float(bullet.damage) * PIERCE_GROWTH
+	# The ship's own gun on a hit: 플레어's flame sets it alight, 피어서's lance grows (ShipModule.gun_hit).
+	if s.ship_module != null: s.ship_module.gun_hit(bullet, enemy)
 	# 집중 연소: the same enemy burned again and again takes up to +80% (a gap or another target starts over).
 	if StartUpgrades.active(s, "su_flare_focus"):
 		var up: Dictionary = StartUpgrades.find("su_flare_focus")
@@ -269,16 +250,7 @@ const PIERCE_GROWTH := 1.15
 
 ## Extra shots this volley (스플리터's every fifth; 삼중 분열 makes every volley one more and drops the fifth's bonus).
 static func extra_shots(s: RefCounted) -> int:
-	if String(s.ship_id) != "splitter": return 0
-	s.volleys = int(s.volleys) + 1
-	if s.ship_module != null: s.ship_module.mark_pull(int(s.volleys)) # 과충전 marks its pull
-	var base_count := 1 + int(s.stat("shots"))
-	var every: int = int(s.ship_module.burst_every()) if s.ship_module != null else 4 # 과충전: every 3rd
-	if StartUpgrades.active(s, "su_splitter_triple"):
-		if every != 4 and int(s.volleys) % every == 0: return 3 # 과충전 with 삼중 분열: four a tap on its pull
-		return maxi(0, int(StartUpgrades.find("su_splitter_triple").shots) - base_count)
-	# Trait: three ordinary two-tap attacks, then one two-tap attack with four projectiles per tap.
-	return 3 if int(s.volleys) % every == 0 else 0
+	return int(s.ship_module.extra_shots()) if s.ship_module != null else 0 # 스플리터's 분열 (scripts/ships/splitter.gd)
 
 ## 녹뢰 광선: every fifth attack (volley, not bullet) a green beam through every enemy on the aim line. It is a sure critical whose
 ## final damage is 250% of the shot with the base critical multiplier; critical-damage cards raise it further (the base multiplier is

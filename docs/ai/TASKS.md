@@ -12,7 +12,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P0-03 server · ranking v2 | code done (2026-12-13), deploy waits | worker + migration 0002 + game side (difficulty tabs, nickname only, resend of refused new-ship records); deploy is the user's step (3-1 #1) |
 | P1-00 … P1-12 new ships | done | |
 | P2-01 … P2-03 open bugs | done | |
-| P3-01 six ships to modules | open | |
+| P3-01 six ships to modules | done (2026-12-13) | ship-id branches moved into scripts/ships (KIT tables + hooks); before/after snapshot equal (98 entries), tests/ship_branch_lint_test.gd allowlist empty. Fresh-context review (★) not run |
 | P3-02 … P3-06 perks | done | |
 | P3-07 … P3-10 start upgrades 4·5 | waits | design packet D1 (3-2 #27 ★) |
 | P4-01, P4-02 difficulty meteors | done | |
@@ -22,7 +22,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P6-01 … P6-05 rifts · zones | done (2026-12-13) | D4 = RIFTS_ZONES_D4_20261213.md (Claude values, playtest); coins/elite chest wait for P8-04 / P8-10 |
 | P7-01 … P7-03 balance | done (2026-12-13), values untouched | autopilot + matrix built; hack formula 3-2 #22 applied; 보통 and ship values left for the user (BALANCE_MATRIX.md) |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
-| P8-02 save v2 | see HANDOFF_LOG 2026-12-13 | |
+| P8-02 save v2 | open | |
 | P8-03 … P8-15 meta | waits | D5 numbers and the approved UI kit |
 | P9 … P13 | open / user | phones, accounts, store steps are the user's (3-1) |
 

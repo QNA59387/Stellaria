@@ -43,6 +43,36 @@ const MUZZLE_TIME := 0.2
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+# --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
+## extra_taps / full_taps / tap_gap: every pull is two taps, the follow-up tap a full one, 0.07 s apart. storm: 연쇄 폭풍 speeds the
+## gun and the ship and every shot is a critical while it lasts. burst_cue: the 분열 pull has its own cue. double_pull: the previews
+## and card values count two taps a pull.
+const KIT := {"extra_taps": 1, "full_taps": 1, "tap_gap": 0.07, "storm": true, "burst_cue": true, "double_pull": true}
+
+## 분열: three ordinary two-tap pulls, then one with four projectiles a tap (every 3rd with 과충전); 삼중 분열 makes every pull one
+## more and drops the burst (과충전 with 삼중 분열: four a tap on its pull).
+func extra_shots() -> int:
+	s.volleys = int(s.volleys) + 1
+	mark_pull(int(s.volleys)) # 과충전 marks its pull
+	var base_count := 1 + int(s.stat("shots"))
+	var every := int(burst_every())
+	if s.StartUpgrades.active(s, "su_splitter_triple"):
+		if every != 4 and int(s.volleys) % every == 0: return 3
+		return maxi(0, int(s.StartUpgrades.find("su_splitter_triple").shots) - base_count)
+	return 3 if int(s.volleys) % every == 0 else 0
+
+func charged_pull() -> bool:
+	return charged
+
+## 연쇄 폭풍.
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	s.ult_storm = s.Ultimates.STORM_TIME
+	s.ult_storm_tick = 0.0
+	s.storm_kills = {}
+
 func excluded(card: Dictionary) -> bool:
 	# A rail pierces everything and flies straight.
 	return _perk("perk_railgun") and String(card.get("effect", "")) in ["pierce", "homing"]
@@ -215,3 +245,21 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		points.append(b)
 		canvas.draw_polyline(points, Color(0.65, 1.0, 0.75, 0.85 * life), 2.2, true)
 		glows.append([b, 22.0, Color(0.4, 1.0, 0.6, 0.45 * life)])
+
+## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
+func draw_ult_cast(canvas: Node2D, glows: Array, cast: float, at: Vector2, reach: float, _col: Color, _view: Rect2) -> void:
+	var fade: float = 1.0 - cast
+	for i in 9:
+		if cast > 0.55 + float(i % 3) * 0.1: continue
+		var x: float = fposmod(at.x + (float(i) - 4.0) * 150.0 + sin(float(i) * 7.1) * 60.0, 1280.0)
+		var end := Vector2(x, 160.0 + fposmod(float(i) * 97.0, 440.0))
+		var prev := Vector2(x + sin(float(i)) * 40.0, 70.0)
+		var seg := 9
+		for j in seg:
+			var t: float = float(j + 1) / float(seg)
+			var next: Vector2 = end if j == seg - 1 else prev.lerp(end, 1.0 / float(seg - j))
+			if j < seg - 1: next.x += sin(float(i * 13 + j) * 4.7) * 26.0 * (1.0 - t)
+			canvas.draw_line(prev, next, Color(1.0, 0.96, 0.6, fade), 5.0 * fade + 1.5, false)
+			canvas.draw_line(prev, next, Color(1, 1, 1, fade), 1.8, false)
+			prev = next
+		glows.append([end, 90.0, Color(1.0, 0.9, 0.4, 0.5 * fade)])

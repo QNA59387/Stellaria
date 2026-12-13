@@ -184,10 +184,12 @@ static func preview_weapon(s: RefCounted) -> Dictionary:
 	var weighted_shots: float = shots - barrel_bonus + barrel_bonus * float(s.barrel_damage_factor())
 	# Splitter pulls 1.7 times/s: every pull has two taps, and every fourth pull has
 	# three additional projectiles on both taps. Cards add their projectiles to every tap.
-	var effective_shots: float = 2.0 * weighted_shots + 1.5 if String(s.ship_id) == "splitter" and String(s.start_upgrade) != "su_splitter_triple" else weighted_shots
-	var follow_shots: float = weighted_shots + (0.75 if String(s.ship_id) == "splitter" and String(s.start_upgrade) != "su_splitter_triple" else 0.0)
-	if String(s.ship_id) == "splitter" and String(s.start_upgrade) == "su_splitter_triple": effective_shots = 2.0 * weighted_shots
-	var dps: float = s.flame_dps() if String(s.ship_id) == "flare" else damage * rate * (effective_shots + follow_shots * s.stat("double_tap") * float(s.double_tap_damage_factor()))
+	var traits: Dictionary = kits.traits(s)
+	var pulls := bool(traits.get("double_pull", false)) # 스플리터
+	var effective_shots: float = 2.0 * weighted_shots + 1.5 if pulls and String(s.start_upgrade) != "su_splitter_triple" else weighted_shots
+	var follow_shots: float = weighted_shots + (0.75 if pulls and String(s.start_upgrade) != "su_splitter_triple" else 0.0)
+	if pulls and String(s.start_upgrade) == "su_splitter_triple": effective_shots = 2.0 * weighted_shots
+	var dps: float = s.flame_dps() if bool(traits.get("flame_gun", false)) else damage * rate * (effective_shots + follow_shots * s.stat("double_tap") * float(s.double_tap_damage_factor()))
 	return {"damage": damage, "rate": rate, "shots": shots, "dps": dps}
 
 ## The six raw numbers behind the chart, their scores and the text shown in each tooltip, in AXES order.
@@ -211,8 +213,9 @@ static func raw_metrics(s: RefCounted) -> Array[Dictionary]:
 	var shots: float = weapon.shots
 	var crit: float = 1.0 + minf(1.0, 0.05 + s.stat("crit"))
 	# On one target: a shotgun lands all its pellets up close, a flame cone about half of its tongues.
-	var on_one: float = shots * (0.6 if String(s.ship_id) == "flare" else 1.0)
-	var single: float = float(weapon.dps) * (1.0 if String(s.ship_id) == "flare" else crit)
+	var flame := bool(load("res://scripts/core/ship_kits.gd").traits(s).get("flame_gun", false)) # 플레어
+	var on_one: float = shots * (0.6 if flame else 1.0)
+	var single: float = float(weapon.dps) * (1.0 if flame else crit)
 	if s.ship_module != null: single = float(s.ship_module.preview_dps(single)) # drones, blinks, hacked allies
 	var pierce: float = minf(4.0, 1.0 + s.stat("pierce") + float(kit.get("pierce", 0)))
 	var spread: float = 1.0 + 0.25 * float(kit.spread) * (shots - 1.0)

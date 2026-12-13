@@ -41,8 +41,9 @@ static func metrics(s: RefCounted) -> Dictionary:
 	var barrel_bonus := float(s.barrel_bonus_shots())
 	var weighted_shots: float = shots - barrel_bonus + barrel_bonus * float(s.barrel_damage_factor())
 	var follow_shots: float = weighted_shots
-	if String(s.ship_id) == "splitter":
-		# Two taps per trigger; every fourth trigger adds three projectiles to both taps.
+	var traits: Dictionary = ShipKits.traits(s)
+	if bool(traits.get("double_pull", false)):
+		# 스플리터: two taps per trigger; every fourth trigger adds three projectiles to both taps.
 		weighted_shots = 6.0 if String(s.start_upgrade) == "su_splitter_triple" else 2.0 * weighted_shots + 1.5
 		follow_shots += 0.75
 	# 타이탄 pellets lose damage with range (full to 110 px, half by 245 px): about 60% on average.
@@ -50,7 +51,7 @@ static func metrics(s: RefCounted) -> Dictionary:
 	var shot_weight: float = weighted_shots + follow_shots * s.stat("double_tap") * float(s.double_tap_damage_factor())
 	var hit_bonus: float = (1.0 + 0.12 * s.stat("weakpoint")) * (1.0 + 0.09 * s.stat("closeshot")) * (1.0 + 0.01 * s.stat("focus_fire") * 3.0)
 	var gun: float = shot * crit * rate * shot_weight * hit_bonus
-	if String(s.ship_id) == "flare": gun = s.flame_dps() * hit_bonus
+	if bool(traits.get("flame_gun", false)): gun = s.flame_dps() * hit_bonus
 	var shock: float = Synergy.shock_scale(s)
 	var atk: float = s.attack_damage()
 	var summon: float = Synergy.summon_scale(s)

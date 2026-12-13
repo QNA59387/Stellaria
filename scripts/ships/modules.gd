@@ -1,12 +1,17 @@
 extends RefCounted
-## The ships whose rules live in their own module (scripts/ships/<id>.gd, extending ShipModule). The original six keep theirs in
-## ship_kits.gd, start_upgrades.gd and ultimates.gd; 스위프트's perks are in scripts/ships/swift.gd (static helpers).
+## Every ship's own rules live in its module (scripts/ships/<id>.gd, extending ShipModule). P3-01 (2026-12-13) moved the original
+## six in as well, with no change of behaviour (tests/ship_snapshot_test.gd): their guns, traits and rams still run in RunState /
+## ShipKits / Ultimates, but which ship has which rule is now read from the module's KIT table (kit()), and the bodies that belong to
+## one ship (the flame's ignition, the lance's growth, 분열, the ultimates) are module hooks. Code outside scripts/ships never asks
+## which ship flies (tests/ship_branch_lint_test.gd).
 
 const SCRIPTS := {
-	"flare": preload("res://scripts/ships/flare.gd"), # the original ship: its own perks only (the flame stays in RunState)
-	"splitter": preload("res://scripts/ships/splitter.gd"), # the original ship: its own perks only
-	"titan": preload("res://scripts/ships/titan.gd"), # the original ship: its own perks only (the shotgun, rams and 철벽 요새 stay put)
-	"piercer": preload("res://scripts/ships/piercer.gd"), # the original ship: its own perks only (the lance and its trait stay put)
+	"orion": preload("res://scripts/ships/orion.gd"),
+	"flare": preload("res://scripts/ships/flare.gd"),
+	"splitter": preload("res://scripts/ships/splitter.gd"),
+	"titan": preload("res://scripts/ships/titan.gd"),
+	"swift": preload("res://scripts/ships/swift.gd"),
+	"piercer": preload("res://scripts/ships/piercer.gd"),
 	"swarm": preload("res://scripts/ships/swarm.gd"),
 	"lumen": preload("res://scripts/ships/lumen.gd"),
 	"mirror": preload("res://scripts/ships/mirror.gd"),
@@ -17,7 +22,18 @@ const SCRIPTS := {
 	"spectre": preload("res://scripts/ships/spectre.gd"),
 }
 
-## The module for `ship_id`, or null for a ship without one.
+## The module for `ship_id`, or null for no ship (the empty id: plain stats in headless tests).
 static func make(s: RefCounted, ship_id: String) -> RefCounted:
 	var script: GDScript = SCRIPTS.get(ship_id)
 	return script.new(s) if script != null else null
+
+static var _kits := {}
+
+## The ship's KIT table: the traits the shared code reads (flame_gun, focus, storm ...; each module documents its own). Empty for
+## a ship without one and for no ship. Read once per ship, then kept.
+static func kit(ship_id: String) -> Dictionary:
+	if _kits.has(ship_id): return _kits[ship_id]
+	var script: GDScript = SCRIPTS.get(ship_id)
+	var found: Dictionary = script.get_script_constant_map().get("KIT", {}) if script != null else {}
+	_kits[ship_id] = found
+	return found

@@ -453,7 +453,7 @@ static func on_kill(s: RefCounted, enemy: Dictionary, defer_creation_heal: bool 
 	if int(enemy.kind) != 24 and s.rng.randf() < minf(0.08,0.01+s.stat("buff_drop")):
 		if s.buff_pickups.size() < 8:
 			var keys := BUFFS.keys()
-			if String(s.ship_id) == "flare": keys.erase("triple") # 다중 사격 adds shots, which the flame has none of (user 2026-10-29)
+			for key: String in s.ShipKits.traits(s).get("no_buffs", []): keys.erase(key) # 플레어: no 다중 사격 (user 2026-10-29)
 			s.buff_pickups.append({"pos":enemy.pos,"kind":keys[s.rng.randi_range(0,keys.size()-1)],"age":0.0})
 	var creation: bool = s.stat("creation") > 0
 	if int(enemy.kind) == 12 or creation:

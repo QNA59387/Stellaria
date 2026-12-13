@@ -318,7 +318,7 @@ func ship_select_shot() -> void:
 func rewind_shots() -> void:
 	var run := await fresh_run()
 	var s: RefCounted = run.state
-	s.ship_id = "orion"
+	use_ship(s, "orion")
 	s.player = Vector2(300, 560)
 	for frame in 300:
 		s.invincible = 1.0
@@ -343,7 +343,7 @@ func rewind_shots() -> void:
 func fortress_shots() -> void:
 	var run := await fresh_run()
 	var s: RefCounted = run.state
-	s.ship_id = "titan"
+	use_ship(s, "titan")
 	s.player = Vector2(640, 400)
 	s.Ultimates.activate(s, "titan")
 	await create_timer(1.4).timeout # the cast flash fades
@@ -376,7 +376,7 @@ func ult_fx_shots() -> void:
 	for id: String in ["splitter", "piercer", "swift", "flare"]:
 		var run := await fresh_run()
 		var s: RefCounted = run.state
-		s.ship_id = id
+		use_ship(s, id)
 		var spots := [[16, Vector2(330, 280)], [0, Vector2(560, 300)], [2, Vector2(780, 260)], [6, Vector2(980, 330)], [16, Vector2(700, 470)]]
 		for spot: Array in spots:
 			var e: Dictionary = s.spawn_enemy(spot[1], int(spot[0])); e.speed = 0.0; e.velocity = Vector2.ZERO; e.attack = 99.0
@@ -399,7 +399,7 @@ func ship_shots() -> void:
 	for id: String in ["orion", "flare", "splitter", "titan", "swift", "piercer"]:
 		var run := await fresh_run()
 		var s: RefCounted = run.state
-		s.ship_id = id
+		use_ship(s, id)
 		s.player = Vector2(640, 600)
 		var dummy: Dictionary = s.spawn_enemy(Vector2(640, 180), 2)
 		dummy.speed = 0.0; dummy.velocity = Vector2.ZERO; dummy.hp = 1.0e7; dummy.max_hp = 1.0e7
@@ -456,6 +456,12 @@ func death_shots() -> void:
 	await shoot("deaths")
 	run.queue_free()
 	await process_frame
+
+## Switches the ship of a run already made: its id and its rules (P3-01 moved each ship's rules into its module, so the id alone
+## no longer changes the gun, the trait or the ultimate).
+func use_ship(s: RefCounted, id: String) -> void:
+	s.ship_id = id
+	s.ship_module = s.ShipModules.make(s, id)
 
 func fresh_run() -> Node:
 	var run: Node = load("res://scenes/run.tscn").instantiate()

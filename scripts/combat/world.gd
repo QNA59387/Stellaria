@@ -662,7 +662,7 @@ func _draw_rewind() -> void:
 ## While Orion is holding a ready ultimate, show exactly where the five-second rewind will end.
 ## Sparse dots keep the route readable during combat; dash samples are brighter and larger.
 func _draw_rewind_preview() -> void:
-	if preview or state.ship_id != "orion" or not state.ult_ready() or state.ult_rewind > 0.0:
+	if preview or not state.kit_flag("rewind_preview") or not state.ult_ready() or state.ult_rewind > 0.0:
 		_rewind_ghost_since = -1.0
 		return
 	var log: Array = state.rewind_log
@@ -1107,73 +1107,15 @@ func _draw_ult_cast(flash: Dictionary) -> void:
 	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
 	var at: Vector2 = flash.pos
 	var reach: float = float(flash.radius)
-	var id: String = state.ship_id
-	var col: Color = Icons.ULT_COLORS.get(id, Color(1.0, 0.95, 0.7))
-	var burst: bool = reach > 400.0 and id == "titan" # the shockwave ending the fortress is the biggest ring
+	var col: Color = Icons.ULT_COLORS.get(String(state.ship_id), Color(1.0, 0.95, 0.7))
 	# Every cast: a flash over the screen that dies fast, a bright core and rings in the colour of the ship.
 	draw_rect(_view_rect(), Color(col.lightened(0.6), 0.30 * pow(fade, 3.0)))
 	draw_circle(at, reach * (0.12 + 0.5 * quick), Color(1, 1, 1, 0.45 * fade * fade))
 	draw_arc(at, reach * (0.1 + 0.9 * quick), 0.0, TAU, 96, Color(col.lightened(0.5), 0.95 * fade), 12.0 * fade + 2.0, false)
 	draw_arc(at, reach * (0.06 + 0.7 * quick), 0.0, TAU, 96, Color(col, 0.8 * fade), 5.0 * fade + 1.0, false)
 	glows.append([at, reach * (0.7 + 0.5 * quick), Color(col, 0.42 * fade)])
-	match id:
-		"orion":
-			# 역행 starts: a clock face snaps open round the ship, its hands spinning backwards.
-			var face: float = reach * 0.35 * (0.6 + 0.4 * quick)
-			draw_arc(at, face, 0.0, TAU, 64, Color(0.55, 0.85, 1.0, 0.9 * fade), 3.0, false)
-			for i in 12:
-				var d := Vector2.from_angle(float(i) * TAU / 12.0)
-				draw_line(at + d * face * 0.84, at + d * face * (0.98 if i % 3 == 0 else 0.92), Color(0.85, 0.95, 1.0, fade), 2.0 if i % 3 == 0 else 1.2, false)
-			draw_line(at, at + Vector2.from_angle(-cast * TAU * 2.0 - PI * 0.5) * face * 0.8, Color(1, 1, 1, fade), 3.0, false)
-			draw_line(at, at + Vector2.from_angle(-cast * TAU * 0.5 - PI * 0.5) * face * 0.5, Color(1, 1, 1, fade), 4.0, false)
-		"flare":
-			draw_circle(at, reach * (0.08 + 0.92 * quick), Color(1.0, 0.55, 0.15, 0.20 * fade))
-			draw_circle(at, reach * (0.05 + 0.5 * quick), Color(1.0, 0.85, 0.5, 0.35 * fade))
-			for i in 28:
-				var d := Vector2.from_angle(float(i) * TAU / 28.0)
-				var from: Vector2 = at + d * reach * (0.1 + 0.5 * quick)
-				draw_line(from, from + d * reach * (0.15 + 0.45 * fade) * (1.0 if i % 2 == 0 else 0.55), Color(1.0, 0.8, 0.4, 0.85 * fade), 4.0 * fade + 1.0, false)
-			draw_arc(at, reach * (0.1 + 0.8 * clampf(cast * 1.25, 0.0, 1.0)), 0.0, TAU, 96, Color(1.0, 0.45, 0.1, 0.8 * fade), 18.0 * fade + 2.0, false)
-		"splitter":
-			for i in 9:
-				if cast > 0.55 + float(i % 3) * 0.1: continue
-				var x: float = fposmod(at.x + (float(i) - 4.0) * 150.0 + sin(float(i) * 7.1) * 60.0, 1280.0)
-				var end := Vector2(x, 160.0 + fposmod(float(i) * 97.0, 440.0))
-				var prev := Vector2(x + sin(float(i)) * 40.0, 70.0)
-				var seg := 9
-				for j in seg:
-					var t: float = float(j + 1) / float(seg)
-					var next: Vector2 = end if j == seg - 1 else prev.lerp(end, 1.0 / float(seg - j))
-					if j < seg - 1: next.x += sin(float(i * 13 + j) * 4.7) * 26.0 * (1.0 - t)
-					draw_line(prev, next, Color(1.0, 0.96, 0.6, fade), 5.0 * fade + 1.5, false)
-					draw_line(prev, next, Color(1, 1, 1, fade), 1.8, false)
-					prev = next
-				glows.append([end, 90.0, Color(1.0, 0.9, 0.4, 0.5 * fade)])
-		"titan":
-			for k in 2:
-				var ring: float = clampf(cast * 1.3 - float(k) * 0.2, 0.0, 1.0)
-				var hex := PackedVector2Array()
-				for i in 7: hex.append(at + Vector2.from_angle(float(i) * TAU / 6.0 + 0.5) * reach * (0.15 + 0.85 * ring))
-				draw_colored_polygon(hex.slice(0, 6), Color(col, 0.08 * (1.0 - ring)))
-				draw_polyline(hex, Color(0.85, 0.95, 1.0, 0.95 * (1.0 - ring)), 8.0 * (1.0 - ring) + 2.0, false)
-			for i in 6:
-				var d := Vector2.from_angle(float(i) * TAU / 6.0 + 0.5)
-				draw_line(at + d * reach * 0.1, at + d * reach * (0.15 + 0.85 * quick), Color(0.85, 0.95, 1.0, 0.8 * fade), 3.0, false)
-			if burst: draw_rect(_view_rect(), Color(1, 1, 1, 0.2 * fade * fade))
-		"swift":
-			draw_rect(_view_rect(), Color(0.5, 0.85, 1.0, 0.16 * fade))
-			for i in 24:
-				var d := Vector2.from_angle(float(i) * TAU / 24.0 + 0.1)
-				var tip: Vector2 = at + d * reach * (0.2 + 0.9 * quick) * (1.0 if i % 2 == 0 else 0.7)
-				var base: Vector2 = at + d * reach * (0.05 + 0.5 * quick)
-				draw_colored_polygon(PackedVector2Array([base + d.orthogonal() * 7.0 * fade, tip, base - d.orthogonal() * 7.0 * fade]), Color(0.88, 0.98, 1.0, 0.85 * fade))
-		"piercer":
-			draw_circle(at, reach * 0.55 * quick, Color(0.12, 0.02, 0.2, 0.55 * fade))
-			for i in 30:
-				var swirl: float = float(i) * 2.399 + cast * 5.0
-				var rr: float = reach * (1.0 - cast) * fposmod(float(i) * 0.137 + 0.2, 1.0)
-				draw_circle(at + Vector2.from_angle(swirl) * rr, 3.0 * fade + 1.0, Color(0.95, 0.7, 1.0, 0.85 * fade))
-			draw_arc(at, reach * (1.0 - 0.8 * cast), 0.0, TAU, 96, Color(0.9, 0.5, 1.0, 0.9 * fade), 6.0, false)
+	# The ship's own look (ShipModule.draw_ult_cast; the original six's looks moved there in P3-01).
+	if state.ship_module != null: state.ship_module.draw_ult_cast(self, glows, cast, at, reach, col, _view_rect())
 
 ## Soft colour pressing in from the screen edges.
 ## The part of the world that is on screen (the camera may zoom out on the wide field, 2026-10-21).
@@ -1773,7 +1715,7 @@ func _draw_fire_coat_now(enemy: Dictionary, radius: float, time: float) -> void:
 ## the picture too. A hot-to-red fill, flame bands rolling outward and a bright rim at the reach; it eases in and out with the trigger.
 var _flame_show := 0.0
 func _draw_flame_area() -> void:
-	if state == null or String(state.ship_id) != "flare": return
+	if state == null or not state.kit_flag("flame_gun"): return
 	_flame_show = move_toward(_flame_show, 1.0 if state.flame_on else 0.0, get_process_delta_time() * (8.0 if state.flame_on else 4.0))
 	if _flame_show <= 0.01: return
 	var at: Vector2 = state.player

@@ -72,30 +72,17 @@ const BOSS_CASTS := 2 # 절대 균열 locks after this many casts on a living bo
 
 ## Whether the ship's ultimate is locked now (피어서 after BOSS_CASTS casts on a boss that still lives; user decision 2026-10-23).
 static func locked(s: RefCounted) -> bool:
-	if String(s.ship_id) != "piercer": return false
+	if not bool(s.ShipKits.traits(s).get("ult_boss_lock", false)): return false
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and int(enemy.kind) in [13, 14] and int(enemy.get("ult_casts", 0)) >= BOSS_CASTS: return true
 	return false
 
-static func activate(s: RefCounted, ship_id: String) -> void:
-	if s.ship_module != null and s.ship_module.has_ultimate():
-		s.ship_module.ultimate()
-		s.effect.emit("ultimate", s.player, Vector2.ZERO, 300.0)
-		s.shake.emit(8.0, 0.5)
-		return
-	match ship_id:
-		"flare": _flare(s)
-		"splitter": s.ult_storm = STORM_TIME; s.ult_storm_tick = 0.0; s.storm_kills = {}
-		"titan":
-			# Cast while a fortress already stands (불굴's, 비상 요새's): it runs its whole time again, keeps what it stored and bursts at
-			# full power (it used to reset the store and keep 비상 요새's half burst and empty shield).
-			if float(s.ult_fortress) <= 0.0: s.ult_absorbed = 0.0
-			s.ult_fortress = FORTRESS_TIME
-			s.fortress_half = false
-		"swift": s.Freeze.ultimate(s, FREEZE_TIME)
-		"piercer": s.ult_zone = {"pos": s.player, "radius": ZONE_RADIUS, "life": ZONE_TIME, "tick": 0.0}
-		_: _orion(s)
-	s.effect.emit("ultimate", s.player, Vector2.ZERO, 300.0 if ship_id != "flare" else 700.0)
+## Every ship's module casts its own ultimate (P3-01: the original six too); a run with no ship applied (no module) gets 역행.
+## The cast flash is KIT ult_burst wide (플레어's 700), else 300.
+static func activate(s: RefCounted, _ship_id: String) -> void:
+	if s.ship_module != null and s.ship_module.has_ultimate(): s.ship_module.ultimate()
+	else: _orion(s)
+	s.effect.emit("ultimate", s.player, Vector2.ZERO, float(s.ShipKits.traits(s).get("ult_burst", 300.0)))
 	s.shake.emit(8.0, 0.5)
 
 ## What the rewind brings back, sampled every REWIND_STEP while flying (RunState.tick).

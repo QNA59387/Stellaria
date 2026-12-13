@@ -1,7 +1,9 @@
 extends RefCounted
-## A new ship's own rules (2026-12-12, the eight new ships; docs/ai/MOBILE_PLAN.md "Agreed ship designs"). RunState.apply_ship makes
-## one for the run (ShipModules.make) and calls these hooks; every default leaves the game as it is, so a ship overrides only what is
-## its own. Numbers live in the ship's file next to the rule that uses them.
+## A ship's own rules (2026-12-12, the eight new ships; docs/ai/MOBILE_PLAN.md "Agreed ship designs"; the original six since P3-01).
+## RunState.apply_ship makes one for the run (ShipModules.make) and calls these hooks; every default leaves the game as it is, so a
+## ship overrides only what is its own. Numbers live in the ship's file next to the rule that uses them. A module may also define
+## `const KIT := {...}`: the traits the shared code reads without a module instance (ShipModules.kit, RunState.kit_flag) -- the
+## base defines none, so a ship without KIT has no traits.
 
 var s: RefCounted # the RunState
 
@@ -168,6 +170,19 @@ func volley(_target: Dictionary, _factor: float, _count: int) -> bool:
 func burst_every() -> int:
 	return 4
 
+## Extra shots on this tap of RunState's gun (ShipKits.extra_shots; 스플리터's 분열 counts its pulls here).
+func extra_shots() -> int:
+	return 0
+
+## This pull is overcharged (RunState._volley; 스플리터's 과충전).
+func charged_pull() -> bool:
+	return false
+
+## One of the ship's own gun shots hit `enemy` (ShipKits.on_bullet_hit, after the damage, before the start upgrades' hit rules):
+## 플레어's flame sets it alight, 피어서's lance grows.
+func gun_hit(_bullet: Dictionary, _enemy: Dictionary) -> void:
+	pass
+
 func mark_pull(_volley: int) -> void:
 	pass
 
@@ -217,6 +232,11 @@ func save_from_death() -> bool:
 	return false
 
 ## The ship's ultimate: true when this module has one (Ultimates.activate calls `ultimate`, Ultimates.step calls `step_ultimate`).
+## The cast of the ultimate: the ship's own look drawn over world.gd's common flash (`cast` 0 to 1 over 1.2 s, `col` its ult
+## colour, `view` the part of the world on screen). Nothing by default.
+func draw_ult_cast(_canvas: Node2D, _glows: Array, _cast: float, _at: Vector2, _reach: float, _col: Color, _view: Rect2) -> void:
+	pass
+
 func has_ultimate() -> bool:
 	return false
 

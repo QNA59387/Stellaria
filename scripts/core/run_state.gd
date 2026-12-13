@@ -611,7 +611,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	shield_hit = maxf(0.0, shield_hit - dt * 2.5)
 	if prof_on: _prof_mark("perks_seekers_hack")
 	Synergy.step_perks(self, dt)
-	SwiftKit.step(self, dt)
+	SwiftKit.step_ice(self, dt)
 	if ship_module != null: ship_module.step(dt)
 	Synergy.step_seekers(self, dt)
 	Hack.step(self, dt)
@@ -682,31 +682,31 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# Manual fire with nothing pointed at: the volley flies straight at the cursor.
 	if fire_mode == "manual" and target.is_empty() and firing: target = {"id": 0, "pos": mouse, "radius": 0.0, "hp": 1.0, "kind": -1}
 	# 플레어 is a flamethrower (user request 2026-10-23: not bullets, not one wave): a steady stream, see _flamethrower.
-	flame_on = ship_id == "flare" and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
+	flame_on = kit_flag("flame_gun") and firing and not dying and ult_rewind <= 0.0 and not target.is_empty()
 	_flamethrower(dt)
-	if ship_id == "flare": Hack.step_flame_clock(self, dt, 1.0 / (2.0 * rate_scale() * float(ShipKits.weapon(ship_id).rate)))
+	if kit_flag("flame_gun"): Hack.step_flame_clock(self, dt, 1.0 / (2.0 * rate_scale() * float(ShipKits.weapon(ship_id).rate)))
 	ShipKits.step_echoes(self, dt)
 	Effects.step_falling_stars(self, dt)
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if prof_on: _prof_mark("firing")
 	var own_gun: bool = ship_module != null and ship_module.own_gun()
 	if own_gun and firing and not dying and ult_rewind <= 0.0 and not target.is_empty(): ship_module.fire(target, dt)
-	if ship_id != "flare" and not own_gun and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
+	if not kit_flag("flame_gun") and not own_gun and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		var module_rate: float = ship_module.rate_factor() if ship_module != null else 1.0
 		fire_timer = 1.0 / (2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(ShipKits.weapon(ship_id).rate) * ShipKits.rate_factor(self) * module_rate)
 		var fired_count := _volley(target, 1.0)
 		Hack.on_attack(self, target) # one basic attack (follow-up shots below do not count)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
-		burst_left = int(stat("double_tap")) + (1 if ship_id == "splitter" else 0)
-		burst_timer = 0.07 if ship_id == "splitter" else 0.08
+		burst_left = int(stat("double_tap")) + int(kit_value("extra_taps", 0)) # 스플리터: two taps a pull
+		burst_timer = float(kit_value("tap_gap", 0.08))
 		burst_target = int(target.id)
 		burst_count = fired_count
-		burst_full_left = 1 if ship_id == "splitter" else 0
+		burst_full_left = int(kit_value("full_taps", 0))
 	Synergy.focus_cleanup(self)
 	if burst_left > 0 and not dying:
 		burst_timer -= dt
 		if burst_timer <= 0.0:
-			burst_left -= 1; burst_timer = 0.07 if ship_id == "splitter" else 0.08
+			burst_left -= 1; burst_timer = float(kit_value("tap_gap", 0.08))
 			var follow: Dictionary = {}
 			for enemy: Dictionary in enemies + boss_cores:
 				if int(enemy.id) == burst_target and enemy.hp > 0: follow = enemy
@@ -1573,7 +1573,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
-		if SwiftKit.save_from_death(self): return # 순간 동결
+		if SwiftKit.stasis_save(self): return # 순간 동결
 		if ship_module != null and ship_module.save_from_death(): return
 		if stat("perk_lastword") > 0 and not last_word_used:
 			# 최후의 반격: the fatal hit is held off, the shots vanish and a big blast goes off. Raised 2026-10-23: back to 50% health and
@@ -1920,7 +1920,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	var centre := player + aim * 20
 	var target_at: Vector2 = target.get("pos", centre + aim * 400.0)
 	var near := centre.distance_to(target_at) < CONVERGE_MIN
-	var charged_pull: bool = String(ship_id) == "splitter" and ship_module != null and bool(ship_module.get("charged"))
+	var charged_pull: bool = ship_module != null and ship_module.charged_pull()
 	var barrel_added := mini(count, barrel_bonus_shots())
 	var ordinary_count := count - barrel_added
 	for i in count:
@@ -1928,9 +1928,9 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 		if i >= ordinary_count: amount *= barrel_damage_factor()
 		# 번개 폭풍: 지속 중에는 주포와 주포에서 파생된 레이저/분신탄까지 모두 확정 치명타.
 		var disrupt_cycle := allow_special and (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
-		var disrupt_shot := allow_special and StartUpgrades.active(self, "su_orion_twin") and ship_id == "orion" and disrupt_cycle
+		var disrupt_shot := allow_special and StartUpgrades.active(self, "su_orion_twin") and kit_flag("twin_disrupt") and disrupt_cycle
 		if disrupt_shot: amount *= StartUpgrades.value(self, "su_orion_twin", "damage_factor", 1.0)
-		var crit := disrupt_shot or (ship_id == "splitter" and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit"))
+		var crit := disrupt_shot or (kit_flag("storm") and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit"))
 		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
@@ -1965,7 +1965,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	var shot_cue := "shoot"
 	if disrupt_sound: shot_cue = "disrupt_shot"
 	elif accel_pair: shot_cue = "swift_accel"
-	elif String(ship_id) == "splitter" and int(volleys) % (int(ship_module.burst_every()) if ship_module != null else 4) == 0: shot_cue = "splitter_burst" # 과충전: every 3rd
+	elif kit_flag("burst_cue") and int(volleys) % (int(ship_module.burst_every()) if ship_module != null else 4) == 0: shot_cue = "splitter_burst" # 과충전: every 3rd
 	elif stat("perk_rift_lance") > 0: shot_cue = "rift_lance" # 차원 창 (the laser's cue until it has its own)
 	event.emit(shot_cue)
 	return count
@@ -2042,7 +2042,7 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		bullet.style = ship_id
 		# The third Orion shot is identifiable before impact: its own projectile
 		# picture and firing cue communicate the coming radius-50 disruption.
-		if StartUpgrades.active(self, "su_orion_twin") and String(ship_id) == "orion":
+		if StartUpgrades.active(self, "su_orion_twin") and kit_flag("twin_disrupt"):
 			bullet.disrupt = force_disrupt or (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
 	if not drone and ship_module != null: ship_module.shaped(bullet)
 	bullets.append(bullet)
@@ -2373,7 +2373,7 @@ func card_compatible(card: Dictionary) -> bool:
 	if ShipKits.excluded(ship_id, card) or not Glitch.allowed(stats, card) or not Hack.allowed(stats, card): return false
 	if ship_module != null and ship_module.excluded(card): return false
 	if not Synergy.card_allowed(stats, card): return false
-	if effect == "bullet_size" and ship_id == "flare": return false
+	if effect == "bullet_size" and kit_flag("flame_gun"): return false
 	if Synergy.beam_weapon(stats) and effect in ["pierce", "homing", "velocity"]: return false
 	# A one-copy card may still add useful stats (HP, rate, luck, drones).
 	# Only true unlocks are redundant when their effect is already built in.
@@ -2541,7 +2541,15 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else "orion") * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else Ships.DEFAULT) * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
+
+## The ship's kit traits (ShipModules.kit: the KIT table of scripts/ships/<id>.gd; P3-01). The shared rules read these instead
+## of asking which ship flies; no ship (the empty id) has none.
+func kit_flag(key: String) -> bool:
+	return bool(ShipModules.kit(ship_id).get(key, false))
+
+func kit_value(key: String, fallback: Variant) -> Variant:
+	return ShipModules.kit(ship_id).get(key, fallback)
 
 func ult_ready() -> bool:
 	return ult_charge >= Ultimates.MAX - 0.0001

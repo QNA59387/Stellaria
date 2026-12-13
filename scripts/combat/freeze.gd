@@ -116,7 +116,7 @@ static func after_hit(s: RefCounted, enemy: Dictionary) -> bool:
 
 ## 스위프트's trait: its hits on a chilled enemy (in a cold zone, or touching 냉기 궤적 with its body) do CHILL_DAMAGE.
 static func chill_factor(s: RefCounted, enemy: Dictionary) -> float:
-	if String(s.ship_id) != "swift": return 1.0
+	if not bool(s.ShipKits.traits(s).get("chill_damage", false)): return 1.0
 	if bool(enemy.get("on_trail", false)) or s.Synergy.in_frost(s, enemy.pos): return CHILL_DAMAGE
 	return 1.0
 

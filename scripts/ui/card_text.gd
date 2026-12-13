@@ -322,7 +322,8 @@ static func explain(s: RefCounted, term: String) -> String:
 			# what a hack is, in the same three steps for every ship.
 			var parts: Array = [s.Hack.length(s), s.Hack.limit(s), roundi(s.Hack.power(s) * 100.0)] if s != null else [5, 1, 0]
 			var how := "공격 %d회마다 해킹탄을 쏩니다." % (s.Hack.need(s) if s != null else 5)
-			if s != null and String(s.ship_id) == "spectre" and s.stat("hack") <= 0.0: how = "해킹 유탄 1타에 바이러스 (영구, 30% 느려짐), 2타에 해킹."
+			var own_how: String = String(s.ShipKits.traits(s).get("hack_how", "")) if s != null else "" # 스펙터's grenade
+			if own_how != "" and s.stat("hack") <= 0.0: how = own_how
 			return how + "\n① 해킹된 운석은 내 공격 %d번 동안 아군 (둘레의 고리가 남은 횟수)\n② 그동안 준 피해는 쌓였다가 0.25초마다 10%%씩 들어감\n③ 풀릴 때 남은 피해가 150%%로 폭발\n동시 %d마리 · 추가 피해 %d%% (보스·감염체 제외)" % parts
 		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승, 40% 확률로 5~30% 하락\n하락 카드를 고르면 다음에 나오는 글리치는 모두 상승합니다."
 		"대쉬":

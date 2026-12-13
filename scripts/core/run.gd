@@ -1114,7 +1114,7 @@ func buff_icon_entries() -> Dictionary:
 		wanted["phase"] = {"glyph": "phase", "color": Visuals.BUFF_COLORS.phase, "part": 1.0, "caption": "×%d" % state.phase_charges,
 			"tooltip": "%s: %s" % [State.Effects.BUFF_NAMES.phase, Info.BUFF_DETAILS.phase]}
 	# What the ultimate is doing right now, and burning, as icons too: hover for the effect.
-	var ship_key: String = state.ship_id if state.ship_id != "" else "orion"
+	var ship_key: String = state.ship_id if state.ship_id != "" else State.Ships.DEFAULT
 	var ult_info: Dictionary = State.Ships.by_id(ship_key).ultimate
 	var ult_rows: Array = [["ult_guard", state.ult_guard, State.Ultimates.GUARD_TIME, "받는 피해 절반"], ["ult_fire", state.ult_fire, State.Ultimates.FIRE_TIME, "불탄 적이 죽으면 불이 번집니다"],
 		["ult_storm", state.ult_storm, State.Ultimates.STORM_TIME, "무작위 적에게 번개가 내리칩니다"], ["ult_fortress", state.ult_fortress, State.Ultimates.FORTRESS_TIME, "모든 피해 무효 · 막은 피해를 모아 충격파로 돌려줍니다"],
@@ -1237,12 +1237,12 @@ func _update_hud() -> void:
 	combo_guard_chip.visible = state.stat("special_combo") > 0.0 and tutorial == null
 	combo_guard_chip.text = "◆" if state.combo_guards > 0 else "◇"
 	ult_gauge.value = state.ult_charge / State.Ultimates.MAX
-	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else "orion"
+	ult_gauge.ship_id = state.ship_id if state.ship_id != "" else State.Ships.DEFAULT
 	ult_gauge.locked = state.Ultimates.locked(state)
 	ult_gauge.ready_to_fire = state.ult_ready() and not ult_gauge.locked
-	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate
+	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else State.Ships.DEFAULT).ultimate
 	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%" % [ship_ult.name, String(load("res://scripts/ui/ship_select.gd").SHORT.get(state.ship_id, {}).get("ult", ship_ult.desc)), int(state.ult_charge / State.Ultimates.MAX * 100.0)] # short (2026-10-24)
-	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else "orion").ultimate.name)
+	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else State.Ships.DEFAULT).ultimate.name)
 	skill_plate.visible = not skill_icons.is_empty()
 	var boss: Dictionary = State.BossFlow.current(state)
 	var rusher: Dictionary = {}

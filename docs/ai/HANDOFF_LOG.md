@@ -2348,3 +2348,39 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   GET); then P3-01.
 - Recommended model: Opus.
 - Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.
+
+## 2026-12-13 — P3-01 the original six ships into modules (no behaviour change) — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: MASTER_PLAN_V2 P3-01 within the user's "keep building within the limit" (2026-12-13): no code outside scripts/ships
+  asks which ship flies; the six original ships (오리온, 플레어, 스플리터, 타이탄, 스위프트, 피어서) behave exactly as before.
+- Completed:
+  - Each module may define `const KIT := {...}`, the traits the shared code reads by ship id (ShipModules.kit, cached;
+    RunState.kit_flag / kit_value; ShipKits.traits(s) for any object with a ship_id, so CardValue's module-less probe copies
+    see them). Keys: focus, rewind_preview, twin_disrupt (오리온); flame_gun, ult_burst, no_buffs (플레어); extra_taps, full_taps,
+    tap_gap, storm, burst_cue, double_pull (스플리터); heavy_hull, hurt_rush, hurt_rush_time (타이탄); chill_damage,
+    kill_stamina (스위프트); ult_boss_lock (피어서); hack_how (스펙터); excluded_effects / excluded_ids (플레어, 타이탄, 피어서 —
+    ShipKits.EXCLUDED is gone).
+  - New ShipModule hooks with no-change defaults: extra_shots (스플리터's 분열 count), charged_pull (과충전), gun_hit (플레어's
+    ignition, 피어서's lance growth and 무한 관통), draw_ult_cast (each cast look, moved out of world._draw_ult_cast). The six
+    ultimates are module `ultimate()`s; Ultimates.activate keeps 역행 only for a run with no ship applied.
+  - New scripts/ships/orion.gd; swift.gd extends ShipModule (its statics renamed step_ice / stasis_save, still called for every
+    ship as before). run.gd's "orion" fallbacks use Ships.DEFAULT. tests/visual_fixes_capture.gd switches the module with the id.
+  - tests/ship_snapshot.gd + ship_snapshot_test.gd + fixture ship_snapshot_p3_01.json (taken on the unmoved code, f6b3cf4):
+    stats, preview metrics, ultimate text, start upgrades, perk pairs, excluded cards, stamina, drones, and a seeded 100 s
+    autopilot run per ship × start upgrade plus two 60 s runs with every tier's first / second perk.
+  - tests/ship_branch_lint_test.gd: fails on ship_id compared with a non-empty literal, ==/!= or `in [...]` with a ship id
+    literal, or a `match` on ship_id (or a local set from it) anywhere in scripts/ outside scripts/ships; empty allowlist;
+    12 self-test samples. Run against the pre-move code it finds 45 branches; now 0.
+- Files changed: scripts/core/{run_state,ship_kits,ultimates,card_value,ships,run}.gd, scripts/combat/{world,freeze,card_effects}.gd,
+  scripts/ui/card_text.gd, scripts/ships/{modules,ship_module,orion (new),flare,splitter,titan,swift,piercer,spectre}.gd,
+  tests/ship_branch_lint_test.gd (new), tests/visual_fixes_capture.gd, docs/ai/{TASKS,MOBILE_PLAN}.md.
+- Tests performed: ship_snapshot_test 101 checks, 0 failures (all 98 entries equal to the pre-move fixture); ship_branch_lint 16/0.
+  Full regression (`tests/run_all.sh -j 3`, validation/regress/20261213-052457): 143 suites, 6378 checks, failed only the 5 known
+  suites (event_flow, event_meta_gate, perf_boss_pixel, score_store, special_click).
+- Known issues: art keyed by design or shot style (ship_art.gd, ship_shots.gd, Icons colours, perk and stat tables) stays in
+  shared tables by id; that is data, not a branch on the flying ship, and the lint does not flag it.
+- Not verified: the six cast looks by eye after the move (moved line for line: `draw_*` -> `canvas.draw_*`); visual_fixes_capture
+  was parse-checked, not run. The ★ fresh-context review the plan asks for was not run (usage limit).
+- Recommended next action: P8-02 save v2.
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.

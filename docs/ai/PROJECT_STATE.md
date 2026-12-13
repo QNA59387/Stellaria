@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-13 P3-01 SHIP-MODULES (Claude Duet, 브랜치 claude/master-plan-remaining): 기존 6기체(오리온·플레어·스플리터·타이탄·스위프트·피어서)의 기체별 분기를 scripts/ships 안으로 옮김(동작 무변화). 기체 파일의 KIT 표(공용 코드가 id로 읽는 특성)와 새 훅(extra_shots, charged_pull, gun_hit, draw_ult_cast, 6기 궁극기). 옮기기 전 기록(tests/ship_snapshot_test.gd, 98항목)과 모두 같음, tests/ship_branch_lint_test.gd(scripts/ships 밖 기체 id 비교 금지, 허용 목록 비어 있음; 옛 코드에서 45곳 잡힘). 전체 회귀 새 실패 없음. 궁 시전 모습은 눈으로 확인 전, ★ 별도 검토는 하지 않음.
+
 > 2026-12-13 P0-03 RANK-V2 코드 (Claude Duet, 브랜치 claude/master-plan-remaining, 배포 안 함): 워커가 14기 id 목록 하나로 점수·성능을 검사하고 difficulty(없으면 normal)를 저장, `GET /scores?difficulty=`, 마이그레이션 cloudflare/migrations/0002_difficulty.sql. 게임: 기록·scores.json에 난이도, 랭킹에 난이도 칩(쉬움·보통·어려움·불가능, D 키, 마지막 출격 난이도로 열림, 플레이어별 최신 기록은 난이도마다), 학번 단계 삭제 → 닉네임만(필수, 한글 2~4자 규칙 그대로), 행사 문구 → 기록·닉네임·플레이어, 관리자 보조 함수 삭제, 옛 워커가 거부한 신규 기체 기록을 새 워커가 그 기체를 받는다고 알려 주면 1회 재전송. 배포(D1 백업 → 마이그레이션 → wrangler deploy)는 사용자 단계.
 
 > 2026-12-13 P7 BALANCE (Claude Duet, 브랜치 claude/master-plan-remaining): 자동 조종(scripts/sim/autopilot.gd, 같은 시드 = 같은 판)과 밸런스 측정(tests/balance_matrix.gd, 14기 × 4난이도 × 6시드 × 12분, 336판). 평균 생존·최종 보스 처치: 쉬움 262초·25%, 보통 267초·20%, 어려움 76초·0%, 불가능 26초·0%. 종합 성능 오리온 1.55 … 스플리터 0.54(봇이 기체 고유 조작을 못 써서 치우침). 해킹 피해에 그 운석 공격력 비율을 곱함(3-2 #22 기본값). 카드 추천 계산이 기체 배율을 빠뜨려 개조 기체에서 늘 음수였던 것 수정. 보통·기체 수치는 바꾸지 않음(사용자 결정, BALANCE_MATRIX.md).

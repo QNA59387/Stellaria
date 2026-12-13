@@ -81,6 +81,9 @@ func _upgrade(id: String) -> bool:
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+## hack_how: how 해킹 works for this ship in the 해킹 explanation (CardText), until a hack card gives it the usual hack shots.
+const KIT := {"hack_how": "해킹 유탄 1타에 바이러스 (영구, 30% 느려짐), 2타에 해킹."}
+
 ## The ship screen: the grenade's blast on the one it hits, and the hacked meteors fighting for the ship (a second's worth each, as
 ## many as may be hacked at once).
 func preview_dps(dps: float) -> float:

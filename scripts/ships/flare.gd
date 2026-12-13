@@ -74,6 +74,32 @@ var _ground_tones: Array = []
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
+# --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
+## flame_gun: the gun is RunState's flamethrower (no shots, the flame's own cone and clock). ult_burst: 태양 폭발's cast flash.
+## no_buffs: card buffs the flame cannot use. excluded_*: cards never offered (2026-10-23 / 2026-10-29: the flame has no shots to
+## add to, speed up, pierce with or break on a hit).
+const KIT := {
+	"flame_gun": true,
+	"ult_burst": 700.0,
+	"no_buffs": ["triple"],
+	"excluded_effects": ["velocity", "incendiary", "pierce", "homing", "plasma", "knockback", "shots", "shrapnel", "cascade", "missile", "rebound"],
+	"excluded_ids": ["seek", "rebound", "arc", "pierce", "plasma", "knockback", "incendiary", "velocity_0", "velocity_1", "velocity_2",
+		"velocity_3", "velocity_4", "double", "scatter", "volley"],
+}
+
+## The flame sets what it touches alight (최대 체력 비례 base burn, card_effects BURN_MAX_HP).
+func gun_hit(_bullet: Dictionary, enemy: Dictionary) -> void:
+	enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), float(s.ShipKits.weapon("flare").get("ignite", 0.0)))
+	enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
+	if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
+
+## 태양 폭발.
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	s.Ultimates._flare(s)
+
 # --- the flame's questions ----------------------------------------------------------------------------------------------------
 func breath_on() -> bool:
 	return _perk("perk_dragon_breath")
@@ -417,3 +443,15 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		var life: float = clampf(float(hop[2]) / 0.3, 0.0, 1.0)
 		canvas.draw_line(hop[0], hop[1], Color(1.0, 0.5, 0.12, 0.55 * life), 3.0, true)
 		glows.append([hop[1], 26.0, Color(1.0, 0.45, 0.1, 0.4 * life)])
+
+## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
+func draw_ult_cast(canvas: Node2D, _glows: Array, cast: float, at: Vector2, reach: float, _col: Color, _view: Rect2) -> void:
+	var fade: float = 1.0 - cast
+	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
+	canvas.draw_circle(at, reach * (0.08 + 0.92 * quick), Color(1.0, 0.55, 0.15, 0.20 * fade))
+	canvas.draw_circle(at, reach * (0.05 + 0.5 * quick), Color(1.0, 0.85, 0.5, 0.35 * fade))
+	for i in 28:
+		var d := Vector2.from_angle(float(i) * TAU / 28.0)
+		var from: Vector2 = at + d * reach * (0.1 + 0.5 * quick)
+		canvas.draw_line(from, from + d * reach * (0.15 + 0.45 * fade) * (1.0 if i % 2 == 0 else 0.55), Color(1.0, 0.8, 0.4, 0.85 * fade), 4.0 * fade + 1.0, false)
+	canvas.draw_arc(at, reach * (0.1 + 0.8 * clampf(cast * 1.25, 0.0, 1.0)), 0.0, TAU, 96, Color(1.0, 0.45, 0.1, 0.8 * fade), 18.0 * fade + 2.0, false)

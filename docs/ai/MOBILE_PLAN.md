@@ -210,6 +210,11 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
 
 - Framework: scripts/ships/ship_module.gd (hooks), scripts/ships/modules.gd; every ship is selectable for testing (two-column list;
   unlocks come with the meta phase). 스웜 `0ce4f64`, 루멘 `fd26d6b`, 미러 `d62f921`: as agreed above, numbers in scripts/ships/<id>.gd.
+- The original six too (P3-01, 2026-12-13): their guns and traits still run in RunState / ShipKits, but which ship has which rule
+  is the module's `const KIT := {...}` (read by id through ShipModules.kit, so CardValue's module-less probes see it too), and the
+  bodies that are one ship's (플레어's ignition, 피어서's lance growth, 스플리터's 분열 count, every ultimate and its cast look) are
+  module hooks (gun_hit, extra_shots, charged_pull, ultimate, draw_ult_cast). tests/ship_branch_lint_test.gd fails on any ship-id
+  comparison outside scripts/ships; tests/ship_snapshot_test.gd holds the before-move numbers (fixture ship_snapshot_p3_01.json).
 - 리퍼 (scripts/ships/reaper.gd): a scythe's hit is 1.8x attack (instants 30% each for throw, landing and the way back; bleed 7.5%
   every 0.2 s for 3 s, one bleed per enemy, refreshed, never longer); 1.6 throws a second before cards; lying area r 40 (회전 낫
   x1.3); shot cards add scythes to a throw (up to 10), 연속 사격 throws again at the next enemy. Recall = right click (a left click

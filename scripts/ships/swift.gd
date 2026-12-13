@@ -1,8 +1,19 @@
-extends RefCounted
-## 스위프트's perks (2026-12-11, per-ship perk table in docs/ai/MOBILE_PLAN.md). Tier 2: 빙결 반사탄 (the parry, Parry) or 냉기 궤적;
+extends "res://scripts/ships/ship_module.gd"
+## 스위프트's kit and perks (2026-12-11, per-ship perk table in docs/ai/MOBILE_PLAN.md). Tier 2: 빙결 반사탄 (the parry, Parry) or 냉기 궤적;
 ## tier 3: 얼음 광선 or 순간 동결. Frozen enemies follow Freeze (+100%, three hits break the ice).
 
 const Freeze = preload("res://scripts/combat/freeze.gd")
+
+## The kit (P3-01: moved here from ShipKits / Freeze / Ultimates, unchanged). chill_damage: its hits on a chilled enemy do
+## Freeze.CHILL_DAMAGE. kill_stamina: a kill refills that much dash. The cold trail, the ice beam and 순간 동결 below are statics that
+## RunState and Synergy call for any ship (each checks its perk); the module itself only casts 절대 영도.
+const KIT := {"chill_damage": true, "kill_stamina": 4.0}
+
+func has_ultimate() -> bool:
+	return true
+
+func ultimate() -> void:
+	s.Freeze.ultimate(s, s.Ultimates.FREEZE_TIME)
 
 ## 냉기 궤적: the ship leaves a trail of cold where it flies. Enemies on it are slowed (TRAIL_SLOW, like a cold zone) and chilled
 ## (스위프트's +30%); one that stays on it TRAIL_FREEZE_AFTER s in a row freezes for TRAIL_FREEZE s, then the trail leaves it alone
@@ -29,7 +40,7 @@ const STASIS_RECHARGE := 120.0
 const NOVA_RADIUS := 900.0
 const NOVA_FREEZE := 2.0
 
-static func step(s: RefCounted, dt: float) -> void:
+static func step_ice(s: RefCounted, dt: float) -> void:
 	if s.stat("perk_cold_trail") > 0.0: _step_trail(s, dt)
 	elif not s.cold_trail.is_empty():
 		s.cold_trail.clear()
@@ -87,7 +98,7 @@ static func beam_touch(s: RefCounted, enemy: Dictionary) -> void:
 
 # --- 순간 동결 --------------------------------------------------------------------------------------------
 ## RunState.hurt at a fatal hit: true when the ice took it.
-static func save_from_death(s: RefCounted) -> bool:
+static func stasis_save(s: RefCounted) -> bool:
 	if s.stat("perk_ice_revive") <= 0.0 or float(s.elapsed) < float(s.ice_revive_ready_at): return false
 	s.ice_revive_ready_at = float(s.elapsed) + STASIS_RECHARGE
 	s.hp = maxf(1.0, float(s.max_hp) * 0.5)
@@ -111,3 +122,14 @@ static func _stasis_over(s: RefCounted) -> void:
 ## Seconds until 순간 동결 is ready again (0 = ready); the HUD reads it.
 static func stasis_wait(s: RefCounted) -> float:
 	return maxf(0.0, float(s.ice_revive_ready_at) - float(s.elapsed))
+
+## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
+func draw_ult_cast(canvas: Node2D, _glows: Array, cast: float, at: Vector2, reach: float, _col: Color, view: Rect2) -> void:
+	var fade: float = 1.0 - cast
+	var quick: float = clampf(cast * 2.2, 0.0, 1.0)
+	canvas.draw_rect(view, Color(0.5, 0.85, 1.0, 0.16 * fade))
+	for i in 24:
+		var d := Vector2.from_angle(float(i) * TAU / 24.0 + 0.1)
+		var tip: Vector2 = at + d * reach * (0.2 + 0.9 * quick) * (1.0 if i % 2 == 0 else 0.7)
+		var base: Vector2 = at + d * reach * (0.05 + 0.5 * quick)
+		canvas.draw_colored_polygon(PackedVector2Array([base + d.orthogonal() * 7.0 * fade, tip, base - d.orthogonal() * 7.0 * fade]), Color(0.88, 0.98, 1.0, 0.85 * fade))
