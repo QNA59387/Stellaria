@@ -16,6 +16,7 @@ const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
 const RankRow = preload("res://scripts/ui/rank_row.gd")
 const Medal = preload("res://scripts/ui/medal.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
 const MUTED := Color(0.55, 0.65, 0.76)
@@ -28,6 +29,8 @@ var local_row_ids: Dictionary = {}
 var catalog: Dictionary
 var rows: Array = []
 var tab := 0
+## P0-03: the list shows one difficulty at a time; it opens on the difficulty last chosen for a sortie.
+var difficulty := "normal"
 var detail_row: Variant = null
 var detail_tab := 0
 var message := ""
@@ -39,6 +42,9 @@ func setup(score_path: String, source_catalog: Dictionary, shared_client: Node =
 	store = Store.new(score_path)
 	shared = shared_client
 	catalog = source_catalog
+	var tree := Engine.get_main_loop() as SceneTree
+	var app: Node = tree.root.get_node_or_null("App") if tree != null else null
+	if app != null and app.get("difficulty") is String: difficulty = Difficulty.safe_id(app.get("difficulty"))
 	_reload_rows()
 	show_shared = true # the ranking always opens on the shared (전체) list (2026-10-24)
 	if shared != null:
@@ -98,10 +104,11 @@ func toggle_source() -> void:
 func refresh_shared() -> void:
 	if shared != null: shared.refresh()
 
-## One entry per participant (2026-10-30 user): the same 학번 and name is one person, whose newest record stands in the list
-## (a new record overwrites the old one there); the older ones stay in the profile (지난 기록).
+## One entry per player (2026-10-30 user): the same nickname is one person, whose newest record stands in the list
+## (a new record overwrites the old one there); the older ones stay in the profile (지난 기록). P0-03: per difficulty --
+## a player's newest 보통 record stands in the 보통 list even after a newer 쉬움 run.
 func ranked() -> Array:
-	return Report.event_ranking_rows(latest_rows(rows), tab)
+	return Report.event_ranking_rows(latest_rows(Report.rows_of_difficulty(rows, difficulty)), tab)
 
 static func participant_key(row: Dictionary) -> String:
 	return String(row.get("name", "")).strip_edges()
@@ -109,7 +116,7 @@ static func participant_key(row: Dictionary) -> String:
 static func _newer(a: Dictionary, b: Dictionary) -> bool:
 	return String(a.get("date", "")) > String(b.get("date", ""))
 
-## The newest record of each participant, in the order they first appear.
+## The newest record of each player, in the order they first appear.
 static func latest_rows(all: Array) -> Array:
 	var newest := {}
 	for row: Dictionary in all:
@@ -117,7 +124,7 @@ static func latest_rows(all: Array) -> Array:
 		if not newest.has(key) or _newer(row, newest[key]): newest[key] = row
 	return newest.values()
 
-## Every record of a participant, newest first.
+## Every record of a player (all difficulties), newest first.
 func history_of(row: Dictionary) -> Array:
 	var key := participant_key(row)
 	var mine: Array = rows.filter(func(other: Dictionary) -> bool: return participant_key(other) == key)
@@ -126,6 +133,10 @@ func history_of(row: Dictionary) -> Array:
 
 func set_tab(index: int) -> void:
 	tab = clampi(index, 0, Report.EVENT_RANK_TABS.size() - 1)
+	render()
+
+func set_difficulty(id: String) -> void:
+	difficulty = Difficulty.safe_id(id)
 	render()
 
 func open_detail(row: Dictionary) -> void:
@@ -158,6 +169,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else: return
 	elif key in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER]: close()
 	elif key in [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]: set_tab([KEY_1, KEY_2, KEY_3, KEY_4, KEY_5].find(key))
+	elif key == KEY_D: set_difficulty(Difficulty.IDS[(Difficulty.IDS.find(difficulty) + 1) % Difficulty.IDS.size()])
 	else: return
 	get_viewport().set_input_as_handled()
 
@@ -218,7 +230,7 @@ func row_parts(index: int, row: Dictionary) -> Dictionary:
 	var tier := int(Badges.event_row_badges(row).get(badge.id, 0))
 	var orders: Variant = row.get("badge_orders")
 	var order: Variant = orders.get(badge.id) if orders is Dictionary else null
-	return {"place": index + 1, "name": String(row.get("name", "참가자")), "value": Badges.event_value(badge, Badges.event_row_metrics(row)),
+	return {"place": index + 1, "name": String(row.get("name", "플레이어")), "value": Badges.event_value(badge, Badges.event_row_metrics(row)),
 		"tier": tier, "order": int(order) if tier >= Badges.GOLD and order != null else -1,
 		"extra": "" if tab == 0 else "%s점" % Badges.with_commas(int(row.get("score", 0)))}
 
@@ -268,7 +280,7 @@ func _scroll_now() -> ScrollContainer:
 	return column.find_child("DetailScroll" if detail_row != null else "RankingScroll", true, false) as ScrollContainer
 
 func render() -> void:
-	var view_key := "%s:%d:%d" % [String(detail_row.get("id", "")) if detail_row != null else "", detail_tab, tab]
+	var view_key := "%s:%d:%d:%s" % [String(detail_row.get("id", "")) if detail_row != null else "", detail_tab, tab, difficulty]
 	var old_scroll := _scroll_now()
 	var keep_y := old_scroll.scroll_vertical if old_scroll != null and view_key == _last_view_key else 0
 	_last_view_key = view_key
@@ -292,13 +304,28 @@ func _render_body() -> void:
 		var sync_note := _label(String(shared.status), 15)
 		sync_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		if shared.is_enabled():
-			sync_note.tooltip_text = "서버: %s\n행사: %s\n미전송 기록은 서버 확인 후 전체 랭킹에 표시됩니다." % [shared.state.url, shared.state.event_id]
+			sync_note.tooltip_text = "서버: %s\n랭킹 묶음: %s\n미전송 기록은 서버 확인 후 전체 랭킹에 표시됩니다." % [shared.state.url, shared.state.event_id]
 		sync_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sync_note.add_theme_color_override("font_color", Color(0.52, 0.83, 0.92))
 	if store.warning != "":
 		var warning := _label(store.warning, 17)
 		warning.add_theme_color_override("font_color", Color(1.0, 0.7, 0.45))
 		warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var levels := HFlowContainer.new()
+	levels.name = "DifficultyTabs"
+	levels.alignment = FlowContainer.ALIGNMENT_CENTER
+	levels.add_theme_constant_override("h_separation", 8)
+	column.add_child(levels)
+	for id: String in Difficulty.IDS:
+		var level_chip := Button.new()
+		level_chip.text = String(Difficulty.NAMES[id])
+		level_chip.toggle_mode = true
+		level_chip.button_pressed = id == difficulty
+		level_chip.custom_minimum_size = Vector2(120, 38)
+		level_chip.tooltip_text = "D 키로 난이도를 바꿉니다"
+		_style_tab(level_chip)
+		level_chip.pressed.connect(set_difficulty.bind(id))
+		levels.add_child(level_chip)
 	var tabs := HFlowContainer.new()
 	tabs.alignment = FlowContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("h_separation", 8)
@@ -327,7 +354,7 @@ func _render_body() -> void:
 	scroll.add_child(list)
 	var listed := ranked()
 	if listed.is_empty():
-		var empty := _label("저장된 기록이 없습니다.", 22, list)
+		var empty := _label("%s 난이도에 저장된 기록이 없습니다." % String(Difficulty.NAMES[difficulty]), 22, list)
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		empty.custom_minimum_size = Vector2(0, 120)
 		empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -388,7 +415,7 @@ func _tile(parent: Node, caption: String, value: String, colour: Color) -> void:
 	number.add_theme_color_override("font_color", colour.lightened(0.3))
 
 func _render_detail() -> void:
-	_title(String(detail_row.get("name", "참가자")), 38)
+	_title(String(detail_row.get("name", "플레이어")), 38)
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 10)
 	column.add_child(tiles)
@@ -472,10 +499,11 @@ static func record_when(row: Dictionary) -> String:
 	return text.substr(5, 11).replace("T", " ").replace("-", "/")
 
 func history_text(record: Dictionary) -> String:
-	return "%s   %s점   %s초   %s" % [record_when(record), Badges.with_commas(int(record.get("score", 0))),
-		Badges.fixed1(float(record.get("time", 0))), String(Ships.by_id(record.get("ship", "orion")).name)]
+	return "%s   %s점   %s초   %s · %s" % [record_when(record), Badges.with_commas(int(record.get("score", 0))),
+		Badges.fixed1(float(record.get("time", 0))), String(Ships.by_id(record.get("ship", "orion")).name),
+		String(Difficulty.NAMES[Report.row_difficulty(record)])]
 
-## Every record of this participant, newest first (2026-10-30 user); the one on show is lit, a click opens another.
+## Every record of this player, newest first (2026-10-30 user); the one on show is lit, a click opens another.
 func _history_rows(body: Control) -> void:
 	var shown := String(detail_row.get("id", ""))
 	for record: Dictionary in history_of(detail_row):

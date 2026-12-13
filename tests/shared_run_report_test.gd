@@ -41,7 +41,7 @@ func verify() -> void:
 	ranking.free()
 	var store := preload("res://scripts/meta/score_store.gd").new(path)
 	var flow := preload("res://scripts/meta/result_flow.gd").new()
-	flow.student_id = "12345"; flow.player_name = "테스트"; flow.prepare(s)
+	flow.player_name = "테스트"; flow.prepare(s)
 	check(flow.save(s, store, catalog), "real result flow saves extended report")
 	var saved: Array = store.load_rows()
 	check(saved.size() == 1 and saved[0].has("report_groups"), "report persists through local save and reload")

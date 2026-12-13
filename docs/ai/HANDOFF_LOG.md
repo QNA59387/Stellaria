@@ -2310,3 +2310,40 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: P0-03 client code (no deploy), then P3-01.
 - Recommended model: Opus.
 - Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entry above.
+
+## 2026-12-13 — P0-03 server · ranking v2 (code only, no deploy) — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: MASTER_PLAN_V2 P0-03 within the user's "keep building within the limit" (2026-12-13). Deploying the worker needs
+  the user's Cloudflare login (3-1 #1), so nothing was deployed and no secret or token was touched.
+- Completed:
+  - Worker: `SHIP_IDS` (14) shared by score and performance validation; `difficulty` validated (easy / normal / hard /
+    impossible, default normal) and stored in its own column; `GET /scores?difficulty=` (400 on an unknown value); the GET answer
+    also lists `ships` and `difficulties`. `cloudflare/migrations/0002_difficulty.sql`, schema.sql, README (deploy order,
+    compatibility both ways, resend path, nickname wording).
+  - Game: `Badges.record_meta` stores the run's difficulty (a run object without one records normal); ranking.gd difficulty chips
+    (opens on App.difficulty, D cycles, empty list names the difficulty, newest record per nickname within each difficulty,
+    past records name their difficulty); report detail "기록 / 닉네임 / 난이도", 플레이어 for a nameless row.
+  - Result flow: the five-digit student ID step is removed (result_flow.gd, run.gd); one required nickname field. The user's
+    2026-10-29 name rule (2–4 whole Korean syllables) is kept for the nickname — loosening it is a user decision.
+  - Shared client: the unused admin helpers (admin token file reading, can_admin, admin_change, admin_finished, PATCH/DELETE
+    queue) and tests/leaderboard_admin_live.gd are gone. Outbox: `difficulty` must be a known id; `requeue_refused_ships` puts a
+    400-refused record of a non-original ship back in the queue once when the server's GET lists that ship (`resent` persisted
+    in the outbox file, a second refusal stays held). The old worker sends no list, so nothing is resent before the deploy.
+  - Arcade parity tool: event_meta_snapshot.gd keeps the Arcade "ID name" join for its record comparison and drops the
+    difficulty field there; compare_arcade_meta.py no longer compares the result_action trace (the flow departs on purpose).
+- Files changed: cloudflare/worker.mjs, cloudflare/schema.sql, cloudflare/migrations/0002_difficulty.sql (new),
+  cloudflare/README.md, scripts/meta/{badges,report,result_flow,leaderboard_outbox,shared_leaderboard_client}.gd,
+  scripts/core/run.gd, scripts/ui/ranking.gd, tests/rank_difficulty_test.gd (new), tests/{event_flow,event_meta_gate,
+  ui_input_gate,shared_run_report}_test.gd, tests/event_meta_snapshot.gd, tests/result_screens_check.gd,
+  tests/compare_arcade_meta.py, tests/shared_leaderboard_worker_test.mjs, tests/leaderboard_admin_live.gd (deleted).
+- Tests performed: node worker tests 13/0 (14 ship ids, difficulty validation / default / filter, GET lists ships, admin PIN
+  403); rank_difficulty_test 34/0; event_meta_gate 119 checks, 2 failures and event_flow 41 checks, 2 failures — the same
+  read-only-file fixtures that fail when tests run as root (they failed before this change too); ui_input_gate 117/0,
+  shared_leaderboard 36/0, shared_http 11/0, ranking_profile 7/0, shared_run_report 15/0, event_badges 36/0,
+  reported_ui_bugs 5/0.
+- Known issues: the nickname rule is the old Korean-name rule; records from before this change show as 보통.
+- Not verified: the real worker with the migration (needs `wrangler dev` with a local D1 or the deploy); the ranking chips by eye.
+- Recommended next action: the user's deploy (D1 export backup -> migration 0002 -> `npx.cmd wrangler deploy` -> /health and a
+  GET); then P3-01.
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.

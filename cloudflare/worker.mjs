@@ -4,6 +4,12 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff",
 };
 
+// One ship list for scores and performance reports (P0-03, 2026-12-13): the 14 ships of scripts/core/ships.gd.
+export const SHIP_IDS = Object.freeze(["orion", "flare", "splitter", "titan", "swift", "piercer", "swarm", "lumen", "mirror", "reaper", "oracle", "phantom", "graviton", "spectre"]);
+// Rankings are split by difficulty (scripts/core/difficulty.gd IDS). A row without one is a 보통 (normal) row.
+export const DIFFICULTIES = Object.freeze(["easy", "normal", "hard", "impossible"]);
+export const DEFAULT_DIFFICULTY = "normal";
+
 export function json(status, value) {
   return new Response(JSON.stringify(value), { status, headers: JSON_HEADERS });
 }
@@ -44,9 +50,11 @@ export function validateScore(value) {
     row[key] = value[key];
   }
   if (Object.hasOwn(value, "ship")) {
-    if (!["orion", "flare", "splitter", "titan", "swift", "piercer"].includes(value.ship)) return null;
+    if (!SHIP_IDS.includes(value.ship)) return null;
     row.ship = value.ship;
   }
+  if (Object.hasOwn(value, "difficulty") && !DIFFICULTIES.includes(value.difficulty)) return null;
+  row.difficulty = Object.hasOwn(value, "difficulty") ? value.difficulty : DEFAULT_DIFFICULTY;
   for (const key of ["started_at", "ended_at"]) {
     if (!Object.hasOwn(value, key)) continue;
     if (typeof value[key] !== "string" || value[key].length > 40) return null;
@@ -100,7 +108,7 @@ function validatePerformance(value) {
   const id = typeof value.id === "string" ? value.id : "";
   const ship = typeof value.ship === "string" ? value.ship : "";
   if (!/^[A-Za-z0-9_.:-]{8,100}$/.test(id)) return null;
-  if (!["orion", "flare", "splitter", "titan", "swift", "piercer"].includes(ship)) return null;
+  if (!SHIP_IDS.includes(ship)) return null;
   if (!Array.isArray(value.samples) || value.samples.length < 1 || value.samples.length > 5000) return null;
   if (!Array.isArray(value.spikes) || value.spikes.length > 500) return null;
   if (typeof value.summary !== "string" || value.summary.length > 65536 || /[\u0000]/.test(value.summary)) return null;
@@ -147,16 +155,23 @@ async function getPerformance(env, event, id) {
   catch { return json(500, { error: "Damaged report" }); }
 }
 
-async function listScores(env, event) {
-  const result = await env.DB.prepare(
-    `SELECT payload FROM scores WHERE event_id = ? AND deleted = 0
-     ORDER BY score DESC, elapsed ASC, recorded_at ASC, run_id ASC LIMIT 2000`
-  ).bind(event).all();
+async function listScores(env, event, difficulty) {
+  // GET /scores?difficulty=hard lists one difficulty; without it every row comes back (older clients).
+  const result = difficulty
+    ? await env.DB.prepare(
+      `SELECT payload FROM scores WHERE event_id = ? AND difficulty = ? AND deleted = 0
+       ORDER BY score DESC, elapsed ASC, recorded_at ASC, run_id ASC LIMIT 2000`
+    ).bind(event, difficulty).all()
+    : await env.DB.prepare(
+      `SELECT payload FROM scores WHERE event_id = ? AND deleted = 0
+       ORDER BY score DESC, elapsed ASC, recorded_at ASC, run_id ASC LIMIT 2000`
+    ).bind(event).all();
   const rows = [];
   for (const item of result.results || []) {
     try { rows.push(JSON.parse(item.payload)); } catch { /* ignore a damaged server row */ }
   }
-  return json(200, { rows });
+  // P0-03: the ship ids and difficulties this worker takes, so a game can send once more a record the old worker refused.
+  return json(200, { rows, ships: SHIP_IDS, difficulties: DIFFICULTIES });
 }
 
 async function saveScore(request, env, event) {
@@ -167,9 +182,9 @@ async function saveScore(request, env, event) {
   valid.text = JSON.stringify(valid.row);
   await env.DB.prepare(
     `INSERT OR IGNORE INTO scores
-     (event_id, run_id, player_name, score, elapsed, recorded_at, payload)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).bind(event, valid.row.id, valid.row.name, valid.row.score, valid.row.time, now, valid.text).run();
+     (event_id, run_id, player_name, score, elapsed, recorded_at, payload, difficulty)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(event, valid.row.id, valid.row.name, valid.row.score, valid.row.time, now, valid.text, valid.row.difficulty).run();
   return json(200, { id: valid.row.id, saved: true });
 }
 
@@ -217,7 +232,11 @@ export default {
       return await getPerformance(env, auth.event, id);
     }
     if (url.pathname !== "/scores") return json(404, { error: "Not found" });
-    if (request.method === "GET") return await listScores(env, auth.event);
+    if (request.method === "GET") {
+      const difficulty = url.searchParams.get("difficulty");
+      if (difficulty !== null && !DIFFICULTIES.includes(difficulty)) return json(400, { error: "Invalid difficulty" });
+      return await listScores(env, auth.event, difficulty);
+    }
     if (request.method === "POST") return await saveScore(request, env, auth.event);
     if (request.method === "PATCH" || request.method === "DELETE") return await adminMutation(request, env, auth.event);
     return json(405, { error: "Method not allowed" });

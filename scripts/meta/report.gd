@@ -5,6 +5,7 @@ extends RefCounted
 const Badges = preload("res://scripts/meta/badges.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 const RANK_TABS := ["점수", "생존 시간", "레벨", "배지"]
 # Leaderboard of the game (user decision 2026-10-13): one tab per event badge.
 const EVENT_RANK_TABS := ["최고 점수", "생존 시간", "운석 파괴", "최고 콤보", "보스 격파"]
@@ -96,6 +97,16 @@ static func ranking_rows(rows: Array, tab: int, badges: Array, badge_index: int 
 	for item: Array in keyed: out.append(item[2])
 	return out
 
+## P0-03: the records of one difficulty. A record saved before rankings were split (no difficulty field) was a 보통 run.
+static func rows_of_difficulty(rows: Array, difficulty: String) -> Array:
+	var wanted := Difficulty.safe_id(difficulty)
+	return rows.filter(func(row: Dictionary) -> bool: return row_difficulty(row) == wanted)
+
+## A record's difficulty id; missing or not a known id means 보통 (records from before P0-03).
+static func row_difficulty(row: Dictionary) -> String:
+	var id: Variant = row.get("difficulty", "normal")
+	return Difficulty.safe_id(id) if id is String else Difficulty.DEFAULT
+
 ## Leaderboard order of one event tab: the tab's own number first, then score, then the
 ## earlier record. The boss tab ranks by stage, then by the faster final boss.
 static func event_ranking_rows(rows: Array, tab: int) -> Array:
@@ -130,8 +141,10 @@ static func perk_text(s: RefCounted) -> String:
 static func ranking_detail_groups(row: Dictionary) -> Array:
 	if load("res://scripts/meta/shared_run_report.gd").valid_groups(row.get("report_groups")):
 		var groups: Array = row.report_groups.duplicate(true)
-		groups.push_front(["참가 기록", [["학번 · 이름", String(row.get("name", "참가자"))],
+		# P0-03: release wording (the school event's 참가 기록 / 학번 · 이름 / 참가자) and the run's difficulty.
+		groups.push_front(["기록", [["닉네임", String(row.get("name", "플레이어"))],
 			["기체", String(Ships.by_id(row.get("ship", "orion")).name)],
+			["난이도", String(Difficulty.NAMES[row_difficulty(row)])],
 			["시작", String(row.get("started_at", "기록 없음"))], ["종료", String(row.get("ended_at", "기록 없음"))]]])
 		return groups
 	var n := func(key: String) -> String: return Badges.with_commas(int(row.get(key, 0)))

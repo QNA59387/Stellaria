@@ -2091,8 +2091,7 @@ func _result_store() -> RefCounted:
 func _result_action() -> void:
 	# ENTER and the main button share this (source result_action).
 	if is_instance_valid(result_input) and result.page == "identity" and not result.saved:
-		if result.input_stage == "id": result.set_student_id(result_input.text)
-		else: result.set_player_name(result_input.text)
+		result.set_player_name(result_input.text)
 	var outcome: String = result.action(Time.get_ticks_msec() / 1000.0, state, _result_store(), App.source_catalog)
 	if outcome == "menu":
 		get_tree().change_scene_to_file("res://scenes/main.tscn")
@@ -2102,14 +2101,6 @@ func _result_action() -> void:
 func _result_switch_tab() -> void:
 	result.switch_tab()
 	_render_result()
-
-func _result_text_changed(text: String) -> void:
-	# The ID field accepts digits only; the name field is limited by max_length.
-	if result.input_stage != "id" or not is_instance_valid(result_input): return
-	var accepted: String = result.set_student_id(text)
-	if accepted != text:
-		result_input.text = accepted
-		result_input.caret_column = accepted.length()
 
 func result_badge_lines() -> Array[String]:
 	var lines: Array[String] = []
@@ -2204,9 +2195,7 @@ func _result_set_tab(index: int) -> void:
 	_render_result()
 
 func _render_identity() -> void:
-	# One card with both fields (user 2026-10-29): the ID is required, the name optional. The field being typed is ResultInput; the other
-	# shows what it holds (or waits for its turn).
-	var id_stage: bool = result.input_stage == "id"
+	# One card with the nickname field (P0-03: the school event's student ID step is gone; the nickname is required).
 	ReportStyle.heading(modal_column, "기록 입력", "RECORD")
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 8)
@@ -2217,21 +2206,17 @@ func _render_identity() -> void:
 	ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0))
 	ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3))
 	var card := ReportStyle.entry_card(modal_column)
-	var id_field := ReportStyle.entry_line(card, "학번", "필수", true, id_stage, "00000")
-	var name_field := ReportStyle.entry_line(card, "이름", "선택", false, not id_stage, "비워 두면 학번만 기록")
-	id_field.text = result.student_id
-	id_field.max_length = ResultFlow.ID_LENGTH
+	var name_field := ReportStyle.entry_line(card, "닉네임", "필수", false, true, "한글 2~4자")
 	name_field.text = result.player_name
 	name_field.max_length = ResultFlow.NAME_LIMIT
-	result_input = id_field if id_stage else name_field
+	result_input = name_field
 	result_input.name = "ResultInput"
-	result_input.text_changed.connect(_result_text_changed)
 	result_input.text_submitted.connect(func(_text: String) -> void: _result_action())
 	# A focused field would spend ESC on leaving its edit mode; typing would then do nothing
 	# until ENTER or a click. ESC has no meaning on this page (source result state).
 	result_input.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled())
-	var hint := ReportStyle.label(modal_column, "숫자 5자리를 입력하고 ENTER" if id_stage else "이름은 선택 · 한글 2~4자 · 비워 두고 ENTER면 학번만 기록됩니다", 18, ReportStyle.MUTED)
+	var hint := ReportStyle.label(modal_column, "랭킹에 보일 닉네임 · 한글 2~4자 · ENTER로 저장", 18, ReportStyle.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_message = Label.new()
 	result_message.text = result.message
@@ -2240,6 +2225,6 @@ func _render_identity() -> void:
 	result_message.add_theme_color_override("font_color", Color(1.0, 0.7, 0.55))
 	result_message.custom_minimum_size = Vector2(0, 26)
 	modal_column.add_child(result_message)
-	ReportStyle.plate(modal_column, "다음 / ENTER" if id_stage else "저장 / ENTER", _result_action, 360.0, true)
+	ReportStyle.plate(modal_column, "저장 / ENTER", _result_action, 360.0, true)
 	result_input.grab_focus()
 	result_input.caret_column = result_input.text.length()

@@ -2,6 +2,7 @@ extends RefCounted
 ## Port of reference/arcade/badges.py and of the record assembled in main.py save().
 ## Badge definitions (12 families, five thresholds each) come from data/source_catalog.json.
 ## Pure functions: no file access, no UI.
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 const TIME_METRICS := ["elapsed", "mid_boss_time", "final_boss_time"]
 const SPECIAL_TIER := 5
 
@@ -85,6 +86,8 @@ static func record_meta(s: RefCounted, run_badges: Dictionary, badge_orders: Dic
 		"ship": String(s.ship_id) if String(s.ship_id) != "" else "orion", "level": int(s.level), "started_at": s.started_at, "ended_at": s.ended_at,
 		"damage": int(s.total_damage), "kills": int(s.kills), "healed": int(s.healed),
 		"legendary": counts[4], "mythic": counts[5], "divine": counts[6],
+		# P0-03: rankings are split by difficulty; a run object without one (old tests, old saves) counts as normal.
+		"difficulty": Difficulty.safe_id(s.get("difficulty_id")) if s.get("difficulty_id") is String else Difficulty.DEFAULT,
 	}
 	var metrics := run_metrics(s)
 	for key: String in ["score", "elapsed", "level", "kills", "damage"]: metrics.erase(key)
@@ -162,10 +165,6 @@ static func gold_orders(current: Dictionary, rows: Array, participant: String) -
 			if int(event_row_badges(row).get(badge.id, 0)) >= GOLD and not prior.has(row.get("name")): prior.append(row.get("name"))
 		result[badge.id] = prior.find(participant) + 1 if prior.has(participant) else prior.size() + 1
 	return result
-
-static func participant_name(student_id: String, player_name: String) -> String:
-	# main.py save(): the five-digit ID and the trimmed name, joined by one space.
-	return (student_id + " " + player_name.strip_edges()).strip_edges()
 
 static func fixed1(value: float) -> String:
 	# Python f"{value:.1f}": an exact half (11.25) goes to the even digit (11.2); Godot's %.1f rounds it up.

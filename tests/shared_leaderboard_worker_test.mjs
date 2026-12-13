@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker, { eventFor, validateScore } from "../cloudflare/worker.mjs";
+import worker, { eventFor, validateScore, SHIP_IDS, DIFFICULTIES } from "../cloudflare/worker.mjs";
 
 class FakeDB {
   constructor() { this.rows = new Map(); }
@@ -8,9 +8,9 @@ class FakeDB {
     return { bind: (...args) => ({
       run: async () => {
         if (sql.includes("INSERT OR IGNORE")) {
-          const [event, id, name, score, time, recorded, payload] = args;
+          const [event, id, name, score, time, recorded, payload, difficulty] = args;
           const key = `${event}|${id}`;
-          if (!this.rows.has(key)) this.rows.set(key, { event, id, name, score, time, recorded, payload });
+          if (sql.includes("INTO scores") && !this.rows.has(key)) this.rows.set(key, { event, id, name, score, time, recorded, payload, difficulty: difficulty ?? "normal" });
         } else if (sql.startsWith("UPDATE scores SET deleted")) {
           const row = this.rows.get(`${args[0]}|${args[1]}`);
           if (row) { row.deleted = true; row.name = ""; row.payload = "{}"; }
@@ -22,7 +22,7 @@ class FakeDB {
         return { success: true };
       },
       all: async () => ({ results: [...this.rows.values()]
-        .filter(row => row.event === args[0] && !row.deleted)
+        .filter(row => row.event === args[0] && !row.deleted && (!sql.includes("difficulty = ?") || row.difficulty === args[1]))
         .sort((a, b) => b.score - a.score || a.time - b.time || a.recorded.localeCompare(b.recorded))
         .map(row => ({ payload: row.payload })) }),
       first: async () => {
@@ -56,7 +56,7 @@ test("event token is isolated per event", () => {
 test("full report preserves public identity and statistics but rejects malformed nested data", async () => {
   const row = {id:"full-report", name:"12345 테스트", score:1234, time:60, orbs_collected:23,
     report_version:1, report_groups:[["성장 기록", [["수집 오브","23"],["시작 강화","녹뢰 광선"]]]]};
-  assert.deepEqual(validateScore(row).row, row);
+  assert.deepEqual(validateScore(row).row, {...row, difficulty:"normal"});
   for (const report_groups of [[["bad",{}]], [["bad",[["key",{}]]]], [["bad",[["key","x".repeat(257)]]]], [["bad",Array(257).fill(["k","v"])]]]) {
     assert.equal(validateScore({...row,report_groups}), null);
   }
@@ -118,7 +118,7 @@ test("POST is idempotent and event-isolated through the full worker route", asyn
   const list = await worker.fetch(new Request("https://example.test/scores", { headers }), env);
   assert.equal((await list.json()).rows.length, 1);
   const other = await worker.fetch(new Request("https://example.test/scores", { headers: { "x-event-id": "beta", authorization: "Bearer token-b" } }), env);
-  assert.deepEqual(await other.json(), { rows: [] });
+  assert.deepEqual(await other.json(), { rows: [], ships: SHIP_IDS, difficulties: DIFFICULTIES });
 });
 
 test("remote mutations require the separate admin secret", async () => {
@@ -138,12 +138,45 @@ test("remote mutations require the separate admin secret", async () => {
   assert.deepEqual((await afterRetry.json()).rows, [], "late offline retry cannot resurrect an admin-deleted run");
 });
 
-test("anyone with the admin PIN may rename (2026-10-28)", async () => {
+test("the admin PIN no longer renames (2026-12-11 user: only the admin token)", async () => {
   const env = { DB: new FakeDB(), EVENT_TOKENS: JSON.stringify({ alpha: "token-a" }), ADMIN_PIN: "1128" };
   const common = { "x-event-id": "alpha", authorization: "Bearer token-a", "content-type": "application/json" };
   await worker.fetch(new Request("https://example.test/scores", { method: "POST", headers: common, body: JSON.stringify({ id: "p", name: "원래", score: 1, time: 1 }) }), env);
-  const wrong = await worker.fetch(new Request("https://example.test/scores", { method: "PATCH", headers: { ...common, "x-admin-pin": "0000" }, body: JSON.stringify({ id: "p", name: "x" }) }), env);
-  assert.equal(wrong.status, 403);
-  const right = await worker.fetch(new Request("https://example.test/scores", { method: "PATCH", headers: { ...common, "x-admin-pin": "1128" }, body: JSON.stringify({ id: "p", name: "수정" }) }), env);
-  assert.equal(right.status, 200);
+  for (const pin of ["0000", "1128"]) {
+    const response = await worker.fetch(new Request("https://example.test/scores", { method: "PATCH", headers: { ...common, "x-admin-pin": pin }, body: JSON.stringify({ id: "p", name: "수정" }) }), env);
+    assert.equal(response.status, 403);
+  }
+});
+
+test("P0-03: one list of 14 ship ids for scores and performance reports", async () => {
+  assert.equal(SHIP_IDS.length, 14);
+  const base = { id: "s", name: "x", score: 1, time: 1 };
+  for (const ship of SHIP_IDS) assert.equal(validateScore({ ...base, ship }).row.ship, ship);
+  assert.equal(validateScore({ ...base, ship: "ghost" }), null);
+  const env = { DB: new FakeDB(), EVENT_TOKENS: '{"alpha":"token-a"}' };
+  const headers = { "x-event-id": "alpha", authorization: "Bearer token-a" };
+  const report = { id: "perf-report-1", ship: "spectre", duration: 60, samples: [{ t: 1 }], spikes: [], summary: "ok" };
+  assert.equal((await worker.fetch(new Request("https://example.test/performance", { method: "POST", headers, body: JSON.stringify(report) }), env)).status, 200);
+  const bad = { ...report, id: "perf-report-2", ship: "ghost" };
+  assert.equal((await worker.fetch(new Request("https://example.test/performance", { method: "POST", headers, body: JSON.stringify(bad) }), env)).status, 400);
+});
+
+test("P0-03: difficulty is checked, defaults to normal, and splits the ranking", async () => {
+  const base = { id: "d", name: "x", score: 1, time: 1 };
+  assert.deepEqual(DIFFICULTIES, ["easy", "normal", "hard", "impossible"]);
+  assert.equal(validateScore(base).row.difficulty, "normal");
+  for (const difficulty of DIFFICULTIES) assert.equal(validateScore({ ...base, difficulty }).row.difficulty, difficulty);
+  for (const difficulty of ["", "Hard", "nightmare", 2, null]) assert.equal(validateScore({ ...base, difficulty }), null);
+  const env = { DB: new FakeDB(), EVENT_TOKENS: '{"alpha":"token-a"}' };
+  const headers = { "x-event-id": "alpha", authorization: "Bearer token-a" };
+  const post = row => worker.fetch(new Request("https://example.test/scores", { method: "POST", headers, body: JSON.stringify(row) }), env);
+  await post({ id: "a", name: "보통", score: 300, time: 10 });
+  await post({ id: "b", name: "어려움", score: 200, time: 10, difficulty: "hard" });
+  await post({ id: "c", name: "어려움2", score: 500, time: 10, difficulty: "hard" });
+  const list = async query => (await (await worker.fetch(new Request("https://example.test/scores" + query, { headers }), env)).json()).rows;
+  assert.deepEqual((await list("?difficulty=hard")).map(r => r.id), ["c", "b"]);
+  assert.deepEqual((await list("?difficulty=normal")).map(r => r.id), ["a"]);
+  assert.equal((await list("?difficulty=easy")).length, 0);
+  assert.equal((await list("")).length, 3, "no difficulty: every row (older clients)");
+  assert.equal((await worker.fetch(new Request("https://example.test/scores?difficulty=nightmare", { headers }), env)).status, 400);
 });

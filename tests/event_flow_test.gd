@@ -5,6 +5,7 @@ extends SceneTree
 const Badges = preload("res://scripts/meta/badges.gd")
 const Store = preload("res://scripts/meta/score_store.gd")
 const Ranking = preload("res://scripts/ui/ranking.gd")
+const ResultFlow = preload("res://scripts/meta/result_flow.gd")
 var checks := 0
 var failures := 0
 var work := ""
@@ -89,14 +90,11 @@ func verify() -> void:
 	check(run.result.tab == 0,"arrow keys switch back")
 	check(not FileAccess.file_exists(app.score_store_path),"nothing is written before the participant confirms")
 	enter(run)
-	check(run.result.page == "identity" and run.result.input_stage == "id" and is_instance_valid(run.result_input) and run.result_input.max_length == 5,"ENTER opens the five-digit ID field")
-	type_text(run,"12a4-5x6789")
-	check(run.result_input.text == "12456" and run.result.student_id == "12456","the ID field keeps digits only, at most five")
-	type_text(run,"1234")
+	# P0-03: the student ID step is gone; one required nickname field.
+	check(run.result.page == "identity" and is_instance_valid(run.result_input) and run.result_input.max_length == 4 and run.result_input.text == "","ENTER opens the nickname field")
+	check(all_text(run.modal_column).contains("닉네임") and not all_text(run.modal_column).contains("학번"),"the entry page says 닉네임 and never 학번")
 	enter(run)
-	check(run.result.input_stage == "id" and run.result_message.text == "학번은 숫자 5자리로 입력해주세요." and run.result_input.text == "1234","a short ID is refused with a message and kept in the field")
-	type_text(run,"12345"); enter(run)
-	check(run.result.input_stage == "name" and run.result_input.max_length == 4 and run.result_input.text == "" and run.result_message.text == "","a full ID moves on to the name field")
+	check(not run.result.saved and run.result_message.text == ResultFlow.NAME_RULE and not FileAccess.file_exists(app.score_store_path),"an empty nickname is refused with a message")
 	type_text(run,"홍길동")
 	run.result.last_submit = Time.get_ticks_msec()/1000.0
 	run.result_input.text_submitted.emit("홍길동")
@@ -104,7 +102,7 @@ func verify() -> void:
 	enter(run)
 	check(run.result.saved and run.result.page == "stats" and run.result.rank == 1 and run.result_message.text == "기록 저장 완료 · 현재 1위","the name saves the record and shows the rank")
 	var rows := stored()
-	check(rows.size() == 1 and rows[0].name == "12345 홍길동" and rows[0].id == run.state.run_id and rows[0].score == 34210 and rows[0].level == 21 and is_equal_approx(rows[0].time,305.25),"the saved row holds this participant's result")
+	check(rows.size() == 1 and rows[0].name == "홍길동" and rows[0].get("difficulty") == "normal" and rows[0].id == run.state.run_id and rows[0].score == 34210 and rows[0].level == 21 and is_equal_approx(rows[0].time,305.25),"the saved row holds this participant's result")
 	check(rows[0].badges == run.result.run_badges and rows[0].kills == 260 and is_equal_approx(rows[0].mid_boss_time,41.5) and rows[0].final_boss_time == null and rows[0].chests_opened == 3 and String(rows[0].started_at).length() == 19 and String(rows[0].ended_at).length() == 19,"badges, boss times and play times are stored")
 	run.result.last_submit = -1000.0; run.result.save(run.state,Store.new(app.score_store_path),app.source_catalog)
 	check(stored().size() == 1,"saving the same run again adds nothing")
@@ -113,21 +111,21 @@ func verify() -> void:
 
 	# --- Second participant right after: no leakage, ranking by score.
 	run = new_run(); await process_frame
-	check(run.result.student_id == "" and run.result.player_name == "" and not run.result.saved and run.result.message == "" and run.state.run_id != first_id and run.state.kills == 0,"the next run starts with empty entry fields and its own run id")
+	check(run.result.player_name == "" and not run.result.saved and run.result.message == "" and run.state.run_id != first_id and run.state.kills == 0,"the next run starts with empty entry fields and its own run id")
 	finish_run(run,91000,612.0,34,700)
-	enter(run); type_text(run,"21321"); enter(run); type_text(run,"김철수"); enter(run)
+	enter(run); type_text(run,"김철수"); enter(run)
 	rows = stored()
-	check(run.result.saved and run.result.rank == 1 and rows.size() == 2 and rows[0].name == "21321 김철수" and rows[1].name == "12345 홍길동" and rows[1].score == 34210,"the second participant ranks first and the first record is unchanged")
+	check(run.result.saved and run.result.rank == 1 and rows.size() == 2 and rows[0].name == "김철수" and rows[1].name == "홍길동" and rows[1].score == 34210,"the second participant ranks first and the first record is unchanged")
 	check(rows[0].mid_boss_time == null and int(rows[0].chests_opened) == 0 and rows[0].badges != rows[1].badges,"the second record carries none of the first run's details")
 	run.queue_free(); await process_frame
 
 	# --- A failed save is visible, keeps the entry and can be retried.
 	run = new_run(); await process_frame
 	finish_run(run,500,40.0,3,12)
-	enter(run); type_text(run,"11111"); enter(run); type_text(run,"재시도")
+	enter(run); type_text(run,"재시도")
 	FileAccess.set_read_only_attribute(app.score_store_path,true)
 	enter(run)
-	check(not run.result.saved and run.result.page == "identity" and run.result.input_stage == "name" and run.result_message.text.begins_with("저장 실패") and run.result_input.text == "재시도","a failed save shows a message and keeps the typed name")
+	check(not run.result.saved and run.result.page == "identity" and run.result_message.text.begins_with("저장 실패") and run.result_input.text == "재시도","a failed save shows a message and keeps the typed name")
 	check(stored().size() == 2,"the existing records survive the failed save")
 	FileAccess.set_read_only_attribute(app.score_store_path,false)
 	enter(run)
@@ -139,24 +137,24 @@ func verify() -> void:
 	# --- Ranking screen.
 	var ranking := Ranking.new()
 	root.add_child(ranking); ranking.setup(app.score_store_path,app.source_catalog); await process_frame
-	check(ranking.row_buttons.size() == 3 and ranking.row_buttons[0].text.begins_with("1위   21321 김철수") and ranking.row_buttons[0].text.contains("91,000   [은]") and ranking.row_buttons[2].text.contains("11111 재시도"),"ranking lists records by score")
+	check(ranking.row_buttons.size() == 3 and ranking.row_buttons[0].text.begins_with("1위   김철수") and ranking.row_buttons[0].text.contains("91,000   [은]") and ranking.row_buttons[2].text.contains("재시도"),"ranking lists records by score")
 	ranking._unhandled_input(key(KEY_2))
 	check(ranking.tab == 1 and ranking.row_buttons[0].text.contains("612.0초   [금]") and ranking.row_buttons[0].text.contains("·   91,000점") and ranking.row_buttons[2].text.contains("40.0초   [미획득]"),"key 2 sorts by survival time and shows the grade")
 	ranking._unhandled_input(key(KEY_3))
 	var kills_order: Array = ranking.ranked().map(func(row: Dictionary) -> int: return int(row.get("kills",0)))
 	var kills_sorted := kills_order.duplicate(); kills_sorted.sort(); kills_sorted.reverse()
-	check(ranking.tab == 2 and kills_order == kills_sorted and ranking.row_buttons.any(func(b: Button) -> bool: return b.text.contains("12345 홍길동   260   [동]")),"key 3 sorts by destroyed meteors")
+	check(ranking.tab == 2 and kills_order == kills_sorted and ranking.row_buttons.any(func(b: Button) -> bool: return b.text.contains("홍길동   260   [동]")),"key 3 sorts by destroyed meteors")
 	ranking._unhandled_input(key(KEY_4))
 	var combo_order: Array = ranking.ranked().map(func(row: Dictionary) -> int: return int(row.get("max_combo",0)))
 	var combo_sorted := combo_order.duplicate(); combo_sorted.sort(); combo_sorted.reverse()
 	check(ranking.tab == 3 and combo_order == combo_sorted,"key 4 sorts by best combo")
 	ranking._unhandled_input(key(KEY_5))
-	check(ranking.tab == 4 and ranking.row_buttons[0].text.begins_with("1위   12345 홍길동   중간 보스 격파   [동]") and ranking.row_buttons[1].text.contains("미격파   [미획득]"),"key 5 ranks by boss stage")
+	check(ranking.tab == 4 and ranking.row_buttons[0].text.begins_with("1위   홍길동   중간 보스 격파   [동]") and ranking.row_buttons[1].text.contains("미격파   [미획득]"),"key 5 ranks by boss stage")
 	check(ranking.find_children("*","Button",true,false).filter(func(b: Button) -> bool: return b.text.contains("배지")).is_empty(),"there is no separate badge tab or badge picker")
 	ranking._unhandled_input(key(KEY_1))
 	ranking.open_detail(ranking.ranked()[1])
 	var lines := ranking.detail_lines()
-	check(ranking.detail_row.name == "12345 홍길동" and lines.size() == 5 and lines[0] == "[동] 최고 점수   34,210" and lines[4] == "[동] 보스 격파   중간 보스 격파","a record opens with its five badges")
+	check(ranking.detail_row.name == "홍길동" and lines.size() == 5 and lines[0] == "[동] 최고 점수   34,210" and lines[4] == "[동] 보스 격파   중간 보스 격파","a record opens with its five badges")
 	ranking._unhandled_input(key(KEY_TAB))
 	lines = ranking.detail_lines()
 	check(ranking.detail_tab == 1 and lines.any(func(line: String) -> bool: return line.contains("처치   260")) and lines.any(func(line: String) -> bool: return line.contains("중간 보스   41.5초")),"TAB shows the record's statistics")
@@ -176,7 +174,7 @@ func verify() -> void:
 	var file := FileAccess.open(app.score_store_path,FileAccess.WRITE); file.store_string("[{\"name\": 7}]"); file.close()
 	ranking = Ranking.new(); root.add_child(ranking); ranking.setup(app.score_store_path,app.source_catalog)
 	var labels: Array = ranking.find_children("*","Label",true,false)
-	check(ranking.row_buttons.is_empty() and labels.any(func(l: Label) -> bool: return l.text == Store.CORRUPT_WARNING) and labels.any(func(l: Label) -> bool: return l.text == "저장된 기록이 없습니다."),"the ranking reports a damaged file instead of crashing")
+	check(ranking.row_buttons.is_empty() and labels.any(func(l: Label) -> bool: return l.text == Store.CORRUPT_WARNING) and labels.any(func(l: Label) -> bool: return l.text == "보통 난이도에 저장된 기록이 없습니다."),"the ranking reports a damaged file instead of crashing")
 	ranking.queue_free(); await process_frame
 	run = new_run(); await process_frame
 	finish_run(run,700,60.0,5,20)

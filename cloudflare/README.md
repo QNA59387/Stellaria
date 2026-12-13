@@ -12,9 +12,29 @@ account/database. Nothing in the repository contains a production URL or secret.
    merely copying JSON to the project root does not guarantee export inclusion.
    The root file is gitignored; queue/cache files stay in `user://`.
 
-The user approved displaying full student-id/name and play statistics on 2026-10-23.
-Inform participants before the event; staging tests must still use synthetic data.
-The current GET returns at most the top 2,000 scores, not an unlimited event dataset.
+Rows show the player's nickname and play statistics (P0-03, 2026-12-13: the student-id step is gone;
+the game asks only for a nickname). Staging tests must still use synthetic data.
+The current GET returns at most the top 2,000 scores. `GET /scores?difficulty=easy|normal|hard|impossible`
+lists one difficulty; without the parameter every row comes back (older game builds).
+
+## Rankings by difficulty and the 14 ships (P0-03)
+
+- `worker.mjs` keeps one list of the 14 ship ids (`SHIP_IDS`) for scores and performance reports, and checks a
+  score's `difficulty` (`easy`, `normal`, `hard`, `impossible`; a row without one is `normal`).
+- Existing databases need `migrations/0002_difficulty.sql` (adds `scores.difficulty`, default `normal`, and an index)
+  before this worker is deployed. Order: export a D1 backup, apply the migration, `npx wrangler deploy`, then check
+  `/health` and a GET. Try write round trips only against `wrangler dev` with a local D1 first; this change was
+  checked with `tests/shared_leaderboard_worker_test.mjs` (a fake D1), not against a real database.
+- `event_id` and the event token stay as they are: no token is reissued and no secret changes.
+- A game build from before this change still works with the new worker (its rows count as `normal`), and the new
+  game works with the old worker (the old worker drops the `difficulty` field; records of the 8 newer ships that the
+  old worker refused are kept by the game and sent once more after the update).
+- `GET /scores` also answers `ships` and `difficulties`. When the game sees a ship there that it holds a refused (400)
+  record of, it queues that record once more, once (`LeaderboardOutbox.requeue_refused_ships`); the old worker sends no
+  list, so nothing is resent until the new worker is live.
+- The game no longer renames or deletes shared rows (the ranking PIN was removed 2026-12-11); the admin routes below stay
+  for the server owner, used with the admin token from a terminal.
+
 No public abuse/rate-limit gate is configured by this template. Do not treat this
 as production-ready. See the Astra review document for outstanding release gates.
 Existing databases from the earlier schema need a migration adding the

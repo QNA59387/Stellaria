@@ -67,10 +67,13 @@ func staged() -> RefCounted:
 	return s
 
 func record(s: RefCounted, student_id: String, player_name: String, rows: Array, badges: Array, tiers: Dictionary) -> Array:
-	var participant := Badges.participant_name(student_id,player_name)
+	# The Arcade's "ID name" join, kept here only for the parity check (the game asks for a nickname alone since P0-03).
+	var participant := (student_id + " " + player_name.strip_edges()).strip_edges()
 	var run_badges := Badges.evaluate(badges,Badges.run_metrics(s))
 	var orders := Badges.assign_red_orders(badges,run_badges,rows,participant)
-	return [participant,Badges.record_meta(s,run_badges,orders,tiers)]
+	var meta := Badges.record_meta(s,run_badges,orders,tiers)
+	meta.erase("difficulty") # P0-03 release field; the Arcade record has none
+	return [participant,meta]
 
 func snapshot() -> void:
 	catalog = root.get_node("App").source_catalog
@@ -230,27 +233,7 @@ func snapshot() -> void:
 		specials.append(Badges.row_has_special(badges,row))
 	result.row_badges_fallback = fallbacks
 	result.row_has_special = specials
-	var flow := ResultFlow.new()
-	var stub := StubStore.new()
-	var played := quiet(0.0)
-	flow.prepare(played,badges)
-	var trace: Array = []
-	var press := func(clock: float, id: Variant = null, player: Variant = null) -> void:
-		if id != null: flow.set_student_id(String(id))
-		if player != null: flow.set_player_name(String(player))
-		var outcome: String = flow.action(clock,played,stub,catalog)
-		trace.append([flow.page,flow.input_stage,flow.message,flow.saved,"menu" if outcome == "menu" else "result"])
-	press.call(0.0)
-	press.call(0.1)
-	press.call(0.5)
-	press.call(1.0,"1234")
-	press.call(1.5,"12345")
-	press.call(1.6)
-	press.call(2.0)
-	press.call(2.5,null,"   ")
-	press.call(3.0,null,"홍길동")
-	press.call(3.1)
-	press.call(3.5)
-	result.result_action_trace = trace
+	# result_action_trace is no longer compared: P0-03 replaced the Arcade's student-ID entry with a nickname alone
+	# (tests/event_meta_gate_test.gd checks the new flow).
 	print("EVENT_META_SNAPSHOT:"+JSON.stringify(result))
 	quit()

@@ -14,7 +14,7 @@ func go() -> void:
 	await shot("result_0_report")
 	run.result.page = "identity"; run._render_result()
 	await shot("result_1_id")
-	run.result.student_id = "20514"; run.result.input_stage = "name"; run._render_result()
+	run.result.player_name = "별사냥"; run._render_result() # P0-03: one nickname field
 	await shot("result_2_name")
 	run.result.saved = true; run.result.rank = 1; run.result.page = "stats"; run._render_result()
 	await shot("result_4_saved")

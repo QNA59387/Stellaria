@@ -1,12 +1,10 @@
 extends Node
 ## Optional non-blocking shared leaderboard transport. It never blocks or replaces
-## local score saving. The administrator credential is never shipped: only a PC that holds the admin token file
-## (user://leaderboard_admin.txt, or Documents/Stellaria_admin/ADMIN_TOKEN.txt) can rename or delete shared rows, and the
-## token is never printed or written anywhere (2026-10-24: admin edits apply to every computer).
+## local score saving. P0-03: the game no longer renames or deletes shared rows (the ranking PIN was removed 2026-12-11, user),
+## so the admin helpers and the admin-token file reading are gone; the worker's admin routes stay for the server owner.
 
 signal rows_changed
 signal status_changed(text: String)
-signal admin_finished(ok: bool, text: String)
 
 const POLL_SECONDS := 5.0 # while a ranking is open, fresh rows every few seconds
 
@@ -23,8 +21,6 @@ var _request_kind := ""
 var _request_id := ""
 var _http: HTTPRequest
 var _retry_rng := RandomNumberGenerator.new()
-var _admin_token := ""
-var _admin_queue: Array[Dictionary] = []
 var watching := false # a ranking screen is open: poll
 var _poll_left := 0.0
 var last_sync_at := ""
@@ -43,7 +39,6 @@ func setup(config_path: String = "user://leaderboard.json", state_folder: String
 	_http.body_size_limit = 8 * 1024 * 1024
 	_http.request_completed.connect(_on_request_completed)
 	add_child(_http)
-	_admin_token = _read_admin_token()
 	set_process(true)
 	_set_status("기록 보관 완료 · 공유 연결 확인 중" if not state.pending.is_empty() else "공유 서버 연결 중")
 	if state.warning != "": _set_status(state.warning)
@@ -88,25 +83,6 @@ func refresh() -> void:
 	refresh_after_upload = true
 	_pump()
 
-## The admin token from this PC's file, or "" (then shared rows cannot be changed from here).
-static func _read_admin_token() -> String:
-	for path: String in ["user://leaderboard_admin.txt", OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("Stellaria_admin/ADMIN_TOKEN.txt")]:
-		if FileAccess.file_exists(path):
-			var text := FileAccess.get_file_as_string(path).strip_edges()
-			if text.length() >= 32: return text
-	return ""
-
-## Only a PC holding the admin token file can change shared rows; the ranking PIN was removed 2026-12-11 (user).
-func can_admin() -> bool:
-	return is_enabled() and _admin_token != ""
-
-## Rename (name != "") or delete a shared row for every computer; the answer comes as admin_finished.
-func admin_change(run_id: String, new_name: String = "") -> bool:
-	if not can_admin(): return false
-	_admin_queue.append({"id": run_id, "name": new_name})
-	call_deferred("_pump")
-	return true
-
 var _perf_waiting := false
 func _in_run() -> bool:
 	var scene := get_tree().current_scene
@@ -127,14 +103,7 @@ func _process(delta: float) -> void:
 
 func _pump() -> void:
 	if not is_enabled() or busy or (next_retry_msec > 0 and Time.get_ticks_msec() < next_retry_msec): return
-	if not _admin_queue.is_empty():
-		var change: Dictionary = _admin_queue[0]
-		_request_kind = "admin"
-		_request_id = String(change.id)
-		var body := {"id": _request_id}
-		if String(change.name) != "": body.name = String(change.name)
-		_send(HTTPClient.METHOD_PATCH if String(change.name) != "" else HTTPClient.METHOD_DELETE, "/scores", JSON.stringify(body))
-	elif not state.pending.is_empty():
+	if not state.pending.is_empty():
 		var row: Dictionary = state.first_pending()
 		_request_kind = "post"
 		_request_id = String(row.get("id", ""))
@@ -160,8 +129,6 @@ func _pump() -> void:
 func _send(method: int, route: String, body: String = "") -> void:
 	busy = true
 	var headers := ["Accept: application/json", "Authorization: Bearer " + state.token, "X-Event-ID: " + state.event_id]
-	if _request_kind == "admin":
-		if _admin_token != "": headers.append("X-Admin-Token: " + _admin_token)
 	if body != "": headers.append("Content-Type: application/json")
 	var error := _http.request(state.url + route, headers, method, body)
 	if error != OK:
@@ -170,21 +137,6 @@ func _send(method: int, route: String, body: String = "") -> void:
 
 func _on_request_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	busy = false
-	if _request_kind == "admin":
-		var change: Dictionary = _admin_queue.pop_front() if not _admin_queue.is_empty() else {}
-		if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
-			admin_finished.emit(true, "모든 컴퓨터에 반영했습니다.")
-			refresh()
-		elif response_code == 403:
-			admin_finished.emit(false, "관리자 인증에 실패했습니다.")
-		elif response_code == 404:
-			admin_finished.emit(false, "서버에 없는 기록입니다.")
-		else:
-			_admin_queue.push_front(change) # try again shortly
-			_retry("공유 서버에 연결할 수 없습니다 · 관리자 변경 재시도 중")
-			return
-		_pump()
-		return
 	if result == HTTPRequest.RESULT_SUCCESS and _request_kind == "post" and response_code in [400, 413, 422]:
 		if not state.quarantine(_request_id, response_code):
 			_retry("거부된 기록을 별도 보관하지 못했습니다 · 다시 확인합니다")
@@ -235,7 +187,11 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		retry_attempt = 0
 		next_retry_msec = 0
 		last_sync_at = Time.get_time_string_from_system()
-		_set_status("공유 연결됨")
+		# P0-03: a newer worker names the ships it takes; records of those ships the old worker refused go back once.
+		var server_ships: Variant = json.data.get("ships")
+		var requeued: int = state.requeue_refused_ships(server_ships) if server_ships is Array else 0
+		if requeued > 0: refresh_after_upload = true
+		_set_status("공유 연결됨" if requeued == 0 else "공유 연결됨 · 거부됐던 신규 기체 기록 %d개 다시 전송" % requeued)
 		rows_changed.emit()
 		_pump() # A new score may have been queued while GET was in flight.
 

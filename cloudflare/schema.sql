@@ -7,11 +7,15 @@ CREATE TABLE IF NOT EXISTS scores (
   recorded_at TEXT NOT NULL,
   payload TEXT NOT NULL,
   deleted INTEGER NOT NULL DEFAULT 0,
+  difficulty TEXT NOT NULL DEFAULT 'normal',
   PRIMARY KEY (event_id, run_id)
 );
 
 CREATE INDEX IF NOT EXISTS scores_event_score
   ON scores(event_id, score DESC, elapsed ASC, recorded_at ASC);
+
+CREATE INDEX IF NOT EXISTS scores_event_difficulty_score
+  ON scores(event_id, difficulty, score DESC, elapsed ASC, recorded_at ASC);
 
 CREATE TABLE IF NOT EXISTS performance_reports (
   event_id TEXT NOT NULL,

@@ -8,6 +8,7 @@ extends SceneTree
 ## Works only in a fresh folder under the OS temp directory and removes it at the end.
 const Info = preload("res://scripts/ui/info_panel.gd")
 const Store = preload("res://scripts/meta/score_store.gd")
+const ResultFlow = preload("res://scripts/meta/result_flow.gd")
 const SCREEN := Rect2(0,0,1280,720)
 var checks := 0
 var failures := 0
@@ -371,17 +372,18 @@ func verify() -> void:
 	press(KEY_ENTER); await frames()
 	check(run.result.page == "identity" and current_scene == run and focus_owner() == run.result_input,"ENTER always opens the record entry; the field has focus")
 	check(fits(run.modal_column),"the record entry is on screen")
-	# Record entry with real keys and clicks.
-	type_text("12a"); await process_frame # LineEdit reports typed text at the end of the frame.
-	type_text("345"); await process_frame
-	check(run.result_input.text == "12345","the ID field takes digits typed right away")
+	# Record entry with real keys and clicks (P0-03: one nickname field, no student ID step).
+	type_text("Ga"); await process_frame # LineEdit reports typed text at the end of the frame.
+	type_text("te"); await process_frame
+	check(run.result_input.text == "Gate","the nickname field takes letters typed right away")
 	run.result.last_submit = -1000.0 # A person needs longer than the 0.25 s double-ENTER guard.
 	press(KEY_ENTER); await frames()
-	check(run.result.input_stage == "name" and not run.result.saved and run.result.message == "" and focus_owner() == run.result_input,"one ENTER moves to the name once")
+	check(run.result.page == "identity" and not run.result.saved and run.result.message == ResultFlow.NAME_RULE and focus_owner() == run.result_input,"ENTER with a Latin nickname is refused once and the field keeps focus (2026-10-29 rule)")
+	run.result_input.text = ""
 	press(KEY_ESCAPE); await frames()
-	type_text("Gate"); await process_frame
-	check(run.result.page == "identity" and run.result_input.is_editing() and run.result_input.text == "Gate","ESC does not leave the entry or stop typing")
-	run.result_input.text = "" # a Latin name is refused since 2026-10-29; save with the ID alone
+	type_text("Ab"); await process_frame
+	check(run.result.page == "identity" and run.result_input.is_editing() and run.result_input.text == "Ab","ESC does not leave the entry or stop typing")
+	run.result_input.text = "홍길동"
 	run.result.last_submit = -1000.0
 	click(find_button(run.modal_column,"저장")); await frames()
 	check(run.result.saved and run.result.page == "stats" and run.result.message.begins_with("기록 저장 완료") and Store.new(app.score_store_path).load_rows().size() == 1,"the save button answers a mouse click and stores one record")
@@ -396,10 +398,9 @@ func verify() -> void:
 	run.state.finish(); await frames()
 	click(find_button(run.modal_column,"기록 입력")); await frames()
 	check(run.result.page == "identity","the record button answers a mouse click")
-	type_text("21321"); await process_frame
 	run.result.last_submit = -1000.0
-	click(find_button(run.modal_column,"다음")); await frames()
-	check(run.result.input_stage == "name","the next button answers a mouse click")
+	click(find_button(run.modal_column,"저장")); await frames()
+	check(not run.result.saved and run.result.message == ResultFlow.NAME_RULE,"the save button answers a mouse click (an empty nickname is refused)")
 	run.queue_free(); current_scene = null; await frames()
 	run = new_run(); await frames()
 	current_scene = run

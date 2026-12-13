@@ -9,7 +9,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 |---|---|---|
 | P0-01 plan docs | done (2026-12-13) | MASTER_PLAN.md points to V2 (a full English copy was not made); this board; stale comments fixed. AGENTS.md / CLAUDE.md Codex wording waits for the user (3-1 #12) |
 | P0-02 regression runner | done (2026-12-13) | `tests/run_all.sh`; evidence table not rebuilt |
-| P0-03 server · ranking v2 | see HANDOFF_LOG 2026-12-13 | deploy is the user's step (3-1 #1) |
+| P0-03 server · ranking v2 | code done (2026-12-13), deploy waits | worker + migration 0002 + game side (difficulty tabs, nickname only, resend of refused new-ship records); deploy is the user's step (3-1 #1) |
 | P1-00 … P1-12 new ships | done | |
 | P2-01 … P2-03 open bugs | done | |
 | P3-01 six ships to modules | open | |

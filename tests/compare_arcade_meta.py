@@ -251,7 +251,8 @@ def result_action_trace():
     press(3.1)                           # ignored
     press(3.5)                           # -> menu
     return trace
-expected["result_action_trace"] = result_action_trace()
+# P0-03 (MASTER_PLAN_V2): the game dropped the Arcade's five-digit student-ID step for a nickname alone, so the
+# result_action trace is no longer an Arcade parity check; tests/event_meta_gate_test.gd covers the new flow.
 
 report = "--report" in sys.argv
 proc = subprocess.run(

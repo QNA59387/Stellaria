@@ -6,6 +6,9 @@ const CONFIG_NAME := "leaderboard.json"
 const MAX_PENDING := 2000
 const MAX_CACHE := 2000
 const MAX_PERF_PENDING := 32
+## P0-03: the ships the worker accepted before the 14-ship list (07d60e4). A record of any other ship that the old worker
+## refused (400) is sent once more when a server says it now takes that ship; a refusal of one of these six was not about the ship.
+const OLD_SERVER_SHIPS := ["orion", "flare", "splitter", "titan", "swift", "piercer"]
 
 var config_path: String
 var storage_dir: String
@@ -19,6 +22,7 @@ var perf_outbox_path := ""
 var pending: Dictionary = {}
 var perf_pending: Dictionary = {}
 var rejected: Dictionary = {}
+var resent: Dictionary = {} # run id -> true: already given its one second try (P0-03)
 var cached_rows: Array = []
 var warning := ""
 var queue_writable := true
@@ -77,6 +81,9 @@ func _load_state() -> void:
 		var stored_rejected: Variant = queue.get("rejected", {})
 		if stored_rejected is Dictionary:
 			rejected = stored_rejected.duplicate(true)
+		else: queue_writable = false
+		var stored_resent: Variant = queue.get("resent", {})
+		if stored_resent is Dictionary: resent = stored_resent.duplicate(true)
 		else: queue_writable = false
 		var raw: Variant = queue.get("pending", queue)
 		if raw is Dictionary:
@@ -145,7 +152,7 @@ func enqueue(row: Dictionary) -> bool:
 	if pending.size() >= MAX_PENDING: return false
 	var next := pending.duplicate(true)
 	next[run_id] = row.duplicate(true)
-	if not _write_json(outbox_path, {"version": 2, "pending": next, "rejected": rejected}): return false
+	if not _write_queue(next, rejected, resent): return false
 	pending = next
 	return true
 
@@ -153,7 +160,7 @@ func acknowledge(run_id: String) -> bool:
 	if not pending.has(run_id): return true
 	var next := pending.duplicate(true)
 	next.erase(run_id)
-	if not _write_json(outbox_path, {"version": 2, "pending": next, "rejected": rejected}): return false
+	if not _write_queue(next, rejected, resent): return false
 	pending = next
 	return true
 
@@ -163,10 +170,39 @@ func quarantine(run_id: String, response_code: int) -> bool:
 	var held := rejected.duplicate(true)
 	held[run_id] = {"row": next[run_id], "http_status": response_code}
 	next.erase(run_id)
-	if not _write_json(outbox_path, {"version": 2, "pending": next, "rejected": held}): return false
+	if not _write_queue(next, held, resent): return false
 	pending = next
 	rejected = held
 	return true
+
+## P0-03: puts back into the queue, once, each refused record of a ship the server now names in `server_ships` (the newer
+## worker lists them in its GET /scores answer) when the old worker could not take that ship. Returns how many went back.
+func requeue_refused_ships(server_ships: Array) -> int:
+	if not enabled or not queue_writable or rejected.is_empty(): return 0
+	var next := pending.duplicate(true)
+	var held := rejected.duplicate(true)
+	var tried := resent.duplicate(true)
+	var count := 0
+	for run_id: Variant in rejected:
+		var entry: Variant = rejected[run_id]
+		if not run_id is String or tried.has(run_id) or not entry is Dictionary or not entry.get("row") is Dictionary: continue
+		var row: Dictionary = entry.row
+		var ship := String(row.get("ship", "orion"))
+		if int(entry.get("http_status", 0)) != 400 or ship in OLD_SERVER_SHIPS or not ship in server_ships: continue
+		if not _valid_row(row) or String(row.get("id", "")) != run_id or next.size() >= MAX_PENDING: continue
+		next[run_id] = row.duplicate(true)
+		held.erase(run_id)
+		tried[run_id] = true
+		count += 1
+	if count == 0: return 0
+	if not _write_queue(next, held, tried): return 0
+	pending = next
+	rejected = held
+	resent = tried
+	return count
+
+func _write_queue(next_pending: Dictionary, next_rejected: Dictionary, next_resent: Dictionary) -> bool:
+	return _write_json(outbox_path, {"version": 2, "pending": next_pending, "rejected": next_rejected, "resent": next_resent})
 
 func replace_cache(rows: Array) -> bool:
 	if rows.size() > MAX_CACHE: return false
@@ -225,6 +261,7 @@ static func _valid_row(value: Variant) -> bool:
 		var number: Variant = row.get(key)
 		if number != null and (not (number is int or number is float) or not is_finite(float(number)) or float(number) < 0 or float(number) > 86400): return false
 	if not row.get("ship", "orion") is String: return false
+	if row.has("difficulty") and not String(row.difficulty) in ["easy", "normal", "hard", "impossible"]: return false
 	for key: String in ["badges", "badge_orders"]:
 		if row.has(key) and not row[key] is Dictionary: return false
 		for number: Variant in row.get(key, {}).values():

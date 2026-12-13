@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-13 P0-03 RANK-V2 코드 (Claude Duet, 브랜치 claude/master-plan-remaining, 배포 안 함): 워커가 14기 id 목록 하나로 점수·성능을 검사하고 difficulty(없으면 normal)를 저장, `GET /scores?difficulty=`, 마이그레이션 cloudflare/migrations/0002_difficulty.sql. 게임: 기록·scores.json에 난이도, 랭킹에 난이도 칩(쉬움·보통·어려움·불가능, D 키, 마지막 출격 난이도로 열림, 플레이어별 최신 기록은 난이도마다), 학번 단계 삭제 → 닉네임만(필수, 한글 2~4자 규칙 그대로), 행사 문구 → 기록·닉네임·플레이어, 관리자 보조 함수 삭제, 옛 워커가 거부한 신규 기체 기록을 새 워커가 그 기체를 받는다고 알려 주면 1회 재전송. 배포(D1 백업 → 마이그레이션 → wrangler deploy)는 사용자 단계.
+
 > 2026-12-13 P7 BALANCE (Claude Duet, 브랜치 claude/master-plan-remaining): 자동 조종(scripts/sim/autopilot.gd, 같은 시드 = 같은 판)과 밸런스 측정(tests/balance_matrix.gd, 14기 × 4난이도 × 6시드 × 12분, 336판). 평균 생존·최종 보스 처치: 쉬움 262초·25%, 보통 267초·20%, 어려움 76초·0%, 불가능 26초·0%. 종합 성능 오리온 1.55 … 스플리터 0.54(봇이 기체 고유 조작을 못 써서 치우침). 해킹 피해에 그 운석 공격력 비율을 곱함(3-2 #22 기본값). 카드 추천 계산이 기체 배율을 빠뜨려 개조 기체에서 늘 음수였던 것 수정. 보통·기체 수치는 바꾸지 않음(사용자 결정, BALANCE_MATRIX.md).
 
 > 2026-12-13 P6 RIFTS-ZONES (Claude Duet, 브랜치 claude/master-plan-remaining): 균열 7종(감염 급증·운석 러쉬·시간 가속·유성우·차원 붕괴·엘리트 침공·현상금)과 구역 전환(4분마다 성운 → 블랙홀 지대 → 차원 경계). 중간 보스 30초 뒤부터 60~90초마다 하나, 보스전 동안 멈추고 보스가 오면 끝남, 배너·상단 남은 시간·그림. 현상금 코인과 엘리트 상자는 결과 화면에 '균열 보상 (대기)'로만(코인 P8-04, 상자 P8-10). 수치는 모두 Claude 값(docs/ai/RIFTS_ZONES_D4_20261213.md), 플레이 확인 전. rift_test 67/0, 전체 회귀 새 실패 없음. 같은 날 P0-01(작업판), P0-02(tests/run_all.sh).

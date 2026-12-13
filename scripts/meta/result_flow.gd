@@ -1,18 +1,17 @@
 extends RefCounted
-## State of the result screen after a run: statistics pages, ID and name entry, save.
+## State of the result screen after a run: statistics pages, nickname entry, save.
 ## Port of main.py prepare_result, result_action and save (logic only, no drawing).
 ##
-## Flow: stats page -> ENTER -> identity page (5-digit ID, then name of at most 12
-## characters, optional since 2026-10-29) -> ENTER saves -> stats page with the rank message -> ENTER -> menu.
+## Flow: stats page -> ENTER -> identity page (nickname) -> ENTER saves -> stats page with the rank message -> ENTER -> menu.
+## P0-03 (MASTER_PLAN_V2): the school event's five-digit student ID step is gone; the release game asks for a nickname only,
+## and the nickname is required because it is now the only thing that tells two players apart in the ranking.
 const Badges = preload("res://scripts/meta/badges.gd")
-const ID_LENGTH := 5
-const NAME_LIMIT := 4 # 2026-10-29 (user): at most four characters, whole Korean syllables only
+const NAME_LIMIT := 4 # 2026-10-29 (user): at most four characters, whole Korean syllables only (kept for the nickname)
+const NAME_RULE := "닉네임은 완성된 한글 2~4자로 입력해주세요. (예: 별사냥)"
 const SUBMIT_GUARD := 0.25 # An IME can deliver ENTER twice; only one press per 0.25 s counts.
 
 var page := "stats"        # "stats" or "identity"
 var tab := 0               # 0 badges, 1 detailed statistics
-var input_stage := "id"    # "id" or "name"
-var student_id := ""
 var player_name := ""
 var saved := false
 var message := ""
@@ -32,15 +31,6 @@ func prepare(s: RefCounted, _badges: Array = []) -> void:
 func switch_tab() -> void:
 	if page == "stats": tab = 1 - tab
 
-func set_student_id(text: String) -> String:
-	# Digits only, at most five. Returns the accepted value so a text field can show it.
-	if saved: return student_id
-	var digits := ""
-	for character: String in text:
-		if character >= "0" and character <= "9": digits += character
-	student_id = digits.left(ID_LENGTH)
-	return student_id
-
 func set_player_name(text: String) -> String:
 	if saved: return player_name
 	player_name = text.strip_edges().left(NAME_LIMIT)
@@ -55,20 +45,14 @@ func action(now: float, s: RefCounted, store: RefCounted, catalog: Dictionary) -
 		page = "identity"
 		message = ""
 	elif saved: page = "stats"
-	elif input_stage == "id":
-		if student_id.length() != ID_LENGTH: message = "학번은 숫자 5자리로 입력해주세요."
-		elif not valid_student_id(student_id): message = "학년(1~3) · 반(01~30) · 번호(01~50) 순서의 학번을 입력해주세요."
-		else:
-			input_stage = "name"
-			message = ""
-	elif not valid_name(player_name): message = "이름은 완성된 한글 2~4자로 입력해주세요. (예: 김은찬)"
-	else: save(s, store, catalog) # the name is optional (user 2026-10-29): left empty, the record shows the ID alone
+	elif not valid_name(player_name): message = NAME_RULE
+	else: save(s, store, catalog)
 
 	return ""
 
 func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	if saved: return true
-	var participant := Badges.participant_name(student_id, player_name)
+	var participant := player_name.strip_edges()
 	rows = store.load_rows()
 	badge_orders = Badges.gold_orders(run_badges, rows, participant)
 	var tiers := {}
@@ -78,7 +62,7 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	var result: Dictionary = store.save(participant, int(s.score), s.elapsed, s.run_id, meta)
 	rows = result.rows
 	if not result.ok:
-		# The record stays unsaved and the entered ID and name are kept; ENTER tries again.
+		# The record stays unsaved and the entered nickname is kept; ENTER tries again.
 		message = String(result.error) if String(result.error) != "" else "저장 실패: 폴더 쓰기 권한 확인 후 Enter로 재시도"
 		return false
 	rank = 0
@@ -102,18 +86,9 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	page = "stats"
 	return true
 
-## 2026-10-29 (user: "말 되는 조합만"): grade 1-3, class 01-30, number 01-50 -- 20514 is grade 2, class 05, number 14.
-static func valid_student_id(id: String) -> bool:
-	if id.length() != ID_LENGTH or not id.is_valid_int(): return false
-	var grade := int(id.substr(0, 1))
-	var room := int(id.substr(1, 2))
-	var number := int(id.substr(3, 2))
-	return grade >= 1 and grade <= 3 and room >= 1 and room <= 30 and number >= 1 and number <= 50
-
-## Empty (the name is optional) or two to four whole Korean syllables: 김은찬 yes, ㄱ은찬 or 김a no.
+## Two to four whole Korean syllables (the user's 2026-10-29 name rule, kept for the nickname): 김은찬 yes, ㄱ은찬, 김a or empty no.
 static func valid_name(text: String) -> bool:
 	var name := text.strip_edges()
-	if name == "": return true
 	if name.length() < 2 or name.length() > NAME_LIMIT: return false
 	for k in name.length():
 		var code := name.unicode_at(k)

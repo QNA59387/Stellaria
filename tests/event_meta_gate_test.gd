@@ -27,6 +27,7 @@ const SOURCE_BADGES := [
 
 class FakeRun extends RefCounted:
 	var score := 0
+	var difficulty_id := "normal"
 	var elapsed := 0.0
 	var kills := 0
 	var total_damage := 0.0
@@ -165,7 +166,6 @@ func verify_badges(badges: Array) -> void:
 	var current := {"score":5,"level":5,"kills":4}
 	check(Badges.assign_red_orders(badges,current,rows,"99999 새") == {"score":3,"level":1},"a new special holder takes the next free number; lower tiers get none")
 	check(Badges.assign_red_orders(badges,current,rows,"22222 나") == {"score":2,"level":1} and Badges.assign_red_orders(badges,current,rows,"11111 가").score == 1,"a returning participant keeps the earlier number")
-	check(Badges.participant_name("12345","  홍길동  ") == "12345 홍길동" and Badges.participant_name("","  홍  ") == "홍","participant name joins ID and trimmed name")
 
 # ---------------------------------------------------------------- storage
 func verify_store() -> void:
@@ -279,7 +279,7 @@ func verify_hostile_rows() -> void:
 	check(sorted_ok,"every ranking tab tolerates such rows")
 	var flow := ResultFlow.new()
 	var s := participant("loose-run",7,1.0)
-	flow.prepare(s,badges); flow.set_student_id("12345"); flow.set_player_name("이름")
+	flow.prepare(s,badges); flow.set_player_name("이름")
 	var flow_saved: Variant = flow.save(s,fresh("noid"),app.source_catalog)
 	check(flow_saved == true and flow.rank == 1 and fresh("noid").load_rows().size() == 4,"the result flow saves and ranks next to such rows")
 	var ranking := Ranking.new()
@@ -311,70 +311,71 @@ func verify_flow(catalog: Dictionary) -> void:
 	var s := participant("run-1",50000,400.0)
 	var flow := ResultFlow.new()
 	flow.prepare(s,catalog.badges)
-	check(flow.page == "stats" and flow.tab == 0 and flow.input_stage == "id" and not flow.saved and flow.student_id == "" and flow.player_name == "" and flow.message == "" and flow.badge_orders.is_empty(),"a new flow starts empty on the report")
+	check(flow.page == "stats" and flow.tab == 0 and not flow.saved and flow.player_name == "" and flow.message == "" and flow.badge_orders.is_empty(),"a new flow starts empty on the report")
 	check(flow.action(10.0,s,store,catalog) == "" and flow.page == "identity","ENTER opens the entry page")
 	check(flow.action(10.1,s,store,catalog) == "" and flow.message == "","a press inside the 0.25 s guard does nothing (no error message either)")
 	flow.switch_tab()
 	check(flow.tab == 0,"the tab key does nothing on the entry page")
-	check(flow.set_student_id("１２３４５") == "" and flow.set_student_id("12 345\n") == "12345" and flow.set_student_id("123456789") == "12345","ID: ASCII digits only, five at most")
-	flow.set_student_id("1234")
+	# P0-03: no student ID step; the nickname is required.
+	flow.set_player_name("  ")
 	flow.action(11.0,s,store,catalog)
-	check(flow.input_stage == "id" and flow.message != "","four digits are refused")
-	flow.set_student_id("12345")
+	check(not flow.saved and flow.page == "identity" and flow.message == ResultFlow.NAME_RULE,"an empty nickname is refused (there is no ID to stand for the player any more)")
+	flow.set_player_name("김")
 	flow.action(12.0,s,store,catalog)
-	check(flow.input_stage == "name" and flow.message == "","five digits move on")
-	check(flow.set_player_name("가나다라마바") == "가나다라" and flow.set_player_name("  홍길동 ") == "홍길동","name: four characters at most, spaces trimmed (2026-10-29)")
-	check(ResultFlow.valid_name("김은찬") and ResultFlow.valid_name("") and not ResultFlow.valid_name("ㄱ은찬") and not ResultFlow.valid_name("김a") and not ResultFlow.valid_name("김"),"names are two to four whole Korean syllables, or empty")
-	check(ResultFlow.valid_student_id("20514") and not ResultFlow.valid_student_id("40514") and not ResultFlow.valid_student_id("20014") and not ResultFlow.valid_student_id("20500") and not ResultFlow.valid_student_id("23114"),"student IDs are grade 1-3, class 01-30, number 01-50")
+	check(not flow.saved and flow.message == ResultFlow.NAME_RULE,"a one-syllable nickname is refused")
+	check(flow.set_player_name("가나다라마바") == "가나다라" and flow.set_player_name("  홍길동 ") == "홍길동","nickname: four characters at most, spaces trimmed (2026-10-29)")
+	check(ResultFlow.valid_name("김은찬") and not ResultFlow.valid_name("") and not ResultFlow.valid_name("ㄱ은찬") and not ResultFlow.valid_name("김a") and not ResultFlow.valid_name("김"),"nicknames are two to four whole Korean syllables")
+	check(not "student_id" in flow and not "input_stage" in flow,"the student ID state is gone")
 	# Write failure: entry kept, retry saves once.
 	flow.set_player_name("홍길동")
 	DirAccess.make_dir_recursive_absolute(store.temp_path())
 	flow.action(14.0,s,store,catalog)
-	check(not flow.saved and flow.page == "identity" and flow.input_stage == "name" and flow.message.begins_with("저장 실패") and flow.student_id == "12345" and flow.player_name == "홍길동","a failed save keeps the page, the ID and the name")
+	check(not flow.saved and flow.page == "identity" and flow.message.begins_with("저장 실패") and flow.player_name == "홍길동","a failed save keeps the page and the nickname")
 	DirAccess.remove_absolute(store.temp_path())
 	flow.action(15.0,s,store,catalog)
 	var rows := fresh("flow").load_rows()
-	check(flow.saved and flow.page == "stats" and flow.rank == 1 and rows.size() == 1 and rows[0].name == "12345 홍길동" and rows[0].id == "run-1","the retry saves the trimmed name once")
+	check(flow.saved and flow.page == "stats" and flow.rank == 1 and rows.size() == 1 and rows[0].name == "홍길동" and rows[0].id == "run-1","the retry saves the trimmed nickname once")
+	check(rows[0].get("difficulty") == "normal","a 보통 run is saved with its difficulty (P0-03)")
 	# After the save nothing can be edited or saved again.
-	check(flow.set_student_id("99999") == "12345" and flow.set_player_name("다른이름") == "홍길동","a saved entry is locked")
+	check(flow.set_player_name("다른이름") == "홍길동","a saved entry is locked")
 	check(flow.save(s,store,catalog) and fresh("flow").load_rows().size() == 1,"saving again adds nothing")
 	# Double click / second window: another flow object for the same run cannot add a second record.
 	var twin := ResultFlow.new()
 	twin.prepare(s,catalog.badges)
-	twin.set_student_id("54321"); twin.set_player_name("복제")
-	check(twin.save(s,Store.new(store.path),catalog) and twin.rank == 1 and fresh("flow").load_rows().size() == 1 and fresh("flow").load_rows()[0].name == "12345 홍길동","the run id keeps one record per run even from a second flow")
+	twin.set_player_name("복제")
+	check(twin.save(s,Store.new(store.path),catalog) and twin.rank == 1 and fresh("flow").load_rows().size() == 1 and fresh("flow").load_rows()[0].name == "홍길동","the run id keeps one record per run even from a second flow")
 	check(flow.action(16.0,s,store,catalog) == "menu","ENTER on the saved report leaves to the menu")
 
-	# The name is optional (user 2026-10-29): ENTER on an empty name saves the ID alone.
-	var anon_store := fresh("anon")
-	var anon := ResultFlow.new()
-	var s_anon := participant("run-anon",1000,10.0)
-	anon.prepare(s_anon,catalog.badges); anon.action(200.0,s_anon,anon_store,catalog); anon.set_student_id("30303"); anon.action(201.0,s_anon,anon_store,catalog)
-	anon.set_player_name("  "); anon.action(202.0,s_anon,anon_store,catalog)
-	check(anon.saved and fresh("anon").load_rows().size() == 1 and fresh("anon").load_rows()[0].name == "30303","an empty name saves the ID alone")
+	# P0-03: the run's difficulty goes into the record.
+	var hard_store := fresh("hard")
+	var hard := ResultFlow.new()
+	var s_hard := participant("run-hard",1000,10.0)
+	s_hard.difficulty_id = "hard"
+	hard.prepare(s_hard,catalog.badges); hard.action(200.0,s_hard,hard_store,catalog); hard.set_player_name("어려움"); hard.action(201.0,s_hard,hard_store,catalog)
+	check(hard.saved and fresh("hard").load_rows().size() == 1 and fresh("hard").load_rows()[0].get("difficulty") == "hard","an 어려움 run is saved with its difficulty")
 
 	# Next participant: a fresh flow shares nothing with the previous one.
 	var s2 := participant("run-2",280000,100.0)
 	var flow2 := ResultFlow.new()
 	flow2.prepare(s2,catalog.badges)
-	check(flow2.student_id == "" and flow2.player_name == "" and flow2.message == "" and not flow2.saved and flow2.rank == 0 and flow2.rows.is_empty() and flow2.input_stage == "id" and flow2.run_badges != flow.run_badges,"the next participant starts clean")
-	flow2.action(100.0,s2,store,catalog); flow2.set_student_id("22222"); flow2.action(101.0,s2,store,catalog); flow2.set_player_name("둘째"); flow2.action(102.0,s2,store,catalog)
+	check(flow2.player_name == "" and flow2.message == "" and not flow2.saved and flow2.rank == 0 and flow2.rows.is_empty() and flow2.run_badges != flow.run_badges,"the next player starts clean")
+	flow2.action(100.0,s2,store,catalog); flow2.set_player_name("둘째"); flow2.action(101.0,s2,store,catalog)
 	rows = fresh("flow").load_rows()
-	check(flow2.saved and flow2.rank == 1 and rows.size() == 2 and rows[0].name == "22222 둘째" and rows[1].name == "12345 홍길동" and int(rows[0].badges.score) == 3 and int(rows[0].badge_orders.score) == 1 and rows[1].badge_orders.is_empty(),"second record saved first in rank with gold order 1; the first is unchanged")
-	check(flow.rank == 1 and flow.message == "기록 저장 완료 · 현재 1위" and flow.student_id == "12345","the first flow object was not touched by the second")
+	check(flow2.saved and flow2.rank == 1 and rows.size() == 2 and rows[0].name == "둘째" and rows[1].name == "홍길동" and int(rows[0].badges.score) == 3 and int(rows[0].badge_orders.score) == 1 and rows[1].badge_orders.is_empty(),"second record saved first in rank with gold order 1; the first is unchanged")
+	check(flow.rank == 1 and flow.message == "기록 저장 완료 · 현재 1위" and flow.player_name == "홍길동","the first flow object was not touched by the second")
 	# Third participant with the same special badge gets the next number; the same person again keeps theirs.
 	var s3 := participant("run-3",300000,90.0)
 	var flow3 := ResultFlow.new()
-	flow3.prepare(s3,catalog.badges); flow3.set_student_id("33333"); flow3.set_player_name("셋째"); flow3.save(s3,store,catalog)
+	flow3.prepare(s3,catalog.badges); flow3.set_player_name("셋째"); flow3.save(s3,store,catalog)
 	var s4 := participant("run-4",290000,95.0)
 	var flow4 := ResultFlow.new()
-	flow4.prepare(s4,catalog.badges); flow4.set_student_id("22222"); flow4.set_player_name("둘째"); flow4.save(s4,store,catalog)
+	flow4.prepare(s4,catalog.badges); flow4.set_player_name("둘째"); flow4.save(s4,store,catalog)
 	check(int(flow3.badge_orders.score) == 2 and flow3.rank == 1 and int(flow4.badge_orders.score) == 1 and flow4.rank == 2 and fresh("flow").load_rows().size() == 4,"special-badge numbers follow who earned it first, not the score")
 	# Damaged file between two participants.
 	write_text(store.path,"{broken")
 	var s5 := participant("run-5",10,1.0)
 	var flow5 := ResultFlow.new()
-	flow5.prepare(s5,catalog.badges); flow5.set_student_id("55555"); flow5.set_player_name("복구"); flow5.save(s5,store,catalog)
+	flow5.prepare(s5,catalog.badges); flow5.set_player_name("복구"); flow5.save(s5,store,catalog)
 	var backups := 0
 	for file: String in DirAccess.open(store.path.get_base_dir()).get_files():
 		if file.begins_with("scores-corrupt-") and FileAccess.get_file_as_string(store.path.get_base_dir().path_join(file)) == "{broken": backups += 1
@@ -416,17 +417,10 @@ func verify_result_keys() -> void:
 	press(KEY_TAB); press(KEY_TAB)
 	press(KEY_ENTER)
 	check(run.is_inside_tree() and run.state.over and not run.result.saved,"TAB then ENTER never presses the leave-without-record buttons")
-	check(run.result.page == "identity" and run.result.input_stage == "id" and run.result.message == "" and is_instance_valid(run.result_input) and run.result_input.has_focus(),"one ENTER on the report opens the ID field with focus, and only that")
-	type_keys("1a2b3"); await process_frame # LineEdit reports typed text at the end of the frame.
-	check(run.result_input.text == "123" and run.result.student_id == "123","typed letters never enter the ID field")
+	check(run.result.page == "identity" and run.result.message == "" and is_instance_valid(run.result_input) and run.result_input.has_focus() and run.result_input.max_length == ResultFlow.NAME_LIMIT,"one ENTER on the report opens the nickname field with focus, and only that")
 	run.result.last_submit = -1000.0
 	press(KEY_ENTER)
-	check(run.result.input_stage == "id" and run.result_message.text == "학번은 숫자 5자리로 입력해주세요." and run.result_input.text == "123" and run.result_input.has_focus(),"ENTER with three digits: refused, digits kept, field focused again")
-	type_keys("456"); await process_frame
-	check(run.result_input.text == "12345","a sixth digit is not accepted")
-	run.result.last_submit = -1000.0
-	press(KEY_ENTER)
-	check(run.result.input_stage == "name" and run.result_message.text == "" and run.result_input.text == "" and run.result_input.has_focus(),"one ENTER moves to an empty name field without also submitting it")
+	check(not run.result.saved and run.result_message.text == ResultFlow.NAME_RULE and run.result_input.has_focus(),"ENTER on an empty nickname: refused, field focused again")
 	type_keys("홍길동")
 	check(run.result_input.text == "홍길동","Korean characters arrive in the name field")
 	press(KEY_LEFT); press(KEY_TAB)
@@ -434,19 +428,19 @@ func verify_result_keys() -> void:
 	run.result.last_submit = -1000.0
 	press(KEY_ENTER)
 	var rows := Store.new(app.score_store_path).load_rows()
-	check(run.result.saved and run.result.page == "stats" and run.modal_kind == "result" and run.is_inside_tree() and rows.size() == 1 and rows[0].name == "12345 홍길동","one ENTER saves once and stays on the report (it does not also leave to the menu)")
+	check(run.result.saved and run.result.page == "stats" and run.modal_kind == "result" and run.is_inside_tree() and rows.size() == 1 and rows[0].name == "홍길동","one ENTER saves once and stays on the report (it does not also leave to the menu)")
 	press(KEY_TAB)
 	check(run.result.tab == 1 and run.result.saved,"TAB switches report tabs after the save")
 	var first_id: String = run.state.run_id
 	run.queue_free(); await process_frame
 	# Next participant on the same machine.
 	run = new_run(); await process_frame
-	check(run.state.run_id != first_id and run.state.run_id != "" and run.result.student_id == "" and run.result.player_name == "" and not run.result.saved and run.result.page == "stats" and run.modal_kind == "" and not is_instance_valid(run.result_input),"a new run has a new id, no draft and no open modal")
+	check(run.state.run_id != first_id and run.state.run_id != "" and run.result.player_name == "" and not run.result.saved and run.result.page == "stats" and run.modal_kind == "" and not is_instance_valid(run.result_input),"a new run has a new id, no draft and no open modal")
 	run.state.score = 99; run.state.elapsed = 5.0
 	run.state.finish(); run.state.finish()
 	run._show_result()
 	press(KEY_ENTER)
-	check(is_instance_valid(run.result_input) and run.result_input.text == "" and run.result.input_stage == "id","the next participant's ID field is empty")
+	check(is_instance_valid(run.result_input) and run.result_input.text == "","the next player's nickname field is empty")
 	run.queue_free(); await process_frame
 	check(Store.new(app.score_store_path).load_rows().size() == 1,"a participant who never confirms leaves no record")
 
