@@ -2447,3 +2447,16 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: the user's D7 check; P12-01 multi-pilot field.
 - Recommended model: Opus.
 - Git commit or working-tree state: branch claude/master-plan-remaining.
+
+## 2026-12-13 — P12-02 협동 rules layer — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: the 협동 half of the user's 2026-12-13 ask, as far as it can go before the multi-pilot field (P12-01).
+- Completed: scripts/mp/coop_rules.gd — per-pilot level-up draft that waits for everyone, perk pause only when all have it open,
+  special vote (most votes, ties and no votes random among the tied, three picks per special draw), personal kill score with
+  the owner's multiplier only, contribution tally and report (damage share). RunState `coop_pilots` (default 1): enemy health
+  ×(1 + 0.6 per extra pilot, bosses included, kill score unchanged) and spawn gap ÷(1 + 0.25 per extra pilot).
+- Tests performed: coop_test 25/0. With coop_pilots 1 the spawn gap factor is exactly 1.0 and the health branch is skipped.
+- Not done and why: P12-01 (one RunState with several pilots; ~417 uses of the player position in 38 files; the plan marks it ★
+  with a full regression and a fresh-context review) — so no playable 협동 yet; P12-03/04 need the server and two devices.
+- Recommended next action: P12-01 as its own bundle, after the user's D7 / 3-2 #50 check.
+- Git commit or working-tree state: branch claude/master-plan-remaining.

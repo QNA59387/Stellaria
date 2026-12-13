@@ -41,6 +41,7 @@ const SwiftKit = preload("res://scripts/ships/swift.gd")
 const ShipModules = preload("res://scripts/ships/modules.gd")
 const Rifts = preload("res://scripts/combat/rifts.gd")
 const Sabotage = preload("res://scripts/mp/sabotage.gd")
+const CoopRules = preload("res://scripts/mp/coop_rules.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -158,6 +159,8 @@ var match_mode := ""
 var sabotage: Array = []
 var sabotage_sent: Array[String] = []
 var sabotage_salt := 0
+## 협동: pilots in this field (1 = the single-player game; the multi-pilot field itself is P12-01, not built yet).
+var coop_pilots := 1
 ## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
 ## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
 ## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
@@ -734,7 +737,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if spawning and spawn_timer <= 0 and not infected_grace:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
 		# old pace over the first 150 s.
-		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self) * Sabotage.spawn_gap_scale(self)
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self) * Sabotage.spawn_gap_scale(self) * CoopRules.spawn_gap_scale(coop_pilots)
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, -1, true)
 	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
@@ -1430,6 +1433,11 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		SpecialEnemies.apply_infected(enemy)
 		if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75 # infected 블랙홀 / 혜성 25% slower (2026-10-30)
 		event.emit("infected_rift_form")
+	if coop_pilots > 1:
+		# 협동 (P12-02, 3-2 #50): tougher per extra pilot. The kill score keeps the one-pilot ratio (note_spawn below).
+		var coop_scale := CoopRules.hp_scale(coop_pilots)
+		enemy.hp = float(enemy.hp) * coop_scale
+		enemy.max_hp = float(enemy.max_hp) * coop_scale
 	ScoreRules.note_spawn(self, enemy, health_ratio)
 	Rifts.on_spawn(self, enemy)
 	enemies.append(enemy)

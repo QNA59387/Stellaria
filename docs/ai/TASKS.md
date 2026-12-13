@@ -28,7 +28,8 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P11-01 … P11-03 대결 vs bots | done (2026-12-13), rules are Claude defaults | VERSUS_COOP_D7_20261213.md (not approved): local 1v1 / 3인 / 4인 / 2v2 against bots, parallel fields, sabotage cards, board, result; tests/versus_test.gd, tests/versus_ui_test.gd |
 | P11-04 … P11-06 online 대결 | waits / user | Durable Object cost approval and deploy (3-1 #1), two devices |
 | P12-01 multi-pilot field | open (★) | the step that makes 협동 playable; not started |
-| P12-02 … P12-04 협동 | rules layer only | see the P12-02 row below once committed |
+| P12-02 협동 rules layer | done (2026-12-13), Claude defaults | scripts/mp/coop_rules.gd (draft waits for all, perk pause, special vote, personal scores, contribution) + RunState coop_pilots (+60% health / +25% spawns per extra pilot, kill score unchanged); tests/coop_test.gd. The playable 협동 game waits for P12-01 |
+| P12-03, P12-04 host network | waits | P12-01 and the server (3-1 #1) |
 
 2026-10-28 BALANCE-TELEMETRY: 기존 성능 기록에 Godot Performance 원시 모니터, 렌더 구간, 프레임 percentile/1% low, 카드별 조건 충족률·강도·피해, 카드 쌍 보유 시간을 포함하는 JSON/TXT 기록을 추가했다. 일반 카드 쌍 43,329개와 기체/기본 업그레이드/특전 504개 자동 감사 0 failure, 저장 통합 및 runtime smoke 통과. 상태 `awaiting_verification`; 실제 장시간 인간 플레이 데이터 분석 대기.
 
