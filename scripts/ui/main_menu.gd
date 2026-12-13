@@ -10,6 +10,7 @@ const Heading = preload("res://scripts/ui/panel_heading.gd")
 const PlateButton = preload("res://scripts/ui/menu_button.gd")
 const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const MusicDirector = preload("res://scripts/core/music_director.gd")
+const VersusSetup = preload("res://scripts/ui/versus_setup.gd")
 var open_button: Button
 var entries: CenterContainer
 var ranking: Control
@@ -50,6 +51,7 @@ func _ready() -> void:
 	open_button = _button(column, "게임 시작  /  ENTER", start_game)
 	open_button.set("primary", true)
 	open_button.custom_minimum_size = Vector2(520, 64)
+	_button(column, "대결  ·  봇 상대", open_versus)
 	_button(column, "랭킹  /  R", open_ranking)
 	_button(column, "게임 안내  /  T", open_guide)
 	_button(column, "화면 설정", open_display)
@@ -116,7 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			close_display()
 			get_viewport().set_input_as_handled()
 		return
-	if ranking != null or ship_select != null or guide != null or event.is_echo(): return
+	if ranking != null or ship_select != null or guide != null or versus_setup != null or event.is_echo(): return
 	if event.is_action_pressed("leaderboard"): open_ranking()
 	elif event.is_action_pressed("tutorial"): open_guide()
 	elif event.is_action_pressed("confirm_action"):
@@ -180,7 +182,8 @@ func close_ranking() -> void:
 ## straight to the ships and the menu's 게임 안내 shows the guide again (2026-12-11 user). The hands-on tutorial run is gone.
 var guide: Control
 func start_game(as_tutorial: bool = false) -> void:
-	if ship_select != null or ranking != null or guide != null: return
+	if ship_select != null or ranking != null or guide != null or versus_setup != null: return
+	App.versus = {}
 	if not as_tutorial and not App.guide_seen:
 		_show_guide(func() -> void: _open_ship_select())
 		return
@@ -223,8 +226,29 @@ func close_ship_select() -> void:
 	ship_select.queue_free()
 	ship_select = null
 	pending_tutorial = false
+	App.versus = {}
 	entries.show()
 	open_button.grab_focus()
+
+## 대결 (봇 상대): the mode and bot strength first, then the usual ship choice (P11-02).
+var versus_setup: Control
+func open_versus() -> void:
+	if ship_select != null or ranking != null or guide != null or display_panel != null or versus_setup != null: return
+	entries.hide()
+	versus_setup = VersusSetup.new()
+	versus_setup.name = "VersusSetup"
+	add_child(versus_setup)
+	versus_setup.closed.connect(func() -> void:
+		versus_setup.queue_free()
+		versus_setup = null
+		App.versus = {}
+		entries.show()
+		open_button.grab_focus(), CONNECT_DEFERRED)
+	versus_setup.confirmed.connect(func(mode: String, bot_level: String) -> void:
+		versus_setup.queue_free()
+		versus_setup = null
+		App.versus = {"mode": mode, "bot_level": bot_level}
+		_open_ship_select(), CONNECT_DEFERRED)
 
 ## Remembers the ship and starts a real run with it.
 func launch_run(ship_id: String) -> void:

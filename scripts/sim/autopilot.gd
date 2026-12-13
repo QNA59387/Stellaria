@@ -48,6 +48,8 @@ var special_picks := 0
 var stuck := 0
 var stuck_out := false
 var last_target := -1
+## The share of frames the bot does not steer (versus bot levels: an easier bot dodges worse). 0 = always steers.
+var lazy := 0.0
 
 func _init(seed_value: int = 1, policy: String = "value") -> void:
 	rng.seed = seed_value * 7 + 3
@@ -64,19 +66,20 @@ static func new_run(catalog: Dictionary, ship: String, difficulty: String, seed_
 	s.auto_perk_draw = true
 	return s
 
-## One frame: answers an open draw, or flies.
-func step(s: RefCounted) -> void:
+## One frame of `dt` seconds (default 1/60): answers an open draw, or flies.
+func step(s: RefCounted, dt: float = DT) -> void:
 	if not s.cards.is_empty():
 		choose(s)
-		s.advance_frame(DT, Vector2.ZERO, Vector2(640, 100))
+		s.advance_frame(dt, Vector2.ZERO, Vector2(640, 100))
 		return
 	stuck = 0
 	var mv := movement(s)
+	if lazy > 0.0 and rng.randf() < lazy: mv = Vector2.ZERO
 	var aim := target(s)
 	if s.ult_ready() and (s.enemies.size() > ULT_CROWD or s.BossFlow.fighting(s)):
 		if s.try_ultimate(): ult_uses += 1
 	if _shot_close(s, SHOT_DASH) and s.try_dash(mv, aim): dashes += 1
-	s.advance_frame(DT, mv, aim, true)
+	s.advance_frame(dt, mv, aim, true)
 
 ## Answers the open draw (one pick per call; a special chest takes three calls).
 func choose(s: RefCounted) -> void:

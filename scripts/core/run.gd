@@ -37,7 +37,12 @@ const DeathOverlay = preload("res://scripts/ui/death_overlay.gd")
 const SegBar = preload("res://scripts/ui/seg_bar.gd")
 const XpBar = preload("res://scripts/ui/xp_bar.gd")
 const ParryChip = preload("res://scripts/ui/parry_chip.gd")
+const VersusMatch = preload("res://scripts/mp/versus_match.gd")
+const VersusHud = preload("res://scripts/ui/versus_hud.gd")
 var state := State.new()
+## 대결 against bots (P11-02): the match and its board; null in an ordinary run. A 대결 is never recorded or ranked.
+var versus_match: RefCounted = null
+var versus_hud: Control = null
 var overlay_style: StyleBoxFlat
 var hud: Label
 var health: Control
@@ -168,12 +173,15 @@ var card_hint: Label
 var card_buttons: Array[Button] = []
 
 func _ready() -> void:
-	state.setup(App.source_catalog)
+	var versus_on: bool = not App.versus.is_empty() and not App.tutorial_mode
+	var versus_seed := randi_range(1, 999999)
+	state.setup(App.source_catalog, versus_seed if versus_on else -1) # a 대결 shares one seed between all its fields
 	state.upgrade_sound_deferred = true # the lift's result sound plays at the flash (_sound_lift, P5-03)
 	state.difficulty_id = App.difficulty
 	state.apply_ship(App.selected_ship)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
+	if versus_on: state.start_upgrade = "" # every pilot starts alike in a 대결 (the bots have no start upgrade)
 	state.stamina = state.max_stamina() # a start upgrade may add a dash cell
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
@@ -212,8 +220,10 @@ func _ready() -> void:
 		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
 		_boss_cards(kind))
 	state.finished.connect(_show_result)
+	if versus_on: _start_versus(versus_seed)
 	_build_audio()
 	_update_hud()
+	if versus_on: App.ask_start_upgrade = false
 	if tutorial == null and App.ask_start_upgrade:
 		App.ask_start_upgrade = false
 		_open_start_upgrades()
@@ -439,11 +449,11 @@ var _difficulty_opened := false
 var _score_opened := false
 
 func _physics_process(dt: float) -> void:
-	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null:
+	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null and versus_match == null:
 		_difficulty_opened = true
 		App.unlock_difficulty(State.Difficulty.unlocks_after(String(state.difficulty_id)))
 	# 불가능 opens the moment the score passes 1,000,000 on 어려움 (kept even if the run is lost afterwards).
-	if not _score_opened and state != null and tutorial == null:
+	if not _score_opened and state != null and tutorial == null and versus_match == null:
 		var by_score: String = State.Difficulty.unlocks_by_score(String(state.difficulty_id), int(state.score))
 		if by_score != "":
 			_score_opened = true
@@ -492,6 +502,7 @@ func _physics_process(dt: float) -> void:
 		tutorial.update(dt)
 		_update_tutorial()
 	_perf_accumulate("tutorial_update", tutorial_from)
+	if versus_hud != null: versus_hud.step(dt)
 	var hud_from := Time.get_ticks_usec() if perf_active else 0
 	_update_hud()
 	_perf_accumulate("hud_update", hud_from)
@@ -2079,11 +2090,55 @@ func _show_result() -> void:
 		# A tutorial has no report and no record.
 		_leave_tutorial(false)
 		return
+	if versus_hud != null:
+		# Out of a 대결: no report and no record; the match goes on and the board takes over (watching, then the result).
+		App.remember_discovered(state.discovered)
+		modal_kind = "versus_out"
+		overlay.hide()
+		versus_hud.on_human_out()
+		return
 	App.remember_discovered(state.discovered)
 	if not result_prepared:
 		result_prepared = true
 		result.prepare(state)
 	_render_result()
+
+## Starts the 대결 chosen on the menu: the bots' fields share this run's seed and difficulty (MASTER_PLAN_V2 A4 parallel fields).
+func _start_versus(seed_value: int) -> void:
+	state.match_mode = "versus"
+	versus_match = VersusMatch.create(App.source_catalog, String(App.versus.get("mode", "1v1")), App.selected_ship, App.difficulty,
+		seed_value, String(App.versus.get("bot_level", "normal")), state)
+	var layer := CanvasLayer.new()
+	layer.name = "VersusLayer"
+	layer.layer = 30
+	add_child(layer)
+	versus_hud = VersusHud.new()
+	versus_hud.name = "VersusHud"
+	versus_hud.theme = Theme.new()
+	versus_hud.theme.default_font = Fonts.ui()
+	versus_hud.theme.set_font("font", "Button", Fonts.button())
+	versus_hud.setup(self, versus_match)
+	layer.add_child(versus_hud)
+
+## The sabotage card taken in place of this level-up's cards (the board's button). False when the draw cannot take it now.
+func take_sabotage_card(id: String) -> bool:
+	if versus_match == null or modal_kind != "cards" or not card_gate_open() or not state.can_sabotage(): return false
+	if not state.take_sabotage(id): return false
+	if state.cards.is_empty():
+		card_key = ""
+		overlay.hide()
+		modal_kind = ""
+	else:
+		_show_cards() # another level-up was waiting behind this one
+	return true
+
+## The 대결 is over: whatever the run screen had open closes under the result.
+func versus_finished() -> void:
+	card_key = ""
+	_card_warn_edge(false, 0.0)
+	if is_instance_valid(perk_picker): perk_picker.hide()
+	overlay.hide()
+	modal_kind = "versus_result"
 
 func _result_store() -> RefCounted:
 	return ScoreStore.new(App.score_store_path)

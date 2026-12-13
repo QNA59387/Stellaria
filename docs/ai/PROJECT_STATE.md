@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-13 P11 VERSUS-BOTS (Claude Duet, 브랜치 claude/master-plan-remaining): 봇 상대 로컬 대결(1대1·3인·4인 개인전·2대2). 같은 시드의 나란한 필드, 10분 또는 전원 탈락으로 끝, 점수로 승패(2대2는 합산), 대결에서는 점수 배율 스페셜 없음, 방해 카드 5종(레벨 업 카드 대신), 왼쪽 위 진행 보드, 탈락 뒤 관전(빨리 감기), 결과 화면. 대결은 기록·랭킹·난이도 해금 없음, 시작 강화 없음. 규칙은 모두 Claude 기본값(docs/ai/VERSUS_COOP_D7_20261213.md, 승인 전). versus_test 63/0, versus_ui_test 31/0, 전체 회귀 새 실패 없음. 온라인 방·친구는 서버 배포(사용자 단계) 뒤.
+
 > 2026-12-13 P8-02 SAVE-V2 (Claude Duet, 브랜치 claude/master-plan-remaining): 진행 저장을 user://profile.json으로 분리(scripts/meta/profile_store.gd). 형식 {schema 2, revision, updated_at, device_id, data, sha256}, 임시 파일 → 확인 → 백업 3개 회전 → 교체, 해시가 깨지면 가장 최근 정상 백업으로 복구. guide_seen·unlocked_difficulties·ship을 settings.json에서 옮김(프로필이 없을 때만 옛 키를 읽고, settings.json은 손대지 않음). 고른 난이도와 기기 설정은 settings.json 그대로. tests/save_v2_test.gd 41/0. 실제 PC 첫 실행 확인 전, ★ 별도 검토는 하지 않음.
 
 > 2026-12-13 P3-01 SHIP-MODULES (Claude Duet, 브랜치 claude/master-plan-remaining): 기존 6기체(오리온·플레어·스플리터·타이탄·스위프트·피어서)의 기체별 분기를 scripts/ships 안으로 옮김(동작 무변화). 기체 파일의 KIT 표(공용 코드가 id로 읽는 특성)와 새 훅(extra_shots, charged_pull, gun_hit, draw_ult_cast, 6기 궁극기). 옮기기 전 기록(tests/ship_snapshot_test.gd, 98항목)과 모두 같음, tests/ship_branch_lint_test.gd(scripts/ships 밖 기체 id 비교 금지, 허용 목록 비어 있음; 옛 코드에서 45곳 잡힘). 전체 회귀 새 실패 없음. 궁 시전 모습은 눈으로 확인 전, ★ 별도 검토는 하지 않음.

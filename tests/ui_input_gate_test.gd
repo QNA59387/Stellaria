@@ -139,8 +139,10 @@ func verify() -> void:
 	press(KEY_ESCAPE); await frames()
 	check(menu.ranking == null and menu.open_button.has_focus(),"ESC closes the ranking only")
 	# Focus decides what ENTER does on the menu.
-	press(KEY_DOWN) # the 튜토리얼 체험 entry is gone (2026-10-29): 랭킹 is next
-	check(focus_owner() == find_button(menu,"랭킹"),"DOWN moves to the ranking entry")
+	press(KEY_DOWN) # the 튜토리얼 체험 entry is gone (2026-10-29); 대결 sits between 게임 시작 and 랭킹 since 2026-12-13
+	check(focus_owner() == find_button(menu,"대결"),"DOWN moves to the 대결 entry")
+	press(KEY_DOWN)
+	check(focus_owner() == find_button(menu,"랭킹"),"DOWN again moves to the ranking entry")
 	press(KEY_ENTER); await frames()
 	check(menu.ranking != null and started_scene() == "","ENTER on the ranking entry opens the ranking, not the game")
 	drop_scene()

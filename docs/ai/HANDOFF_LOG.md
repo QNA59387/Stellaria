@@ -2421,3 +2421,29 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: the user's decisions listed in the thread report (D1-D8 packets, deploy, Codex wording).
 - Recommended model: Opus.
 - Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.
+
+## 2026-12-13 — P11-01 … P11-03 대결 against bots — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: the user asked (2026-12-13 05:55Z) whether 대전 / 협동 were built and, if not, to build them. No D7 packet was
+  approved, so the open rules got Claude defaults (plan proposals where given), listed in docs/ai/VERSUS_COOP_D7_20261213.md.
+- Completed:
+  - scripts/mp/versus_rules.gd (modes, 10-minute limit, 2v2 sum, bot levels 쉬움 / 보통 / 어려움), scripts/mp/sabotage.gd (five
+    cards: 운석 폭주, 가속 교란, 추진기 고장, 사격 방해, 정예 투하; at most three effects, refresh on repeat),
+    scripts/mp/versus_match.gd (parallel fields with one seed; bots stepped up to the player's game time within 8 ms a frame;
+    sabotage delivery to the leader among the others or both 2v2 opponents; board rows; standings with shared ranks; end at the
+    limit or all out; the 10-a-second survival bonus for those still flying at the bell).
+  - RunState: match_mode, sabotage effects (spawn gap, meteor time, move speed, attack speed), can_sabotage / take_sabotage
+    (in place of an ordinary level-up's cards), no `special_score` special in 대결. Autopilot: dt per step and a `lazy` share.
+  - Screens: menu entry 대결 · 봇 상대 → scripts/ui/versus_setup.gd (mode, bot level) → ship screen → run; run.gd starts the match
+    (no start upgrade, nothing recorded or unlocked), scripts/ui/versus_hud.gd (top-left board, "방해 받는 중" line, sabotage plate
+    under the level-up cards, watching with fast-forward after a death, result with 다시 대결 / 메뉴로).
+  - tests/ui_input_gate_test.gd: DOWN from 게임 시작 now reaches 대결, then 랭킹.
+- Tests performed: versus_test 63/0, versus_ui_test 31/0 (menu flow, shared seed, board rows, sabotage plate and delivery, death
+  → watching with no record, result at the bell, the bell with the player alive), ui_input_gate 118/0 after the menu change.
+  Full regression validation/regress/20261213-063009: 146 suites, 6513 checks, failed the 5 known suites + ui_input_gate (the
+  menu order, fixed above). Stills: tests/versus_capture.gd (xvfb) → validation/versus/*.png, looked at for overlap.
+- Known issues: sabotage has no key (mouse / touch only); bots do not use ship-specific controls (as in P7).
+- Not verified: playtest of the sabotage strength, bot levels and the 10-minute length; a real-device look.
+- Recommended next action: the user's D7 check; P12-01 multi-pilot field.
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining.

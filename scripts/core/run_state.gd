@@ -40,6 +40,7 @@ const ScoreRules = preload("res://scripts/core/score_rules.gd")
 const SwiftKit = preload("res://scripts/ships/swift.gd")
 const ShipModules = preload("res://scripts/ships/modules.gd")
 const Rifts = preload("res://scripts/combat/rifts.gd")
+const Sabotage = preload("res://scripts/mp/sabotage.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -150,6 +151,13 @@ var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, pla
 var ship_applied := false
 ## The run's difficulty (Difficulty.IDS); its numbers scale spawns, health, damage, speed and attacks (2026-12-11 user).
 var difficulty_id := "normal"
+## "" for a single-player run, "versus" for one field of a 대결 match (scripts/mp/versus_match.gd).
+var match_mode := ""
+## 대결: sabotage effects on this ship ({id, until, from}; Sabotage), the sabotage cards this player has taken and not yet
+## delivered (the match reads and clears it), and a per-player number that varies which sabotage card is offered.
+var sabotage: Array = []
+var sabotage_sent: Array[String] = []
+var sabotage_salt := 0
 ## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
 ## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
 ## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
@@ -718,6 +726,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				_volley(follow, follow_factor, burst_count, false, false)
 	if prof_on: _prof_mark("rifts")
 	Rifts.step(self, dt)
+	Sabotage.step(self)
 	if over: return
 	if prof_on: _prof_mark("spawning")
 	spawn_timer -= dt
@@ -725,7 +734,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if spawning and spawn_timer <= 0 and not infected_grace:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
 		# old pace over the first 150 s.
-		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self)
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self) * Sabotage.spawn_gap_scale(self)
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, -1, true)
 	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
@@ -804,6 +813,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if float(enemy.get("rewind_slow_until", -1.0)) > elapsed: enemy_dt *= 1.0 - Ultimates.REWIND_SLOW # 역행 shockwave slow
 		enemy_dt *= Freeze.time_scale(self, enemy) # thawing after broken ice, or chilled by 얼음 광선
 		enemy_dt *= Rifts.time_scale(self, enemy) # 시간 가속 rift, 가속 elites (P6)
+		enemy_dt *= Sabotage.time_scale(self, enemy) # 대결: 가속 교란
 		if float(enemy.get("stun_time", 0.0)) > 0.0:
 			# 감전 스턴: the enemy neither moves nor fires while stunned.
 			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
@@ -1994,11 +2004,11 @@ func cull_rect() -> Rect2:
 
 ## Card fire rate (capped at +300%) times the ship's own rate.
 func rate_scale() -> float:
-	return minf(4.0, 1.0 + stat("rate")) * (1.0 + ship_rate)
+	return minf(4.0, 1.0 + stat("rate")) * (1.0 + ship_rate) * Sabotage.rate_factor(self)
 
 ## Card move speed (capped at +120%) times the ship's own speed.
 func speed_scale() -> float:
-	return minf(2.2, 1.0 + stat("speed")) * (1.0 + ship_speed)
+	return minf(2.2, 1.0 + stat("speed")) * (1.0 + ship_speed) * Sabotage.speed_factor(self)
 
 ## Card shot speed times the ship's own shot speed.
 func velocity_scale() -> float:
@@ -2647,8 +2657,25 @@ func apply_special(index: int) -> bool:
 func available_special_cards() -> Array[Dictionary]:
 	# Composite specials retain their useful secondary effect (e.g. crit damage
 	# even at 100% critical chance). Only entirely exhausted effects are hidden.
+	# 대결 has no 점수 배율 special: the score decides the match (2026-12-11 user, MP-VS-NO-SCORE-MULT).
+	var versus := match_mode == "versus"
 	return special_pool.filter(func(card: Dictionary) -> bool:
+		if versus and String(card.effect) == "special_score": return false
 		return String(card.effect) != "slow" or stat("slow") < 0.7)
+
+## 대결: an ordinary level-up draw is open, so the sabotage card can be taken in place of a card.
+func can_sabotage() -> bool:
+	return match_mode == "versus" and not over and not cards.is_empty() and not perk_draw and not special_draw \
+		and not chest_choices and not wish_reward_active
+
+## 대결: takes the sabotage card `id` instead of a level-up card. The draw closes with no card; the match delivers the effect.
+func take_sabotage(id: String) -> bool:
+	if not can_sabotage() or not Sabotage.CARDS.has(id): return false
+	_close_draw()
+	sabotage_sent.append(id)
+	event.emit("sabotage_sent")
+	_check_level()
+	return true
 
 func _apply_special_delta(effect: String, old_stage: int, new_stage: int) -> float:
 	var delta := CardRules.special_total(effect, new_stage) - CardRules.special_total(effect, old_stage)

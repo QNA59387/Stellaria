@@ -17,6 +17,9 @@ var shared_leaderboard
 # record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
 # Set by the menu's tutorial entry; the next Run scene is a tutorial and is not recorded.
 var tutorial_mode := false
+## Set by the menu's 대결 entry: {mode, bot_level} (scripts/mp/versus_rules.gd); the next Run scene is a 대결 against bots and
+## is not recorded. Empty for a normal sortie (the menu clears it).
+var versus: Dictionary = {}
 ## The sortie's difficulty (settings.json) and the ones open so far (the profile; Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest
 ## after the final boss).
 var difficulty := "normal"
