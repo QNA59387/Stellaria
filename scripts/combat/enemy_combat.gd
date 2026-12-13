@@ -24,7 +24,8 @@ static func roll_kind(s: RefCounted) -> int:
 	if t >= 80: shooters.append(22)
 	if t >= 110: shooters.append(9)
 	if not (t < 60 and opening_count >= 2) and s.rng.randf() < chance:
-		return weighted(s, shooters, {6: 2.4, 7: 1.4, 8: 1.8, 9:1.6, 22:1.6})
+		# The zone (P6-05, Rifts.zoned) reweights kinds already unlocked.
+		return weighted(s, shooters, s.Rifts.zoned(s, shooters, {6: 2.4, 7: 1.4, 8: 1.8, 9:1.6, 22:1.6}))
 	# User decision 2026-10-15: the split meteor (kind 3) is gone from the game; the source added it at 60 s.
 	var others := [4, 5] if no_plain else [0, 1, 2, 4, 5]
 	if t >= 45:
@@ -53,7 +54,7 @@ static func roll_kind(s: RefCounted) -> int:
 	if special != 1.0:
 		for k: int in weights.keys():
 			if k >= 4: weights[k] = float(weights[k]) * special
-	return weighted(s, others, weights)
+	return weighted(s, others, s.Rifts.zoned(s, others, weights))
 
 static func weighted(s: RefCounted, kinds: Array, weights: Dictionary) -> int:
 	var total := 0.0

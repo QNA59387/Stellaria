@@ -263,6 +263,12 @@ func _boss_cards(kind: String) -> void:
 		boss_banner.play_phase(String(App.source_catalog.meteors[int(boss.kind)].name), "PHASE %s" % ["I", "II", "III", "IV"][clampi(int(boss.phase) - 1, 0, 3)], State.BossFlow.COLORS[int(boss.kind)])
 	elif kind == "rush_arrive":
 		boss_banner.play_intro("차원 추격자", "", Color(1.0, 0.30, 0.78)) # arrives like a boss (2026-10-24)
+	elif kind == "rift_start" and not state.rift.is_empty():
+		var rift: Dictionary = State.Rifts.TABLE[String(state.rift.id)]
+		boss_banner.play_rift("균열 · " + String(rift.name), String(rift.line), rift.colour)
+	elif kind == "zone_change":
+		var zone: Dictionary = State.Rifts.zone(state)
+		boss_banner.play_rift("구역 · " + String(zone.name), "", zone.colour)
 	elif kind == "boss_defeated" and state.last_boss_kind >= 0:
 		boss_banner.play_felled(String(App.source_catalog.meteors[state.last_boss_kind].name), State.BossFlow.COLORS[state.last_boss_kind])
 

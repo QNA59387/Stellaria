@@ -40,6 +40,7 @@ const BACKGROUND_NAME := "background"
 const COMET_KINDS := [20, 26]
 const NeonBullet = preload("res://scripts/ui/neon_bullet.gd")
 const BossPatternView = preload("res://scripts/ui/boss_pattern_view.gd")
+const RiftView = preload("res://scripts/ui/rift_view.gd")
 const CompanionArt = preload("res://scripts/ui/companion_art.gd")
 const ShipArt = preload("res://scripts/ui/ship_art.gd")
 const ShipShots = preload("res://scripts/ui/ship_shots.gd")
@@ -956,6 +957,7 @@ func _draw_boss_presentation() -> void:
 func _draw_phase_three_clock() -> void:
 	_draw_rush_countdown()
 	_draw_boss_waiting()
+	RiftView.hud(self, state, _view_rect(), UI_FONT) # the running rift and its seconds left (P6-02)
 	var boss: Dictionary = state.BossFlow.current(state)
 	if boss.is_empty(): return
 	var left: float = state.BossFlow.time_left(boss)
@@ -3355,6 +3357,7 @@ func _draw_world() -> void:
 	neon_lines = NeonGem.empty_glow()
 	rock_mesh = MeteorShapes.empty_mesh()
 	if state == null: return
+	if not preview: RiftView.tint(self, state, _view_rect()) # the zone's wash (P6-05)
 	var boss_t := Time.get_ticks_usec() if perf_on else 0
 	if not preview and not bench_skip.has("hazards"): _draw_boss_special()
 	if perf_on: _perf_add("boss_hazards", boss_t)
@@ -3417,6 +3420,7 @@ func _draw_world() -> void:
 		var left: float = 12.0 - float(pickup.age)
 		if left < 3.0 and fposmod(float(pickup.age) / lerpf(0.5, 0.8, left / 3.0), 1.0) < 0.4: continue
 		Icons.draw_pickup(self, UI_FONT, String(pickup.kind), pickup.pos, state.elapsed)
+	if not preview: RiftView.ground(self, state, _view_rect(), real_elapsed) # 차원 붕괴 zone, 유성우 warnings (P6-03)
 	if perf_on: _perf_add("sec_fields_trails_zones", sec_t); sec_t = Time.get_ticks_usec()
 	# Experience crystals (2026-10-24): the baked images by grade, bobbing a little.
 	for gem: Dictionary in state.gems:
@@ -3779,6 +3783,7 @@ func _draw_world() -> void:
 	_flush_ice()
 	var bar_t := Time.get_ticks_usec() if perf_on else 0
 	_draw_marks()
+	if not preview: RiftView.marks(self, state, UI_FONT, real_elapsed) # elites and the bounty (P6-04)
 	if perf_on: _perf_add("bars", bar_t)
 	if perf_on: _perf_add("sec_prisms_enemy_loop", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_start_upgrade_marks()

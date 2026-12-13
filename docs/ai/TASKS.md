@@ -19,7 +19,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P4-03 … P4-05 impossible bosses | waits | design packet D2 (3-2 #41 ★, #42) |
 | P5-01, P5-03, P5-04 | done | |
 | P5-02 score cards | waits | design packet D3 (3-2 #39 ★) |
-| P6-01 … P6-05 rifts · zones | see HANDOFF_LOG 2026-12-13 | 3-2 #37, #38 defaults |
+| P6-01 … P6-05 rifts · zones | done (2026-12-13) | D4 = RIFTS_ZONES_D4_20261213.md (Claude values, playtest); coins/elite chest wait for P8-04 / P8-10 |
 | P7-01 … P7-03 balance | see HANDOFF_LOG 2026-12-13 | |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
 | P8-02 save v2 | see HANDOFF_LOG 2026-12-13 | |

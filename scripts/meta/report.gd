@@ -59,9 +59,16 @@ static func result_stat_groups(s: RefCounted, catalog: Dictionary, run_badges: D
 			["최대 체력", whole(s.max_hp)], ["쉴드 능력치", whole(s.stat("shield"))]]],
 		["성장 기록", growth],
 		["보스 · 기타", [["중간 보스 처치", stat_time(s.mid_boss_time)], ["최종 보스 처치", stat_time(s.final_boss_time)],
-			["차원 추격자 처치", whole(s.rush_kills)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
+			["차원 추격자 처치", whole(s.rush_kills)], ["균열 사건", whole(s.rift_log.size()) if s.get("rift_log") != null else "0"],
+			["균열 보상 (대기)", rift_rewards(s)], ["보물 상자 획득", whole(s.chests_opened)], ["파워 획득", whole(s.powers_collected)],
 			["가장 많이 처치", top_text], ["획득 배지", "%d / %d" % [earned, Badges.EVENT_BADGES.size() if event_set else catalog.badges.size()]], ["금 배지" if event_set else "다이아 이상", str(diamonds)]]],
 	]
+
+## The rift rewards waiting for the coin and chest systems (P6-04 -> P8-04 / P8-10): "코인 150 · 엘리트 상자 1", or "없음".
+static func rift_rewards(s: RefCounted) -> String:
+	if s.get("rift_rewards") == null: return "없음"
+	var text: String = s.Rifts.rewards_text(s)
+	return text if text != "" else "없음"
 
 static func ranking_rows(rows: Array, tab: int, badges: Array, badge_index: int = 0) -> Array:
 	# Tabs: 0 score, 1 survival time, 2 level, 3 one badge (tier, then its metric, then date).

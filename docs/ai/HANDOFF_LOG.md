@@ -2248,3 +2248,37 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - 확인 못 함(플레이 필요): 스펙터 세기(아군 5마리), 유탄 사거리 400의 체감, 그래비톤 2.5초 간격의 손맛, 팬텀 단검 튕김의 화력, 오라클 오각형이 좁을 때, 글리치 20%가 너무 잦은지.
 - 전체 회귀 137개(3개씩 동시 실행): 새 실패 없음. 기존 실패 event_flow 2, event_meta_gate 2, score_store 3, perf_boss_pixel, special_click 2만. lite_coat는 동시 실행 중 1개 실패했으나 혼자 다시 돌리니 34/0(타이밍).
 - 코드 보관: GitHub 쓰기가 막혀 있어 `/mnt/project-files/stellaria/stellaria-claude-ship-tuning-hack-rework.bundle`(바탕 07d60e4 필요, 앞 묶음 `stellaria-claude-titan-piercer-perks.bundle`의 커밋 포함).
+
+## 2026-12-13 — P0-01, P0-02, P6-01 … P6-05 — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: the user's "keep building the plan's remaining items within the limit" (2026-12-13), in MASTER_PLAN_V2 order, on
+  branch `claude/master-plan-remaining` (on top of `claude/ship-tuning-hack-rework`). Push to GitHub is refused for this session
+  (the Claude GitHub app has no access to the repo), so the work travels as a git bundle in the project files.
+- Completed:
+  - P0-02: `tests/run_all.sh` (parallel headless regression, per-suite logs in validation/regress/<stamp>/, one solo re-run marks
+    FLAKY, summary table). Baseline 137 suites, the 5 known failures (event_flow, event_meta_gate, perf_boss_pixel, score_store,
+    special_click).
+  - P0-01: the bundle board at the top of TASKS.md; stale unlock comments (difficulty.gd, difficulty_test.gd); MOBILE_PLAN note
+    that installs are allowed. MASTER_PLAN.md already points to V2; no full English copy of V2 was made. AGENTS.md / CLAUDE.md
+    Codex wording still waits for the user (3-1 #12).
+  - P6-01: D4 values in `docs/ai/RIFTS_ZONES_D4_20261213.md` (3-2 #37/#38 defaults; Claude values).
+  - P6-02..05: `scripts/combat/rifts.gd` (table, timing, rules, zones), `scripts/ui/rift_view.gd` (looks), hooks in RunState
+    (step before spawning, spawn gap/cap, infected surge roll, rush speed, enemy time scale, XP and kill score x2, kill and
+    body-hit hooks), EnemyCombat.roll_kind zone weights, BossBanner.play_rift + run.gd events rift_start / zone_change,
+    DamageBook key rift_shower, report rows 균열 사건 / 균열 보상 (대기).
+- Files changed: scripts/combat/rifts.gd (new), scripts/ui/rift_view.gd (new), scripts/core/run_state.gd, scripts/combat/enemy_combat.gd,
+  scripts/combat/world.gd, scripts/ui/boss_banner.gd, scripts/core/run.gd, scripts/ui/damage_book.gd, scripts/meta/report.gd,
+  tests/rift_test.gd (new), tests/rift_capture.gd (new), tests/run_all.sh (new), docs.
+- Tests performed: rift_test 67/0 (includes a 330 s ticked run with rifts and a zone change); full `tests/run_all.sh -j 3`:
+  138 suites, the same 5 known failures; spectre_test failed once in parallel ("virus covers 70% of the way" 0.57) and passed
+  alone 4 times (seeded, spawning off, rifts inactive there) -> treated as a parallel-load flake. Hidden-window captures
+  (xvfb, tests/rift_capture.gd) of 유성우 warnings, 차원 붕괴 zone with the HUD line, elites + bounty with the banner: looked at.
+- Known issues: every number is a Claude default for playtest (list in the D4 doc). Bounty coins and the elite chest are only
+  recorded (rift_rewards) until P8-04 / P8-10. The rift banner sits where the boss-approach label is for its 2.6 s.
+- Not verified: how the rifts feel in real play; balance with rifts on (P7 measures with them).
+- Recommended next action: P7-01 autopilot + balance matrix, then P7-02/03; P0-03 code (no deploy); P3-01.
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining, bundle
+  /mnt/project-files/stellaria/stellaria-claude-master-plan-remaining.bundle (base 07d60e4). The :1886 PIN worker deploy is
+  still unconfirmed from here (the user's step).
+

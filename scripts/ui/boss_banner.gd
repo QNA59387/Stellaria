@@ -6,6 +6,7 @@ extends Control
 const INTRO := 3.0
 const PHASE_TIME := 1.6
 const FELLED := 3.4
+const RIFT_TIME := 2.6
 
 var kind := ""
 var age := 0.0
@@ -24,6 +25,10 @@ func play_intro(boss_title: String, boss_subtitle: String, colour: Color) -> voi
 
 func play_phase(boss_title: String, phase_text: String, colour: Color) -> void:
 	_start("phase", PHASE_TIME, boss_title, phase_text, colour)
+
+## A rift or zone card (P6): a thinner band higher up, the name and one line under it.
+func play_rift(rift_title: String, line: String, colour: Color) -> void:
+	_start("rift", RIFT_TIME, rift_title, line, colour)
 
 func play_felled(boss_title: String, colour: Color) -> void:
 	_start("felled", FELLED, "보스 격파", boss_title, Color(1.0, 0.82, 0.30))
@@ -86,6 +91,15 @@ func _draw() -> void:
 			draw_rect(Rect2(0, centre_y - 36, w, 72), Color(0, 0, 0, 0.5 * alpha))
 			_spaced(subtitle, Vector2(w * 0.5, centre_y + 12.0), 40, lerpf(30.0, 12.0, clampf(age / 0.6, 0.0, 1.0)), Color(1.0, 0.88, 0.8, alpha), 0.05, age, Color(0.1, 0.0, 0.0, alpha))
 			draw_line(Vector2(w * 0.3, centre_y + 30), Vector2(w * 0.7, centre_y + 30), Color(accent, 0.8 * alpha), 2.0)
+		"rift":
+			var rift_y := size.y * 0.24
+			var band := 92.0 * clampf(age / 0.3, 0.0, 1.0)
+			draw_rect(Rect2(0, rift_y - band * 0.5, w, band), Color(0, 0, 0, 0.5 * alpha))
+			draw_line(Vector2(w * 0.32, rift_y - band * 0.5), Vector2(w * 0.68, rift_y - band * 0.5), Color(accent, 0.85 * alpha), 2.0)
+			draw_line(Vector2(w * 0.32, rift_y + band * 0.5), Vector2(w * 0.68, rift_y + band * 0.5), Color(accent, 0.85 * alpha), 2.0)
+			_spaced(title, Vector2(w * 0.5, rift_y + 4.0), 36, lerpf(22.0, 8.0, clampf(age / 0.6, 0.0, 1.0)), Color(accent.lightened(0.35), alpha), 0.04, age, Color(0, 0, 0, alpha))
+			if subtitle != "" and age > 0.35:
+				_spaced(subtitle, Vector2(w * 0.5, rift_y + 32.0), 17, 2.0, Color(1, 1, 1, alpha * clampf((age - 0.35) / 0.4, 0.0, 1.0)), 0.01, age - 0.35, Color(0, 0, 0, alpha))
 		"felled":
 			var band_h := 170.0 * clampf(age / 0.35, 0.0, 1.0)
 			draw_rect(Rect2(0, centre_y - band_h * 0.5, w, band_h), Color(0, 0, 0, 0.72 * alpha))

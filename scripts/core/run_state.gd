@@ -39,6 +39,7 @@ const Parry = preload("res://scripts/combat/parry.gd")
 const ScoreRules = preload("res://scripts/core/score_rules.gd")
 const SwiftKit = preload("res://scripts/ships/swift.gd")
 const ShipModules = preload("res://scripts/ships/modules.gd")
+const Rifts = preload("res://scripts/combat/rifts.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -377,6 +378,17 @@ var boss_flash_total := 0.0
 var boss_charge_left := 0.0
 var boss_charge_level := 0.0
 var pending_special_rewards: Array[Dictionary] = []
+# 균열 and 구역 (MASTER_PLAN_V2 P6, scripts/combat/rifts.gd): the running rift ({} when none), when the next one starts (INF until
+# the mid boss falls), every rift of the run with its result, the rewards waiting for the coin/chest systems (P8-04, P8-10),
+# 유성우's falling rocks, and the zone cycle.
+var rift: Dictionary = {}
+var rift_next := INF
+var rift_log: Array[Dictionary] = []
+var rift_rewards: Array[Dictionary] = []
+var rift_rocks: Array[Dictionary] = []
+var zone_index := 0
+var zone_next := Rifts.ZONE_TIME
+var zone_changed_at := -100.0
 # Run statistics for the result screen, badges and the saved record (source engine.py
 # counters read by badges.run_metrics and main.save). Boss times are null until the kill.
 var run_id := ""
@@ -704,13 +716,16 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				var follow_factor := 1.0 if burst_full_left > 0 else double_tap_damage_factor()
 				burst_full_left = maxi(0, burst_full_left - 1)
 				_volley(follow, follow_factor, burst_count, false, false)
+	if prof_on: _prof_mark("rifts")
+	Rifts.step(self, dt)
+	if over: return
 	if prof_on: _prof_mark("spawning")
 	spawn_timer -= dt
 	var infected_grace: bool = final_boss_defeated_at >= 0.0 and elapsed < final_boss_defeated_at + INFECTED_SPAWN_GRACE
 	if spawning and spawn_timer <= 0 and not infected_grace:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
 		# old pace over the first 150 s.
-		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0))
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self)
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, -1, true)
 	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
@@ -788,6 +803,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var enemy_dt := dt * Effects.motion_scale(self, enemy.pos, false, bool(enemy.get("on_trail", false)))
 		if float(enemy.get("rewind_slow_until", -1.0)) > elapsed: enemy_dt *= 1.0 - Ultimates.REWIND_SLOW # 역행 shockwave slow
 		enemy_dt *= Freeze.time_scale(self, enemy) # thawing after broken ice, or chilled by 얼음 광선
+		enemy_dt *= Rifts.time_scale(self, enemy) # 시간 가속 rift, 가속 elites (P6)
 		if float(enemy.get("stun_time", 0.0)) > 0.0:
 			# 감전 스턴: the enemy neither moves nor fires while stunned.
 			enemy.stun_time = maxf(0.0, float(enemy.stun_time) - dt)
@@ -959,6 +975,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if bool(enemy.get("infected", false)): event.emit("infected_death")
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
 			_record_defeat(enemy)
+			Rifts.on_kill(self, enemy)
 			# Source kill loop: the leech heal comes before the kind-12 kill explosion
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
 			heal(2 * stat("leech"))
@@ -1006,7 +1023,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: gem.velocity *= exp(-dt * 3.8)
 		gem.pos = (gem.pos + gem.velocity * dt).clamp(Vector2(12, 90), Vector2(1268, 708))
 		if segment_hits(previous, gem.pos, player, 20):
-			var gain: float = gem.value * (1 + stat("xp")) * XP_SCALE
+			var gain: float = gem.value * (1 + stat("xp")) * XP_SCALE * Rifts.reward_scale(self)
 			xp += gain
 			xp_gained += gain
 			orbs_collected += 1
@@ -1038,7 +1055,8 @@ func _record_defeat(enemy: Dictionary) -> void:
 	combo_timer = 2.5
 	var definition: Dictionary = meteors[enemy.kind]
 	# P5-01: base score × the meteor's real strength × infected × combo (ScoreRules).
-	add_score(ScoreRules.kill_score(self, enemy, float(definition.score), combo))
+	# 시간 가속 rift (P6-02): kill score x2, multiplied with every other factor.
+	add_score(roundi(float(ScoreRules.kill_score(self, enemy, float(definition.score), combo)) * Rifts.reward_scale(self)))
 	# Timed self-detonation is not a player defeat and cannot unlock the codex.
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
@@ -1226,8 +1244,10 @@ func _resolve_enemy_contacts() -> void:
 			# then both are pushed apart by their masses; the pair cannot exchange again for COLLIDE_GAP s. A dash passes through.
 			var gap_ok: bool = elapsed >= float(enemy.get("collide_next", -1.0))
 			if gap_ok or not solid:
+				var before_hit := hp + shield
 				if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
 				if over: return
+				if hp + shield < before_hit: Rifts.on_ship_hit(self, enemy) # 흡혈 elites (P6-04)
 				if int(enemy.kind) not in [4,5,26] and enemy.hp > 0:
 					# A dash ram is counted per enemy per dash (RAM_DASH_HITS; 돌격 장갑 reads ram_hits).
 					var dash_ram := dash_time > 0.0
@@ -1401,6 +1421,7 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		if int(enemy.kind) in [15, 20]: enemy.speed = float(enemy.speed) * 0.75 # infected 블랙홀 / 혜성 25% slower (2026-10-30)
 		event.emit("infected_rift_form")
 	ScoreRules.note_spawn(self, enemy, health_ratio)
+	Rifts.on_spawn(self, enemy)
 	enemies.append(enemy)
 	# The infected system can set this flag before appending or emit the rift cue
 	# while staging its portal; keeping the hook here avoids coupling audio to its AI.
@@ -1415,6 +1436,8 @@ func infected_count() -> int:
 
 func _roll_infected_spawn() -> bool:
 	if not bool(Difficulty.value(self, "infected")): return false
+	# 감염 급증 rift (P6-02): an extra roll, before the final boss too, under the same cap.
+	if Rifts.surge_roll(self): return true
 	# 불가능: infected meteors from the start (after the first half minute); otherwise only after the final boss.
 	if bool(Difficulty.value(self, "infected_early")):
 		if elapsed < 30.0: return false
@@ -1454,7 +1477,7 @@ func minion_count() -> int:
 
 func has_spawn_slot() -> bool:
 	# Minions do not use ordinary slots.
-	return not BossFlow.fighting(self) and boss_waiting == 0 and enemies.size()-minion_count() < ORDINARY_CAP
+	return not BossFlow.fighting(self) and boss_waiting == 0 and enemies.size()-minion_count() < ORDINARY_CAP + Rifts.extra_cap(self)
 
 ## Room for one more summoned or hatched minion (warnings about to become one count too).
 func has_minion_slot() -> bool:
