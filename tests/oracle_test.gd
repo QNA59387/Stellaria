@@ -131,8 +131,52 @@ func verify() -> void:
 	check(s.hp >= 99.99, "a marked enemy's shot misses the ship")
 	var before: Array = rocks.map(func(e: Dictionary) -> float: return float(e.hp))
 	step(s, Oracle.MARK_TIME, false)
-	check(absf((float(before[5]) - float(rocks[5].hp)) - s.attack_damage() * Oracle.MARK_DAMAGE) < 1.0 or rocks[5].hp <= 0.0, "1.5 s later each takes 1500%")
-	check(rocks[0].hp == float(before[0]), "the unmarked one is spared")
+	check(absf((float(before[5]) - float(rocks[5].hp)) - s.attack_damage() * (Oracle.INSIDE_DAMAGE + Oracle.EDGE_DAMAGE)) < 1.0 or rocks[5].hp <= 0.0, "1.5 s later each corner takes 800% + 700%")
+	check(rocks[0].hp == float(before[0]), "the unmarked one off the lines is spared")
+	# 예언의 별 (2026-12-13 user): the five marks make a pentagon; inside takes 800%, on a line 700% more.
+	s = fresh()
+	m = s.ship_module
+	var middle := Vector2(640, 280)
+	var corner_rocks: Array = []
+	for k in 5: corner_rocks.append(rock(s, middle + Vector2.from_angle(deg_to_rad(-90.0 + 72.0 * k)) * 200.0, 1.0e6))
+	var inner := rock(s, middle, 1.0e5)
+	var on_edge := rock(s, (Vector2(corner_rocks[0].pos) + Vector2(corner_rocks[1].pos)) * 0.5, 1.0e5)
+	var outside := rock(s, Vector2(200, 280), 1.0e5)
+	s.ult_charge = s.Ultimates.MAX
+	check(s.try_ultimate() and m.marks.size() == 5 and m.pentagon.size() == 5, "five marks joined into a pentagon")
+	check(not m.marks.any(func(mark: Dictionary) -> bool: return int(mark.id) in [int(inner.id), int(on_edge.id), int(outside.id)]), "the corners are the five with the most health")
+	step(s, Oracle.MARK_TIME + 0.05, false)
+	var attack: float = s.attack_damage()
+	check(absf((inner.max_hp - inner.hp) - attack * Oracle.INSIDE_DAMAGE) < 1.0, "an enemy inside takes 800%% (%.1f)" % (inner.max_hp - inner.hp))
+	check(absf((on_edge.max_hp - on_edge.hp) - attack * (Oracle.INSIDE_DAMAGE + Oracle.EDGE_DAMAGE)) < 1.0, "an enemy on a line takes 700%% more (%.1f)" % (on_edge.max_hp - on_edge.hp))
+	check(corner_rocks.all(func(e: Dictionary) -> bool: return absf((e.max_hp - e.hp) - attack * (Oracle.INSIDE_DAMAGE + Oracle.EDGE_DAMAGE)) < 1.0), "each corner takes 1500% as before")
+	check(outside.hp == outside.max_hp, "an enemy outside is spared")
+	check(m.marks.is_empty() and m.flash_time > 0.0, "it lands once and flashes")
+	# Two marks left: the line between them.
+	s = fresh()
+	m = s.ship_module
+	var left_end := rock(s, Vector2(440, 260), 1.0e6)
+	var right_end := rock(s, Vector2(840, 260), 1.0e6)
+	var on_line := rock(s, Vector2(640, 262), 1.0e5)
+	var off_line := rock(s, Vector2(640, 380), 1.0e5)
+	var doomed_marks: Array = []
+	for k in 3: doomed_marks.append(rock(s, Vector2(300 + 300 * k, 120), 1.0e6))
+	s.ult_charge = s.Ultimates.MAX
+	check(s.try_ultimate() and m.marks.size() == 5, "fixture: 예언의 별 on five")
+	for e: Dictionary in doomed_marks: e.hp = 0.0 # three corners die before it lands
+	var hit_before: float = on_line.hp
+	step(s, Oracle.MARK_TIME + 0.05, false)
+	check(on_line.hp < hit_before and off_line.hp == off_line.max_hp and left_end.hp < left_end.max_hp, "with fewer than three corners only the line between them strikes")
+	# A hacked enemy inside fights for the ship and is spared.
+	s = fresh()
+	m = s.ship_module
+	for k in 5: rock(s, middle + Vector2.from_angle(deg_to_rad(-90.0 + 72.0 * k)) * 200.0, 1.0e6)
+	var ally := rock(s, middle, 1.0e5)
+	s.ult_charge = s.Ultimates.MAX
+	s.try_ultimate()
+	ally.hacked_left = 5
+	step(s, Oracle.MARK_TIME + 0.05, false)
+	check(ally.hp == ally.max_hp, "a hacked enemy inside is spared")
 	# --- perks ----------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module

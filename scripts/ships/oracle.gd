@@ -9,8 +9,10 @@ extends "res://scripts/ships/ship_module.gd"
 ##     passes through every other enemy (hurting them) and only its hit frees the target; if the target died, the star flies to the
 ##     spot and on until it leaves the field. Bosses are not slowed (the star still comes); (3) 선견: a crit makes the next attack
 ##     three piercing shots at three predicted spots (the target and the two enemies nearest it), 80% each.
-##   Ultimate 예언의 별: the MARKS enemies with the most health (bosses too) are marked; MARK_TIME s later each takes 1500% of the
-##     attack; until then their shots miss the ship.
+##   Ultimate 예언의 별 (2026-12-13 user): the MARKS enemies with the most health (bosses too) are marked and joined by lines into a
+##     pentagon (sorted round their middle); until it lands their shots miss the ship. MARK_TIME s later every enemy inside the
+##     pentagon or touching a line takes INSIDE_DAMAGE x the attack, and every enemy on a line (the five corners too) EDGE_DAMAGE more
+##     (corners 800% + 700% = 1500%, the old mark). Fewer than three marks left: the line between two, or the one corner.
 ##   Perks: 예지 회피 (a shot that would kill the ship passes through it; every 60 s; shots only), 별의 인도 (+50% damage to enemies
 ##     in the zone next to the ship, falling to +10% at its edge), 운명 개변 (zone r 300, shots 75% slower), 미래 시야 (once a run:
 ##     a fatal hit turns time back 3 s -- the ship returns to where it was then, at half health).
@@ -41,7 +43,10 @@ const SIGHT_SPREAD := 60.0 # px apart when fewer than three enemies are there
 
 const MARKS := 5
 const MARK_TIME := 1.5
-const MARK_DAMAGE := 15.0
+const INSIDE_DAMAGE := 8.0 # x attack, every enemy inside the pentagon
+const EDGE_DAMAGE := 7.0 # x attack more, every enemy on a line (2026-12-13 user: "모서리에 걸친 적은 추가 피해")
+const EDGE_WIDTH := 16.0 # px: a line "touches" an enemy within its radius + half of this
+const FLASH_TIME := 0.45
 const PASS_TIME := 0.6 # a shot that passed the ship goes on passing this long (time to fly clear), then counts again
 
 const DODGE_RECHARGE := 60.0
@@ -58,6 +63,8 @@ const PALE := Color(0.72, 0.85, 1.0)
 var held: Array = [] # 탄막 역류: {pos, owner, damage, time}
 var fates: Array = [] # 운명의 족쇄: {target_id, wait, pos, vel, hit, lost, home, last, gone}
 var marks: Array = [] # 예언의 별: {id, time}
+var pentagon := PackedVector2Array() # 예언의 별: the corners while the marks wait, then the struck shape (for drawing)
+var flash_time := 0.0
 var sight_ready := false
 var dodge_ready_at := 0.0
 var vision_used := false
@@ -351,17 +358,67 @@ func ultimate() -> void:
 	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.hp) > float(b.hp))
 	marks = []
 	for k in mini(MARKS, pool.size()): marks.append({"id": int(pool[k].id), "time": MARK_TIME})
+	flash_time = 0.0
+	pentagon = corners()
+
+## The marked enemies still there, joined into a shape: their places sorted by angle round their middle (so the lines never cross).
+func corners() -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for mark: Dictionary in marks:
+		var enemy := _enemy(int(mark.id))
+		if not enemy.is_empty(): points.append(Vector2(enemy.pos))
+	if points.size() < 3: return points
+	var middle := Vector2.ZERO
+	for point: Vector2 in points: middle += point
+	middle /= float(points.size())
+	var sorted: Array = Array(points)
+	sorted.sort_custom(func(a: Vector2, b: Vector2) -> bool: return (a - middle).angle() < (b - middle).angle())
+	return PackedVector2Array(sorted)
+
+## The lines of the shape: a closed ring for three corners or more, the one line for two, none for one.
+func edges(points: PackedVector2Array) -> Array:
+	var out: Array = []
+	if points.size() == 2: out.append([points[0], points[1]])
+	elif points.size() >= 3:
+		for k in points.size(): out.append([points[k], points[(k + 1) % points.size()]])
+	return out
+
+## Where `enemy` stands against the shape: [inside or touching, on a line]. One corner alone counts as a line of no length.
+func placed(points: PackedVector2Array, enemy: Dictionary) -> Array:
+	var center := Vector2(enemy.pos)
+	var reach: float = float(enemy.get("radius", 0.0)) + EDGE_WIDTH * 0.5
+	var on_line := false
+	if points.size() == 1: on_line = center.distance_to(points[0]) <= reach
+	for edge: Array in edges(points):
+		if Geometry2D.get_closest_point_to_segment(center, edge[0], edge[1]).distance_to(center) <= reach:
+			on_line = true
+			break
+	var inside := on_line or (points.size() >= 3 and Geometry2D.is_point_in_polygon(center, points))
+	return [inside, on_line]
 
 func step_ultimate(dt: float) -> void:
-	for k in range(marks.size() - 1, -1, -1):
-		var mark: Dictionary = marks[k]
+	if flash_time > 0.0: flash_time = maxf(0.0, flash_time - dt)
+	if marks.is_empty(): return
+	pentagon = corners() # the lines follow the marked enemies
+	var due := false
+	for mark: Dictionary in marks:
 		mark.time = float(mark.time) - dt
-		if float(mark.time) > 0.0: continue
-		marks.remove_at(k)
-		var enemy := _enemy(int(mark.id))
-		if enemy.is_empty(): continue
-		s.Effects.hit(s, "ult", enemy, float(s.attack_damage()) * MARK_DAMAGE, true, true, "crit")
-		s.effect.emit("blast", enemy.pos, Vector2.ZERO, float(enemy.radius) + 40.0)
+		if float(mark.time) <= 0.0: due = true
+	if not due: return
+	var points := corners()
+	marks = []
+	pentagon = points
+	flash_time = FLASH_TIME
+	if points.is_empty(): return
+	var attack: float = float(s.attack_damage())
+	for enemy: Dictionary in s.enemies + s.boss_cores:
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		var where := placed(points, enemy)
+		if not bool(where[0]): continue
+		var amount: float = attack * (INSIDE_DAMAGE + (EDGE_DAMAGE if bool(where[1]) else 0.0))
+		if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, amount)
+		else: s.Effects.hit(s, "ult", enemy, amount, true, true, "crit" if bool(where[1]) else "frost")
+		if bool(where[1]): s.effect.emit("blast", enemy.pos, Vector2.ZERO, float(enemy.radius) + 30.0)
 
 func ult_left() -> float:
 	var left := 0.0
@@ -418,6 +475,7 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		canvas.draw_line(at - heading * 26.0, at, Color(PALE, 0.5), 4.0, false)
 		_star(canvas, at, 9.0, time * 8.0, GOLD)
 		glows.append([at, 26.0, Color(GOLD, 0.55)])
+	_draw_pentagon(canvas, glows, time)
 	for mark: Dictionary in marks:
 		var enemy := _enemy(int(mark.id))
 		if enemy.is_empty(): continue
@@ -426,6 +484,23 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		_star(canvas, at, 11.0, time * 3.0, GOLD)
 		canvas.draw_arc(enemy.pos, float(enemy.radius) + 12.0, -PI * 0.5, -PI * 0.5 + TAU * left, 40, Color(GOLD, 0.9), 2.5, true)
 		glows.append([at, 30.0, Color(GOLD, 0.6)])
+
+## 예언의 별's shape: faint gold lines between the marks while they wait (filling in as the time runs out), a bright flash when it lands.
+func _draw_pentagon(canvas: Node2D, glows: Array, time: float) -> void:
+	if pentagon.is_empty() or (marks.is_empty() and flash_time <= 0.0): return
+	var points := PackedVector2Array(pentagon)
+	var waiting := not marks.is_empty()
+	var fill := 0.0
+	if waiting: fill = 1.0 - clampf(ult_left() / MARK_TIME, 0.0, 1.0)
+	var glow := 1.0 if not waiting else 0.45 + 0.25 * sin(time * 9.0)
+	var fade := 1.0 if waiting else flash_time / FLASH_TIME
+	if points.size() >= 3 and Geometry2D.triangulate_polygon(points).size() > 0:
+		canvas.draw_colored_polygon(points, Color(GOLD, (0.05 + 0.12 * fill if waiting else 0.35) * fade))
+	for edge: Array in edges(points):
+		canvas.draw_line(edge[0], edge[1], Color(GOLD, 0.35 * fade), (EDGE_WIDTH if not waiting else 6.0), false)
+		canvas.draw_line(edge[0], edge[1], Color(1, 1, 1, glow * fade), 2.0, false)
+	if not waiting:
+		for point: Vector2 in points: glows.append([point, 46.0, Color(GOLD, 0.6 * fade)])
 
 func _star(canvas: Node2D, at: Vector2, size: float, turn: float, tone: Color) -> void:
 	var points := PackedVector2Array()
