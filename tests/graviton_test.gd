@@ -39,6 +39,22 @@ func verify() -> void:
 	check(m.shells.size() == 1, "a shell")
 	step(s, 0.7, false)
 	check(m.singularities.size() == 1 and Vector2(m.singularities[0].pos).distance_to(target.pos) < 40.0, "it opens a singularity where it meets the enemy")
+	# 2026-12-13 user: very slow, a strong single shot.
+	s = fresh()
+	m = s.ship_module
+	var heavy := rock(s, Vector2(640, 300))
+	var fired := 0
+	var seen := 0
+	var first_hit := -1.0
+	for f in int(4.9 * 60.0):
+		var hp_before: float = heavy.hp
+		s.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 300), true)
+		if m.shells.size() > seen: fired += m.shells.size() - seen
+		seen = m.shells.size()
+		if first_hit < 0.0 and heavy.hp < hp_before: first_hit = hp_before - heavy.hp
+	check(fired == 2 and absf(m.shell_interval() - 2.5) < 0.01, "one shell every 2.5 s before cards (%d in 4.9 s, %.2f s)" % [fired, m.shell_interval()])
+	check(absf(first_hit - s.attack_damage() * (Graviton.IMPACT_DAMAGE + Graviton.SING_DAMAGE)) < 1.0, "the shell hits what it touches for 300%%, its well ticks at once (%.1f)" % first_hit)
+	check(is_equal_approx(float(s.ShipKits.weapon("graviton").rate), Graviton.SHELL_RATE), "the selection screen reads the same rate")
 	# --- the pull and the ticks ----------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module
@@ -53,12 +69,12 @@ func verify() -> void:
 	check(Vector2(pulled.pos).distance_to(middle) < 60.0, "an ordinary meteor is pulled in (%.0f px from the middle)" % Vector2(pulled.pos).distance_to(middle))
 	check(not m.singularities.is_empty() and (m.singularities[0].pulled as Dictionary).has(int(pulled.id)) and not (m.singularities[0].pulled as Dictionary).has(int(boss.id)), "a boss is not pulled")
 	var ticked: float = pulled.max_hp - pulled.hp
-	check(absf(ticked - s.attack_damage() * Graviton.SING_DAMAGE * 4.0) < s.attack_damage() * Graviton.SING_DAMAGE * 0.6, "25%% a tick, four ticks a second (%.1f)" % ticked)
+	check(absf(ticked - s.attack_damage() * Graviton.SING_DAMAGE * 4.0) < s.attack_damage() * Graviton.SING_DAMAGE * 0.6, "40%% a tick, four ticks a second (%.1f)" % ticked)
 	pulled.hp = pulled.max_hp
 	step(s, 0.6, false)
 	var blast: float = pulled.max_hp - pulled.hp
 	var expected: float = s.attack_damage() * Graviton.COLLAPSE * (1.0 + Graviton.COLLAPSE_PER * 1.0)
-	check(m.singularities.is_empty() and blast >= expected * 0.98, "it collapses: 85%% +15%% for the meteor it pulled (%.1f >= %.1f)" % [blast, expected])
+	check(m.singularities.is_empty() and blast >= expected * 0.98, "it collapses: 135%% +15%% for the meteor it pulled (%.1f >= %.1f)" % [blast, expected])
 	# --- merging -----------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module

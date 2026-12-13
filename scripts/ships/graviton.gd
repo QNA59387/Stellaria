@@ -1,6 +1,8 @@
 extends "res://scripts/ships/ship_module.gd"
 ## 그래비톤 (gravity, 무속성, a gem ship -- 105-110% of the others; docs/ai/MOBILE_PLAN.md, user changes 2026-12-11, MASTER_PLAN_V2
-## 3-2 #16-#20). The ship fires slow gravity shells (half of 오리온's rate) at its target; a shell that touches an enemy or reaches
+## 3-2 #16-#20). The ship fires slow, heavy gravity shells at its target (2026-12-13 user: "공속을 매우 낮춰 ... 한발 데미지를
+## 강력하게": one shell every 2.5 s before cards, the enemy it touches takes IMPACT_DAMAGE, and its singularity hurts 1.6x as much as
+## before -- a shell is worth about 2.8x the old one, DPS about the same); a shell that touches an enemy or reaches
 ## the spot it was fired at becomes a singularity: SING_TIME s, radius SING_RADIUS, pulling ordinary meteors toward its middle and
 ## hurting what is inside every SING_TICK s; at the end it collapses with a blast. No count limit (a hidden cap of SING_CAP).
 ##   Merging (user: "주위에 중력장이 있으면 그 중력장과 합쳐지게", every new singularity): one that touches a singularity already there
@@ -20,7 +22,8 @@ extends "res://scripts/ships/ship_module.gd"
 ##     circle the ship for good), 사건 역전 (a fatal hit opens the black hole at once and the ship comes back at half health; every
 ##     120 s).
 
-const SHELL_RATE := 0.55 # like ShipKits rates: 2 x this shells a second before cards (half of 오리온's 1.1)
+const SHELL_RATE := 0.2 # like ShipKits rates: 2 x this shells a second before cards (2026-12-13 user: very slow; was 0.55)
+const IMPACT_DAMAGE := 3.0 # x attack on the enemy a shell touches (2026-12-13 user: a strong single shot)
 const SHELL_SPEED := 430.0
 const SHELL_RADIUS := 9.0
 const SHELL_RANGE := 560.0
@@ -29,12 +32,12 @@ const SHELL_SPREAD := 0.22 # rad between the shells of one volley
 const SING_TIME := 1.5
 const SING_RADIUS := 110.0
 const SING_TICK := 0.25
-const SING_DAMAGE := 0.25 # x attack a tick on what is inside, per layer
+const SING_DAMAGE := 0.4 # x attack a tick on what is inside, per layer (was 0.25; 2026-12-13 with the slower shells)
 const SING_PULL := 130.0 # px/s toward the middle
 const SING_CORE := 18.0 # they gather down to this far from the middle
 const SING_CAP := 40
 const MERGE_MAX := 2.5
-const COLLAPSE := 0.85 # x attack, per layer
+const COLLAPSE := 1.35 # x attack, per layer (was 0.85; 2026-12-13 with the slower shells)
 const COLLAPSE_PER := 0.15
 const PULL_COUNT := 10 # 붕괴 counts at most this many pulled enemies a layer
 const PROC_EVERY := 4
@@ -68,6 +71,7 @@ const ARMOR_SLOW := 0.2
 const TWIN_ORBIT := 115.0
 const TWIN_RADIUS := 70.0
 const TWIN_SPIN := 1.4
+const TWIN_DAMAGE := 0.25 # x attack a tick: 쌍성 kept the old singularity tick when the shells got heavier
 const REVERSE_RECHARGE := 120.0
 const REVERSE_HEALTH := 0.5
 const BOSSLIKE := [13, 14, 24, 26]
@@ -191,6 +195,8 @@ func _step_shells(dt: float) -> void:
 			if Geometry2D.get_closest_point_to_segment(enemy.pos, from, next).distance_squared_to(enemy.pos) > reach * reach: continue
 			if bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
 			touched = true
+			# The heavy shell itself: IMPACT_DAMAGE on what it hits (crits, on-hit cards).
+			_strike(enemy, from, attack() * IMPACT_DAMAGE * float(shell.share), true, "main", "")
 			break
 		if touched or arrived or not Rect2(s.field).grow(40.0).has_point(next):
 			shell.gone = true
@@ -336,7 +342,7 @@ func _step_twins(dt: float) -> void:
 			if gap > TWIN_RADIUS + float(enemy.radius) * 0.5: continue
 			if bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
 			if _pullable(enemy) and gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * 0.6 * dt))
-			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE, false, "perk_graviton_twin", "")
+			if hurt_now: _strike(enemy, at, attack() * TWIN_DAMAGE, false, "perk_graviton_twin", "")
 
 # --- 블랙홀 ------------------------------------------------------------------------------------------------------------------
 func has_ultimate() -> bool:

@@ -41,9 +41,9 @@ const WEAPONS := {
 	# the bleed's 37.5% a second spread over the throws) -- 1.134; they pass through everything.
 	# 스펙터: data shots, 80% of 오리온's (the hacked meteors do the rest; scripts/ships/spectre.gd).
 	"spectre": {"rate": 1.1, "damage": 1.15 * 0.8, "pellets": 0, "spread": 1.0, "speed": 1.2, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
-	# 그래비톤 fires its own gravity shells (scripts/ships/graviton.gd): half 오리온's rate; on one target a shell is worth about
-	# six singularity ticks (25%) and the collapse (85% +15%) -- 2.45x.
-	"graviton": {"rate": 0.55, "damage": 2.45, "pellets": 0, "spread": 0.0, "speed": 1.4, "radius": 9.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3},
+	# 그래비톤 fires its own gravity shells (scripts/ships/graviton.gd): one every 2.5 s (2026-12-13 user: very slow, strong shots); on
+	# one target a shell is worth its hit (300%), six singularity ticks (40%) and the collapse (135% +15%) -- 6.95x.
+	"graviton": {"rate": 0.2, "damage": 6.95, "pellets": 0, "spread": 0.0, "speed": 1.4, "radius": 9.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3},
 	# 팬텀: two short blades side by side (a volley of 2 that converges), reach 300, each passes through one enemy; the blink does
 	# the rest (scripts/ships/phantom.gd).
 	"phantom": {"rate": 1.1, "damage": 0.58, "pellets": 1, "spread": 0.3, "speed": 1.6, "radius": 6.0, "life": 300.0 / (304.75 * 1.6), "accel": 0.0, "max_speed": 0.0, "pierce": 1},
@@ -77,7 +77,7 @@ const WEAPON_TEXT := {
 	"mirror": "튕기는 원반 (조준한 적 → 가장 가까운 적 → 벽, 공격 속도만큼 빨라짐)",
 	"oracle": "적이 갈 곳을 노리는 빠른 별탄",
 	"spectre": "데이터탄 (80%) · 맞힐 때마다 해킹 표식, 5개면 해킹 (동시 2마리, 보스 제외)",
-	"graviton": "느린 중력탄 → 1.5초 특이점 (반경 110, 0.25초마다 25%, 운석을 끌어당김, 닿는 특이점과 합쳐짐)",
+	"graviton": "느리고 무거운 중력탄 (2.5초에 한 발, 맞은 적 300%) → 1.5초 특이점 (반경 110, 0.25초마다 40%, 운석을 끌어당김, 닿는 특이점과 합쳐짐)",
 	"phantom": "짧은 칼날 두 자루 (사거리 300, 1번 관통) · 대쉬는 지나간 자리를 베는 순간이동 (250%)",
 	"reaper": "떨어진 자리에 남는 낫 (던질 때·떨어질 때·돌아올 때 즉시 30%, 3초 출혈) · 우클릭으로 회수",
 }
