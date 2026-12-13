@@ -22,7 +22,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P6-01 … P6-05 rifts · zones | done (2026-12-13) | D4 = RIFTS_ZONES_D4_20261213.md (Claude values, playtest); coins/elite chest wait for P8-04 / P8-10 |
 | P7-01 … P7-03 balance | done (2026-12-13), values untouched | autopilot + matrix built; hack formula 3-2 #22 applied; 보통 and ship values left for the user (BALANCE_MATRIX.md) |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
-| P8-02 save v2 | open | |
+| P8-02 save v2 | done (2026-12-13) | user://profile.json (scripts/meta/profile_store.gd): hashed envelope, revision, 3 backups, recovery; guide_seen / unlocked_difficulties / ship moved out of settings.json (old keys read once, left in place); tests/save_v2_test.gd. Fresh-context review (★) not run |
 | P8-03 … P8-15 meta | waits | D5 numbers and the approved UI kit |
 | P9 … P13 | open / user | phones, accounts, store steps are the user's (3-1) |
 

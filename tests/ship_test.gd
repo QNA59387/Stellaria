@@ -88,6 +88,7 @@ func verify() -> void:
 	var app: Node = root.get_node("App")
 	check(app.selected_ship == "orion", "the default choice is the default ship")
 	app.settings_path = "user://ship_test_settings.json"
+	app.profile_path = "user://ship_test_profile.json" # save v2: the ship choice lives in the profile (P8-02)
 	check(app.remember_ship("titan") and app.selected_ship == "titan", "the choice is stored")
 	app.selected_ship = "orion"
 	app.load_settings()
@@ -95,7 +96,9 @@ func verify() -> void:
 	app.remember_ship("not-a-ship")
 	check(app.selected_ship == "orion", "an unknown stored ship is the default")
 	DirAccess.remove_absolute(app.settings_path)
+	app.ProfileStore.remove_all(app.profile_path)
 	app.settings_path = ""
+	app.profile_path = ""
 	app.selected_ship = "orion"
 	# --- Records.
 	s = fresh("swift")

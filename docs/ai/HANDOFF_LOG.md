@@ -2384,3 +2384,40 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: P8-02 save v2.
 - Recommended model: Opus.
 - Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.
+
+## 2026-12-13 — P8-02 save v2 (profile.json) — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: MASTER_PLAN_V2 P8-02 / A2 within the user's "keep building within the limit" (2026-12-13).
+- Completed:
+  - scripts/meta/profile_store.gd: user://profile.json as {schema 2, revision, updated_at, device_id, data, sha256}; the hash is
+    sha256 of `data` as sorted full-precision JSON (data is normalised through JSON first, so int / float round trips match).
+    Save = temp file, read back and verified, the good profile copied to .bak1 (.bak1 -> .bak2 -> .bak3, the oldest dropped; a
+    damaged profile is not kept as a backup), then rename over the profile. Load = the profile, else the newest good backup.
+    `from_settings` builds v2 data from settings.json's guide_seen / unlocked_difficulties / ship (marked migrated_from).
+  - App: profile_path (user://profile.json; "" headless = in memory, like `discovered`), profile / profile_revision /
+    profile_device / profile_source. load_settings reads the profile (else migrates, writes it at once; a profile recovered from a
+    backup is written back as the next revision) and takes selected_ship, unlocked_difficulties and guide_seen from it with the
+    same checks as before. remember_ship, unlock_difficulty and remember_guide_seen write the profile, never settings.json. The
+    chosen difficulty and every device setting stay in settings.json; its old progress keys are left untouched (read only when
+    no profile exists — a later version can drop them).
+  - tests/save_v2_test.gd (+ fixture tests/fixtures/settings_v1.json); ship_test now points its ship-choice check at a temp
+    profile.
+- Files changed: scripts/meta/profile_store.gd (new), scripts/core/app.gd, tests/save_v2_test.gd (new),
+  tests/fixtures/settings_v1.json (new), tests/ship_test.gd, docs/ai/{TASKS,HANDOFF_LOG,PROJECT_STATE}.md.
+- Tests performed: save_v2_test 41/0 (envelope fields, round trip incl. full-precision floats and nesting, hash ignores key order
+  and int/float, revision 1..5 with backups 4/3/2 and no fourth, hand-edited data -> backup 1, cut-off JSON -> backup 1, all files
+  bad -> nothing loaded, a save cut off in the temp file or after the backup rotation leaves the last good profile and the next
+  save works, migration from the fixture through App writes revision 1 and leaves settings.json byte-identical, later choices go
+  to the profile only, profile wins over settings.json on the next load, a broken profile is recovered from its backup and written
+  back as revision 3, unknown ship / difficulty / non-bool guide flag are dropped, no path = nothing written); ship_test 189/0,
+  difficulty 15/0, operational_ui 94/0, ui_input_gate 117/0, locale 16/0, display_settings 11/0.
+  Full regression (`tests/run_all.sh -j 3`, validation/regress/20261213-053954): 144 suites, 6419 checks, failed only the 5 known
+  suites; spectre_test and theme_render_test failed once in parallel and passed alone (theme_render: "meteor bodies one mesh
+  behind", a render-timing check, passed alone twice).
+- Known issues: the profile holds only the three moved keys until the meta phase adds coins and the rest (P8-03 onward); no
+  cloud sync yet (A3).
+- Not verified: a real start on the user's PC (the first start writes user://profile.json next to settings.json); Windows rename
+  over an existing file is what settings.json already relied on.
+- Recommended next action: the user's decisions listed in the thread report (D1-D8 packets, deploy, Codex wording).
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entries above.

@@ -1,4 +1,5 @@
 extends Node
+const ProfileStore = preload("res://scripts/meta/profile_store.gd")
 ## Persistent shell only. Combat and score storage arrive in later milestones.
 
 const DESIGN_SIZE := Vector2(1280, 720)
@@ -16,18 +17,29 @@ var shared_leaderboard
 # record. Tests and local trials can bring the two buttons back with `-- --skip-record`.
 # Set by the menu's tutorial entry; the next Run scene is a tutorial and is not recorded.
 var tutorial_mode := false
-## The sortie's difficulty and the ones open so far (Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest after the final boss).
+## The sortie's difficulty (settings.json) and the ones open so far (the profile; Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest
+## after the final boss).
 var difficulty := "normal"
 var unlocked_difficulties: Array = ["easy", "normal"]
-## The game guide has been seen once (settings.json "guide_seen"): 게임 시작 then goes straight to the ships; the menu's 게임 안내
+## The game guide has been seen once (the profile's "guide_seen"): 게임 시작 then goes straight to the ships; the menu's 게임 안내
 ## shows it again (2026-12-11 user: "튜토리얼은 한번만 보여주고 따로 버튼으로 다시 볼 수 있게 해").
 var guide_seen := false
 ## The language (settings.json "language"): "auto" follows the device or system region; otherwise a locale code (Locale).
 var language := "auto"
 var allow_skip_record := "--skip-record" in OS.get_cmdline_user_args()
 var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.json"
+## Save v2 (P8-02, MASTER_PLAN_V2 A2): the player's progress -- guide_seen, unlocked_difficulties and the ship picked last so far --
+## lives in user://profile.json (ProfileStore: hashed envelope, revision, three backups); settings.json keeps the device settings.
+## The first start with no profile takes those three from settings.json's old keys and writes the profile; settings.json is left
+## as it was (its old keys are only read, for one version). Headless runs keep the profile in memory unless a test sets the path.
+var profile_path := "" if DisplayServer.get_name() == "headless" else "user://profile.json"
+var profile: Dictionary = {} # the profile's data
+var profile_revision := 0
+var profile_device := ""
+var profile_source := "" # where the last load found it: "main", "backup N", or "settings.json" (migrated / new)
+var _profile_loaded := false
 var discovered: Dictionary = {}
-# The ship picked last (settings.json "ship"); an unknown or missing value means the default ship.
+# The ship picked last (the profile's "ship"); an unknown or missing value means the default ship.
 var selected_ship := "orion"
 # How big the ship is drawn (settings.json "ship_scale", 0.5 - 2.0). The ship pictures themselves can be any resolution.
 var ship_scale := 1.0
@@ -174,15 +186,17 @@ func load_settings() -> void:
 	max_fps = int(_read_settings().get("max_fps", 60))
 	if max_fps not in MAX_FPS_CHOICES: max_fps = 60
 	apply_max_fps()
-	selected_ship = load("res://scripts/core/ships.gd").safe_id(_read_settings().get("ship", ""))
+	_load_profile()
+	selected_ship = load("res://scripts/core/ships.gd").safe_id(profile.get("ship", ""))
 	var Difficulty: GDScript = load("res://scripts/core/difficulty.gd")
 	unlocked_difficulties = ["easy", "normal"]
-	var opened: Variant = _read_settings().get("unlocked_difficulties", [])
+	var opened: Variant = profile.get("unlocked_difficulties", [])
 	if opened is Array:
 		for id: Variant in opened:
 			if String(id) in Difficulty.IDS and String(id) not in unlocked_difficulties: unlocked_difficulties.append(String(id))
 	difficulty = Difficulty.safe_id(_read_settings().get("difficulty", "normal"))
-	guide_seen = bool(_read_settings().get("guide_seen", false))
+	var seen: Variant = profile.get("guide_seen", false)
+	guide_seen = seen is bool and seen
 	language = String(_read_settings().get("language", "auto"))
 	load("res://scripts/core/locale.gd").apply(language)
 	if difficulty not in unlocked_difficulties: difficulty = "normal"
@@ -200,6 +214,30 @@ func load_settings() -> void:
 		# Source panels.load: whole numbers inside the meteor table only.
 		if (value is int or value is float) and float(value) == floorf(float(value)) and int(value) >= 0 and int(value) < source_catalog.get("meteors", []).size():
 			discovered[int(value)] = true
+
+## Reads the profile (save v2): the file, else its newest good backup, else settings.json's old keys. A profile that did not come
+## from the file itself (migrated, new or recovered from a backup) is written out at once as the next revision.
+func _load_profile() -> void:
+	if profile_path == "" and _profile_loaded: return # headless: the profile in memory stands
+	var found: Dictionary = ProfileStore.load_from(profile_path) if profile_path != "" else {"ok": false}
+	if bool(found.ok):
+		profile = found.data
+		profile_revision = int(found.revision)
+		profile_device = String(found.device_id)
+		profile_source = String(found.source)
+	else:
+		profile = ProfileStore.from_settings(_read_settings())
+		profile_revision = 0
+		profile_device = ProfileStore.new_device_id()
+		profile_source = "settings.json"
+	_profile_loaded = true
+	if profile_path != "" and profile_source != "main": _save_profile()
+
+## Writes the profile as the next revision (in memory only when there is no path).
+func _save_profile() -> bool:
+	profile_revision += 1
+	if profile_path == "": return true
+	return ProfileStore.save_to(profile_path, profile, profile_revision, profile_device)
 
 ## The sizes that fit on this screen, smallest first (1280 x 720 is always offered).
 func available_resolutions() -> Array[int]:
@@ -310,31 +348,22 @@ func set_language(code: String) -> String:
 func remember_guide_seen() -> bool:
 	if guide_seen: return true
 	guide_seen = true
-	return _store_settings({"guide_seen": true})
+	profile["guide_seen"] = true
+	return _save_profile()
 
 ## Opens a difficulty for good (the final boss fell on the one below).
 func unlock_difficulty(id: String) -> bool:
 	if id == "" or id in unlocked_difficulties: return false
 	unlocked_difficulties.append(id)
-	_store_settings({"unlocked_difficulties": unlocked_difficulties})
+	profile["unlocked_difficulties"] = unlocked_difficulties.duplicate()
+	_save_profile()
 	return true
 
-## Remembers the chosen ship in memory and in settings.json (other keys of the file are kept).
+## Remembers the chosen ship in memory and in the profile (save v2).
 func remember_ship(id: String) -> bool:
 	selected_ship = load("res://scripts/core/ships.gd").safe_id(id)
-	if settings_path == "": return true
-	var data := _read_settings()
-	data["ship"] = selected_ship
-	var temp := settings_path.get_basename() + ".tmp"
-	var file := FileAccess.open(temp, FileAccess.WRITE)
-	if file == null: return false
-	file.store_string(JSON.stringify(data, "  "))
-	file.close()
-	var folder := DirAccess.open(settings_path.get_base_dir())
-	if folder == null or folder.rename(temp, settings_path) != OK:
-		DirAccess.remove_absolute(temp)
-		return false
-	return true
+	profile["ship"] = selected_ship
+	return _save_profile()
 
 ## Stores the target mode; other keys of the file are kept.
 func remember_target_mode(mode: String) -> bool:

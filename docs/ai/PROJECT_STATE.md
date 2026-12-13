@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-13 P8-02 SAVE-V2 (Claude Duet, 브랜치 claude/master-plan-remaining): 진행 저장을 user://profile.json으로 분리(scripts/meta/profile_store.gd). 형식 {schema 2, revision, updated_at, device_id, data, sha256}, 임시 파일 → 확인 → 백업 3개 회전 → 교체, 해시가 깨지면 가장 최근 정상 백업으로 복구. guide_seen·unlocked_difficulties·ship을 settings.json에서 옮김(프로필이 없을 때만 옛 키를 읽고, settings.json은 손대지 않음). 고른 난이도와 기기 설정은 settings.json 그대로. tests/save_v2_test.gd 41/0. 실제 PC 첫 실행 확인 전, ★ 별도 검토는 하지 않음.
+
 > 2026-12-13 P3-01 SHIP-MODULES (Claude Duet, 브랜치 claude/master-plan-remaining): 기존 6기체(오리온·플레어·스플리터·타이탄·스위프트·피어서)의 기체별 분기를 scripts/ships 안으로 옮김(동작 무변화). 기체 파일의 KIT 표(공용 코드가 id로 읽는 특성)와 새 훅(extra_shots, charged_pull, gun_hit, draw_ult_cast, 6기 궁극기). 옮기기 전 기록(tests/ship_snapshot_test.gd, 98항목)과 모두 같음, tests/ship_branch_lint_test.gd(scripts/ships 밖 기체 id 비교 금지, 허용 목록 비어 있음; 옛 코드에서 45곳 잡힘). 전체 회귀 새 실패 없음. 궁 시전 모습은 눈으로 확인 전, ★ 별도 검토는 하지 않음.
 
 > 2026-12-13 P0-03 RANK-V2 코드 (Claude Duet, 브랜치 claude/master-plan-remaining, 배포 안 함): 워커가 14기 id 목록 하나로 점수·성능을 검사하고 difficulty(없으면 normal)를 저장, `GET /scores?difficulty=`, 마이그레이션 cloudflare/migrations/0002_difficulty.sql. 게임: 기록·scores.json에 난이도, 랭킹에 난이도 칩(쉬움·보통·어려움·불가능, D 키, 마지막 출격 난이도로 열림, 플레이어별 최신 기록은 난이도마다), 학번 단계 삭제 → 닉네임만(필수, 한글 2~4자 규칙 그대로), 행사 문구 → 기록·닉네임·플레이어, 관리자 보조 함수 삭제, 옛 워커가 거부한 신규 기체 기록을 새 워커가 그 기체를 받는다고 알려 주면 1회 재전송. 배포(D1 백업 → 마이그레이션 → wrangler deploy)는 사용자 단계.

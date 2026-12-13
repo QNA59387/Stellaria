@@ -1,0 +1,14 @@
+{
+  "aim_assist": true,
+  "difficulty": "hard",
+  "discovered": [0, 1, 2, 5],
+  "guide_seen": true,
+  "language": "auto",
+  "muted": {"bgm": false},
+  "resolution": 0,
+  "ship": "titan",
+  "ship_scale": 1.0,
+  "target_mode": "mouse",
+  "unlocked_difficulties": ["easy", "normal", "hard"],
+  "volumes": {"bgm": 0.8}
+}
