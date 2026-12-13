@@ -318,9 +318,13 @@ static func explain(s: RefCounted, term: String) -> String:
 			var radius: float = 85.0
 			return "하늘에서 떨어져 반경 %d 안에 광역 피해를 줍니다." % roundi(radius)
 		"해킹":
-			var parts: Array = [s.Hack.need(s), s.Hack.length(s), s.Hack.limit(s), roundi(s.Hack.power(s) * 100.0)] if s != null else [5, 5, 1, 0]
-			return "공격 %d회마다 해킹탄을 쏩니다.\n맞은 운석은 공격 %d회 동안 아군이 됩니다.\n해킹된 운석이 받는 피해는 0.25초마다 10%%씩 들어가고,\n해킹이 풀리면 남은 피해가 150%%로 폭발합니다.\n동시 %d명 · 추가 피해 %d%% (보스·감염체 제외)" % parts
-		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승\n40% 확률로 5~30% 하락"
+			# 2026-12-13 (user: hacking easier to understand): how a meteor is hacked first (the hack shot, or 스펙터's grenade), then
+			# what a hack is, in the same three steps for every ship.
+			var parts: Array = [s.Hack.length(s), s.Hack.limit(s), roundi(s.Hack.power(s) * 100.0)] if s != null else [5, 1, 0]
+			var how := "공격 %d회마다 해킹탄을 쏩니다." % (s.Hack.need(s) if s != null else 5)
+			if s != null and String(s.ship_id) == "spectre" and s.stat("hack") <= 0.0: how = "해킹 유탄 1타에 바이러스 (영구, 30% 느려짐), 2타에 해킹."
+			return how + "\n① 해킹된 운석은 내 공격 %d번 동안 아군 (둘레의 고리가 남은 횟수)\n② 그동안 준 피해는 쌓였다가 0.25초마다 10%%씩 들어감\n③ 풀릴 때 남은 피해가 150%%로 폭발\n동시 %d마리 · 추가 피해 %d%% (보스·감염체 제외)" % parts
+		"글리치": return "레벨 업 카드의 수치가 무작위로 바뀐 카드입니다.\n60% 확률로 5~40% 상승, 40% 확률로 5~30% 하락\n하락 카드를 고르면 다음에 나오는 글리치는 모두 상승합니다."
 		"대쉬":
 			var cells: int = roundi(s.max_stamina() / 20.0) if s != null else 3
 			return "짧게 돌진합니다. 칸 하나마다 한 번 쓸 수 있습니다.\n현재 %d칸" % cells
@@ -426,7 +430,7 @@ static func _catalog_live(s: RefCounted, card: Dictionary) -> String:
 		"execute": return pct.call(s.Synergy.execute_threshold(s, s.stat("execute")), s.Synergy.execute_threshold(s, s.stat("execute") + value))
 		"hack_power": return pct.call(s.Hack.POWER[clampi(int(s.stat("hack_power")), 0, 2)], s.Hack.POWER[clampi(int(s.stat("hack_power") + value), 0, 2)])
 		"glitch": return pct.call(0.0, s.Glitch.GLITCH_TARGET)
-		"glitch_rate": return pct.call(maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET), maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET) + value) # offered only after 글리치 회로 (5%)
+		"glitch_rate": return pct.call(maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET), maxf(s.Glitch.chance(s), s.Glitch.GLITCH_TARGET) + value) # offered only after 글리치 회로 (20%)
 		"glitch_up": return pct.call(s.Glitch.up_chance(s), minf(1.0, s.Glitch.up_chance(s) + value))
 		"glitch_floor": return "현재 %d%% → %d%%" % [roundi(s.Glitch.ranges(s)[0].x), roundi(minf(40.0, s.Glitch.ranges(s)[0].x + value))]
 	return ""

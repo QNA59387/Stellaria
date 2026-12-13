@@ -309,6 +309,7 @@ var ally_shots: Array[Dictionary] = [] # shots of hacked meteors: they hit enemi
 var hack_amp_until := -1.0 # a hacked 증폭 amplified the ship until then (Hack.amplify)
 var hack_amp_health := 0.0 # the max health it lent, taken back when it ends
 var hack_charge := 0 # basic attacks counted toward the next hack shot
+var glitch_owed := false # 글리치: a lowered glitch card was picked, so the next glitches rise (Glitch.picked)
 var hack_flame_clock := 0.0
 var infected_dash_echoes: Array[Dictionary] = []
 var temporal_summons: Array[Dictionary] = []
@@ -2230,6 +2231,7 @@ func _apply_card(index: int) -> bool:
 	if int(card.tier) >= 4: high_cards += 1
 	stats[card.effect] = stat(card.effect) + float(card.value)
 	_apply_card_effects(card)
+	Glitch.picked(self, card)
 	var from_wish: bool = wish_reward_active
 	if from_wish:
 		last_wish_reward = card.duplicate(true)

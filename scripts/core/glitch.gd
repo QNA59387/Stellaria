@@ -5,10 +5,13 @@ extends RefCounted
 ## the offered card itself (a copy), so preview, redraw, reroll of the other cards and the pick all see the same number.
 ## Only whole display units are used (12% -> 15%, never a hidden 12.4%), so a card whose number cannot move by a real 5..40 / 5..30
 ## percent in display units (ranks and counts such as 1 or 2) is not eligible: no glitch only on paper.
+## Rework 2026-12-13 (user: "글리치 좀 개편해줘", the structure kept): glitches come four times as often (5% -> 20%, about one card in
+## five), the upgrades are worth more (증폭기 +5% up to 40% in all, 상승 편향 +15%), and a lowered card is made up for: once one is
+## picked, the glitches of the next offer that has any all rise (RunState.glitch_owed).
 
 const Lines = preload("res://scripts/core/card_lines.gd")
 
-const GLITCH_TARGET := 0.05 # long-run share of offered ordinary cards that carry a glitch (user decision)
+const GLITCH_TARGET := 0.20 # long-run share of offered ordinary cards that carry a glitch (5% until the 2026-12-13 rework)
 const UP_WEIGHT := 30.0
 const DOWN_WEIGHT := 20.0 # 30 : 20 -> 60% up, 40% down
 const UP_RANGE := Vector2(5.0, 40.0)
@@ -18,11 +21,11 @@ const DOWN_RANGE := Vector2(5.0, 30.0)
 ## Upgrade values are start values chosen by Claude on the user's go-ahead (2026-10-28), to be tuned by play.
 const CARDS := [
 	{"id": "glitch_core", "name": "글리치 회로", "tier": 3, "effect": "glitch", "value": 1.0, "cap": 1, "glitch_family": true,
-		"description": "글리치 등장 확률 5%"},
-	{"id": "glitch_rate", "name": "글리치 증폭기", "tier": 3, "effect": "glitch_rate", "value": 0.02, "cap": 5, "glitch_family": true,
-		"description": "글리치 등장 확률 +2%"},
-	{"id": "glitch_up", "name": "상승 편향", "tier": 3, "effect": "glitch_up", "value": 0.10, "cap": 2, "glitch_family": true,
-		"description": "글리치 상승 확률 +10%"},
+		"description": "카드 5장 중 1장꼴 글리치\n상승 60% · 하락 40%", "note": "하락을 고르면 다음은 상승"},
+	{"id": "glitch_rate", "name": "글리치 증폭기", "tier": 3, "effect": "glitch_rate", "value": 0.05, "cap": 4, "glitch_family": true,
+		"description": "글리치 등장 확률 +5%"},
+	{"id": "glitch_up", "name": "상승 편향", "tier": 3, "effect": "glitch_up", "value": 0.15, "cap": 2, "glitch_family": true,
+		"description": "글리치 상승 확률 +15%"},
 	{"id": "glitch_floor", "name": "진폭 하한", "tier": 3, "effect": "glitch_floor", "value": 10.0, "cap": 2, "glitch_family": true,
 		"description": "글리치 최소 변동 폭 +10%\n상승·감소 모두"},
 ]
@@ -43,6 +46,10 @@ static func chance(s: RefCounted) -> float:
 
 static func up_chance(s: RefCounted) -> float:
 	return clampf(UP_WEIGHT / (UP_WEIGHT + DOWN_WEIGHT) + s.stat("glitch_up"), 0.0, 1.0)
+
+## A lowered glitch card was picked: the glitches of the next offer that has any all rise.
+static func picked(s: RefCounted, card: Dictionary) -> void:
+	if card.has("glitch") and not bool(Dictionary(card.glitch).get("up", true)): s.glitch_owed = true
 
 ## The percent ranges after 진폭 하한 (the minimum never passes the maximum).
 static func ranges(s: RefCounted) -> Array[Vector2]:
@@ -102,14 +109,21 @@ static func roll_offer(s: RefCounted, offer: Array[Dictionary]) -> void:
 		if eligible(s, offer[i]): candidates.append(i)
 	if candidates.is_empty(): return
 	var q := clampf(p * float(counted) / float(candidates.size()), 0.0, 1.0)
+	var owed: bool = s.glitch_owed
+	var made := false
 	for i: int in candidates:
-		if s.rng.randf() < q: offer[i] = make(s, offer[i])
+		if s.rng.randf() < q:
+			var glitched := make(s, offer[i], owed)
+			made = made or glitched.has("glitch")
+			offer[i] = glitched
+	if made: s.glitch_owed = false # made up for
 
 ## A glitched copy of `card` (polarity once per card; the original pool card is never changed).
-static func make(s: RefCounted, card: Dictionary) -> Dictionary:
+static func make(s: RefCounted, card: Dictionary, rise: bool = false) -> Dictionary:
 	var shown := _display(card)
 	if shown.is_empty(): return card
-	var up: bool = float(s.rng.randf()) < up_chance(s)
+	var roll := float(s.rng.randf()) # rolled either way: the draws after it stay as they were
+	var up: bool = rise or roll < up_chance(s)
 	var spans := ranges(s)
 	var options := _choices(int(shown[0]), up, spans[0] if up else spans[1])
 	if options.is_empty(): return card

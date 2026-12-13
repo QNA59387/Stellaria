@@ -28,12 +28,12 @@ const BOSS_KINDS := [13, 14, 24, 26] # bosses, the treasure meteor and the cutte
 
 const CARDS := [
 	{"id": "hack_core", "name": "해킹 회로", "tier": 4, "effect": "hack", "value": 1.0, "cap": 1,
-		"description": "공격 5회마다 해킹탄 발사\n맞은 운석이 공격 5회 동안 아군이 됨", "note": "보스 제외 · 동시 1명"},
+		"description": "공격 5회마다 해킹탄 발사\n맞은 운석이 공격 5회 동안 아군이 됨", "note": "보스 제외 · 동시 1마리"},
 	{"id": "hack_time", "name": "장기 점거", "tier": 4, "effect": "hack_time", "value": 2.0, "cap": 2, "description": "해킹 지속 공격 +2회"},
 	{"id": "hack_need", "name": "고속 침투", "tier": 4, "effect": "hack_need", "value": 1.0, "cap": 3, "description": "해킹탄에 필요한 공격 -1회", "note": "최소 2회"},
 	{"id": "hack_power", "name": "출력 탈취", "tier": 4, "effect": "hack_power", "value": 1.0, "cap": 2,
 		"description": "해킹 추가 피해 +30%"},
-	{"id": "hack_max", "name": "다중 접속", "tier": 5, "effect": "hack_max", "value": 1.0, "cap": 1, "description": "동시 해킹 +1명"},
+	{"id": "hack_max", "name": "다중 접속", "tier": 5, "effect": "hack_max", "value": 1.0, "cap": 1, "description": "동시 해킹 +1마리"},
 	{"id": "hack_bounce", "name": "연쇄 침투", "tier": 6, "effect": "hack_bounce", "value": 1.0, "cap": 1,
 		"description": "해킹탄이 최대 3번 튕기며\n맞은 적을 모두 해킹"},
 	{"id": "hack_blast", "name": "논리 폭탄", "tier": 6, "effect": "hack_blast", "value": 1.0, "cap": 1,

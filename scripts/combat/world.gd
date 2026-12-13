@@ -4271,17 +4271,33 @@ const HACK_GLOW := Color(0.62, 0.30, 1.0)
 ## Hacked meteors (dark violet with navy and black, a broken hex ring and circuit ticks -- no range circles), the hack shots and the
 ## purple shots of hacked meteors.
 func _draw_hack(glows: Array) -> void:
+	# 2026-12-13 (user: hacking easier to understand): the ring round a hacked meteor is its countdown -- one segment for each of the
+	# ship's attacks the hack lasts, lit for the ones left (all lit while 시스템 장악 holds it); held damage shows as a violet bar.
+	var full: int = clampi(int(state.Hack.length(state)), 1, 12)
+	var hacked_now := 0
 	for enemy: Dictionary in state.enemies:
 		if int(enemy.get("hacked_left", 0)) <= 0 or enemy.hp <= 0: continue
+		hacked_now += 1
 		var r: float = float(enemy.radius)
-		var spin: float = real_elapsed * 1.6 + float(enemy.id)
+		var spin: float = real_elapsed * 0.6 + float(enemy.id)
 		draw_circle(enemy.pos, r * 0.95, Color(0.04, 0.02, 0.12, 0.55))
 		draw_circle(enemy.pos, r * 0.75, Color(HACK_DEEP, 0.45))
-		for k in 6:
-			var a0: float = spin + float(k) * TAU / 6.0
-			draw_arc(enemy.pos, r + 7.0, a0, a0 + TAU / 6.0 * 0.62, 6, Color(HACK_GLOW, 0.85), 2.0, true)
-			var tick: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(a0) * (r + 7.0)
-			draw_line(tick, tick + Vector2.from_angle(a0) * 5.0, Color(0.35, 0.45, 1.0, 0.9), 1.5, true)
+		var left: int = int(enemy.hacked_left)
+		var lit: int = full if left > full else left
+		for k in full:
+			var a0: float = spin + float(k) * TAU / float(full)
+			var on: bool = k < lit
+			draw_arc(enemy.pos, r + 7.0, a0, a0 + TAU / float(full) * 0.7, 6, Color(HACK_GLOW, 0.95) if on else Color(0.3, 0.22, 0.45, 0.55), 3.0 if on else 2.0, true)
+			if on:
+				var tick: Vector2 = Vector2(enemy.pos) + Vector2.from_angle(a0) * (r + 7.0)
+				draw_line(tick, tick + Vector2.from_angle(a0) * 5.0, Color(0.35, 0.45, 1.0, 0.9), 1.5, true)
+		# The hits held on it (they land at the end with the 150% burst): a violet bar under it, the share of its health they will take.
+		var owed: float = state.Hack.outstanding_debt(enemy)
+		if owed > 0.0:
+			var share: float = clampf(owed * state.Hack.BURST_SHARE / maxf(1.0, float(enemy.hp)), 0.0, 1.0)
+			var bar_at: Vector2 = Vector2(enemy.pos) + Vector2(-r, -r - 16.0) # above it, inside the countdown ring's reach
+			draw_rect(Rect2(bar_at, Vector2(r * 2.0, 4.0)), Color(0.08, 0.04, 0.16, 0.8))
+			draw_rect(Rect2(bar_at, Vector2(r * 2.0 * share, 4.0)), Color(HACK_GLOW, 0.95))
 		var scan: float = fposmod(real_elapsed * 1.3 + float(enemy.id) * 0.21, 1.0)
 		var y: float = float(enemy.pos.y) - r + scan * r * 2.0
 		var half: float = sqrt(maxf(0.0, r * r - pow(y - float(enemy.pos.y), 2.0)))
@@ -4294,6 +4310,14 @@ func _draw_hack(glows: Array) -> void:
 		# A hacked dasher aiming (Hack._ally_dash): the lane it will charge down.
 		if String(enemy.get("hack_dash", "")) == "aim":
 			draw_line(enemy.pos, enemy.hack_dash_at, Color(HACK_GLOW, 0.55), 3.0)
+	# How many are hacked of how many may be (a ship or card that hacks): a small line under the ship.
+	if (state.stat("hack") > 0.0 or state.stat("hack_ship") > 0.0) and not state.dying:
+		var cap: int = int(state.Hack.limit(state))
+		var line := "해킹 %d/%d" % [hacked_now, cap]
+		var colour: Color = Color(0.85, 0.6, 1.0) if hacked_now >= cap else Color(0.85, 0.8, 1.0, 0.9)
+		var spot: Vector2 = Vector2(state.player) + Vector2(0.0, 66.0)
+		draw_rect(Rect2(spot + Vector2(-34.0, -13.0), Vector2(68.0, 18.0)), Color(0.04, 0.02, 0.1, 0.6))
+		draw_string(UI_FONT, spot + Vector2(-60.0, 0.0), line, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, colour)
 	for shot: Dictionary in state.hack_shots:
 		# 2026-10-28 (user: as distinct as Orion's disruption shot): a dark core inside a turning, broken hexagon of circuit light,
 		# a cyan/magenta split, and a trail of square glitch pixels -- nothing else in the game looks like it.
