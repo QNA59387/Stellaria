@@ -1,5 +1,31 @@
 # TASKS
 
+## MASTER_PLAN_V2 bundle board (canonical from 2026-12-13; the dated notes further down are history)
+
+Order and scope: [MASTER_PLAN_V2.md](MASTER_PLAN_V2.md) appendix. Status words: done, open, waits (needs the user's decision or
+design packet first), user (the user's own step). Evidence for each done bundle is its HANDOFF_LOG entry.
+
+| Bundle | Status | Note |
+|---|---|---|
+| P0-01 plan docs | done (2026-12-13) | MASTER_PLAN.md points to V2 (a full English copy was not made); this board; stale comments fixed. AGENTS.md / CLAUDE.md Codex wording waits for the user (3-1 #12) |
+| P0-02 regression runner | done (2026-12-13) | `tests/run_all.sh`; evidence table not rebuilt |
+| P0-03 server · ranking v2 | see HANDOFF_LOG 2026-12-13 | deploy is the user's step (3-1 #1) |
+| P1-00 … P1-12 new ships | done | |
+| P2-01 … P2-03 open bugs | done | |
+| P3-01 six ships to modules | open | |
+| P3-02 … P3-06 perks | done | |
+| P3-07 … P3-10 start upgrades 4·5 | waits | design packet D1 (3-2 #27 ★) |
+| P4-01, P4-02 difficulty meteors | done | |
+| P4-03 … P4-05 impossible bosses | waits | design packet D2 (3-2 #41 ★, #42) |
+| P5-01, P5-03, P5-04 | done | |
+| P5-02 score cards | waits | design packet D3 (3-2 #39 ★) |
+| P6-01 … P6-05 rifts · zones | see HANDOFF_LOG 2026-12-13 | 3-2 #37, #38 defaults |
+| P7-01 … P7-03 balance | see HANDOFF_LOG 2026-12-13 | |
+| P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
+| P8-02 save v2 | see HANDOFF_LOG 2026-12-13 | |
+| P8-03 … P8-15 meta | waits | D5 numbers and the approved UI kit |
+| P9 … P13 | open / user | phones, accounts, store steps are the user's (3-1) |
+
 2026-10-28 BALANCE-TELEMETRY: 기존 성능 기록에 Godot Performance 원시 모니터, 렌더 구간, 프레임 percentile/1% low, 카드별 조건 충족률·강도·피해, 카드 쌍 보유 시간을 포함하는 JSON/TXT 기록을 추가했다. 일반 카드 쌍 43,329개와 기체/기본 업그레이드/특전 504개 자동 감사 0 failure, 저장 통합 및 runtime smoke 통과. 상태 `awaiting_verification`; 실제 장시간 인간 플레이 데이터 분석 대기.
 
 2026-10-28 FROST-PIERCER-SUMMON: 빙결 장판 기본 상한 1개, 피어서 추적 소환수 내장/생성 카드 제외/창 피해 -15%, 소환체 직접 막타 체력 +1을 구현했다. 후속으로 추적체 동시 상한과 `사냥 무리` 강화 줄을 제거했으며 3세대 연쇄만 유지한다. 타이탄은 실제 로직이 게이지 0.90배/저장 피해 2.5배로 정상임을 확인하고 옛 기대 테스트를 고쳤다. Funplay 103/0, card lines 96/0, perk 54/0, ultimates 29/0, ship-card compatibility 2755/0. `ship_test`는 타이탄 오류가 사라지고 별도 설정 저장 2건만 남았다. 상태 `awaiting_verification`; queue22/31(71%) unchanged.

@@ -29,6 +29,7 @@ proposals waiting for the user are marked [proposal].
   measurement on a real phone, then C++ for what is still hot.
 - Toolchain (checked 2026-12-11): MSVC (VS Build Tools 2026) present; SCons, godot-cpp, Android SDK/NDK not installed; JDK 25
   present but Godot's Android export expects JDK 17. Android export templates for 4.6.3 are installed. Installs need the user's OK.
+  (Update 2026-12-12, MASTER_PLAN_V2 P0-01: installs are allowed; SCons and godot-cpp have since been installed.)
 
 ## Earlier decisions in the same plan (2026-12-11 first message)
 

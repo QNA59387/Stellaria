@@ -27,6 +27,12 @@ The message `ERROR: Failed to read the root certificate store` in headless logs 
 
 ## 2. Automated test suites (headless, silent)
 
+Full regression (2026-12-13, MASTER_PLAN_V2 P0-02): `tests/run_all.sh [-j JOBS] [-t TIMEOUT] [PATTERN]` runs every `tests/*_test.gd`
+headless with dummy audio, logs each suite under `validation/regress/<time>/`, re-runs each failing suite once alone (passing alone =
+FLAKY) and prints a summary table (`summary.txt`). Set `GODOT` to the engine binary (Git Bash on Windows). Baseline on the cloud
+Linux runner (Godot 4.6.3, 3 jobs, about 13 min): 137 suites, 5 known failures that predate the plan (event_flow 2, event_meta_gate
+2, score_store 3, perf_boss_pixel, special_click 2 -- school-event flows, a store path and two window-only checks).
+
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/Run-QuietTest.ps1 -TestScript <suite>.gd [-TimeoutSeconds 120]
 ```

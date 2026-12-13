@@ -1,7 +1,7 @@
 extends RefCounted
 ## Difficulty (user design 2026-12-11, docs/ai/MOBILE_PLAN.md): 쉬움 / 보통 / 어려움 / 불가능. 보통 is the game as it was; the others
 ## scale it through the numbers below, read with `value(s, key)`. 쉬움 and 보통 are open from the start; 어려움 opens after the final
-## boss falls on 보통, 불가능 after it falls on 어려움 (App keeps what is open).
+## boss falls on 보통, 불가능 once a run on 어려움 reaches 1,000,000 points (user 2026-12-11, `90d2f2d`; App keeps what is open).
 ##
 ##   special      how often the strong (skill) meteors are rolled, x
 ##   infected     infected meteors appear at all

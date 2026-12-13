@@ -1,7 +1,7 @@
 extends SceneTree
 ## Difficulty (2026-12-11 user): 보통 is the game as it was; 쉬움 has weaker bosses and 차원 추격자, fewer strong meteors and no infected;
 ## 어려움 has stronger, faster meteors, 10 차원 추격자 two seconds apart and stronger bosses; 불가능 has no plain meteors and infected
-## ones from the start. 쉬움/보통 are open at first; the final boss opens the next one. Headless.
+## ones from the start. 쉬움/보통 are open at first; the 보통 final boss opens 어려움, 1,000,000 points on 어려움 open 불가능. Headless.
 const State = preload("res://scripts/core/run_state.gd")
 const Difficulty = preload("res://scripts/core/difficulty.gd")
 var checks := 0
