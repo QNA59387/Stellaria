@@ -59,9 +59,9 @@ const UPGRADES := {
 		{"id": "su_swarm_queen", "name": "여왕벌", "desc": "주포 사격 없음 · 드론 +2대\n드론 발사 속도 +30%"},
 	],
 	"spectre": [
-		{"id": "su_spectre_botnet", "name": "봇넷", "desc": "동시 해킹 +2\n해킹 지속 -30%"},
+		{"id": "su_spectre_botnet", "name": "봇넷", "desc": "동시 해킹 +3 (5 → 8마리)\n해킹 지속 -30%"},
 		{"id": "su_spectre_overload", "name": "과부하", "desc": "해킹 해제 폭발 150% → 250%"},
-		{"id": "su_spectre_root", "name": "루트 권한", "desc": "보스에 표식 5개: 3초 동안 공격 봉인, 받는 피해 +20% (보스마다 30초에 1번)\n해킹된 운석의 공격 속도 +40%"},
+		{"id": "su_spectre_root", "name": "루트 권한", "desc": "보스에 해킹탄 2타: 3초 동안 공격 봉인, 받는 피해 +20% (보스마다 30초에 1번)\n해킹된 운석의 공격 속도 +40%"},
 	],
 	"graviton": [
 		{"id": "su_graviton_horizon", "name": "사건의 지평선", "desc": "특이점 반경 +40%\n지속 시간 +1초"},

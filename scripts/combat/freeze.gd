@@ -19,6 +19,7 @@ const THAW_SLOW := 0.4
 const THAW_TIME := 3.0
 const CHILL_DAMAGE := 1.3 # 스위프트's trait on chilled enemies (cold zones, 냉기 궤적), as before
 const CHILL_SLOW := 0.4 # 얼음 광선's hit slow
+const VIRUS_SLOW := 0.3 # 스펙터's virus (2026-12-13 user: moves and attacks 30% slower, for good; not while it is hacked)
 
 static func frozen(enemy: Dictionary) -> bool:
 	return float(enemy.get("freeze_time", 0.0)) > 0.0
@@ -81,6 +82,7 @@ static func time_scale(s: RefCounted, enemy: Dictionary) -> float:
 	if float(enemy.get("chill_until", -1.0)) > float(s.elapsed): slow = maxf(slow, CHILL_SLOW)
 	# A ship's own slow on one enemy (오라클 운명의 족쇄: 75% until its star lands): `slow_power` until `slow_until`.
 	if float(enemy.get("slow_until", -1.0)) > float(s.elapsed): slow = maxf(slow, float(enemy.get("slow_power", 0.0)))
+	if bool(enemy.get("virus", false)) and int(enemy.get("hacked_left", 0)) <= 0: slow = maxf(slow, VIRUS_SLOW)
 	return 1.0 - slow
 
 ## One of the ship's hits lands on `enemy` for `amount`: returns the amount after the freeze rules. A hit on ice gets the bonus and,

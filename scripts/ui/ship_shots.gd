@@ -5,6 +5,7 @@ extends RefCounted
 ##   스플리터 a green diamond with two thin side trails (과충전: splitter_charged, bigger, white core, zigzag sparks; 레일건: splitter_rail)
 ##   타이탄   a heavy blue slug: a rounded capsule, bright core, short thick trail (요새 포격's shell: titan_shell)
 ##   스위프트 a thin yellow dart with a long fine streak
+##   스펙터   a hack grenade: a dark round shell in a turning green code ring, its fuse light blinking faster as it slows
 ##   피어서   a violet lance whose light trail grows with its speed, a ring turning round its tip; it runs hotter with every wall it
 ##            has hit (violet, pink, white-pink: 다중 반사) and has a crimson core with 흡혈 창
 
@@ -93,11 +94,18 @@ static func draw(canvas: CanvasItem, style: String, at: Vector2, velocity: Vecto
 			canvas.draw_polyline(rim, Color(0.75, 0.88, 1.0, 0.85), 1.5, false)
 			glows.append([at, 36.0, Color(0.35, 0.6, 1.0, 0.45)])
 		"spectre":
-			# A data packet (스펙터, 2026-12-12): a small bright square with a trail of bits.
-			for k in 3: canvas.draw_rect(Rect2(at - dir * r * (2.0 + 1.8 * float(k)) - Vector2(1.2, 1.2), Vector2(2.4, 2.4)), Color(0.4, 1.0, 0.7, 0.6 - 0.18 * float(k)))
-			canvas.draw_colored_polygon(PackedVector2Array([at + dir * r * 1.4, at + side * r * 1.4, at - dir * r * 1.4, at - side * r * 1.4]), Color(0.55, 1.0, 0.78))
-			canvas.draw_circle(at, r * 0.45, Color.WHITE)
-			glows.append([at, r * 3.0, Color(0.3, 1.0, 0.6, 0.4)])
+			# A hack grenade (스펙터, 2026-12-13): a dark round shell in a turning ring of green code, a trail of bits, and a fuse light
+			# that blinks faster as the shell slows to its stop.
+			for k in 3: canvas.draw_rect(Rect2(at - dir * r * (1.5 + 0.8 * float(k)) - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(0.4, 1.0, 0.7, 0.55 - 0.16 * float(k)))
+			canvas.draw_circle(at, r, Color(0.05, 0.14, 0.1, 0.95))
+			var turn := time * 4.0
+			for k in 6:
+				var a0 := turn + float(k) * TAU / 6.0
+				canvas.draw_arc(at, r, a0, a0 + TAU / 6.0 * 0.6, 4, Color(0.3, 1.0, 0.66), 2.0, true)
+			var spent := clampf(float(shot.get("age", 0.0)) / maxf(0.01, float(shot.get("life_max", 1.0))), 0.0, 1.0)
+			var blink := 0.5 + 0.5 * sin(time * (8.0 + 30.0 * spent))
+			canvas.draw_circle(at, r * 0.42, Color(0.75, 0.4, 1.0).lerp(Color.WHITE, blink * 0.6))
+			glows.append([at, r * 2.6, Color(0.3, 1.0, 0.6, 0.35 + 0.2 * blink)])
 		"phantom":
 			# A short electric blade (팬텀, 2026-12-12): a pale diamond edge with a white spine and a faint wake.
 			canvas.draw_line(at - dir * r * 4.5, at - dir * r * 1.2, Color(0.55, 0.72, 1.0, 0.35), r * 1.1, false)

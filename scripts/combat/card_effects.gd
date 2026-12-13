@@ -354,9 +354,15 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 	var zone: Vector2 = s.ship_module.shot_zone() if s.ship_module != null else Vector2(0.0, 1.0)
 	var zone_reach := zone.x * zone.x
 	var ship_at: Vector2 = s.player
+	# Shooters whose new shots fly slower (스펙터's virus); each shot is scaled once, on its first tick here.
+	var slow_owners: Dictionary = s.ship_module.shot_slow_owners() if s.ship_module != null else {}
 	# A hacked 프리즘's violet rings stop hostile shots and break (2026-12-12 user); none on the field costs nothing.
 	var ally_edges: Array = s.SpecialEnemies.ally_prism_edges(s) if not s.prism_waves.is_empty() else []
 	for bullet: Dictionary in s.hostile.duplicate():
+		if not slow_owners.is_empty() and not bullet.has("owner_slowed"):
+			bullet.owner_slowed = true
+			var share: float = float(slow_owners.get(int(bullet.get("owner", 0)), 1.0))
+			if share < 1.0: bullet.velocity = Vector2(bullet.velocity) * share
 		if bullet.has("program"): s.BossMoves.steer(s,bullet,dt)
 		if float(bullet.get("curve_rate", 0.0)) != 0.0:
 			bullet.velocity = Vector2(bullet.velocity).rotated(float(bullet.curve_rate) * dt)

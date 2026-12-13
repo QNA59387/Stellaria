@@ -446,7 +446,7 @@ const SHIP_PERKS := {
 	},
 	"spectre": {
 		20: [
-			{"id": "perk_spectre_virus", "name": "바이러스 확산", "description": "표식이나 해킹이 있던 운석이 죽으면 가장 가까운 적에게 표식 3개"},
+			{"id": "perk_spectre_virus", "name": "바이러스 확산", "description": "바이러스나 해킹이 걸린 운석이 죽으면 가장 가까운 적에게 바이러스 (이미 걸렸으면 해킹)"},
 			{"id": "perk_spectre_remote", "name": "원격 제어", "description": "해킹 지속 +50%"},
 		],
 		30: [

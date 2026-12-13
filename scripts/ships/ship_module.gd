@@ -103,6 +103,11 @@ func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:
 func shot_zone() -> Vector2:
 	return Vector2(0.0, 1.0)
 
+## Enemy id -> the speed share of that enemy's new shots (스펙터's virus: 0.7), read once a tick by Effects.hostile_step; each shot
+## is scaled once, on its first tick.
+func shot_slow_owners() -> Dictionary:
+	return {}
+
 ## An enemy shot has reached the ship: true when it passes through this time and flies on (오라클's 예지 회피, its marked
 ## shooters). Mark the shot (`passed`) so it keeps passing on the next frames.
 func shot_misses(_shot: Dictionary) -> bool:

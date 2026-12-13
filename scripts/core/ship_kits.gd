@@ -39,8 +39,10 @@ const WEAPONS := {
 	"mirror": {"rate": 1.2, "damage": 1.0, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 13.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 2},
 	# 리퍼 throws scythes (scripts/ships/reaper.gd, rate as here): on one target a throw is worth its hit (1.8) x (90% of instants +
 	# the bleed's 37.5% a second spread over the throws) -- 1.134; they pass through everything.
-	# 스펙터: data shots, 80% of 오리온's (the hacked meteors do the rest; scripts/ships/spectre.gd).
-	"spectre": {"rate": 1.1, "damage": 1.15 * 0.8, "pellets": 0, "spread": 1.0, "speed": 1.2, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	# 스펙터: hack grenades (2026-12-13 user; scripts/ships/spectre.gd shapes them): 1.2 a second, big (radius 10) and slow (about
+	# 340 px/s, slowing to a stop at 400); 100% on the one touched and a 50% blast round it (that one too) -- 150% on one target, 90%
+	# of the old data shots' single-target damage, with the blast and five hacked meteors on top.
+	"spectre": {"rate": 0.6, "damage": 1.0, "pellets": 0, "spread": 1.0, "speed": 340.0 / 304.75, "radius": 10.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	# 그래비톤 fires its own gravity shells (scripts/ships/graviton.gd): one every 2.5 s (2026-12-13 user: very slow, strong shots); on
 	# one target a shell is worth its hit (300%), six singularity ticks (40%) and the collapse (135% +15%) -- 6.95x.
 	"graviton": {"rate": 0.2, "damage": 6.95, "pellets": 0, "spread": 0.0, "speed": 1.4, "radius": 9.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3},
@@ -77,7 +79,7 @@ const WEAPON_TEXT := {
 	"lumen": "지속 광선 (사거리 420, 같은 대상을 비추면 1.5초에 걸쳐 피해 +150%)",
 	"mirror": "튕기는 원반 (조준한 적 → 가장 가까운 적 → 벽, 공격 속도만큼 빨라짐)",
 	"oracle": "적이 갈 곳을 노리는 빠른 별탄",
-	"spectre": "데이터탄 (80%) · 맞힐 때마다 해킹 표식, 5개면 해킹 (동시 2마리, 보스 제외)",
+	"spectre": "유도 해킹 유탄 (사거리 400, 멀리 갈수록 느려짐, 닿거나 멈추면 폭발: 맞은 적 100% + 반경 70에 50%) · 1타 바이러스 (이동·공격·탄속 30% 느려짐, 영구), 2타 해킹 (동시 5마리, 보스 제외)",
 	"graviton": "느리고 무거운 중력탄 (2.5초에 한 발, 맞은 적 300%) → 1.5초 특이점 (반경 110, 0.25초마다 40%, 운석을 끌어당김, 닿는 특이점과 합쳐짐)",
 	"phantom": "단검 4연투 (사거리 300, 적 사이를 3번 튕김, 튕길 때 75%) · 0.5초 쉬고 다시 · 대쉬는 지나간 자리를 베는 순간이동 (250%)",
 	"reaper": "떨어진 자리에 남는 낫 (던질 때·떨어질 때·돌아올 때 즉시 30%, 3초 출혈) · 우클릭으로 회수",
