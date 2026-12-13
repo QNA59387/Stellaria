@@ -2340,7 +2340,8 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   403); rank_difficulty_test 34/0; event_meta_gate 119 checks, 2 failures and event_flow 41 checks, 2 failures — the same
   read-only-file fixtures that fail when tests run as root (they failed before this change too); ui_input_gate 117/0,
   shared_leaderboard 36/0, shared_http 11/0, ranking_profile 7/0, shared_run_report 15/0, event_badges 36/0,
-  reported_ui_bugs 5/0.
+  reported_ui_bugs 5/0. Full regression (`tests/run_all.sh -j 3`, validation/regress/20261213-045415): 141 suites, 6261
+  checks, failed only the 5 known suites (event_flow, event_meta_gate, perf_boss_pixel, score_store, special_click).
 - Known issues: the nickname rule is the old Korean-name rule; records from before this change show as 보통.
 - Not verified: the real worker with the migration (needs `wrangler dev` with a local D1 or the deploy); the ranking chips by eye.
 - Recommended next action: the user's deploy (D1 export backup -> migration 0002 -> `npx.cmd wrangler deploy` -> /health and a
