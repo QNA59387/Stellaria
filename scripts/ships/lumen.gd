@@ -3,7 +3,8 @@ extends "res://scripts/ships/ship_module.gd"
 ## (the aim target when it is in reach, else the nearest within BEAM_RANGE), a hit every TICK s, ramping from +0% to +RAMP_MAX over
 ## RAMP_TIME s on the same target; a new target starts the ramp again. On-hit card effects fire every PROC_EVERY ticks.
 ##   Trait 과열: OVERHEAT s at full ramp sets the target burning for BURN s.
-##   Start upgrades: 분광 (three beams on three targets, 45% each, ramp twice as fast); 집속 렌즈 (ramp up to +250%, a new target
+##   Start upgrades: 분광 (three beams on three targets, 45% each, ramp twice as fast; with fewer than three enemies in reach the
+##     beams double up on the same ones -- one enemy takes all three, 2026-12-13 user); 집속 렌즈 (ramp up to +250%, a new target
 ##     keeps half the ramp, at full ramp +3% of the target's maximum health a second, bosses 0.5%); 연쇄 점화 (a kill passes the beam
 ##     to the nearest enemy with its ramp and the overkill, a full-ramp kill bursts r 80 for 100%).
 ##   Ultimate 태양 렌즈 ULT_TIME s: a thick beam to the edge of the field that pierces everything, full ramp, turning toward the
@@ -107,12 +108,21 @@ func _targets(primary: Dictionary, count: int) -> Array:
 		picked.append(enemy)
 	return picked
 
+## 분광 (2026-12-13 user: "같은 적에게 적용될 수도 있게"): with fewer enemies in reach than its three beams, the spare beams go to the
+## enemies already lit, in turn (one enemy: all three on it, 3 x 45%; two: 2 + 1). Each beam keeps its own ramp. Card beams past the
+## three still want an enemy of their own.
+func _shared(foes: Array) -> Array:
+	if not _upgrade("su_lumen_prism") or foes.is_empty() or foes.size() >= PRISM_BEAMS: return foes
+	var out: Array = []
+	for index in PRISM_BEAMS: out.append(foes[index % foes.size()])
+	return out
+
 # --- the beam -----------------------------------------------------------------------------------------------
 func fire(target: Dictionary, dt: float) -> void:
 	_fired_at = float(s.elapsed)
 	if ult_time > 0.0: return # 태양 렌즈 takes over
 	var count := beam_count()
-	var foes := _targets(target, count)
+	var foes := _shared(_targets(target, count))
 	while slots.size() < count: slots.append({"target_id": 0, "ramp_time": 0.0, "full_time": 0.0, "nova_time": 0.0, "tick": 0.0, "ticks": 0, "to": Vector2.INF})
 	while slots.size() > count: slots.pop_back()
 	_branch_to = Vector2.INF
@@ -317,15 +327,20 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		canvas.draw_line(from, to, Color(1.0, 1.0, 0.9, 0.95 * flicker), ULT_WIDTH * 0.35, false)
 		glows.append([from, 60.0, Color(1.0, 0.7, 0.3, 0.6)])
 		return
+	var lit := {} # target id -> beams drawn on it so far (분광's doubled beams fan out a little at the muzzle)
+	var side := Vector2(s.aim).orthogonal()
 	for slot: Dictionary in slots:
 		var to := Vector2(slot.to)
 		if to == Vector2.INF: continue
+		var shared := int(lit.get(int(slot.target_id), 0))
+		lit[int(slot.target_id)] = shared + 1
+		var start: Vector2 = from + side * (float((shared + 1) / 2) * 7.0 * (1.0 if shared % 2 == 1 else -1.0))
 		var heat: float = clampf(ramp_of(slot) / ramp_max(), 0.0, 1.0)
 		var tone := Color(1.0, 0.45, 0.12).lerp(Color(1.0, 0.95, 0.75), heat)
 		var width := 3.0 + 5.0 * heat
-		canvas.draw_line(from, to, Color(tone, 0.25), width * 2.4, false)
-		canvas.draw_line(from, to, Color(tone, 0.9), width, false)
-		canvas.draw_line(from, to, Color(1, 1, 1, 0.85 * flicker), maxf(1.2, width * 0.3), false)
+		canvas.draw_line(start, to, Color(tone, 0.25), width * 2.4, false)
+		canvas.draw_line(start, to, Color(tone, 0.9), width, false)
+		canvas.draw_line(start, to, Color(1, 1, 1, 0.85 * flicker), maxf(1.2, width * 0.3), false)
 		canvas.draw_circle(to, 4.0 + 4.0 * heat, Color(1.0, 0.85, 0.5, 0.85))
 		glows.append([to, 18.0 + 16.0 * heat, Color(1.0, 0.6, 0.2, 0.5)])
 	if _branch_to != Vector2.INF and not slots.is_empty() and Vector2(slots[0].to) != Vector2.INF:

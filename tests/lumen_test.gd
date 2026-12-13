@@ -63,6 +63,36 @@ func verify() -> void:
 	for k in 3: three.append(rock(s, Vector2(500 + 140 * k, 320)))
 	step(s, 0.6)
 	check(three.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "분광: three targets at once")
+	check(s.ship_module.slots.size() == 3 and three.all(func(e: Dictionary) -> bool: return s.ship_module.slots.filter(func(slot: Dictionary) -> bool: return int(slot.target_id) == int(e.id)).size() == 1),
+		"분광: one beam each when there are three")
+	# 분광 (2026-12-13 user): with fewer enemies the beams double up -- one enemy takes all three.
+	s = fresh("su_lumen_prism")
+	var alone := rock(s, Vector2(640, 300))
+	step(s, 0.6)
+	check(s.ship_module.slots.size() == 3 and s.ship_module.slots.all(func(slot: Dictionary) -> bool: return int(slot.target_id) == int(alone.id)),
+		"분광: one enemy takes all three beams")
+	step(s, 0.2) # all three at full ramp (twice as fast: 0.75 s); 과열 starts burning at 1.75 s, so measure before that
+	alone.hp = alone.max_hp
+	step(s, 0.8)
+	var tripled: float = alone.max_hp - alone.hp
+	var plain_s := fresh()
+	var plain := rock(plain_s, Vector2(640, 300))
+	step(plain_s, 1.6)
+	plain.hp = plain.max_hp
+	step(plain_s, 0.8)
+	var single: float = plain.max_hp - plain.hp
+	check(absf(tripled / single - 3.0 * Lumen.PRISM_SHARE) < 0.08, "three doubled beams = 3 x 45%% of one beam at full ramp (%.2f)" % (tripled / single))
+	s = fresh("su_lumen_prism")
+	var pair: Array = [rock(s, Vector2(600, 300)), rock(s, Vector2(680, 300))]
+	step(s, 0.3)
+	var on_first: int = s.ship_module.slots.filter(func(slot: Dictionary) -> bool: return int(slot.target_id) == int(pair[0].id)).size()
+	var on_second: int = s.ship_module.slots.filter(func(slot: Dictionary) -> bool: return int(slot.target_id) == int(pair[1].id)).size()
+	check(on_first + on_second == 3 and on_first >= 1 and on_second >= 1, "two enemies: the three beams split 2 + 1 (%d, %d)" % [on_first, on_second])
+	s = fresh()
+	rock(s, Vector2(640, 300))
+	s.stats["shots"] = 2.0
+	step(s, 0.3)
+	check(s.ship_module.slots.filter(func(slot: Dictionary) -> bool: return Vector2(slot.to) != Vector2.INF).size() == 1, "without 분광 extra beams still want an enemy of their own")
 	# 집속 렌즈: +250% and a share of maximum health at full ramp.
 	s = fresh("su_lumen_focus")
 	var big := rock(s, Vector2(640, 300), 1.0e6)
