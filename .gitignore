@@ -13,3 +13,6 @@ leaderboard.json
 
 # Regression runs of tests/run_all.sh (summaries are quoted in HANDOFF_LOG)
 validation/regress/
+
+# Balance matrix per-run files (tests/balance_matrix.gd); summary.json and table.md are kept
+validation/balance/*/runs/

@@ -254,3 +254,13 @@ XP/score x2); 암흑 지대 and 중력 폭풍 dropped. Skill tree: full tree = 3
   every hackable meteor hacked (hacked_left 999, released at the end), infighting when no unhacked enemy is left, hits on hacked
   meteors land in full and are held too. 좀비 네트워크: each hacked meteor linked to its nearest within 360, 40% every 0.25 s on
   the line. 백업 복원: spends a hacked meteor for a 50% revive, every 120 s.
+
+## Balance 2026-12-13 (P7, Claude Duet; details and the full table in BALANCE_MATRIX.md)
+
+- Measured with the new autopilot (scripts/sim/autopilot.gd) and tests/balance_matrix.gd: 14 ships × 4 difficulties × 6 seeds,
+  720 s each. Mean survival / final-boss kill: 쉬움 262 s / 25%, 보통 267 s / 20%, 어려움 76 s / 0%, 불가능 26 s / 0%.
+- Changed: the hack damage formula (3-2 #22 default): a hacked meteor's hits are multiplied by its own attack ratio
+  (difficulty growth, infected). CardValue now includes ship multipliers (its advice was always negative for modded ships).
+- Not changed: 보통 tuning and every ship value. The bot is inside the 4–6 min target on 보통 but below the 30% final-boss rate,
+  it is weaker than a person on 어려움/불가능 and blind to ship mechanics, so these wait for the user's own runs. Power ratios
+  0.54 (splitter) … 1.55 (orion); gem ships phantom 1.37, spectre 0.82, graviton 0.73.

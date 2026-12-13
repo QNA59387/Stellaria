@@ -2282,3 +2282,31 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   /mnt/project-files/stellaria/stellaria-claude-master-plan-remaining.bundle (base 07d60e4). The :1886 PIN worker deploy is
   still unconfirmed from here (the user's step).
 
+
+## 2026-12-13 — P7-01 … P7-03 autopilot, balance matrix, hack formula — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: MASTER_PLAN_V2 7단계 within the user's "keep building within the limit" (2026-12-13); balance values are Claude's
+  to propose, the user decides.
+- Completed:
+  - P7-01: `scripts/sim/autopilot.gd` (repeatable bot: seeds MeteorAI._rng; card / perk / special / chest policies; shot-path and
+    hazard dodging, gem and chest pick-up, sticky targeting, dash and ultimate rules) and `tests/balance_matrix.gd` (one worker
+    process per ship × difficulty, JSON per cell, summary.json + table.md, power ratio formula). Docs: BALANCE_MATRIX.md.
+  - P7-02: hack damage formula 3-2 #22 default — `Hack.attack_ratio(e)` (the meteor's `damage_scale`) multiplies every ally hit
+    (`ally_hit` / `ally_damage` / `make_ally` take the meteor; spectre backdoor too). 보통 not retuned (bot 267 s mean, inside
+    4–6 min; final kill 20% < 30% target) — waits for the user's runs.
+  - P7-03: power ratios recorded (orion 1.55 … splitter 0.54; gem ships phantom 1.37, spectre 0.82, graviton 0.73). No ship value
+    changed; candidates listed in BALANCE_MATRIX.md.
+  - Fix: `CardValue.probe` now copies ship_rate / ship_damage / ship_speed / ship_velocity and `evaluate` compares like with like;
+    before, every card scored about -17 for ships with ship mods, so the in-game card advice never showed for them.
+- Files changed: scripts/sim/autopilot.gd (new), tests/balance_matrix.gd (new), tests/autopilot_test.gd (new),
+  tests/hack_attack_ratio_test.gd (new), scripts/combat/hack.gd, scripts/ships/spectre.gd, scripts/core/card_value.gd,
+  validation/balance/20261213-p7-baseline/{summary.json,table.md}, .gitignore (runs/), docs.
+- Tests performed: autopilot_test 17/0 (determinism, a 260 s titan run reaches and kills the mid boss, policies, matrix maths);
+  hack_attack_ratio_test 8/0; hack_tools 54/0; tests/verify.gd TOTAL_FAILS 7 before and after the CardValue change (old script,
+  "카드 추천 계산" passes). Matrix: 336 runs, 0 missing, 0 stuck, 646 s wall.
+- Known issues: the bot ignores ship-specific mechanics and is weaker than a person on 어려움/불가능; 6 seeds still leave tens of
+  seconds of noise per cell.
+- Not verified: whether the hack ratio feels right in play (an infected meteor hacked now hits twice as hard).
+- Recommended next action: P0-03 client code (no deploy), then P3-01.
+- Recommended model: Opus.
+- Git commit or working-tree state: branch claude/master-plan-remaining; bundle as in the entry above.

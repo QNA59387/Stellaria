@@ -281,7 +281,7 @@ func _backdoor(enemy: Dictionary) -> void:
 		if other.hp <= 0 or other == enemy or s.Hack.is_hacked(other) or bool(other.get("untargetable", false)) or not s.field.has_point(other.pos): continue
 		targets.append(other)
 	targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(enemy.pos).distance_squared_to(a.pos) < Vector2(enemy.pos).distance_squared_to(b.pos))
-	var damage: float = s.Hack.ALLY_BASE_DAMAGE * float(s.threat(0.12)) + s.Hack.ally_hit(s, s.Hack.ALLY_ATTACK_PERIOD)
+	var damage: float = s.Hack.ALLY_BASE_DAMAGE * float(s.threat(0.12)) + s.Hack.ally_hit(s, s.Hack.ALLY_ATTACK_PERIOD, enemy)
 	for k in BACKDOOR_SHOTS:
 		var angle: float
 		if k < targets.size(): angle = Vector2(enemy.pos).angle_to_point(targets[k].pos)

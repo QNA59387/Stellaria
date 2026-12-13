@@ -264,7 +264,7 @@ static func ally_angle(s: RefCounted, e: Dictionary) -> float:
 ## the hack ends): its own damage as it would hit the ship, plus the player's attack times 해킹 출력.
 static func make_ally(s: RefCounted, e: Dictionary, bullet: Dictionary, hostile_scale: float, interval: float = 1.0) -> void:
 	s.hostile.erase(bullet)
-	bullet.damage = float(bullet.damage) * hostile_scale + ally_hit(s, interval)
+	bullet.damage = float(bullet.damage) * hostile_scale + ally_hit(s, interval, e)
 	bullet.owner = int(e.id)
 	s.ally_shots.append(bullet)
 
@@ -303,13 +303,19 @@ static func _move(e: Dictionary, desired: Vector2, dt: float, response: float = 
 	e.pos += desired * dt + (Vector2(e.velocity) - desired) * (1.0 - decay) / response
 	e.velocity = desired + (Vector2(e.velocity) - desired) * decay
 
-## The ship's attack worth of `seconds` of a hacked meteor's fighting.
-static func ally_hit(s: RefCounted, seconds: float) -> float:
-	return float(s.attack_damage()) * ALLY_ATTACK_SHARE * (1.0 + power(s)) * seconds
+## The ship's attack worth of `seconds` of a hacked meteor's fighting, times how strong that meteor is (attack_ratio).
+static func ally_hit(s: RefCounted, seconds: float, e: Dictionary = {}) -> float:
+	return float(s.attack_damage()) * ALLY_ATTACK_SHARE * (1.0 + power(s)) * seconds * attack_ratio(e)
+
+## 3-2 #22 default (Claude, 2026-12-13, the user's "원래 운석의 공격력에 곱해서"): the meteor's attack against its own kind's
+## base attack -- its damage_scale (difficulty, infection), so a stronger meteor hits harder for the ship. The shot-interval
+## weighting above keeps rapid and one-shot kinds fair. No meteor given (previews): 1.
+static func attack_ratio(e: Dictionary) -> float:
+	return maxf(0.0, float(e.get("damage_scale", 1.0)))
 
 ## One second's worth plus a hacked meteor's own small base (the mines and rammers scale it).
-static func ally_damage(s: RefCounted) -> float:
-	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) + ally_hit(s, 1.0)
+static func ally_damage(s: RefCounted, e: Dictionary = {}) -> float:
+	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) + ally_hit(s, 1.0, e)
 
 static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 	if not is_hacked(e): return false
@@ -351,12 +357,12 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 		if d < float(target.radius) + float(e.radius) + 6.0:
 			if kind == 16:
 				var reach: float = s.SpecialEnemies.mine_blast_radius(e)
-				var blast := volley(ally_damage(s) * 4.0)
+				var blast := volley(ally_damage(s, e) * 4.0)
 				for other: Dictionary in foes_near(s, e, e.pos, reach, 0.5):
 					strike(s, blast, other)
 				s.effect.emit("hack_blast", e.pos, Vector2.ZERO, reach)
 			else:
-				s.Effects.hit(s, "hack", target, ally_damage(s) * 1.5, true, true, "")
+				s.Effects.hit(s, "hack", target, ally_damage(s, e) * 1.5, true, true, "")
 				s.effect.emit("hack_burst", e.pos, Vector2.ZERO, float(e.radius))
 			s.enemies.erase(e)
 		return true
@@ -425,7 +431,7 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 			e.velocity = Vector2(e.pos).direction_to(e.hack_dash_at) * speed
 			e.hack_dash_left = time * 1.4 # a little further than its own dash, so it goes through the target
 			var rest: float = ALLY_CHAIN_REST + ALLY_DASH_AIM if int(e.kind) == 5 else ALLY_DASH_PERIOD
-			e.hack_dash_volley = volley(ally_hit(s, rest) * 1.5)
+			e.hack_dash_volley = volley(ally_hit(s, rest, e) * 1.5)
 			e.hack_dash = "dash"
 			s.event.emit("enemy_dash")
 		return
@@ -441,7 +447,7 @@ static func _ally_dash(s: RefCounted, e: Dictionary, dt: float) -> void:
 ## What one ram of a hacked rock is worth: the plain shot's base and share, for the time between its rams.
 static func ram_damage(s: RefCounted, e: Dictionary) -> float:
 	var period: float = float(RAM_PERIOD.get(int(e.kind), 1.4))
-	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) * period / ALLY_ATTACK_PERIOD + ally_hit(s, period)
+	return ALLY_BASE_DAMAGE * float(s.threat(0.12)) * period / ALLY_ATTACK_PERIOD + ally_hit(s, period, e)
 
 ## A hacked 소형 / 중형 / 대형: it charges the target with its body; on contact it hits it once (ram_damage), throws it a little
 ## (not a boss, the treasure or a cutter; a small push its own drift brakes, so it is not thrown out of reach) and bounces back,
@@ -482,7 +488,7 @@ static func _ally_laser(s: RefCounted, e: Dictionary, target: Dictionary, dt: fl
 		var direction: Vector2 = from.direction_to(e.hack_laser_aim)
 		var length: float = float(s.Synergy.ray_exit(Rect2(s.field), from, direction)[0])
 		var to: Vector2 = from + direction * length
-		var beam := volley(ally_hit(s, ALLY_LASER_PERIOD))
+		var beam := volley(ally_hit(s, ALLY_LASER_PERIOD, e))
 		var struck: Array = []
 		for other: Dictionary in s.enemies:
 			if other == e or other.hp <= 0 or is_hacked(other) or bool(other.get("untargetable", false)): continue
@@ -583,7 +589,7 @@ static func _ally_lens(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if _clock(s, e, "hack_lens_t", LENS_PULSE, dt) > 0.0: return
 	e.hack_lens_t = LENS_PULSE
 	if near.is_empty(): return
-	var crush := volley(ally_hit(s, LENS_PULSE))
+	var crush := volley(ally_hit(s, LENS_PULSE, e))
 	for other: Dictionary in near: strike(s, crush, other)
 	s.event.emit("gravity_pull")
 
@@ -592,14 +598,14 @@ static func _ally_prism(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.prism_age = float(e.get("prism_age", 0.0)) + dt # the rings turn with it
 	if _clock(s, e, "hack_prism_t", 0.5, dt) > 0.0: return
 	e.hack_prism_t = PRISM_PERIOD
-	s.SpecialEnemies.emit_prism(s, e, volley(ally_hit(s, PRISM_PERIOD)))
+	s.SpecialEnemies.emit_prism(s, e, volley(ally_hit(s, PRISM_PERIOD, e)))
 
 ## 성운 포격: its pulse (PULSE_RADIUS) and a ring of PULSE_SHOTS shots, all one volley.
 static func _ally_pulse(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.rotation = float(e.get("rotation", 0.0)) + dt * 0.45
 	if _clock(s, e, "hack_pulse_t", 1.0, dt) > 0.0: return
 	e.hack_pulse_t = PULSE_PERIOD
-	var burst := volley(ally_hit(s, PULSE_PERIOD))
+	var burst := volley(ally_hit(s, PULSE_PERIOD, e))
 	for other: Dictionary in foes_near(s, e, e.pos, s.SpecialEnemies.PULSE_RADIUS): strike(s, burst, other)
 	s.effect.emit("hack_blast", e.pos, Vector2.ZERO, s.SpecialEnemies.PULSE_RADIUS)
 	_ally_ring(s, e, PULSE_SHOTS, ALLY_ATTACK_SPEED, burst, "pulse")
@@ -618,7 +624,7 @@ static func _ally_warp(s: RefCounted, e: Dictionary, target: Dictionary, dt: flo
 	e.velocity = Vector2.ZERO
 	s.effect.emit("temporal_arrive", e.pos, Vector2.ZERO, 75)
 	e.hack_look = Vector2(target.pos)
-	_ally_ring(s, e, WARP_SHOTS, WARP_SHOT_SPEED, volley(ally_hit(s, WARP_PERIOD)), "warp", Vector2(e.pos).angle_to_point(target.pos))
+	_ally_ring(s, e, WARP_SHOTS, WARP_SHOT_SPEED, volley(ally_hit(s, WARP_PERIOD, e)), "warp", Vector2(e.pos).angle_to_point(target.pos))
 	s.event.emit("teleport")
 
 ## 저격: follows the nearest enemy with its aim, locks SNIPE_LOCK s before the shot, then one fast shot (single target).
@@ -634,7 +640,7 @@ static func _ally_snipe(s: RefCounted, e: Dictionary, target: Dictionary, dt: fl
 	e.erase("hack_snipe_aim")
 	var speed: float = s.SpecialEnemies.SNIPER_BASE_SPEED * (1.0 + minf(1.0, float(s.elapsed) / 600.0)) * 0.30
 	var from: Vector2 = s.SpecialEnemies.Muzzle.origin(22, e.pos, float(e.radius), aim)
-	s.ally_shots.append({"pos": from, "velocity": from.direction_to(aim) * speed, "damage": ally_hit(s, SNIPE_PERIOD), "radius": 4.0,
+	s.ally_shots.append({"pos": from, "velocity": from.direction_to(aim) * speed, "damage": ally_hit(s, SNIPE_PERIOD, e), "radius": 4.0,
 		"source": 22, "owner": int(e.id), "age": 0.0, "style": "snipe"})
 	s.event.emit("sniper")
 
@@ -644,7 +650,7 @@ static func _ally_plate(s: RefCounted, e: Dictionary, target: Dictionary, dt: fl
 	if _clock(s, e, "hack_plate_t", 0.6, dt) > 0.0 or target.is_empty(): return
 	e.hack_plate_t = PLATE_PERIOD
 	var heading: Vector2 = Vector2(e.pos).direction_to(target.pos)
-	s.ally_shots.append({"pos": Vector2(e.pos) + heading * float(e.radius), "velocity": heading * PLATE_SPEED, "damage": ally_hit(s, PLATE_PERIOD),
+	s.ally_shots.append({"pos": Vector2(e.pos) + heading * float(e.radius), "velocity": heading * PLATE_SPEED, "damage": ally_hit(s, PLATE_PERIOD, e),
 		"radius": 9.0, "source": 23, "owner": int(e.id), "age": 0.0, "style": "plate"})
 	s.event.emit("enemy_single_shot")
 
@@ -654,7 +660,7 @@ static func _ally_wave(s: RefCounted, e: Dictionary, dt: float) -> void:
 	e.hack_wave_t = WAVE_PERIOD
 	if s.waves.size() >= 24: return
 	s.waves.append({"pos": Vector2(e.pos), "radius": float(e.radius), "limit": s.SpecialEnemies.WAVE_RADIUS, "hit": false, "damage": 0.0,
-		"ally": true, "volley": volley(ally_hit(s, WAVE_PERIOD)), "owner": int(e.id)})
+		"ally": true, "volley": volley(ally_hit(s, WAVE_PERIOD, e)), "owner": int(e.id)})
 	s.event.emit("wave")
 
 ## 스펙터's 백도어 (P1-11, using P1-10): a hacked meteor that dies fires its own attack once more, at once (no aim or charge time).
@@ -666,41 +672,41 @@ static func final_attack(s: RefCounted, e: Dictionary) -> bool:
 	match kind:
 		15:
 			var reach: float = s.SpecialEnemies.LENS_RADIUS * float(e.radius) / maxf(1.0, float(e.get("lens_base_radius", e.radius)))
-			var crush := volley(ally_hit(s, LENS_PULSE))
+			var crush := volley(ally_hit(s, LENS_PULSE, e))
 			for other: Dictionary in foes_near(s, e, e.pos, reach, 0.0): strike(s, crush, other)
 			s.effect.emit("hack_blast", e.pos, Vector2.ZERO, reach)
 		17:
-			var cut := volley(ally_hit(s, PRISM_PERIOD))
+			var cut := volley(ally_hit(s, PRISM_PERIOD, e))
 			for other: Dictionary in foes_near(s, e, e.pos, s.SpecialEnemies.PRISM_RANGE * 0.4): strike(s, cut, other)
 			s.effect.emit("hack_blast", e.pos, Vector2.ZERO, s.SpecialEnemies.PRISM_RANGE * 0.4)
 		18:
-			var burst := volley(ally_hit(s, PULSE_PERIOD))
+			var burst := volley(ally_hit(s, PULSE_PERIOD, e))
 			for other: Dictionary in foes_near(s, e, e.pos, s.SpecialEnemies.PULSE_RADIUS): strike(s, burst, other)
 			s.effect.emit("hack_blast", e.pos, Vector2.ZERO, s.SpecialEnemies.PULSE_RADIUS)
 			_ally_ring(s, e, PULSE_SHOTS, ALLY_ATTACK_SPEED, burst, "pulse")
 		19:
 			var turn: float = Vector2(e.pos).angle_to_point(target.pos) if not target.is_empty() else NAN
-			_ally_ring(s, e, WARP_SHOTS, WARP_SHOT_SPEED, volley(ally_hit(s, WARP_PERIOD)), "warp", turn)
+			_ally_ring(s, e, WARP_SHOTS, WARP_SHOT_SPEED, volley(ally_hit(s, WARP_PERIOD, e)), "warp", turn)
 		22:
 			if target.is_empty(): return true
 			var speed: float = s.SpecialEnemies.SNIPER_BASE_SPEED * (1.0 + minf(1.0, float(s.elapsed) / 600.0)) * 0.30
-			s.ally_shots.append({"pos": Vector2(e.pos), "velocity": Vector2(e.pos).direction_to(target.pos) * speed, "damage": ally_hit(s, SNIPE_PERIOD),
+			s.ally_shots.append({"pos": Vector2(e.pos), "velocity": Vector2(e.pos).direction_to(target.pos) * speed, "damage": ally_hit(s, SNIPE_PERIOD, e),
 				"radius": 4.0, "source": 22, "owner": int(e.id), "age": 1.0, "style": "snipe"})
 		23:
 			if target.is_empty(): return true
 			var heading: Vector2 = Vector2(e.pos).direction_to(target.pos)
-			s.ally_shots.append({"pos": Vector2(e.pos), "velocity": heading * PLATE_SPEED, "damage": ally_hit(s, PLATE_PERIOD), "radius": 9.0,
+			s.ally_shots.append({"pos": Vector2(e.pos), "velocity": heading * PLATE_SPEED, "damage": ally_hit(s, PLATE_PERIOD, e), "radius": 9.0,
 				"source": 23, "owner": int(e.id), "age": 1.0, "style": "plate"})
 		25:
 			if s.waves.size() < 24:
 				s.waves.append({"pos": Vector2(e.pos), "radius": float(e.radius), "limit": s.SpecialEnemies.WAVE_RADIUS, "hit": false, "damage": 0.0,
-					"ally": true, "volley": volley(ally_hit(s, WAVE_PERIOD)), "owner": int(e.id)})
+					"ally": true, "volley": volley(ally_hit(s, WAVE_PERIOD, e)), "owner": int(e.id)})
 		9:
 			if target.is_empty(): return true
 			var from: Vector2 = e.pos
 			var direction: Vector2 = from.direction_to(target.pos)
 			var to: Vector2 = from + direction * float(s.Synergy.ray_exit(Rect2(s.field), from, direction)[0])
-			var beam := volley(ally_hit(s, ALLY_LASER_PERIOD))
+			var beam := volley(ally_hit(s, ALLY_LASER_PERIOD, e))
 			var struck: Array = []
 			for other: Dictionary in s.enemies:
 				if other == e or other.hp <= 0 or is_hacked(other) or bool(other.get("untargetable", false)): continue
@@ -740,7 +746,7 @@ static func step_ally_attack(s: RefCounted, e: Dictionary, dt: float) -> void:
 		e.hack_ally_attack = 0.2
 		return
 	var angle: float = Vector2(e.pos).angle_to_point(target.pos)
-	var damage: float = ALLY_BASE_DAMAGE * float(s.threat(0.12)) + ally_hit(s, ALLY_ATTACK_PERIOD)
+	var damage: float = ALLY_BASE_DAMAGE * float(s.threat(0.12)) + ally_hit(s, ALLY_ATTACK_PERIOD, e)
 	s.ally_shots.append({"pos": Vector2(e.pos) + Vector2.from_angle(angle) * float(e.radius),
 		"velocity": Vector2.from_angle(angle) * ALLY_ATTACK_SPEED, "damage": damage,
 		"radius": 6.0, "source": int(e.kind), "owner": int(e.id), "age": 0.0})

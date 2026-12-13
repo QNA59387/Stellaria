@@ -20,7 +20,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P5-01, P5-03, P5-04 | done | |
 | P5-02 score cards | waits | design packet D3 (3-2 #39 ★) |
 | P6-01 … P6-05 rifts · zones | done (2026-12-13) | D4 = RIFTS_ZONES_D4_20261213.md (Claude values, playtest); coins/elite chest wait for P8-04 / P8-10 |
-| P7-01 … P7-03 balance | see HANDOFF_LOG 2026-12-13 | |
+| P7-01 … P7-03 balance | done (2026-12-13), values untouched | autopilot + matrix built; hack formula 3-2 #22 applied; 보통 and ship values left for the user (BALANCE_MATRIX.md) |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
 | P8-02 save v2 | see HANDOFF_LOG 2026-12-13 | |
 | P8-03 … P8-15 meta | waits | D5 numbers and the approved UI kit |

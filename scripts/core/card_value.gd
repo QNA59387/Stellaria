@@ -111,11 +111,17 @@ static func probe(s: RefCounted) -> RefCounted:
 	copy.combo = s.combo
 	copy.ult_storm = s.ult_storm
 	copy.ult_fire = s.ult_fire
+	# The ship's own multipliers (2026-12-13: without them every card scored below the live state, so ships with a
+	# damage or rate mod never got a recommendation).
+	copy.ship_rate = s.ship_rate
+	copy.ship_damage = s.ship_damage
+	copy.ship_speed = s.ship_speed
+	copy.ship_velocity = s.ship_velocity
 	return copy
 
 ## Score of `card` for state `s`: {score, single, crowd, ehp (percent gains), reason}.
 static func evaluate(s: RefCounted, card: Dictionary) -> Dictionary:
-	var before := metrics(s)
+	var before := metrics(probe(s)) # the same copy as `after`, so only the card differs
 	var after_state := probe(s)
 	var effect := String(card.get("effect", ""))
 	var was_active := {}
