@@ -2225,3 +2225,26 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   - 판단: ×1.5에서 희귀·레어·에픽은 확실히 늘고 전설은 드물게, 신화·신성은 봇 판에서는 안 나옴(봇은 자석 범위 안의 수정을 바로 먹어 합쳐질 틈이 적음 — 사람 판에서는 더 나올 수 있음). 3-2 #40 기본값 그대로 두고 열린 결정으로 남김.
 - 전체 회귀 137개: 새 실패 없음(기존 event_flow 2, event_meta_gate 2, score_store 3, perf_boss_pixel, special_click 2만; ui_input_gate·lift_reroll_flow 통과).
 - 확인 못 함: 사람 판에서 신화·신성이 실제로 보이는지, 15분 넘는 판의 체감.
+
+## 2026-12-13 KST — 기체 5종 조정, 스펙터 해킹 개편, 글리치 개편 (Claude Duet) — Claude Opus 5.5
+
+- 브랜치 `claude/ship-tuning-hack-rework`(바탕 `claude/titan-piercer-perks` 1cff9f9). 은찬 님 요청(2026-12-13 01:49). 항목마다 커밋. 값은 모두 Claude 값(플레이 확인 전).
+- `[LUMEN-PRISM-SHARED]` 루멘 분광(su_lumen_prism): 적이 셋보다 적으면 남는 광선이 같은 적에게 겹침(적 1마리 = 45% 광선 3개 = 135%, 2마리 = 2+1). `scripts/ships/lumen.gd` `_shared`, 시작 업그레이드 문구. lumen_test 25/0.
+- `[ORACLE-PENTAGON]` 오라클 예언의 별: 체력 높은 적 5마리를 이은 오각형. 안쪽 800%, 선(꼭짓점 포함) 위 +700%(폭 16, 꼭짓점은 두 선이라 1500%). "모서리에 걸친"을 선 위로 읽음. 해킹된 적 제외. `scripts/ships/oracle.gd`. oracle_test 54/0.
+- `[GRAVITON-SLOW-HEAVY]` 그래비톤: 중력탄 2.5초에 한 발(예전 약 0.91초), 착탄 300%, 틱 40%, 붕괴 135%. 단일 대상 화력은 비슷하게 맞춤(키트 rate 0.2, damage 6.95). graviton_test 39/0.
+- `[PHANTOM-DAGGERS]` 팬텀: 기본 공격 = 단검 4개를 0.07초 간격으로 던지고 0.5초 쉼, 단검마다 3번 튕김(튕길 때 75%, 260 안의 다음 적), 단검 47%. 공격 속도가 간격과 쉬는 시간을 같이 줄임. 궁극기 = 0.075초마다 점멸 40번 × 90%(총량 예전과 같음), 보스는 최대 10번. phantom_test 47/0.
+- `[SPECTRE-GRENADE-VIRUS]` 스펙터 전면 개편(`scripts/ships/spectre.gd` 머리말에 규칙 정리):
+  - 해킹 유탄: 초당 1.2발, 약 340/초로 출발해 멀리 갈수록 느려짐, 사거리 400, 반지름 10, 초당 3.0 rad 유도(목표가 죽거나 해킹되면 260 안의 가장 가까운 비해킹 적). 적에 닿거나 사거리 끝에서 멈추면 폭발: 맞은 적 100% + 반경 70(탄 크기 배율 최대 1.5배까지 따라감)에 50%. 유도·관통 카드는 스펙터에게 안 나옴.
+  - 1타 = 바이러스(영구, 이동·공격 시간 30% 느려짐 `Freeze.VIRUS_SLOW`, 그 적이 쏜 탄도 쏠 때 30% 느림 `ShipModule.shot_slow_owners`), 2타 = 해킹. 해킹이 풀린 뒤에도 바이러스가 남아 다음 1타에 다시 해킹. 해킹 중에는 바이러스 감속 없음.
+  - 동시 해킹 5마리(봇넷 +3 → 8마리, 지속 -30%), 해킹 지속 = 내 공격 3번(약 2.5초). 보스·보물·추격자·감염체는 바이러스·해킹 없음. 루트 권한은 보스에 2타로 봉인.
+  - 바이러스 확산 특전: 바이러스나 해킹이 걸린 운석이 죽으면 가장 가까운 적에게 1타.
+  - 그림: 유탄(어두운 둥근 탄, 도는 초록 고리, 빨라지는 신관 불빛), 폭발(흰 번쩍임·초록 육각 충격·보라 고리), 바이러스 = 끊어진 초록 고리.
+  - 미리보기 화력: 87.2 → 125.8(아군 5마리 몫이 큼, 직접 화력은 예전의 약 90%). 너무 세면 유탄 피해나 해킹 지속을 낮출 것.
+  - spectre_test 66/0(새로 씀), hack 25/0, hack_debt 5/0, hack_every_kind 146/0, hack_tools 54/0, ship_roster 339/0, revive_rules 135/0, card_lines 105/0, ship_card_compatibility 6389조합/0, card_pair_ship_perk_audit 86224쌍/0, perk_sets 680/0.
+  - 열린 결정 "스펙터 해킹 카드 25%": 이번에 안 바꿈. 2타 해킹·동시 5마리로 해킹이 쉬워졌으니 15%쯤으로 낮추는 것도 고려(사용자 결정).
+- `[GLITCH-REWORK]` 글리치: 카드 5장 중 1장꼴(GLITCH_TARGET 0.05 → 0.20, 예전 사용자 값 5%를 바꿈), 증폭기 +5% ×4, 상승 편향 +15%, 하락 카드를 고르면 다음에 나오는 글리치는 모두 상승(`RunState.glitch_owed`, `Glitch.picked`). 글리치 회로 문구 짧게(렌더링으로 넘침 확인). glitch_test 24/0.
+- `[HACK-CLARITY]` 해킹 설명·표시(구조 그대로): 해킹 툴팁을 ①아군 기간 ②쌓인 피해 0.25초마다 10% ③풀릴 때 150% 폭발로 정리, 해킹된 운석 둘레에 남은 공격 횟수 고리, 머리 위 쌓인 피해 막대, 함선 아래 "해킹 n/m". `scripts/combat/world.gd` `_draw_hack`, `scripts/ui/card_text.gd`, 해킹 카드 "명" → "마리".
+- 렌더링 확인(xvfb): 유탄·폭발·바이러스 고리·카운트다운 고리·해킹 카운터·글리치 카드 그림에 스크립트 오류 없음, 겹침 고침.
+- 확인 못 함(플레이 필요): 스펙터 세기(아군 5마리), 유탄 사거리 400의 체감, 그래비톤 2.5초 간격의 손맛, 팬텀 단검 튕김의 화력, 오라클 오각형이 좁을 때, 글리치 20%가 너무 잦은지.
+- 전체 회귀 137개(3개씩 동시 실행): 새 실패 없음. 기존 실패 event_flow 2, event_meta_gate 2, score_store 3, perf_boss_pixel, special_click 2만. lite_coat는 동시 실행 중 1개 실패했으나 혼자 다시 돌리니 34/0(타이밍).
+- 코드 보관: GitHub 쓰기가 막혀 있어 `/mnt/project-files/stellaria/stellaria-claude-ship-tuning-hack-rework.bundle`(바탕 07d60e4 필요, 앞 묶음 `stellaria-claude-titan-piercer-perks.bundle`의 커밋 포함).
