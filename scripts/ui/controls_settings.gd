@@ -51,10 +51,22 @@ func _build() -> void:
 	gap.custom_minimum_size = Vector2(0, 28) # room between the two sections (user 2026-10-29)
 	_body.add_child(gap)
 	_section("키 설정")
-	var note := _label("바꿀 슬롯을 누른 뒤 새 키 또는 마우스 버튼(휠 클릭 · 마우스 4 · 마우스 5)을 누르세요. ESC는 취소, ↺는 개별 초기화입니다.", 15, DIM)
+	var note := _label("바꿀 슬롯을 누른 뒤 새 키 또는 마우스 버튼(휠 클릭 · 마우스 4 · 마우스 5)을 누르세요. 키가 겹쳐도 자동으로 바뀌지 않고 경고만 표시됩니다. ESC 취소, ↺ 개별 초기화.", 15, DIM)
 	_body.add_child(note)
+	var conflicts: Dictionary = app.key_conflicts()
+	if not conflicts.is_empty():
+		var parts: Array[String] = []
+		for code_v: Variant in conflicts:
+			var names: Array = conflicts[code_v]
+			parts.append("[%s]: %s" % [app.key_name(int(code_v)), " · ".join(names)])
+		var warn_box := PanelContainer.new()
+		warn_box.add_theme_stylebox_override("panel", _plate(Color(0.26, 0.09, 0.11, 0.92), Color("ff6b78")))
+		_body.add_child(warn_box)
+		var wlbl := _label("⚠ 중복된 조작키가 있습니다 — " + "  /  ".join(parts), 15, Color("ffadb6"))
+		wlbl.add_theme_font_override("font", Fonts.ui_bold())
+		warn_box.add_child(wlbl)
 	for entry: Array in app.REBINDABLE:
-		_key_row(String(entry[0]), String(entry[1]), String(entry[2]))
+		_key_row(String(entry[0]), String(entry[1]), String(entry[2]), conflicts)
 	var reset := _button("전체 키 초기화 (기본값)", func() -> void:
 		_app().reset_keys()
 		_build())
@@ -149,20 +161,28 @@ func _slider(title: String, about: String, low: float, high: float, value: float
 
 const MOVES := ["move_up", "move_down", "move_left", "move_right"]
 
-func _key_row(action: String, title: String, about: String) -> void:
+func _key_row(action: String, title: String, about: String, conflicts: Dictionary = {}) -> void:
 	var row := _row(title, about)
 	var keys: Array = _app().keys_of(action)
 	# Every rebindable action supports 2 independent slots (slot 0 primary + slot 1 secondary) + per-action reset!
 	for slot in 2:
 		var tag := "%s|%d" % [action, slot]
-		var shown: String = _app().key_name(int(keys[slot])) if slot < keys.size() else "미할당"
+		var code := int(keys[slot]) if slot < keys.size() else 0
+		var shown: String = _app().key_name(code) if code != 0 else "미할당"
+		var is_dup := code != 0 and conflicts.has(code)
 		var prefix := ("WASD " if slot == 0 else "방향 ") if action in MOVES else ("키1 " if slot == 0 else "키2 ")
-		var cell := _button(prefix + shown if _waiting != tag else "입력 대기…", func() -> void:
+		var label_txt := ("⚠ " if is_dup else "") + prefix + shown
+		var cell := _button(label_txt if _waiting != tag else "입력 대기…", func() -> void:
 			_waiting = tag
 			_build())
 		cell.name = "Key_%s_%d" % [action, slot]
 		cell.custom_minimum_size = Vector2(124, 40)
-		if _waiting == tag: cell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		if _waiting == tag:
+			cell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		elif is_dup:
+			cell.add_theme_stylebox_override("normal", _plate(Color(0.24, 0.08, 0.10), Color("ff6b78")))
+			cell.add_theme_color_override("font_color", Color("ffadb6"))
+			cell.tooltip_text = "중복 키 경고: %s" % " · ".join(conflicts[code])
 		row.add_child(cell)
 	var rst := _button("↺", func() -> void:
 		_app().reset_key(action)

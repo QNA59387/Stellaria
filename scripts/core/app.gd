@@ -26,6 +26,8 @@ var versus: Dictionary = {}
 ## Set by the menu's 협동 entry: {pilots, bot_level} (scripts/mp/coop_match.gd); the next Run scene is a local co-op match
 ## with ally bots on one shared field and is not recorded. Empty for a normal sortie (the menu clears it).
 var coop: Dictionary = {}
+## Set by the Workshop custom mode modal (scripts/meta/workshop.gd): active custom rules/buttons for the next Run.
+var custom_rules: Dictionary = {}
 ## The sortie's difficulty (settings.json) and the ones open so far (the profile; Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest
 ## after the final boss).
 var difficulty := "normal"
@@ -490,31 +492,39 @@ static func key_name(code: int) -> String:
 	if names.has(code): return names[code]
 	return OS.get_keycode_string(code as Key)
 
-## Sets the first key of `action` to `code` (the second key, if any, stays). A key another rebindable action had is handed to it in
-## exchange, so no two of them share a key. Saved and applied at once.
-## `slot` picks which of the action's keys changes (the movement keys have two set apart: 0 the letter key, 1 the arrow; user 2026-10-29).
+## Sets slot `slot` of `action` to `code` WITHOUT swapping another action's key (user decision 2026-12-14:
+## overlapping keys are allowed and highlighted with a conflict warning in controls_settings.gd instead of auto-swapping).
 func set_key(action: String, code: int, slot: int = 0) -> void:
 	var mine: Array = keys_of(action).duplicate()
 	slot = clampi(slot, 0, mine.size())
-	var old: int = int(mine[slot]) if slot < mine.size() else 0
-	for entry: Array in REBINDABLE:
-		var other := String(entry[0])
-		if other == action: continue
-		var theirs: Array = keys_of(other).duplicate()
-		var at := theirs.find(code)
-		if at >= 0:
-			if old != 0: theirs[at] = old
-			else: theirs.remove_at(at)
-			key_overrides[other] = theirs
 	var other_slot := mine.find(code)
 	if other_slot >= 0 and other_slot != slot:
-		if old != 0: mine[other_slot] = old # the key moves within the action: the two keys swap
-		else: mine.remove_at(other_slot)
+		# Same key assigned to both slots of the SAME action: keep single entry
+		mine.remove_at(other_slot)
+		slot = clampi(slot, 0, mine.size())
 	if slot >= mine.size(): mine.append(code)
 	else: mine[slot] = code
 	key_overrides[action] = mine
 	_save_keys()
 	_apply_keys()
+
+## Returns {key_code: [action_title_1, action_title_2, ...]} for every key shared by 2+ rebindable actions.
+func key_conflicts() -> Dictionary:
+	var by_code: Dictionary = {}
+	for entry: Array in REBINDABLE:
+		var act := String(entry[0])
+		var title := String(entry[1])
+		for code_v: Variant in keys_of(act):
+			var c := int(code_v)
+			if c == 0: continue
+			if not by_code.has(c): by_code[c] = []
+			var arr: Array = by_code[c]
+			if title not in arr: arr.append(title)
+	var out: Dictionary = {}
+	for c_v: Variant in by_code:
+		var arr: Array = by_code[c_v]
+		if arr.size() >= 2: out[int(c_v)] = arr
+	return out
 
 func reset_key(action: String) -> void:
 	key_overrides.erase(action)

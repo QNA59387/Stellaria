@@ -44,6 +44,7 @@ const VersusHud = preload("res://scripts/ui/versus_hud.gd")
 const CoopMatch = preload("res://scripts/mp/coop_match.gd")
 const CoopHud = preload("res://scripts/ui/coop_hud.gd")
 const Economy = preload("res://scripts/meta/economy.gd")
+const Workshop = preload("res://scripts/meta/workshop.gd")
 var state := State.new()
 ## 대결 against bots (P11-02): the match and its board; null in an ordinary run. A 대결 is never recorded or ranked.
 var versus_match: RefCounted = null
@@ -100,6 +101,12 @@ var sim_speed := 1
 var speed_button: Button
 var destroy_shield_button: Button
 var _chat_box: PanelContainer
+var workshop_rules: Dictionary = {}
+var _ws_btn_cds: Dictionary = {}
+var _ws_btn_nodes: Dictionary = {}
+var _ws_periodic_acc: Dictionary = {}
+var _ws_banner_lbl: Label
+var _ws_banner_t := 0.0
 var stamina_bar: Control
 var buff_plate: Control
 var health_note: Label
@@ -195,6 +202,9 @@ func _ready() -> void:
 	state.apply_ship(App.selected_ship)
 	if not versus_on and not coop_on and not App.tutorial_mode:
 		state.apply_meta_mods(App.meta_run_mods(App.selected_ship))
+	if not App.custom_rules.is_empty() and not App.tutorial_mode:
+		workshop_rules = Workshop.sanitize(App.custom_rules)
+		Workshop.apply_to_state(state, workshop_rules)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
 	if versus_on or coop_on: state.start_upgrade = "" # every pilot starts alike in 대결 / 협동 (bots have no start upgrade)
@@ -234,7 +244,8 @@ func _ready() -> void:
 	state.cards_requested.connect(_on_cards_requested)
 	state.event.connect(func(kind: String) -> void:
 		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
-		_boss_cards(kind))
+		_boss_cards(kind)
+		if not workshop_rules.is_empty(): _on_workshop_event(kind))
 	state.finished.connect(_show_result)
 	state.revive_offered.connect(_show_revive_prompt)
 	if versus_on: _start_versus(match_seed)
@@ -531,6 +542,7 @@ func _physics_process(dt: float) -> void:
 		_update_tutorial()
 	_perf_accumulate("tutorial_update", tutorial_from)
 	if versus_hud != null: versus_hud.step(dt)
+	if not workshop_rules.is_empty(): _step_workshop(dt)
 	var hud_from := Time.get_ticks_usec() if perf_active else 0
 	_update_hud()
 	_perf_accumulate("hud_update", hud_from)
@@ -873,6 +885,8 @@ func _build_ui() -> void:
 	target_button.add_child(target_icon)
 	state.target_mode = App.target_mode
 	_show_target_mode()
+	if not workshop_rules.is_empty():
+		_build_workshop_hud(root)
 	# Manual fire and, beside it, aim assist (user request 2026-10-22); assist is locked while firing is automatic.
 	fire_button = _mode_button("FireModeButton", Vector2(1134, 640), _toggle_fire_mode)
 	root.add_child(fire_button)
@@ -1997,6 +2011,8 @@ func _toggle_target_mode() -> void:
 	App.remember_target_mode("ship" if state.target_mode == "mouse" else "mouse")
 	state.target_mode = App.target_mode
 	_show_target_mode()
+	if not workshop_rules.is_empty():
+		_build_workshop_hud(root)
 
 func _show_target_mode() -> void:
 	target_icon.set("mode", state.target_mode)
@@ -2529,3 +2545,116 @@ func _render_identity() -> void:
 	ReportStyle.plate(modal_column, "저장 / ENTER", _result_action, 360.0, true)
 	result_input.grab_focus()
 	result_input.caret_column = result_input.text.length()
+
+func _build_workshop_hud(root: Control) -> void:
+	var bar := HBoxContainer.new()
+	bar.name = "WorkshopHudBar"
+	bar.position = Vector2(14, 636)
+	bar.add_theme_constant_override("separation", 6)
+	root.add_child(bar)
+
+	var tag := Label.new()
+	tag.text = "🛠 %s" % String(workshop_rules.get("name", "커스텀"))
+	tag.add_theme_font_override("font", Fonts.ui_bold())
+	tag.add_theme_font_size_override("font_size", 13)
+	tag.add_theme_color_override("font_color", Color("c9a2ff"))
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bar.add_child(tag)
+
+	_ws_btn_nodes.clear()
+	_ws_btn_cds.clear()
+	for b_v: Variant in workshop_rules.get("buttons", []):
+		var bd: Dictionary = b_v
+		var bid := String(bd.get("id", ""))
+		var lbl := String(bd.get("label", "버튼"))
+		var col := Color(String(bd.get("color", "7ce8ff")))
+		var btn := Button.new()
+		btn.name = "WorkshopBtn_" + bid
+		btn.text = lbl
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = Vector2(104, 34)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.06, 0.08, 0.16, 0.90)
+		st.border_color = col
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(8)
+		st.set_content_margin_all(6)
+		btn.add_theme_stylebox_override("normal", st)
+		var hv := st.duplicate()
+		hv.bg_color = Color(col.r * 0.25, col.g * 0.25, col.b * 0.25, 0.95)
+		btn.add_theme_stylebox_override("hover", hv)
+		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.pressed.connect(func() -> void: _trigger_workshop_button(bid))
+		bar.add_child(btn)
+		_ws_btn_nodes[bid] = {"btn": btn, "label": lbl, "cooldown": float(bd.get("cooldown", 8.0))}
+		_ws_btn_cds[bid] = 0.0
+
+	_ws_banner_lbl = Label.new()
+	_ws_banner_lbl.name = "WorkshopBanner"
+	_ws_banner_lbl.position = Vector2(390, 96)
+	_ws_banner_lbl.custom_minimum_size = Vector2(500, 28)
+	_ws_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ws_banner_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_ws_banner_lbl.add_theme_font_size_override("font_size", 16)
+	_ws_banner_lbl.add_theme_color_override("font_color", Color("ffdf6b"))
+	_ws_banner_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ws_banner_lbl.visible = false
+	root.add_child(_ws_banner_lbl)
+
+func _trigger_workshop_button(btn_id: String) -> void:
+	if state.paused or state.over or state.dying: return
+	if float(_ws_btn_cds.get(btn_id, 0.0)) > 0.0: return
+	var info: Dictionary = _ws_btn_nodes.get(btn_id, {})
+	_ws_btn_cds[btn_id] = float(info.get("cooldown", 8.0))
+	_run_workshop_rules("on_button", btn_id)
+
+func _on_workshop_event(kind: String) -> void:
+	var mapped := ""
+	if kind == "enemy_kill" or kind == "kill": mapped = "on_kill"
+	elif kind == "player_hit" or kind == "damage" or kind == "shield_break": mapped = "on_hit"
+	elif kind == "dash": mapped = "on_dash"
+	elif kind == "ultimate": mapped = "on_ult"
+	if mapped != "": _run_workshop_rules(mapped, "")
+
+func _run_workshop_rules(ev_id: String, ev_param: String) -> void:
+	for r_v: Variant in workshop_rules.get("rules", []):
+		var rule: Dictionary = r_v
+		if String(rule.get("event", "")) != ev_id: continue
+		if ev_id == "on_button" and String(rule.get("event_param", "")) != "" and String(rule.get("event_param", "")) != ev_param:
+			continue
+		if not Workshop.check_condition(state, rule): continue
+		var msg := Workshop.execute_action(state, rule)
+		if msg != "": _show_workshop_banner(msg)
+
+func _step_workshop(dt: float) -> void:
+	if _ws_banner_t > 0.0:
+		_ws_banner_t = maxf(0.0, _ws_banner_t - dt)
+		if _ws_banner_lbl != null: _ws_banner_lbl.visible = _ws_banner_t > 0.0
+	if state.paused or state.over or state.dying: return
+	for bid: String in _ws_btn_cds.keys():
+		var left := maxf(0.0, float(_ws_btn_cds[bid]) - dt)
+		_ws_btn_cds[bid] = left
+		var info: Dictionary = _ws_btn_nodes.get(bid, {})
+		var btn: Button = info.get("btn")
+		if btn != null:
+			btn.disabled = left > 0.0
+			btn.text = "%s (%.0fs)" % [String(info.get("label", "")), ceil(left)] if left > 0.0 else String(info.get("label", ""))
+	var rules: Array = workshop_rules.get("rules", [])
+	for i in rules.size():
+		var rule: Dictionary = rules[i]
+		if String(rule.get("event", "")) != "periodic": continue
+		var interval := maxf(1.0, float(String(rule.get("event_param", "5"))))
+		var acc := float(_ws_periodic_acc.get(i, 0.0)) + dt
+		if acc >= interval:
+			acc -= interval
+			if Workshop.check_condition(state, rule):
+				var msg := Workshop.execute_action(state, rule)
+				if msg != "": _show_workshop_banner(msg)
+		_ws_periodic_acc[i] = acc
+
+func _show_workshop_banner(msg: String) -> void:
+	if _ws_banner_lbl == null: return
+	_ws_banner_lbl.text = "🛠  " + msg
+	_ws_banner_lbl.visible = true
+	_ws_banner_t = 2.0

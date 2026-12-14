@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-14",
-    "scope": "Meta Overhaul v2 + 6 Live Playtest Bugfixes + 5x5 Adjacent Base Upgrade Matrix + 76-Node Constellation Skill Tree + Christmas/10 Themes + Profile Drive Cosmetics + Season Pass + Codex + Chat/Social UI + 3 New Ships (nova_core, valkyrie, eclipse; 17 total) + Rebalanced Achievements complete on claude/project-thread-3jk0w6. Deferred per user: start upgrades & bespoke perks for the 3 new ships, 3D ship skins, online MP server & mobile port.",
+    "scope": "Workshop Custom Mode (ECA rules, custom HUD buttons, STW1 code share, solo/coop/versus base modes) + Public/Unlisted Room Browser + Keybind Conflict Warning (no auto-swap) + Mobile Tiered Gem Packs complete on claude/project-thread-3jk0w6. Awaiting user confirmation on: 4 ship rename proposals (reaper/phantom/spectre/valkyrie) and Start Upgrades/Perks/Level Traits for nova_core, valkyrie, eclipse.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

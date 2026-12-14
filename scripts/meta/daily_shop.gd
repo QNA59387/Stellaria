@@ -76,6 +76,29 @@ const EXCHANGE_OFFERS := [
 	{"id": "ex_l", "kind": "coins", "name": "코인 환전 (대)", "gems": 500, "amount": 8500, "desc": "500★ 보석 → 8,500 코인 (+13% 보너스)"},
 ]
 
+## Mobile IAP Gem Packs: higher price tiers grant progressively bigger bonus gems!
+const MOBILE_GEM_PACKS := [
+	{"id": "gem_pack_1", "name": "별빛 보석 주머니", "krw": 1500, "price_text": "₩1,500", "base_gems": 100, "bonus_gems": 0, "tag": "입문"},
+	{"id": "gem_pack_2", "name": "성운 보석 꾸러미", "krw": 4900, "price_text": "₩4,900", "base_gems": 330, "bonus_gems": 50, "tag": "+15% 보너스"},
+	{"id": "gem_pack_3", "name": "항성 보석 상자", "krw": 9900, "price_text": "₩9,900", "base_gems": 660, "bonus_gems": 165, "tag": "+25% 보너스"},
+	{"id": "gem_pack_4", "name": "은하 보석 금고", "krw": 19900, "price_text": "₩19,900", "base_gems": 1330, "bonus_gems": 470, "tag": "+35% 보너스"},
+	{"id": "gem_pack_5", "name": "초신성 보석 궤짝", "krw": 49900, "price_text": "₩49,900", "base_gems": 3330, "bonus_gems": 1500, "tag": "+45% 보너스"},
+	{"id": "gem_pack_6", "name": "우주 제국 보석고", "krw": 99000, "price_text": "₩99,000", "base_gems": 6600, "bonus_gems": 3630, "tag": "+55% 최고 효율"},
+]
+
+static func mobile_gem_pack_total(pack: Dictionary) -> int:
+	return int(pack.get("base_gems", 0)) + int(pack.get("bonus_gems", 0))
+
+static func grant_mobile_gem_pack(profile: Dictionary, pack_id: String, pc_mode: bool = false) -> Dictionary:
+	if pc_mode:
+		return {"ok": false, "gems": 0, "reason": "모바일 인앱결제 전용 상품입니다. (PC에서는 무료 일일 보석·업적·시즌 패스로 획득)"}
+	for pack: Dictionary in MOBILE_GEM_PACKS:
+		if String(pack.id) == pack_id:
+			var total := mobile_gem_pack_total(pack)
+			profile["gems"] = int(profile.get("gems", 0)) + total
+			return {"ok": true, "gems": total, "pack": pack, "reason": ""}
+	return {"ok": false, "gems": 0, "reason": "알 수 없는 보석 상품입니다."}
+
 const THEMES := [
 	{"id": "cyber_violet", "name": "사이버 바이올렛", "gems": 0, "atmosphere": "", "desc": "깊은 성운 퍼플과 네온 바이올렛/시안 기본 테마.",
 		"bg": Color("0d0b21"), "panel": Color("1a163d"), "accent": Color("b85cff"), "accent2": Color("40dfe8"), "text": Color("f0ecff")},

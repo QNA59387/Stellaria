@@ -2706,3 +2706,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Not verified: Human live playtest feel of `nova_core`, `valkyrie`, `eclipse` and economy pacing.
 - Recommended next action: User playtests the 3 new ships, 5×5 grid, 76-node skill tree, Christmas theme, and shop pacing, then approves bespoke Start Upgrades & Perks for `nova_core`, `valkyrie`, and `eclipse`.
 - Recommended model: Gemini 4 Neon (Medium/High).
+
+## 2026-12-14 — WORKSHOP-ROOMBROWSER-QOL — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Implement keybind conflict warnings without auto-swap, tiered mobile IAP gem packs with increasing bonus %, Overwatch Workshop-style custom mode (base mode solo/coop/versus, stat multipliers, custom clickable HUD buttons, ECA rules, STW1 code export/import), and public/unlisted multiplayer room browser shell across Custom/Versus/Co-op.
+- Completed:
+  - `scripts/core/app.gd` & `scripts/ui/controls_settings.gd`: Removed cross-action key auto-swap, added `key_conflicts()`, and rendered live duplicate warning banner & red highlights.
+  - `scripts/meta/daily_shop.gd` & `scripts/ui/tab_shop.gd`: Added 6-tier `MOBILE_GEM_PACKS` (₩1,500 100★ up to ₩99,000 6,600+3,630★ +55%) with PC-only guard and mobile shop UI.
+  - `scripts/meta/workshop.gd`, `scripts/ui/modal_workshop.gd`, `scripts/core/run.gd`: Built full sandboxed Workshop engine, editor modal, and live in-run execution (global multipliers, event/periodic ECA rules, clickable custom HUD action buttons with cooldowns, STW1 Base64 code sharing).
+  - `scripts/ui/modal_room_browser.gd`, `scripts/ui/main_menu.gd`, `scripts/ui/versus_setup.gd`, `scripts/ui/coop_setup.gd`: Wired Public/Unlisted Room Browser into Custom, Versus, and Co-op flows.
+- Files changed: `scripts/core/app.gd`, `scripts/ui/controls_settings.gd`, `scripts/meta/daily_shop.gd`, `scripts/ui/tab_shop.gd`, `scripts/meta/workshop.gd`, `scripts/ui/modal_workshop.gd`, `scripts/ui/modal_room_browser.gd`, `scripts/ui/main_menu.gd`, `scripts/ui/versus_setup.gd`, `scripts/ui/coop_setup.gd`, `scripts/core/run.gd`, `tests/workshop_and_qol_test.gd`, `tests/move_keys_test.gd`, `docs/ai/*`.
+- Tests performed: `workshop_and_qol_test.gd`, `move_keys_test.gd`, `lobby_ui_test.gd`, `meta_system_test.gd`, `ship_branch_lint_test.gd`, Funplay `get_script_errors(res://scripts)`.
+- Results: `workshop_and_qol_test` ALL PASS, `move_keys_test` 5/0, `lobby_ui_test` 22/0, `meta_system_test` 94/0, `ship_branch_lint_test` 16/0, Funplay `get_script_errors` 0 non-worktree errors across 183 scripts.
+- Known issues: None new.
+- Not verified: Full `tests/run_all.sh` sweep and real online backend (deferred per user).
+- Recommended next action: User approval of 4 ship renames (Reaper/Phantom/Spectre/Valkyrie) and Start Upgrades + Perks + Level Traits design for `nova_core`, `valkyrie`, and `eclipse`, then implement in code.
+- Recommended model: Gemini 4 Neon (High) for implementing the 3 new ships' 15 start upgrades + 12 perks + 36 level traits; Medium for simple ship display-name renames.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

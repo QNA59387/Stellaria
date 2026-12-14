@@ -28,6 +28,8 @@ const ModalProfile = preload("res://scripts/ui/modal_profile.gd")
 const ModalSeasonPass = preload("res://scripts/ui/modal_season_pass.gd")
 const ModalCodex = preload("res://scripts/ui/modal_codex.gd")
 const ModalSocial = preload("res://scripts/ui/modal_social.gd")
+const ModalWorkshop = preload("res://scripts/ui/modal_workshop.gd")
+const ModalRoomBrowser = preload("res://scripts/ui/modal_room_browser.gd")
 const ChatBox = preload("res://scripts/ui/chat_box.gd")
 const ThemeAtmosphere = preload("res://scripts/ui/theme_atmosphere.gd")
 const SeasonPass = preload("res://scripts/meta/season_pass.gd")
@@ -58,6 +60,8 @@ var profile_modal: Control
 var season_modal: Control
 var codex_modal: Control
 var social_modal: Control
+var workshop_modal: Control
+var room_modal: Control
 var _atmosphere: Control
 var _chat_box: PanelContainer
 var _season_btn: Button
@@ -93,6 +97,7 @@ var _daily_btn: Button
 var _chest_btn: Button
 var _versus_btn: Button
 var _coop_btn: Button
+var _workshop_btn: Button
 var _ranking_btn: Button
 var _mail_btn: Button
 var _notes_btn: Button
@@ -100,6 +105,7 @@ var _menu_btn: Button
 
 func _ready() -> void:
 	MetaProfile.ensure(App.profile)
+	App.custom_rules = {}
 	theme = Fonts.make_theme(20)
 	_start_menu_music()
 	var pal := LobbyTheme.palette(App.profile)
@@ -244,6 +250,7 @@ func _build_battle_view(pal: Dictionary) -> void:
 		if _tab_views.has(4): _tab_views[4].call("open_subtab", 2))
 	_versus_btn = _rail_button(left_rail, "대결  ·  봇 상대", Color("ff6c90"), open_versus)
 	_coop_btn = _rail_button(left_rail, "협동  ·  봇과 함께", Color("52f497"), open_coop)
+	_workshop_btn = _rail_button(left_rail, "🛠  커스텀 (워크샵)", Color("c9a2ff"), open_workshop)
 
 	# --- RIGHT QUICK-ICON RAIL ---
 	var right_rail := VBoxContainer.new()
@@ -603,7 +610,7 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	return button
 
 func _has_overlay() -> bool:
-	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null or profile_modal != null or season_modal != null or codex_modal != null or social_modal != null
+	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null or profile_modal != null or season_modal != null or codex_modal != null or social_modal != null or workshop_modal != null or room_modal != null
 
 func open_profile() -> void:
 	if _has_overlay(): return
@@ -643,6 +650,58 @@ func open_social() -> void:
 	social_modal.closed.connect(func() -> void:
 		social_modal = null
 		_refresh_lobby(), CONNECT_DEFERRED)
+
+func open_workshop() -> void:
+	if _has_overlay(): return
+	workshop_modal = ModalWorkshop.new()
+	workshop_modal.name = "WorkshopModal"
+	add_child(workshop_modal)
+	workshop_modal.closed.connect(func() -> void:
+		workshop_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
+	workshop_modal.open_rooms_requested.connect(func(mode_filter: String) -> void:
+		if workshop_modal != null:
+			workshop_modal.queue_free()
+			workshop_modal = null
+		open_room_browser(mode_filter), CONNECT_DEFERRED)
+	workshop_modal.launch_custom.connect(func(preset: Dictionary) -> void:
+		if workshop_modal != null:
+			workshop_modal.queue_free()
+			workshop_modal = null
+		_launch_custom_preset(preset), CONNECT_DEFERRED)
+
+func open_room_browser(mode_filter: String = "all") -> void:
+	if _has_overlay(): return
+	room_modal = ModalRoomBrowser.new()
+	room_modal.name = "RoomBrowserModal"
+	room_modal.setup(mode_filter)
+	add_child(room_modal)
+	room_modal.closed.connect(func() -> void:
+		room_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
+	room_modal.join_local_mode.connect(func(mode: String) -> void:
+		if room_modal != null:
+			room_modal.queue_free()
+			room_modal = null
+		if mode == "coop": open_coop()
+		elif mode == "versus": open_versus()
+		elif mode == "custom": open_workshop()
+		else: start_game(), CONNECT_DEFERRED)
+
+func _launch_custom_preset(preset: Dictionary) -> void:
+	App.custom_rules = preset.duplicate(true)
+	var bm := String(preset.get("base_mode", "solo"))
+	var bl := String(preset.get("bot_level", "normal"))
+	if bm == "coop":
+		App.versus = {}
+		App.coop = {"pilots": int(preset.get("coop_pilots", 2)), "bot_level": bl}
+	elif bm == "versus":
+		App.coop = {}
+		App.versus = {"mode": String(preset.get("versus_mode", "1v1")), "bot_level": bl}
+	else:
+		App.versus = {}
+		App.coop = {}
+	_open_ship_select(false)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if display_panel != null:
@@ -764,6 +823,7 @@ func start_game(as_tutorial: bool = false) -> void:
 	if _has_overlay(): return
 	App.versus = {}
 	App.coop = {}
+	App.custom_rules = {}
 	if not as_tutorial and not App.guide_seen:
 		_show_guide(func() -> void: _open_ship_select())
 		return
@@ -808,6 +868,7 @@ func close_ship_select() -> void:
 	pending_tutorial = false
 	App.versus = {}
 	App.coop = {}
+	App.custom_rules = {}
 	entries.show()
 	_refresh_lobby()
 	open_button.grab_focus()
@@ -829,8 +890,14 @@ func open_versus() -> void:
 	versus_setup.confirmed.connect(func(mode: String, bot_level: String) -> void:
 		versus_setup.queue_free()
 		versus_setup = null
+		App.custom_rules = {}
 		App.versus = {"mode": mode, "bot_level": bot_level}
 		_open_ship_select(), CONNECT_DEFERRED)
+	versus_setup.browse_rooms_requested.connect(func() -> void:
+		versus_setup.queue_free()
+		versus_setup = null
+		entries.show()
+		open_room_browser("versus"), CONNECT_DEFERRED)
 
 func open_coop() -> void:
 	if _has_overlay(): return
@@ -849,8 +916,14 @@ func open_coop() -> void:
 	coop_setup.confirmed.connect(func(pilot_count: int, bot_level: String) -> void:
 		coop_setup.queue_free()
 		coop_setup = null
+		App.custom_rules = {}
 		App.coop = {"pilots": pilot_count, "bot_level": bot_level}
 		_open_ship_select(), CONNECT_DEFERRED)
+	coop_setup.browse_rooms_requested.connect(func() -> void:
+		coop_setup.queue_free()
+		coop_setup = null
+		entries.show()
+		open_room_browser("coop"), CONNECT_DEFERRED)
 
 func launch_run(ship_id: String) -> void:
 	App.remember_ship(ship_id)

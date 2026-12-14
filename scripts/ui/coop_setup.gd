@@ -3,6 +3,7 @@ extends Control
 ## then pick your ship and launch on one shared field. A plain first version matching versus_setup.gd.
 
 signal confirmed(pilot_count: int, bot_level: String)
+signal browse_rooms_requested
 signal closed
 
 const CoopRules = preload("res://scripts/mp/coop_rules.gd")
@@ -56,6 +57,7 @@ func _ready() -> void:
 	column.add_child(note)
 	var go := _plate(column, "기체 고르기  /  ENTER", func() -> void: confirmed.emit(pilot_count, bot_level))
 	go.set("primary", true)
+	_plate(column, "🌐  공개 / 일부 공개 멀티 방 찾기", func() -> void: browse_rooms_requested.emit())
 	_plate(column, "뒤로  /  ESC", func() -> void: closed.emit())
 	go.grab_focus()
 	_refresh()

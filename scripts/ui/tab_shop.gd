@@ -301,14 +301,21 @@ func _build_exchange(pal: Dictionary) -> void:
 			meta_changed.emit())
 	pc_row.add_child(b2)
 
-	# 3x2 grid: Ticket Bundles (top row) + Gem -> Coin Exchange (bottom row)
+	# Scrollable area holding Ticket/Coin Exchange + Mobile Tiered Gem Shop
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(scroll)
+	var scol := VBoxContainer.new()
+	scol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scol.add_theme_constant_override("separation", 12)
+	scroll.add_child(scol)
+
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	_body.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	scol.add_child(grid)
 	var gems := int(App.profile.get("gems", 0))
 	for off: Dictionary in DailyShop.EXCHANGE_OFFERS:
 		var oid := String(off.id)
@@ -316,36 +323,34 @@ func _build_exchange(pal: Dictionary) -> void:
 		var is_tkt := String(off.kind) == "ticket"
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var bd := Color("ff9e5e") if is_tkt else Color("f6c343")
-		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), bd, 2, 10, 14, 10))
+		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), bd, 2, 10, 12, 8))
 		grid.add_child(card)
 		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 5)
+		v.add_theme_constant_override("separation", 4)
 		card.add_child(v)
 		var tag := Label.new()
 		tag.text = "뽑기권 상점" if is_tkt else "보석 → 코인 환전"
 		tag.add_theme_font_override("font", Fonts.ui_bold())
-		tag.add_theme_font_size_override("font_size", 12)
+		tag.add_theme_font_size_override("font_size", 11)
 		tag.add_theme_color_override("font_color", bd)
 		v.add_child(tag)
 		var title := Label.new()
 		title.text = String(off.name)
 		title.add_theme_font_override("font", Fonts.ui_bold())
-		title.add_theme_font_size_override("font_size", 18)
+		title.add_theme_font_size_override("font_size", 16)
 		v.add_child(title)
 		var desc := Label.new()
 		desc.text = String(off.desc)
 		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		desc.add_theme_font_size_override("font_size", 13)
+		desc.add_theme_font_size_override("font_size", 12)
 		desc.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
 		v.add_child(desc)
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 38)
+		btn.custom_minimum_size = Vector2(0, 34)
 		btn.text = "보석 %d★로 구매" % cost
 		btn.disabled = gems < cost
-		LobbyTheme.style_button(btn, Color("1d244a"), Color("8fd8ff"), Color.WHITE, 8, 15)
+		LobbyTheme.style_button(btn, Color("1d244a"), Color("8fd8ff"), Color.WHITE, 8, 14)
 		btn.pressed.connect(func() -> void:
 			var res := DailyShop.buy_exchange(App.profile, oid)
 			if bool(res.ok):
@@ -356,6 +361,65 @@ func _build_exchange(pal: Dictionary) -> void:
 			else:
 				_status_lbl.text = String(res.reason))
 		v.add_child(btn)
+
+	# Mobile Tiered Gem IAP Store (higher price -> larger bonus gems!)
+	var ghead := Label.new()
+	ghead.text = "✦ 모바일 보석 충전소 (가격이 높을수록 추가 보석 보너스 증가 · %s)" % ("PC 버전은 무료 보상 전용" if App.pc_mode else "인앱결제")
+	ghead.add_theme_font_override("font", Fonts.ui_bold())
+	ghead.add_theme_font_size_override("font_size", 15)
+	ghead.add_theme_color_override("font_color", Color("8fd8ff"))
+	scol.add_child(ghead)
+
+	var ggrid := GridContainer.new()
+	ggrid.columns = 3
+	ggrid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ggrid.add_theme_constant_override("h_separation", 10)
+	ggrid.add_theme_constant_override("v_separation", 10)
+	scol.add_child(ggrid)
+	for pack: Dictionary in DailyShop.MOBILE_GEM_PACKS:
+		var pid := String(pack.id)
+		var base_g := int(pack.base_gems)
+		var bonus_g := int(pack.bonus_gems)
+		var total_g := DailyShop.mobile_gem_pack_total(pack)
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bd := Color("ffdf6b") if bonus_g >= 1500 else Color("8fd8ff")
+		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), bd, 2 if bonus_g >= 1500 else 1, 10, 12, 8))
+		ggrid.add_child(card)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 4)
+		card.add_child(v)
+		var ptag := Label.new()
+		ptag.text = "모바일 IAP · %s" % String(pack.tag)
+		ptag.add_theme_font_override("font", Fonts.ui_bold())
+		ptag.add_theme_font_size_override("font_size", 11)
+		ptag.add_theme_color_override("font_color", Color("ffdf6b") if bonus_g > 0 else Color("8fd8ff"))
+		v.add_child(ptag)
+		var ptitle := Label.new()
+		ptitle.text = "%s (%s★)" % [String(pack.name), Badges.with_commas(total_g)]
+		ptitle.add_theme_font_override("font", Fonts.ui_bold())
+		ptitle.add_theme_font_size_override("font_size", 15)
+		v.add_child(ptitle)
+		var pdesc := Label.new()
+		pdesc.text = "기본 %s★%s" % [Badges.with_commas(base_g), (" + 추가 보너스 %s★!" % Badges.with_commas(bonus_g)) if bonus_g > 0 else ""]
+		pdesc.add_theme_font_size_override("font_size", 12)
+		pdesc.add_theme_color_override("font_color", Color("7dffb0") if bonus_g > 0 else Color(0.84, 0.88, 0.96))
+		v.add_child(pdesc)
+		var pbtn := Button.new()
+		pbtn.custom_minimum_size = Vector2(0, 34)
+		pbtn.text = "%s (모바일 전용)" % String(pack.price_text) if App.pc_mode else "%s 결제" % String(pack.price_text)
+		pbtn.disabled = App.pc_mode
+		LobbyTheme.style_button(pbtn, Color("1d3258"), bd, Color.WHITE, 8, 13)
+		pbtn.pressed.connect(func() -> void:
+			var res := DailyShop.grant_mobile_gem_pack(App.profile, pid, App.pc_mode)
+			if bool(res.ok):
+				App.save_meta()
+				_status_lbl.text = "보석 +%s★ 충전 완료!" % Badges.with_commas(int(res.gems))
+				refresh()
+				meta_changed.emit()
+			else:
+				_status_lbl.text = String(res.reason))
+		v.add_child(pbtn)
 
 func _build_themes(pal: Dictionary) -> void:
 	var active_id := String(App.profile.get("active_theme", "cyber_violet"))

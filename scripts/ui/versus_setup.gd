@@ -4,6 +4,7 @@ extends Control
 ## Rules and numbers: scripts/mp/versus_rules.gd. A plain first version: the menu redesign (P8-00/01) will restyle it.
 
 signal confirmed(mode: String, bot_level: String)
+signal browse_rooms_requested
 signal closed
 
 const Rules = preload("res://scripts/mp/versus_rules.gd")
@@ -47,6 +48,7 @@ func _ready() -> void:
 	column.add_child(note)
 	var go := _plate(column, "기체 고르기  /  ENTER", func() -> void: confirmed.emit(mode, bot_level))
 	go.set("primary", true)
+	_plate(column, "🌐  공개 / 일부 공개 멀티 방 찾기", func() -> void: browse_rooms_requested.emit())
 	_plate(column, "뒤로  /  ESC", func() -> void: closed.emit())
 	go.grab_focus()
 	_refresh()
