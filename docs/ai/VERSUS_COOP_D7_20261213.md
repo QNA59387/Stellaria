@@ -12,8 +12,9 @@ line. Each line says where the value lives. The user's own earlier decisions (MO
 | Sabotage cards and progress view (P11-03) | built |
 | Online rooms, friends, real-time relay (P11-04 … P11-06) | not built: needs the Cloudflare Durable Object (cost approval and deploy are the user's, 3-1 #1) and two devices to test |
 | 협동 rules layer (part of P12-02) | built and tested: scripts/mp/coop_rules.gd, RunState `coop_pilots` (enemy health and spawns) |
-| Multi-pilot field (P12-01 ★) | not built: the one-ship field is wired through ~417 uses of the player position in 38 files; the plan asks for this as its own bundle with a full regression and a fresh-context review |
-| Local 협동 game with bots (rest of P12-02), host network (P12-03/04) | not built: they stand on P12-01 |
+| Multi-pilot field (P12-01 ★) | built and ★-reviewed (2026-12-14): `scripts/mp/pilot_state.gd`, shared-field `RunState` coordinator, all combat modules targeting nearest alive pilot, `tests/multi_pilot_test.gd` 47/0 |
+| Local 협동 game with bots (rest of P12-02) | built and tested (2026-12-14): menu `협동 · 봇과 함께` → `CoopSetup` → ship → shared field (`CoopMatch` ally bots, wingman/revive rendering in `world.gd`, `CoopHud` board/vote/contribution report, `tests/coop_match_test.gd` 43/0) |
+| Host network (P12-03/04) | not built: needs server deploy (3-1 #1) and two devices to test |
 
 ## 대결 (P11-01 … P11-03)
 
@@ -90,14 +91,17 @@ and the two new score-linked cards remain allowed in 대결 by default (open for
 | Special cards | **decided** the team's, by vote; default: one vote per pilot per pick, a special draw keeps its three picks, a tie or no vote is random among the tied | `vote`, `SPECIAL_PICKS` |
 | Scores | each pilot their own; a 점수 배율 special counts only for its owner (plan proposal) | `kill_score` |
 | Difficulty | per extra pilot: enemy health +60%, spawns +25% (plan proposal); the kill score keeps its one-pilot value | `hp_scale`, `spawn_gap_scale`, RunState `coop_pilots` |
-| Contribution | damage, kills, boss damage, revives, hits taken; ranked by damage with each pilot's share | `new_tally` / `add` / `report` |
+| Contribution | damage, kills, boss damage, revives, hits taken; ranked by damage with each pilot's share | `new_tally` / `add` / `report`, `coop_hud.gd` |
+| Downed & revive | downed pilot stays on field (team wipe only if all pilots are downed); an alive teammate staying within `75 px` for `2.5 s` revives them at `50%` HP with `1.0 s` invulnerability & meteor shove (progress decays at `0.5x` if helper leaves) | `run_state.gd` `COOP_REVIVE_*` / `_step_coop_revives` |
+| Ally bots | 2..4 pilots, distinct ships; reuses `VersusRules.BOT_LEVELS` (`easy`/`normal`/`hard`); bots prioritize rescuing downed allies (especially the human), dodge shots/hazards, maintain `85 px` spacing, auto-pick level-up cards, and auto-vote specials | `coop_match.gd` |
+| Start upgrade & records | none in 협동 (equal footing with bots); co-op runs are not saved to solo ranking or difficulty unlocks | `run.gd` `_ready`, `_physics_process`, `_show_result` |
 
 ## What the user is asked to check
 
 1. 10-minute limit and the 2v2 sum.
 2. The five sabotage cards, their strength and time, and the leader-targeting rule.
 3. Bot levels (쉬움/보통/어려움 as above).
-4. No start upgrade in 대결.
-5. P5-02 score-linked cards (wanted, not built): allowed in 대결 or solo only.
+4. No start upgrade in 대결 / 협동.
+5. P5-02 score-linked cards (built 2026-12-14): curve/caps and whether allowed in 대결 or solo only.
 6. Co-op difficulty +60% health / +25% spawns per extra pilot.
-7. Whether to start P12-01 (multi-pilot field) next: it is the step that makes 협동 playable.
+7. Co-op revive defaults (75 px radius, 2.5 s hold, 50% HP, 1.0 s invulnerability) and ally bot strength/feel.

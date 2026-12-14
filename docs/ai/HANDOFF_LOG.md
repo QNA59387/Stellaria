@@ -2519,3 +2519,23 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Build playable local 협동 with bots (`scripts/mp/coop_match.gd`, world wingman rendering, `coop_setup.gd`, `coop_hud.gd`, menu & `run.gd` wiring, `tests/coop_match_test.gd`).
 - Recommended model: Gemini 4 Neon (High) / Claude Opus.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P12-02 playable local 협동 (with ally bots) — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Complete playable local 협동 on top of `P12-01` multi-pilot field so the user can launch 2..4-pilot co-op with ally bots directly from the main menu, see teammates and downed-revive rings on the shared field, draft level-up cards & vote on specials together, and view the end-of-match contribution report.
+- Completed:
+  - `scripts/mp/coop_match.gd`: Ally bot controller (`CoopMatch`) for 2..4 pilots with distinct ships (`MP-NO-DUPLICATE-SHIP`), difficulty-tiered bot policies reusing `VersusRules.BOT_LEVELS` (`easy`/`normal`/`hard`), hazard/bullet dodging, ally spacing (`ALLY_SPREAD = 85 px`), high-priority downed-teammate rescue (`REVIVE_PRIORITY_PULL = 3.4`, prioritizing human Pilot 0), automatic co-op card draft picks, automatic co-op special voting (`human_vote_special`), and `run_headless()` test harness.
+  - `scripts/combat/world.gd`: Rendered wingman ships (`_draw_coop_wingmen`) with dash trails, ally rings, compact shield bubbles, name tags, HP/shield bars, and downed ghost hulls + revive proximity rings & live progress arcs (`_draw_downed_pilot`) for both Pilot 0 and wingmen. Zero overhead when single-pilot (`not state.is_multi_pilot()`).
+  - `scripts/ui/coop_setup.gd` & `scripts/ui/coop_hud.gd`: Menu setup screen (`2인`/`3인`/`4인 협동` + `쉬움`/`보통`/`어려움` ally bots, live enemy HP/spawn scaling note) and in-run HUD (top-left team board, downed-revive notice banner, special-vote readout banner, and end-of-match contribution report from `state.coop_report()` with damage share, boss damage, kills, revives, hits taken, personal score, and replay/menu actions).
+  - `scripts/core/app.gd`, `scripts/ui/main_menu.gd`, `scripts/core/run.gd`: Wired `App.coop`, added `협동  ·  봇과 함께` main menu entry, wired `_start_coop()`, pre-tick `coop_hud.step(dt)`, co-op `perk_picker` pause policy (`state.set_pilot_perk_open`), special vote resolution on human pick, and skipped solo start-upgrades / difficulty unlocks / ranking saves in co-op.
+  - `tests/coop_match_test.gd` (43 checks) & `tests/ui_input_gate_test.gd` (updated menu DOWN traversal for the new `협동` button; 119/0).
+- Files changed: `scripts/mp/coop_match.gd` (new), `scripts/ui/coop_setup.gd` (new), `scripts/ui/coop_hud.gd` (new), `tests/coop_match_test.gd` (new), `scripts/combat/world.gd`, `scripts/core/app.gd`, `scripts/core/run.gd`, `scripts/ui/main_menu.gd`, `tests/ui_input_gate_test.gd`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/PROJECT_STATE.md`, `docs/ai/TASKS.md`, `docs/ai/VERSUS_COOP_D7_20261213.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed:
+  - Focused: `tests/coop_match_test.gd` 43/0, `tests/ui_input_gate_test.gd` 119/0, `tests/multi_pilot_test.gd` 47/0, `tests/ship_branch_lint_test.gd` 16/0, `tests/versus_test.gd` 63/0.
+  - Full headless regression `tests/run_all.sh -j 6 -t 180` (`validation/regress/20261214-120048`): **149 suites, 6,650 checks, 0 new failures, 0 flaky** (only pre-existing `perf_boss_pixel_test.gd` and `special_click_test.gd` failed).
+- Results: All co-op gameplay, bot rescue, draft/vote, UI integration, ship-branch lint, snapshot parity, and full regression checks pass.
+- Known issues: Wingman ships use standard weapon volleys & generic ultimate bursts rather than full per-ship `ShipModule` instances; co-op UI is a plain first version awaiting the P8-00/01 redesign.
+- Not verified: Human visual/feel playtest of co-op bot AI, revive ring readability, enemy HP/spawn scaling, and D7 defaults.
+- Recommended next action: User playtests `P5-02`, `P11`, and `P12-01/02` and approves/adjusts defaults (D3, D7) or provides design packets (D1, D2, D5, D6) / deploys Cloudflare worker & Durable Object for online features (`P0-03`, `P11-04..06`, `P12-03..04`).
+- Recommended model: User playtest & decisions next; then Claude Opus or Gemini 4 Neon (High) for the next unblocked bundle.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

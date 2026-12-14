@@ -3997,26 +3997,31 @@ func _draw_world() -> void:
 	# The ship is whole for the first 0.1 s of the death sequence, then it breaks up (_draw_ship_death).
 	if state.dying: _draw_ship_death()
 	var trail_t := Time.get_ticks_usec() if perf_on else 0
-	if not preview and not state.over and not state.dying: _draw_engine_trail()
+	if not preview and not state.over and not state.dying and not state.pilot0_downed: _draw_engine_trail()
 	if perf_on: _perf_add("ship_trail", trail_t)
 	if not preview and not state.over and (not state.dying or state.death_timer > state.DEATH_DURATION-0.10):
-		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
-		Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
-		draw_set_transform(Vector2.ZERO)
-		if float(state.ice_stasis) > 0.0: _draw_ice_stasis() # 순간 동결
-		if state.stat("perk_mirror") > 0:
-			var ghost: Vector2 = state.mirror_position()
-			draw_set_transform(ghost, 0.0, Vector2.ONE * DRAW_SCALE * 0.9)
-			Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
+		if state.pilot0_downed:
+			_draw_downed_pilot(pos, state.aim.angle(), state.ship_id, state.pilots[0] if not state.pilots.is_empty() else null)
+		else:
+			draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
+			Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 			draw_set_transform(Vector2.ZERO)
-			draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, false)
-		# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
-		var shield_t := Time.get_ticks_usec() if perf_on else 0
-		if state.shield_up(): _draw_shield(state.shield_draw_center(), state.shield_draw_radius()) # picture only; the hitbox stays the hull's
-		if perf_on: _perf_add("ship_shield", shield_t)
-		if _shield_break > 0.0: _draw_shield_break()
-		if state.player_burn_ticks > 0:
-			draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,false)
+			if float(state.ice_stasis) > 0.0: _draw_ice_stasis() # 순간 동결
+			if state.stat("perk_mirror") > 0:
+				var ghost: Vector2 = state.mirror_position()
+				draw_set_transform(ghost, 0.0, Vector2.ONE * DRAW_SCALE * 0.9)
+				Visuals.ship(self, Vector2.ZERO, (-state.aim).angle(), state.elapsed, false, false, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
+				draw_set_transform(Vector2.ZERO)
+				draw_arc(ghost, 30, 0, TAU, 40, Color(0.6, 0.95, 1.0, 0.6), 2, false)
+			# The bubble is exactly what the rules test hostile shots against (RunState.hit_center / hit_radius).
+			var shield_t := Time.get_ticks_usec() if perf_on else 0
+			if state.shield_up(): _draw_shield(state.shield_draw_center(), state.shield_draw_radius()) # picture only; the hitbox stays the hull's
+			if perf_on: _perf_add("ship_shield", shield_t)
+			if _shield_break > 0.0: _draw_shield_break()
+			if state.player_burn_ticks > 0:
+				draw_arc(pos,29+3*sin(state.elapsed*11),0,TAU,36,Color("ff5b1c"),3,false)
+	if not preview and not state.over and not state.dying and state.is_multi_pilot():
+		_draw_coop_wingmen()
 	if perf_on: _perf_add("sec_ship", sec_t); sec_t = Time.get_ticks_usec()
 	for flash: Dictionary in flashes:
 		var color := Color("70f5c2")
@@ -4346,3 +4351,72 @@ func _draw_hack_flash(flash: Dictionary) -> void:
 			for k in 6:
 				var d: Vector2 = Vector2.from_angle(float(k) * TAU / 6.0)
 				draw_line(at + d * 6.0, at + d * (6.0 + 18.0 * u), Color(HACK_GLOW, 1.0 - u), 2.0, true)
+
+const COOP_ALLY_COLORS := [Color(0.45, 0.9, 1.0), Color(0.48, 1.0, 0.68), Color(1.0, 0.82, 0.42), Color(0.86, 0.62, 1.0)]
+
+## Co-op wingmen (P12-01/02): dash ribbon, hull, ally aura/shield, compact health bar, or downed revive ring.
+func _draw_coop_wingmen() -> void:
+	for i in range(1, state.pilots.size()):
+		var p: RefCounted = state.pilots[i]
+		var pos := Vector2(p.pos)
+		var sid := String(p.ship_id)
+		var style: Dictionary = state.Ships.style_of(sid)
+		var tint: Color = COOP_ALLY_COLORS[i % COOP_ALLY_COLORS.size()]
+		var trail: Array = p.dash_trail
+		if trail.size() > 1:
+			for k in trail.size() - 1:
+				var a: Vector2 = trail[k].pos
+				var b: Vector2 = trail[k + 1].pos
+				var fa: float = clampf(float(trail[k].life) / float(state.DASH_TRAIL_LIFE), 0.0, 1.0)
+				draw_line(a, b, Color(tint, 0.65 * fa), 3.0 * fa + 1.0, false)
+		if bool(p.downed):
+			_draw_downed_pilot(pos, Vector2(p.aim).angle(), sid, p)
+			continue
+		# Subtle ally ring under the wingman hull so teammates read clearly in dense fights.
+		draw_arc(pos, 26.0, 0.0, TAU, 36, Color(tint, 0.35), 2.0, false)
+		draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3)
+		Visuals.ship(self, Vector2.ZERO, Vector2(p.aim).angle(), real_elapsed, float(p.invincible) > 0.0, Vector2(p.velocity).length_squared() > 400.0, style.merged({"scale": App.ship_scale}))
+		draw_set_transform(Vector2.ZERO)
+		if bool(p.shield_up()):
+			var look: Array = state.SHIELD_LOOK.get(sid, [6.0, 24.0])
+			var sr: float = float(look[1]) * float(state.HULL_DRAW) * float(App.ship_scale) * float(state.SHIELD_MARGIN)
+			var part: float = clampf(float(p.shield) / maxf(1.0, float(p.stat("shield"))), 0.0, 1.0)
+			var tone := _shield_tone(part)
+			draw_circle(pos, sr, Color(tone, 0.07))
+			draw_arc(pos, sr, 0.0, TAU, 40, Color(tone, 0.72), 2.0, false)
+		if float(p.ult_guard) > 0.0:
+			draw_arc(pos, 38.0 + 2.5 * sin(real_elapsed * 8.0), 0.0, TAU, 36, Color(0.5, 1.0, 0.8, 0.7), 3.0, false)
+		# Compact name tag + HP/shield bar above the wingman.
+		var bar_w := 44.0
+		var top_y := pos.y - 34.0
+		var tag := String(p.name)
+		draw_string_outline(UI_FONT, Vector2(pos.x - 50.0, top_y - 6.0), tag, HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12, 3, Color(0.0, 0.0, 0.0, 0.85))
+		draw_string(UI_FONT, Vector2(pos.x - 50.0, top_y - 6.0), tag, HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12, tint.lightened(0.2))
+		var hp_part := clampf(float(p.hp) / maxf(1.0, float(p.max_hp)), 0.0, 1.0)
+		draw_rect(Rect2(pos.x - bar_w * 0.5, top_y, bar_w, 4.0), Color(0.05, 0.08, 0.14, 0.85))
+		draw_rect(Rect2(pos.x - bar_w * 0.5, top_y, bar_w * hp_part, 4.0), Color(0.32, 0.95, 0.62))
+		var max_sh := float(p.stat("shield"))
+		if max_sh > 0.0:
+			var sh_part := clampf(float(p.shield) / max_sh, 0.0, 1.0) if float(p.shield_lock) <= 0.0 else 0.0
+			draw_rect(Rect2(pos.x - bar_w * 0.5, top_y + 5.0, bar_w, 2.5), Color(0.05, 0.08, 0.14, 0.75))
+			if sh_part > 0.0:
+				draw_rect(Rect2(pos.x - bar_w * 0.5, top_y + 5.0, bar_w * sh_part, 2.5), Color(0.35, 0.82, 1.0))
+
+## A downed co-op pilot: dimmed ghost hull, proximity revive zone, and live revive progress arc.
+func _draw_downed_pilot(at: Vector2, angle: float, sid: String, pilot: RefCounted) -> void:
+	var pulse := 0.5 + 0.5 * sin(real_elapsed * 5.0)
+	var r := float(state.COOP_REVIVE_RADIUS)
+	var progress := clampf(float(pilot.revive_progress) / float(state.COOP_REVIVE_TIME), 0.0, 1.0) if pilot != null else 0.0
+	var style: Dictionary = state.Ships.style_of(sid)
+	draw_set_transform(at, 0.0, Vector2.ONE * DRAW_SCALE * 1.25)
+	Visuals.ship(self, Vector2.ZERO, angle, real_elapsed, false, false, style.merged({"scale": App.ship_scale, "ghost": Color(1.0, 0.42, 0.46, 0.45 + 0.15 * pulse)}))
+	draw_set_transform(Vector2.ZERO)
+	draw_circle(at, r, Color(0.35, 0.95, 0.65, 0.08) if progress > 0.0 else Color(1.0, 0.35, 0.4, 0.06 + 0.04 * pulse))
+	draw_arc(at, r, 0.0, TAU, 56, Color(1.0, 0.45, 0.5, 0.5 + 0.3 * pulse), 2.0, false)
+	if progress > 0.0:
+		draw_arc(at, r, -PI * 0.5, -PI * 0.5 + TAU * progress, 56, Color(0.45, 1.0, 0.72, 0.95), 4.5, false)
+		glows.append([at, r * 1.15, Color(0.45, 1.0, 0.72, 0.25)])
+	var who := String(pilot.name) if pilot != null else "나"
+	var label := ("%s 부활 중 %d%%" % [who, roundi(progress * 100.0)]) if progress > 0.0 else ("%s 다운 · 접근해 부활" % who)
+	draw_string_outline(UI_FONT, Vector2(at.x - 95.0, at.y - 42.0), label, HORIZONTAL_ALIGNMENT_CENTER, 190.0, 13, 3, Color(0, 0, 0, 0.9))
+	draw_string(UI_FONT, Vector2(at.x - 95.0, at.y - 42.0), label, HORIZONTAL_ALIGNMENT_CENTER, 190.0, 13, Color(0.55, 1.0, 0.75) if progress > 0.0 else Color(1.0, 0.65, 0.65))

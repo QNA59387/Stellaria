@@ -39,10 +39,15 @@ const XpBar = preload("res://scripts/ui/xp_bar.gd")
 const ParryChip = preload("res://scripts/ui/parry_chip.gd")
 const VersusMatch = preload("res://scripts/mp/versus_match.gd")
 const VersusHud = preload("res://scripts/ui/versus_hud.gd")
+const CoopMatch = preload("res://scripts/mp/coop_match.gd")
+const CoopHud = preload("res://scripts/ui/coop_hud.gd")
 var state := State.new()
 ## 대결 against bots (P11-02): the match and its board; null in an ordinary run. A 대결 is never recorded or ranked.
 var versus_match: RefCounted = null
 var versus_hud: Control = null
+## 협동 with ally bots (P12-01/02): shared multi-pilot match and HUD; null in an ordinary run. Never recorded or ranked.
+var coop_match: RefCounted = null
+var coop_hud: Control = null
 var overlay_style: StyleBoxFlat
 var hud: Label
 var health: Control
@@ -174,14 +179,15 @@ var card_buttons: Array[Button] = []
 
 func _ready() -> void:
 	var versus_on: bool = not App.versus.is_empty() and not App.tutorial_mode
-	var versus_seed := randi_range(1, 999999)
-	state.setup(App.source_catalog, versus_seed if versus_on else -1) # a 대결 shares one seed between all its fields
+	var coop_on: bool = not App.coop.is_empty() and not versus_on and not App.tutorial_mode
+	var match_seed := randi_range(1, 999999)
+	state.setup(App.source_catalog, match_seed if (versus_on or coop_on) else -1) # a 대결 / 협동 uses an explicit seed
 	state.upgrade_sound_deferred = true # the lift's result sound plays at the flash (_sound_lift, P5-03)
 	state.difficulty_id = App.difficulty
 	state.apply_ship(App.selected_ship)
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
-	if versus_on: state.start_upgrade = "" # every pilot starts alike in a 대결 (the bots have no start upgrade)
+	if versus_on or coop_on: state.start_upgrade = "" # every pilot starts alike in 대결 / 협동 (bots have no start upgrade)
 	state.stamina = state.max_stamina() # a start upgrade may add a dash cell
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
@@ -220,10 +226,11 @@ func _ready() -> void:
 		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
 		_boss_cards(kind))
 	state.finished.connect(_show_result)
-	if versus_on: _start_versus(versus_seed)
+	if versus_on: _start_versus(match_seed)
+	elif coop_on: _start_coop(match_seed)
 	_build_audio()
 	_update_hud()
-	if versus_on: App.ask_start_upgrade = false
+	if versus_on or coop_on: App.ask_start_upgrade = false
 	if tutorial == null and App.ask_start_upgrade:
 		App.ask_start_upgrade = false
 		_open_start_upgrades()
@@ -449,11 +456,11 @@ var _difficulty_opened := false
 var _score_opened := false
 
 func _physics_process(dt: float) -> void:
-	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null and versus_match == null:
+	if not _difficulty_opened and state != null and state.final_boss_defeated_at >= 0.0 and tutorial == null and versus_match == null and coop_match == null:
 		_difficulty_opened = true
 		App.unlock_difficulty(State.Difficulty.unlocks_after(String(state.difficulty_id)))
 	# 불가능 opens the moment the score passes 1,000,000 on 어려움 (kept even if the run is lost afterwards).
-	if not _score_opened and state != null and tutorial == null and versus_match == null:
+	if not _score_opened and state != null and tutorial == null and versus_match == null and coop_match == null:
 		var by_score: String = State.Difficulty.unlocks_by_score(String(state.difficulty_id), int(state.score))
 		if by_score != "":
 			_score_opened = true
@@ -494,6 +501,7 @@ func _physics_process(dt: float) -> void:
 					break
 	_update_music(dt)
 	_perf_accumulate("run_pre", run_from)
+	if coop_hud != null: coop_hud.step(dt)
 	var logic_from := Time.get_ticks_usec()
 	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
 	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
@@ -1233,13 +1241,23 @@ func _update_hud() -> void:
 	if perk_picker != null:
 		var offer: Array = state.perk_choices() if tutorial == null and modal_kind == "" and state.cards.is_empty() and (not state.paused or _perk_paused) else []
 		perk_picker.refresh(offer, state.perk_tier, get_process_delta_time())
-		# The game stands still while the perk picker is open (user request 2026-10-23).
-		if perk_picker.open and not _perk_paused and not state.paused:
-			state.paused = true
-			_perk_paused = true
-		elif not perk_picker.open and _perk_paused:
-			_perk_paused = false
-			if modal_kind == "": state.paused = false
+		if state.is_multi_pilot():
+			# Co-op rule (CoopRules.perk_pause): the shared field pauses only while every pilot has the perk picker open.
+			var should_pause: bool = state.set_pilot_perk_open(0, perk_picker.open)
+			if should_pause and not _perk_paused and not state.paused:
+				state.paused = true
+				_perk_paused = true
+			elif not should_pause and _perk_paused:
+				_perk_paused = false
+				if modal_kind == "": state.paused = false
+		else:
+			# The game stands still while the perk picker is open (user request 2026-10-23).
+			if perk_picker.open and not _perk_paused and not state.paused:
+				state.paused = true
+				_perk_paused = true
+			elif not perk_picker.open and _perk_paused:
+				_perk_paused = false
+				if modal_kind == "": state.paused = false
 	# The parry timer shows once 빙결 반사탄 is taken (궁극 가속 is passive and has none).
 	parry_chip.visible = State.Parry.available(state) and tutorial == null
 	pause_button.visible = tutorial == null
@@ -1829,10 +1847,21 @@ func _select_card(index: int) -> void:
 	if not _card_pickable(index): return
 	var previous_ids: Array[String] = []
 	for offered: Dictionary in state.cards: previous_ids.append(String(offered.id))
+	var offered_snapshot: Array = state.cards.duplicate(true)
 	var special_pick: Dictionary = state.cards[index] if state.special_draw and index >= 0 and index < state.cards.size() else {}
 	var picked_at := Vector2.ZERO
 	if not special_pick.is_empty() and index < card_buttons.size() and is_instance_valid(card_buttons[index]): picked_at = card_buttons[index].get_global_rect().get_center()
-	if state.choose_card(index):
+	var chosen_ok := false
+	if state.special_draw and state.is_multi_pilot() and coop_match != null:
+		var winner_idx: int = coop_match.human_vote_special(index)
+		chosen_ok = winner_idx >= 0
+		if chosen_ok and winner_idx < offered_snapshot.size():
+			special_pick = offered_snapshot[winner_idx]
+			if winner_idx < card_buttons.size() and is_instance_valid(card_buttons[winner_idx]):
+				picked_at = card_buttons[winner_idx].get_global_rect().get_center()
+	else:
+		chosen_ok = state.choose_card(index)
+	if chosen_ok:
 		if not special_pick.is_empty(): _special_gain_fx(special_pick, picked_at)
 		if state.cards.is_empty():
 			card_key = ""
@@ -2097,6 +2126,13 @@ func _show_result() -> void:
 		overlay.hide()
 		versus_hud.on_human_out()
 		return
+	if coop_hud != null:
+		# End of a 협동 match: no solo record; show the team contribution report.
+		App.remember_discovered(state.discovered)
+		modal_kind = "coop_result"
+		overlay.hide()
+		coop_hud.show_result()
+		return
 	App.remember_discovered(state.discovered)
 	if not result_prepared:
 		result_prepared = true
@@ -2139,6 +2175,31 @@ func versus_finished() -> void:
 	if is_instance_valid(perk_picker): perk_picker.hide()
 	overlay.hide()
 	modal_kind = "versus_result"
+
+## Starts the 협동 match chosen on the menu: ally bots join this RunState on one shared field (P12-01/02).
+func _start_coop(seed_value: int) -> void:
+	var count := int(App.coop.get("pilots", 2))
+	var level := String(App.coop.get("bot_level", "normal"))
+	coop_match = CoopMatch.create(state, count, App.selected_ship, seed_value, level, true)
+	var layer := CanvasLayer.new()
+	layer.name = "CoopLayer"
+	layer.layer = 30
+	add_child(layer)
+	coop_hud = CoopHud.new()
+	coop_hud.name = "CoopHud"
+	coop_hud.theme = Theme.new()
+	coop_hud.theme.default_font = Fonts.ui()
+	coop_hud.theme.set_font("font", "Button", Fonts.button())
+	coop_hud.setup(self, coop_match)
+	layer.add_child(coop_hud)
+
+## The 협동 match is over: close open modals under the contribution report.
+func coop_finished() -> void:
+	card_key = ""
+	_card_warn_edge(false, 0.0)
+	if is_instance_valid(perk_picker): perk_picker.hide()
+	overlay.hide()
+	modal_kind = "coop_result"
 
 func _result_store() -> RefCounted:
 	return ScoreStore.new(App.score_store_path)

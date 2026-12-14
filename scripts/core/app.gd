@@ -20,6 +20,9 @@ var tutorial_mode := false
 ## Set by the menu's 대결 entry: {mode, bot_level} (scripts/mp/versus_rules.gd); the next Run scene is a 대결 against bots and
 ## is not recorded. Empty for a normal sortie (the menu clears it).
 var versus: Dictionary = {}
+## Set by the menu's 협동 entry: {pilots, bot_level} (scripts/mp/coop_match.gd); the next Run scene is a local co-op match
+## with ally bots on one shared field and is not recorded. Empty for a normal sortie (the menu clears it).
+var coop: Dictionary = {}
 ## The sortie's difficulty (settings.json) and the ones open so far (the profile; Difficulty; 2026-12-11 user: 쉬움 and 보통 first, the rest
 ## after the final boss).
 var difficulty := "normal"
