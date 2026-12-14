@@ -165,11 +165,10 @@ static func toggle_party_member(profile: Dictionary, friend_tag: String) -> Dict
 	party.append(friend_tag)
 	return {"ok": true, "in_party": true, "reason": ""}
 
-## Rich BBCode for rendering gradient / Drive-style player names in Profile & Chat.
-static func styled_name_bbcode(profile: Dictionary) -> String:
-	var cos := ensure(profile)
-	var nick := String(cos.get("nickname", "조종사"))
-	var st := active_name_style(profile)
+## Rich BBCode for rendering gradient / Drive-style player names for any nickname + style ID.
+static func styled_name_for(nickname: String, style_id: String) -> String:
+	var nick := nickname if nickname != "" else "조종사"
+	var st := name_style_by_id(style_id)
 	var c1: Color = st.c1
 	var c2: Color = st.c2
 	var out := ""
@@ -179,3 +178,10 @@ static func styled_name_bbcode(profile: Dictionary) -> String:
 		var col := c1.lerp(c2, t)
 		out += "[color=#%s]%s[/color]" % [col.to_html(false), nick.substr(i, 1)]
 	return out
+
+## Rich BBCode for rendering gradient / Drive-style player names in Profile & Chat.
+static func styled_name_bbcode(profile: Dictionary) -> String:
+	var cos := ensure(profile)
+	var nick := String(cos.get("nickname", "조종사"))
+	var st := active_name_style(profile)
+	return styled_name_for(nick, String(st.id))

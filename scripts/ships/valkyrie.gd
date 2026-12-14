@@ -13,10 +13,10 @@ extends "res://scripts/ships/ship_module.gd"
 ##   • Any new enemy hit during Ult instantly jumps to max 4 marks!
 ##   • Reverts cleanly to pre-ult mark/axe counts after 3.0s!
 
-const CLEAVE_RANGE := 215.0
+const CLEAVE_RANGE := 128.0 # slightly larger than PLAYER_ORBIT_R (96.0)
 const CLEAVE_HALF_ARC := PI * 0.5 # 180-degree frontal arc
 const CLEAVE_COOLDOWN := 0.58
-const CLEAVE_DMG := 1.45
+const CLEAVE_DMG := 1.95
 
 const MAX_ENEMY_MARKS := 4
 const MAX_PLAYER_AXES := 8
@@ -120,7 +120,7 @@ func fire(target: Dictionary, dt: float) -> void:
 	dir = dir.normalized()
 	s.aim = dir
 	var twin := _su("su_valkyrie_twin")
-	_perform_cleave(dir, 1.10 if twin else CLEAVE_DMG)
+	_perform_cleave(dir, 1.35 if twin else CLEAVE_DMG)
 	if twin:
 		_twin_slash_timer = 0.11
 		_twin_slash_dir = dir
@@ -199,7 +199,7 @@ func step(dt: float) -> void:
 	if _twin_slash_timer > 0.0:
 		_twin_slash_timer = maxf(0.0, _twin_slash_timer - dt)
 		if _twin_slash_timer <= 0.0 and not s.dying and not s.over:
-			_perform_cleave(_twin_slash_dir, 1.10)
+			_perform_cleave(_twin_slash_dir, 1.35)
 	# su_valkyrie_vortex: during ult, orbiting axes intercept nearby hostile shots & throw free mark axes every 0.1s!
 	if ult_time > 0.0 and _su("su_valkyrie_vortex"):
 		if player_axes > 0:

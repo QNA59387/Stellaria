@@ -173,7 +173,7 @@ const UPGRADES := {
 			"desc": "궁극기 수축 시간 3.0초 → 1.5초 단축 · 시전 중 대쉬 금지 해제\n궁극기 시전 중 피격 취소 1회 면역"},
 	],
 	"valkyrie": [
-		{"id": "su_valkyrie_twin", "name": "쌍격 참격", "desc": "180도 도끼 베기가 '슈슉' 2연타(각 110% · 110%)로 발동\n베기 사거리 +30%"},
+		{"id": "su_valkyrie_twin", "name": "쌍격 참격", "desc": "180도 도끼 베기가 '슈슉' 2연타(각 135% · 135%)로 발동\n베기 사거리 +30%"},
 		{"id": "su_valkyrie_thorns", "name": "가시 흉갑", "desc": "방어막이 있을 때 받는 피해 추가 -30% (고유 포함 총 -60%)\n몸통 충돌 시 공격력 200% 반격 피해"},
 		{"id": "su_valkyrie_pierce", "name": "관통 투척", "desc": "투척 도끼가 적을 무한 관통하며 확정 치명타 적용", "note": "발키리의 유일한 관통 수단"},
 		{"id": "su_valkyrie_orbit", "name": "무한 궤도", "unlock_level": 10,

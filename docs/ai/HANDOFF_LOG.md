@@ -2775,3 +2775,22 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Claude handoff for visual design polish, full verification sweep, and optional C++ GDExtension compilation (`docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md`).
 - Recommended model: Claude Opus (for design/verification/C++ hot-path migration) or Gemini 4 Neon (Medium) for quick tweaks.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — PLAYTEST-FIXES-THEME-CODEX-PROFILE-VALKYRIE — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Resolve user playtest crashes and UI/gameplay feedback: full-tab live UI theme preview with auto-reset on tab leave and bespoke animated atmospheres per tier, fix lobby Codex crashes and rebuild on in-game `CodexBook`, add Drive Nameplate & Profile Card live preview to `ModalProfile`, tighten Valkyrie basic cleave range and boost base damage, verify sortie launch stability, and measure ship Lv.0->Lv.30 grind time.
+- Completed:
+  - Live UI Theme Preview & Bespoke Atmospheres: `scripts/meta/daily_shop.gd`, `scripts/ui/lobby_theme.gd`, `scripts/ui/theme_atmosphere.gd`, `scripts/ui/tab_shop.gd`, `scripts/ui/main_menu.gd` — live full-lobby theme preview via `LobbyTheme.preview_theme_id` (including Christmas BGM preview), auto-reset on leaving Shop tab or theme subtab, fixed 86px top preview strip overlap, and 8 distinct animated atmospheres (`snow` with string lights & hills, `aurora`, `solar`, `matrix`, `frost`, `petals`, `crimson`, `royal`) while keeping budget themes color-only.
+  - Lobby Codex Crash Fix & `CodexBook` Rebuild: `scripts/ui/modal_codex.gd` — removed null-state `Info.tab_lines` & nonexistent `ship.color` crashes; rebuilt on actual in-game `CodexBook` (`METEORS`, `CARDS`, `BUFFS`) plus a matching two-pane 17-ship Upgrade Codex tab.
+  - Profile Cosmetic Live Preview: `scripts/meta/player_profile.gd` (`styled_name_for`), `scripts/ui/modal_profile.gd` — live top banner mix-and-match preview (`미리보기` / `미리보기 해제`) plus inline Drive gradient and card swatches.
+  - Valkyrie Cleave Tuning: `scripts/ships/valkyrie.gd`, `scripts/core/start_upgrades.gd` — `CLEAVE_RANGE` `215 -> 128px`, `CLEAVE_DMG` `1.45 -> 1.95`, `su_valkyrie_twin` `1.10+1.10 -> 1.35+1.35`.
+  - Regression Tests: `tests/new_ships_and_meta_v2_test.gd` — updated Valkyrie distances and added regression checks for `LobbyTheme.preview_theme_id`, `ModalCodex` all 4 tabs, and `ModalProfile` preview.
+- Files changed: `scripts/meta/daily_shop.gd`, `scripts/meta/player_profile.gd`, `scripts/ships/valkyrie.gd`, `scripts/core/start_upgrades.gd`, `scripts/ui/lobby_theme.gd`, `scripts/ui/theme_atmosphere.gd`, `scripts/ui/tab_shop.gd`, `scripts/ui/main_menu.gd`, `scripts/ui/modal_codex.gd`, `scripts/ui/modal_profile.gd`, `tests/new_ships_and_meta_v2_test.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `new_ships_and_meta_v2_test.gd`, `lobby_ui_test.gd`, `codex_book_test.gd`, `meta_system_test.gd`, `start_upgrades_v2_test.gd`, `ship_branch_lint_test.gd`, plus headless `scenes/main.tscn` & `scenes/run.tscn` launch smoke check across Orion/Valkyrie/Nova Core/Eclipse.
+- Results: Funplay 187/0 errors; `new_ships_and_meta_v2_test` 73/0, `lobby_ui_test` 22/0, `codex_book_test` 37/0, `meta_system_test` 94/0, `start_upgrades_v2_test` 194/0, `ship_branch_lint_test` 16/0; sortie smoke check PASS.
+- Known issues: None.
+- Not verified: Visual live playtest by user on desktop.
+- Recommended next action: User playtest of updated lobby previews, CodexBook modal, Profile previews, Valkyrie melee feel, and decision on whether to adjust ship Lv.0->Lv.30 XP curve; then Claude handoff for visual polish/C++ GDExtension build.
+- Recommended model: Claude Opus (for visual design polish, full verification, C++ hot-path migration) or Gemini 4 Neon (Medium) for XP/balance tweaks.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

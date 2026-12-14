@@ -107,6 +107,7 @@ var _menu_btn: Button
 func _ready() -> void:
 	MetaProfile.ensure(App.profile)
 	App.custom_rules = {}
+	LobbyTheme.preview_theme_id = ""
 	theme = Fonts.make_theme(20)
 	_start_menu_music()
 	var pal := LobbyTheme.palette(App.profile)
@@ -438,6 +439,10 @@ func _wire_focus_chain() -> void:
 
 func switch_tab(idx: int) -> void:
 	active_tab = clampi(idx, 0, 4)
+	if active_tab != 4 and LobbyTheme.preview_theme_id != "":
+		LobbyTheme.preview_theme_id = ""
+		if _tab_views.has(4): _tab_views[4].call("clear_preview")
+		_apply_theme_colors()
 	var titles := ["기본 강화", "스킬 트리", "전투", "기체 격납고", "상점"]
 	_tab_title_lbl.text = titles[active_tab]
 	_battle_view.visible = (active_tab == 2)
@@ -485,11 +490,21 @@ func _apply_theme_colors() -> void:
 	_bg_rect.color = pal.bg
 	_top_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.94), Color(pal.accent, 0.45), 1, 0, 18, 6))
 	_bottom_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.96), Color(pal.accent, 0.55), 2, 0, 16, 4))
+	if _profile_btn != null:
+		LobbyTheme.style_button(_profile_btn, Color(pal.bg, 0.85), Color(pal.accent2, 0.65), pal.accent2, 8, 13)
+	if _acct_lv_lbl != null:
+		_acct_lv_lbl.add_theme_color_override("font_color", pal.accent2)
 	open_button.set("neon", pal.accent)
 	open_button.set("fill_col", Color(pal.panel, 0.96))
 	_coin_pill.set("bg", pal.bg)
+	_coin_pill.set("accent", pal.accent)
+	_coin_pill.queue_redraw()
 	_gem_pill.set("bg", pal.bg)
+	_gem_pill.set("accent", pal.accent)
+	_gem_pill.queue_redraw()
 	_ticket_pill.set("bg", pal.bg)
+	_ticket_pill.set("accent", pal.accent)
+	_ticket_pill.queue_redraw()
 	_refresh_nav_styles()
 	_refresh_lobby()
 
@@ -582,7 +597,8 @@ func _start_menu_music() -> void:
 
 func _sync_menu_music() -> void:
 	if DisplayServer.get_name() == "headless": return
-	var wanted := MusicDirector.key_for_lobby(App.profile)
+	var cur_pal := LobbyTheme.palette(App.profile)
+	var wanted := "christmas" if String(cur_pal.get("id", "")) == "christmas_eve" else MusicDirector.key_for_lobby(App.profile)
 	if wanted == _menu_music_key and menu_music != null and menu_music.playing: return
 	var path := MusicDirector.stream_path(wanted)
 	if not ResourceLoader.exists(path): path = MusicDirector.stream_path("pause")

@@ -9,7 +9,11 @@ const DailyShop = preload("res://scripts/meta/daily_shop.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
 
+static var preview_theme_id := ""
+
 static func palette(profile: Dictionary) -> Dictionary:
+	if preview_theme_id != "":
+		return DailyShop.theme_by_id(preview_theme_id)
 	return DailyShop.active_theme(profile)
 
 static func box(fill: Color, border: Color, border_w: int = 2, radius: int = 10, pad_x: int = 12, pad_y: int = 8) -> StyleBoxFlat:

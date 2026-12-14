@@ -27,7 +27,16 @@ func _ready() -> void:
 
 func open_subtab(idx: int) -> void:
 	_subtab = clampi(idx, 0, 3)
+	if _subtab != 3 and LobbyTheme.preview_theme_id != "":
+		LobbyTheme.preview_theme_id = ""
+		_preview_theme_id = ""
+		palette_changed.emit()
 	refresh()
+
+func clear_preview() -> void:
+	_preview_theme_id = ""
+	if LobbyTheme.preview_theme_id != "":
+		LobbyTheme.preview_theme_id = ""
 
 func _build() -> void:
 	var col := VBoxContainer.new()
@@ -423,79 +432,77 @@ func _build_exchange(pal: Dictionary) -> void:
 
 func _build_themes(pal: Dictionary) -> void:
 	var active_id := String(App.profile.get("active_theme", "cyber_violet"))
-	if _preview_theme_id == "": _preview_theme_id = active_id
-	var prev_t := DailyShop.theme_by_id(_preview_theme_id)
+	var preview_active := LobbyTheme.preview_theme_id != ""
+	var shown_id := LobbyTheme.preview_theme_id if preview_active else active_id
+	_preview_theme_id = shown_id
+	var prev_t := DailyShop.theme_by_id(shown_id)
 
 	var top_row := HBoxContainer.new()
+	top_row.custom_minimum_size = Vector2(0, 86)
 	top_row.add_theme_constant_override("separation", 12)
 	_body.add_child(top_row)
 
 	var preview_panel := PanelContainer.new()
 	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preview_panel.custom_minimum_size = Vector2(0, 108)
-	preview_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(prev_t.bg, 0.96), prev_t.accent, 2, 12, 14, 10))
+	preview_panel.custom_minimum_size = Vector2(0, 86)
+	preview_panel.clip_contents = true
+	preview_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(prev_t.bg, 0.94), prev_t.accent, 2, 12, 14, 8))
 	top_row.add_child(preview_panel)
 
 	var pv := HBoxContainer.new()
-	pv.add_theme_constant_override("separation", 14)
+	pv.add_theme_constant_override("separation", 12)
 	preview_panel.add_child(pv)
 
 	var p_info := VBoxContainer.new()
 	p_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	p_info.add_theme_constant_override("separation", 4)
+	p_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	p_info.add_theme_constant_override("separation", 3)
 	pv.add_child(p_info)
 	var p_tag := Label.new()
-	var atmo := String(prev_t.get("atmosphere", ""))
-	var atmo_kr := " · ❄ 눈 내리는 전체 분위기" if atmo == "snow" else (" · 🌸 벚꽃 흩날림" if atmo == "petals" else (" · ✨ 오로라 빛줄기" if atmo == "aurora" else ""))
-	p_tag.text = "👁 실시간 테마 미리보기: %s%s" % [String(prev_t.name), atmo_kr]
+	var tier_t := String(prev_t.get("tier_tag", ""))
+	p_tag.text = ("👁 전체 화면 미리보기 적용 중: %s [%s]" if preview_active else "✦ 현재 적용 테마: %s [%s]") % [String(prev_t.name), tier_t]
 	p_tag.add_theme_font_override("font", Fonts.ui_bold())
 	p_tag.add_theme_font_size_override("font_size", 15)
 	p_tag.add_theme_color_override("font_color", prev_t.accent2)
 	p_info.add_child(p_tag)
 	var p_desc := Label.new()
-	p_desc.text = String(prev_t.desc)
+	p_desc.text = String(prev_t.desc) + ("  (다른 탭 이동 시 자동 해제)" if preview_active else "  · 미리보기를 누르면 현재 탭 전체 분위기가 즉시 바뀝니다.")
 	p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	p_desc.add_theme_font_size_override("font_size", 12)
 	p_desc.add_theme_color_override("font_color", prev_t.text)
 	p_info.add_child(p_desc)
 
-	var p_mock := PanelContainer.new()
-	p_mock.custom_minimum_size = Vector2(210, 82)
-	p_mock.add_theme_stylebox_override("panel", LobbyTheme.box(Color(prev_t.panel, 0.94), prev_t.accent2, 2, 10, 10, 8))
-	pv.add_child(p_mock)
-	var mv := VBoxContainer.new()
-	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	mv.add_theme_constant_override("separation", 5)
-	p_mock.add_child(mv)
-	var ml := Label.new()
-	ml.text = "STELLARIA"
-	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ml.add_theme_font_override("font", Fonts.ui_bold())
-	ml.add_theme_font_size_override("font_size", 14)
-	ml.add_theme_color_override("font_color", prev_t.text)
-	mv.add_child(ml)
-	var mb := Button.new()
-	mb.text = "전투 시작 (미리보기)"
-	mb.disabled = true
-	LobbyTheme.style_button(mb, Color(prev_t.accent, 0.45), prev_t.accent2, prev_t.text, 7, 11)
-	mv.add_child(mb)
+	if preview_active:
+		var cancel_btn := Button.new()
+		cancel_btn.text = "미리보기 해제"
+		cancel_btn.custom_minimum_size = Vector2(126, 40)
+		cancel_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		LobbyTheme.style_button(cancel_btn, Color(prev_t.panel, 0.95), prev_t.accent2, prev_t.text, 8, 13)
+		cancel_btn.pressed.connect(func() -> void:
+			LobbyTheme.preview_theme_id = ""
+			_preview_theme_id = active_id
+			palette_changed.emit()
+			refresh())
+		pv.add_child(cancel_btn)
 
 	# Ship Skin Box Placeholder (3D conversion planned — no skins authored yet per user direction)
 	var skin_box := PanelContainer.new()
-	skin_box.custom_minimum_size = Vector2(315, 108)
+	skin_box.custom_minimum_size = Vector2(315, 86)
+	skin_box.clip_contents = true
 	skin_box.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.92), Color("ffdf6b", 0.72), 2, 12, 12, 8))
 	top_row.add_child(skin_box)
 	var sv := VBoxContainer.new()
+	sv.alignment = BoxContainer.ALIGNMENT_CENTER
 	sv.add_theme_constant_override("separation", 3)
 	skin_box.add_child(sv)
 	var st1 := Label.new()
 	st1.text = "📦  기체 스킨 상자 (3D 전환 준비 중)"
 	st1.add_theme_font_override("font", Fonts.ui_bold())
-	st1.add_theme_font_size_override("font_size", 14)
+	st1.add_theme_font_size_override("font_size", 13)
 	st1.add_theme_color_override("font_color", Color("ffdf6b"))
 	sv.add_child(st1)
 	var st2 := Label.new()
-	st2.text = "3D 기체 전환 완료 후 오픈 예정!\n• 하급: 색상 커스텀  • 상급+: 기체 외형·총알·사망·궁극기 이펙트 전면 개편"
+	st2.text = "하급: 색상 커스텀 · 상급+: 기체 외형·총알·사망·궁극기 이펙트 전면 개편"
 	st2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	st2.add_theme_font_size_override("font_size", 11)
 	st2.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
@@ -503,6 +510,7 @@ func _build_themes(pal: Dictionary) -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.clip_contents = true
 	_body.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 3
@@ -514,7 +522,7 @@ func _build_themes(pal: Dictionary) -> void:
 		var tid := String(t.id)
 		var owned := DailyShop.owns_theme(App.profile, tid)
 		var equipped := tid == active_id
-		var previewing := tid == _preview_theme_id
+		var previewing := preview_active and tid == LobbyTheme.preview_theme_id
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var bd: Color = t.accent2 if previewing else (t.accent if equipped else Color(t.accent, 0.45))
@@ -529,8 +537,16 @@ func _build_themes(pal: Dictionary) -> void:
 		for col: Color in [t.bg, t.panel, t.accent, t.accent2]:
 			var cr := ColorRect.new()
 			cr.color = col
-			cr.custom_minimum_size = Vector2(22, 12)
+			cr.custom_minimum_size = Vector2(20, 11)
 			swatch.add_child(cr)
+		var tbadge := Label.new()
+		tbadge.text = String(t.get("tier_tag", ""))
+		tbadge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tbadge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tbadge.add_theme_font_override("font", Fonts.ui_bold())
+		tbadge.add_theme_font_size_override("font_size", 11)
+		tbadge.add_theme_color_override("font_color", t.accent2)
+		swatch.add_child(tbadge)
 		var name_l := Label.new()
 		name_l.text = String(t.name)
 		name_l.add_theme_font_override("font", Fonts.ui_bold())
@@ -540,7 +556,7 @@ func _build_themes(pal: Dictionary) -> void:
 		var desc_l := Label.new()
 		desc_l.text = String(t.desc)
 		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_l.custom_minimum_size = Vector2(0, 38)
+		desc_l.custom_minimum_size = Vector2(0, 36)
 		desc_l.add_theme_font_size_override("font_size", 12)
 		desc_l.add_theme_color_override("font_color", Color(0.86, 0.89, 0.96))
 		v.add_child(desc_l)
@@ -549,11 +565,13 @@ func _build_themes(pal: Dictionary) -> void:
 		v.add_child(brow)
 		var pbtn := Button.new()
 		pbtn.text = "미리보기 중" if previewing else "미리보기"
-		pbtn.custom_minimum_size = Vector2(88, 34)
+		pbtn.custom_minimum_size = Vector2(90, 34)
 		pbtn.disabled = previewing
 		LobbyTheme.style_button(pbtn, Color(t.bg, 0.92), t.accent2, t.text, 7, 12)
 		pbtn.pressed.connect(func() -> void:
+			LobbyTheme.preview_theme_id = tid
 			_preview_theme_id = tid
+			palette_changed.emit()
 			refresh())
 		brow.add_child(pbtn)
 		var btn := Button.new()
@@ -565,12 +583,13 @@ func _build_themes(pal: Dictionary) -> void:
 		btn.pressed.connect(func() -> void:
 			var res := DailyShop.buy_or_equip_theme(App.profile, tid)
 			if bool(res.ok):
+				LobbyTheme.preview_theme_id = ""
 				_preview_theme_id = tid
 				App.save_meta()
 				_status_lbl.text = "[%s] 테마 적용 완료!" % String(t.name)
+				palette_changed.emit()
 				refresh()
 				meta_changed.emit()
-				palette_changed.emit()
 			else:
 				_status_lbl.text = String(res.reason))
 		brow.add_child(btn)

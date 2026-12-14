@@ -3,7 +3,7 @@
     "owner": "",
     "agent": "",
     "status": "idle",
-    "started_at": "2026-12-14",
-    "scope": "BGM Upgrade (4 new seamless stereo WAV tracks + MusicDirector routing + Lyria script) + Versus/Co-op rules (endless escalation, continue-after-win, 12s auto-revive, pause gating, host migration) + Godot 4.6 C++ GDExtension scaffold (native/stellaria_fast + NativeAccel bridge + docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md) complete on claude/project-thread-3jk0w6. Ready for Claude handoff (design/verification/C++ build).",
+    "started_at": "2026-12-15",
+    "scope": "Playtest fixes complete on claude/project-thread-3jk0w6: full-tab live UI theme preview + auto-reset + 8 bespoke theme atmospheres + overlap fix; lobby ModalCodex crash fixed and rebuilt on in-game CodexBook; ModalProfile Drive Nameplate & Profile Card live preview; Valkyrie cleave tuned to 128px / 195% (SU1 135%+135%); sortie launch smoke verified for Orion/Valkyrie/Nova Core/Eclipse.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

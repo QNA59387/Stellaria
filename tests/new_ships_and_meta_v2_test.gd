@@ -19,6 +19,7 @@ const DailyShop = preload("res://scripts/meta/daily_shop.gd")
 const PlayerProfile = preload("res://scripts/meta/player_profile.gd")
 const SeasonPass = preload("res://scripts/meta/season_pass.gd")
 const Mailbox = preload("res://scripts/meta/mailbox.gd")
+const LobbyTheme = preload("res://scripts/ui/lobby_theme.gd")
 
 var checks := 0
 var failures := 0
@@ -198,9 +199,9 @@ func verify() -> void:
 	# Valkyrie Tier 30 A (전장의 폭풍): 360-degree cleave + auto throw every 3rd cleave
 	var vp := _fresh("valkyrie")
 	vp.stats["perk_valkyrie_30a"] = 1.0
-	var ve_back: Dictionary = vp.spawn_enemy(vp.player + Vector2(-140, 0), 0)
+	var ve_back: Dictionary = vp.spawn_enemy(vp.player + Vector2(-105, 0), 0)
 	ve_back.hp = 5000.0; ve_back.max_hp = 5000.0; ve_back.speed = 0.0
-	var ve_front: Dictionary = vp.spawn_enemy(vp.player + Vector2(140, 0), 0)
+	var ve_front: Dictionary = vp.spawn_enemy(vp.player + Vector2(105, 0), 0)
 	ve_front.hp = 5000.0; ve_front.max_hp = 5000.0; ve_front.speed = 0.0
 	vp.ship_module._cleave_cd = 0.0
 	vp.ship_module.fire(ve_front, 0.016)
@@ -261,7 +262,9 @@ func verify() -> void:
 	check(vk0.ship_module.excluded({"effect": "pierce"}), "valkyrie excludes pierce cards")
 
 	var vk1 := _fresh("valkyrie"); vk1.start_upgrade = "su_valkyrie_twin"
-	var vt := _rock(vk1, vk1.player + Vector2(240, 0), 5000.0) # within +30% range (279.5px)
+	check(absf(float(vk1.ship_module.CLEAVE_RANGE) - 128.0) < 0.01 and absf(float(vk1.ship_module.CLEAVE_DMG) - 1.95) < 0.01,
+		"valkyrie base cleave is compact 128px (slightly wider than 96px orbit) with 195% base damage")
+	var vt := _rock(vk1, vk1.player + Vector2(155, 0), 5000.0) # within +30% range (166.4px)
 	vk1.ship_module._cleave_cd = 0.0
 	vk1.ship_module.fire(vt, 0.016)
 	var hp_after_1 := float(vt.hp)
@@ -338,6 +341,34 @@ func verify() -> void:
 	ec5.ship_module.on_boss_spawning(13)
 	check(ec5.ship_module.eclipse_zones.is_empty() and int(boss_explosions[0]) == 2,
 		"eclipse SU5 auto-detonates all existing zones right before real boss spawns")
+
+	# --- 8. Lobby Theme Live Preview, CodexBook Modal Crash Guard & Profile Preview ---
+	LobbyTheme.preview_theme_id = "christmas_eve"
+	var p_xmas := LobbyTheme.palette(pa)
+	check(String(p_xmas.id) == "christmas_eve" and String(p_xmas.atmosphere) == "snow",
+		"LobbyTheme.preview_theme_id overrides active lobby palette and atmosphere")
+	LobbyTheme.preview_theme_id = ""
+	check(String(LobbyTheme.palette(pa).id) == String(pa.get("ui_theme", "cyber_violet")),
+		"clearing LobbyTheme.preview_theme_id restores equipped theme")
+
+	var codex: Control = load("res://scripts/ui/modal_codex.gd").new()
+	root.add_child(codex)
+	for tab_i in 4:
+		codex.select_tab(tab_i)
+	check(codex._subtab == 3 and codex._body_host.get_child_count() == 1 and Ships.ids().size() == 17,
+		"ModalCodex opens all 4 tabs (including Cards & 17-ship Upgrades) cleanly without crash")
+	codex.queue_free()
+
+	var prof_modal: Control = load("res://scripts/ui/modal_profile.gd").new()
+	root.add_child(prof_modal)
+	prof_modal.preview_name_style("drive_solar")
+	prof_modal.preview_card("card_royal")
+	check(prof_modal._preview_style_id == "drive_solar" and prof_modal._preview_card_id == "card_royal" and prof_modal._reset_preview_btn.visible,
+		"ModalProfile previews unowned Drive Nameplate and Profile Card live in banner")
+	prof_modal.clear_preview()
+	check(prof_modal._preview_style_id == "" and prof_modal._preview_card_id == "" and not prof_modal._reset_preview_btn.visible,
+		"ModalProfile clear_preview restores equipped state")
+	prof_modal.queue_free()
 
 	print("NEW_SHIPS_AND_META_V2 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
