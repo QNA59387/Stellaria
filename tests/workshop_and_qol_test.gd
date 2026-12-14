@@ -53,7 +53,9 @@ func run() -> void:
 	var pc_res := DailyShop.grant_mobile_gem_pack(prof, "gem_pack_2", true)
 	check(not bool(pc_res.ok), "PC cannot purchase mobile-only IAP gem pack")
 	var mob_res := DailyShop.grant_mobile_gem_pack(prof, "gem_pack_2", false)
-	check(bool(mob_res.ok) and int(mob_res.gems) == 380, "Mobile grant_mobile_gem_pack grants 330+50=380 gems")
+	check(bool(mob_res.ok) and int(mob_res.gems) == 320, "Mobile grant_mobile_gem_pack grants 290+30=320 gems")
+	check(int(DailyShop.MOBILE_GEM_PACKS[0].krw) == 990 and int(DailyShop.MOBILE_GEM_PACKS[3].krw) == 9900,
+		"Cheapest gem pack is ₩990 and Galaxy Vault is ₩9,900")
 
 	# 3. Workshop code export / import & rule execution
 	var tpl: Dictionary = Workshop.templates()[0]

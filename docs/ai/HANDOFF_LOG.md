@@ -2948,3 +2948,19 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of the 50-tier Pro Pass & Quests flow.
 - Recommended model: Gemini 4 Neon (Medium).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — GEM-ECONOMY-REBALANCE-990-9900 — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Set Pro Pass cash price to ₩9,900, re-anchor Mobile Gem Packs from ₩990 (cheapest) through ₩9,900 (은하 보석 금고) to ₩59,900, align PC Special Deals gem prices, audit all gem inflation faucets, and rebalance all 7 gem sources to match the 100★ = ₩990 anchor.
+- Completed:
+  1. Store & Pro Pass Pricing (`season_pass.gd`, `daily_shop.gd`): Pro Pass `₩9,900` / `2,000★` (exact `1,000★` Pro track return preserved). Mobile Gem Packs: `₩990`(100★), `₩2,900`(320★), `₩5,900`(710★), `은하 보석 금고 ₩9,900`(1,300★), `₩29,900`(4,200★), `₩59,900`(9,000★). Special Deals PC gem costs aligned (`250★`/`600★`/`1,000★`/`1,300★`).
+  2. 7 Gem Faucets Rebalanced (`chests.gd`, `economy.gd`, `meta_progression.gd`, `achievements.gd`, `mailbox.gd`, `season_pass.gd`): Chest gems reduced ~5-7x (`1-2★`..`25-38★`), `PC_GEM_RATE` `1.5->1.2`, `DAILY_FREE_GEMS` `25->15`, Ship Level-up gems `~415->~95★/ship`, Milestones `1,910->750★`, Achievements `1,085->460★`, Mailbox `80->40★`, Free Pass `400->200★`.
+- Files changed: `scripts/meta/season_pass.gd`, `scripts/meta/daily_shop.gd`, `scripts/meta/chests.gd`, `scripts/meta/economy.gd`, `scripts/meta/meta_progression.gd`, `scripts/meta/achievements.gd`, `scripts/meta/mailbox.gd`, `tests/meta_system_test.gd`, `tests/workshop_and_qol_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)` + 4 suites (`meta_system`, `new_ships_and_meta_v2`, `workshop_and_qol`, `lobby_ui`).
+- Results: 187 scripts 0 errors; 4/4 suites PASS (0 failures).
+- Known issues: None.
+- Not verified: Live playtest feel of the tighter gem cadence over a multi-day session.
+- Recommended next action: User playtest of chests, shop pricing, and gem pacing.
+- Recommended model: Gemini 4 Neon (Medium).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

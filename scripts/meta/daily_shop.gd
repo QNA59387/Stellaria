@@ -19,7 +19,7 @@ const SPECIAL_DEALS := [
 		"id": "starter_pack",
 		"name": "초급자 스타터 패키지",
 		"tag": "1회 한정 · 초특가",
-		"gems": 180,
+		"gems": 250,
 		"mobile_price": "₩1,990",
 		"pc_visible": true,
 		"once": true,
@@ -39,7 +39,7 @@ const SPECIAL_DEALS := [
 		"id": "speed_3x",
 		"name": "3배속 즉시 해금 패스",
 		"tag": "영구 · 스킬트리 연동",
-		"gems": 450,
+		"gems": 600,
 		"mobile_price": "₩4,900",
 		"pc_visible": true,
 		"once": true,
@@ -49,7 +49,7 @@ const SPECIAL_DEALS := [
 		"id": "double_coins",
 		"name": "영구 코인 2배 패스",
 		"tag": "영구 적용 · 모든 출격",
-		"gems": 750,
+		"gems": 1000,
 		"mobile_price": "₩7,900",
 		"pc_visible": true,
 		"once": true,
@@ -59,7 +59,7 @@ const SPECIAL_DEALS := [
 		"id": "all_ships",
 		"name": "기체 전체 해금 패스",
 		"tag": "1회 한정 · 올인원",
-		"gems": 1000,
+		"gems": 1300,
 		"mobile_price": "₩9,900",
 		"pc_visible": true,
 		"once": true,
@@ -76,14 +76,14 @@ const EXCHANGE_OFFERS := [
 	{"id": "ex_l", "kind": "coins", "name": "코인 환전 (대)", "gems": 500, "amount": 8500, "desc": "500★ 보석 → 8,500 코인 (+13% 보너스)"},
 ]
 
-## Mobile IAP Gem Packs: higher price tiers grant progressively bigger bonus gems!
+## Mobile IAP Gem Packs: starts at ₩990, Galaxy Vault at ₩9,900 (anchored ₩990 = 100★ with escalating bonus %).
 const MOBILE_GEM_PACKS := [
-	{"id": "gem_pack_1", "name": "별빛 보석 주머니", "krw": 1500, "price_text": "₩1,500", "base_gems": 100, "bonus_gems": 0, "tag": "입문"},
-	{"id": "gem_pack_2", "name": "성운 보석 꾸러미", "krw": 4900, "price_text": "₩4,900", "base_gems": 330, "bonus_gems": 50, "tag": "+15% 보너스"},
-	{"id": "gem_pack_3", "name": "항성 보석 상자", "krw": 9900, "price_text": "₩9,900", "base_gems": 660, "bonus_gems": 165, "tag": "+25% 보너스"},
-	{"id": "gem_pack_4", "name": "은하 보석 금고", "krw": 19900, "price_text": "₩19,900", "base_gems": 1330, "bonus_gems": 470, "tag": "+35% 보너스"},
-	{"id": "gem_pack_5", "name": "초신성 보석 궤짝", "krw": 49900, "price_text": "₩49,900", "base_gems": 3330, "bonus_gems": 1500, "tag": "+45% 보너스"},
-	{"id": "gem_pack_6", "name": "우주 제국 보석고", "krw": 99000, "price_text": "₩99,000", "base_gems": 6600, "bonus_gems": 3630, "tag": "+55% 최고 효율"},
+	{"id": "gem_pack_1", "name": "별빛 보석 주머니", "krw": 990, "price_text": "₩990", "base_gems": 100, "bonus_gems": 0, "tag": "입문"},
+	{"id": "gem_pack_2", "name": "성운 보석 꾸러미", "krw": 2900, "price_text": "₩2,900", "base_gems": 290, "bonus_gems": 30, "tag": "+10% 보너스"},
+	{"id": "gem_pack_3", "name": "항성 보석 상자", "krw": 5900, "price_text": "₩5,900", "base_gems": 590, "bonus_gems": 120, "tag": "+20% 보너스"},
+	{"id": "gem_pack_4", "name": "은하 보석 금고", "krw": 9900, "price_text": "₩9,900", "base_gems": 990, "bonus_gems": 310, "tag": "+31% 인기"},
+	{"id": "gem_pack_5", "name": "초신성 보석 궤짝", "krw": 29900, "price_text": "₩29,900", "base_gems": 2990, "bonus_gems": 1210, "tag": "+40% 보너스"},
+	{"id": "gem_pack_6", "name": "우주 제국 보석고", "krw": 59900, "price_text": "₩59,900", "base_gems": 5990, "bonus_gems": 3010, "tag": "+50% 최고 효율"},
 ]
 
 static func mobile_gem_pack_total(pack: Dictionary) -> int:

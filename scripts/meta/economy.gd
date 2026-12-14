@@ -9,9 +9,9 @@ const FIRST_RUN_COIN_FLOOR := 250
 const COINS_PER_MINUTE := 38.0
 const MID_BOSS_COIN_BONUS := 45.0
 const FINAL_BOSS_COIN_BONUS := 100.0
-const PC_GEM_RATE := 1.5
+const PC_GEM_RATE := 1.2
 
-const DAILY_FREE_GEMS := 25
+const DAILY_FREE_GEMS := 15
 const DAILY_DOUBLE_XP_CHARGES := 2
 const REVIVE_GEM_COST := 10
 
@@ -49,27 +49,27 @@ const DIFF_MILESTONES := {
 	"easy": [
 		{"id": "easy_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "코인 기체 획득권 ×1", "vouchers": 1, "gems": 0, "tickets": 0, "ship": ""},
 		{"id": "easy_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "코인 기체 획득권 ×1", "vouchers": 1, "gems": 0, "tickets": 0, "ship": ""},
-		{"id": "easy_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 80★ · 뽑기권 3장", "vouchers": 0, "gems": 80, "tickets": 3, "ship": ""},
+		{"id": "easy_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 30★ · 뽑기권 3장", "vouchers": 0, "gems": 30, "tickets": 3, "ship": ""},
 	],
 	"normal": [
-		{"id": "normal_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "발키리 해금 · 50★", "vouchers": 0, "gems": 50, "tickets": 0, "ship": "valkyrie"},
-		{"id": "normal_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "오라클 해금 · 100★", "vouchers": 0, "gems": 100, "tickets": 0, "ship": "oracle"},
-		{"id": "normal_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
+		{"id": "normal_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "발키리 해금 · 20★", "vouchers": 0, "gems": 20, "tickets": 0, "ship": "valkyrie"},
+		{"id": "normal_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "오라클 해금 · 35★", "vouchers": 0, "gems": 35, "tickets": 0, "ship": "oracle"},
+		{"id": "normal_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 60★ · 뽑기권 5장", "vouchers": 0, "gems": 60, "tickets": 5, "ship": ""},
 	],
 	"hard": [
-		{"id": "hard_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 80★ · 뽑기권 3장", "vouchers": 0, "gems": 80, "tickets": 3, "ship": ""},
-		{"id": "hard_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
-		{"id": "hard_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 250★ · 뽑기권 8장", "vouchers": 0, "gems": 250, "tickets": 8, "ship": ""},
+		{"id": "hard_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 30★ · 뽑기권 3장", "vouchers": 0, "gems": 30, "tickets": 3, "ship": ""},
+		{"id": "hard_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 50★ · 뽑기권 5장", "vouchers": 0, "gems": 50, "tickets": 5, "ship": ""},
+		{"id": "hard_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 80★ · 뽑기권 8장", "vouchers": 0, "gems": 80, "tickets": 8, "ship": ""},
 	],
 	"nightmare": [
-		{"id": "nm_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 110★ · 뽑기권 4장", "vouchers": 0, "gems": 110, "tickets": 4, "ship": ""},
-		{"id": "nm_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 200★ · 뽑기권 6장", "vouchers": 0, "gems": 200, "tickets": 6, "ship": ""},
-		{"id": "nm_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 350★ · 뽑기권 10장", "vouchers": 0, "gems": 350, "tickets": 10, "ship": ""},
+		{"id": "nm_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 45★ · 뽑기권 4장", "vouchers": 0, "gems": 45, "tickets": 4, "ship": ""},
+		{"id": "nm_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 70★ · 뽑기권 6장", "vouchers": 0, "gems": 70, "tickets": 6, "ship": ""},
+		{"id": "nm_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 110★ · 뽑기권 10장", "vouchers": 0, "gems": 110, "tickets": 10, "ship": ""},
 	],
 	"impossible": [
-		{"id": "imp_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
-		{"id": "imp_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "이클립스 해금 · 300★", "vouchers": 0, "gems": 300, "tickets": 0, "ship": "eclipse"},
-		{"id": "imp_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 500★ · 뽑기권 12장", "vouchers": 0, "gems": 500, "tickets": 12, "ship": ""},
+		{"id": "imp_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 60★ · 뽑기권 5장", "vouchers": 0, "gems": 60, "tickets": 5, "ship": ""},
+		{"id": "imp_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "이클립스 해금 · 100★", "vouchers": 0, "gems": 100, "tickets": 0, "ship": "eclipse"},
+		{"id": "imp_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 160★ · 뽑기권 12장", "vouchers": 0, "gems": 160, "tickets": 12, "ship": ""},
 	],
 }
 

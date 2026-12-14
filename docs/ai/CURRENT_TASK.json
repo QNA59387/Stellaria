@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Unified Premium+Pro into a 50-tier Pro Pass (2,000★ or ₩14,900, +10 instant tiers, +50% pass XP, exact 1,000★ Pro gem total) and implemented Daily (4+2) / Weekly (6+4) Pass Quests with 2-tab Season Pass modal on claude/project-thread-3jk0w6.",
+    "scope": "Rebalanced entire gem economy around ₩990=100★ and ₩9,900 Galaxy Vault / Pro Pass; scaled down all 7 gem faucets (chests, PC 1.2x rate, ship level-ups, milestones, achievements, daily gems, free pass/mail) on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

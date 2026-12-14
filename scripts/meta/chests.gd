@@ -13,14 +13,15 @@ const TIER_COLORS := [
 ]
 
 ## Base rewards per tier [coins_min, coins_max, gems_min, gems_max, xp_min, xp_max, ticket_prob].
+## Rebalanced gem drops so chests feel rewarding without flooding premium currency (100★ = ₩990 anchor).
 const TIER_TABLE := [
-	{"coins": [60, 100], "gems": [6, 12], "xp": [60, 100], "ticket_prob": 0.05},
-	{"coins": [110, 170], "gems": [12, 22], "xp": [110, 170], "ticket_prob": 0.12},
-	{"coins": [180, 270], "gems": [22, 36], "xp": [180, 260], "ticket_prob": 0.22},
-	{"coins": [290, 420], "gems": [38, 60], "xp": [280, 400], "ticket_prob": 0.35},
-	{"coins": [460, 660], "gems": [65, 100], "xp": [430, 620], "ticket_prob": 0.55},
-	{"coins": [720, 1000], "gems": [110, 160], "xp": [680, 950], "ticket_prob": 1.00},
-	{"coins": [1100, 1500], "gems": [180, 260], "xp": [1050, 1450], "ticket_prob": 1.00},
+	{"coins": [60, 100], "gems": [1, 2], "xp": [60, 100], "ticket_prob": 0.05},
+	{"coins": [110, 170], "gems": [2, 4], "xp": [110, 170], "ticket_prob": 0.12},
+	{"coins": [180, 270], "gems": [4, 6], "xp": [180, 260], "ticket_prob": 0.22},
+	{"coins": [290, 420], "gems": [6, 10], "xp": [280, 400], "ticket_prob": 0.35},
+	{"coins": [460, 660], "gems": [10, 16], "xp": [430, 620], "ticket_prob": 0.55},
+	{"coins": [720, 1000], "gems": [16, 24], "xp": [680, 950], "ticket_prob": 1.00},
+	{"coins": [1100, 1500], "gems": [25, 38], "xp": [1050, 1450], "ticket_prob": 1.00},
 ]
 
 const MID_BOSS_TIER := {"easy": [0, 2], "normal": [1, 3], "hard": [2, 4], "nightmare": [3, 5], "impossible": [4, 6]}
