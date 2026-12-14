@@ -18,18 +18,20 @@ extends "res://scripts/ships/ship_module.gd"
 
 const SWITCH_LOCK := 0.5
 const RAMP_TIME := 3.0
-const RAMP_MIN := 0.38
+const RAMP_MIN := 0.55
 
-const LIGHT_RATE := 4.4 # Swift-tier rapid fire
+const LIGHT_RATE := 4.4 # Swift-tier rapid fire (single-target laser DPS)
 const LIGHT_DMG := 0.62
 const LIGHT_TRAIL_LIFE := 0.20
 const LIGHT_TRAIL_DMG := 0.10 # rebalanced base trail (su_eclipse_trail raises to 0.50s / 0.20)
 const LIGHT_RANGE := 860.0
 
-const DARK_RATE := 1.45
-const DARK_DMG := 0.85
-const DARK_BASE_SPEED := 560.0
-const DARK_COMBO_BONUS := 1.60
+const DARK_RATE := 1.75 # buffed multi-target & curved salvo cadence
+const DARK_DMG := 1.35 # strong curved piercing shots + crowd splash
+const DARK_BASE_SPEED := 660.0
+const DARK_COMBO_BONUS := 1.85
+const DARK_SPLASH_R := 68.0
+const DARK_SPLASH_SHARE := 0.45
 
 const ULT_BASE_TIME := 4.0
 const ULT_EXT_START := 0.50
@@ -41,6 +43,7 @@ const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.5
 
 const EXCLUDED := ["rebound", "homing"]
+const KIT := {"excluded_effects": EXCLUDED}
 
 var stance := "light" # "light" | "dark"
 var switch_lock := 0.0
@@ -109,6 +112,13 @@ func _pick_screen_targets(primary: Dictionary, count: int) -> Array[Dictionary]:
 	for e: Dictionary in others:
 		if pool.size() >= count: break
 		pool.append(e)
+	# If fewer unique enemies exist than volley count, allow multiple Dark shots to focus the same target(s) on distinct arcs!
+	if not pool.is_empty():
+		var base_n := pool.size()
+		var rr := 0
+		while pool.size() < count:
+			pool.append(pool[rr % base_n])
+			rr += 1
 	return pool
 
 func fire(target: Dictionary, dt: float) -> void:
@@ -293,7 +303,7 @@ func step(dt: float) -> void:
 			var te := _find_enemy(int(b.target_id))
 			if not te.is_empty():
 				b.p2 = Vector2(te.pos)
-				b.ctrl = _curve_control(Vector2(b.p0), Vector2(b.p2), float(b.curve_sign) * 0.52)
+				b.ctrl = _curve_control(Vector2(b.p0), Vector2(b.p2), float(b.curve_sign) * float(b.get("bend", 0.52)))
 		elif mode == "uturn_hit":
 			var te := _find_enemy(int(b.target_id))
 			if not te.is_empty():
@@ -326,7 +336,7 @@ func step(dt: float) -> void:
 			if float(enemy.hp) <= 0.0: continue
 			var eid := int(enemy.id)
 			if hit_map.has(eid): continue
-			if not s.segment_hits(prev_pos, next_pos, Vector2(enemy.pos), float(enemy.radius) + 10.0): continue
+			if not s.segment_hits(prev_pos, next_pos, Vector2(enemy.pos), float(enemy.radius) + 16.0): continue
 			hit_map[eid] = true
 			var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
 			var prev_mark := String(marks.get(eid, ""))
@@ -341,8 +351,15 @@ func step(dt: float) -> void:
 			if eid < 0:
 				s.BossSpecial.hit_core(s, enemy, dmg)
 			else:
-				s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": (next_pos - prev_pos).normalized() * speed_now,
-					"damage": dmg, "radius": 10.0, "hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+				var epos := Vector2(enemy.pos)
+				s.Effects.impact(s, shot({"pos": epos, "velocity": (next_pos - prev_pos).normalized() * speed_now,
+					"damage": dmg, "radius": 16.0, "hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+				# Crowd-clearing dark pulse around each Dark hit!
+				var splash_dmg := dmg * DARK_SPLASH_SHARE
+				for near_e: Dictionary in s.enemies.duplicate():
+					if float(near_e.hp) <= 0.0 or int(near_e.id) == eid: continue
+					if epos.distance_to(Vector2(near_e.pos)) <= DARK_SPLASH_R + float(near_e.radius):
+						s.Effects.hit(s, "main", near_e, splash_dmg, true, false, "blast")
 				if ult_time > 0.0:
 					marks[eid] = "eclipse"
 				elif mode == "approach" and prev_mark == "light":

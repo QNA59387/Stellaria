@@ -3981,9 +3981,9 @@ func _draw_world() -> void:
 		draw_arc(state.player, 16.0 + 14.0 * xp_u, 0.0, TAU, 32, Color(0.6, 1.0, 0.85, 0.75 * (1.0 - xp_u)), 2.0, true)
 	# 근접 사격's reach (2026-10-24): a faint blue ring at the distance that counts as close.
 	if state.stat("closeshot") > 0: draw_arc(state.player, state.Effects.CLOSE_RANGE, 0.0, TAU, 96, Color(0.35, 0.65, 1.0, 0.22), 2.0, true)
-	if state.stat("orbit") > 0: draw_arc(state.player, 90.0, 0.0, TAU, 64, Color(0.7, 0.9, 1.0, 0.28), 1.5, true) # the satellites' path
+	if state.stat("orbit") > 0: draw_arc(state.player, state.Effects.ORBIT_RADIUS, 0.0, TAU, 64, Color(0.7, 0.9, 1.0, 0.28), 1.5, true) # the satellites' path
 	for i in int(state.stat("orbit")):
-		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*3+i*TAU/maxf(1,state.stat("orbit")))*90
+		var at: Vector2 = state.player+Vector2.from_angle(state.elapsed*state.Effects.ORBIT_SPEED+i*TAU/maxf(1,state.stat("orbit")))*state.Effects.ORBIT_RADIUS
 		CompanionArt.satellite(self, at, state.elapsed + float(i), glows)
 	var gravity := mini(4,int(state.stat("gravity")))
 	for i in gravity:

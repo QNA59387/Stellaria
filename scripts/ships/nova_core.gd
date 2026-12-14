@@ -16,26 +16,27 @@ const CHARGE_TIME := 1.15
 const MIN_RELEASE := 0.12
 const MIN_WIDTH := 7.0
 const MAX_WIDTH := 38.0
-const MIN_DMG_MULT := 0.70
-const MAX_DMG_MULT := 4.80
+const MIN_DMG_MULT := 0.62
+const MAX_DMG_MULT := 4.15
 const BEAM_REACH := 1150.0
 const STILL_RAMP := 2.4
 const STILL_MAX_BONUS := 0.45
 
-const ULT_SHRINK_TIME := 3.0
+const ULT_SHRINK_TIME := 5.0
 const ULT_BLACKOUT_TIME := 1.0
 const ULT_START_RADIUS := 660.0
 const ULT_PX_PER_METER := 40.0
 const ULT_OUTSIDE_PCT := 0.01
-const ULT_NUKE_ATK := 15.0
-const ULT_NUKE_HP_PCT := 0.22
-const ULT_NUKE_BOSS_PCT := 0.06
+const ULT_NUKE_ATK := 24.0
+const ULT_NUKE_HP_PCT := 0.35
+const ULT_NUKE_BOSS_PCT := 0.10
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.5
 const REVIVE_RADIUS := 300.0
 const REVIVE_DAMAGE := 3.5
 
-const EXCLUDED := ["velocity", "homing", "rebound", "double_tap"]
+const EXCLUDED := ["velocity", "homing", "rebound", "double_tap", "pierce"]
+const KIT := {"excluded_effects": EXCLUDED}
 
 var charge := 0.0
 var _was_holding := false
@@ -66,7 +67,7 @@ func _max_charge() -> float:
 	return 1.0
 
 func _ult_shrink_time() -> float:
-	return 1.5 if _su("su_nova_core_collapse") else ULT_SHRINK_TIME
+	return 2.5 if _su("su_nova_core_collapse") else ULT_SHRINK_TIME
 
 func own_gun() -> bool:
 	return true
@@ -197,7 +198,7 @@ func _fire_single_laser(dir: Vector2, power: float, full: bool, share: float) ->
 		if cleared > 0:
 			s.feedback.emit("phase", from + dir * 60.0)
 			if _su("su_nova_core_intercept"):
-				s.add_ult(0.8 * float(cleared))
+				s.add_ult(0.5 * float(cleared))
 			# Tier 20 A perk (광자 방벽): +3 shield per intercepted shot + 3s charge speed boost
 			if float(s.stat("perk_nova_core_20a")) > 0.0:
 				var max_sh := float(s.stat("shield"))

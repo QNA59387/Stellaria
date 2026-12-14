@@ -63,7 +63,7 @@ func _build() -> void:
 	head_row.add_child(head)
 
 	var legend := Label.new()
-	legend.text = "■ 보유(강화 가능)  ■ 인접 후보(뽑기 가능)  ■ 미개방  ★ #3 노바 코어"
+	legend.text = "■ 보유(강화 가능)  ■ 인접 후보(뽑기 가능)  ■ 미개방  ★ #3 슈퍼노바"
 	legend.add_theme_font_size_override("font_size", 12)
 	legend.add_theme_color_override("font_color", Color("d2dcff"))
 	head_row.add_child(legend)
@@ -406,9 +406,9 @@ func _format_draw_status(res: Dictionary, via_ticket: bool) -> String:
 	var prefix := "뽑기권: " if via_ticket else ""
 	var sp: Dictionary = res.get("special", {})
 	if String(sp.get("unlocked_ship", "")) != "":
-		return "%s★ 특수 기체 [노바 코어] 해금 완료!" % prefix
+		return "%s★ 특수 기체 [슈퍼노바] 해금 완료!" % prefix
 	if int(sp.get("ship_level", 0)) > 0:
-		return "%s★ [노바 코어] 기체 Lv.%d 달성!" % [prefix, int(sp.ship_level)]
+		return "%s★ [슈퍼노바] 기체 Lv.%d 달성!" % [prefix, int(sp.ship_level)]
 	return "%s[%s] Lv.%d 달성!" % [prefix, String(res.name), int(res.level)]
 
 func _open_prob_modal() -> void:

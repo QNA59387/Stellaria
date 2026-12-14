@@ -22,7 +22,7 @@ const UPGRADES := [
 	# Row 0 (#1..#5) — #3 is the special ship unlock & level-up tile!
 	{"id": "crit_dmg", "slot": 1, "row": 0, "col": 0, "name": "치명타 피해", "stat": "crit_dmg", "step": 0.04, "cap": 15, "fmt": "+%.1f%%", "scale": 100.0, "desc": "치명타 적중 시 추가 피해 배율이 오릅니다."},
 	{"id": "boss_dmg", "slot": 2, "row": 0, "col": 1, "name": "보스 피해", "stat": "boss_dmg", "step": 0.025, "cap": 15, "fmt": "+%.1f%%", "scale": 100.0, "desc": "중간·최종 보스 및 차원 추격자 피해가 증가합니다."},
-	{"id": "nova_ship", "slot": 3, "row": 0, "col": 2, "name": "★ 노바 코어", "stat": "", "step": 1.0, "cap": 31, "fmt": "Lv.%.0f", "scale": 1.0, "special_ship": "nova_core", "desc": "최초 획득 시 특수 기체 [노바 코어] 해금! 이후 이 칸을 다시 뽑을 때마다 노바 코어 기체 레벨이 +1 상승합니다 (전투 경험치로 레벨업 불가)."},
+	{"id": "nova_ship", "slot": 3, "row": 0, "col": 2, "name": "★ 슈퍼노바", "stat": "", "step": 1.0, "cap": 31, "fmt": "Lv.%.0f", "scale": 1.0, "special_ship": "nova_core", "desc": "최초 획득 시 특수 기체 [슈퍼노바] 해금! 이후 이 칸을 다시 뽑을 때마다 슈퍼노바 기체 레벨이 +1 상승합니다 (전투 경험치로 레벨업 불가)."},
 	{"id": "ult", "slot": 4, "row": 0, "col": 3, "name": "궁극기 충전", "stat": "ult", "step": 0.025, "cap": 15, "fmt": "+%.1f%%", "scale": 100.0, "desc": "궁극기 게이지 충전 속도가 빨라집니다."},
 	{"id": "elem_power", "slot": 5, "row": 0, "col": 4, "name": "속성 증폭", "stat": "elem_dmg", "step": 0.025, "cap": 15, "fmt": "+%.1f%%", "scale": 100.0, "desc": "화염·빙결·번개·해킹·소환 등 모든 속성 피해가 증가합니다."},
 	# Row 1 (#6..#10)
@@ -176,7 +176,7 @@ static func format_next_delta(entry: Dictionary, current_level: int) -> String:
 	var cap := int(entry.cap)
 	if current_level >= cap: return "MAX"
 	if String(entry.id) == SPECIAL_SHIP_TILE_ID:
-		return "노바 코어 기체 해금!" if current_level == 0 else "노바 코어 Lv.%d 달성" % current_level
+		return "슈퍼노바 기체 해금!" if current_level == 0 else "슈퍼노바 Lv.%d 달성" % current_level
 	var delta := level_delta(entry, current_level + 1) * float(entry.scale)
 	return String(entry.fmt) % delta
 

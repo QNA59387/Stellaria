@@ -93,7 +93,8 @@ var buff_peaks: Dictionary = {}
 var overlay: PanelContainer
 var modal_column: VBoxContainer
 var modal_kind := ""
-const CARD_AUTO_PICK_TIME := 60.0 # 2026-10-29 user (was 30)
+const CARD_AUTO_PICK_ENABLED := false # 2026-12-15 user: no auto-pick timeout on card selection
+const CARD_AUTO_PICK_TIME := 60.0
 const CARD_AUTO_WARNING_TIME := 10.0
 var panel := PanelView.new()
 var give_up_confirm := false
@@ -504,25 +505,27 @@ func _physics_process(dt: float) -> void:
 		card_age += dt # the special draw plays like the ordinary one
 		_sound_lift(false)
 		if card_hold_from_open and not _choice_input_held(): card_hold_from_open = false
-		var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
-		var warn_now: bool = left <= CARD_AUTO_WARNING_TIME and not state.special_draw and not state.chest_choices
-		# 2026-10-29: the last ten seconds -- a warning cue once and a red pulse round the screen's edge.
-		if warn_now and not card_warned:
-			card_warned = true
-			var sound := get_node_or_null("/root/StellariaAudio")
-			if sound != null: sound.play_cue("warning_general")
-		_card_warn_edge(warn_now, left)
-		if card_hint != null and left <= CARD_AUTO_WARNING_TIME and not state.special_draw:
-			card_hint.text = "⚠  자동 선택까지 %.0f초  ·  카드를 선택하세요" % ceil(left)
-			card_hint.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24) if left > 3.0 else Color(1.0, 0.28, 0.24))
-			card_hint.add_theme_color_override("font_outline_color", Color(0.05, 0.01, 0.01, 0.95))
-			card_hint.add_theme_constant_override("outline_size", 6)
-		if card_age >= CARD_AUTO_PICK_TIME and not state.chest_choices and not state.special_draw: # specials have no time limit (2026-10-28)
-			reveal_all_cards()
-			for i in state.cards.size():
-				if _card_pickable(i):
-					_select_card(i)
-					break
+		if CARD_AUTO_PICK_ENABLED:
+			var left := maxf(0.0, CARD_AUTO_PICK_TIME - card_age)
+			var warn_now: bool = left <= CARD_AUTO_WARNING_TIME and not state.special_draw and not state.chest_choices
+			if warn_now and not card_warned:
+				card_warned = true
+				var sound := get_node_or_null("/root/StellariaAudio")
+				if sound != null: sound.play_cue("warning_general")
+			_card_warn_edge(warn_now, left)
+			if card_hint != null and left <= CARD_AUTO_WARNING_TIME and not state.special_draw:
+				card_hint.text = "⚠  자동 선택까지 %.0f초  ·  카드를 선택하세요" % ceil(left)
+				card_hint.add_theme_color_override("font_color", Color(1.0, 0.72, 0.24) if left > 3.0 else Color(1.0, 0.28, 0.24))
+				card_hint.add_theme_color_override("font_outline_color", Color(0.05, 0.01, 0.01, 0.95))
+				card_hint.add_theme_constant_override("outline_size", 6)
+			if card_age >= CARD_AUTO_PICK_TIME and not state.chest_choices and not state.special_draw:
+				reveal_all_cards()
+				for i in state.cards.size():
+					if _card_pickable(i):
+						_select_card(i)
+						break
+		else:
+			_card_warn_edge(false, 0.0)
 	_update_music(dt)
 	_perf_accumulate("run_pre", run_from)
 	if coop_hud != null: coop_hud.step(dt)
@@ -532,6 +535,8 @@ func _physics_process(dt: float) -> void:
 	var move_vec := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim_pos := get_global_mouse_position()
 	var is_firing := false if typing else _firing()
+	if not typing and not state.over and not state.paused and modal_kind in ["", "levelup"] and Input.is_action_pressed("parry") and state.ship_module != null:
+		state.ship_module.ship_action_held(aim_pos)
 	for _s in steps:
 		state.advance_frame(dt, move_vec, aim_pos, is_firing)
 		if state.paused or state.over or state.dying or not state.cards.is_empty(): break
@@ -1453,7 +1458,7 @@ func _update_hud() -> void:
 	if not state.cards.is_empty() and not _real_chest() and is_instance_valid(card_hint):
 		var pickable := _cards_ready()
 		var auto_left := CARD_AUTO_PICK_TIME - card_age
-		if auto_left > CARD_AUTO_WARNING_TIME:
+		if not CARD_AUTO_PICK_ENABLED or auto_left > CARD_AUTO_WARNING_TIME:
 			card_hint.text = _card_help_text(pickable)
 			if card_hint.has_theme_color_override("font_color"): card_hint.remove_theme_color_override("font_color")
 			if card_hint.has_theme_color_override("font_outline_color"): card_hint.remove_theme_color_override("font_outline_color")

@@ -323,6 +323,10 @@ func on_dash_end() -> void:
 func on_boss_spawning(_kind: int) -> void:
 	pass
 
+## Called continuously while right-click / ship action is held during combat (e.g. Valkyrie auto-throw).
+func ship_action_held(_at: Vector2) -> bool:
+	return false
+
 func speed_bonus_factor() -> float:
 	return 1.0
 

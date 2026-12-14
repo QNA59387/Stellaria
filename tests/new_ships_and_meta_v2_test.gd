@@ -84,19 +84,19 @@ func verify() -> void:
 	check(not ns.try_dash(Vector2.RIGHT, ne.pos), "nova_core cannot dash during ultimate")
 	ns.hurt(15.0)
 	check(int(ns.ship_module.ult_phase) == 0, "nova_core ultimate cancels immediately when hit")
-	# Full unhit ultimate detonation (3s shrink + 1s blackout -> nuke)
+	# Full unhit ultimate detonation (5s shrink + 1s blackout -> nuke)
 	var ns2 := _fresh("nova_core")
 	var far_e := _rock(ns2, ns2.player + Vector2(720, 0), 2000.0)
-	far_e.held_until = 999.0 # disable normal AI drift so only Nova Core's inward pull moves it
+	far_e.held_until = 999.0 # disable normal AI drift so only Supernova's inward pull moves it
 	ns2.ult_charge = 100.0
 	ns2.try_ultimate()
 	var dist_before := Vector2(ns2.player).distance_to(Vector2(far_e.pos))
-	for _i in 120: ns2.advance_frame(1.0 / 60.0, Vector2.ZERO, far_e.pos, false) # 2.0s shrink
+	for _i in 240: ns2.advance_frame(1.0 / 60.0, Vector2.ZERO, far_e.pos, false) # 4.0s shrink
 	check(Vector2(ns2.player).distance_to(Vector2(far_e.pos)) < dist_before and float(far_e.hp) < 2000.0,
-		"nova_core shrinking boundary pulls outside enemies inward and ticks 1% HP")
-	for _i in 150: ns2.advance_frame(1.0 / 60.0, Vector2.ZERO, far_e.pos, false) # finish shrink + 1s blackout -> nuke!
+		"supernova shrinking boundary pulls outside enemies inward and ticks 1% HP")
+	for _i in 180: ns2.advance_frame(1.0 / 60.0, Vector2.ZERO, far_e.pos, false) # finish 5s shrink + 1s blackout -> nuke!
 	check(int(ns2.ship_module.ult_phase) == 0 and float(far_e.hp) < 1200.0,
-		"nova_core completes 1s blackout and unleashes massive supernova detonation")
+		"supernova completes 5s shrink + 1s blackout and unleashes massive supernova detonation")
 
 	# --- 3. Valkyrie Combat & Ultimate ---
 	var vs := _fresh("valkyrie")
@@ -226,9 +226,9 @@ func verify() -> void:
 	nc2.ult_charge = 0.0
 	for k in 5: nc2.hostile.append({"pos": nc2.player + Vector2(120 + k * 25, 0), "vel": Vector2.LEFT * 100.0, "radius": 8.0})
 	nc2.ship_module._release_laser(Vector2.RIGHT, 1.0)
-	var exp_ult := 0.8 * 5.0 * float(nc2.Ultimates.charge_rate("nova_core"))
+	var exp_ult := 0.5 * 5.0 * float(nc2.Ultimates.charge_rate("nova_core"))
 	check(nc2.hostile.is_empty() and absf(float(nc2.ult_charge) - exp_ult) < 0.05,
-		"nova_core SU2 grants +0.8%% ult per intercepted shot with no cap (got %.2f, exp %.2f)" % [float(nc2.ult_charge), exp_ult])
+		"supernova SU2 grants +0.5%% ult per intercepted shot with no cap (got %.2f, exp %.2f)" % [float(nc2.ult_charge), exp_ult])
 
 	var nc3 := _fresh("nova_core"); nc3.start_upgrade = "su_nova_core_still"
 	nc3.velocity = Vector2.ZERO
@@ -245,8 +245,8 @@ func verify() -> void:
 	var nc5 := _fresh("nova_core"); nc5.start_upgrade = "su_nova_core_collapse"
 	nc5.ult_charge = 100.0
 	nc5.try_ultimate()
-	check(absf(float(nc5.ship_module.ult_timer) - 1.5) < 0.01 and not nc5.ship_module.block_dash(),
-		"nova_core SU5 shortens shrink to 1.5s and lifts dash block")
+	check(absf(float(nc5.ship_module.ult_timer) - 2.5) < 0.01 and not nc5.ship_module.block_dash(),
+		"supernova SU5 shortens shrink from 5.0s to 2.5s and lifts dash block")
 	nc5.ship_module.on_player_hit(10.0)
 	check(int(nc5.ship_module.ult_phase) == 1, "nova_core SU5 blocks first ult hit-cancel")
 	nc5.ship_module.on_player_hit(10.0)
@@ -369,6 +369,52 @@ func verify() -> void:
 	check(prof_modal._preview_style_id == "" and prof_modal._preview_card_id == "" and not prof_modal._reset_preview_btn.visible,
 		"ModalProfile clear_preview restores equipped state")
 	prof_modal.queue_free()
+
+	# --- 9. Supernova Rename/Pierce/Ult-Rate, Valkyrie Orbit/Hold/Auto-Aim, Eclipse Dark Buff, Fire Spread Cap & Orbit Block ---
+	check(String(Ships.by_id("nova_core").name) == "슈퍼노바", "nova_core renamed to 슈퍼노바")
+	var sn_chk := _fresh("nova_core")
+	check(sn_chk.ShipKits.excluded("nova_core", {"effect": "pierce"}) and absf(float(sn_chk.Ultimates.charge_rate("nova_core")) - 0.425) < 0.001,
+		"supernova excludes pierce cards via KIT and has 100% slower ult rate (0.425)")
+
+	# Valkyrie: hold-RMB throw, auto-aim nearest enemy when cursor is away, enlarged ult axes, enemy orbit hurts others not host & scales with meteor radius
+	var vk_new := _fresh("valkyrie")
+	vk_new.ship_module.player_axes = 2
+	var v_near := _rock(vk_new, vk_new.player + Vector2(180, 0), 5000.0)
+	v_near.radius = 20.0
+	var v_big := _rock(vk_new, vk_new.player + Vector2(180, 60), 5000.0)
+	v_big.radius = 60.0
+	check(vk_new.ship_module._enemy_orbit_radius(v_big) > vk_new.ship_module._enemy_orbit_radius(v_near) + 30.0,
+		"valkyrie enemy orbiting axe radius scales with meteor size")
+	check(vk_new.ship_module.ship_action_held(vk_new.player + Vector2(-400, -400)), "valkyrie hold-RMB throws axe")
+	check(Vector2(vk_new.ship_module.thrown_axes[0].vel).x > 0.0, "valkyrie auto-aims nearest enemy when cursor is away from enemies")
+	vk_new.ship_module.thrown_axes.clear()
+	vk_new.ship_module.player_axes = 0
+	vk_new.ship_module.enemy_marks[int(v_near.id)] = 4
+	v_big.pos = v_near.pos + Vector2(vk_new.ship_module._enemy_orbit_radius(v_near), 0)
+	for _i in 30: vk_new.advance_frame(1.0 / 60.0, Vector2.ZERO, vk_new.player, false)
+	check(absf(float(v_near.hp) - 5000.0) < 0.01 and float(v_big.hp) < 5000.0,
+		"valkyrie enemy-attached orbiting axes do NOT damage host enemy and DO slash neighboring enemies")
+	var base_sc: float = vk_new.ship_module._player_axe_scale()
+	vk_new.ult_charge = 100.0; vk_new.try_ultimate()
+	check(vk_new.ship_module._player_axe_scale() > base_sc * 1.4, "valkyrie ult enlarges player orbiting axes")
+
+	# Eclipse Dark mode: focuses all 3 shots onto a lone enemy & strong Dark damage
+	var ec_dark := _fresh("eclipse")
+	var solo_e := _rock(ec_dark, ec_dark.player + Vector2(220, 0), 5000.0)
+	ec_dark.ship_module._fire_dark_volley(solo_e, 1.0)
+	check(ec_dark.ship_module.dark_shots.size() == 3 and float(ec_dark.ship_module.DARK_DMG) >= 1.3,
+		"eclipse dark mode fires all 3 curved shots even onto a lone enemy with buffed damage")
+
+	# Fire spread legendary card capped at 1 & Rotating satellite intercepts hostile shots
+	var fs_cap := 0
+	for c: Dictionary in sn_chk.pool:
+		if String(c.get("id", "")) == "fire_spread": fs_cap = int(c.get("cap", 0))
+	check(fs_cap == 1, "fire_spread legendary card cap reduced from 3 to 1")
+	var orb_s := _fresh("orion")
+	orb_s.stats["orbit"] = 1.0
+	orb_s.hostile.append({"pos": orb_s.player + Vector2(orb_s.Effects.ORBIT_RADIUS, 0), "vel": Vector2.LEFT * 50.0, "radius": 6.0})
+	orb_s.Effects.skills(orb_s, 0.016, {}, Vector2.ZERO)
+	check(orb_s.hostile.is_empty(), "buffed rotating satellite intercepts hostile bullets")
 
 	print("NEW_SHIPS_AND_META_V2 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

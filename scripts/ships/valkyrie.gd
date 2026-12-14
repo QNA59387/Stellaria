@@ -21,12 +21,14 @@ const CLEAVE_DMG := 1.95
 const MAX_ENEMY_MARKS := 4
 const MAX_PLAYER_AXES := 8
 const PLAYER_ORBIT_R := 96.0
-const ENEMY_ORBIT_R := 34.0
-const ORBIT_TICK := 0.34
+const PLAYER_ORBIT_SPEED := 2.6 # calmer base spin so every orbiting axe reads & connects cleanly
+const ENEMY_ORBIT_SPEED := 5.4 # fast buzzsaw orbit around marked meteors
+const ENEMY_ORBIT_R := 24.0
+const ORBIT_HIT_GAP := 0.28
 const PLAYER_AXE_DMG := 0.55
-const ENEMY_AXE_DMG := 0.38
+const ENEMY_AXE_DMG := 0.72
 
-const THROW_CD := 0.08 # anti-double-trigger guard; no real cooldown (consumes own orbiting axe)
+const THROW_CD := 0.13 # smooth hold-RMB rapid throw cadence (consumes own orbiting axe)
 const THROW_SPEED := 720.0
 const THROW_RANGE := 520.0
 const THROW_DMG := 1.85
@@ -35,11 +37,14 @@ const THROW_ASSIST := 115.0
 const ULT_TIME := 3.0
 const ULT_ORBIT_SPEED := 2.2
 const ULT_THROW_SPEED := 1.75
+const ULT_AXE_SCALE := 1.55
+const BASE_AXE_SCALE := 1.05
 const ARMOR_DR := 0.30 # intrinsic shield-active damage reduction (-30%)
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.5
 
 const EXCLUDED := ["velocity", "rebound", "homing", "pierce"]
+const KIT := {"excluded_effects": EXCLUDED}
 
 var _cleave_cd := 0.0
 var _cleave_count := 0
@@ -48,7 +53,9 @@ var _twin_slash_dir := Vector2.UP
 var _throw_cd := 0.0
 var _vortex_throw_cd := 0.0
 var _orbit_angle := 0.0
-var _orbit_tick := 0.0
+var _enemy_orbit_angle := 0.0
+var _player_axe_cd: Dictionary = {} # "eid_idx" -> next_hit_time
+var _enemy_axe_cd: Dictionary = {} # "host_other" -> next_hit_time
 var player_axes := 0
 var enemy_marks: Dictionary = {} # enemy_id -> int (1..4 or 6)
 var slashes: Array[Dictionary] = [] # [{pos, angle, life, max_life, radius, full}]
@@ -68,6 +75,13 @@ func _max_enemy_marks() -> int:
 
 func _max_player_axes() -> int:
 	return 12 if _su("su_valkyrie_orbit") else MAX_PLAYER_AXES
+
+func _player_axe_scale() -> float:
+	return ULT_AXE_SCALE if ult_time > 0.0 else BASE_AXE_SCALE
+
+func _enemy_orbit_radius(enemy: Dictionary) -> float:
+	var er := float(enemy.get("radius", 18.0))
+	return er + maxf(ENEMY_ORBIT_R, er * 0.45)
 
 func own_gun() -> bool:
 	return true
@@ -167,11 +181,16 @@ func ship_action(at: Vector2) -> bool:
 	s.event.emit("shoot")
 	return true
 
+## Holding right-click continuously throws orbiting axes without needing rapid clicks.
+func ship_action_held(at: Vector2) -> bool:
+	return ship_action(at)
+
 func _spawn_thrown_axe(at: Vector2) -> void:
 	var speed_mult := ULT_THROW_SPEED if ult_time > 0.0 else 1.0
 	var p := Vector2(s.player)
 	var aim_pos := at
-	# Generous aim assist toward enemy nearest cursor
+	# 1) Aim assist toward enemy near cursor; 2) if cursor isn't aimed at an enemy, auto-target nearest living enemy!
+	var found := false
 	var best_d := THROW_ASSIST
 	for enemy: Dictionary in s.enemies:
 		if float(enemy.hp) <= 0.0: continue
@@ -179,6 +198,16 @@ func _spawn_thrown_axe(at: Vector2) -> void:
 		if d < best_d:
 			best_d = d
 			aim_pos = Vector2(enemy.pos)
+			found = true
+	if not found:
+		var near_d := INF
+		for enemy: Dictionary in s.enemies:
+			if float(enemy.hp) <= 0.0: continue
+			var d := p.distance_squared_to(Vector2(enemy.pos))
+			if d < near_d:
+				near_d = d
+				aim_pos = Vector2(enemy.pos)
+				found = true
 	var dir := p.direction_to(aim_pos)
 	if dir.length_squared() < 0.001: dir = Vector2(s.aim)
 	if dir.length_squared() < 0.001: dir = Vector2.UP
@@ -211,7 +240,7 @@ func step(dt: float) -> void:
 				for idx in player_axes:
 					var ang := _orbit_angle + TAU * float(idx) / float(player_axes)
 					var ax_pos := p + Vector2.from_angle(ang) * PLAYER_ORBIT_R
-					if ax_pos.distance_to(hp_v) <= 28.0 + float(h.get("radius", 6.0)):
+					if ax_pos.distance_to(hp_v) <= 40.0 + float(h.get("radius", 6.0)):
 						blocked = true
 						break
 				if blocked:
@@ -233,8 +262,8 @@ func step(dt: float) -> void:
 				_spawn_thrown_axe(Vector2(best_e.pos))
 	var frenzy := float(s.stat("perk_valkyrie_20a")) > 0.0 and player_axes >= 4
 	var orbit_mult := (ULT_ORBIT_SPEED if ult_time > 0.0 else 1.0) * (1.0 + float(s.meta_trait("mech_orbit_spd"))) * (1.40 if frenzy else 1.0)
-	var orbit_spd := 4.4 * orbit_mult
-	_orbit_angle = wrapf(_orbit_angle + orbit_spd * dt, 0.0, TAU)
+	_orbit_angle = wrapf(_orbit_angle + PLAYER_ORBIT_SPEED * orbit_mult * dt, 0.0, TAU)
+	_enemy_orbit_angle = wrapf(_enemy_orbit_angle + ENEMY_ORBIT_SPEED * orbit_mult * dt, 0.0, TAU)
 
 	# Decay visual cleave arcs
 	for i in range(slashes.size() - 1, -1, -1):
@@ -281,37 +310,54 @@ func step(dt: float) -> void:
 		if consumed or float(axe.life) <= 0.0:
 			thrown_axes.remove_at(i)
 
-	# Clean up dead enemy marks & tick orbiting axes
+	# Clean up dead enemy marks & run continuous per-axe contact collision
 	var alive_ids := {}
 	for e: Dictionary in s.enemies:
 		if float(e.hp) > 0.0: alive_ids[int(e.id)] = e
 	for k: Variant in enemy_marks.keys().duplicate():
 		if not alive_ids.has(int(k)): enemy_marks.erase(k)
 
-	_orbit_tick -= dt * orbit_mult
-	if _orbit_tick <= 0.0:
-		_orbit_tick += ORBIT_TICK
-		var atk := float(s.attack_damage()) * (1.30 if frenzy else 1.0) * (1.0 + float(s.meta_trait("ult_power")))
-		# Player orbiting axes
-		if player_axes > 0:
-			var p := Vector2(s.player)
-			for idx in player_axes:
-				var ang := _orbit_angle + TAU * float(idx) / float(player_axes)
-				var ax_pos := p + Vector2.from_angle(ang) * PLAYER_ORBIT_R
-				for e: Dictionary in s.enemies.duplicate():
-					if float(e.hp) <= 0.0: continue
-					if ax_pos.distance_to(Vector2(e.pos)) <= float(e.radius) + 20.0:
-						s.Effects.hit(s, "main", e, atk * PLAYER_AXE_DMG, true, false, "")
-		# Enemy-marked orbiting axes
-		var mark_mult := 1.0 + float(s.meta_trait("mech_mark_dmg"))
-		for eid_v: Variant in enemy_marks.keys().duplicate():
-			var eid := int(eid_v)
-			if not alive_ids.has(eid): continue
-			var target_e: Dictionary = alive_ids[eid]
-			if float(target_e.hp) <= 0.0: continue
-			var cnt := int(enemy_marks.get(eid, 0))
-			if cnt <= 0: continue
-			s.Effects.hit(s, "main", target_e, atk * ENEMY_AXE_DMG * mark_mult * float(cnt), true, false, "")
+	var now := float(s.elapsed)
+	var hit_gap := maxf(0.14, ORBIT_HIT_GAP / maxf(1.0, orbit_mult * 0.65))
+	var atk := float(s.attack_damage()) * (1.30 if frenzy else 1.0) * (1.0 + float(s.meta_trait("ult_power")))
+	# 1) Player orbiting axes: every axe independently hits enemies on contact; hitbox enlarges during Ultimate!
+	if player_axes > 0:
+		var p := Vector2(s.player)
+		var p_axe_r := 34.0 if ult_time > 0.0 else 22.0
+		for idx in player_axes:
+			var ang := _orbit_angle + TAU * float(idx) / float(player_axes)
+			var ax_pos := p + Vector2.from_angle(ang) * PLAYER_ORBIT_R
+			for e: Dictionary in s.enemies.duplicate():
+				if float(e.hp) <= 0.0: continue
+				var eid := int(e.id)
+				var key := "%d_%d" % [eid, idx]
+				if now < float(_player_axe_cd.get(key, -99.0)): continue
+				if ax_pos.distance_to(Vector2(e.pos)) <= float(e.radius) + p_axe_r:
+					_player_axe_cd[key] = now + hit_gap
+					s.Effects.hit(s, "main", e, atk * PLAYER_AXE_DMG, true, false, "")
+	# 2) Enemy-attached orbiting axes: orbit at radius proportional to host meteor size, do NOT hurt host,
+	#    and generously slash ALL nearby OTHER enemies!
+	var mark_mult := 1.0 + float(s.meta_trait("mech_mark_dmg"))
+	for eid_v: Variant in enemy_marks.keys().duplicate():
+		var host_id := int(eid_v)
+		if not alive_ids.has(host_id): continue
+		var host_e: Dictionary = alive_ids[host_id]
+		if float(host_e.hp) <= 0.0: continue
+		var cnt := int(enemy_marks.get(host_id, 0))
+		if cnt <= 0: continue
+		var hp_pos := Vector2(host_e.pos)
+		var er := _enemy_orbit_radius(host_e)
+		for k in cnt:
+			var ang := -_enemy_orbit_angle + TAU * float(k) / float(cnt)
+			var ax_pos := hp_pos + Vector2.from_angle(ang) * er
+			for other: Dictionary in s.enemies.duplicate():
+				var oid := int(other.id)
+				if oid == host_id or float(other.hp) <= 0.0: continue
+				var ekey := "%d_%d_%d" % [host_id, k, oid]
+				if now < float(_enemy_axe_cd.get(ekey, -99.0)): continue
+				if ax_pos.distance_to(Vector2(other.pos)) <= float(other.radius) + 28.0:
+					_enemy_axe_cd[ekey] = now + hit_gap
+					s.Effects.hit(s, "main", other, atk * ENEMY_AXE_DMG * mark_mult, true, false, "")
 
 func save_from_death() -> bool:
 	if float(s.stat("perk_valkyrie_30b")) <= 0.0 or float(s.elapsed) < _revive_ready_at: return false
@@ -373,20 +419,22 @@ func draw(canvas: Node2D, _glows: Array) -> void:
 		var span := PI if bool(sl.get("full", false)) else CLEAVE_HALF_ARC
 		canvas.draw_arc(Vector2(sl.pos), float(sl.radius), a - span, a + span, 36 if bool(sl.get("full", false)) else 28, Color(axe_col, 0.85 * u), 8.0 * u, true)
 		canvas.draw_arc(Vector2(sl.pos), float(sl.radius) * 0.78, a - span, a + span, 28, Color(1.0, 0.94, 0.96, 0.5 * u), 3.0 * u, true)
-	# Player orbiting axes
+	# Player orbiting axes (larger during Ultimate!)
+	var p_scale := _player_axe_scale()
 	for i in player_axes:
 		var ang := _orbit_angle + TAU * float(i) / float(maxi(1, player_axes))
-		_draw_axe(canvas, p + Vector2.from_angle(ang) * PLAYER_ORBIT_R, ang + PI * 0.5, 1.05, axe_col)
-	# Enemy-marked orbiting axes
+		_draw_axe(canvas, p + Vector2.from_angle(ang) * PLAYER_ORBIT_R, ang + PI * 0.5, p_scale, axe_col)
+	# Enemy-marked orbiting axes (radius scales dynamically with meteor radius, spinning fast!)
 	for e: Dictionary in s.enemies:
 		if float(e.hp) <= 0.0: continue
 		var cnt := int(enemy_marks.get(int(e.id), 0))
 		if cnt <= 0: continue
 		var ep := Vector2(e.pos)
-		var er := float(e.radius) + ENEMY_ORBIT_R * 0.55
+		var er := _enemy_orbit_radius(e)
+		var escale := clampf(0.85 + float(e.radius) * 0.008, 0.85, 1.35)
 		for k in cnt:
-			var ang := -_orbit_angle * 1.35 + TAU * float(k) / float(cnt)
-			_draw_axe(canvas, ep + Vector2.from_angle(ang) * er, ang - PI * 0.5, 0.8, Color("ff5c77"))
+			var ang := -_enemy_orbit_angle + TAU * float(k) / float(cnt)
+			_draw_axe(canvas, ep + Vector2.from_angle(ang) * er, ang - PI * 0.5, escale, Color("ff5c77"))
 	# Thrown axes
 	for t: Dictionary in thrown_axes:
 		_draw_axe(canvas, Vector2(t.pos), float(t.spin), 1.35, Color("ffe885"))

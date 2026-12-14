@@ -305,20 +305,39 @@ static func step_falling_stars(s: RefCounted, dt: float) -> void:
 		visual(s, "star_impact", star.to, STAR_RADIUS)
 		s.shake.emit(2.5, 0.12)
 
-const ORBIT_HIT := 2.5 # 회전 위성 직접 충돌: 카드 설명대로 공격력의 250%
+const ORBIT_HIT := 3.5 # 2026-12-15 buff: 350% attack + faster spin + bullet intercept
 ## 근접 사격's "close": within this distance of the ship (drawn as a blue ring while the card is held).
 const CLOSE_RANGE := 260.0
-const ORBIT_GAP := 0.6
+const ORBIT_GAP := 0.35
+const ORBIT_SPEED := 3.8
+const ORBIT_RADIUS := 90.0
+const ORBIT_HIT_R := 22.0
 
 static func skills(s: RefCounted, dt: float, target: Dictionary, mouse: Vector2) -> void:
+	var orbit_count := int(s.stat("orbit"))
+	var orbit_pts: Array[Vector2] = []
+	for i in orbit_count:
+		orbit_pts.append(s.player + Vector2.from_angle(s.elapsed * ORBIT_SPEED + i * TAU / maxi(1, orbit_count)) * ORBIT_RADIUS)
+	# Rotating satellites intercept incoming hostile bullets on contact!
+	if orbit_count > 0 and not s.hostile.is_empty():
+		for hi in range(s.hostile.size() - 1, -1, -1):
+			var h: Dictionary = s.hostile[hi]
+			var hpos := Vector2(h.pos)
+			var hr := float(h.get("radius", 6.0))
+			var blocked := false
+			for at: Vector2 in orbit_pts:
+				if at.distance_to(hpos) <= ORBIT_HIT_R + hr:
+					blocked = true
+					break
+			if blocked:
+				s.effect.emit("spark", hpos, Vector2.ZERO, 10.0)
+				s.hostile.remove_at(hi)
 	for enemy: Dictionary in s.enemies:
 		if s.stat("storm") > 0: hit(s,"storm",enemy,s.attack_damage()*STORM_RATE*s.stat("storm")*dt,true,true,"shock")
-		var count := int(s.stat("orbit"))
-		for i in count:
-			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*3+i*TAU/maxi(1,count))*90
-			# 2026-10-23: a satellite hits once as it strikes (ORBIT_HIT x attack), then that enemy is safe from it for ORBIT_GAP s.
+		for i in orbit_count:
+			var at: Vector2 = orbit_pts[i]
 			var key := "orbit_%d" % i
-			if at.distance_to(enemy.pos) < enemy.radius+16 and float(s.elapsed) >= float(enemy.get(key, -99.0)):
+			if at.distance_to(enemy.pos) < enemy.radius + ORBIT_HIT_R and float(s.elapsed) >= float(enemy.get(key, -99.0)):
 				enemy[key] = float(s.elapsed) + ORBIT_GAP
 				hit(s,"orbit",enemy,s.attack_damage()*ORBIT_HIT*s.Synergy.summon_scale(s),true,true,"summon")
 	s.drone_timer -= dt

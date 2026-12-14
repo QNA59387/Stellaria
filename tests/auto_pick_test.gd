@@ -22,14 +22,13 @@ func go() -> void:
 		if run.modal_kind == "cards": break
 	check(run.modal_kind == "cards" and not s.cards.is_empty(), "a level-up opens the cards")
 	var owned_before: int = s.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-	run.card_age = 50.1
+	run.card_age = 55.0
 	run._physics_process(0.1)
-	check(run.card_hint.text.contains("자동 선택까지 10초") and run.card_hint.text.contains("카드를 선택하세요"), "the last ten seconds show an explicit selection warning")
-	run.card_age = 59.9
+	check(not run.card_hint.text.contains("자동 선택까지"), "no auto-pick countdown warning is shown (2026-12-15 user)")
+	run.card_age = 120.0
 	run._physics_process(0.2)
-	check(s.cards.is_empty(), "a card is automatically selected after 60 seconds (2026-10-29)")
-	run._physics_process(1.0)
+	check(not s.cards.is_empty() and run.modal_kind == "cards", "cards never auto-pick after timeout (2026-12-15 user)")
 	var owned_after: int = s.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
-	check(owned_after == owned_before + 1 and run.modal_kind == "", "automatic choice applies exactly one card and closes the draw")
+	check(owned_after == owned_before, "owned card count stays unchanged until player manually picks")
 	print("AUTO_PICK checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

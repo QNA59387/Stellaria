@@ -1691,7 +1691,7 @@
       "effect": "fire_spread",
       "value": 1,
       "description": "불타던 운석이 부서지면 불이 번짐",
-      "cap": 3
+      "cap": 1
     },
     {
       "id": "frost_brittle",

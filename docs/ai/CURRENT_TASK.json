@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Playtest fixes complete on claude/project-thread-3jk0w6: full-tab live UI theme preview + auto-reset + 8 bespoke theme atmospheres + overlap fix; lobby ModalCodex crash fixed and rebuilt on in-game CodexBook; ModalProfile Drive Nameplate & Profile Card live preview; Valkyrie cleave tuned to 128px / 195% (SU1 135%+135%); sortie launch smoke verified for Orion/Valkyrie/Nova Core/Eclipse.",
+    "scope": "Playtest balance rework complete on claude/project-thread-3jk0w6: Valkyrie orbit/ult-size/hold-RMB/auto-aim/enemy-AoE-buzzsaw rework; Eclipse Dark mode major buff (multi-shot focus on lone enemy + damage/rate/splash); Nova Core renamed to Supernova with pierce exclusion, 0.425 ult rate, 0.5% intercept gain, 5s/2.5s shrink & boosted nuke; fire_spread cap=1; rotating satellite buffed + bullet intercept; card auto-pick timeout removed.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

@@ -2810,3 +2810,21 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User visual verification of unified PanelView lobby codex & tinted theme preview; clarify if any other prompt item remains unaddressed.
 - Recommended model: Gemini 4 Neon (Medium) for quick tweaks; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — PLAYTEST-BALANCE-VALKYRIE-ECLIPSE-SUPERNOVA-CARDS — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Apply user's hands-on playtest feedback across Valkyrie, Eclipse Dark mode, Nova Core -> Supernova rename & rebalance, `fire_spread` cap 1, rotating satellite buff, and removing card auto-pick timeout.
+- Completed:
+  - Valkyrie (`scripts/ships/valkyrie.gd`, `scripts/ships/ship_module.gd`, `scripts/core/run.gd`): Added `KIT.excluded_effects`; slowed base player orbit (`2.6 rad/s`) with continuous per-axe collision; enlarged player axes during Ult (`1.55x`, 34px hit / 40px block); added `ship_action_held` for hold-RMB auto-throw; auto-aim nearest living enemy when RMB isn't near an enemy; reworked enemy-attached orbiting axes to scale radius with meteor size (`r + max(24, 0.45r)`), spin fast (`5.4 rad/s`), skip damaging host, and generously slash nearby other enemies (28px hit, 0.72x dmg).
+  - Eclipse (`scripts/ships/eclipse.gd`): Added `KIT.excluded_effects`; kept Light untouched; buffed Dark mode (`DARK_DMG 0.85->1.35`, `DARK_RATE 1.45->1.75`, `DARK_BASE_SPEED 560->660`, `DARK_COMBO_BONUS 1.60->1.85`, `RAMP_MIN 0.38->0.55`, hitbox `10->16px`, added 68px 45% AoE dark pulse, and allowed multiple Dark shots to focus onto a single target on distinct curved arcs when fewer enemies exist).
+  - Supernova (`scripts/ships/nova_core.gd`, `scripts/core/ships.gd`, `scripts/core/ultimates.gd`, `scripts/core/ship_kits.gd`, `scripts/core/start_upgrades.gd`, `scripts/meta/base_upgrades.gd`, `scripts/ui/tab_base_upgrades.gd`, `scripts/meta/mailbox.gd`): Renamed display name to `슈퍼노바`; excluded `pierce` via `KIT.excluded_effects`; tuned base damage (`4.80->4.15`); slowed ult charge rate 100% (`0.85->0.425`); nerfed SU2 intercept ult gain (`0.8%->0.5%`); changed shrink timer to `5.0s` (SU5 `2.5s`) and boosted supernova nuke (`24x atk + 35%/10% max HP`).
+  - Cards & UX (`data/source_catalog.json`, `scripts/combat/card_effects.gd`, `scripts/combat/world.gd`, `scripts/core/run.gd`): Capped `fire_spread` legendary card to `1`; buffed rotating satellites (`ORBIT_HIT 3.5`, `ORBIT_GAP 0.35`, `ORBIT_SPEED 3.8`, `ORBIT_HIT_R 22`, plus hostile bullet interception); disabled card auto-pick timeout (`CARD_AUTO_PICK_ENABLED = false`).
+- Files changed: `scripts/ships/{ship_module,valkyrie,eclipse,nova_core}.gd`, `scripts/core/{ships,ultimates,ship_kits,start_upgrades,run}.gd`, `scripts/combat/{card_effects,world}.gd`, `scripts/meta/{base_upgrades,mailbox}.gd`, `scripts/ui/tab_base_upgrades.gd`, `data/source_catalog.json`, `tests/{auto_pick_test,new_ships_and_meta_v2_test}.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `new_ships_and_meta_v2_test`, `auto_pick_test`, `card_effects_test`, `start_upgrades_v2_test`, `ship_roster_test`, `ship_branch_lint_test`, `codex_book_test`, `meta_system_test`.
+- Results: Funplay 187/0 errors; all 8 suites verified.
+- Known issues: `shrapnel` (성간 파편탄) intentionally left un-nerfed pending user choice among concrete nerf options presented in report.
+- Not verified: Live playtest feel by user.
+- Recommended next action: User chooses `성간 파편탄` nerf option and playtests reworked Valkyrie/Eclipse/Supernova.
+- Recommended model: Gemini 4 Neon (Medium) for `성간 파편탄` nerf/tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
