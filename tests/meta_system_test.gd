@@ -160,21 +160,31 @@ func verify() -> void:
 		p_sum2 += float(entry.prob)
 	check(p_atk == 0.0 and absf(p_sum2 - 1.0) < 0.0001, "maxed base upgrade drops to 0% and remaining reachable sum to 100%")
 
-	# --- 7. Shared Skill Tree (420 SP, 4 branches, 5 presets, reset, Meta Cap) ---
-	check(SkillTree.NODES.size() == 40, "skill tree has 40 nodes across 4 branches")
-	check(SkillTree.max_tree_cost() == MetaProgression.max_possible_skill_points(),
-		"total tree SP cost (%d) == 14 ships x 30 SP (%d)" % [SkillTree.max_tree_cost(), MetaProgression.max_possible_skill_points()])
+	# --- 7. Shared Constellation Skill Tree (76 nodes, 4 branches, 5 presets, reset, Gem Capstones, 3x Pass Sync, Meta Cap) ---
+	check(SkillTree.NODES.size() == 76, "skill tree has 76 nodes across 4 radiating branches (got %d)" % SkillTree.NODES.size())
+	check(SkillTree.max_tree_cost() > 300, "total SP tree depth (%d SP) provides deep progression" % SkillTree.max_tree_cost())
 	var p_st: Dictionary = MetaProfile.ensure({"gems": 1000})
 	MetaProgression.add_ship_xp(p_st, "orion", 30000) # high SP
 	check(not bool(SkillTree.invest(p_st, "atk_2").ok), "cannot invest in child node before prerequisite")
 	check(bool(SkillTree.invest(p_st, "atk_1").ok), "investing in root node succeeds")
 	check(bool(SkillTree.invest(p_st, "atk_2").ok), "child node unlocks once prerequisite >= 1")
 	check(SkillTree.spent_points(p_st) == 2, "spent points = 2")
+	# 3x Speed Pass sync check
+	p_st["passes"] = {"speed_3x": true}
+	check(SkillTree.node_level(p_st, "spd_3x_full") == 1 and MetaProfile.max_speed_tier(p_st) == 3, "shop speed_3x pass auto-completes skill tree spd_3x_full node")
+	# Destroy shield upgradeable Lv.1..3
+	check(int(SkillTree.node_by_id("tac_destroy_shield").cap) == 3, "destroy shield skill node is upgradeable up to Lv.3")
+	# Branch-End Gem Capstone survives SP preset reset
+	p_st.skill_tree.presets[0]["atk_apex"] = 1
+	var gem_cap := SkillTree.invest(p_st, "gem_apex_attack")
+	check(bool(gem_cap.ok) and int(gem_cap.gem_cost) == 60 and SkillTree.node_level(p_st, "gem_apex_attack") == 1, "branch-end gem capstone purchases with 60 gems")
 	var pre1 := SkillTree.unlock_preset(p_st)
-	check(bool(pre1.ok) and int(pre1.cost) == 50 and SkillTree.spent_points(p_st) == 0, "preset 2 costs 50 gems and starts fresh with full SP")
-	check(SkillTree.select_preset(p_st, 0) and SkillTree.spent_points(p_st) == 2, "switching back to preset 1 restores allocation")
+	check(bool(pre1.ok) and int(pre1.cost) == 50 and SkillTree.spent_points(p_st) == 0 and SkillTree.node_level(p_st, "gem_apex_attack") == 1,
+		"preset 2 costs 50 gems, starts fresh SP, and keeps permanent gem capstones")
+	check(SkillTree.select_preset(p_st, 0) and SkillTree.spent_points(p_st) == 3, "switching back to preset 1 restores allocation")
 	var rst := SkillTree.reset_active(p_st)
-	check(bool(rst.ok) and int(rst.cost) == 10 and SkillTree.spent_points(p_st) == 0, "reset costs 10 gems and refunds all active SP")
+	check(bool(rst.ok) and int(rst.cost) == 10 and SkillTree.spent_points(p_st) == 0 and SkillTree.node_level(p_st, "gem_apex_attack") == 1,
+		"reset costs 10 gems, refunds active SP, and preserves permanent gem capstones")
 	var capped := SkillTree.clamp_meta_mods({"damage": 5.0, "dmg_reduce": 0.9, "hp": 999.0})
 	check(absf(float(capped.damage) - float(SkillTree.META_CAPS.damage)) < 0.001
 		and absf(float(capped.dmg_reduce) - float(SkillTree.META_CAPS.dmg_reduce)) < 0.001
