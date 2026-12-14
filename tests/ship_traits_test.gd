@@ -37,6 +37,7 @@ func verify() -> void:
 	var seen_names := {}
 	for sid: String in Ships.ids():
 		var list := ShipTraits.of(sid)
+		if list.is_empty(): continue # new ships with deferred traits
 		check(list.size() == 12, "%s has 12 special upgrades across non-5 & 5-multiple levels" % sid)
 		check(ShipTraits.active_mods(sid, 0).is_empty() and ShipTraits.active_mods(sid, 2).is_empty(),
 			"%s Lv.0..2 has empty trait mods (baseline parity)" % sid)
@@ -60,9 +61,10 @@ func verify() -> void:
 			seen_names[tname] = true
 			check(not Dictionary(entry.mods).is_empty(), "%s Lv.%d has non-empty mods" % [sid, lv])
 
-	# Verify fresh Lv.0 profile yields empty run_mods
+	# Verify fresh Lv.0 profile yields only starter center #13 atk Lv.1 (+1.8% damage)
 	var p := MetaProfile.ensure({})
-	check(MetaProfile.run_mods(p, "orion").is_empty(), "fresh Lv.0 profile yields empty run_mods")
+	var fm := MetaProfile.run_mods(p, "orion")
+	check(fm.size() == 1 and absf(float(fm.get("damage", 0.0)) - 0.018) < 0.0001, "fresh Lv.0 profile yields only starter center #13 atk Lv.1")
 
 	# --- Real Combat Mechanical Trait Verifications ---
 	# 1. Phantom Lv.15: 4 daggers -> 5 daggers! & Lv.5: 4 -> 5 dash cells! & Lv.30: 40 -> 52 ult blinks!

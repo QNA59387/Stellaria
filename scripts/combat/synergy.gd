@@ -590,6 +590,37 @@ const SHIP_PERKS := {
 			{"id": "perk_ice_revive", "name": "순간 동결", "description": "치명 피해를 막고 체력 50%로 얼음 속에서 2초 동안 무적 (이동·사격 불가). 얼음이 깨지며 주위 모든 적을 2초 빙결시킵니다. 120초마다 다시 충전"},
 		],
 	},
+	# Deferred bespoke perks for the 3 new ships (placeholder combat-safe pairs until user finalizes custom perks):
+	"nova_core": {
+		20: [
+			{"id": "perk_nova_core_20a", "name": "코어 과열 (임시)", "description": "전용 특전 준비 중 · 치명타·궁극기 효율 소폭 강화"},
+			{"id": "perk_nova_core_20b", "name": "안정 출력 (임시)", "description": "전용 특전 준비 중 · 보호막 및 생존력 소폭 강화"},
+		],
+		30: [
+			{"id": "perk_nova_core_30a", "name": "초신성 공명 (임시)", "description": "전용 특전 준비 중 · 광역 화력 강화"},
+			{"id": "perk_nova_core_30b", "name": "중력 안정기 (임시)", "description": "전용 특전 준비 중 · 긴급 생존 강화"},
+		],
+	},
+	"valkyrie": {
+		20: [
+			{"id": "perk_valkyrie_20a", "name": "전투 광기 (임시)", "description": "전용 특전 준비 중 · 도끼 회전 및 치명타 강화"},
+			{"id": "perk_valkyrie_20b", "name": "방패 서약 (임시)", "description": "전용 특전 준비 중 · 방어력 및 보호막 재생 강화"},
+		],
+		30: [
+			{"id": "perk_valkyrie_30a", "name": "발할라의 심판 (임시)", "description": "전용 특전 준비 중 · 근접 폭딜 강화"},
+			{"id": "perk_valkyrie_30b", "name": "불굴의 전사 (임시)", "description": "전용 특전 준비 중 · 최후 생존 강화"},
+		],
+	},
+	"eclipse": {
+		20: [
+			{"id": "perk_eclipse_20a", "name": "성광 공명 (임시)", "description": "전용 특전 준비 중 · 빛/어둠 교차 피해 강화"},
+			{"id": "perk_eclipse_20b", "name": "심연 가속 (임시)", "description": "전용 특전 준비 중 · 전환 및 기동력 강화"},
+		],
+		30: [
+			{"id": "perk_eclipse_30a", "name": "영원한 일식 (임시)", "description": "전용 특전 준비 중 · 일식 화력 극대화"},
+			{"id": "perk_eclipse_30b", "name": "황혼의 장막 (임시)", "description": "전용 특전 준비 중 · 최후 생존 강화"},
+		],
+	},
 }
 
 ## A ship's perk pairs by level key (10, 20, 30): tier 10 shared unless the ship has its own, tiers 20 and 30 the ship's own.

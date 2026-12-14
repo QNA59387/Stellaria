@@ -761,6 +761,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	# 철벽 요새 holds fire (user request 2026-10-23): the ship rams instead.
 	if prof_on: _prof_mark("firing")
 	var own_gun: bool = ship_module != null and ship_module.own_gun()
+	if ship_module != null: ship_module.fire_state(firing and not dying and ult_rewind <= 0.0, target, mouse, dt)
 	if own_gun and firing and not dying and ult_rewind <= 0.0 and not target.is_empty(): ship_module.fire(target, dt)
 	if not kit_flag("flame_gun") and not own_gun and firing and not dying and ult_rewind <= 0.0 and ult_fortress <= 0.0 and fire_timer <= 0 and not target.is_empty():
 		var module_rate: float = ship_module.rate_factor() if ship_module != null else 1.0
@@ -1451,6 +1452,7 @@ func max_stamina() -> float:
 ## click destination, or else toward the mouse). Returns whether it happened.
 func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	if over or dying or paused or pilot0_downed or ult_rewind > 0.0 or ice_stasis > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
+	if ship_module != null and ship_module.block_dash(): return false
 	var direction := movement
 	if direction.length_squared() < 0.01 and destination != Vector2.INF: direction = player.direction_to(destination)
 	if direction.length_squared() < 0.01 and player.distance_to(mouse) > 8.0: direction = player.direction_to(mouse)
@@ -1704,6 +1706,7 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 		shield_absorbed += absorbed
 		if ship_module != null: ship_module.on_shield_absorbed(absorbed)
 		hits_taken += 1
+		if ship_module != null: ship_module.on_player_hit(amount)
 		if is_multi_pilot(): CoopRules.add(coop_tally, 0, "hits_taken", 1.0)
 		ShipKits.on_hurt(self)
 		shield = maxf(0, shield - amount)
@@ -1732,6 +1735,7 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
 	hits_taken += 1
+	if ship_module != null: ship_module.on_player_hit(amount)
 	if is_multi_pilot(): CoopRules.add(coop_tally, 0, "hits_taken", 1.0)
 	# Source hurt(): only an HP hit with a live combo spends a guard; shield and
 	# phase blocks return above and never reach this point.

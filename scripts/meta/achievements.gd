@@ -9,12 +9,13 @@ const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
 const LIST := [
 	{"id": "ach_first_run", "name": "첫 출격", "desc": "첫 전투를 완료합니다.", "stat": "total_runs", "target": 1, "gems": 25, "unlock_ship": ""},
 	{"id": "ach_kills_300", "name": "운석 청소부", "desc": "누적 운석 300기를 파괴합니다.", "stat": "total_kills", "target": 300, "gems": 30, "unlock_ship": ""},
-	{"id": "ach_unlock_reaper", "name": "사신의 계약", "desc": "누적 운석 1,500기를 파괴합니다. (리퍼 해금)", "stat": "total_kills", "target": 1500, "gems": 50, "unlock_ship": "reaper"},
+	{"id": "ach_unlock_reaper", "name": "사신의 계약", "desc": "누적 운석 10,000기를 파괴합니다. (리퍼 해금)", "stat": "total_kills", "target": 10000, "gems": 100, "unlock_ship": "reaper"},
 	{"id": "ach_kills_5000", "name": "은하의 포식자", "desc": "누적 운석 5,000기를 파괴합니다.", "stat": "total_kills", "target": 5000, "gems": 80, "unlock_ship": ""},
 	{"id": "ach_mid_boss", "name": "파쇄자 격파", "desc": "중간 보스를 1회 처치합니다.", "stat": "mid_boss_kills", "target": 1, "gems": 35, "unlock_ship": ""},
-	{"id": "ach_unlock_oracle", "name": "운명의 예지자", "desc": "최종 보스를 1회 처치합니다. (오라클 해금)", "stat": "final_boss_kills", "target": 1, "gems": 50, "unlock_ship": "oracle"},
+	{"id": "ach_unlock_valkyrie", "name": "전장의 발키리", "desc": "보통 이상 난이도 중간 보스를 처치합니다. (발키리 해금)", "stat": "normal_mid_kills", "target": 1, "gems": 60, "unlock_ship": "valkyrie"},
+	{"id": "ach_unlock_oracle", "name": "운명의 예지자", "desc": "보통 이상 난이도 최종 보스를 처치합니다. (오라클 해금)", "stat": "normal_final_kills", "target": 1, "gems": 80, "unlock_ship": "oracle"},
 	{"id": "ach_hard_clear", "name": "어려움 정복", "desc": "어려움 난이도 최종 보스를 처치합니다.", "stat": "hard_clears", "target": 1, "gems": 80, "unlock_ship": ""},
-	{"id": "ach_imp_clear", "name": "불가능의 증명", "desc": "불가능 난이도 최종 보스를 처치합니다.", "stat": "impossible_clears", "target": 1, "gems": 150, "unlock_ship": ""},
+	{"id": "ach_unlock_eclipse", "name": "일식의 지배자", "desc": "불가능 난이도 최종 보스를 처치합니다. (이클립스 해금)", "stat": "impossible_clears", "target": 1, "gems": 180, "unlock_ship": "eclipse"},
 	{"id": "ach_combo_100", "name": "연쇄 타격", "desc": "최고 콤보 100을 달성합니다.", "stat": "best_combo", "target": 100, "gems": 25, "unlock_ship": ""},
 	{"id": "ach_combo_500", "name": "끊이지 않는 선율", "desc": "최고 콤보 500을 달성합니다.", "stat": "best_combo", "target": 500, "gems": 60, "unlock_ship": ""},
 	{"id": "ach_score_50k", "name": "별빛 기록", "desc": "단일 판 50,000점을 달성합니다.", "stat": "best_score", "target": 50000, "gems": 30, "unlock_ship": ""},
@@ -49,11 +50,14 @@ static func record_run_and_evaluate(profile: Dictionary, state: Variant) -> Arra
 	stats["best_score"] = maxi(int(stats.get("best_score", 0)), int(state.get("score")))
 	stats["best_combo"] = maxi(int(stats.get("best_combo", 0)), int(state.get("max_combo")))
 	stats["best_time"] = maxi(int(stats.get("best_time", 0)), int(floorf(float(state.get("elapsed")))))
+	var diff := String(state.get("difficulty_id"))
+	var normal_plus := diff in ["normal", "hard", "impossible"]
 	if state.get("mid_boss_time") != null:
 		stats["mid_boss_kills"] = int(stats.get("mid_boss_kills", 0)) + 1
+		if normal_plus: stats["normal_mid_kills"] = int(stats.get("normal_mid_kills", 0)) + 1
 	if state.get("final_boss_time") != null:
 		stats["final_boss_kills"] = int(stats.get("final_boss_kills", 0)) + 1
-		var diff := String(state.get("difficulty_id"))
+		if normal_plus: stats["normal_final_kills"] = int(stats.get("normal_final_kills", 0)) + 1
 		if diff == "hard": stats["hard_clears"] = int(stats.get("hard_clears", 0)) + 1
 		elif diff == "impossible": stats["impossible_clears"] = int(stats.get("impossible_clears", 0)) + 1
 	return evaluate(profile)

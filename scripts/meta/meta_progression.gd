@@ -127,6 +127,27 @@ const SHIP_STAT_ROTATION := {
 		{"stat": "ult", "step": 0.04},
 		{"stat": "shield", "step": 9.0},
 	],
+	"nova_core": [
+		{"stat": "damage", "step": 0.028},
+		{"stat": "rate", "step": 0.022},
+		{"stat": "boss_dmg", "step": 0.04},
+		{"stat": "shield", "step": 10.0},
+		{"stat": "ult", "step": 0.035},
+	],
+	"valkyrie": [
+		{"stat": "shield", "step": 14.0},
+		{"stat": "damage", "step": 0.024},
+		{"stat": "crit_dmg", "step": 0.06},
+		{"stat": "shield_regen", "step": 0.35},
+		{"stat": "ult", "step": 0.04},
+	],
+	"eclipse": [
+		{"stat": "damage", "step": 0.026},
+		{"stat": "rate", "step": 0.022},
+		{"stat": "crit", "step": 0.015},
+		{"stat": "crit_dmg", "step": 0.06},
+		{"stat": "ult", "step": 0.04},
+	],
 }
 
 static func level_step_scale(target_level: int) -> float:

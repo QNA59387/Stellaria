@@ -1,0 +1,429 @@
+extends "res://scripts/ships/ship_module.gd"
+## 이클립스 (Impossible Final-Boss Milestone unlock, 화염 속성 / 빛-어둠 이중 전환):
+## - Instant Light <-> Dark toggle via Right-Click (`ship_action`):
+##   • Switching locks attacks for 0.5s (`SWITCH_LOCK`), then ramps fire rate (and Dark bullet speed) over 3.0s (`RAMP_TIME`).
+##   • Already-fired Dark bullets dynamically scale their velocity with the live Dark speed ramp!
+## - Light Mode (빛):
+##   • Swift-tier rapid hitscan laser-feel attacks (infinite travel speed), Fire damage + burn.
+##   • Leaves a 0.2s glowing damaging afterimage trail (`LIGHT_TRAIL_LIFE = 0.20`) that hurts enemies crossing it!
+##   • Applies Light Mark (`"light"`).
+##   • Cross-Combo: Light hitting a Dark-Marked enemy flips it to Light Mark and spawns a Dark bullet AT that enemy that curves through 3 targets sequentially (passing dead spots) then fades!
+## - Dark Mode (어둠):
+##   • Fires curved S-arc penetrating bullets simultaneously at up to 3 enemies on screen (curve to target -> bend again after piercing!).
+##   • Cross-Combo: Dark hitting a Light-Marked enemy deals bonus damage (+60%), flips it to Dark Mark, and EMPOWERS the bullet to U-turn back along the curve to strike that enemy (or its death spot) again and curve all the way back to the ship!
+## - Ultimate (개기 일식 — base 4.0s):
+##   • Fires BOTH Light & Dark attacks simultaneously at full speed with 100% Guaranteed Crits!
+##   • Applies Eclipse Mark (`"eclipse"`).
+##   • Killing an Eclipse-Marked enemy extends ult duration by +0.50, +0.49, +0.48...s AND drops a persistent high-damage Eclipse Zone until ult ends that applies Eclipse Mark (chaining!).
+
+const SWITCH_LOCK := 0.5
+const RAMP_TIME := 3.0
+const RAMP_MIN := 0.38
+
+const LIGHT_RATE := 4.4 # Swift-tier rapid fire
+const LIGHT_DMG := 0.62
+const LIGHT_TRAIL_LIFE := 0.20
+const LIGHT_TRAIL_DMG := 0.32
+const LIGHT_RANGE := 860.0
+
+const DARK_RATE := 1.45
+const DARK_DMG := 0.85
+const DARK_BASE_SPEED := 560.0
+const DARK_COMBO_BONUS := 1.60
+
+const ULT_BASE_TIME := 4.0
+const ULT_EXT_START := 0.50
+const ULT_EXT_DECAY := 0.01
+const ULT_ZONE_RADIUS := 88.0
+const ULT_ZONE_TICK := 0.22
+const ULT_ZONE_DMG := 0.95
+
+const EXCLUDED := ["rebound", "homing"]
+
+var stance := "light" # "light" | "dark"
+var switch_lock := 0.0
+var ramp_timer := RAMP_TIME
+var _light_cd := 0.0
+var _dark_cd := 0.0
+
+var marks: Dictionary = {} # enemy_id -> "light" | "dark" | "eclipse"
+var light_trails: Array[Dictionary] = [] # [{from, to, life, tick, hit_cd}]
+var dark_shots: Array[Dictionary] = [] # curved penetrating projectiles
+var ult_time := 0.0
+var ult_total_time := ULT_BASE_TIME
+var ult_ext_count := 0
+var eclipse_zones: Array[Dictionary] = [] # [{pos, radius, tick}]
+
+func own_gun() -> bool:
+	return true
+
+func excluded(card: Dictionary) -> bool:
+	return String(card.get("effect", "")) in EXCLUDED
+
+func has_ultimate() -> bool:
+	return true
+
+func _ramp_factor() -> float:
+	if ult_time > 0.0: return 1.0
+	return lerpf(RAMP_MIN, 1.0, clampf(ramp_timer / RAMP_TIME, 0.0, 1.0))
+
+## Instant Light <-> Dark stance switch (0.5s attack lockout + 3s ramp).
+func ship_action(_at: Vector2) -> bool:
+	if s.dying or s.over: return false
+	stance = "dark" if stance == "light" else "light"
+	switch_lock = SWITCH_LOCK
+	ramp_timer = 0.0
+	s.feedback.emit("phase", s.player)
+	s.event.emit("dash")
+	return true
+
+func _pick_screen_targets(primary: Dictionary, count: int) -> Array[Dictionary]:
+	var pool: Array[Dictionary] = []
+	if not primary.is_empty() and float(primary.get("hp", 0.0)) > 0.0 and int(primary.get("id", 0)) != 0:
+		pool.append(primary)
+	var others: Array[Dictionary] = []
+	var p := Vector2(s.player)
+	for e: Dictionary in s.enemies:
+		if float(e.hp) <= 0.0: continue
+		if not pool.is_empty() and int(e.id) == int(pool[0].id): continue
+		others.append(e)
+	others.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return p.distance_squared_to(Vector2(a.pos)) < p.distance_squared_to(Vector2(b.pos)))
+	for e: Dictionary in others:
+		if pool.size() >= count: break
+		pool.append(e)
+	return pool
+
+func fire(target: Dictionary, dt: float) -> void:
+	if switch_lock > 0.0 and ult_time <= 0.0: return
+	var rf := _ramp_factor() * maxf(0.35, float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)))
+	var do_light := (stance == "light" or ult_time > 0.0)
+	var do_dark := (stance == "dark" or ult_time > 0.0)
+
+	if do_light:
+		_light_cd -= dt
+		if _light_cd <= 0.0:
+			_light_cd = 1.0 / (LIGHT_RATE * rf)
+			_fire_light_beam(target)
+	if do_dark:
+		_dark_cd -= dt
+		if _dark_cd <= 0.0:
+			_dark_cd = 1.0 / (DARK_RATE * rf)
+			_fire_dark_volley(target)
+
+func _fire_light_beam(target: Dictionary) -> void:
+	var p := Vector2(s.player)
+	var dir := p.direction_to(Vector2(target.pos))
+	if dir.length_squared() < 0.001: dir = Vector2(s.aim)
+	if dir.length_squared() < 0.001: dir = Vector2.UP
+	dir = dir.normalized()
+	s.aim = dir
+	var from := p + dir * 18.0
+	var to := from + dir * LIGHT_RANGE
+	light_trails.append({"from": from, "to": to, "life": LIGHT_TRAIL_LIFE, "tick": 0.05})
+	s.event.emit("shoot")
+
+	var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
+	var dmg := float(s.attack_damage()) * LIGHT_DMG * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
+	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
+		if float(enemy.hp) <= 0.0: continue
+		if not s.segment_hits(from, to, Vector2(enemy.pos), float(enemy.radius) + 8.0): continue
+		var eid := int(enemy.id)
+		if eid < 0:
+			s.BossSpecial.hit_core(s, enemy, dmg)
+		else:
+			var prev_mark := String(marks.get(eid, ""))
+			s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": dir * 900.0, "damage": dmg, "radius": 8.0,
+				"hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main", "incendiary": maxf(1.0, float(s.stat("incendiary")))}), enemy)
+			# Burn from Light fire damage
+			enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), 2.0)
+			if ult_time > 0.0:
+				marks[eid] = "eclipse"
+			elif prev_mark == "dark":
+				# Cross-Combo: Light hits Dark Mark -> flip to Light Mark + spawn 3-target chained Dark bullet!
+				marks[eid] = "light"
+				_spawn_chained_dark_shot(Vector2(enemy.pos), eid)
+			else:
+				marks[eid] = "light"
+			break # primary laser stops at first enemy hit, afterimage still burns line
+
+func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
+	var targets: Array[Dictionary] = []
+	for e: Dictionary in s.enemies:
+		if float(e.hp) <= 0.0 or int(e.id) == skip_id: continue
+		targets.append(e)
+	targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return origin.distance_squared_to(Vector2(a.pos)) < origin.distance_squared_to(Vector2(b.pos)))
+	var chain: Array[Dictionary] = []
+	for i in mini(3, targets.size()):
+		chain.append({"id": int(targets[i].id), "pos": Vector2(targets[i].pos)})
+	if chain.is_empty(): return
+	var first_pos := Vector2(chain[0].pos)
+	var sign_c := 1.0 if s.rng.randf() < 0.5 else -1.0
+	dark_shots.append({
+		"mode": "chain",
+		"p0": origin,
+		"p2": first_pos,
+		"ctrl": _curve_control(origin, first_pos, sign_c * 0.48),
+		"t": 0.0,
+		"pos": origin,
+		"curve_sign": sign_c,
+		"chain": chain,
+		"chain_idx": 0,
+		"hit": {skip_id: true},
+		"trail": PackedVector2Array([origin]),
+	})
+
+func _fire_dark_volley(target: Dictionary) -> void:
+	var targets := _pick_screen_targets(target, 3)
+	if targets.is_empty(): return
+	var p := Vector2(s.player)
+	s.event.emit("shoot")
+	for idx in targets.size():
+		var e := targets[idx]
+		var sign_c := -1.0 if idx % 2 == 0 else 1.0
+		var ep := Vector2(e.pos)
+		dark_shots.append({
+			"mode": "approach",
+			"target_id": int(e.id),
+			"p0": p,
+			"p2": ep,
+			"ctrl": _curve_control(p, ep, sign_c * 0.52),
+			"t": 0.0,
+			"pos": p,
+			"curve_sign": sign_c,
+			"hit": {},
+			"trail": PackedVector2Array([p]),
+		})
+
+func _curve_control(a: Vector2, b: Vector2, bend: float) -> Vector2:
+	var mid := (a + b) * 0.5
+	var diff := b - a
+	var perp := Vector2(-diff.y, diff.x)
+	return mid + perp * bend
+
+func _quad_bezier(a: Vector2, c: Vector2, b: Vector2, t: float) -> Vector2:
+	var inv := 1.0 - t
+	return inv * inv * a + 2.0 * inv * t * c + t * t * b
+
+func _find_enemy(eid: int) -> Dictionary:
+	for e: Dictionary in s.enemies:
+		if int(e.id) == eid and float(e.hp) > 0.0: return e
+	return {}
+
+func step(dt: float) -> void:
+	if switch_lock > 0.0:
+		switch_lock = maxf(0.0, switch_lock - dt)
+	else:
+		ramp_timer = minf(RAMP_TIME, ramp_timer + dt)
+
+	# 0.2s Light afterimage trails hurt enemies crossing them
+	for i in range(light_trails.size() - 1, -1, -1):
+		var tr: Dictionary = light_trails[i]
+		tr.life = float(tr.life) - dt
+		tr.tick = float(tr.tick) - dt
+		if float(tr.tick) <= 0.0:
+			tr.tick = 0.08
+			var tdmg := float(s.attack_damage()) * LIGHT_TRAIL_DMG
+			for e: Dictionary in s.enemies.duplicate():
+				if float(e.hp) <= 0.0: continue
+				if s.segment_hits(Vector2(tr.from), Vector2(tr.to), Vector2(e.pos), float(e.radius) + 7.0):
+					s.Effects.hit(s, "main", e, tdmg, true, false, "")
+		if float(tr.life) <= 0.0: light_trails.remove_at(i)
+
+	# Step curved penetrating Dark bullets (dynamic speed ramp applies to already-fired shots too!)
+	var speed_now := DARK_BASE_SPEED * (_ramp_factor() if (stance == "dark" or ult_time > 0.0) else 0.72)
+	for i in range(dark_shots.size() - 1, -1, -1):
+		var b: Dictionary = dark_shots[i]
+		var mode := String(b.mode)
+		# Track live target position while approaching / U-turning
+		if mode == "approach":
+			var te := _find_enemy(int(b.target_id))
+			if not te.is_empty():
+				b.p2 = Vector2(te.pos)
+				b.ctrl = _curve_control(Vector2(b.p0), Vector2(b.p2), float(b.curve_sign) * 0.52)
+		elif mode == "uturn_hit":
+			var te := _find_enemy(int(b.target_id))
+			if not te.is_empty():
+				b.p2 = Vector2(te.pos)
+		elif mode == "return":
+			b.p2 = Vector2(s.player)
+		elif mode == "chain":
+			var chain: Array = b.chain
+			var ci := int(b.chain_idx)
+			if ci < chain.size():
+				var te := _find_enemy(int(chain[ci].id))
+				if not te.is_empty():
+					chain[ci].pos = Vector2(te.pos)
+					b.p2 = Vector2(te.pos)
+
+		var seg_len := maxf(40.0, Vector2(b.p0).distance_to(Vector2(b.p2)) * 1.25)
+		b.t = float(b.t) + (speed_now / seg_len) * dt
+		var prev_pos := Vector2(b.pos)
+		var next_pos := _quad_bezier(Vector2(b.p0), Vector2(b.ctrl), Vector2(b.p2), clampf(float(b.t), 0.0, 1.0))
+		b.pos = next_pos
+		var trail: PackedVector2Array = b.trail
+		trail.append(next_pos)
+		if trail.size() > 14: trail.remove_at(0)
+		b.trail = trail
+
+		# Penetrating collision check along step
+		var hit_map: Dictionary = b.hit
+		var empowered_triggered := false
+		for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
+			if float(enemy.hp) <= 0.0: continue
+			var eid := int(enemy.id)
+			if hit_map.has(eid): continue
+			if not s.segment_hits(prev_pos, next_pos, Vector2(enemy.pos), float(enemy.radius) + 10.0): continue
+			hit_map[eid] = true
+			var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
+			var prev_mark := String(marks.get(eid, ""))
+			var mult := DARK_COMBO_BONUS if (mode == "approach" and prev_mark == "light") else 1.0
+			var dmg := float(s.attack_damage()) * DARK_DMG * mult * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
+			if eid < 0:
+				s.BossSpecial.hit_core(s, enemy, dmg)
+			else:
+				s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": (next_pos - prev_pos).normalized() * speed_now,
+					"damage": dmg, "radius": 10.0, "hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+				if ult_time > 0.0:
+					marks[eid] = "eclipse"
+				elif mode == "approach" and prev_mark == "light":
+					# Cross-Combo: Dark hits Light Mark -> flip to Dark Mark + U-turn back through target & return to ship!
+					marks[eid] = "dark"
+					empowered_triggered = true
+					var overshoot := next_pos + (next_pos - prev_pos).normalized() * 95.0
+					b.mode = "uturn_hit"
+					b.p0 = overshoot
+					b.p2 = Vector2(enemy.pos)
+					b.ctrl = _curve_control(overshoot, Vector2(enemy.pos), -float(b.curve_sign) * 0.72)
+					b.t = 0.0
+					b.hit = {} # allow hitting the target a second time on U-turn!
+				elif prev_mark != "eclipse":
+					marks[eid] = "dark"
+
+		if empowered_triggered: continue
+
+		# Segment completion transitions
+		if float(b.t) >= 1.0:
+			if mode == "approach":
+				# Bend again after piercing (dark-blue second curve in user's sketch!)
+				var forward := (Vector2(b.p2) - Vector2(b.p0)).normalized()
+				if forward.length_squared() < 0.001: forward = Vector2.DOWN
+				var exit_dir := forward.rotated(float(b.curve_sign) * 1.15)
+				var exit_end := Vector2(b.p2) + exit_dir * 260.0
+				b.mode = "post_pierce"
+				b.p0 = Vector2(b.p2)
+				b.p2 = exit_end
+				b.ctrl = _curve_control(Vector2(b.p0), exit_end, float(b.curve_sign) * 0.55)
+				b.t = 0.0
+			elif mode == "uturn_hit":
+				# Curve all the way back to the ship!
+				b.mode = "return"
+				b.p0 = Vector2(b.pos)
+				b.p2 = Vector2(s.player)
+				b.ctrl = _curve_control(Vector2(b.p0), Vector2(b.p2), float(b.curve_sign) * 0.45)
+				b.t = 0.0
+			elif mode == "chain":
+				var next_ci := int(b.chain_idx) + 1
+				var chain: Array = b.chain
+				if next_ci < chain.size():
+					b.chain_idx = next_ci
+					b.p0 = Vector2(b.pos)
+					b.p2 = Vector2(chain[next_ci].pos)
+					b.curve_sign = -float(b.curve_sign)
+					b.ctrl = _curve_control(Vector2(b.p0), Vector2(b.p2), float(b.curve_sign) * 0.5)
+					b.t = 0.0
+				else:
+					dark_shots.remove_at(i)
+			else:
+				dark_shots.remove_at(i)
+
+	# Step persistent Eclipse Zones (active until ult ends)
+	if ult_time > 0.0:
+		var zdmg := float(s.attack_damage()) * ULT_ZONE_DMG * (2.0 + 0.01 * float(s.stat("crit_dmg")))
+		for z: Dictionary in eclipse_zones:
+			z.tick = float(z.tick) - dt
+			if float(z.tick) <= 0.0:
+				z.tick += ULT_ZONE_TICK
+				var zp := Vector2(z.pos)
+				var zr := float(z.radius)
+				for e: Dictionary in s.enemies.duplicate():
+					if float(e.hp) <= 0.0: continue
+					if zp.distance_to(Vector2(e.pos)) <= zr + float(e.radius):
+						marks[int(e.id)] = "eclipse"
+						s.Effects.hit(s, "ult", e, zdmg, true, false, "crit")
+
+func on_kill(enemy: Dictionary) -> void:
+	var eid := int(enemy.id)
+	var mk := String(marks.get(eid, ""))
+	marks.erase(eid)
+	if ult_time > 0.0 and mk == "eclipse":
+		var ext := maxf(0.05, ULT_EXT_START - ULT_EXT_DECAY * float(ult_ext_count))
+		ult_ext_count += 1
+		ult_time += ext
+		ult_total_time = maxf(ult_total_time, ult_time)
+		eclipse_zones.append({"pos": Vector2(enemy.pos), "radius": ULT_ZONE_RADIUS, "tick": 0.0})
+		s.effect.emit("ultimate", Vector2(enemy.pos), Vector2.ZERO, ULT_ZONE_RADIUS)
+
+func ultimate() -> void:
+	ult_time = ULT_BASE_TIME
+	ult_total_time = ULT_BASE_TIME
+	ult_ext_count = 0
+	eclipse_zones.clear()
+	switch_lock = 0.0
+	ramp_timer = RAMP_TIME
+
+func step_ultimate(dt: float) -> void:
+	if ult_time <= 0.0: return
+	ult_time = maxf(0.0, ult_time - dt)
+	if ult_time <= 0.0:
+		eclipse_zones.clear()
+
+func ult_left() -> float:
+	return ult_time
+
+func ult_total() -> float:
+	return maxf(1.0, ult_total_time)
+
+func draw_ground(canvas: Node2D) -> void:
+	for z: Dictionary in eclipse_zones:
+		var zp := Vector2(z.pos)
+		var zr := float(z.radius)
+		canvas.draw_circle(zp, zr, Color(0.18, 0.08, 0.32, 0.38))
+		canvas.draw_arc(zp, zr, 0.0, TAU, 36, Color("ffdf6b", 0.85), 2.8, true)
+		canvas.draw_arc(zp, zr * 0.72, 0.0, TAU, 28, Color("5a78ff", 0.7), 2.0, true)
+
+func draw(canvas: Node2D, _glows: Array) -> void:
+	# Stance ring around ship
+	var p := Vector2(s.player)
+	var s_col := Color("ffdf6b") if stance == "light" else Color("4a88ff")
+	if ult_time > 0.0: s_col = Color("d88cff")
+	canvas.draw_arc(p, 26.0, 0.0, TAU, 32, Color(s_col, 0.65), 2.0, true)
+
+	# 0.2s Light beam afterimages
+	for tr: Dictionary in light_trails:
+		var u := clampf(float(tr.life) / LIGHT_TRAIL_LIFE, 0.0, 1.0)
+		canvas.draw_line(Vector2(tr.from), Vector2(tr.to), Color(1.0, 0.72, 0.24, 0.35 * u), 12.0 * u, true)
+		canvas.draw_line(Vector2(tr.from), Vector2(tr.to), Color(1.0, 0.96, 0.78, 0.92 * u), 4.0 * u, true)
+
+	# Curved Dark penetrating bullets & trails
+	for b: Dictionary in dark_shots:
+		var mode := String(b.mode)
+		var col := Color("2e4cff") if mode in ["post_pierce", "chain"] else (Color("b56bff") if mode in ["uturn_hit", "return"] else Color("38b6ff"))
+		var trail: PackedVector2Array = b.trail
+		if trail.size() >= 2:
+			canvas.draw_polyline(trail, Color(col, 0.72), 3.6, true)
+		var bp := Vector2(b.pos)
+		canvas.draw_circle(bp, 8.5, Color(col, 0.32))
+		canvas.draw_circle(bp, 5.0, col)
+		canvas.draw_circle(bp, 2.2, Color.WHITE)
+
+	# Enemy mark indicators
+	for e: Dictionary in s.enemies:
+		if float(e.hp) <= 0.0: continue
+		var mk := String(marks.get(int(e.id), ""))
+		if mk == "": continue
+		var ep := Vector2(e.pos)
+		var er := float(e.radius) + 6.0
+		var mc := Color("ffdf6b") if mk == "light" else (Color("4d88ff") if mk == "dark" else Color("e070ff"))
+		canvas.draw_arc(ep, er, 0.0, TAU, 20, Color(mc, 0.85), 2.2, true)

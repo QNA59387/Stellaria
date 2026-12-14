@@ -21,6 +21,18 @@ func own_gun() -> bool:
 func fire(_target: Dictionary, _dt: float) -> void:
 	pass
 
+## Every tick regardless of firing state (for hold-charge / release weapons like 노바 코어).
+func fire_state(_firing: bool, _target: Dictionary, _mouse: Vector2, _dt: float) -> void:
+	pass
+
+## True to temporarily forbid dashing (e.g. 노바 코어 collapsing ultimate penalty).
+func block_dash() -> bool:
+	return false
+
+## Called whenever the player takes real damage to shield or HP (e.g. 노바 코어 ult hit-cancel).
+func on_player_hit(_amount: float) -> void:
+	pass
+
 ## Every tick, firing or not: the ship's timers, summons and zones.
 func step(_dt: float) -> void:
 	pass

@@ -20,6 +20,9 @@ const SCRIPTS := {
 	"phantom": preload("res://scripts/ships/phantom.gd"),
 	"graviton": preload("res://scripts/ships/graviton.gd"),
 	"spectre": preload("res://scripts/ships/spectre.gd"),
+	"nova_core": preload("res://scripts/ships/nova_core.gd"),
+	"valkyrie": preload("res://scripts/ships/valkyrie.gd"),
+	"eclipse": preload("res://scripts/ships/eclipse.gd"),
 }
 
 ## The module for `ship_id`, or null for no ship (the empty id: plain stats in headless tests).

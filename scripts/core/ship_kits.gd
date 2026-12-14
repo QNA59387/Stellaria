@@ -54,6 +54,9 @@ const WEAPONS := {
 	# 오라클: 오리온's gun with fast star shots that lead their target (scripts/ships/oracle.gd turns each shot).
 	"oracle": {"rate": 1.1, "damage": 1.15, "pellets": 0, "spread": 1.0, "speed": 1.7, "radius": 4.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"reaper": {"rate": 0.8, "damage": 1.8 * 1.134, "pellets": 0, "spread": 0.0, "speed": 1.0, "radius": 16.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 4},
+	"nova_core": {"rate": 0.45, "damage": 4.4, "pellets": 0, "spread": 0.0, "speed": 2.0, "radius": 12.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 99},
+	"valkyrie": {"rate": 0.9, "damage": 1.65, "pellets": 0, "spread": 2.0, "speed": 1.0, "radius": 14.0, "life": 0.7, "accel": 0.0, "max_speed": 0.0, "pierce": 99},
+	"eclipse": {"rate": 1.8, "damage": 0.95, "pellets": 0, "spread": 0.8, "speed": 1.8, "radius": 7.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3, "ignite": 2.0},
 }
 
 ## The text shown on the selection screen.
@@ -72,6 +75,9 @@ const TRAITS := {
 	"oracle": ["예지 영역", "기체 반경 150 안의 적 탄은 50% 느려지고, 벗어나면 원래 속도"],
 	"reaper": ["처형", "체력 10% 이하인 적을 즉시 처형하고 최대 체력 1% 회복 · 보스는 10%에서 그 체력 칸이 끝남"],
 	"mirror": ["반사 장갑", "보호막으로 막은 탄은 3배 피해로 쏜 적에게 돌아감 · 대쉬 후 0.2초 안에 닿은 탄과 레이저는 받아쳐 돌려보냄"],
+	"nova_core": ["정지 과충전", "가만히 있으면 공격·차징 속도가 점차 빨라짐 (최대 +45%) · 풀 차징 레이저는 적 탄환 격추"],
+	"valkyrie": ["철벽 방어 & 표식 도끼", "받는 피해 -28% · 적 표식당 회전 도끼(최대 4) 및 본인 주위 회전 도끼(최대 8) 생성"],
+	"eclipse": ["빛·어둠 교차 공명", "어둠→빛 표식 타격 시 강화 유턴 복귀 / 빛→어둠 표식 타격 시 3연쇄 곡선 어둠탄 생성"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
@@ -84,6 +90,9 @@ const WEAPON_TEXT := {
 	"graviton": "느리고 무거운 중력탄 (2.5초에 한 발, 맞은 적 300%) → 1.5초 특이점 (반경 110, 0.25초마다 40%, 운석을 끌어당김, 닿는 특이점과 합쳐짐)",
 	"phantom": "단검 4연투 (사거리 300, 적 사이를 3번 튕김, 튕길 때 75%) · 0.5초 쉬고 다시 · 대쉬는 지나간 자리를 베는 순간이동 (250%)",
 	"reaper": "떨어진 자리에 남는 낫 (던질 때·떨어질 때·돌아올 때 즉시 30%, 3초 출혈) · 우클릭으로 회수",
+	"nova_core": "차징 관통 플라즈마 레이저 (차징량에 비례해 굵기·판정·피해 증가, 100% 시 적 탄 격추)",
+	"valkyrie": "근중거리 180도 도끼 베기 + 회전 도끼 · 우클릭으로 에임 보정 확정 치명타 도끼 투척",
+	"eclipse": "우클릭 빛/어둠 전환 · 빛: 초고속 화염 레이저+0.2초 잔상 / 어둠: 3대상 S곡선 관통탄",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

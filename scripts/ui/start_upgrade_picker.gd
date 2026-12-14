@@ -33,6 +33,10 @@ func _init() -> void:
 func open(ship_id: String, display_name: String, level: int = 99) -> void:
 	ship_id_open = ship_id
 	choices = StartUpgrades.of(ship_id)
+	if choices.is_empty():
+		visible = false
+		chosen.emit("")
+		return
 	ship_name = display_name
 	ship_level = level
 	marked = -1; hovered = -1; _t = 0.0

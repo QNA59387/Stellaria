@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8"), "nova_core": Color("ffe46b"), "valkyrie": Color("ff6b98"), "eclipse": Color("8a6bff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5, "nova_core": 9.2, "valkyrie": 8.5, "eclipse": 9.5}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -95,6 +95,21 @@ const SHIPS := [
 		"mods": {"crit": 0.08, "damage": 0.35, "flat_damage": 8.0185185, "hp": 20.0, "shield": 40.0, "shield_regen": 0.6, "barrier_wait": 5.0, "speed": 0.08, "velocity": 0.0, "hack_ship": 1.0}, "cards": [],
 		"ultimate": {"name": "시스템 장악", "desc": "5초 동안 보스가 아닌 모든 운석을 해킹합니다. 해킹되지 않은 적이 없으면 서로 공격하고, 그동안 해킹된 운석에게 준 피해는 곧바로 모두 들어가면서 지연 피해와 해제 폭발도 그대로 남습니다."},
 		"style": {"hull": Color("e8fff2"), "neon": Color("4dffa8"), "flame": Color("8affc4"), "wide": 1.05, "wing": 1.05, "nose": 1.0}},
+	{"id": "nova_core", "name": "노바 코어", "role": "차지 포격형", "attr": "무속성",
+		"desc": "좌클릭을 꾹 눌러 에너지를 차징하고 관통 플라즈마 레이저를 발사하는 특수 기체. 풀 차징 시 적 탄환까지 격추합니다. 5×5 기본 강화 3번 칸 전용 해금·레벨업 기체입니다.", "pros": "풀 차징 관통 레이저의 압도적 화력과 적 탄 격추, 초신성 광역 폭격", "cons": "궁극기 시전 중 대쉬 불가 및 피격 시 즉시 취소되는 하이리스크",
+		"mods": {"crit": 0.10, "damage": 0.45, "flat_damage": 9.0, "hp": 25.0, "shield": 60.0, "shield_regen": 0.8, "speed": -0.04, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "붕괴 영역", "desc": "화면 가장자리부터 3초간 가속 수축하는 영역을 생성(밖의 적은 거리에 반비례하는 주기로 최대 체력 1% 피해) 후 1초 암전 뒤 화면 전체 초신성 폭발! 시전 중 대쉬 불가·피격 시 취소."},
+		"style": {"hull": Color("fff9e6"), "neon": Color("ffe46b"), "flame": Color("7ce8ff"), "wide": 1.25, "wing": 0.95, "nose": 1.15}},
+	{"id": "valkyrie", "name": "발키리", "role": "근중거리 도끼형", "attr": "방벽",
+		"desc": "체력은 낮지만 압도적인 방어력과 보호막으로 적진에 파고들어 180도 도끼 베기와 표식 회전 도끼로 적을 분쇄하는 전사 기체. 우클릭으로 확정 치명타 도끼를 투척합니다.", "pros": "높은 피해 감소와 보호막, 회전 도끼 최대 8개 + 적 표식 도끼의 근접 폭딜", "cons": "기본 체력이 낮고 근중거리 위주 교전",
+		"mods": {"crit": 0.10, "damage": 0.35, "flat_damage": 7.5, "hp": -25.0, "shield": 115.0, "shield_regen": 1.6, "barrier_wait": 4.0, "speed": 0.08, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "전장의 여신", "desc": "3초 동안 표식이 있는 모든 적과 본인의 도끼가 즉시 최대치(적 4개 · 본인 8개)로 상승하며 회전·투척 속도가 급증합니다. 종료 시 원래 상태로 복귀하며 순환이 빠릅니다."},
+		"style": {"hull": Color("fff0f4"), "neon": Color("ff6b98"), "flame": Color("ffdf6b"), "wide": 1.2, "wing": 1.25, "nose": 1.05}},
+	{"id": "eclipse", "name": "이클립스", "role": "빛·어둠 전환형", "attr": "화염",
+		"desc": "우클릭으로 빛(초고속 레이저+0.2초 잔상+화염)과 어둠(3대상 곡선 관통탄)을 즉시 전환하며 교차 표식 콤보(유턴 복귀 / 3연쇄 곡선탄)를 터뜨리는 최상위 기체.", "pros": "빛·어둠 교차 콤보와 킬 연쇄로 무한 연장되는 개기 일식 장판 궁극기", "cons": "전환 직후 0.5초 공격 잠금 및 3초 가속 램프업 관리 필요",
+		"mods": {"crit": 0.14, "damage": 0.40, "flat_damage": 8.5, "hp": 15.0, "shield": 50.0, "shield_regen": 0.8, "speed": 0.12, "incendiary": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "개기 일식", "desc": "기본 4초간 빛과 어둠 공격을 동시에 확정 치명타로 발사하며 이클립스 표식을 부여합니다. 표식 적 처치 시 지속 시간 연장(+0.50→0.49s…) 및 지속 장판을 설치합니다."},
+		"style": {"hull": Color("f4eaff"), "neon": Color("9b75ff"), "flame": Color("ffdf6b"), "wide": 1.1, "wing": 1.35, "nose": 1.3}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

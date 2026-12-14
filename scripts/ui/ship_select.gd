@@ -139,19 +139,23 @@ func setup(source_catalog: Dictionary, current: String, show_tutorial: bool = fa
 	rule.size = Vector2(1140, 2)
 	rule.color = Color(ACCENT, 0.4)
 	add_child(rule)
-	# Left: the list, two columns since the new ships (2026-12-12; it is laid out again with the UI redesign).
+	# Left: scrollable 2-column ship list (supports 17+ ships cleanly without overlapping bottom controls).
+	var list_scroll := ScrollContainer.new()
+	list_scroll.position = Vector2(36, 102)
+	list_scroll.size = Vector2(318, 438)
+	list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(list_scroll)
 	var list := GridContainer.new()
 	list.columns = 2
-	list.position = Vector2(40, 108)
 	list.add_theme_constant_override("h_separation", 6)
-	list.add_theme_constant_override("v_separation", 6)
-	add_child(list)
+	list.add_theme_constant_override("v_separation", 5)
+	list_scroll.add_child(list)
 	for ship: Dictionary in Ships.SHIPS:
 		var button: Button = PlateButton.new()
 		button.name = "Ship_" + String(ship.id)
 		button.text = String(ship.name)
 		button.tooltip_text = String(ship.role)
-		button.custom_minimum_size = Vector2(147, 52)
+		button.custom_minimum_size = Vector2(146, 44)
 		button.toggle_mode = true
 		button.colour = ship.style.get("neon", ACCENT)
 		button.pressed.connect(_choose.bind(String(ship.id)))
@@ -335,6 +339,9 @@ const SHORT := {
 	"oracle": {"desc": "앞을 읽고 쏘는 예지 기체.", "ult": "체력 많은 적 5로 오각형, 안 800%, 선 위 +700%", "weapon": "예측 별탄", "trait": "반경 150 안 적 탄 50% 감속"},
 	"reaper": {"desc": "낫을 깔아 베고 처형하는 기체.", "ult": "10초간 좌클릭으로 처형 낫 3개", "weapon": "떨어진 자리에 남는 낫 (우클릭 회수)", "trait": "체력 10% 이하 즉시 처형, 1% 회복"},
 	"mirror": {"desc": "튕기는 원반과 받아치기의 반사 기체.", "ult": "4초간 닿는 탄·레이저 2배 반사, 유령 원반", "weapon": "튕기는 원반", "trait": "보호막으로 막은 탄 3배 반사, 대쉬 직후 받아치기"},
+	"nova_core": {"desc": "차징 플라즈마 레이저와 붕괴 영역의 특수 기체.", "ult": "3초 가속 수축 영역 → 1초 암전 → 초신성 폭발 (대쉬 불가 · 피격 시 취소)", "weapon": "차징 관통 레이저 (100% 시 적 탄 격추)", "trait": "정지 시 공속·차징 가속 (+45%)"},
+	"valkyrie": {"desc": "고방어·근중거리 180도 도끼 전사 기체.", "ult": "3초간 표식·회전 도끼 최대치 (적 4 · 본인 8), 회전·투척 가속", "weapon": "180도 도끼 베기 · 우클릭 확정 치명타 투척", "trait": "받는 피해 -28% · 표식당 회전 도끼 생성"},
+	"eclipse": {"desc": "빛과 어둠을 즉시 전환하는 교차 콤보 기체.", "ult": "4초간 빛·어둠 동시 확정 치명타 · 표식 처치 시 연장+장판 연쇄", "weapon": "빛(초고속 레이저+0.2초 잔상) ↔ 어둠(3대상 S곡선 관통탄)", "trait": "빛·어둠 교차 표식 콤보 (유턴 복귀 / 3연쇄 곡선탄)"},
 }
 
 var upgrade_picker: Control

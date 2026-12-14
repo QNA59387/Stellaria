@@ -21,7 +21,7 @@ func _initialize() -> void: call_deferred("verify")
 const REVIVE_OF := {"orion": "perk_lastword", "swift": "perk_ice_revive", "flare": "perk_phoenix", "splitter": "perk_discharge",
 	"titan": "perk_indomitable", "piercer": "perk_life_siphon", "lumen": "perk_lumen_eclipse", "swarm": "perk_swarm_sacrifice",
 	"graviton": "perk_graviton_reverse", "mirror": "perk_mirror_revive", "phantom": "perk_phantom_ghost", "spectre": "perk_spectre_backup",
-	"reaper": "perk_reaper_evade", "oracle": "perk_oracle_vision"}
+	"reaper": "perk_reaper_evade", "oracle": "perk_oracle_vision", "nova_core": "perk_nova_core_30b", "valkyrie": "perk_valkyrie_30b", "eclipse": "perk_eclipse_30b"}
 const ORION_ONLY := ["perk_boomerang", "perk_bounce", "perk_laser", "perk_lastword"]
 
 func ids(pair: Array) -> Array[String]:
@@ -32,7 +32,7 @@ func ids(pair: Array) -> Array[String]:
 func verify() -> void:
 	var shared := ids(Synergy.SHARED_PERKS)
 	check(shared == ["perk_dash", "perk_parry"], "the shared tier 10 pair: 섬광 대쉬, 궁극 가속 (%s)" % [shared])
-	check(Synergy.SHIP_PERKS.size() == 14 and Ships.ids().size() == 14, "14 ships with their own perks (%d)" % Synergy.SHIP_PERKS.size())
+	check(Synergy.SHIP_PERKS.size() == 17 and Ships.ids().size() == 17, "17 ships with their own perks (%d)" % Synergy.SHIP_PERKS.size())
 	var owner := {} # perk id of tier 20/30 -> ship
 	for ship: String in Ships.ids():
 		check(Synergy.SHIP_PERKS.has(ship), "%s: its own entry in SHIP_PERKS" % ship)

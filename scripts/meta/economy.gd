@@ -39,6 +39,9 @@ const SHIP_UNLOCK := {
 	"spectre": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 	"reaper": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_reaper"},
 	"oracle": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_oracle"},
+	"nova_core": {"kind": "grid", "coins": 0, "gems": 0, "ach": ""},
+	"valkyrie": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_valkyrie"},
+	"eclipse": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_eclipse"},
 }
 
 const DIFF_MILESTONES := {

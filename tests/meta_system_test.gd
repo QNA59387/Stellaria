@@ -53,13 +53,13 @@ func verify() -> void:
 	check(fresh_mods.size() == 1 and absf(float(fresh_mods.get("damage", 0.0)) - 0.018) < 0.0001, "fresh profile grants only starter center #13 atk Lv.1 (+1.8% damage)")
 
 	# --- 2. Ship Unlock Catalog & Pricing ---
-	var kinds := {"default": 0, "coin": 0, "gem": 0, "ach": 0}
+	var kinds := {"default": 0, "coin": 0, "gem": 0, "ach": 0, "grid": 0}
 	for id: String in Ships.ids():
 		var info := Economy.unlock_info(id)
 		var k := String(info.kind)
 		kinds[k] = int(kinds.get(k, 0)) + 1
-	check(int(kinds.default) == 1 and int(kinds.coin) == 8 and int(kinds.gem) == 3 and int(kinds.ach) == 2,
-		"ship catalog split: 1 default + 8 coin + 3 gem + 2 ach (got %s)" % [kinds])
+	check(int(kinds.default) == 1 and int(kinds.coin) == 8 and int(kinds.gem) == 3 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
+		"ship catalog split: 1 default + 8 coin + 3 gem + 4 ach + 1 grid (got %s)" % [kinds])
 
 	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run Floor + Vouchers ---
 	var r1 := _fake_run("orion", "normal", 300.0, 120, 42000, 80, 180.0, null, [{"kind": "bounty_coins", "amount": 150}])
@@ -200,16 +200,16 @@ func verify() -> void:
 	check(bool(opened.ok) and int(opened.coins) > 0 and int(opened.gems) > 0 and int(opened.xp) > 0 and Chests.pending(p_ch).size() == 2,
 		"opening a chest grants coins/gems/xp and removes it from queue")
 
-	# --- 9. Achievements & Reaper / Oracle Unlocks ---
+	# --- 9. Achievements & Rebalanced Unlocks (Reaper 10k, Valkyrie Normal Mid, Oracle Normal Final) ---
 	var p_ach: Dictionary = MetaProfile.ensure({})
-	var r_ach := _fake_run("orion", "normal", 650.0, 1600, 320000, 520, 180.0, 480.0)
+	var r_ach := _fake_run("orion", "normal", 650.0, 10200, 320000, 520, 180.0, 480.0)
 	var unlocked_achs := Achievements.record_run_and_evaluate(p_ach, r_ach)
 	check(unlocked_achs.size() >= 6, "big run unlocks multiple permanent achievements (got %d)" % unlocked_achs.size())
-	check(Economy.is_unlocked(p_ach, "reaper", false), "1,500 kills achievement auto-unlocks reaper")
-	check(Economy.is_unlocked(p_ach, "oracle", false), "final boss kill achievement auto-unlocks oracle")
+	check(Economy.is_unlocked(p_ach, "reaper", false), "10,000 kills achievement auto-unlocks reaper")
+	check(Economy.is_unlocked(p_ach, "oracle", false) and Economy.is_unlocked(p_ach, "valkyrie", false), "normal mid+final boss kills auto-unlock valkyrie & oracle")
 	var cl := Achievements.claim(p_ach, "ach_unlock_reaper", true)
-	check(bool(cl.ok) and int(cl.gems) == 75 and not bool(Achievements.claim(p_ach, "ach_unlock_reaper", true).ok),
-		"claiming achievement grants PC-scaled gems once")
+	check(bool(cl.ok) and int(cl.gems) == 150 and not bool(Achievements.claim(p_ach, "ach_unlock_reaper", true).ok),
+		"claiming reaper achievement grants PC-scaled 150 gems once")
 
 	# --- 10. Daily Shop (6 slots, guaranteed 50% off, deterministic) & UI Themes ---
 	var p_sh: Dictionary = MetaProfile.ensure({"coins": 5000, "gems": 1000})

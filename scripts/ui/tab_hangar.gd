@@ -262,6 +262,13 @@ func refresh() -> void:
 			LobbyTheme.style_button(bg, Color("1d244a"), Color("8fd8ff"), Color("d8f4ff"), 8, 16)
 			bg.pressed.connect(_buy_selected.bind("gems"))
 			_action_row.add_child(bg)
+		elif kind == "grid":
+			var glbl := Label.new()
+			glbl.text = "★ 5×5 기본 강화 #3번 칸 전용 해금 · 전용 레벨업 기체"
+			glbl.add_theme_font_override("font", Fonts.ui_bold())
+			glbl.add_theme_font_size_override("font_size", 14)
+			glbl.add_theme_color_override("font_color", Color("ffdf6b"))
+			_action_row.add_child(glbl)
 		else:
 			var ach := Achievements.by_id(String(info.ach))
 			var albl := Label.new()
@@ -288,6 +295,13 @@ func refresh() -> void:
 	for c: Node in _su_box.get_children(): c.queue_free()
 	if _right_mode == 0:
 		var ups := StartUpgrades.of(_selected)
+		if ups.is_empty():
+			var pending_lbl := Label.new()
+			pending_lbl.text = "이 신규 기체의 전용 시작 업그레이드 및 특전은 추후 업데이트로 추가될 예정입니다.\n현재 바로 출격하여 기본 무기·특성·궁극기를 체험할 수 있습니다!"
+			pending_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			pending_lbl.add_theme_font_size_override("font_size", 14)
+			pending_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
+			_su_box.add_child(pending_lbl)
 		for i in ups.size():
 			var u: Dictionary = ups[i]
 			var req_lv := StartUpgrades.unlock_level_of(u, i)
