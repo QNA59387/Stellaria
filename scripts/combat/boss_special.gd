@@ -44,7 +44,12 @@ static func core(s: RefCounted, e: Dictionary) -> Dictionary:
 static func hit_core(s: RefCounted, target: Dictionary, amount: float) -> void:
 	if not s.boss_cores.has(target) or amount <= 0: return
 	s.total_damage += amount # Source core hit: full shot damage, overkill included.
-	s.note_damage(minf(amount,maxf(0.0,float(target.hp))))
+	var real_core := minf(amount, maxf(0.0, float(target.hp)))
+	s.note_damage(real_core)
+	if s.is_multi_pilot():
+		var pid: int = clampi(int(s.active_pilot_id), 0, s.pilots.size() - 1)
+		s.CoopRules.add(s.coop_tally, pid, "damage", real_core)
+		s.CoopRules.add(s.coop_tally, pid, "boss_damage", real_core)
 	target.hp -= amount
 	s.damaged.emit(target.pos, amount, "block", int(target.get("id", -1)), target.hp <= 0) # grey numbers on the shield (2026-10-24)
 	if target.hp > 0: return
@@ -53,6 +58,10 @@ static func hit_core(s: RefCounted, target: Dictionary, amount: float) -> void:
 	if not e.is_empty():
 		var dealt := minf(e.hp,e.max_hp*0.10)
 		e.hp -= dealt; s.total_damage += dealt
+		if s.is_multi_pilot():
+			var pid2: int = clampi(int(s.active_pilot_id), 0, s.pilots.size() - 1)
+			s.CoopRules.add(s.coop_tally, pid2, "damage", dealt)
+			s.CoopRules.add(s.coop_tally, pid2, "boss_damage", dealt)
 		e.special_lock = 0.0; e.phase_flash = maxf(e.phase_flash,0.55)
 	s.effect.emit("blast",target.pos,Vector2.ZERO,125); s.event.emit("kill")
 
@@ -65,7 +74,7 @@ static func beam(s: RefCounted, e: Dictionary, a: Vector2, b: Vector2, delay: fl
 static func rotating(s: RefCounted, e: Dictionary, count: int) -> void:
 	for h: Dictionary in s.boss_hazards.duplicate():
 		if h.get("rotating",false) and int(h.owner) == int(e.id): s.boss_hazards.erase(h)
-	var base: float = e.pos.angle_to_point(s.player)
+	var base: float = e.pos.angle_to_point(s.nearest_pilot_pos(Vector2(e.pos)))
 	for index in count:
 		var h := beam(s,e,e.pos,e.pos,1.25,ranged(s,e)*0.55,34)
 		h.rotating = true; h.start = base-index*TAU/count
@@ -73,7 +82,7 @@ static func rotating(s: RefCounted, e: Dictionary, count: int) -> void:
 
 static func summon(s: RefCounted, e: Dictionary) -> void:
 	for index in (3 if int(e.phase) >= 2 else 1):
-		s.boss_summons.append({"owner":int(e.id),"pos":s.player.clamp(Vector2(65,100),Vector2(1215,620)),
+		s.boss_summons.append({"owner":int(e.id),"pos":s.nearest_pilot_pos(Vector2(e.pos)).clamp(Vector2(65,100),Vector2(1215,620)),
 			"delay":0.7+index*3.0,"initial":0.7})
 	s.event.emit("boss_skill")
 
@@ -85,13 +94,15 @@ static func special(s: RefCounted, e: Dictionary, dt: float, ready: bool) -> voi
 	if int(e.core_cycle)%3 == 0:
 		core(s,e); e.attack = maxf(e.attack,2); return
 	e.attack = 4.0; e.special_lock = 3.2; e.velocity = Vector2.ZERO
-	var base: float = e.pos.angle_to_point(s.player)
+	var near_pos: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var near_vel: Vector2 = s.nearest_pilot_vel(Vector2(e.pos))
+	var base: float = e.pos.angle_to_point(near_pos)
 	if int(e.kind) == 13:
 		if int(e.core_cycle)%2 == 0:
-			s.boss_teleports.append({"owner":int(e.id),"pos":s.player.clamp(Vector2(80,120),Vector2(1200,615)),"life":0.95})
+			s.boss_teleports.append({"owner":int(e.id),"pos":near_pos.clamp(Vector2(80,120),Vector2(1200,615)),"life":0.95})
 		else:
 			for index in (2 if int(e.phase) >= 2 else 1):
-				var at: Vector2 = s.player+s.velocity*(0.34+index*0.42)
+				var at: Vector2 = near_pos+near_vel*(0.34+index*0.42)
 				s.boss_marks.append({"owner":int(e.id),"pos":at.clamp(Vector2(70,100),Vector2(1210,610)),
 					"radius":82.0 if int(e.phase) == 1 else 94.0,"delay":1.05-index*0.12,
 					"age":0.0,"hit":false,"damage":ranged(s,e)*0.9})
@@ -130,8 +141,7 @@ static func _throw_rocks(s: RefCounted, dt: float) -> void:
 		if e.is_empty(): rock.erase("throw_owner"); continue
 		if bool(rock.get("thrown",false)):
 			rock.pos = Vector2(rock.pos)+Vector2(rock.throw_dir)*THROW_SPEED*dt
-			if s.hit_center().distance_to(rock.pos) < float(rock.radius)+s.hit_radius():
-				s.hurt(ranged(s,e)*1.6)
+			if s.hurt_pilots_in_circle(rock.pos, float(rock.radius), ranged(s,e)*1.6) > 0:
 				s.effect.emit("boss_phase",rock.pos,Vector2.ZERO,float(rock.radius)+30.0)
 				s.enemies.erase(rock)
 			elif not s.cull_rect().has_point(rock.pos):
@@ -142,8 +152,9 @@ static func _throw_rocks(s: RefCounted, dt: float) -> void:
 			rock.throw_warn = THROW_WARN
 		if rock.has("throw_warn"):
 			# Aimed where the ship will be when the rock arrives: hard to dodge by drifting, a dash or a sharp turn does it.
-			var travel: float = Vector2(rock.pos).distance_to(s.player)/THROW_SPEED
-			rock.throw_at = s.player+Vector2(s.velocity)*travel
+			var r_target: Vector2 = s.nearest_pilot_pos(Vector2(rock.pos))
+			var travel: float = Vector2(rock.pos).distance_to(r_target)/THROW_SPEED
+			rock.throw_at = r_target+s.nearest_pilot_vel(Vector2(rock.pos))*travel
 			rock.throw_warn = float(rock.throw_warn)-dt
 			if float(rock.throw_warn) <= 0.0:
 				rock.thrown = true
@@ -161,7 +172,7 @@ const MINI_DASH_SPEED := 1300.0
 static func _spawn_mini_cutter(s: RefCounted, boss: Dictionary, size: String, at: Vector2) -> void:
 	var spec: Dictionary = MINI_CUTTER[size]
 	var cutter := make_cutter(s, int(boss.id), at, float(spec.radius), size)
-	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.player; cutter.dash = 0.0
+	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.nearest_pilot_pos(at); cutter.dash = 0.0
 
 ## A scaled 차원 추격자 the final boss calls, `size` naming it ("mini", "tiny"; "slash" for the cuts of #23, BossMoves): made at
 ## `at` with one health, untargetable (its body still catches shots), a boss summon that nothing pushes, and gone with its boss
@@ -188,11 +199,12 @@ static func step_mini_cutters(s: RefCounted, dt: float) -> void:
 		if not cutter.has("mini_cutter") or cutter.hp <= 0 or String(cutter.mini_cutter) == "slash": continue
 		var spec: Dictionary = MINI_CUTTER[String(cutter.mini_cutter)]
 		if String(cutter.mc_stage) == "aim":
-			cutter.aim = s.player
+			var mc_target: Vector2 = s.nearest_pilot_pos(Vector2(cutter.pos))
+			cutter.aim = mc_target
 			cutter.warning = maxf(0.0, float(cutter.warning) - dt)
 			if float(cutter.warning) <= 0.0:
 				cutter.mc_stage = "dash"; cutter.mc_left = float(spec.reach); cutter.mc_hit = false
-				cutter.velocity = Vector2(cutter.pos).direction_to(s.player) * MINI_DASH_SPEED
+				cutter.velocity = Vector2(cutter.pos).direction_to(mc_target) * MINI_DASH_SPEED
 				cutter.dash = 1.0
 				s.event.emit("enemy_dash")
 			continue
@@ -200,10 +212,22 @@ static func step_mini_cutters(s: RefCounted, dt: float) -> void:
 		var old: Vector2 = cutter.pos
 		cutter.pos = Vector2(cutter.pos) + Vector2(cutter.velocity).normalized() * step
 		cutter.mc_left = float(cutter.mc_left) - step
-		if not bool(cutter.mc_hit) and Geometry2D.get_closest_point_to_segment(s.hit_center(), old, cutter.pos).distance_to(s.hit_center()) < float(cutter.radius) + s.hit_radius():
-			cutter.mc_hit = true
+		if s.is_multi_pilot():
+			var hit_set: Dictionary = cutter.get("mc_hit_pilots", {})
 			var owner_boss := owner(s, int(cutter.mini_owner))
-			s.hurt(ranged(s, owner_boss) * 1.3 if not owner_boss.is_empty() else 40.0)
+			var mc_dmg: float = ranged(s, owner_boss) * 1.3 if not owner_boss.is_empty() else 40.0
+			for p: RefCounted in s.pilots:
+				var pi := int(p.index)
+				if not bool(p.is_alive()) or hit_set.has(pi): continue
+				if Geometry2D.get_closest_point_to_segment(Vector2(p.hit_center()), old, cutter.pos).distance_to(Vector2(p.hit_center())) < float(cutter.radius) + float(p.hit_radius()):
+					hit_set[pi] = true
+					s.hurt_pilot(p, mc_dmg)
+			cutter.mc_hit_pilots = hit_set
+		elif not bool(cutter.mc_hit):
+			var owner_boss := owner(s, int(cutter.mini_owner))
+			var mc_dmg: float = ranged(s, owner_boss) * 1.3 if not owner_boss.is_empty() else 40.0
+			if s.hurt_pilots_on_segment(old, cutter.pos, float(cutter.radius), mc_dmg) > 0:
+				cutter.mc_hit = true
 		var out: bool = not s.field.grow(-float(cutter.radius)).has_point(cutter.pos)
 		if float(cutter.mc_left) <= 0.0 or out:
 			cutter.pos = Vector2(cutter.pos).clamp(s.field.position + Vector2(30, 30), s.field.end - Vector2(30, 30))
@@ -228,7 +252,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 	for marker: Dictionary in s.boss_summons.duplicate():
 		var e := owner(s,int(marker.owner))
 		if e.is_empty(): s.boss_summons.erase(marker); continue
-		if marker.delay > 0.7: marker.pos = s.player.clamp(Vector2(65,100),Vector2(1215,620))
+		if marker.delay > 0.7: marker.pos = s.nearest_pilot_pos(Vector2(e.pos)).clamp(Vector2(65,100),Vector2(1215,620))
 		marker.delay -= dt
 		if marker.delay > 0: continue
 		# Godot safety bound: pattern summons bypass only the duel's random-spawn lock.
@@ -254,7 +278,7 @@ static func advance(s: RefCounted, dt: float) -> void:
 		warp.life -= dt
 		if warp.life <= 0:
 			e.pos = warp.pos; e.velocity = Vector2.ZERO
-			if s.hit_center().distance_to(e.pos) < e.radius+s.hit_radius()+24: s.hurt(ranged(s,e))
+			s.hurt_pilots_in_circle(e.pos, float(e.radius)+24.0, ranged(s,e))
 			s.effect.emit("boss_phase",e.pos,Vector2.ZERO,e.radius+55)
 			s.boss_teleports.erase(warp); s.event.emit("boss_skill")
 
@@ -264,7 +288,7 @@ static func advance_marks(s: RefCounted, dt: float) -> void:
 		mark.age += dt
 		if mark.age >= mark.delay and not mark.hit:
 			mark.hit = true
-			if s.hit_center().distance_to(mark.pos) < mark.radius+s.hit_radius(): s.hurt(mark.damage)
+			s.hurt_pilots_in_circle(mark.pos, float(mark.radius), float(mark.damage))
 			s.effect.emit("blast",mark.pos,Vector2.ZERO,mark.radius)
 		if mark.age >= mark.delay+0.45: s.boss_marks.erase(mark)
 
@@ -287,21 +311,35 @@ static func persistent(s: RefCounted, h: Dictionary, dt: float) -> bool:
 		if float(e.get("dash",0.0)) > 0.0 or float(e.get("warning",0.0)) > 0.0: h.pause = 0.9
 		h.pause = maxf(0.0,float(h.get("pause",0.0))-dt)
 	if h.age >= h.delay and h.hit_cooldown <= 0 and float(h.get("pause",0.0)) <= 0.0:
-		var closest := Geometry2D.get_closest_point_to_segment(s.player,h.from,h.to)
-		# The clock laser has a gap (a stretch of its length) the player can slip through.
-		var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
-		if h.get("clock",false) and s.BossMoves.covered(s,h.from,s.player): in_gap = true
-		if not in_gap and closest.distance_to(s.hit_center()) < s.hit_radius()+float(h.width)/2:
-			s.Parry.laser(s, int(h.owner), h) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
-			var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(h.owner), h)
-			if not taken: s.hurt(h.damage)
-			h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
+		var hit_any := false
+		if not s.pilot0_downed:
+			var closest := Geometry2D.get_closest_point_to_segment(s.player,h.from,h.to)
+			# The clock laser has a gap (a stretch of its length) the player can slip through.
+			var in_gap: bool = h.get("clock",false) and closest.distance_to(h.from) > float(h.gap_from) and closest.distance_to(h.from) < float(h.gap_to)
+			if h.get("clock",false) and s.BossMoves.covered(s,h.from,s.player): in_gap = true
+			if not in_gap and closest.distance_to(s.hit_center()) < s.hit_radius()+float(h.width)/2:
+				s.Parry.laser(s, int(h.owner), h) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
+				var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(h.owner), h)
+				if not taken: s.hurt(h.damage)
+				hit_any = true
+		if s.is_multi_pilot():
+			for wi in range(1, s.pilots.size()):
+				var wp: RefCounted = s.pilots[wi]
+				if not bool(wp.is_alive()): continue
+				var wp_pos := Vector2(wp.pos)
+				var w_closest := Geometry2D.get_closest_point_to_segment(wp_pos, h.from, h.to)
+				var w_gap: bool = h.get("clock", false) and w_closest.distance_to(h.from) > float(h.gap_from) and w_closest.distance_to(h.from) < float(h.gap_to)
+				if h.get("clock", false) and s.BossMoves.covered(s, h.from, wp_pos): w_gap = true
+				if not w_gap and w_closest.distance_to(Vector2(wp.hit_center())) < float(wp.hit_radius()) + float(h.width) / 2.0:
+					s.hurt_pilot(wp, float(h.damage))
+					hit_any = true
+		if hit_any: h.hit_cooldown = 0.7 if h.get("tether",false) else 0.65
 	return true
 
 static func constrain_player(s: RefCounted) -> void:
 	if s.boss_arena_radius < 700:
 		# The radius is kept in screen units and scaled to the field (the evolved final boss's is 1.5x).
-		s.player = CENTER+(s.player-CENTER).limit_length(s.boss_arena_radius*s.field_k()-s.hit_radius())
+		s.constrain_all_pilots(CENTER, s.boss_arena_radius * s.field_k())
 
 static func constrain_boss(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 14 or s.boss_arena_radius >= 700: return

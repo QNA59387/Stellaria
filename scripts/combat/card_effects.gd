@@ -53,6 +53,12 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	# Keep the actual final damage source on the enemy until the death loop runs.
 	# `dmg_source` itself is temporary and is restored after every hit.
 	enemy.last_damage_source = String(s.dmg_source)
+	if s.is_multi_pilot():
+		var pid: int = clampi(int(s.active_pilot_id), 0, s.pilots.size() - 1)
+		enemy.last_pilot_id = pid
+		var real_dmg := minf(amount, maxf(0.0, float(enemy.hp)))
+		s.CoopRules.add(s.coop_tally, pid, "damage", real_dmg)
+		if int(enemy.kind) in [13, 14]: s.CoopRules.add(s.coop_tally, pid, "boss_damage", real_dmg)
 	enemy.hp -= amount
 	s.damaged.emit(enemy.pos,amount,tag,int(enemy.id),enemy.hp <= 0)
 
@@ -369,13 +375,13 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 		if float(bullet.get("homing_timer",0)) > 0:
 			bullet.homing_timer = maxf(0,float(bullet.homing_timer)-dt)
 			var current: float = bullet.velocity.angle()
-			var desired: float = bullet.pos.angle_to_point(s.player)
+			var desired: float = bullet.pos.angle_to_point(s.nearest_pilot_pos(Vector2(bullet.pos)))
 			var turn := clampf(wrapf(desired-current,-PI,PI),-1.4*dt,1.4*dt)
 			bullet.velocity = Vector2.from_angle(current+turn)*bullet.velocity.length()
 		if bool(bullet.get("temporal",false)):
 			if not bool(bullet.get("target_locked",false)) and float(bullet.get("age",0)) >= float(bullet.retarget_at):
 				bullet.target_locked = true
-				bullet.target_pos = s.player
+				bullet.target_pos = s.nearest_pilot_pos(Vector2(bullet.pos))
 				bullet.turn_left = 0.35
 				if bool(bullet.get("void_rift", false)): bullet.velocity = Vector2(bullet.velocity) * 6.0 # 40% -> 240%: slow, then a sudden dash
 			if float(bullet.get("turn_left",0)) > 0:
@@ -394,10 +400,12 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 					bullet.curve_rate = 0.0
 				bullet.velocity = Vector2.ZERO
 				if age_now >= float(bullet.regroup) + 0.25:
-					bullet.velocity = Vector2(bullet.pos).direction_to(centre) * float(bullet.regroup_speed)
+					var regroup_at: Vector2 = s.nearest_pilot_pos(Vector2(bullet.pos)) if s.is_multi_pilot() else centre
+					bullet.velocity = Vector2(bullet.pos).direction_to(regroup_at) * float(bullet.regroup_speed)
 					bullet.regrouped = true
 		# Infected 단발: the big shot bursts into eight small ones 150 px from the ship (2026-10-30).
-		if bool(bullet.get("burst_near", false)) and float(bullet.get("age", 0.0)) > 0.3 and Vector2(bullet.pos).distance_to(centre) < 150.0:
+		var burst_ref: Vector2 = s.nearest_pilot_pos(Vector2(bullet.pos)) if s.is_multi_pilot() else centre
+		if bool(bullet.get("burst_near", false)) and float(bullet.get("age", 0.0)) > 0.3 and Vector2(bullet.pos).distance_to(burst_ref) < 150.0:
 			var speed_now: float = Vector2(bullet.velocity).length()
 			for k in 8:
 				s.hostile.append({"pos": Vector2(bullet.pos), "velocity": Vector2.from_angle(float(k) * TAU / 8.0 + 0.2) * speed_now * 0.9,
@@ -423,7 +431,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			continue
 		# Source: hostile shots pass through the wreck during the death sequence.
 		# The shield bubble catches shots at its own edge; without it the hull's small circle does (2026-10-21).
-		if not s.dying and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius) and not (s.ship_module != null and s.ship_module.shot_misses(bullet)):
+		if not s.dying and not s.pilot0_downed and s.segment_hits(previous,bullet.pos,centre,catch_radius+radius) and not (s.ship_module != null and s.ship_module.shot_misses(bullet)):
 			if s.shield_up():
 				s.shield_hit_pos = s.shield_draw_center()+s.shield_draw_center().direction_to(bullet.pos)*s.shield_draw_radius() # the ripple on the drawn rim
 				s.shield_hit = 1.0
@@ -434,6 +442,19 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			s.hurt(shot_damage, bool(bullet.get("lethal",false)))
 			s.hostile.erase(bullet)
 			continue
+		if not s.dying and s.is_multi_pilot():
+			var hit_wingman := false
+			for wi in range(1, s.pilots.size()):
+				var wp: RefCounted = s.pilots[wi]
+				if not bool(wp.is_alive()): continue
+				if s.segment_hits(previous, bullet.pos, Vector2(wp.hit_center()), float(wp.hit_radius()) + radius):
+					if bool(bullet.get("temporal", false)) and not bool(bullet.get("no_summon", false)): s.queue_temporal_summon(Vector2(wp.pos), bool(bullet.get("void_rift", false)))
+					var shot_dmg: float = INF if bool(bullet.get("boundless", false)) else float(bullet.damage) * (1.0 if int(bullet.get("source", -1)) in [13, 14] else HOSTILE_SCALE)
+					s.hurt_pilot(wp, shot_dmg, bool(bullet.get("lethal", false)))
+					s.hostile.erase(bullet)
+					hit_wingman = true
+					break
+			if hit_wingman: continue
 		var count := wells
 		for i in count:
 			var at: Vector2 = s.player+Vector2.from_angle(s.elapsed*1.8+i*TAU/count)*84
@@ -482,13 +503,38 @@ static func collect(s: RefCounted, kind: String) -> void:
 			s.active_buffs[kind] = maxf(duration,float(s.active_buffs.get(kind,0))+duration*0.35)
 	visual(s,"buff",s.player,55)
 
+static func collect_for_pilot(s: RefCounted, kind: String, p: RefCounted) -> void:
+	if p == null or int(p.index) == 0:
+		collect(s, kind)
+		return
+	if not BUFFS.has(kind): return
+	s.powers_collected += 1
+	match kind:
+		"explosion":
+			var prev_pid: int = int(s.active_pilot_id)
+			s.active_pilot_id = int(p.index)
+			for enemy: Dictionary in s.enemies: hit(s, "buff_explosion", enemy, maxf(45.0, float(p.attack_damage()) * 5.0), true, true, "blast")
+			s.active_pilot_id = prev_pid
+		"repair": p.heal(maxf(20.0, float(p.max_hp) * 0.5))
+		"phase": p.phase_charges = mini(3, int(p.phase_charges) + 1)
+		"absorb":
+			for gem: Dictionary in s.gems: gem.attract = maxf(gem.attract, 1.2)
+			for merge: Dictionary in s.gem_merges: merge.age = maxf(float(merge.age), 1.05)
+		_:
+			var duration: float = BUFFS[kind]
+			p.active_buffs[kind] = maxf(duration, float(p.active_buffs.get(kind, 0.0)) + duration * 0.35)
+	visual(s, "buff", Vector2(p.pos), 55)
+
 static func pickups(s: RefCounted, dt: float) -> void:
 	for pickup: Dictionary in s.buff_pickups.duplicate():
 		pickup.age += dt
-		var distance: float = pickup.pos.distance_to(s.player)
-		if distance < 145: pickup.pos = pickup.pos.move_toward(s.player,minf(650,90+(145-distance)*5)*dt)
-		if pickup.pos.distance_to(s.player) < 22.5:
-			collect(s,pickup.kind)
+		var near_p: RefCounted = s.nearest_pilot(Vector2(pickup.pos)) if s.is_multi_pilot() else null
+		var near_pos: Vector2 = Vector2(near_p.pos) if near_p != null else Vector2(s.player)
+		var distance: float = pickup.pos.distance_to(near_pos)
+		if distance < 145: pickup.pos = pickup.pos.move_toward(near_pos,minf(650,90+(145-distance)*5)*dt)
+		if pickup.pos.distance_to(near_pos) < 22.5:
+			if near_p != null: collect_for_pilot(s, pickup.kind, near_p)
+			else: collect(s, pickup.kind)
 			s.buff_pickups.erase(pickup)
 		elif pickup.age > 12:
 			s.buff_pickups.erase(pickup)

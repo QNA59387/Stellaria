@@ -261,16 +261,16 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		step_laser(s,e,dt,raw_dt)
 		return true
 	if int(e.kind) == 10:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 		return true
 	if int(e.kind) == 15:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 		return true
 	if int(e.kind) == 17:
 		step_prism_enemy(s,e,dt,raw_dt)
 		return true
 	if int(e.kind) == 23:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 		return true
 	if int(e.kind) == 26:
 		if e.has("mini_cutter"):
@@ -295,7 +295,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 	if int(e.kind) == 20:
 		var comet_speed := 1.4 if bool(e.get("infected", false)) else 0.7
 		var comet_turn: float = (2.125 if bool(e.get("infected", false)) else 0.85) * float(Difficulty.kind_value(s, "comet_turn"))
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*comet_speed,dt,comet_turn)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*comet_speed,dt,comet_turn)
 		e.rotation += dt*0.3
 		emit_comet_trail(s,e)
 		return true
@@ -310,7 +310,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 		# 집중 (user 2026-10-29): with no satellite left it stands still and focuses, taking one back every FOCUS_GAIN s until
 		# all are back; it summons nothing while focusing. Gaining satellites and summoning are separate clocks.
 		if _hatcher_focus(s, e, dt, hatch_total(e), FOCUS_GAIN, "hatch_count", true): return true
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 		if e.attack <= 0 and int(e.hatch_count) < hatch_total(e):
 			# Drop the next circling small meteor where it is now.
 			hatch_at(s,e,hatch_orbit_position(e,int(e.hatch_count)))
@@ -352,12 +352,12 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) 
 				s.infected_dash_echoes.append({"delay":0.3, "pos":Vector2(e.pos), "velocity":Vector2(e.velocity) * 0.35, "life":float(e.dash) / 0.35, "radius":float(e.radius), "damage":CONTACT_DAMAGE[4] * s.threat(0.12) * float(e.get("damage_scale", 1.0)), "hit":false})
 			s.event.emit("enemy_dash") # its own key since 2026-10-22 (the player's dash keeps "dash")
 	elif e.attack <= lead and inside and e.screen_time >= 0.15:
-		e.aim = s.player
+		e.aim = s.nearest_pilot_pos(Vector2(e.pos))
 		e.warning = lead
 		e.velocity = Vector2.ZERO
 		if int(e.kind) == 4 and e.dash_left == 0: pincer(s, e)
 	else:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*(0.5 if e.attack > lead else 1.0),dt)
+		drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*(0.5 if e.attack > lead else 1.0),dt)
 	return true
 
 ## 불가능 협공 (MASTER_PLAN_V2 P4-02, Claude 값 2026-12-12): when a 돌진 starts its first warning, the ready 돌진 standing furthest
@@ -368,19 +368,20 @@ const PINCER_READY := 1.2
 static func pincer(s: RefCounted, e: Dictionary) -> void:
 	if not MeteorAI.tactics_on(s) or s.Hack.is_hacked(e): return
 	if float(e.get("pincer_at", -INF)) >= float(s.elapsed) - 0.01: return
-	var mine: Vector2 = Vector2(e.pos) - Vector2(s.player)
+	var p_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var mine: Vector2 = Vector2(e.pos) - p_target
 	var partner: Dictionary = {}
 	var widest := PINCER_ANGLE
 	for other: Dictionary in s.enemies:
 		if other == e or int(other.kind) != 4 or other.hp <= 0 or s.Hack.is_hacked(other): continue
 		if float(other.dash) > 0.0 or float(other.warning) > 0.0 or int(other.get("dash_left", 0)) != 0: continue
 		if float(other.attack) > PINCER_READY or not fully_inside(other) or float(other.get("screen_time", 0.0)) < 0.15: continue
-		var apart := absf(mine.angle_to(Vector2(other.pos) - Vector2(s.player)))
+		var apart := absf(mine.angle_to(Vector2(other.pos) - p_target))
 		if apart >= widest:
 			widest = apart
 			partner = other
 	if partner.is_empty(): return
-	partner.aim = s.player
+	partner.aim = p_target
 	partner.warning = 0.85
 	partner.attack = minf(float(partner.attack), 0.85)
 	partner.velocity = Vector2.ZERO
@@ -396,7 +397,16 @@ static func step_infected_dash_echoes(s: RefCounted, dt: float) -> void:
 		var previous: Vector2 = echo.pos
 		echo.pos = Vector2(echo.pos) + Vector2(echo.velocity) * travel
 		echo.life = maxf(0.0, float(echo.life) - travel)
-		if not bool(echo.hit) and s.segment_hits(previous, echo.pos, s.hit_center(), float(echo.radius) + s.hit_radius()):
+		if s.is_multi_pilot():
+			var e_set: Dictionary = echo.get("hit_pilots", {})
+			for p: RefCounted in s.pilots:
+				var pi := int(p.index)
+				if not bool(p.is_alive()) or e_set.has(pi): continue
+				if s.segment_hits(previous, echo.pos, Vector2(p.hit_center()), float(echo.radius) + float(p.hit_radius())):
+					e_set[pi] = true
+					s.hurt_pilot(p, float(echo.damage))
+			echo.hit_pilots = e_set
+		elif not bool(echo.hit) and s.segment_hits(previous, echo.pos, s.hit_center(), float(echo.radius) + s.hit_radius()):
 			echo.hit = true
 			s.hurt(float(echo.damage))
 		if float(echo.life) <= 0.0: s.infected_dash_echoes.erase(echo)
@@ -405,8 +415,9 @@ static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	if e.warning <= 0:
-		drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
-		if inside and e.screen_time >= 3.0 and e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
+		var exp_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+		drift(e,e.pos.direction_to(exp_target)*float(e.speed)*0.7,dt)
+		if inside and e.screen_time >= 3.0 and e.pos.distance_to(exp_target) < EXPLOSION_RADIUS:
 			e.warning = 1.0
 			e.attack = 5.0
 			e.velocity = Vector2.ZERO
@@ -419,7 +430,9 @@ static func step_explosive(s: RefCounted, e: Dictionary, dt: float) -> void:
 static func explode(s: RefCounted, e: Dictionary) -> void:
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
 	s.shake.emit(4.0, 0.25)
-	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
+	if s.is_multi_pilot():
+		s.hurt_pilots_in_circle(e.pos, EXPLOSION_RADIUS - s.hit_radius(), EXPLOSION_DAMAGE * s.threat(0.12))
+	elif e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
 		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 	e.exploded = true
 	e.hp = 0.0
@@ -430,7 +443,9 @@ static func death_explosion(s: RefCounted, e: Dictionary) -> void:
 	if int(e.kind) != 12 or bool(e.get("exploded",false)): return
 	s.effect.emit("enemy_explosion",e.pos,Vector2.ZERO,EXPLOSION_RADIUS)
 	s.shake.emit(4.0, 0.25)
-	if e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
+	if s.is_multi_pilot():
+		s.hurt_pilots_in_circle(e.pos, EXPLOSION_RADIUS - s.hit_radius(), EXPLOSION_DAMAGE * s.threat(0.12))
+	elif e.pos.distance_to(s.player) < EXPLOSION_RADIUS:
 		s.hurt(EXPLOSION_DAMAGE*s.threat(0.12))
 
 static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: float = -1.0) -> void:
@@ -444,14 +459,14 @@ static func step_temporal(s: RefCounted, e: Dictionary, dt: float, warning_dt: f
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	# Source Game.tick: the movement code runs every tick; during the warning its target is
 	# zero, so the meteor glides to a halt instead of stopping dead.
-	drift(e,Vector2.ZERO if e.warning > 0 else e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	drift(e,Vector2.ZERO if e.warning > 0 else e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 	# User request 2026-10-15: one second after it shows on screen it leaps (the warning is that second);
 	# afterwards it leaps again every three seconds.
 	var warning_length := INFECTED_TEMPORAL_WARNING if bool(e.get("infected", false)) else TEMPORAL_WARNING
 	if e.warning <= 0 and inside and (not bool(e.get("warped_once", false)) or e.attack <= warning_length):
 		# Arcade offset (cos age, sin age) in y-up space; clamp x 35..1245, Arcade y 35..620.
 		var age := float(e.age)
-		e.aim = (s.player+Vector2(cos(age),-sin(age))*150.0).clamp(Vector2(35,100),Vector2(1245,685))
+		e.aim = (s.nearest_pilot_pos(Vector2(e.pos))+Vector2(cos(age),-sin(age))*150.0).clamp(Vector2(35,100),Vector2(1245,685))
 		e.warning = warning_length
 		e.warped_once = true
 	if e.warning > 0:
@@ -499,9 +514,9 @@ static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if not bool(e.get("mine_pending", false)):
 		e.attack = float(e.attack) - dt
 		e.screen_time = float(e.screen_time) + dt if inside else 0.0
-		drift(e, e.pos.direction_to(s.player) * float(e.speed) * 0.7, dt)
+		drift(e, e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos))) * float(e.speed) * 0.7, dt)
 		e.rotation = float(e.get("rotation", 0.0)) + dt * MINE_SPIN
-	if not bool(e.get("mine_pending", false)) and e.pos.distance_to(s.player) <= MINE_RADIUS:
+	if not bool(e.get("mine_pending", false)) and e.pos.distance_to(s.nearest_pilot_pos(Vector2(e.pos))) <= MINE_RADIUS:
 		arm_void_mine(e)
 	if float(e.warning) > 0.0 and not bool(e.get("mine_armed", false)):
 		e.warning = maxf(0.0, float(e.warning) - dt)
@@ -515,9 +530,16 @@ static func step_mine_layer(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var blast_radius := mine_blast_radius(e)
 	s.effect.emit("mine_burst", e.pos, Vector2.ZERO, blast_radius)
 	s.event.emit("mine")
-	if e.pos.distance_to(s.hit_center()) <= blast_radius + s.hit_radius():
+	var mine_dmg: float = MINE_DAMAGE * float(s.threat(0.12)) * float(e.get("damage_scale", 1.0))
+	if s.is_multi_pilot():
+		for p: RefCounted in s.pilots:
+			if bool(p.is_alive()) and e.pos.distance_to(Vector2(p.hit_center())) <= blast_radius + float(p.hit_radius()):
+				if int(p.index) == 0: s.invincible = 0.0
+				else: p.invincible = 0.0
+				s.hurt_pilot(p, mine_dmg)
+	elif e.pos.distance_to(s.hit_center()) <= blast_radius + s.hit_radius():
 		s.invincible = 0.0
-		s.hurt(MINE_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
+		s.hurt(mine_dmg)
 	e.mine_detonated = true
 	e.hp = 0.0
 	e.last_damage_source = "self"
@@ -564,10 +586,19 @@ static func step_mines(s: RefCounted, dt: float) -> void:
 			zone.burst = int(zone.burst)-1
 			zone.burst_at = float(zone.burst_at)+0.16
 			var before: float = s.hp+s.shield
-			if zone.pos.distance_to(s.hit_center()) <= MINE_RADIUS+s.hit_radius():
-				s.invincible = 0.0
-				s.hurt(float(zone.damage))
-			if s.hp+s.shield < before: zone.hits = int(zone.hits)+1
+			if s.is_multi_pilot():
+				var hit_m := 0
+				for p: RefCounted in s.pilots:
+					if bool(p.is_alive()) and zone.pos.distance_to(Vector2(p.hit_center())) <= MINE_RADIUS + float(p.hit_radius()):
+						if int(p.index) == 0: s.invincible = 0.0
+						else: p.invincible = 0.0
+						if s.hurt_pilot(p, float(zone.damage)): hit_m += 1
+				if hit_m > 0: zone.hits = int(zone.hits) + hit_m
+			else:
+				if zone.pos.distance_to(s.hit_center()) <= MINE_RADIUS+s.hit_radius():
+					s.invincible = 0.0
+					s.hurt(float(zone.damage))
+				if s.hp+s.shield < before: zone.hits = int(zone.hits)+1
 			s.effect.emit("mine_burst",zone.pos,Vector2.ZERO,MINE_RADIUS)
 			s.event.emit("mine")
 		if int(zone.burst) <= 0:
@@ -578,7 +609,7 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 	e.attack -= dt
 	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
-	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 	# It turns like a solid (user request 2026-10-18).
 	e.rotation = float(e.get("rotation",0.0))+dt*0.45
 	if e.attack <= 0 and e.warning <= 0 and inside and e.screen_time >= 3.0:
@@ -588,15 +619,16 @@ static func step_pulse_core(s: RefCounted, e: Dictionary, dt: float, warning_dt:
 		e.warning = maxf(0,float(e.warning)-warning_dt)
 		if e.warning == 0:
 			s.effect.emit("pulse_core",e.pos,Vector2.ZERO,PULSE_RADIUS)
-			if not bool(e.get("infected", false)) and e.pos.distance_to(s.player) < PULSE_RADIUS:
-				s.hurt(PULSE_DAMAGE*s.threat(0.12))
+			if not bool(e.get("infected", false)):
+				if s.is_multi_pilot(): s.hurt_pilots_in_circle(e.pos, PULSE_RADIUS - s.hit_radius(), PULSE_DAMAGE * s.threat(0.12))
+				elif e.pos.distance_to(s.player) < PULSE_RADIUS: s.hurt(PULSE_DAMAGE*s.threat(0.12))
 			fire_pulse_volley(s,e)
 
 static func fire_pulse_volley(s: RefCounted, e: Dictionary) -> void:
 	var speed: float = 330.0*(1.0+minf(1.0,s.elapsed/600.0))*0.30
 	var infected := bool(e.get("infected", false))
 	var count: int = 11 if infected else PULSE_BULLET_COUNT + int(Difficulty.kind_value(s, "pulse_extra"))
-	var base_angle: float = Vector2(e.pos).angle_to_point(Vector2(s.player))
+	var base_angle: float = Vector2(e.pos).angle_to_point(s.nearest_pilot_pos(Vector2(e.pos)))
 	for i in count:
 		if s.hostile.size() >= 240: break
 		# An 80-degree fan with gentle steering narrows safe space without collapsing into one point.
@@ -611,7 +643,7 @@ static func step_shockwave(s: RefCounted, e: Dictionary, dt: float, raw_dt: floa
 	e.attack -= dt
 	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
-	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 	if int(e.get("wave_bursts", 0)) > 0:
 		e.wave_burst_timer = float(e.get("wave_burst_timer", 0.7)) - raw_dt
 		if e.wave_burst_timer <= 0.0:
@@ -674,11 +706,25 @@ static func step_waves(s: RefCounted, dt: float) -> void:
 				if old_radius - float(enemy.radius) - 6.0 <= gap and gap <= float(wave.radius) + float(enemy.radius) + 6.0: s.Hack.strike(s, wave.volley, enemy)
 			continue
 		if not ally_edges.is_empty() and wave_alpha(wave) > 0.35: ring_breaks_ally_prism(s, wave.pos, old_radius, float(wave.radius), ally_edges)
-		var distance: float = wave.pos.distance_to(s.hit_center())
-		if not bool(wave.hit) and wave_alpha(wave) > 0.35 and old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
-			# The dash crosses a wave safely even without the dash-invulnerability upgrade.
-			if float(s.dash_time) <= 0.0: s.hurt(float(wave.get("damage",WAVE_DAMAGE*s.threat(0.12))))
-			wave.hit = true
+		if wave_alpha(wave) > 0.35:
+			var wave_dmg: float = float(wave.get("damage", WAVE_DAMAGE * float(s.threat(0.12))))
+			if s.is_multi_pilot():
+				var w_set: Dictionary = wave.get("hit_pilots", {})
+				for p: RefCounted in s.pilots:
+					var pi := int(p.index)
+					if not bool(p.is_alive()) or w_set.has(pi) or float(p.dash_time) > 0.0: continue
+					var pd: float = wave.pos.distance_to(Vector2(p.hit_center()))
+					var pr := float(p.hit_radius())
+					if old_radius - pr - 6.0 <= pd and pd <= float(wave.radius) + pr + 6.0:
+						s.hurt_pilot(p, wave_dmg)
+						w_set[pi] = true
+				wave.hit_pilots = w_set
+			elif not bool(wave.hit):
+				var distance: float = wave.pos.distance_to(s.hit_center())
+				if old_radius-s.hit_radius()-6.0 <= distance and distance <= float(wave.radius)+s.hit_radius()+6.0:
+					# The dash crosses a wave safely even without the dash-invulnerability upgrade.
+					if float(s.dash_time) <= 0.0: s.hurt(wave_dmg)
+					wave.hit = true
 
 static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
@@ -687,12 +733,13 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
 	var global_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 	var infected := bool(e.get("infected", false))
-	var desired: Vector2 = e.pos.direction_to(s.player)*float(e.speed)*0.7 if e.warning <= 0 and e.laser <= 0 and float(e.get("laser_pause",0.0)) <= 0.0 else Vector2.ZERO
+	var laser_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var desired: Vector2 = e.pos.direction_to(laser_target)*float(e.speed)*0.7 if e.warning <= 0 and e.laser <= 0 and float(e.get("laser_pause",0.0)) <= 0.0 else Vector2.ZERO
 	drift(e,desired,dt)
 	if infected and float(e.get("laser_pause",0.0)) > 0.0:
 		e.laser_pause = maxf(0.0, float(e.laser_pause)-global_dt)
 		if e.laser_pause == 0.0:
-			e.aim = s.player
+			e.aim = laser_target
 			e.warning = 0.6
 			s.event.emit("warning_lethal")
 		return
@@ -702,7 +749,7 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 				e.laser_pause = 0.5
 				e.attack = INF
 			else:
-				e.aim = s.player
+				e.aim = laser_target
 				e.warning = LASER_WARNING
 				s.event.emit("warning_general")
 	if e.warning > 0:
@@ -718,24 +765,33 @@ static func step_laser(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = 
 		var offset: Vector2 = s.player-e.pos
 		var muzzle_half_width: float = (maxf(4.0,float(e.radius)*0.22) if infected else 7.0) * float(e.get("laser_width_mult", 1.0))
 		beam_breaks_ally_prism(s, e.pos, direction, muzzle_half_width)
-		if offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
+		var laser_dmg: float = INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0))
+		if not s.pilot0_downed and offset.dot(direction) > 0 and absf(offset.cross(direction)) < s.hit_radius()+muzzle_half_width:
 			# 빙결 반사탄: the beam that meets an open parry is sent back as an ice lance and stops (the parry blocks the hit too).
 			if s.Parry.laser(s, int(e.id), e): e.laser = 0.0
 			var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(e.id), e)
 			# Infected: a boundless hit, not a kill through the shield -- a shield still stops it once (2026-10-30 user).
-			if not taken: s.hurt(INF if infected else LASER_DAMAGE*s.threat(0.12)*float(e.get("damage_scale",1.0)))
+			if not taken: s.hurt(laser_dmg)
+		if s.is_multi_pilot() and float(e.laser) > 0.0:
+			for wi in range(1, s.pilots.size()):
+				var wp: RefCounted = s.pilots[wi]
+				if not bool(wp.is_alive()): continue
+				var w_off: Vector2 = Vector2(wp.pos) - Vector2(e.pos)
+				if w_off.dot(direction) > 0.0 and absf(w_off.cross(direction)) < float(wp.hit_radius()) + muzzle_half_width:
+					s.hurt_pilot(wp, laser_dmg)
 
 static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float = -1.0) -> void:
 	if raw_dt < 0: raw_dt = dt
 	e.attack -= dt
 	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.screen_time)+dt if inside else 0.0
-	var distance: float = e.pos.distance_to(s.player)
+	var snip_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var distance: float = e.pos.distance_to(snip_target)
 	var factor := 1.0 if distance > 380 else (-0.65 if distance < 260 else 0.0)
-	drift(e,e.pos.direction_to(s.player)*float(e.speed)*factor if e.warning <= 0 else Vector2.ZERO,dt)
+	drift(e,e.pos.direction_to(snip_target)*float(e.speed)*factor if e.warning <= 0 else Vector2.ZERO,dt)
 	if e.warning <= 0:
 		if e.attack <= 0 and inside and e.screen_time >= 3.0:
-			e.aim = s.player
+			e.aim = snip_target
 			e.sniper_chain = 0
 			e.warning = 1.0 if bool(e.get("infected",false)) else SNIPER_WARNING
 			e.attack = INF if bool(e.get("infected",false)) else SNIPER_PERIOD
@@ -743,13 +799,13 @@ static func step_sniper(s: RefCounted, e: Dictionary, dt: float, raw_dt: float =
 	if e.warning > 0:
 		var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
 		e.warning = maxf(0,float(e.warning)-warning_dt)
-		if e.warning > SNIPER_LOCK: e.aim = s.player
+		if e.warning > SNIPER_LOCK: e.aim = snip_target
 		if e.warning == 0:
 			fire_sniper(s,e)
 			if bool(e.get("infected",false)):
 				e.sniper_chain = int(e.get("sniper_chain",0))+1
 				if int(e.sniper_chain) < 4:
-					e.aim = s.player
+					e.aim = snip_target
 					e.warning = [0.8,0.5,0.3][int(e.sniper_chain)-1]
 					s.event.emit("warning_sniper")
 				else:
@@ -843,11 +899,22 @@ static func step_support(s: RefCounted, dt: float) -> void:
 				_feed_lens(lens)
 				pulled = true
 		# A noticeable nuisance, but weaker than normal movement so the player can always escape.
-		var player_offset: Vector2 = Vector2(lens.pos) - Vector2(s.player)
-		if player_offset.length() > 1.0 and player_offset.length() < absorb_radius * 1.25:
-			var pull_ratio := 1.0 - player_offset.length() / (absorb_radius * 1.25)
-			s.player_knock += player_offset.normalized() * (170.0 + 230.0 * pull_ratio) * float(Difficulty.kind_value(s, "lens_pull")) * dt
-			pulled = true
+		var lens_pull_mult: float = float(Difficulty.kind_value(s, "lens_pull"))
+		if not s.pilot0_downed:
+			var player_offset: Vector2 = Vector2(lens.pos) - Vector2(s.player)
+			if player_offset.length() > 1.0 and player_offset.length() < absorb_radius * 1.25:
+				var pull_ratio := 1.0 - player_offset.length() / (absorb_radius * 1.25)
+				s.player_knock += player_offset.normalized() * (170.0 + 230.0 * pull_ratio) * lens_pull_mult * dt
+				pulled = true
+		if s.is_multi_pilot():
+			for wi in range(1, s.pilots.size()):
+				var wp: RefCounted = s.pilots[wi]
+				if not bool(wp.is_alive()): continue
+				var w_off: Vector2 = Vector2(lens.pos) - Vector2(wp.pos)
+				if w_off.length() > 1.0 and w_off.length() < absorb_radius * 1.25:
+					var wr := 1.0 - w_off.length() / (absorb_radius * 1.25)
+					wp.player_knock = Vector2(wp.player_knock) + w_off.normalized() * (170.0 + 230.0 * wr) * lens_pull_mult * dt
+					pulled = true
 		# Feeding (user request 2026-10-21): rises fast while shots are being pulled in, falls slowly; the
 		# drawing turns the disc faster and brighter with it. `spin` is the disc's accumulated turn.
 		lens.feeding = minf(1.0, float(lens.get("feeding", 0.0)) + dt * 1.2) if pulled else maxf(0.0, float(lens.get("feeding", 0.0)) - dt * 0.6)
@@ -874,7 +941,7 @@ static func step_prism_enemy(s: RefCounted, e: Dictionary, dt: float, raw_dt: fl
 	e.prism_age = float(e.get("prism_age",0))+raw_dt
 	var inside: bool = fully_inside(e)
 	e.screen_time = float(e.get("screen_time",0))+dt if inside else 0.0
-	drift(e,e.pos.direction_to(s.player)*float(e.speed)*0.7,dt)
+	drift(e,e.pos.direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)*0.7,dt)
 	if not bool(e.get("prism_first", false)) and inside and e.screen_time >= 0.5:
 		emit_prism(s,e)
 		e.prism_first = true
@@ -955,8 +1022,7 @@ static func step_prisms(s: RefCounted, dt: float) -> void:
 				if Geometry2D.get_closest_point_to_segment(enemy.pos,edge.a,edge.b).distance_to(enemy.pos) <= float(enemy.radius)+4.0+int(edge.tier):
 					s.Hack.strike(s, edge.volley, enemy)
 			continue
-		if Geometry2D.get_closest_point_to_segment(s.player,edge.a,edge.b).distance_to(s.player) <= 11.5+int(edge.tier):
-			s.hurt(7.0*s.threat(0.12)*(1+int(edge.tier)*0.3))
+		s.hurt_pilots_on_segment_exact(edge.a, edge.b, 11.5 + float(int(edge.tier)), 7.0 * s.threat(0.12) * (1.0 + float(int(edge.tier)) * 0.3))
 
 static func intercept_prism(s: RefCounted, bullet: Dictionary, previous: Vector2) -> bool:
 	for edge: Dictionary in s.prism_waves:
@@ -1135,17 +1201,18 @@ static func rush_locked(e: Dictionary) -> bool:
 
 static func prepare_rush(s: RefCounted, e: Dictionary) -> void:
 	var direction := Vector2.from_angle(s.rng.randf()*TAU)
+	var target_at: Vector2 = s.nearest_pilot_pos(Vector2(640.0, 360.0))
 	var distances: Array[float] = []
-	if direction.x > 0: distances.append((s.player.x+float(e.radius)+20)/direction.x)
-	elif direction.x < 0: distances.append((1280+float(e.radius)+20-s.player.x)/-direction.x)
-	if direction.y > 0: distances.append((s.player.y+float(e.radius)+20)/direction.y)
-	elif direction.y < 0: distances.append((720+float(e.radius)+20-s.player.y)/-direction.y)
+	if direction.x > 0: distances.append((target_at.x+float(e.radius)+20)/direction.x)
+	elif direction.x < 0: distances.append((1280+float(e.radius)+20-target_at.x)/-direction.x)
+	if direction.y > 0: distances.append((target_at.y+float(e.radius)+20)/direction.y)
+	elif direction.y < 0: distances.append((720+float(e.radius)+20-target_at.y)/-direction.y)
 	var distance: float = distances.min()
-	e.rush_entry = s.player-direction*distance
+	e.rush_entry = target_at-direction*distance
 	e.rush_trail = []
 	e.pos = e.rush_entry-direction*1280*0.65
 	e.rush_stage = "approach"; e.warning = 0.0; e.dash = 0.0
-	e.aim = s.player
+	e.aim = target_at
 	e.velocity = direction*RUSH_SPEED
 
 ## Where the cutter has been in the last moments, for the ribbon it leaves (neon_kinds `_rush_trail`).
@@ -1162,8 +1229,9 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if e.rush_stage == "approach":
 		var distance: float = e.pos.distance_to(e.rush_entry)
 		if distance <= RUSH_SPEED*dt:
-			e.pos = e.rush_entry; e.aim = s.player
-			e.velocity = e.pos.direction_to(s.player)*RUSH_SPEED
+			var rush_target: Vector2 = s.nearest_pilot_pos(Vector2(e.rush_entry))
+			e.pos = e.rush_entry; e.aim = rush_target
+			e.velocity = e.pos.direction_to(rush_target)*RUSH_SPEED
 			e.warning = RUSH_WARNING; e.rush_stage = "warning"
 		else: e.pos = e.pos.move_toward(e.rush_entry,RUSH_SPEED*dt)
 		return
@@ -1188,8 +1256,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if e.rush_stage == "exit":
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
-	if Geometry2D.get_closest_point_to_segment(s.hit_center(),old,e.pos).distance_to(s.hit_center()) < float(e.radius)+s.hit_radius():
-		s.hurt(75.0*s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
+	s.hurt_pilots_on_segment(old, e.pos, float(e.radius), 75.0 * s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN * float(Difficulty.kind_value(s, "rush_rest")); e.dash = 0.0; e.velocity = Vector2.ZERO
 
@@ -1235,8 +1302,9 @@ static func _hatcher_focus(s: RefCounted, e: Dictionary, dt: float, total: int, 
 
 static func step_infected_hatcher(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if _hatcher_focus(s, e, dt, INFECTED_HATCH_TOTAL, INFECTED_FOCUS_GAIN, "infected_hatch_charges", false): return
-	var distance: float = e.pos.distance_to(s.player)
-	var direction: Vector2 = Vector2(e.pos).direction_to(s.player)
+	var ih_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var distance: float = e.pos.distance_to(ih_target)
+	var direction: Vector2 = Vector2(e.pos).direction_to(ih_target)
 	var spacing := 1.0 if distance > 470.0 else (-0.8 if distance < 330.0 else 0.0)
 	drift(e,direction*float(e.speed)*spacing,dt,2.0)
 	if int(e.get("infected_hatch_charges",0)) <= 0: return # the focus above takes them back

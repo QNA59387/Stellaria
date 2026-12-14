@@ -79,11 +79,11 @@ static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 		e.ai_skip = true
 		return desired
 	var speed := desired.length()
-	var player: Vector2 = s.player
+	var player: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
 	_refresh(s)
 	var role: String = ROLE[kind]
 	if role == "comet":
-		var lead: Vector2 = player + Vector2(s.velocity) * COMET_LEAD * COMET_SHARE
+		var lead: Vector2 = player + s.nearest_pilot_vel(Vector2(e.pos)) * COMET_LEAD * COMET_SHARE
 		return Vector2(e.pos).direction_to(lead) * speed
 	# Just empowered: note it, and move off the 강화 for a moment.
 	if int(e.get("buff_stacks", 0)) > 0 and not bool(e.get("ai_buff_seen", false)):
@@ -199,7 +199,8 @@ static func tactics_on(s: RefCounted) -> bool:
 ## Occupancy counts every living meteor within ENCIRCLE_REACH of the ship but `e`; the sector the ship is heading into counts
 ## HEADING_BONUS emptier, and moving one sector over costs a little so a crowd does not all swap sides.
 static func encircle_bearing(s: RefCounted, e: Dictionary) -> float:
-	var player: Vector2 = s.player
+	var player: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var target_vel: Vector2 = s.nearest_pilot_vel(Vector2(e.pos))
 	var mine := (Vector2(e.pos) - player).angle()
 	var width := TAU / float(SECTORS)
 	var counts: Array[float] = []
@@ -211,7 +212,7 @@ static func encircle_bearing(s: RefCounted, e: Dictionary) -> float:
 		if gap.length_squared() > ENCIRCLE_REACH * ENCIRCLE_REACH or gap.length_squared() < 1.0: continue
 		counts[posmod(roundi(gap.angle() / width), SECTORS)] += 1.0
 	var heading := -1
-	if Vector2(s.velocity).length() > 30.0: heading = posmod(roundi(Vector2(s.velocity).angle() / width), SECTORS)
+	if target_vel.length() > 30.0: heading = posmod(roundi(target_vel.angle() / width), SECTORS)
 	var own := posmod(roundi(mine / width), SECTORS)
 	var best := own
 	var best_score := INF

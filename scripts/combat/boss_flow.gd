@@ -193,7 +193,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 			e.velocity *= 0.12
 			e.attack = 1.8 if int(e.kind) == 14 and int(e.phase) == 2 else 2.5
 	else:
-		var desired: Vector2 = Vector2.ZERO if e.warning > 0 or e.laser > 0 or e.special_lock > 0 else Vector2(e.pos).direction_to(s.player)*float(e.speed)
+		var desired: Vector2 = Vector2.ZERO if e.warning > 0 or e.laser > 0 or e.special_lock > 0 else Vector2(e.pos).direction_to(s.nearest_pilot_pos(Vector2(e.pos)))*float(e.speed)
 		s.SpecialEnemies.drift(e,desired,dt,0.85)
 	e.rotation += raw_dt*0.3
 	var warning_dt := raw_dt*maxf(0.3,1.0-s.stat("slow"))
@@ -234,13 +234,29 @@ static func _phase_three_clock(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var left: float = clampf(1.0 - float(e.p3_time) / AWAKEN_TIME, 0.0, 1.0)
 	var field: Rect2 = s.field
 	s.storm = {"pos": field.get_center(), "radius": field.size.length() * 0.5 * left}
-	if Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius) and not s.dying and not s.over and float(s.ice_stasis) <= 0.0:
-		# A steady drain, not a hit: no invincibility frames, and the last of it kills.
-		var drain: float = float(s.max_hp) * 0.25 * dt
-		if float(s.hp) > drain: s.hp = float(s.hp) - drain
-		else:
-			s.invincible = 0.0; s.ult_fortress = 0.0; s.phase_charges = 0
-			s.hurt(float(s.hp) + 1.0, true)
+	if not s.dying and not s.over:
+		if s.is_multi_pilot():
+			for p: RefCounted in s.pilots:
+				if not bool(p.is_alive()) or float(p.ice_stasis) > 0.0: continue
+				if Vector2(p.pos).distance_to(field.get_center()) > float(s.storm.radius):
+					var p_drain: float = float(p.max_hp) * 0.25 * dt
+					if int(p.index) == 0:
+						if float(s.hp) > p_drain: s.hp = float(s.hp) - p_drain
+						else:
+							s.invincible = 0.0; s.ult_fortress = 0.0; s.phase_charges = 0
+							s.hurt(float(s.hp) + 1.0, true)
+					else:
+						if float(p.hp) > p_drain: p.hp = float(p.hp) - p_drain
+						else:
+							p.invincible = 0.0; p.ult_fortress = 0.0; p.phase_charges = 0
+							s.hurt_pilot(p, float(p.hp) + 1.0, true)
+		elif float(s.ice_stasis) <= 0.0 and Vector2(s.player).distance_to(field.get_center()) > float(s.storm.radius):
+			# A steady drain, not a hit: no invincibility frames, and the last of it kills.
+			var drain: float = float(s.max_hp) * 0.25 * dt
+			if float(s.hp) > drain: s.hp = float(s.hp) - drain
+			else:
+				s.invincible = 0.0; s.ult_fortress = 0.0; s.phase_charges = 0
+				s.hurt(float(s.hp) + 1.0, true)
 
 ## Seconds left before the awakening (-1 when it does not apply).
 static func time_left(e: Dictionary) -> float:
@@ -337,15 +353,14 @@ static func step_corner_sweeps(s: RefCounted, dt: float) -> void:
 			var head: Vector2 = Vector2(sweep.from).lerp(sweep.to, float(sweep.t))
 			s.shake.emit(8.0, 0.1)
 			# The rush body kills on touch, like every 절단자: only invincibility saves you.
-			if Geometry2D.get_closest_point_to_segment(s.player, previous, head).distance_to(s.player) < 34.0: s.hurt(9999.0, true)
+			s.hurt_pilots_on_segment(previous, head, maxf(0.0, 34.0 - s.hit_radius()), 9999.0, true)
 			if sweep.t >= 1.0:
 				sweep.stage = "void"; sweep.void = SWEEP_VOID
 		else:
 			sweep.void = float(sweep.void) - dt
 			sweep.tick = float(sweep.tick) - dt
-			if sweep.tick <= 0.0 and Geometry2D.is_point_in_polygon(s.player, PackedVector2Array(sweep.points)):
+			if sweep.tick <= 0.0 and s.hurt_pilots_in_polygon(PackedVector2Array(sweep.points), 14.0 * s.threat(0.12)) > 0:
 				sweep.tick = 0.5
-				s.hurt(14.0 * s.threat(0.12))
 			if sweep.void <= 0.0: s.corner_sweeps.erase(sweep)
 
 static func advance_attacks(s: RefCounted, dt: float) -> void:
@@ -375,8 +390,22 @@ static func advance_attacks(s: RefCounted, dt: float) -> void:
 		var previous := float(hazard.age)
 		hazard.age = previous+dt
 		if previous < float(hazard.delay) and hazard.age >= hazard.delay: s.event.emit("boss_laser")
-		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65 and not bool(hazard.hit):
-			if s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
+		if hazard.age >= hazard.delay and hazard.age < float(hazard.delay)+0.65:
+			if s.is_multi_pilot():
+				var h_set: Dictionary = hazard.get("hit_pilots", {})
+				if not s.pilot0_downed and not h_set.has(0) and s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
+					s.Parry.laser(s, int(hazard.owner), hazard)
+					var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(hazard.owner), hazard)
+					if not taken: s.hurt(hazard.damage)
+					h_set[0] = true
+				for wi in range(1, s.pilots.size()):
+					if h_set.has(wi): continue
+					var wp: RefCounted = s.pilots[wi]
+					if bool(wp.is_alive()) and s.segment_hits(hazard.from, hazard.to, Vector2(wp.hit_center()), float(wp.hit_radius()) + float(hazard.width) / 2.0):
+						s.hurt_pilot(wp, float(hazard.damage))
+						h_set[wi] = true
+				hazard.hit_pilots = h_set
+			elif not bool(hazard.hit) and s.segment_hits(hazard.from,hazard.to,s.hit_center(),s.hit_radius()+float(hazard.width)/2):
 				s.Parry.laser(s, int(hazard.owner), hazard) # 빙결 반사탄: an ice lance back at the boss (the open parry blocks the hit)
 				var taken: bool = s.ship_module != null and s.ship_module.on_laser(int(hazard.owner), hazard)
 				if not taken: s.hurt(hazard.damage)

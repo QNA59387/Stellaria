@@ -39,7 +39,7 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 	e.move_n = n
 	e.warning = telegraph
 	e.warning_total = telegraph
-	e.aim = s.player
+	e.aim = s.nearest_pilot_pos(Vector2(e.pos))
 	e.move_t = 0.0
 	e.velocity = Vector2.ZERO
 	e.special_lock = telegraph + 0.1
@@ -101,7 +101,7 @@ static func action_time(e: Dictionary, id: int) -> float:
 ## Runs while the telegraph counts down.
 static func windup(s: RefCounted, e: Dictionary, dt: float) -> void:
 	var id := int(e.get("move", 0))
-	if id in [1, 2, 10, 12]: e.aim = s.player
+	if id in [1, 2, 10, 12]: e.aim = s.nearest_pilot_pos(Vector2(e.pos))
 	if id == 1 and int(e.kind) == FINAL_BOSS: pass # the final boss's lasers keep tracking after the telegraph (see _aimed_lasers)
 
 ## The telegraph is over: the pattern goes off.
@@ -202,7 +202,7 @@ static func steer(s: RefCounted, bullet: Dictionary, dt: float) -> void:
 			bullet.velocity = (target - Vector2(bullet.pos)) / maxf(dt, 0.0001)
 		"split":
 			if age < float(bullet.track_time):
-				var desired: float = Vector2(bullet.pos).angle_to_point(s.player)
+				var desired: float = Vector2(bullet.pos).angle_to_point(s.nearest_pilot_pos(Vector2(bullet.pos)))
 				var current: float = bullet.velocity.angle()
 				bullet.velocity = Vector2.from_angle(current + clampf(wrapf(desired - current, -PI, PI), -float(bullet.turn_rate) * dt, float(bullet.turn_rate) * dt)) * bullet.velocity.length()
 			elif not bullet.get("done", false):
@@ -258,7 +258,7 @@ static func _aimed_lasers(s: RefCounted, e: Dictionary, n: int) -> void:
 static func follow_laser(s: RefCounted, h: Dictionary, owner: Dictionary) -> void:
 	if not h.get("follow", false): return
 	if float(h.age) < float(h.delay) - float(h.lock):
-		var angle: float = Vector2(owner.pos).angle_to_point(s.player) + float(h.spread)
+		var angle: float = Vector2(owner.pos).angle_to_point(s.nearest_pilot_pos(Vector2(owner.pos))) + float(h.spread)
 		h.from = owner.pos
 		h.to = Vector2(owner.pos) + Vector2.from_angle(angle) * 1600.0
 
@@ -318,7 +318,7 @@ static func _plan_marks(s: RefCounted, e: Dictionary, telegraph: float) -> void:
 	var go_off := telegraph + 0.5 * pow(0.88, float(n - 1))
 	for k in count:
 		var appear := telegraph * float(k) / float(count)
-		var at: Vector2 = s.player + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, 170.0)
+		var at: Vector2 = s.nearest_pilot_pos(Vector2(e.pos)) + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0.0, 170.0)
 		var mark := {"owner": int(e.id), "pos": at.clamp(Vector2(70, 100), Vector2(1210, 650)), "radius": radius, "delay": go_off, "age": -0.0, "hit": false, "damage": damage(s, e, 0.9), "appear": appear, "pillar": true, "colour": colour(e)}
 		if int(e.kind) == FINAL_BOSS: mark.trace = true # placed where the player stands when it appears
 		s.boss_marks.append(mark)
@@ -326,7 +326,7 @@ static func _plan_marks(s: RefCounted, e: Dictionary, telegraph: float) -> void:
 ## Final boss variant: a mark sits on the player until it appears.
 static func trace_marks(s: RefCounted) -> void:
 	for mark: Dictionary in s.boss_marks:
-		if mark.get("trace", false) and float(mark.age) < float(mark.get("appear", 0.0)): mark.pos = s.player
+		if mark.get("trace", false) and float(mark.age) < float(mark.get("appear", 0.0)): mark.pos = s.nearest_pilot_pos(Vector2(mark.pos))
 
 ## --- #6 AoE 연속: a ring around the boss (mid boss: only this), then a cross, then a fan toward the
 ## player. More shapes, quicker, narrower safe gaps in later phases. ---
@@ -345,7 +345,7 @@ static func _plan_aoe(s: RefCounted, e: Dictionary, telegraph: float) -> void:
 		match str(shapes[k]):
 			"ring": zone.inner = 70.0 * pow(0.9, float(n - 1)); zone.outer = reach * 1.6
 			"cross": zone.width = 80.0 * (1.0 + 0.1 * float(n - 1)); zone.angle = s.rng.randf() * PI
-			"fan": zone.angle = Vector2(e.pos).angle_to_point(s.player); zone.spread = deg_to_rad(70.0) * (1.0 + 0.1 * float(n - 1)); zone.reach = 900.0
+			"fan": zone.angle = Vector2(e.pos).angle_to_point(s.nearest_pilot_pos(Vector2(e.pos))); zone.spread = deg_to_rad(70.0) * (1.0 + 0.1 * float(n - 1)); zone.reach = 900.0
 		s.boss_zones.append(zone)
 
 ## Whether `point` is inside a zone's shape.
@@ -379,7 +379,10 @@ static func _advance_zones(s: RefCounted, dt: float) -> void:
 		zone.age = float(zone.age) + dt
 		if float(zone.age) >= float(zone.delay) and not zone.hit:
 			zone.hit = true
-			if in_zone(zone, s.hit_center(), s.hit_radius()): s.hurt(float(zone.damage))
+			if s.is_multi_pilot():
+				for p: RefCounted in s.pilots:
+					if bool(p.is_alive()) and in_zone(zone, Vector2(p.hit_center()), float(p.hit_radius())): s.hurt_pilot(p, float(zone.damage))
+			elif in_zone(zone, s.hit_center(), s.hit_radius()): s.hurt(float(zone.damage))
 			if str(zone.shape) == "meteor": s.effect.emit("blast", zone.pos, Vector2.ZERO, float(zone.radius) * 1.3)
 			s.shake.emit(6.0, 0.2)
 			s.event.emit("blast")
@@ -415,7 +418,7 @@ static func _advance_safe(s: RefCounted, dt: float) -> void:
 		if Vector2(safe.pos).y <= 170.0 or Vector2(safe.pos).y >= 640.0: safe.velocity.y = -safe.velocity.y
 		if float(safe.age) >= float(safe.delay) and not safe.hit:
 			safe.hit = true
-			if Vector2(safe.pos).distance_to(s.player) > float(safe.radius): s.hurt(float(safe.damage))
+			s.hurt_pilots_outside_circle(Vector2(safe.pos), float(safe.radius), float(safe.damage))
 			s.shake.emit(9.0, 0.3)
 			s.event.emit("blast")
 		if float(safe.age) >= float(safe.delay) + ZONE_FLASH: s.boss_safe.erase(safe)
@@ -475,7 +478,7 @@ static func weak_multiplier(e: Dictionary) -> float:
 
 ## --- #10 예측 조준 부채꼴: a fan of shots aimed where the player is heading (9 -> 13 shots). ---
 static func _predicted_fan(s: RefCounted, e: Dictionary, n: int) -> void:
-	var ahead: Vector2 = s.player + s.velocity * 0.45
+	var ahead: Vector2 = s.nearest_pilot_pos(Vector2(e.pos)) + s.nearest_pilot_vel(Vector2(e.pos)) * 0.45
 	var base: float = Vector2(e.pos).angle_to_point(ahead)
 	var count := Patterns.count(10, n)
 	var spread := 0.9 * (1.0 + 0.15 * float(n - 1))
@@ -507,7 +510,7 @@ static func _shape_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void
 	e.emitted = index + 1
 	var size := Patterns.radius(11, n)
 	var start: Vector2 = Vector2(e.pos) + Vector2.from_angle(float(index) * 2.1) * 40.0
-	var drift: Vector2 = start.direction_to(s.player) * 95.0 * (1.0 + 0.1 * float(n - 1))
+	var drift: Vector2 = start.direction_to(s.nearest_pilot_pos(start)) * 95.0 * (1.0 + 0.1 * float(n - 1))
 	for p: Vector2 in _shape_points(index):
 		var made := shot(s, e, start + p * size, 0.0, 1.0, {"program": "formation", "anchor": start, "anchor_velocity": drift, "offset": p * size, "spin": 1.1 * (1.0 + 0.2 * float(n - 1)), "radius": 6.0})
 		if not made.is_empty(): made.velocity = Vector2.ZERO
@@ -515,7 +518,7 @@ static func _shape_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void
 ## --- #12 추적 분열구: a big slow orb that follows the player for a while, then bursts into shots
 ## (8 -> 12 pieces, faster tracking later). ---
 static func _splitting_orb(s: RefCounted, e: Dictionary, n: int) -> void:
-	var base: float = Vector2(e.pos).angle_to_point(s.player)
+	var base: float = Vector2(e.pos).angle_to_point(s.nearest_pilot_pos(Vector2(e.pos)))
 	shot(s, e, e.pos, base, 0.85 * (1.0 + 0.1 * float(n - 1)), {"program": "split", "track_time": 3.2, "turn_rate": 1.3 * (1.0 + 0.2 * float(n - 1)), "pieces": Patterns.count(12, n), "radius": Patterns.radius(12, n) * 0.5, "orb": true})
 
 ## --- #13 시계 레이저: a laser from the boss sweeps round like a clock hand; part of it is missing
@@ -532,7 +535,7 @@ static func _clock_laser(s: RefCounted, e: Dictionary, n: int) -> void:
 	var turn := 1.0 if s.rng.randf() < 0.5 else -1.0
 	h.rotating = true
 	# The ship stands a third of the way into the sweep, so it has to move.
-	h.start = Vector2(e.pos).angle_to_point(s.player) - turn * CLOCK_ARC * 0.33
+	h.start = Vector2(e.pos).angle_to_point(s.nearest_pilot_pos(Vector2(e.pos))) - turn * CLOCK_ARC * 0.33
 	h.speed = _clock_speed(n) * turn; h.hit_cooldown = 0.0
 	h.clock = true; h.arc = CLOCK_ARC; h.until = CLOCK_WARN + CLOCK_ARC / absf(float(h.speed))
 	h.gap_from = 0.0; h.gap_to = 0.0
@@ -575,24 +578,37 @@ static func _advance_fields(s: RefCounted, dt: float) -> void:
 		field.life = float(field.life) - dt
 		if field.life <= 0.0: s.boss_fields.erase(field); continue
 		if str(field.kind) == "follow":
-			field.pos = Vector2(field.pos).move_toward(s.player, float(field.speed) * dt)
+			field.pos = Vector2(field.pos).move_toward(s.nearest_pilot_pos(Vector2(field.pos)), float(field.speed) * dt)
 			field.charge = float(field.get("charge", 0.0)) + dt
 			if float(field.charge) >= POOL_CHARGE:
 				field.charge = 0.0
 				s.effect.emit("boss_phase", field.pos, Vector2.ZERO, float(field.radius))
-				if Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius() and not s.Synergy.status_warded(s): s.hurt(float(field.damage))
+				if s.is_multi_pilot():
+					for p: RefCounted in s.pilots:
+						if bool(p.is_alive()) and Vector2(field.pos).distance_to(Vector2(p.hit_center())) < float(field.radius) + float(p.hit_radius()) and not s.Synergy.status_warded(p):
+							s.hurt_pilot(p, float(field.damage))
+				elif Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius() and not s.Synergy.status_warded(s):
+					s.hurt(float(field.damage))
 			continue
 		field.tick = maxf(0.0, float(field.tick) - dt)
-		if float(field.tick) <= 0.0 and Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius():
+		if float(field.tick) <= 0.0:
 			# Burning ground is a status effect: 상태 이상 차단 (방벽) ignores it while the shield holds.
-			if not s.Synergy.status_warded(s): s.hurt(float(field.damage))
-			field.tick = 0.5
+			if s.is_multi_pilot():
+				var hit_f := false
+				for p: RefCounted in s.pilots:
+					if bool(p.is_alive()) and Vector2(field.pos).distance_to(Vector2(p.hit_center())) < float(field.radius) + float(p.hit_radius()):
+						if not s.Synergy.status_warded(p): s.hurt_pilot(p, float(field.damage))
+						hit_f = true
+				if hit_f: field.tick = 0.5
+			elif Vector2(field.pos).distance_to(s.hit_center()) < float(field.radius) + s.hit_radius():
+				if not s.Synergy.status_warded(s): s.hurt(float(field.damage))
+				field.tick = 0.5
 
 ## --- #16 중력 우물: the eye pulls the player in while its plates turn and throw shots (stronger
 ## pull, more shots later). ---
 static func _well_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> void:
 	var pull := 120.0 * (1.0 + 0.2 * float(n - 1))
-	s.player = s.player.move_toward(e.pos, pull * dt)
+	s.pull_all_pilots(Vector2(e.pos), pull * dt)
 	e.emit_t = float(e.emit_t) - dt
 	if float(e.emit_t) > 0.0: return
 	e.emit_t = 3.0 / float(Patterns.count(16, n))
@@ -685,7 +701,7 @@ static func _plan_meteors(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 	for wave in METEOR_WAVES:
 		for k in count:
 			var area: Rect2 = s.attack_rect().grow(-60.0)
-			var at: Vector2 = s.player if k == 0 else Vector2(s.rng.randf_range(area.position.x, area.end.x), s.rng.randf_range(area.position.y, area.end.y))
+			var at: Vector2 = s.nearest_pilot_pos(Vector2(e.pos)) if k == 0 else Vector2(s.rng.randf_range(area.position.x, area.end.x), s.rng.randf_range(area.position.y, area.end.y))
 			at = s.BossSpecial.CENTER + (at - s.BossSpecial.CENTER).limit_length(room)
 			at = at.clamp(area.position, area.end)
 			var land := telegraph + _meteor_gap(n) * float(wave) + 0.06 * float(k)
@@ -712,7 +728,8 @@ static func _curtain_step(s: RefCounted, e: Dictionary, n: int, dt: float) -> vo
 	var hole := 150.0 * pow(0.9, float(n - 1))
 	var area: Rect2 = s.attack_rect()
 	var across := area.size.x if side == 0 else area.size.y
-	var player_at: float = s.player.x - area.position.x if side == 0 else s.player.y - area.position.y
+	var c_target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var player_at: float = c_target.x - area.position.x if side == 0 else c_target.y - area.position.y
 	var hole_at := clampf(player_at + s.rng.randf_range(-160.0, 160.0), hole, across - hole)
 	# 2026-10-29 (user, performance): one sweeping laser wall with its gap instead of ~50 shots a wall (up to 200 live shots on
 	# a slow laptop). Same speed, damage and gap as the shots had; a dash does not carry the ship through it.
@@ -745,7 +762,7 @@ static func _breach_waves(s: RefCounted, e: Dictionary, n: int) -> void:
 		s.boss_waves.append({"owner": int(e.id), "area": area, "dir": dir, "along": start, "arm": WAVE_ARM + 1.2 * float(k), "hit": false, "damage": damage(s, e, 1.6), "width": WAVE_WIDTH})
 
 static func _closing_ring(s: RefCounted, e: Dictionary, n: int) -> void:
-	s.boss_rings.append({"owner": int(e.id), "pos": Vector2(s.player), "radius": RING_START * (1.0 + 0.1 * float(n - 1)), "start": RING_START * (1.0 + 0.1 * float(n - 1)), "age": 0.0, "hit": false, "damage": damage(s, e, 1.4)})
+	s.boss_rings.append({"owner": int(e.id), "pos": s.nearest_pilot_pos(Vector2(e.pos)), "radius": RING_START * (1.0 + 0.1 * float(n - 1)), "start": RING_START * (1.0 + 0.1 * float(n - 1)), "age": 0.0, "hit": false, "damage": damage(s, e, 1.4)})
 
 ## How far along its direction a wave has to travel to leave the field.
 static func wave_length(wave: Dictionary) -> float:
@@ -775,7 +792,23 @@ static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
 			s.boss_waves.erase(wave)
 			continue
 		var curtain: bool = wave.get("curtain", false)
-		if not bool(wave.hit) and (curtain or not dashing):
+		if s.is_multi_pilot():
+			var line := wave_line(wave)
+			var w_set: Dictionary = wave.get("hit_pilots", {})
+			for p: RefCounted in s.pilots:
+				var pi := int(p.index)
+				if not bool(p.is_alive()) or w_set.has(pi) or (not curtain and float(p.dash_time) > 0.0): continue
+				var pos_p := Vector2(p.pos)
+				var nearest := Geometry2D.get_closest_point_to_segment(pos_p, line[0], line[1])
+				if curtain:
+					var area: Rect2 = wave.area
+					var at: float = (pos_p.x - area.position.x) if absf(Vector2(wave.dir).y) > 0.5 else (pos_p.y - area.position.y)
+					if at - float(p.hit_radius()) > float(wave.gap_from) and at + float(p.hit_radius()) < float(wave.gap_to): nearest = Vector2.INF
+				if nearest != Vector2.INF and nearest.distance_to(Vector2(p.hit_center())) < float(wave.width) * 0.5 + float(p.hit_radius()):
+					s.hurt_pilot(p, float(wave.damage))
+					w_set[pi] = true
+			wave.hit_pilots = w_set
+		elif not bool(wave.hit) and (curtain or not dashing):
 			var line := wave_line(wave)
 			var nearest := Geometry2D.get_closest_point_to_segment(s.player, line[0], line[1])
 			if curtain:
@@ -791,7 +824,19 @@ static func _advance_dash_gimmicks(s: RefCounted, dt: float) -> void:
 		ring.age = float(ring.age) + dt
 		var u := clampf(float(ring.age) / CLOSE_TIME, 0.0, 1.0)
 		ring.radius = float(ring.start) * (1.0 - u * u)
-		if not bool(ring.hit) and not dashing:
+		if s.is_multi_pilot():
+			var r_set: Dictionary = ring.get("hit_pilots", {})
+			for p: RefCounted in s.pilots:
+				var pi := int(p.index)
+				if not bool(p.is_alive()) or r_set.has(pi) or float(p.dash_time) > 0.0: continue
+				var pos_p := Vector2(p.pos)
+				var off := absf(pos_p.distance_to(ring.pos) - float(ring.radius))
+				var inside_at_end := u >= 1.0 and pos_p.distance_to(ring.pos) < 40.0
+				if off < RING_WIDTH * 0.5 + float(p.hit_radius()) or inside_at_end:
+					s.hurt_pilot(p, float(ring.damage))
+					r_set[pi] = true
+			ring.hit_pilots = r_set
+		elif not bool(ring.hit) and not dashing:
 			var off := absf(Vector2(s.player).distance_to(ring.pos) - float(ring.radius))
 			var inside_at_end := u >= 1.0 and Vector2(s.player).distance_to(ring.pos) < 40.0
 			if off < RING_WIDTH * 0.5 + s.hit_radius() or inside_at_end:
@@ -824,7 +869,7 @@ static func _plan_slashes(s: RefCounted, e: Dictionary, telegraph: float) -> voi
 	var margin := 160.0
 	for k in count:
 		var kind_of := k % 4
-		var through: Vector2 = s.player if k == count - 1 else Vector2(s.rng.randf_range(area.position.x + 120.0, area.end.x - 120.0), s.rng.randf_range(area.position.y + 100.0, area.end.y - 100.0))
+		var through: Vector2 = s.nearest_pilot_pos(Vector2(e.pos)) if k == count - 1 else Vector2(s.rng.randf_range(area.position.x + 120.0, area.end.x - 120.0), s.rng.randf_range(area.position.y + 100.0, area.end.y - 100.0))
 		var direction := [Vector2.DOWN, Vector2.RIGHT, Vector2(1, 1).normalized(), Vector2(1, -1).normalized()][kind_of] as Vector2
 		if k % 2 == 1: direction = -direction
 		var reach := area.size.length() * 0.75 + margin
@@ -919,7 +964,16 @@ static func _advance_slashes(s: RefCounted, dt: float) -> void:
 			cutter.pos = now
 			s.SpecialEnemies.push_rush_trail(s, cutter)
 			# Its body hurts once a cut, along the way it went this tick (it crosses the field in a few ticks).
-			if not slash.hit and Geometry2D.get_closest_point_to_segment(s.hit_center(), was, now).distance_to(s.hit_center()) < float(cutter.radius) + s.hit_radius():
+			if s.is_multi_pilot():
+				var s_set: Dictionary = slash.get("hit_pilots", {})
+				for pilot: RefCounted in s.pilots:
+					var pi := int(pilot.index)
+					if not bool(pilot.is_alive()) or s_set.has(pi): continue
+					if Geometry2D.get_closest_point_to_segment(Vector2(pilot.hit_center()), was, now).distance_to(Vector2(pilot.hit_center())) < float(cutter.radius) + float(pilot.hit_radius()):
+						s_set[pi] = true
+						s.hurt_pilot(pilot, float(slash.damage))
+				slash.hit_pilots = s_set
+			elif not slash.hit and Geometry2D.get_closest_point_to_segment(s.hit_center(), was, now).distance_to(s.hit_center()) < float(cutter.radius) + s.hit_radius():
 				slash.hit = true
 				s.hurt(float(slash.damage))
 			if p >= float(slash.leave_t) or p >= 1.0:

@@ -1,9 +1,9 @@
 {
-    "task_id": "P5-02",
-    "owner": "none",
+    "task_id": "P12-02-PLAYABLE",
+    "owner": "antigravity",
     "agent": "Antigravity (Gemini 4 Neon, High)",
-    "status": "idle",
+    "status": "in_progress",
     "started_at": "2026-12-14",
-    "scope": "P5-02 score-linked cards completed and committed on claude/project-thread-3jk0w6; ready for P12-01.",
+    "scope": "Playable local 협동 with bots on top of P12-01: CoopMatch bot driver, world wingman rendering, menu/setup/HUD/contribution result UI, and tests.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

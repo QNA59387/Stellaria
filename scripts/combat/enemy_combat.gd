@@ -81,7 +81,9 @@ static func advance(e: Dictionary, dt: float) -> bool:
 
 static func fire(s: RefCounted, e: Dictionary) -> void:
 	var hacked: bool = s.Hack.is_hacked(e)
-	var angle: float = e.pos.angle_to_point(s.player)
+	var target_pos: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var target_vel: Vector2 = s.nearest_pilot_vel(Vector2(e.pos))
+	var angle: float = e.pos.angle_to_point(target_pos)
 	if hacked:
 		# 해킹: it shoots the nearest unhacked enemy instead; with none on the field it holds fire and looks again soon.
 		angle = s.Hack.ally_angle(s, e)
@@ -109,15 +111,15 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		# 불가능 (ai > 1): the shot leads where the ship is heading (2026-12-11).
 		var lead: float = clampf(float(s.Difficulty.value(s, "ai")) - 1.0, 0.0, 1.0)
 		if lead > 0.0 and not hacked:
-			var flight_time: float = origin.distance_to(s.player) / maxf(1.0, shot_speed(s, e))
-			angle = origin.angle_to_point(s.player + Vector2(s.velocity) * flight_time * lead)
+			var flight_time: float = origin.distance_to(target_pos) / maxf(1.0, shot_speed(s, e))
+			angle = origin.angle_to_point(target_pos + target_vel * flight_time * lead)
 		# 연사: infected, every third shot aims where the ship is heading; 어려움 / 불가능 (P4-01) every third / second one too.
 		var lead_every: int = 3 if infected else (0 if hacked else int(Difficulty.kind_value(s, "rapid_lead")))
 		if int(e.kind) == 7 and lead_every > 0:
 			e.rapid_count = int(e.get("rapid_count", 0)) + 1
 			if int(e.rapid_count) % lead_every == 0:
-				var flight: float = origin.distance_to(s.player) / maxf(1.0, shot_speed(s, e))
-				angle = origin.angle_to_point(s.player + Vector2(s.velocity) * flight)
+				var flight: float = origin.distance_to(target_pos) / maxf(1.0, shot_speed(s, e))
+				angle = origin.angle_to_point(target_pos + target_vel * flight)
 		var bullet := shot(s, e, angle, origin)
 		# 단발: the big shot bursts into eight when it comes near the ship.
 		if infected and int(e.kind) == 6 and not bullet.is_empty(): bullet.burst_near = true

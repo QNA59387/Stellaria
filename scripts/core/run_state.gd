@@ -42,6 +42,7 @@ const ShipModules = preload("res://scripts/ships/modules.gd")
 const Rifts = preload("res://scripts/combat/rifts.gd")
 const Sabotage = preload("res://scripts/mp/sabotage.gd")
 const CoopRules = preload("res://scripts/mp/coop_rules.gd")
+const PilotState = preload("res://scripts/mp/pilot_state.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
 ## Every experience orb gives 30 % less than it used to (user request 2026-10-18).
@@ -159,8 +160,18 @@ var match_mode := ""
 var sabotage: Array = []
 var sabotage_sent: Array[String] = []
 var sabotage_salt := 0
-## 협동: pilots in this field (1 = the single-player game; the multi-pilot field itself is P12-01, not built yet).
+## 협동: pilots in this field (1 = the single-player game; >1 = multi-pilot field, P12-01).
+const COOP_REVIVE_RADIUS := 75.0
+const COOP_REVIVE_TIME := 2.5
+const COOP_REVIVE_HP_RATIO := 0.5
+const COOP_REVIVE_INVULN := 1.0
 var coop_pilots := 1
+var pilots: Array = []
+var coop_tally: Array = []
+var coop_draft: Dictionary = {}
+var coop_special_ballots: Array = []
+var active_pilot_id := 0
+var pilot0_downed := false
 ## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
 ## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
 ## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
@@ -447,6 +458,7 @@ func shield_regen_rate() -> float:
 	return (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self)
 
 func heal(amount: float) -> float:
+	if dying or pilot0_downed: return 0.0
 	# Source heal(): capped at max HP; the amount really restored feeds the `healed` statistic.
 	var before := hp
 	hp = minf(max_hp, hp + maxf(0, amount))
@@ -496,12 +508,14 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	hp = clampf(hp, 0.0, max_hp)
 	# Match Arcade Game.update's presentation gate while retaining tick() as the
 	# deterministic simulation entry point (like Arcade Game.tick).
-	if over or paused: return
+	if over or paused or coop_perk_paused(): return
 	if not cards.is_empty() and draw_hold > 0.0:
 		draw_hold = maxf(0.0, draw_hold - dt)
 	elif not cards.is_empty():
 		# Source update(): at most 0.25 s of a frame counts toward the chest reveal.
 		Progression.tick_chest_reveal(self,minf(maxf(0,dt),0.25))
+		return
+	elif is_multi_pilot() and not coop_draft.is_empty() and not CoopRules.draft_done(coop_draft):
 		return
 	BossFx.advance(self,maxf(0,dt))
 	if boss_intro > 0:
@@ -539,10 +553,17 @@ func _prof_mark(label: String) -> void:
 	_prof_at = now
 
 func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
-	if over or paused: return
+	if over or paused or coop_perk_paused(): return
 	if not cards.is_empty() and draw_hold <= 0.0: # a draw waiting out the level-up moment does not stop the fight
 		Progression.tick_chest_reveal(self, dt)
 		return
+	if is_multi_pilot() and draw_hold <= 0.0 and not coop_draft.is_empty() and not CoopRules.draft_done(coop_draft): return
+	if is_multi_pilot():
+		pilots[0].sync_from_run(self)
+		if pilot0_downed:
+			movement = Vector2.ZERO
+			firing = false
+			destination = Vector2.INF
 	if dying:
 		# Source tick(dying=True): no run time, no player movement, firing, regen,
 		# shield, burn or buff timers; enemies, projectiles and kills continue.
@@ -587,7 +608,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				spawnling.radius = float(spawnling.radius) * 0.75
 			effect.emit("temporal_summon",warning.pos,Vector2.ZERO,42)
 			event.emit("teleport")
-	if not dying:
+	if not dying and not pilot0_downed:
 		var shield_was_locked := shield_lock > 0.0
 		shield_lock = maxf(0, shield_lock - dt)
 		if shield_was_locked and shield_lock <= 0.0 and stat("special_combo") > 0.0:
@@ -603,12 +624,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 					hurt(1)
 					feedback.emit("burn",player)
 	if over: return
-	if not dying:
+	if not dying and not pilot0_downed:
 		if shield_lock <= 0: shield = minf(stat("shield"), shield + dt * shield_regen_rate())
 		heal(hp_regen_rate() * dt)
 	combo_timer = maxf(0, combo_timer - dt)
 	frost_cd = maxf(0.0, frost_cd - dt)
-	if not dying and not over: add_ult(Ultimates.PASSIVE_RATE * dt * (2.5 if stat("perk_parry") > 0.0 else 1.0))
+	if not dying and not over and not pilot0_downed: add_ult(Ultimates.PASSIVE_RATE * dt * (2.5 if stat("perk_parry") > 0.0 else 1.0))
 	if not dying and not over and boss_intro <= 0.0: add_perk_gauge(PERK_PASSIVE * dt)
 	# (2026-10-23) A full perk gauge no longer stops the fight with a draw: the player opens the picker with ALT (run.gd, PerkPicker).
 	if auto_perk_draw and perk_ready() and cards.is_empty() and not dying and not over and special_delay <= 0.0: _open_perk_draw()
@@ -637,7 +658,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	elif destination != Vector2.INF:
 		if player.distance_to(destination) < 6: destination = Vector2.INF
 		else: movement = player.direction_to(destination)
-	if not dying:
+	if not dying and not pilot0_downed:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
 		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5) * StartUpgrades.value(self, "su_swift_cruise", "stamina_regen", 1.0))
 		# 가속 항행: unbroken flight builds speed; a stop longer than the grace starts over.
@@ -650,7 +671,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	var target_velocity := movement.limit_length() * 210.0 * speed_scale() * ShipKits.speed_factor(self)
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if Hack.amp_on(self): target_velocity *= 1.0 + Hack.AMP_SPEED # a hacked 증폭 (2026-10-30)
-	if not dying and ult_rewind <= 0.0:
+	if not dying and ult_rewind <= 0.0 and not pilot0_downed:
 		var decay := exp(-4.5 * dt)
 		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
 		velocity = target_velocity + (velocity - target_velocity) * decay
@@ -664,6 +685,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		player_knock = player_knock.move_toward(Vector2.ZERO, 1600.0 * dt)
 		var bounds := player_bounds()
 		player = player.clamp(bounds.position, bounds.end)
+	if not dying and ult_rewind <= 0.0:
 		BossSpecial.constrain_player(self)
 	for trail_point: Dictionary in dash_trail: trail_point.life = float(trail_point.life) - dt
 	dash_trail = dash_trail.filter(func(point: Dictionary) -> bool: return float(point.life) > 0.0)
@@ -714,7 +736,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		burst_count = fired_count
 		burst_full_left = int(kit_value("full_taps", 0))
 	Synergy.focus_cleanup(self)
-	if burst_left > 0 and not dying:
+	if burst_left > 0 and not dying and not pilot0_downed:
 		burst_timer -= dt
 		if burst_timer <= 0.0:
 			burst_left -= 1; burst_timer = float(kit_value("tap_gap", 0.08))
@@ -727,6 +749,10 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				var follow_factor := 1.0 if burst_full_left > 0 else double_tap_damage_factor()
 				burst_full_left = maxi(0, burst_full_left - 1)
 				_volley(follow, follow_factor, burst_count, false, false)
+	if is_multi_pilot():
+		pilots[0].sync_from_run(self)
+		_step_wingmen(dt)
+		_step_coop_revives(dt)
 	if prof_on: _prof_mark("rifts")
 	Rifts.step(self, dt)
 	Sabotage.step(self)
@@ -751,8 +777,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			trails.erase(trail)
 			continue
 		var current_radius: float = trail.radius*sqrt(maxf(0,float(trail.life)/SpecialEnemies.COMET_TRAIL_LIFE))
-		if hit_center().distance_to(trail.pos) < hit_radius()+current_radius:
-			hurt(25.0) # plain damage, no burning (user request 2026-10-22: about 20-30)
+		hurt_pilots_in_circle(trail.pos, current_radius, 25.0) # plain damage, no burning (user request 2026-10-22: about 20-30)
 	if over: return
 	# Source tick: move the player, resolve comet trails, then expand/hit shockwaves.
 	# Testing waves before movement both steals valid dodges and changes which
@@ -859,7 +884,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				enemies.erase(enemy)
 				feedback.emit("treasure_expired", enemy.pos)
 			continue
-		var desired: Vector2 = enemy.pos.direction_to(player) * enemy.speed * 0.7
+		var desired: Vector2 = enemy.pos.direction_to(nearest_pilot_pos(enemy.pos)) * enemy.speed * 0.7
 		SpecialEnemies.drift(enemy,desired,enemy_dt,0.85 if int(enemy.kind) == 2 else 1.5)
 		enemy.rotation += dt * 0.3
 		if combat_ready: EnemyCombat.fire(self, enemy)
@@ -869,10 +894,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	_bump_enemies()
 	_contain_enemies()
 	_resolve_enemy_contacts()
+	if is_multi_pilot(): _resolve_wingman_contacts()
 	if over: return
 	if prof_on: _prof_mark("skills_flames_prisms")
-	Effects.skills(self, dt, target, mouse)
-	_step_flame_rings(dt)
+	if not pilot0_downed:
+		Effects.skills(self, dt, target, mouse)
+		_step_flame_rings(dt)
 	SpecialEnemies.step_prisms(self,dt)
 	if over: return
 	if prof_on: _prof_mark("grid")
@@ -942,6 +969,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				ship_module.shot_burst(bullet, victim, previous.lerp(bullet.pos, first))
 				bullets.erase(bullet)
 				break
+			var prev_pilot_id := active_pilot_id
+			active_pilot_id = int(bullet.get("pilot_id", 0))
 			if int(victim.id) < 0: BossSpecial.hit_core(self,victim,float(bullet.damage))
 			elif bullet.has("falloff"):
 				# The shotgun's damage falls with distance (ShipKits.range_factor); the pellet keeps its own number.
@@ -955,6 +984,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 				Effects.hit(self, "main", victim, Freeze.on_hit(self, victim, float(bullet.damage)), true, true, "crit" if bool(bullet.get("crit", false)) else "")
 				Freeze.after_hit(self, victim)
 			else: Effects.impact(self, bullet, victim)
+			active_pilot_id = prev_pilot_id
 			if bullet.hit.size() > int(bullet.get("pierce", 0)):
 				if bool(bullet.get("boomerang", false)) and not bool(bullet.get("returning", false)):
 					Synergy.boomerang_turn(bullet) # 돌아오는 탄: out of pierce, it comes back instead of vanishing
@@ -989,13 +1019,17 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if int(enemy.kind) in BossFlow.KINDS: BossFlow.defeated(self,enemy)
 			_record_defeat(enemy)
 			Rifts.on_kill(self, enemy)
+			var killer_pid: int = clampi(int(enemy.get("last_pilot_id", 0)), 0, pilots.size() - 1) if is_multi_pilot() else 0
 			# Source kill loop: the leech heal comes before the kind-12 kill explosion
 			# can hurt the player (engine.py 1333, 1352); the creation heal comes after.
-			heal(2 * stat("leech"))
+			if killer_pid == 0: heal(2 * stat("leech"))
+			elif is_multi_pilot(): pilots[killer_pid].heal(2.0 * float(pilots[killer_pid].stat("leech")))
 			Effects.on_kill(self, enemy, false)
 			# Hatchlings give no ultimate or perk charge (user request 2026-10-22).
 			if not bool(enemy.get("hatchling", false)):
-				add_ult(Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE)
+				var ult_amt: float = Ultimates.BOSS_CHARGE if int(enemy.kind) in BossFlow.KINDS else Ultimates.KILL_CHARGE
+				if killer_pid == 0: add_ult(ult_amt)
+				elif is_multi_pilot(): pilots[killer_pid].add_ult(ult_amt)
 				add_perk_gauge(float(PERK_BOSS_DEFEAT.get(int(enemy.kind), PERK_KILL)))
 			Synergy.on_kill(self, enemy)
 			Ultimates.on_kill(self, enemy)
@@ -1029,13 +1063,21 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	for gem: Dictionary in gems.duplicate():
 		gem.age = float(gem.get("age", 0.0)) + dt
 		var previous: Vector2 = gem.pos
-		if player.distance_to(gem.pos) < 100 * (1 + stat("magnet")) or gem.attract > 0:
+		var collector_pos: Vector2 = player
+		var collector_magnet: float = stat("magnet")
+		if is_multi_pilot():
+			var np: RefCounted = nearest_pilot(gem.pos)
+			if np != null:
+				collector_pos = Vector2(np.pos)
+				collector_magnet = float(np.stat("magnet"))
+		if collector_pos.distance_to(gem.pos) < 100 * (1 + collector_magnet) or gem.attract > 0:
 			gem.attract += dt
-			var desired: Vector2 = gem.pos.direction_to(player) * minf(1150, 70 + gem.attract * gem.attract * 1400)
+			var desired: Vector2 = gem.pos.direction_to(collector_pos) * minf(1150, 70 + gem.attract * gem.attract * 1400)
 			gem.velocity = gem.velocity.lerp(desired, 1 - exp(-dt * 7))
 		else: gem.velocity *= exp(-dt * 3.8)
 		gem.pos = (gem.pos + gem.velocity * dt).clamp(Vector2(12, 90), Vector2(1268, 708))
-		if segment_hits(previous, gem.pos, player, 20):
+		var picked := segment_hits(previous, gem.pos, collector_pos, 20)
+		if picked:
 			var gain: float = gem.value * (1 + stat("xp")) * XP_SCALE * Rifts.reward_scale(self)
 			xp += gain
 			xp_gained += gain
@@ -1047,14 +1089,14 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		# Not during the death sequence: the source opens a draw there and the run
 		# then never ends (P4-02 finding). The chest simply stays on the ground.
 		if dying: break
-		if player.distance_to(chest.pos) < 32.5 and open_chest(int(chest.tier)):
+		if nearest_pilot_pos(chest.pos).distance_to(chest.pos) < 32.5 and open_chest(int(chest.tier)):
 			if chest.has("reward"): chest.reward.claimed = true
 			chests.erase(chest)
 			break
 	_check_level()
 	# Leech, regen cards and pickups cannot bring the wreck back (the source lets
 	# its HP bar refill during the sequence; the run ends either way).
-	if dying: hp = 0
+	if dying or pilot0_downed: hp = 0
 
 func _record_defeat(enemy: Dictionary) -> void:
 	kills += 1
@@ -1063,6 +1105,29 @@ func _record_defeat(enemy: Dictionary) -> void:
 	if dead_kind == 13 and mid_boss_started_at >= 0: mid_boss_time = elapsed - mid_boss_started_at
 	elif dead_kind == 14 and final_boss_started_at >= 0: final_boss_time = elapsed - final_boss_started_at
 	elif dead_kind == 26: rush_kills += 1
+	if is_multi_pilot():
+		var pid: int = clampi(int(enemy.get("last_pilot_id", 0)), 0, pilots.size() - 1)
+		CoopRules.add(coop_tally, pid, "kills", 1.0)
+		var killer: RefCounted = pilots[pid]
+		var definition: Dictionary = meteors[enemy.kind]
+		if pid == 0:
+			combo += 1
+			max_combo = maxi(max_combo, combo)
+			combo_timer = 2.5
+			var base_pts: int = roundi(float(ScoreRules.kill_score(self, enemy, float(definition.score), combo)) * Rifts.reward_scale(self))
+			add_score(base_pts)
+			killer.score = score
+			killer.combo = combo
+			killer.max_combo = max_combo
+			killer.combo_timer = combo_timer
+		else:
+			killer.combo = int(killer.combo) + 1
+			killer.max_combo = maxi(int(killer.max_combo), int(killer.combo))
+			killer.combo_timer = 2.5
+			var base_pts: int = roundi(float(ScoreRules.kill_score(self, enemy, float(definition.score), int(killer.combo))) * Rifts.reward_scale(self))
+			killer.add_score(CoopRules.kill_score(base_pts, float(killer.score_multiplier())))
+		if not bool(enemy.get("exploded", false)): discovered[enemy.kind] = true
+		return
 	combo += 1
 	max_combo = maxi(max_combo,combo)
 	combo_timer = 2.5
@@ -1225,6 +1290,7 @@ func _keeps_path(e: Dictionary) -> bool:
 	return int(e.kind) in BossFlow.KINDS or int(e.kind) == 24 or float(e.get("dash", 0.0)) > 0.0 or e.has("rush_entry") or e.hp <= 0
 
 func _resolve_enemy_contacts() -> void:
+	if pilot0_downed: return
 	# Source engine.py checks contact before player skills/projectiles and death
 	# settlement. Enemy recoil is per tick, even when the player is invulnerable.
 	var centre := hit_center()
@@ -1339,7 +1405,7 @@ func max_stamina() -> float:
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
 func try_dash(movement: Vector2, mouse: Vector2) -> bool:
-	if over or dying or paused or ult_rewind > 0.0 or ice_stasis > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
+	if over or dying or paused or pilot0_downed or ult_rewind > 0.0 or ice_stasis > 0.0 or dash_time > 0.0 or stamina < DASH_COST - 0.001: return false
 	var direction := movement
 	if direction.length_squared() < 0.01 and destination != Vector2.INF: direction = player.direction_to(destination)
 	if direction.length_squared() < 0.01 and player.distance_to(mouse) > 8.0: direction = player.direction_to(mouse)
@@ -1480,7 +1546,7 @@ func _infected_chase(enemy: Dictionary, dt: float) -> void:
 	if from.distance_to(enemy.pos) > float(enemy.speed) * dt * 2.0 + 8.0: return
 	# 0.8 of its speed, near the plain chase (0.7): at the full speed it overrode that factor and an infected black hole ran
 	# about 1.86x a plain one (2026-12-11).
-	var desired := from.direction_to(player) * float(enemy.speed) * 0.8
+	var desired := from.direction_to(nearest_pilot_pos(from)) * float(enemy.speed) * 0.8
 	enemy.pos = from + desired * dt
 	enemy.velocity = desired
 
@@ -1510,7 +1576,7 @@ func queue_temporal_summon(at: Vector2, mini: bool = false) -> void:
 ## Whether hurt(amount, lethal) now would take the last health, before any revive -- hurt()'s own order, changing nothing (오라클's
 ## 예지 회피 asks before a shot lands).
 func would_kill(amount: float, lethal: bool = false) -> bool:
-	if over or dying or amount <= 0: return false
+	if over or dying or pilot0_downed or amount <= 0: return false
 	if ice_stasis > 0.0 or parry_time > 0.0 or ult_fortress > 0.0 or invincible > 0: return false
 	if is_inf(amount): amount = max_hp + maxf(0.0, shield) + 1.0
 	amount = ShipKits.focus_guard(self, amount)
@@ -1524,7 +1590,7 @@ func would_kill(amount: float, lethal: bool = false) -> bool:
 
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
 func hurt(amount: float, lethal: bool = false) -> void:
-	if over or dying or amount <= 0: return
+	if over or dying or pilot0_downed or amount <= 0: return
 	if ice_stasis > 0.0: return # 순간 동결: inside the ice nothing hurts the ship (SwiftKit)
 	# A boundless hit (infected 레이저/저격, INF) is no bigger than all the ship has: the shield still stops it once, and nothing
 	# downstream (stored fortress power, records) sees infinity (2026-10-30).
@@ -1554,6 +1620,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		player_hurt.emit(player, amount, true, minf(shield, amount))
 		shield_absorbed += minf(shield, amount)
 		hits_taken += 1
+		if is_multi_pilot(): CoopRules.add(coop_tally, 0, "hits_taken", 1.0)
 		ShipKits.on_hurt(self)
 		shield = maxf(0, shield - amount)
 		invincible = 0.28 + stat("barrier_invuln")
@@ -1580,6 +1647,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
 	hits_taken += 1
+	if is_multi_pilot(): CoopRules.add(coop_tally, 0, "hits_taken", 1.0)
 	# Source hurt(): only an HP hit with a live combo spends a guard; shield and
 	# phase blocks return above and never reach this point.
 	if combo > 0 and combo_guards > 0:
@@ -1610,6 +1678,14 @@ func hurt(amount: float, lethal: bool = false) -> void:
 			stats.revive = stat("revive") - 1
 			hp = max_hp
 			_revived()
+		elif is_multi_pilot():
+			pilot0_downed = true
+			hp = 0.0
+			pilots[0].downed = true
+			pilots[0].hp = 0.0
+			pilots[0].revive_progress = 0.0
+			feedback.emit("death", player)
+			_check_team_wipe()
 		else: start_death()
 
 ## Coming back from a fatal hit (부활 cards, 최후의 반격), whatever dealt it -- a 차원 추격자 too (2026-12-11 user): one second of
@@ -2140,6 +2216,10 @@ func finish() -> void:
 	special_draw = false
 	chest_selected = -1
 	add_score(int(elapsed) * 10)
+	if is_multi_pilot():
+		var surv := int(elapsed) * 10
+		for i in range(1, pilots.size()):
+			pilots[i].add_score(CoopRules.kill_score(surv, float(pilots[i].score_multiplier())))
 	finished.emit()
 
 func _check_level() -> void:
@@ -2160,6 +2240,12 @@ func _check_level() -> void:
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), offer_size())
 	level_rerolls_left = int(stat("special_reroll"))
 	level_upgrades_left = int(stat("special_upgrade"))
+	if is_multi_pilot() and not cards.is_empty():
+		var offers: Array = [cards]
+		for i in range(1, pilots.size()):
+			var sz := 4 if float(pilots[i].stat("special_choice")) > 0.0 else 3
+			offers.append(_draw_cards_for_pilot(pilots[i], sz))
+		coop_draft = CoopRules.new_draft(offers)
 	if not cards.is_empty(): cards_requested.emit()
 
 func add_score(base: int) -> void:
@@ -2238,6 +2324,7 @@ func upgrade_level_card(index: int) -> String:
 		if cards.all(func(c: Dictionary) -> bool: return bool(c.get("destroyed", false))):
 			cards = draw_cards(available_cards(), offer_size())
 	if not upgrade_sound_deferred: event.emit("card_upgrade_" + result)
+	if is_multi_pilot() and not coop_draft.is_empty(): coop_draft.offers[0] = cards.duplicate(true)
 	return result
 
 ## The cards `card` may become `steps` rarities up: in the pool, not already on offer.
@@ -2261,6 +2348,8 @@ func choose_card(index: int) -> bool:
 	return _apply_card(index)
 
 func _apply_card(index: int) -> bool:
+	if is_multi_pilot() and not coop_draft.is_empty() and not wish_reward_active and not chest_choices and not special_draw and not perk_draw:
+		return pick_coop_card(0, index)
 	if over or index < 0 or index >= cards.size(): return false
 	var card: Dictionary = cards[index]
 	if bool(card.get("destroyed", false)): return false # broken by 등급 상승: grey, not choosable
@@ -2574,7 +2663,7 @@ func ult_ready() -> bool:
 
 ## Fires the ultimate when it is charged: the charge is spent and the ship's ultimate runs (see ultimates.gd).
 func try_ultimate() -> bool:
-	if over or dying or paused or not ult_ready() or Ultimates.locked(self): return false
+	if over or dying or paused or pilot0_downed or not ult_ready() or Ultimates.locked(self): return false
 	ult_charge = 0.0
 	ult_uses += 1
 	event.emit("ultimate")
@@ -2599,6 +2688,9 @@ func _open_special_chest() -> bool:
 	chest_reveal_timer = 2.0
 	luck_roulette = false
 	chests_opened += 1
+	if is_multi_pilot():
+		coop_special_ballots = []
+		for i in pilots.size(): coop_special_ballots.append(-1)
 	event.emit("divine")
 	cards_requested.emit()
 	return true
@@ -2734,6 +2826,7 @@ func reroll_level_card(index: int) -> bool:
 	Glitch.roll_offer(self, fresh)
 	cards[index] = fresh[0]
 	level_rerolls_left -= 1
+	if is_multi_pilot() and not coop_draft.is_empty(): coop_draft.offers[0] = cards.duplicate(true)
 	event.emit("upgrade")
 	return true
 
@@ -2749,6 +2842,7 @@ func reroll_special_card(index: int) -> bool:
 	if candidates.is_empty(): return false
 	cards[index] = candidates[rng.randi_range(0, candidates.size() - 1)]
 	level_rerolls_left -= 1
+	if is_multi_pilot() and not coop_draft.is_empty(): coop_draft.offers[0] = cards.duplicate(true)
 	event.emit("upgrade")
 	return true
 
@@ -2766,6 +2860,7 @@ func reroll_card(index: int) -> bool:
 	Glitch.roll_offer(self, fresh)
 	cards[index] = fresh[0]
 	card_rerolls -= 1
+	if is_multi_pilot() and not coop_draft.is_empty(): coop_draft.offers[0] = cards.duplicate(true)
 	event.emit("upgrade")
 	return true
 
@@ -2828,3 +2923,485 @@ func spawn_test_enemy(kind: int, infected: bool) -> Dictionary:
 ## The chance a spawn is infected: 3% plus 0.1% for every 절단자 that has arrived this run.
 func infected_chance() -> float:
 	return (INFECTED_CHANCE + INFECTED_CHANCE_PER_CUTTER * float(rush_spawned)) * float(Difficulty.value(self, "infected_chance"))
+
+# --- P12-01 Multi-pilot shared field coordinator ---------------------------------------------------------------------------
+
+## Sets up a shared multi-pilot field (2..4 pilots). Solo runs never call this, keeping pilots empty and 1-pilot paths exact.
+func setup_coop(ship_ids: Array, names: Array = [], human_index: int = 0) -> void:
+	var n := CoopRules.pilots(ship_ids.size())
+	match_mode = "coop"
+	coop_pilots = n
+	pilots.clear()
+	pilot0_downed = false
+	coop_draft = {}
+	coop_special_ballots = []
+	var first_ship := String(ship_ids[0]) if not ship_ids.is_empty() else Ships.DEFAULT
+	if not ship_applied: apply_ship(first_ship)
+	var span := 90.0 * float(n - 1)
+	for i in n:
+		var p = PilotState.new()
+		p.index = i
+		p.human = i == human_index
+		p.name = String(names[i]) if i < names.size() and String(names[i]) != "" else ("나" if p.human else "봇 %d" % i)
+		var spawn_pos := Vector2(640.0 - span * 0.5 + 90.0 * float(i), 380.0)
+		if i == 0:
+			player = spawn_pos
+			p.sync_from_run(self)
+		else:
+			var sid := String(ship_ids[i]) if i < ship_ids.size() else Ships.DEFAULT
+			p.apply_ship(sid, base_damage, pool)
+			p.pos = spawn_pos
+			p.pool = pool
+		pilots.append(p)
+	coop_tally = CoopRules.new_tally(n)
+
+func is_multi_pilot() -> bool:
+	return pilots.size() > 1
+
+func alive_pilots() -> Array:
+	var out: Array = []
+	for p: RefCounted in pilots:
+		if bool(p.is_alive()): out.append(p)
+	return out
+
+func nearest_pilot(from: Vector2) -> RefCounted:
+	if pilots.size() <= 1: return null
+	var best: RefCounted = null
+	var best_d2 := INF
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		var d2 := from.distance_squared_to(Vector2(p.pos))
+		if d2 < best_d2:
+			best_d2 = d2
+			best = p
+	return best
+
+func nearest_pilot_pos(from: Vector2) -> Vector2:
+	if pilots.size() <= 1: return player
+	var np := nearest_pilot(from)
+	return Vector2(np.pos) if np != null else player
+
+func nearest_pilot_vel(from: Vector2) -> Vector2:
+	if pilots.size() <= 1: return velocity
+	var np := nearest_pilot(from)
+	return Vector2(np.velocity) if np != null else velocity
+
+func hurt_pilot(p: RefCounted, amount: float, lethal: bool = false) -> bool:
+	if p == null or over or dying or amount <= 0.0: return false
+	if not bool(p.is_alive()): return false
+	if int(p.index) == 0:
+		var before_hits := hits_taken
+		var before_phase := phase_blocks
+		hurt(amount, lethal)
+		return hits_taken > before_hits or phase_blocks > before_phase or pilot0_downed or dying
+	if float(p.ice_stasis) > 0.0 or float(p.parry_time) > 0.0 or float(p.ult_fortress) > 0.0 or float(p.invincible) > 0.0: return false
+	var dmg := amount
+	if is_inf(dmg): dmg = float(p.max_hp) + maxf(0.0, float(p.shield)) + 1.0
+	if float(p.ult_guard) > 0.0: dmg *= 0.5
+	if int(p.phase_charges) > 0:
+		p.phase_charges = int(p.phase_charges) - 1
+		p.invincible = 0.25
+		feedback.emit("phase", Vector2(p.pos))
+		return true
+	if float(p.shield) > 0.0 and float(p.shield_lock) <= 0.0 and not lethal:
+		p.shield_absorbed = float(p.shield_absorbed) + minf(float(p.shield), dmg)
+		p.hits_taken = int(p.hits_taken) + 1
+		CoopRules.add(coop_tally, int(p.index), "hits_taken", 1.0)
+		p.shield = maxf(0.0, float(p.shield) - dmg)
+		p.invincible = 0.28 + float(p.stat("barrier_invuln"))
+		if float(p.shield) <= 0.0:
+			p.shield_lock = Synergy.shield_lock_time(p)
+			if float(p.stat("break_invuln")) > 0.0: p.invincible = maxf(float(p.invincible), 1.0)
+			event.emit("shield_break")
+		feedback.emit("shield_break" if float(p.shield) <= 0.0 else "shield", Vector2(p.pos))
+		return true
+	dmg *= Synergy.hp_hit_factor(p)
+	if lethal: dmg = maxf(dmg, float(p.hp))
+	p.hp = maxf(0.0, float(p.hp) - dmg)
+	p.invincible = 1.0 + float(p.stat("hurt_invuln"))
+	p.damage_taken = float(p.damage_taken) + dmg
+	p.hits_taken = int(p.hits_taken) + 1
+	CoopRules.add(coop_tally, int(p.index), "hits_taken", 1.0)
+	if int(p.combo) > 0 and int(p.combo_guards) > 0:
+		p.combo_guards = int(p.combo_guards) - 1
+		feedback.emit("combo_safe", Vector2(p.pos))
+	elif int(p.combo) > 0:
+		p.combo = 0
+	feedback.emit("hurt", Vector2(p.pos))
+	if float(p.hp) <= 0.0:
+		if float(p.stat("revive")) > 0.0:
+			p.stats["revive"] = float(p.stat("revive")) - 1.0
+			p.hp = float(p.max_hp)
+			p.invincible = REVIVE_INVULN
+			SpecialEnemies.MeteorShove.shove(self, Vector2(p.pos), REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
+			effect.emit("revive_burst", Vector2(p.pos), Vector2.ZERO, REVIVE_PUSH_REACH)
+			feedback.emit("revive", Vector2(p.pos))
+		else:
+			p.downed = true
+			p.hp = 0.0
+			p.revive_progress = 0.0
+			feedback.emit("death", Vector2(p.pos))
+			_check_team_wipe()
+	return true
+
+func hurt_pilots_in_circle(center: Vector2, radius: float, amount: float, lethal: bool = false) -> int:
+	if pilots.size() <= 1:
+		if hit_center().distance_to(center) < hit_radius() + radius:
+			hurt(amount, lethal)
+			return 1
+		return 0
+	var count := 0
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		if Vector2(p.hit_center()).distance_to(center) < float(p.hit_radius()) + radius:
+			if hurt_pilot(p, amount, lethal): count += 1
+	return count
+
+func hurt_pilots_on_segment(a: Vector2, b: Vector2, half_width: float, amount: float, lethal: bool = false) -> int:
+	if pilots.size() <= 1:
+		if segment_hits(a, b, hit_center(), hit_radius() + half_width):
+			hurt(amount, lethal)
+			return 1
+		return 0
+	var count := 0
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		if segment_hits(a, b, Vector2(p.hit_center()), float(p.hit_radius()) + half_width):
+			if hurt_pilot(p, amount, lethal): count += 1
+	return count
+
+func hurt_pilots_outside_circle(center: Vector2, radius: float, amount: float, lethal: bool = false) -> int:
+	if pilots.size() <= 1:
+		if player.distance_to(center) > radius:
+			hurt(amount, lethal)
+			return 1
+		return 0
+	var count := 0
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		if Vector2(p.pos).distance_to(center) > radius:
+			if hurt_pilot(p, amount, lethal): count += 1
+	return count
+
+func hurt_pilots_in_polygon(points: PackedVector2Array, amount: float, lethal: bool = false) -> int:
+	if pilots.size() <= 1:
+		if Geometry2D.is_point_in_polygon(player, points):
+			hurt(amount, lethal)
+			return 1
+		return 0
+	var count := 0
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		if Geometry2D.is_point_in_polygon(Vector2(p.pos), points):
+			if hurt_pilot(p, amount, lethal): count += 1
+	return count
+
+func hurt_pilots_on_segment_exact(a: Vector2, b: Vector2, radius: float, amount: float, lethal: bool = false) -> int:
+	if pilots.size() <= 1:
+		if Geometry2D.get_closest_point_to_segment(player, a, b).distance_to(player) <= radius:
+			hurt(amount, lethal)
+			return 1
+		return 0
+	var count := 0
+	for p: RefCounted in pilots:
+		if not bool(p.is_alive()): continue
+		var pp := Vector2(p.pos)
+		if Geometry2D.get_closest_point_to_segment(pp, a, b).distance_to(pp) <= radius:
+			if hurt_pilot(p, amount, lethal): count += 1
+	return count
+
+func pull_all_pilots(toward: Vector2, step_dist: float) -> void:
+	if pilots.size() <= 1:
+		player = player.move_toward(toward, step_dist)
+		return
+	if not pilot0_downed: player = player.move_toward(toward, step_dist)
+	pilots[0].pos = player
+	for i in range(1, pilots.size()):
+		var p: RefCounted = pilots[i]
+		if bool(p.is_alive()): p.pos = Vector2(p.pos).move_toward(toward, step_dist)
+
+func constrain_all_pilots(center: Vector2, max_dist: float) -> void:
+	if pilots.size() <= 1:
+		player = center + (player - center).limit_length(max_dist - hit_radius())
+		return
+	player = center + (player - center).limit_length(max_dist - hit_radius())
+	pilots[0].pos = player
+	for i in range(1, pilots.size()):
+		var p: RefCounted = pilots[i]
+		p.pos = center + (Vector2(p.pos) - center).limit_length(max_dist - float(p.hit_radius()))
+
+func _check_team_wipe() -> void:
+	if not is_multi_pilot() or dying or over: return
+	if alive_pilots().is_empty():
+		pilot0_downed = false
+		start_death()
+
+func _step_wingmen(dt: float) -> void:
+	var bounds := player_bounds()
+	for i in range(1, pilots.size()):
+		var p: RefCounted = pilots[i]
+		for tp: Dictionary in p.dash_trail: tp.life = float(tp.life) - dt
+		p.dash_trail = p.dash_trail.filter(func(tp: Dictionary) -> bool: return float(tp.life) > 0.0)
+		if not bool(p.is_alive()): continue
+		p.invincible = maxf(0.0, float(p.invincible) - dt)
+		var w_locked := float(p.shield_lock) > 0.0
+		p.shield_lock = maxf(0.0, float(p.shield_lock) - dt)
+		if w_locked and float(p.shield_lock) <= 0.0 and float(p.stat("special_combo")) > 0.0:
+			p.combo_guards = 1
+		if float(p.shield_lock) <= 0.0: p.shield = minf(float(p.stat("shield")), float(p.shield) + dt * float(p.shield_regen_rate()))
+		p.heal(float(p.hp_regen_rate()) * dt)
+		p.combo_timer = maxf(0.0, float(p.combo_timer) - dt)
+		if float(p.combo_timer) <= 0.0: p.combo = 0
+		p.ult_guard = maxf(0.0, float(p.ult_guard) - dt)
+		p.ult_fortress = maxf(0.0, float(p.ult_fortress) - dt)
+		if boss_intro <= 0.0: p.add_ult(Ultimates.PASSIVE_RATE * dt)
+		var mv := Vector2(p.input_move)
+		var aim_pt := Vector2(p.input_mouse)
+		if bool(p.input_dash):
+			p.input_dash = false
+			p.try_dash(mv, aim_pt)
+		if bool(p.input_ult):
+			p.input_ult = false
+			_activate_wingman_ultimate(p)
+		var moving := mv.length_squared() > 0.0 or float(p.dash_time) > 0.0
+		p.stamina = minf(float(p.max_stamina()), float(p.stamina) + dt * (5.0 if moving else 12.5))
+		var target_vel := mv.limit_length() * 210.0 * float(p.speed_scale())
+		var decay := exp(-4.5 * dt)
+		p.pos = Vector2(p.pos) + target_vel * dt + (Vector2(p.velocity) - target_vel) * (1.0 - decay) / 4.5
+		p.velocity = target_vel + (Vector2(p.velocity) - target_vel) * decay
+		if float(p.dash_time) > 0.0:
+			p.pos = Vector2(p.pos) + Vector2(p.dash_dir) * PilotState.DASH_SPEED * minf(dt, float(p.dash_time))
+			p.velocity = Vector2(p.dash_dir) * PilotState.DASH_SPEED * 0.25
+			p.dash_time = maxf(0.0, float(p.dash_time) - dt)
+			p.dash_trail.append({"pos": Vector2(p.pos), "life": PilotState.DASH_TRAIL_LIFE, "aim": Vector2(p.aim)})
+		p.pos = Vector2(p.pos) + Vector2(p.player_knock) * dt
+		p.player_knock = Vector2(p.player_knock).move_toward(Vector2.ZERO, 1600.0 * dt)
+		p.pos = Vector2(p.pos).clamp(bounds.position, bounds.end)
+		# Aim at nearest visible enemy (or input_mouse when clear).
+		var target: Dictionary = {}
+		var closest := INF
+		for enemy: Dictionary in enemies + boss_cores:
+			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or not field.has_point(enemy.pos): continue
+			var d := Vector2(p.pos).distance_to(Vector2(enemy.pos)) - float(enemy.radius)
+			if d < closest:
+				closest = d
+				target = enemy
+		p.aim = Vector2(p.pos).direction_to(aim_pt if target.is_empty() else Vector2(target.pos))
+		p.target_id = 0 if target.is_empty() else int(target.id)
+		p.fire_timer = float(p.fire_timer) - dt
+		if bool(p.input_firing) and float(p.fire_timer) <= 0.0 and not target.is_empty():
+			var kit: Dictionary = ShipKits.weapon(String(p.ship_id))
+			p.fire_timer = 1.0 / maxf(0.2, 2.0 * float(p.rate_scale()) * float(kit.rate))
+			_fire_wingman_volley(p, target)
+
+func _fire_wingman_volley(p: RefCounted, target: Dictionary) -> void:
+	if bullets.size() >= 180: return
+	var kit: Dictionary = ShipKits.weapon(String(p.ship_id))
+	var count := mini(7, 1 + int(p.stat("shots"))) + int(kit.pellets)
+	var base_dmg := float(p.attack_damage()) * float(kit.damage) * (1.0 + 0.35 * float(p.stat("plasma")))
+	var centre := Vector2(p.pos) + Vector2(p.aim) * 20.0
+	var side := Vector2(p.aim).orthogonal()
+	var target_at := Vector2(target.get("pos", centre + Vector2(p.aim) * 400.0))
+	for i in count:
+		if bullets.size() >= 180: break
+		var crit := rng.randf() < minf(1.0, 0.05 + float(p.stat("crit")))
+		var amount := base_dmg * ((2.0 + 0.01 * float(p.stat("crit_dmg"))) if crit else 1.0)
+		var place := float(i) - float(count - 1) / 2.0
+		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
+		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)
+		var dir := origin.direction_to(target_at).rotated(fan)
+		var b := {"pos": origin, "velocity": dir * 304.75 * float(p.velocity_scale()) * float(kit.speed),
+			"damage": amount, "return_damage": amount, "radius": float(kit.radius),
+			"pierce": maxi(int(p.stat("pierce")), int(kit.get("pierce", 0))), "hit": {}, "age": 0.0,
+			"drone": false, "crit": crit, "boomerang": false, "bounce_left": int(kit.get("bounce", 0)),
+			"launch_angle": dir.angle(), "target_id": int(target.id) if float(p.stat("homing")) > 0.0 else 0,
+			"aim_id": int(target.id), "style": String(p.ship_id), "pilot_id": int(p.index)}
+		for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]:
+			b[key] = float(p.stat(key))
+		if float(kit.life) > 0.0: b.life_max = float(kit.life)
+		if float(kit.accel) > 0.0: b.accel = float(kit.accel); b.max_speed = float(kit.max_speed)
+		if kit.has("falloff"): b.falloff = kit.falloff; b.travel = 0.0
+		bullets.append(b)
+		p.shots_fired = int(p.shots_fired) + 1
+
+func _activate_wingman_ultimate(p: RefCounted) -> bool:
+	if not bool(p.ult_ready()): return false
+	p.ult_charge = 0.0
+	p.ult_uses = int(p.ult_uses) + 1
+	p.ult_guard = Ultimates.GUARD_TIME
+	p.invincible = maxf(float(p.invincible), 1.0)
+	var prev_pid := active_pilot_id
+	active_pilot_id = int(p.index)
+	var dmg := float(p.attack_damage()) * 8.0
+	for enemy: Dictionary in enemies:
+		if enemy.hp > 0 and Vector2(p.pos).distance_to(Vector2(enemy.pos)) < 380.0 + float(enemy.radius):
+			Effects.hit(self, "ultimate", enemy, dmg, true, true, "blast")
+	active_pilot_id = prev_pid
+	effect.emit("revive_burst", Vector2(p.pos), Vector2.ZERO, 260.0)
+	event.emit("ultimate")
+	return true
+
+func _resolve_wingman_contacts() -> void:
+	for i in range(1, pilots.size()):
+		var p: RefCounted = pilots[i]
+		if not bool(p.is_alive()) or over: continue
+		var centre := Vector2(p.hit_center())
+		var p_rad := float(p.hit_radius())
+		for enemy: Dictionary in enemies:
+			if over or not bool(p.is_alive()): break
+			if enemy.hp <= 0 or int(enemy.kind) == 26 or float(enemy.get("held_until", -1.0)) > elapsed: continue
+			if Hack.is_hacked(enemy): continue
+			var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind), CONTACT_DAMAGE.get(int(enemy.kind), 14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self, enemy)
+			if SpecialEnemies.player_hits_satellite(enemy, centre, p_rad): hurt_pilot(p, amount)
+			if int(enemy.kind) == 13:
+				for shard_at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
+					if centre.distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + p_rad: hurt_pilot(p, amount * 0.6)
+			var reach := (maxf(p_rad, SpecialEnemies.DASH_MARGIN) if int(enemy.kind) in SpecialEnemies.DASH_KINDS else p_rad) + float(enemy.radius)
+			var body_hit := centre.distance_to(Vector2(enemy.pos)) < reach
+			var swept_hit := bool(enemy.get("swept_contact", false)) and segment_hits(enemy.previous_pos, enemy.pos, centre, reach)
+			if body_hit or swept_hit:
+				hurt_pilot(p, amount)
+				if body_hit and int(enemy.kind) not in [4, 5, 26] and float(p.dash_time) <= 0.0:
+					var gap := Vector2(p.pos) - Vector2(enemy.pos)
+					var dist := gap.length()
+					var normal := gap / dist if dist > 0.001 else Vector2.UP
+					p.pos = Vector2(p.pos) + normal * maxf(0.0, reach - dist) * 0.6
+					p.player_knock = normal * PUSH_SPEED * 0.6
+
+func _step_coop_revives(dt: float) -> void:
+	if dying or over: return
+	for d: RefCounted in pilots:
+		if not bool(d.downed): continue
+		var helper: RefCounted = null
+		for h: RefCounted in pilots:
+			if int(h.index) == int(d.index) or not bool(h.is_alive()): continue
+			if Vector2(h.pos).distance_to(Vector2(d.pos)) <= COOP_REVIVE_RADIUS:
+				helper = h
+				break
+		if helper != null:
+			d.revive_progress = float(d.revive_progress) + dt
+			if float(d.revive_progress) >= COOP_REVIVE_TIME:
+				d.downed = false
+				d.revive_progress = 0.0
+				d.hp = maxf(1.0, float(d.max_hp) * COOP_REVIVE_HP_RATIO)
+				d.invincible = COOP_REVIVE_INVULN
+				if int(d.index) == 0: d.sync_to_run(self)
+				SpecialEnemies.MeteorShove.shove(self, Vector2(d.pos), REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
+				effect.emit("revive_burst", Vector2(d.pos), Vector2.ZERO, REVIVE_PUSH_REACH)
+				feedback.emit("revive", Vector2(d.pos))
+				CoopRules.add(coop_tally, int(helper.index), "revives", 1.0)
+		else:
+			d.revive_progress = maxf(0.0, float(d.revive_progress) - dt * 0.5)
+
+func _draw_cards_for_pilot(p: RefCounted, count: int) -> Array[Dictionary]:
+	var p_attr := String(Ships.by_id(String(p.ship_id)).attr)
+	var avail: Array[Dictionary] = CardRules.available(pool, p.owned, level, 0)
+	return CardLines.draw(avail, p.stats, p.owned, level, p_attr, luck_multiplier(false), count, rng, true)
+
+func coop_perk_paused() -> bool:
+	if not is_multi_pilot(): return false
+	var opens: Array = []
+	for p: RefCounted in pilots: opens.append(bool(p.perk_open))
+	return CoopRules.perk_pause(opens)
+
+func set_pilot_perk_open(pilot_index: int, is_open: bool) -> bool:
+	if pilot_index < 0 or pilot_index >= pilots.size(): return false
+	pilots[pilot_index].perk_open = is_open
+	return coop_perk_paused()
+
+func pick_coop_card(pilot_index: int, card_index: int) -> bool:
+	if over or not is_multi_pilot() or coop_draft.is_empty(): return false
+	if pilot_index < 0 or pilot_index >= pilots.size(): return false
+	var offer: Array = cards if pilot_index == 0 else (coop_draft.offers[pilot_index] as Array)
+	if card_index < 0 or card_index >= offer.size(): return false
+	var card: Dictionary = offer[card_index]
+	if bool(card.get("destroyed", false)): return false
+	var p_owned: Dictionary = owned if pilot_index == 0 else (pilots[pilot_index].owned as Dictionary)
+	if int(p_owned.get(card.id, 0)) >= int(card.get("cap", 1)): return false
+	if not CoopRules.pick(coop_draft, pilot_index, card_index): return false
+	if pilot_index == 0:
+		owned[card.id] = int(owned.get(card.id, 0)) + 1
+		if card.has("line_id"):
+			var key := CardLines.tier_key(String(card.line_id), int(card.line_index))
+			line_picks[key] = int(line_picks.get(key, 0)) + 1
+		if int(card.tier) >= 4: high_cards += 1
+		stats[card.effect] = stat(card.effect) + float(card.value)
+		_apply_card_effects(card)
+		Glitch.picked(self, card)
+		pilots[0].sync_from_run(self)
+	else:
+		pilots[pilot_index].apply_card(card)
+	if CoopRules.draft_done(coop_draft):
+		coop_draft = {}
+		_close_draw()
+		_check_level()
+	return true
+
+func cast_coop_special_vote(pilot_index: int, option_index: int) -> int:
+	if not is_multi_pilot() or not special_draw or pilot_index < 0 or pilot_index >= pilots.size(): return -1
+	if option_index < 0 or option_index >= cards.size(): return -1
+	if coop_special_ballots.size() != pilots.size():
+		coop_special_ballots = []
+		for i in pilots.size(): coop_special_ballots.append(-1)
+	coop_special_ballots[pilot_index] = option_index
+	if coop_special_ballots.all(func(b: int) -> bool: return b >= 0):
+		return resolve_coop_special_vote()
+	return -1
+
+func resolve_coop_special_vote() -> int:
+	if not is_multi_pilot() or not special_draw or cards.is_empty(): return -1
+	var winner := CoopRules.vote(cards.size(), coop_special_ballots, rng)
+	if winner < 0 or winner >= cards.size(): return -1
+	var chosen: Dictionary = cards[winner].duplicate(true)
+	if not apply_special(winner): return -1
+	for i in range(1, pilots.size()): _apply_special_to_pilot(pilots[i], chosen)
+	coop_special_ballots = []
+	for i in pilots.size(): coop_special_ballots.append(-1)
+	return winner
+
+func _apply_special_to_pilot(p: RefCounted, card: Dictionary) -> void:
+	var stage := int(p.owned.get(card.id, 0))
+	if stage >= int(card.cap): return
+	var next_stage := stage + 1
+	p.owned[card.id] = next_stage
+	var eff := String(card.effect)
+	var delta_fn := func(k: String) -> float:
+		var d := CardRules.special_total(k, next_stage) - CardRules.special_total(k, stage)
+		p.stats[k] = float(p.stat(k)) + d
+		return d
+	match eff:
+		"damage":
+			delta_fn.call("damage"); delta_fn.call("rate")
+		"crit":
+			delta_fn.call("crit"); delta_fn.call("crit_dmg")
+		"hp":
+			var g := float(delta_fn.call("hp"))
+			p.max_hp = float(p.max_hp) + g
+			p.hp = minf(float(p.max_hp), float(p.hp) + g)
+			delta_fn.call("regen")
+		"shield":
+			var g := float(delta_fn.call("shield"))
+			if float(p.shield_lock) <= 0.0: p.shield = minf(float(p.stat("shield")), float(p.shield) + g)
+			delta_fn.call("shield_regen")
+		"special_dash":
+			delta_fn.call("special_dash")
+			p.stamina = minf(float(p.max_stamina()), float(p.stamina) + CELL)
+		"special_score":
+			p.stats["special_score"] = CardRules.special_total("special_score", next_stage)
+		"special_combo":
+			p.stats["special_combo"] = 1.0
+		_:
+			delta_fn.call(eff)
+
+func coop_report() -> Array:
+	if coop_tally.is_empty(): return []
+	var rows := CoopRules.report(coop_tally)
+	for row: Dictionary in rows:
+		var idx := int(row.pilot)
+		if idx >= 0 and idx < pilots.size():
+			var p: RefCounted = pilots[idx]
+			row.name = String(p.name)
+			row.ship_id = String(p.ship_id)
+			row.score = int(score if idx == 0 else p.score)
+			row.alive = bool(p.is_alive())
+	return rows

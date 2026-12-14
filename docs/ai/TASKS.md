@@ -27,7 +27,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P9, P10, P13 | open / user | phones, accounts, store steps are the user's (3-1) |
 | P11-01 … P11-03 대결 vs bots | done (2026-12-13), rules are Claude defaults | VERSUS_COOP_D7_20261213.md (not approved): local 1v1 / 3인 / 4인 / 2v2 against bots, parallel fields, sabotage cards, board, result; tests/versus_test.gd, tests/versus_ui_test.gd |
 | P11-04 … P11-06 online 대결 | waits / user | Durable Object cost approval and deploy (3-1 #1), two devices |
-| P12-01 multi-pilot field | open (★) | the step that makes 협동 playable; not started |
+| P12-01 multi-pilot field | done (2026-12-14), ★ reviewed | `scripts/mp/pilot_state.gd` + shared-field `RunState` coordinator (2..4 pilots, nearest-alive targeting, per-pilot hits/cards/scores/revives/contribution, `CoopRules` wired); `multi_pilot_test` 47/0, `ship_snapshot` 101/0, full regression 148 suites 0 new failures |
 | P12-02 협동 rules layer | done (2026-12-13), Claude defaults | scripts/mp/coop_rules.gd (draft waits for all, perk pause, special vote, personal scores, contribution) + RunState coop_pilots (+60% health / +25% spawns per extra pilot, kill score unchanged); tests/coop_test.gd. The playable 협동 game waits for P12-01 |
 | P12-03, P12-04 host network | waits | P12-01 and the server (3-1 #1) |
 
