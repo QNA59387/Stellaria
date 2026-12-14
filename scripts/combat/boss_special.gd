@@ -12,6 +12,7 @@ static func owner(s: RefCounted, id: int) -> Dictionary:
 	return {}
 
 static func shielded(s: RefCounted, e: Dictionary) -> bool:
+	if float(e.get("imp_invuln", 0.0)) > 0.0: return true
 	for c: Dictionary in s.boss_cores:
 		if int(c.owner) == int(e.id): return true
 	return false
@@ -173,6 +174,16 @@ static func _spawn_mini_cutter(s: RefCounted, boss: Dictionary, size: String, at
 	var spec: Dictionary = MINI_CUTTER[size]
 	var cutter := make_cutter(s, int(boss.id), at, float(spec.radius), size)
 	cutter.mc_stage = "aim"; cutter.warning = float(spec.aim); cutter.aim = s.nearest_pilot_pos(at); cutter.dash = 0.0
+
+## P4-05 [DIFF-IMP-FINAL-SUMMON]: warning-locked 차원 추격자 summoned by the Impossible Final Boss.
+static func spawn_imp_cutter(s: RefCounted, boss: Dictionary, at: Vector2) -> Dictionary:
+	var cutter := make_cutter(s, int(boss.id), at, float(MINI_CUTTER.mini.radius), "mini")
+	cutter.mc_stage = "aim"
+	cutter.warning = 1.0
+	cutter.aim = s.nearest_pilot_pos(at)
+	cutter.dash = 0.0
+	cutter.imp_summon = true
+	return cutter
 
 ## A scaled 차원 추격자 the final boss calls, `size` naming it ("mini", "tiny"; "slash" for the cuts of #23, BossMoves): made at
 ## `at` with one health, untargetable (its body still catches shots), a boss summon that nothing pushes, and gone with its boss

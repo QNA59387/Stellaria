@@ -35,6 +35,19 @@ const PHASES := {13:2,14:3}
 # HP ratios (of the current bar) at which the next phase starts. The phase logic, the HUD markers
 # and the codex text all read this one table. The final boss's phase 3 starts with its second bar.
 const PHASE_THRESHOLDS := {13:[0.5],14:[0.5]}
+
+## P4-04: Impossible difficulty grants +1 phase to both bosses (mid 2->3, final 3->4).
+static func is_impossible(s: RefCounted) -> bool:
+	return s != null and s.get("difficulty_id") != null and String(s.difficulty_id) == "impossible"
+
+static func max_phases(s: RefCounted, kind: int) -> int:
+	var base := int(PHASES.get(kind, 1))
+	return base + 1 if is_impossible(s) else base
+
+static func phase_thresholds(s: RefCounted, kind: int) -> Array:
+	if is_impossible(s) and kind == 13:
+		return [0.66, 0.33]
+	return PHASE_THRESHOLDS.get(kind, [0.5])
 # Per phase: attack summary, then optional extra lines (source panels.py ENEMIES).
 const CODEX_PHASES := {
 	13:[["조준 레이저 · 돌진 · 정지·전환 링 · 표시 폭발 · 약점 노출"],
@@ -162,6 +175,7 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 	e.special_lock = maxf(0,float(e.special_lock)-raw_dt)
 	e.attack = float(e.attack)-dt
 	e.weak = maxf(0.0,float(e.get("weak",0.0))-raw_dt)
+	e.imp_invuln = maxf(0.0,float(e.get("imp_invuln",0.0))-raw_dt)
 	e.transform = maxf(0.0,float(e.get("transform",0.0))-raw_dt)
 	e.evolve = maxf(0.0,float(e.get("evolve",0.0))-raw_dt)
 	if int(e.kind) == 14:
@@ -170,12 +184,21 @@ static func step(s: RefCounted, e: Dictionary, dt: float, raw_dt: float) -> void
 		if bool(e.get("evolved", false)) and float(e.evolve) <= 0.0: _phase_three_clock(s,e,raw_dt)
 	if s.BossFx.transforming(e): return
 	var next: int = int(e.phase)
-	# Halfway down each bar the next phase starts (mid boss 1 -> 2; final boss 1 -> 2 and 3 -> 4).
-	if int(e.phase) in [1,3] and int(e.phase) < PHASES[int(e.kind)] and e.hp <= e.max_hp*PHASE_THRESHOLDS[int(e.kind)][0]:
-		next = int(e.phase)+1; e.attack = 0.6
+	var limit := max_phases(s, int(e.kind))
+	var ratio: float = float(e.hp) / maxf(1.0, float(e.max_hp))
+	if is_impossible(s):
+		if int(e.kind) == 13:
+			if int(e.phase) == 1 and ratio <= 0.66: next = 2
+			elif int(e.phase) == 2 and ratio <= 0.33: next = 3
+		elif int(e.kind) == 14:
+			if int(e.phase) == 1 and ratio <= 0.5: next = 2
+			elif int(e.phase) == 3 and bool(e.get("evolved", false)) and ratio <= 0.5: next = 4
+	elif int(e.phase) in [1,3] and int(e.phase) < limit and ratio <= float(PHASE_THRESHOLDS[int(e.kind)][0]):
+		next = int(e.phase) + 1
+	if next != int(e.phase):
+		e.attack = 0.6
 		e.speed *= 1.28 if int(e.kind) == 14 and next == 2 else 1.18
 		e.phase_flash = 1.5 if int(e.kind) == 13 else 1.7
-	if next != int(e.phase):
 		e.phase = next; s.hostile.clear()
 		_cancel_move(s,e)
 		s.effect.emit("boss_phase",e.pos,Vector2.ZERO,float(e.radius)*2)
@@ -218,7 +241,7 @@ static func _step_patterns(s: RefCounted, e: Dictionary, ready: bool, warning_dt
 		if float(e.get("move_left", 0.0)) <= 0: BossMoves.finish(s,e)
 		return
 	if e.attack <= 0 and ready:
-		BossMoves.begin(s,e,BossPatterns.next(s.rng,e,int(e.phase)))
+		BossMoves.begin(s,e,BossPatterns.next(s.rng,e,int(e.phase),is_impossible(s)))
 
 ## The evolved form's clock: at AWAKEN_TIME it awakens (no damage gets through any more) and the closing field starts to shrink
 ## round the middle of the field; outside it the ship loses a quarter of its health a second, through the shield.

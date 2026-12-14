@@ -35,6 +35,8 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 	var n := phase_of(e)
 	var kind := int(e.kind)
 	var telegraph := Patterns.telegraph(id, kind, n)
+	if s.BossFlow.is_impossible(s) and id != 28:
+		telegraph = maxf(0.65, telegraph * 0.85)
 	e.move = id
 	e.move_n = n
 	e.warning = telegraph
@@ -55,6 +57,7 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 		20: _plan_clones(s, e, telegraph)
 		21: _plan_meteors(s, e, telegraph)
 		23: _plan_slashes(s, e, telegraph)
+		28: _plan_imp_instakill(s, e, telegraph)
 	_emit_pattern_sound(s, id)
 
 ## Pattern identity is carried by a short action cue instead of one repeated
@@ -96,6 +99,9 @@ static func action_time(e: Dictionary, id: int) -> float:
 		23: return SLASH_GAP * float(Patterns.count(23, n)) + 0.9
 		24: return 2.2 + (1.2 if n >= 3 else 0.0)
 		25: return CLOSE_TIME + 0.6
+		26: return 1.6
+		27: return 5.5
+		28: return 0.6
 	return 0.5
 
 ## Runs while the telegraph counts down.
@@ -136,6 +142,9 @@ static func fire(s: RefCounted, e: Dictionary) -> void:
 		23: pass
 		24: _breach_waves(s, e, n)
 		25: _closing_ring(s, e, n)
+		26: _imp_summon_cutters(s, e, n)
+		27: _imp_start_invuln(s, e, n)
+		28: pass
 	if Patterns.shake(id, n) > 0.0: s.shake.emit(Patterns.shake(id, n), 0.35 * Patterns.shake_time(n))
 
 ## Runs while the pattern plays out.
@@ -150,9 +159,11 @@ static func during(s: RefCounted, e: Dictionary, dt: float) -> void:
 		16: _well_step(s, e, n, dt)
 		20: _clone_step(s, e, n, dt)
 		22: _curtain_step(s, e, n, dt)
+		27: _imp_invuln_step(s, e, n, dt)
 
 static func finish(s: RefCounted, e: Dictionary) -> void:
 	var rest := float(REST[int(e.kind)]) * pow(Patterns.TELEGRAPH_STEP, float(phase_of(e) - 1))
+	if s.BossFlow.is_impossible(s): rest *= 0.78
 	e.attack = rest
 	e.move = 0
 	e.special_lock = 0.0
@@ -418,8 +429,8 @@ static func _advance_safe(s: RefCounted, dt: float) -> void:
 		if Vector2(safe.pos).y <= 170.0 or Vector2(safe.pos).y >= 640.0: safe.velocity.y = -safe.velocity.y
 		if float(safe.age) >= float(safe.delay) and not safe.hit:
 			safe.hit = true
-			s.hurt_pilots_outside_circle(Vector2(safe.pos), float(safe.radius), float(safe.damage))
-			s.shake.emit(9.0, 0.3)
+			s.hurt_pilots_outside_circle(Vector2(safe.pos), float(safe.radius), float(safe.damage), bool(safe.get("lethal", false)))
+			s.shake.emit(14.0 if bool(safe.get("lethal", false)) else 9.0, 0.35)
 			s.event.emit("blast")
 		if float(safe.age) >= float(safe.delay) + ZONE_FLASH: s.boss_safe.erase(safe)
 
@@ -986,3 +997,67 @@ static func _advance_slashes(s: RefCounted, dt: float) -> void:
 		if float(slash.age) > float(slash.at) + SLASH_TIME + SLASH_LINGER:
 			_drop_cutter(s, slash)
 			s.boss_slashes.erase(slash)
+
+# --- P4-05 Impossible Final Boss Signature Patterns (#26 Summon Cutters, #27 Invuln + Dash-Parry Orbs, #28 Void Instakill) ---
+
+static func _imp_summon_cutters(s: RefCounted, e: Dictionary, n: int) -> void:
+	var count := 3 if n >= 4 else 2
+	var area: Rect2 = s.attack_rect()
+	for k in count:
+		var ang := float(k) * TAU / float(count) + 0.4
+		var at := (Vector2(e.pos) + Vector2.from_angle(ang) * (float(e.radius) + 70.0)).clamp(area.position + Vector2(60, 60), area.end - Vector2(60, 60))
+		s.BossSpecial.spawn_imp_cutter(s, e, at)
+	s.event.emit("rush_arrive")
+	s.shake.emit(10.0, 0.35)
+
+static func _imp_start_invuln(s: RefCounted, e: Dictionary, _n: int) -> void:
+	e.imp_invuln = 8.0
+	e.imp_orb_t = 0.0
+	e.imp_orbs_left = 3
+	s.effect.emit("boss_phase", e.pos, Vector2.ZERO, float(e.radius) * 1.8)
+	s.event.emit("boss_skill")
+
+static func _imp_invuln_step(s: RefCounted, e: Dictionary, _n: int, dt: float) -> void:
+	if float(e.get("imp_invuln", 0.0)) <= 0.0:
+		e.move_left = 0.0
+		return
+	e.imp_orb_t = float(e.get("imp_orb_t", 0.0)) - dt
+	if float(e.imp_orb_t) > 0.0 or int(e.get("imp_orbs_left", 0)) <= 0: return
+	e.imp_orbs_left = int(e.imp_orbs_left) - 1
+	e.imp_orb_t = 1.35
+	var target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var dir := Vector2(e.pos).direction_to(target)
+	if dir.length_squared() < 0.001: dir = Vector2.DOWN
+	var orb := {
+		"pos": Vector2(e.pos) + dir * (float(e.radius) + 18.0),
+		"velocity": dir * 210.0,
+		"damage": damage(s, e, 1.0),
+		"radius": 16.0,
+		"source": int(e.kind),
+		"age": 0.0,
+		"owner": int(e.id),
+		"parryable": true,
+		"colour": Color("ff48c8"),
+	}
+	s.hostile.append(orb)
+	s.event.emit("enemy_shoot")
+
+static func _plan_imp_instakill(s: RefCounted, e: Dictionary, telegraph: float) -> void:
+	var area: Rect2 = s.attack_rect().grow(-120.0)
+	var target: Vector2 = s.nearest_pilot_pos(Vector2(e.pos))
+	var offset: Vector2 = Vector2.from_angle(float(s.rng.randf()) * TAU) * float(s.rng.randf_range(200.0, 320.0))
+	var at: Vector2 = (target + offset).clamp(area.position, area.end)
+	s.boss_safe.append({
+		"owner": int(e.id),
+		"pos": at,
+		"radius": 115.0,
+		"velocity": Vector2.ZERO,
+		"delay": telegraph,
+		"start": 0.0,
+		"age": 0.0,
+		"hit": false,
+		"damage": INF,
+		"lethal": true,
+		"imp_sanctuary": true,
+	})
+	s.event.emit("boss_roar")

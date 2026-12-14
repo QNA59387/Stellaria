@@ -696,11 +696,15 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		velocity = target_velocity + (velocity - target_velocity) * decay
 		if dash_time > 0.0:
 			# The dash: a short burst along its direction, leaving a fading trail.
+			var dash_prev := player
 			player += dash_dir * DASH_SPEED * minf(dt, dash_time)
 			velocity = dash_dir * DASH_SPEED * 0.25
 			dash_time = maxf(0.0, dash_time - dt)
 			dash_trail.append({"pos": player, "life": DASH_TRAIL_LIFE, "aim": aim}) # each afterimage keeps the heading it had
+			try_dash_parry(dash_prev, player)
 			if dash_time <= 0.0 and ship_module != null: ship_module.on_dash_end()
+		elif parry_time > 0.0:
+			try_dash_parry(player, player)
 		player += player_knock * dt
 		player_knock = player_knock.move_toward(Vector2.ZERO, 1600.0 * dt)
 		var bounds := player_bounds()
@@ -1440,9 +1444,39 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
 	dash_serial += 1
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
+	var before_dash := player
 	if ship_module != null: ship_module.on_dash(dash_dir)
+	try_dash_parry(before_dash, player)
 	event.emit("dash")
 	return true
+
+## P4-05 [DIFF-IMP-FINAL-INVULN]: Universal dash-parry usable by ALL 14 ships (including Phantom blink & Swift parry).
+## Reflecting a pink parryable boss orb shatters `imp_invuln`, deals 6% max HP, opens a 3.5s weak window, and refunds 1 dash cell.
+func try_dash_parry(from_pos: Vector2, to_pos: Vector2) -> int:
+	if hostile.is_empty(): return 0
+	var parried := 0
+	for shot: Dictionary in hostile.duplicate():
+		if not bool(shot.get("parryable", false)): continue
+		var sp := Vector2(shot.pos)
+		var reach := hit_radius() + float(shot.get("radius", 16.0)) + 38.0
+		var near := Geometry2D.get_closest_point_to_segment(sp, from_pos, to_pos)
+		if near.distance_to(sp) > reach: continue
+		hostile.erase(shot)
+		parried += 1
+		invincible = maxf(invincible, 0.35)
+		stamina = minf(max_stamina(), stamina + DASH_COST)
+		feedback.emit("phase", sp)
+		effect.emit("blast", sp, Vector2.ZERO, 90.0)
+		shake.emit(7.0, 0.2)
+		event.emit("shield_break")
+		var boss := BossSpecial.owner(self, int(shot.get("owner", 0)))
+		if not boss.is_empty():
+			boss.imp_invuln = 0.0
+			boss.weak = maxf(float(boss.get("weak", 0.0)), 3.5)
+			var counter_dmg := float(boss.max_hp) * 0.06
+			Effects.hit(self, "main", boss, counter_dmg, false, true, "parry")
+			effect.emit("boss_phase", boss.pos, Vector2.ZERO, float(boss.radius) * 1.9)
+	return parried
 
 func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool = false) -> Dictionary:
 	uid += 1

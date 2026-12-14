@@ -3142,6 +3142,16 @@ func _draw_boss_special() -> void:
 		draw_arc(warp.pos,89,0,TAU,56,Color("ff8f5f"),3,false)
 		draw_string(UI_FONT,warp.pos+Vector2(-60,-97),"도약 경고 %.1f" % warp.life,HORIZONTAL_ALIGNMENT_CENTER,120,18,Color("ffbc7f"))
 	for core: Dictionary in state.boss_cores: _draw_absorb_core(core)
+	for boss_e: Dictionary in state.enemies:
+		if float(boss_e.get("imp_invuln", 0.0)) > 0.0:
+			var bp: Vector2 = boss_e.pos
+			var br: float = float(boss_e.radius) * 1.38
+			var hex := PackedVector2Array()
+			for hi in 6: hex.append(bp + Vector2.from_angle(real_elapsed * 0.8 + float(hi) * TAU / 6.0) * br)
+			draw_colored_polygon(hex, Color(1.0, 0.25, 0.78, 0.16))
+			hex.append(hex[0])
+			draw_polyline(hex, Color(1.0, 0.48, 0.88, 0.92), 3.0, true)
+			draw_string(Fonts.ui_bold(), bp + Vector2(-95, -br - 12), "무적 · 대시로 분홍 구체 반사!", HORIZONTAL_ALIGNMENT_CENTER, 190, 14, Color(1.0, 0.78, 0.96))
 
 ## The clock laser does not fire along every radial line. It starts at one edge and rotates through the configured arc.
 ## Show that swept area as one restrained sector so the warning cannot be mistaken for a simultaneous straight-line volley.
@@ -3831,6 +3841,16 @@ func _draw_world() -> void:
 	if perf_on: _perf_add("sec_my_shots_impacts", sec_t); sec_t = Time.get_ticks_usec()
 	_draw_hack(glows)
 	for bullet: Dictionary in state.hostile:
+		if bool(bullet.get("parryable", false)):
+			var pp: Vector2 = bullet.pos
+			var pr: float = float(bullet.get("radius", 16.0))
+			var pulse_p: float = 0.88 + 0.12 * sin(real_elapsed * 12.0)
+			draw_circle(pp, pr * 1.45 * pulse_p, Color(1.0, 0.28, 0.78, 0.28))
+			draw_circle(pp, pr, Color(1.0, 0.42, 0.86, 0.95))
+			draw_circle(pp, pr * 0.52, Color(1.0, 0.94, 0.98, 1.0))
+			draw_arc(pp, pr * 1.25, 0.0, TAU, 24, Color(1.0, 0.75, 0.95, 0.95), 2.4, true)
+			glows.append([pp, pr * 2.8, Color(1.0, 0.30, 0.82, 0.7)])
+			continue
 		if bool(bullet.get("void_rift", false)):
 			# 2026-10-29: the infected 시공 도약's shot -- a torn violet rift: a black eye inside a turning four-pointed violet star,
 			# a ring of space-time dashes and a ribbon trailing behind; a hit opens a mini 시공 도약.

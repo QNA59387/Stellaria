@@ -46,6 +46,13 @@ const PATTERNS := {
 	25: ["수렴 고리", Weight.MEDIUM, 1.0, 26.0, 1, 4.0],
 }
 
+## P4-05 Impossible Final Boss signature patterns (separate from base 1..25 table so Normal/Hard stay untouched).
+const IMP_PATTERNS := {
+	26: ["차원 추격자 소환", Weight.HEAVY, 1.2, 85.0, 2, 10.0],
+	27: ["공허 무적 결계", Weight.HEAVY, 1.0, 16.0, 3, 8.0],
+	28: ["공허 소멸", Weight.HEAVY, 3.2, 115.0, 1, 14.0],
+}
+
 ## Link pairs (design section 1): after the key, these follow-ups are weighted LINK_WEIGHT.
 const LINKS := {2: [3, 5], 7: [1, 5], 6: [3], 5: [1], 13: [14], 12: [10], 16: [15, 21], 18: [11], 20: [22], 21: [4], 23: [10]}
 const LINK_WEIGHT := 2.5
@@ -72,11 +79,19 @@ const PHASE_PATTERNS := {
 		3: [11, 16, 18, 21, 22, 4, 10, 17, 20, 13, 15, 23],
 	},
 }
+const IMP_PHASE_PATTERNS := {
+	MID_BOSS: {3: [1, 2, 3, 5, 6, 7, 8, 9]},
+	FINAL_BOSS: {4: [11, 16, 17, 18, 20, 21, 22, 23, 26, 27, 28]},
+}
 ## First pattern of each phase: a readable one. Design gives mid 1 = #1 and final 1 = #4; the others
 ## are this build's choice (a medium pattern new in that phase), open for the user to change.
 const FIRST := {
 	MID_BOSS: {1: 1, 2: 8},
 	FINAL_BOSS: {1: 4, 2: 14, 3: 23},
+}
+const IMP_FIRST := {
+	MID_BOSS: {3: 6},
+	FINAL_BOSS: {4: 26},
 }
 
 ## Phase-up limits (design section 2).
@@ -91,36 +106,48 @@ const SHAKE_TIME_STEP := 0.10
 ## Colour ramp by phase: orange, red-vermilion, magenta, white-hot.
 const COLOUR_RAMP := [Color(1.0, 0.56, 0.22), Color(1.0, 0.28, 0.20), Color(1.0, 0.24, 0.72), Color(1.0, 0.93, 0.86)]
 
+static func _row(id: int) -> Array:
+	return PATTERNS[id] if PATTERNS.has(id) else IMP_PATTERNS[id]
+
+static func _has_pattern(id: int) -> bool:
+	return PATTERNS.has(id) or IMP_PATTERNS.has(id)
+
 static func name_of(id: int) -> String:
-	return str(PATTERNS[id][0])
+	return str(_row(id)[0])
 
 static func weight_of(id: int) -> int:
-	return int(PATTERNS[id][1])
+	return int(_row(id)[1])
 
-static func patterns_for(boss: int, phase: int) -> Array:
-	return PHASE_PATTERNS[boss][phase]
+static func patterns_for(boss: int, phase: int, impossible: bool = false) -> Array:
+	if PHASE_PATTERNS[boss].has(phase):
+		var base: Array = PHASE_PATTERNS[boss][phase]
+		if impossible and boss == FINAL_BOSS and phase == 3:
+			return base + [26, 27, 28]
+		return base
+	return IMP_PHASE_PATTERNS.get(boss, {}).get(phase, [])
 
 ## Picks the next pattern for boss `e` in `phase` and records it on `e` (`last_pattern`,
 ## `pattern_before`, `pattern_phase`). Uses only `rng` (the run RNG).
-static func next(rng: RandomNumberGenerator, e: Dictionary, phase: int) -> int:
+static func next(rng: RandomNumberGenerator, e: Dictionary, phase: int, impossible: bool = false) -> int:
 	var boss := int(e.kind)
 	var chosen: int
 	if int(e.get("pattern_phase", 0)) != phase:
-		chosen = int(FIRST[boss][phase])
+		if FIRST[boss].has(phase): chosen = int(FIRST[boss][phase])
+		else: chosen = int(IMP_FIRST[boss][phase])
 		e.pattern_phase = phase
 	else:
-		chosen = choose(rng, boss, phase, int(e.get("last_pattern", 0)), int(e.get("pattern_before", 0)))
+		chosen = choose(rng, boss, phase, int(e.get("last_pattern", 0)), int(e.get("pattern_before", 0)), impossible)
 	e.pattern_before = int(e.get("last_pattern", 0))
 	e.last_pattern = chosen
 	return chosen
 
 ## The selection rule itself, without touching any state. `last` is the previous pattern (0 for
 ## none), `before` the one before it.
-static func choose(rng: RandomNumberGenerator, boss: int, phase: int, last: int, before: int) -> int:
-	var pool: Array = patterns_for(boss, phase).filter(func(id: int) -> bool: return id != last)
+static func choose(rng: RandomNumberGenerator, boss: int, phase: int, last: int, before: int, impossible: bool = false) -> int:
+	var pool: Array = patterns_for(boss, phase, impossible).filter(func(id: int) -> bool: return id != last)
 	var lights: Array = pool.filter(func(id: int) -> bool: return weight_of(id) == Weight.LIGHT)
 	var others: Array = pool.filter(func(id: int) -> bool: return weight_of(id) != Weight.LIGHT)
-	var last_weight := weight_of(last) if PATTERNS.has(last) else Weight.MEDIUM
+	var last_weight := weight_of(last) if _has_pattern(last) else Weight.MEDIUM
 	if last_weight == Weight.HEAVY:
 		others = others.filter(func(id: int) -> bool: return weight_of(id) != Weight.HEAVY)
 		if not lights.is_empty() and rng.randf() < LIGHT_AFTER_HEAVY:
@@ -146,20 +173,20 @@ static func choose(rng: RandomNumberGenerator, boss: int, phase: int, last: int,
 ## --- Phase-up scaling (design section 2). `phase` counts from 1. ---
 
 static func telegraph(id: int, boss: int, phase: int) -> float:
-	var base := float(PATTERNS[id][2])
+	var base := float(_row(id)[2])
 	var scaled := base * pow(TELEGRAPH_STEP, phase - 1)
 	return maxf(minf(base, float(TELEGRAPH_FLOOR[boss])), scaled)
 
 static func radius(id: int, phase: int) -> float:
-	return float(PATTERNS[id][3]) * minf(RADIUS_CAP, 1.0 + RADIUS_STEP * float(phase - 1))
+	return float(_row(id)[3]) * minf(RADIUS_CAP, 1.0 + RADIUS_STEP * float(phase - 1))
 
 ## Shot or object count; `room` is how many more hostile shots fit under the cap (-1: no limit).
 static func count(id: int, phase: int, room: int = -1) -> int:
-	var scaled := roundi(float(PATTERNS[id][4]) * (1.0 + COUNT_STEP * float(phase - 1)))
+	var scaled := roundi(float(_row(id)[4]) * (1.0 + COUNT_STEP * float(phase - 1)))
 	return scaled if room < 0 else mini(scaled, room)
 
 static func shake(id: int, phase: int) -> float:
-	return float(PATTERNS[id][5]) * minf(SHAKE_CAP, 1.0 + SHAKE_STEP * float(phase - 1))
+	return float(_row(id)[5]) * minf(SHAKE_CAP, 1.0 + SHAKE_STEP * float(phase - 1))
 
 ## Multiplier for the length of the shake.
 static func shake_time(phase: int) -> float:
