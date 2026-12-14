@@ -93,6 +93,7 @@ var ghost_ready_at := 0.0
 var ult_time := 0.0
 var ult_clock := 0.0
 var ult_left_blinks := 0
+var ult_origin := Vector2.ZERO
 var ult_boss_hits := {}
 var ult_struck := {} # enemy id -> blinks aimed at it this ultimate (the next goes for the least struck)
 var ult_marks: Array[Dictionary] = [] # up to 10 glowing marks left on ult positions: {pos, life, max_life}
@@ -486,8 +487,9 @@ func ultimate() -> void:
 	_ult_hull = PackedVector2Array()
 	_ult_path_tick = 0.0
 	_ult_blinks_done = 0
+	ult_origin = Vector2(s.player)
 	# Leave the 1st mark right where Zephyr casts the ultimate & refill stamina to full
-	_add_ult_mark(Vector2(s.player))
+	_add_ult_mark(ult_origin)
 	s.stamina = float(s.max_stamina())
 	s.invincible = maxf(float(s.invincible), ULT_TIME + 0.1)
 
@@ -574,6 +576,20 @@ func step_ultimate(dt: float) -> void:
 			_rebuild_ult_hull()
 		ult_struck[int(target.id)] = int(ult_struck.get(int(target.id), 0)) + 1
 		if int(target.kind) in [13, 14]: ult_boss_hits[int(target.id)] = int(ult_boss_hits.get(int(target.id), 0)) + 1
+	if ult_time <= 0.0:
+		# Return Zephyr to the exact cast origin with a closing path line and brief arrival grace
+		var prev_pos := Vector2(s.player)
+		var bounds: Rect2 = s.player_bounds()
+		var back_pos := ult_origin.clamp(bounds.position, bounds.end)
+		s.player = back_pos
+		s.velocity = Vector2.ZERO
+		s.destination = Vector2.INF
+		s.invincible = maxf(float(s.invincible), 0.4)
+		if prev_pos.distance_squared_to(back_pos) > 4.0:
+			ult_path_lines.append({"a": prev_pos, "b": back_pos, "life": ULT_PATH_LINGER, "max_life": ULT_PATH_LINGER})
+			flashes.append({"a": prev_pos, "b": back_pos, "time": 0.25})
+			_rebuild_ult_hull()
+		s.event.emit("teleport")
 
 ## The next enemy for a blink: the least struck so far this ultimate, the nearest of those; a boss only while it has had fewer than
 ## ULT_BOSS.
