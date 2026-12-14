@@ -41,6 +41,7 @@ const VersusMatch = preload("res://scripts/mp/versus_match.gd")
 const VersusHud = preload("res://scripts/ui/versus_hud.gd")
 const CoopMatch = preload("res://scripts/mp/coop_match.gd")
 const CoopHud = preload("res://scripts/ui/coop_hud.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
 var state := State.new()
 ## 대결 against bots (P11-02): the match and its board; null in an ordinary run. A 대결 is never recorded or ranked.
 var versus_match: RefCounted = null
@@ -229,8 +230,10 @@ func _ready() -> void:
 		if kind == "shield_break" and edge_alert != null: edge_alert.notify_break()
 		_boss_cards(kind))
 	state.finished.connect(_show_result)
+	state.revive_offered.connect(_show_revive_prompt)
 	if versus_on: _start_versus(match_seed)
 	elif coop_on: _start_coop(match_seed)
+	state.allow_continue_prompt = (tutorial == null and versus_match == null and coop_match == null and DisplayServer.get_name() != "headless")
 	_build_audio()
 	_update_hud()
 	if versus_on or coop_on: App.ask_start_upgrade = false
@@ -1419,7 +1422,7 @@ func _clear_modal(kind: String) -> void:
 	for child: Node in modal_column.get_children():
 		modal_column.remove_child(child)
 		child.queue_free()
-	PanelView.set_backdrop(modal_column, PanelView.is_panel(kind) or kind == "give_up" or kind == "result")
+	PanelView.set_backdrop(modal_column, PanelView.is_panel(kind) or kind == "give_up" or kind == "result" or kind == "revive")
 	overlay.show()
 
 func _label(text: String, size: int = 24) -> void:
@@ -2116,6 +2119,51 @@ func _leave_tutorial(to_run: bool) -> void:
 	App.tutorial_mode = false
 	if to_run: get_tree().reload_current_scene()
 	else: get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+func _show_revive_prompt() -> void:
+	if tutorial != null or versus_hud != null or coop_hud != null or state.over:
+		state.decline_revive()
+		return
+	_clear_modal("revive")
+	var heading := ReportStyle.heading(modal_column, "기체가 파괴되었습니다", "CONTINUE")
+	heading.add_theme_color_override("font_color", Color("ffd2d8"))
+	_label("솔로 출격에서는 보석 또는 광고로 부활해 전투를 이어갈 수 있습니다.", 18)
+	var gems := int(App.profile.get("gems", 0))
+	var gem_btn := _button(modal_column, "보석 %d★로 부활  (보유: %d★)" % [Economy.REVIVE_GEM_COST, gems], _use_gem_revive)
+	gem_btn.disabled = gems < Economy.REVIVE_GEM_COST
+	PanelView.style_action(gem_btn, Color("66cfff"))
+	var ad_left := state.can_ad_revive()
+	var ad_btn := _button(modal_column, "광고 보고 무료 부활 (이번 출격 1회)" if ad_left else "광고 무료 부활 사용 완료", _use_ad_revive)
+	ad_btn.disabled = not ad_left
+	PanelView.style_action(ad_btn, Color("52f497"))
+	var give_up_btn := _button(modal_column, "결과 화면으로 이동", _decline_revive)
+	PanelView.style_action(give_up_btn, Color(1.0, 0.45, 0.5))
+	if not gem_btn.disabled: gem_btn.grab_focus()
+	elif not ad_btn.disabled: ad_btn.grab_focus()
+	else: give_up_btn.grab_focus()
+
+func _use_gem_revive() -> void:
+	if modal_kind != "revive": return
+	var res := Economy.buy_revive(App.profile)
+	if not bool(res.ok):
+		_show_revive_prompt()
+		return
+	App.save_meta()
+	if state.revive_from_death("gem"):
+		overlay.hide()
+		modal_kind = ""
+
+func _use_ad_revive() -> void:
+	if modal_kind != "revive" or not state.can_ad_revive(): return
+	if state.revive_from_death("ad"):
+		overlay.hide()
+		modal_kind = ""
+
+func _decline_revive() -> void:
+	if modal_kind != "revive": return
+	overlay.hide()
+	modal_kind = ""
+	state.decline_revive()
 
 func _show_result() -> void:
 	give_up_confirm = false

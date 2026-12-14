@@ -13,6 +13,7 @@ const PC_GEM_RATE := 1.5
 
 const DAILY_FREE_GEMS := 25
 const DAILY_DOUBLE_XP_CHARGES := 2
+const REVIVE_GEM_COST := 10
 
 const DIFF_COIN_MULT := {
 	"easy": 0.7,
@@ -187,3 +188,11 @@ static func activate_double_xp(profile: Dictionary, date_key: String = "") -> Di
 	dr["xp_active"] = true
 	profile["daily_rewards"] = dr
 	return {"ok": true, "charges_left": charges - 1, "reason": ""}
+
+## Solo run revive with Nether-Star Gems (10 gems; never allowed in Co-op or Versus).
+static func buy_revive(profile: Dictionary) -> Dictionary:
+	var gems := int(profile.get("gems", 0))
+	if gems < REVIVE_GEM_COST:
+		return {"ok": false, "cost": REVIVE_GEM_COST, "gems": gems, "reason": "보석이 부족합니다."}
+	profile["gems"] = gems - REVIVE_GEM_COST
+	return {"ok": true, "cost": REVIVE_GEM_COST, "gems": int(profile["gems"]), "reason": ""}

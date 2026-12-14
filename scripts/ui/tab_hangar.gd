@@ -198,9 +198,11 @@ func refresh() -> void:
 		var nxt := lv + 1
 		var step_info := MetaProgression.level_stat_step(_selected, nxt)
 		var rew := MetaProgression.level_up_reward(nxt, App.pc_mode)
+		var sp_tr := ShipTraits.at_level(_selected, nxt)
 		var tkt_txt := " · 뽑기권 +%d장" % int(rew.tickets) if int(rew.tickets) > 0 else ""
-		_passive_lbl.text = "다음 Lv.%d: %s · SP +1\n보상: 코인 +%d · 보석 +%d★%s" % [
-			nxt, String(step_info.get("label", "")), int(rew.coins), int(rew.gems), tkt_txt]
+		var sp_txt := "\n★ 특수 해금: %s" % String(sp_tr.name) if not sp_tr.is_empty() else ""
+		_passive_lbl.text = "다음 Lv.%d: %s · SP +1\n보상: 코인 +%d · 보석 +%d★%s%s" % [
+			nxt, String(step_info.get("label", "")), int(rew.coins), int(rew.gems), tkt_txt, sp_txt]
 	else:
 		_passive_lbl.text = "MAX 레벨 달성! (공용 SP 30점 기여 · 단일 스탯 %d종 누적)" % mods.size()
 
@@ -254,7 +256,7 @@ func refresh() -> void:
 
 	# Right panel mode switcher: [시작 업그레이드 5종] vs [레벨 특성 6종]
 	for c: Node in _right_tab_row.get_children(): c.queue_free()
-	var mode_labels := ["시작 업그레이드 (5종)", "레벨 특성 6종 (Lv.5~30)"]
+	var mode_labels := ["시작 업그레이드 (5종)", "레벨 특수 강화 12종 (Lv.3~30)"]
 	for mi in 2:
 		var mb := Button.new()
 		mb.text = mode_labels[mi]
@@ -304,15 +306,24 @@ func refresh() -> void:
 			d.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96) if u_open else Color(0.58, 0.6, 0.7))
 			v.add_child(d)
 	else:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_su_box.add_child(scroll)
+		var list_box := VBoxContainer.new()
+		list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list_box.add_theme_constant_override("separation", 5)
+		scroll.add_child(list_box)
 		var tlist := ShipTraits.of(_selected)
 		for entry: Dictionary in tlist:
 			var req_lv := int(entry.lv)
 			var t_open := lv >= req_lv
+			var is_major := req_lv % 5 == 0
 			var card := PanelContainer.new()
-			card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			var bd: Color = Color("52f497") if t_open else Color(0.45, 0.45, 0.55, 0.45)
+			var bd: Color = (Color("52f497") if is_major else Color("7ce8ff")) if t_open else Color(0.45, 0.45, 0.55, 0.45)
 			card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.88 if t_open else 0.52), bd, 2 if t_open else 1, 8, 10, 5))
-			_su_box.add_child(card)
+			list_box.add_child(card)
 			var v := VBoxContainer.new()
 			v.add_theme_constant_override("separation", 1)
 			card.add_child(v)

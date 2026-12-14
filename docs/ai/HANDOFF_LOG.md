@@ -2648,3 +2648,23 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtests the completed build on `claude/project-thread-3jk0w6` and shares balance/feel feedback, or starts online server deployment / mobile porting.
 - Recommended model: User playtest next; then Gemini 4 Neon (High) / Claude Opus (High).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P8-09 v2 (168 special upgrades on non-5 & 5-multiple levels, level-scaled diverse stats, solo gem/ad revive & MP direction) — Antigravity (Gemini 4 Neon, Medium)
+
+- Objective: Expand ship level progression with non-multiple-of-5 special upgrades (avoiding stereotyped pure-defense rotations like Titan), scale single-stat gains upward with level, add solo-only death revive (10 gems / 1 free ad revive per run; blocked in Co-op & Versus), and record the user's confirmed future direction for Co-op & Versus.
+- Completed:
+  - **Level-Scaled Diversified Single Stats (`scripts/meta/meta_progression.gd`)**: Added `level_step_scale(lv) = 1.0 + 0.025 * (lv - 1)` (`1.00x` at Lv.1 -> `1.725x` at Lv.30) and diversified all 14 ships' `SHIP_STAT_ROTATION` so every ship blends offense, utility, and durability (e.g., Titan rotates `damage`, `hp`, `rate`, `shield`, `crit_dmg`).
+  - **168 Special Level Upgrades (`scripts/meta/ship_traits.gd`, `scripts/combat/card_effects.gd`, `scripts/core/run_state.gd`)**: Added 6 non-multiple-of-5 special upgrades (`Lv.3, 8, 12, 18, 22, 27`) per ship alongside `Lv.5..30` (14 × 12 = 168 total), backed by 7 new combat hooks: `bonus_shots` (+1 main-gun shot), `close_dmg` (+% within 260px), `far_dmg` (+% at >=420px), `first_hit_dmg` (+% vs >=90% HP), `low_hp_dmg` (+% vs <=35% HP), `dash_atk` (+% atk for 2s after dash), and `kill_ult` (+ult on kill).
+  - **Solo Death Revive (`scripts/meta/economy.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`)**: Added `Economy.buy_revive()` (10 gems), `RunState.revive_offered` / `revive_from_death("gem"|"ad")` (full HP/shield + hostile clear + 2.0s invuln + meteor shove; 1 ad revive per solo run; strictly disabled in Co-op & Versus), and the solo revive modal in `run.gd`.
+  - **Hangar UI & MP Direction (`scripts/ui/tab_hangar.gd`, `docs/ai/VERSUS_COOP_D7_20261213.md`)**: Made the 12-item special upgrade list scrollable with cyan/green distinction, added next-level special unlock preview, visually verified via `lobby_6_hangar_traits.png`, and recorded the user's future Co-op (timed auto-revive) & Versus (no time limit, escalating enemy pressure, post-win continue) direction in `VERSUS_COOP_D7_20261213.md`.
+- Files changed: `scripts/combat/card_effects.gd`, `scripts/core/{run,run_state}.gd`, `scripts/meta/{economy,meta_progression,ship_traits}.gd`, `scripts/ui/tab_hangar.gd`, `tests/{meta_system_test,ship_traits_test}.gd`, `docs/ai/{VERSUS_COOP_D7_20261213,PROJECT_STATE,TASKS,HANDOFF_LOG}.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed:
+  - Focused: `meta_system_test` 84/0, `ship_traits_test` 749/0, `lobby_ui_test` 22/0, `death_sequence_test` 58/0, `ui_input_gate_test` 119/0, `ship_branch_lint_test` 16/0.
+  - Full headless regression `tests/run_all.sh -j 6 -t 360` (`validation/regress/20261214-160705`): **154 suites, 7,777 checks, 0 new failures, 0 flaky** (only pre-existing `perf_boss_pixel_test`, `special_click_test`; `ship_snapshot_test` 129/0).
+  - Hidden desktop render capture (`tests/lobby_capture.gd`, RTX 5070 Vulkan): `LOBBY_CAPTURE_OK`.
+- Results: All automated tests, snapshot parity, and hidden visual captures pass cleanly.
+- Known issues: None.
+- Not verified: Human live playtest of the 168 special upgrades, level-scaled stat curve, and solo continue prompt flow.
+- Recommended next action: User playtests the build on `claude/project-thread-3jk0w6` and adjusts balance/feel as needed, or begins online server deployment / mobile porting.
+- Recommended model: Gemini 4 Neon (Medium) for balance tweaks/UI adjustments; Claude Opus (High) for online server or major new architecture.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

@@ -2,6 +2,7 @@ extends RefCounted
 ## One run only. Arcade rules; boss foundation is separate from ordinary kinds.
 signal cards_requested
 signal finished
+signal revive_offered
 signal feedback(kind: String, at: Vector2)
 signal event(kind: String)
 signal effect(kind: String, at: Vector2, to: Vector2, radius: float)
@@ -284,6 +285,12 @@ var last_hit_at := -99.0
 var trait_speed_until := 0.0
 ## Meta progression stat bonuses applied once at solo sortie start (P8-06..08).
 var meta_mods: Dictionary = {}
+var dash_atk_timer := 0.0
+## Solo continue/revive prompt (gems 10 / 1 free ad revive per solo run; disabled in coop/versus/headless by default).
+var allow_continue_prompt := false
+var revive_prompt_open := false
+var gem_revives_used := 0
+var ad_revive_used := false
 ## The run's starting upgrade (StartUpgrades id, "" for none): picked before the sortie, this run only, never saved.
 var start_upgrade := ""
 var cruise_time := 0.0 # 가속 항행: seconds of unbroken flight
@@ -546,7 +553,13 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 			var slow_step := minf(slow,1.0/60)
 			tick(slow_step*DEATH_TIME_SCALE,Vector2.ZERO,mouse,false)
 			slow -= slow_step
-		if dying and death_timer <= 0: finish()
+		if dying and death_timer <= 0:
+			if can_offer_continue():
+				revive_prompt_open = true
+				paused = true
+				revive_offered.emit()
+			else:
+				finish()
 		return
 	# Bound catch-up and avoid a long frame skipping narrow beam/collision windows.
 	# Boss slow motion and the short freeze of a phase change scale the simulated time.
@@ -694,6 +707,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var decay := exp(-4.5 * dt)
 		player += target_velocity * dt + (velocity - target_velocity) * (1.0 - decay) / 4.5
 		velocity = target_velocity + (velocity - target_velocity) * decay
+		dash_atk_timer = maxf(0.0, dash_atk_timer - dt)
 		if dash_time > 0.0:
 			# The dash: a short burst along its direction, leaving a fading trail.
 			var dash_prev := player
@@ -1162,6 +1176,7 @@ func _record_defeat(enemy: Dictionary) -> void:
 	# P5-01: base score × the meteor's real strength × infected × combo (ScoreRules).
 	# 시간 가속 rift (P6-02): kill score x2, multiplied with every other factor.
 	add_score(roundi(float(ScoreRules.kill_score(self, enemy, float(definition.score), combo)) * Rifts.reward_scale(self)))
+	if meta_trait("kill_ult") > 0.0: add_ult(meta_trait("kill_ult"))
 	# Timed self-detonation is not a player defeat and cannot unlock the codex.
 	if not bool(enemy.get("exploded",false)): discovered[enemy.kind] = true
 
@@ -1447,6 +1462,7 @@ func try_dash(movement: Vector2, mouse: Vector2) -> bool:
 	dash_time = DASH_TIME * StartUpgrades.value(self, "su_swift_cruise", "dash_reach", 1.0)
 	dash_serial += 1
 	if stat("perk_dash") > 0: invincible = maxf(invincible, DASH_TIME + 0.15)
+	if meta_trait("dash_atk") > 0.0: dash_atk_timer = 2.0
 	var before_dash := player
 	if ship_module != null: ship_module.on_dash(dash_dir)
 	try_dash_parry(before_dash, player)
@@ -1773,6 +1789,38 @@ func _revived(push: bool = true) -> void:
 	shake.emit(9.0, 0.4)
 	feedback.emit("revive", player)
 
+func is_solo_mode() -> bool:
+	return match_mode != "versus" and match_mode != "coop" and not is_multi_pilot()
+
+func can_offer_continue() -> bool:
+	return allow_continue_prompt and is_solo_mode() and not revive_prompt_open
+
+func can_ad_revive() -> bool:
+	return is_solo_mode() and not ad_revive_used
+
+func revive_from_death(kind: String = "gem") -> bool:
+	if over or not is_solo_mode(): return false
+	if kind == "ad":
+		if ad_revive_used: return false
+		ad_revive_used = true
+	else:
+		gem_revives_used += 1
+	dying = false
+	revive_prompt_open = false
+	paused = false
+	death_timer = 0.0
+	hp = max_hp
+	shield = stat("shield")
+	hostile.clear()
+	_revived(true)
+	invincible = maxf(invincible, 2.0)
+	return true
+
+func decline_revive() -> void:
+	revive_prompt_open = false
+	paused = false
+	finish()
+
 func start_death() -> void:
 	# Source start_death(): the result is settled DEATH_DURATION later by advance_frame.
 	if dying or over: return
@@ -1812,7 +1860,7 @@ func flame_dps() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
 	var rate := 2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
 	if ult_fire > 0.0 and StartUpgrades.active(self, "su_flare_ring"): rate *= Ultimates.FIRE_RING_DAMAGE # 태양 폭발 with 전방위 화염
-	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets)) * 0.8 # a stream lands more than flying tongues did
+	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets) + int(meta_trait("bonus_shots"))) * 0.8 # a stream lands more than flying tongues did
 	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate * (1.0 + 0.7 * stat("double_tap"))
 
 func flame_rate_factor() -> float:
@@ -2063,7 +2111,7 @@ func double_tap_damage_factor() -> float:
 func _volley(target: Dictionary, factor: float, count_override: int = -1, count_cycle: bool = true, allow_special: bool = true) -> int:
 	var kit: Dictionary = ShipKits.weapon(ship_id)
 	var count := count_override
-	if count < 0: count = mini(7, 1 + int(stat("shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
+	if count < 0: count = mini(7, 1 + int(stat("shots")) + int(meta_trait("bonus_shots")) + (2 if active_buffs.has("triple") else 0)) + int(kit.pellets) + ShipKits.extra_shots(self)
 	if allow_special and count_cycle and ShipKits.beam_volley(self):
 		# 녹뢰 광선 (2026-10-24): this volley is the laser alone, not its shots.
 		ShipKits.splitter_beam(self, attack_damage() * factor * float(kit.damage) * ShipKits.attack_factor(self))
@@ -2174,7 +2222,8 @@ func attack_damage() -> float:
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
 	var mod_atk: float = ship_module.attack_bonus_factor() if ship_module != null else 1.0
-	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.0 + ship_damage) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self) * mod_atk
+	var dash_atk_mult: float = (1.0 + meta_trait("dash_atk")) if dash_atk_timer > 0.0 else 1.0
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.0 + ship_damage) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self) * mod_atk * dash_atk_mult
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:

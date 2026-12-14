@@ -32,14 +32,16 @@ func _make_run(ship: String, ship_lv: int) -> RefCounted:
 	return s
 
 func verify() -> void:
-	check(ShipTraits.total_count() == 84, "total ship level traits == 84 (got %d)" % ShipTraits.total_count())
+	check(ShipTraits.total_count() == 168, "total ship level special upgrades == 168 (got %d)" % ShipTraits.total_count())
 	var seen_ids := {}
 	var seen_names := {}
 	for sid: String in Ships.ids():
 		var list := ShipTraits.of(sid)
-		check(list.size() == 6, "%s has 6 level traits" % sid)
-		check(ShipTraits.active_mods(sid, 0).is_empty() and ShipTraits.active_mods(sid, 4).is_empty(),
-			"%s Lv.0..4 has empty trait mods (baseline parity)" % sid)
+		check(list.size() == 12, "%s has 12 special upgrades across non-5 & 5-multiple levels" % sid)
+		check(ShipTraits.active_mods(sid, 0).is_empty() and ShipTraits.active_mods(sid, 2).is_empty(),
+			"%s Lv.0..2 has empty trait mods (baseline parity)" % sid)
+		check(not ShipTraits.at_level(sid, 3).is_empty() and not ShipTraits.at_level(sid, 12).is_empty(),
+			"%s has special upgrades on non-multiple-of-5 levels (Lv.3, Lv.12)" % sid)
 		# Verify single-stat rotation at Lv.1
 		var m1 := MetaProgression.ship_level_mods(1, sid)
 		check(m1.size() == 1, "%s Lv.1 raises exactly 1 playstyle stat (got %d)" % [sid, m1.size()])
@@ -113,6 +115,53 @@ func verify() -> void:
 	var mr0 := _make_run("mirror", 0)
 	var mr30 := _make_run("mirror", 30)
 	check(mr30.ship_module.ghost_count() == mr0.ship_module.ghost_count() + 1, "Mirror Lv.30 adds +1 ghost disc")
+
+	# 9. Non-5-multiple Tactical Special Upgrades Live Combat Verification
+	# Titan Lv.3 close_dmg (+15% within 260px), Lv.8 dash_atk (+22% for 2s after dash), Lv.12 bonus_shots (+1 shot!)
+	var ti3 := _make_run("titan", 3)
+	var ti12 := _make_run("titan", 12)
+	var near_e: Dictionary = ti3.spawn_enemy(ti3.player + Vector2(120, 0), 2)
+	var far_e: Dictionary = ti3.spawn_enemy(ti3.player + Vector2(520, 0), 2)
+	near_e.hp = 500.0; near_e.max_hp = 500.0
+	far_e.hp = 500.0; far_e.max_hp = 500.0
+	ti3.Effects.damage(ti3, near_e, 100.0, false)
+	ti3.Effects.damage(ti3, far_e, 100.0, false)
+	check((500.0 - float(near_e.hp)) > (500.0 - float(far_e.hp)) * 1.12, "Titan Lv.3 close_dmg deals +15%% bonus damage to nearby enemies")
+	var atk_before: float = ti12.attack_damage()
+	ti12.try_dash(Vector2.RIGHT, ti12.player + Vector2(200, 0))
+	check(ti12.dash_atk_timer > 0.0 and ti12.attack_damage() > atk_before * 1.20, "Titan Lv.8 dash_atk boosts attack by +22%% after dash")
+	var volley_target: Dictionary = ti12.spawn_enemy(ti12.player + Vector2(300, 0), 0)
+	var b0: int = ti0._volley(volley_target, 1.0)
+	var b12: int = ti12._volley(volley_target, 1.0)
+	check(b12 == b0 + 1, "Titan Lv.12 bonus_shots increases main gun shots by +1 (%d -> %d)" % [b0, b12])
+
+	# Piercer Lv.3 far_dmg (+18% at >=420px) & Orion Lv.3 first_hit_dmg (+18% on >=90% HP) & Reaper Lv.3 low_hp_dmg (+22% on <=35% HP)
+	var pi3 := _make_run("piercer", 3)
+	var p_near: Dictionary = pi3.spawn_enemy(pi3.player + Vector2(150, 0), 2)
+	var p_far: Dictionary = pi3.spawn_enemy(pi3.player + Vector2(500, 0), 2)
+	p_near.hp = 500.0; p_near.max_hp = 500.0
+	p_far.hp = 500.0; p_far.max_hp = 500.0
+	pi3.Effects.damage(pi3, p_near, 100.0, false)
+	pi3.Effects.damage(pi3, p_far, 100.0, false)
+	check((500.0 - float(p_far.hp)) > (500.0 - float(p_near.hp)) * 1.15, "Piercer Lv.3 far_dmg deals +18%% bonus damage at >=420px")
+
+	var or3 := _make_run("orion", 3)
+	var full_e: Dictionary = or3.spawn_enemy(or3.player + Vector2(300, 0), 2)
+	var mid_e: Dictionary = or3.spawn_enemy(or3.player + Vector2(300, 0), 2)
+	full_e.hp = 500.0; full_e.max_hp = 500.0
+	mid_e.hp = 300.0; mid_e.max_hp = 500.0
+	or3.Effects.damage(or3, full_e, 100.0, false)
+	or3.Effects.damage(or3, mid_e, 100.0, false)
+	check((500.0 - float(full_e.hp)) > (300.0 - float(mid_e.hp)) * 1.15, "Orion Lv.3 first_hit_dmg deals +18%% to >=90%% HP enemies")
+
+	var rp3 := _make_run("reaper", 3)
+	var low_e: Dictionary = rp3.spawn_enemy(rp3.player + Vector2(300, 0), 2)
+	var high_e: Dictionary = rp3.spawn_enemy(rp3.player + Vector2(300, 0), 2)
+	low_e.hp = 150.0; low_e.max_hp = 500.0
+	high_e.hp = 400.0; high_e.max_hp = 500.0
+	rp3.Effects.damage(rp3, low_e, 50.0, false)
+	rp3.Effects.damage(rp3, high_e, 50.0, false)
+	check((150.0 - float(low_e.hp)) > (400.0 - float(high_e.hp)) * 1.18, "Reaper Lv.3 low_hp_dmg deals +22%% to <=35%% HP enemies")
 
 	print("SHIP_TRAITS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

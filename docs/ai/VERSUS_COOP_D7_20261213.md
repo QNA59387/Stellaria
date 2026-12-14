@@ -105,3 +105,12 @@ and the two new score-linked cards remain allowed in 대결 by default (open for
 5. P5-02 score-linked cards (built 2026-12-14): curve/caps and whether allowed in 대결 or solo only.
 6. Co-op difficulty +60% health / +25% spawns per extra pilot.
 7. Co-op revive defaults (75 px radius, 2.5 s hold, 50% HP, 1.0 s invulnerability) and ally bot strength/feel.
+
+## Confirmed Future Direction (User Decision 2026-12-14 — Do Not Rework Until MP Phase)
+
+- **No gem/ad revive in Co-op or Versus**: Solo revive (10 gems or 1 free ad revive per run) is strictly disabled in both Co-op and Versus (already enforced in `RunState` / `run.gd`).
+- **Co-op timed revive**: Downed pilots will automatically revive after a fixed timer (to be tuned alongside or replacing proximity rescue when Co-op is finalized).
+- **Versus no time limit + escalating enemy pressure + post-win continue**:
+  - Remove the 10-minute match time limit; death = defeat.
+  - Amplify enemy scaling over time so matches naturally reach a decisive finish.
+  - Even after the opponent dies and victory is decided, allow the surviving player to keep playing if they choose to continue.

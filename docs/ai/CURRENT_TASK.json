@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-14",
-    "scope": "ALL PC single-player bundles complete on branch claude/project-thread-3jk0w6 (P5-02, P12-01/02, P3-08..10, P8-03..15, P8-00/01, P4-03..05, P8-09 + Lv.0..30 single-stat/reward/mechanical-upgrade rework). Only online server deployment (P0-03/P10/P11-04..06/P12-03..04) and mobile porting (P9/P13) remain.",
+    "scope": "ALL PC single-player bundles complete on branch claude/project-thread-3jk0w6 (P5-02, P12-01/02, P3-08..10, P8-03..15, P8-00/01, P4-03..05, P8-09 v2 w/ 168 special upgrades, level-scaled diverse stats & solo 10-gem/1-ad revive). MP future direction recorded in VERSUS_COOP_D7_20261213.md. Only online server deployment and mobile porting remain.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

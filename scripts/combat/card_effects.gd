@@ -31,6 +31,18 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
 	if int(enemy.kind) in [13,14,26] and float(s.meta_mods.get("boss_dmg", 0.0)) > 0.0:
 		amount *= 1.0 + float(s.meta_mods.get("boss_dmg", 0.0))
+	var close_b := float(s.meta_mods.get("close_dmg", 0.0))
+	if close_b > 0.0 and Vector2(s.player).distance_to(Vector2(enemy.pos)) <= 260.0 + float(enemy.radius):
+		amount *= 1.0 + close_b
+	var far_b := float(s.meta_mods.get("far_dmg", 0.0))
+	if far_b > 0.0 and Vector2(s.player).distance_to(Vector2(enemy.pos)) >= 420.0:
+		amount *= 1.0 + far_b
+	var first_b := float(s.meta_mods.get("first_hit_dmg", 0.0))
+	if first_b > 0.0 and float(enemy.hp) >= float(enemy.max_hp) * 0.90:
+		amount *= 1.0 + first_b
+	var low_b := float(s.meta_mods.get("low_hp_dmg", 0.0))
+	if low_b > 0.0 and float(enemy.hp) <= float(enemy.max_hp) * 0.35:
+		amount *= 1.0 + low_b
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
 	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.

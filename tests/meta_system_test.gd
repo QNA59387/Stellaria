@@ -240,5 +240,47 @@ func verify() -> void:
 	check(int(f2p.gems) >= 2400, "F2P 15-day simulation earns >=2,400 gems (enough for all 3 gem ships!) (got %d)" % int(f2p.gems))
 	check(Economy.is_unlocked(f2p, "reaper", false) and Economy.is_unlocked(f2p, "oracle", false), "F2P simulation unlocks both achievement ships")
 
+	# --- 13. Level-Scaled Stat Growth & Solo Revive (10 Gems / 1 Ad; Blocked in Co-op & Versus) ---
+	var st1 := MetaProgression.level_stat_step("titan", 1)
+	var st16 := MetaProgression.level_stat_step("titan", 16)
+	var st26 := MetaProgression.level_stat_step("titan", 26)
+	check(String(st1.stat) == "damage" and float(st16.step) > float(st1.step) and float(st26.step) > float(st16.step),
+		"stat increment scales upward with ship level (Lv.1=%.3f < Lv.16=%.3f < Lv.26=%.3f)" % [float(st1.step), float(st16.step), float(st26.step)])
+	var titan_mods := MetaProgression.ship_level_mods(5, "titan")
+	check(titan_mods.has("damage") and titan_mods.has("rate") and titan_mods.has("crit_dmg"),
+		"Titan stat rotation is diversified (includes damage/rate/crit_dmg, not pure defense)")
+
+	var p_rev := MetaProfile.ensure({})
+	p_rev["gems"] = 15
+	var buy_ok := Economy.buy_revive(p_rev)
+	check(bool(buy_ok.ok) and int(p_rev.gems) == 5, "solo gem revive deducts 10 gems (15 -> 5)")
+	var buy_fail := Economy.buy_revive(p_rev)
+	check(not bool(buy_fail.ok) and int(p_rev.gems) == 5, "gem revive rejected when gems < 10")
+
+	var s_solo := State.new()
+	s_solo.setup(catalog, 101)
+	s_solo.apply_ship("orion")
+	s_solo.allow_continue_prompt = true
+	check(s_solo.can_offer_continue() and s_solo.can_ad_revive(), "solo run allows continue & 1 free ad revive")
+	s_solo.start_death()
+	s_solo.advance_frame(5.0, Vector2.ZERO, Vector2.ZERO, false)
+	check(s_solo.revive_prompt_open and not s_solo.over, "solo death pauses for continue prompt instead of finishing immediately")
+	check(s_solo.revive_from_death("ad") and not s_solo.dying and s_solo.hp == s_solo.max_hp and s_solo.invincible >= 2.0, "solo ad revive restores full HP + invuln")
+	check(not s_solo.can_ad_revive() and not s_solo.revive_from_death("ad"), "solo ad revive is strictly 1 time per run")
+	s_solo.start_death()
+	check(s_solo.revive_from_death("gem") and s_solo.gem_revives_used == 1, "solo gem revive restores player from death")
+
+	var s_vs := State.new()
+	s_vs.setup(catalog, 102)
+	s_vs.match_mode = "versus"
+	s_vs.allow_continue_prompt = true
+	check(not s_vs.can_offer_continue() and not s_vs.can_ad_revive() and not s_vs.revive_from_death("gem"), "versus strictly blocks gem & ad revive")
+
+	var s_coop := State.new()
+	s_coop.setup(catalog, 103)
+	s_coop.setup_coop(["orion", "flare"])
+	s_coop.allow_continue_prompt = true
+	check(not s_coop.can_offer_continue() and not s_coop.can_ad_revive() and not s_coop.revive_from_death("gem"), "coop strictly blocks gem & ad revive")
+
 	print("META_SYSTEM checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

@@ -1,6 +1,7 @@
 extends RefCounted
-## P8-06 (User Rework): Per-ship levels starting at Lv.0 up to Lv.30.
-## - Each level-up (1..30) increases EXACTLY ONE stat tailored to that ship's playstyle rotation.
+## P8-06 (User Rework v2): Per-ship levels starting at Lv.0 up to Lv.30.
+## - Each level-up (1..30) increases EXACTLY ONE stat from a diversified rotation (no single-archetype pigeonholing),
+##   and the stat increment scales gently upward as ship level increases (1.00x at Lv.1 -> 1.725x at Lv.30).
 ## - Every level-up grants small Coins + Nether-Star Gems, plus a Base Upgrade Random Ticket every 5 levels (+2 at Lv.30).
 ## - Pooled Skill Points: 1 SP per level (Lv.0 = 0 SP, Lv.30 = 30 SP -> 14 ships x 30 = 420 SP total).
 ## - Start Upgrades unlock at Lv.10 (SU4) and Lv.20 (SU5).
@@ -15,6 +16,7 @@ const SHIP_MAX_LEVEL := 30
 const ACCOUNT_MAX_LEVEL := 100
 const SU4_UNLOCK_LEVEL := 10
 const SU5_UNLOCK_LEVEL := 20
+const LEVEL_STEP_GROWTH := 0.025 # +2.5% per level step (Lv.1 = 1.00x, Lv.30 = 1.725x)
 
 const DIFF_XP_MULT := {
 	"easy": 0.8,
@@ -23,95 +25,139 @@ const DIFF_XP_MULT := {
 	"impossible": 1.8,
 }
 
-## Playstyle-specific single-stat rotations per ship (data-driven dict, zero ship-id branches).
-## Each level `lv` (1..30) picks entry `(lv - 1) % rotation.size()`, increasing ONLY that 1 stat.
+## Diversified single-stat rotations per ship (data-driven dict, zero ship-id branches).
+## Every ship blends offense, utility, and survivability so builds stay flexible (e.g. Titan gets attack/rate/crit too).
+## Each level `lv` (1..30) picks entry `(lv - 1) % rotation.size()` and scales `step` by level_step_scale(lv).
 const SHIP_STAT_ROTATION := {
 	"orion": [
-		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
-		{"stat": "hp", "step": 10.0, "label": "최대 체력 +10"},
-		{"stat": "rate", "step": 0.02, "label": "공격 속도 +2.0%"},
-		{"stat": "shield", "step": 8.0, "label": "보호막 +8"},
-		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "hp", "step": 9.0},
+		{"stat": "crit", "step": 0.012},
+		{"stat": "ult", "step": 0.035},
 	],
 	"flare": [
-		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
-		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
-		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
-		{"stat": "boss_dmg", "step": 0.035, "label": "보스 피해 +3.5%"},
+		{"stat": "damage", "step": 0.025},
+		{"stat": "rate", "step": 0.020},
+		{"stat": "hp", "step": 9.0},
+		{"stat": "crit_dmg", "step": 0.05},
+		{"stat": "speed", "step": 0.015},
 	],
 	"splitter": [
-		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
-		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
-		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
-		{"stat": "damage", "step": 0.02, "label": "공격력 +2.0%"},
+		{"stat": "rate", "step": 0.022},
+		{"stat": "crit", "step": 0.013},
+		{"stat": "damage", "step": 0.020},
+		{"stat": "shield", "step": 8.0},
+		{"stat": "ult", "step": 0.035},
 	],
 	"titan": [
-		{"stat": "hp", "step": 16.0, "label": "최대 체력 +16"},
-		{"stat": "shield", "step": 14.0, "label": "보호막 +14"},
-		{"stat": "shield_regen", "step": 0.3, "label": "보호막 재생 +0.3/s"},
-		{"stat": "dmg_reduce", "step": 0.01, "label": "받는 피해 -1%"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "hp", "step": 13.0},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "shield", "step": 11.0},
+		{"stat": "crit_dmg", "step": 0.05},
 	],
 	"swift": [
-		{"stat": "speed", "step": 0.02, "label": "이동 속도 +2.0%"},
-		{"stat": "dash", "step": 0.05, "label": "대시 회복 +5%"},
-		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
-		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
+		{"stat": "speed", "step": 0.018},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "rate", "step": 0.020},
+		{"stat": "crit_dmg", "step": 0.05},
+		{"stat": "dash", "step": 0.04},
 	],
 	"piercer": [
-		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
-		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
-		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
-		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
+		{"stat": "damage", "step": 0.025},
+		{"stat": "crit", "step": 0.013},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "boss_dmg", "step": 0.035},
+		{"stat": "speed", "step": 0.015},
 	],
 	"swarm": [
-		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
-		{"stat": "perk", "step": 0.04, "label": "특전 게이지 +4%"},
-		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
-		{"stat": "hp", "step": 10.0, "label": "최대 체력 +10"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "perk", "step": 0.035},
+		{"stat": "ult", "step": 0.035},
+		{"stat": "hp", "step": 9.0},
 	],
 	"lumen": [
-		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
-		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
-		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
-		{"stat": "rate", "step": 0.02, "label": "공격 속도 +2.0%"},
+		{"stat": "damage", "step": 0.025},
+		{"stat": "boss_dmg", "step": 0.035},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "shield", "step": 9.0},
+		{"stat": "ult", "step": 0.035},
 	],
 	"mirror": [
-		{"stat": "shield", "step": 12.0, "label": "보호막 +12"},
-		{"stat": "shield_regen", "step": 0.3, "label": "보호막 재생 +0.3/s"},
-		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
-		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "shield", "step": 10.0},
+		{"stat": "crit", "step": 0.013},
+		{"stat": "ult", "step": 0.035},
+		{"stat": "speed", "step": 0.015},
 	],
 	"reaper": [
-		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
-		{"stat": "crit_dmg", "step": 0.07, "label": "치명타 피해 +7%"},
-		{"stat": "speed", "step": 0.02, "label": "이동 속도 +2.0%"},
-		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+		{"stat": "damage", "step": 0.025},
+		{"stat": "crit_dmg", "step": 0.055},
+		{"stat": "speed", "step": 0.018},
+		{"stat": "hp", "step": 9.0},
+		{"stat": "ult", "step": 0.035},
 	],
 	"oracle": [
-		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
-		{"stat": "perk", "step": 0.04, "label": "특전 게이지 +4%"},
-		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
-		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "ult", "step": 0.04},
+		{"stat": "perk", "step": 0.035},
+		{"stat": "crit", "step": 0.013},
+		{"stat": "shield", "step": 9.0},
 	],
 	"phantom": [
-		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
-		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
-		{"stat": "dash", "step": 0.05, "label": "대시 회복 +5%"},
-		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+		{"stat": "rate", "step": 0.022},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "crit_dmg", "step": 0.055},
+		{"stat": "dash", "step": 0.04},
+		{"stat": "hp", "step": 8.0},
 	],
 	"graviton": [
-		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
-		{"stat": "hp", "step": 12.0, "label": "최대 체력 +12"},
-		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
-		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
+		{"stat": "damage", "step": 0.025},
+		{"stat": "rate", "step": 0.018},
+		{"stat": "hp", "step": 10.0},
+		{"stat": "boss_dmg", "step": 0.035},
+		{"stat": "ult", "step": 0.035},
 	],
 	"spectre": [
-		{"stat": "perk", "step": 0.045, "label": "특전 게이지 +4.5%"},
-		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
-		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
-		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
+		{"stat": "damage", "step": 0.022},
+		{"stat": "perk", "step": 0.04},
+		{"stat": "rate", "step": 0.020},
+		{"stat": "ult", "step": 0.04},
+		{"stat": "shield", "step": 9.0},
 	],
 }
+
+static func level_step_scale(target_level: int) -> float:
+	if target_level <= 1: return 1.0
+	return 1.0 + LEVEL_STEP_GROWTH * float(target_level - 1)
+
+static func _round_stat_value(stat: String, raw: float) -> float:
+	match stat:
+		"hp", "shield":
+			return float(roundi(raw))
+		"shield_regen":
+			return snappedf(raw, 0.05)
+		_:
+			return snappedf(raw, 0.001)
+
+static func _format_stat_label(stat: String, val: float) -> String:
+	match stat:
+		"damage": return "공격력 +%.1f%%" % (val * 100.0)
+		"rate": return "공격 속도 +%.1f%%" % (val * 100.0)
+		"crit": return "치명타 확률 +%.1f%%" % (val * 100.0)
+		"crit_dmg": return "치명타 피해 +%.1f%%" % (val * 100.0)
+		"hp": return "최대 체력 +%d" % roundi(val)
+		"shield": return "보호막 +%d" % roundi(val)
+		"shield_regen": return "보호막 재생 +%.2f/s" % val
+		"speed": return "이동 속도 +%.1f%%" % (val * 100.0)
+		"dash": return "대시 회복 +%.1f%%" % (val * 100.0)
+		"ult": return "궁극기 충전 +%.1f%%" % (val * 100.0)
+		"perk": return "특전 게이지 +%.1f%%" % (val * 100.0)
+		"boss_dmg": return "보스 피해 +%.1f%%" % (val * 100.0)
+		"dmg_reduce": return "받는 피해 -%.1f%%" % (val * 100.0)
+		_: return "%s +%.2f" % [stat, val]
 
 static func ship_xp_need(level: int) -> int:
 	if level >= SHIP_MAX_LEVEL: return 0
@@ -133,22 +179,28 @@ static func ship_xp(profile: Dictionary, ship_id: String) -> int:
 	var xp_map: Dictionary = profile.get("ship_xp", {})
 	return maxi(0, int(xp_map.get(id, 0)))
 
-## The single stat step gained upon reaching `target_level` (1..30) for `ship_id`.
+## The single stat step gained upon reaching `target_level` (1..30) for `ship_id`, scaled upward with level.
 static func level_stat_step(ship_id: String, target_level: int) -> Dictionary:
 	if target_level <= 0 or target_level > SHIP_MAX_LEVEL: return {}
 	var id := Ships.safe_id(ship_id)
 	var rot: Array = SHIP_STAT_ROTATION.get(id, SHIP_STAT_ROTATION["orion"])
-	return rot[(target_level - 1) % rot.size()]
+	var base: Dictionary = rot[(target_level - 1) % rot.size()]
+	var key := String(base.stat)
+	var scaled := _round_stat_value(key, float(base.step) * level_step_scale(target_level))
+	return {
+		"stat": key,
+		"step": scaled,
+		"label": _format_stat_label(key, scaled),
+	}
 
 ## Cumulative single-stat gains from Lv.1..`level` for `ship_id` (empty at Lv.0).
 static func ship_level_mods(level: int, ship_id: String = "orion") -> Dictionary:
 	var lv := clampi(level, SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
 	if lv <= 0: return {}
 	var id := Ships.safe_id(ship_id)
-	var rot: Array = SHIP_STAT_ROTATION.get(id, SHIP_STAT_ROTATION["orion"])
 	var out: Dictionary = {}
 	for step_lv in range(1, lv + 1):
-		var item: Dictionary = rot[(step_lv - 1) % rot.size()]
+		var item := level_stat_step(id, step_lv)
 		var key := String(item.stat)
 		out[key] = float(out.get(key, 0.0)) + float(item.step)
 	return out
