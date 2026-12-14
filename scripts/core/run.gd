@@ -1592,8 +1592,10 @@ func _show_cards() -> void:
 			# 등급 상승 (2026-10-28): try to raise this card one rarity (60% up, 25% nothing, 15% it breaks).
 			var lift := _button(view, "▲", _upgrade_level_card.bind(i))
 			_icon_cell(lift, CARD_CELL_MID if state.stat("special_reroll") <= 0.0 else CARD_CELL_LEFT + CARD_CELL.x + CARD_CELL_GAP)
-			var odds: Array = State.upgrade_odds(int(state.cards[i].tier))
-			lift.tooltip_text = "이 카드 강화 시도 (성공 %d%% · 유지 %d%% · 파괴 %d%%%s) · 카드에 마우스를 두고 우클릭으로도 가능" % [roundi(float(odds[0]) * 100.0), roundi(float(odds[1]) * 100.0), roundi(float(odds[2]) * 100.0), " · 대성공 5%" if int(state.cards[i].tier) <= State.UPGRADE_DOUBLE_MAX_TIER else ""]
+			var cur_tier := int(state.cards[i].tier)
+			var odds: Array = State.upgrade_odds(cur_tier)
+			var dbl_pct := roundi(State.upgrade_double(cur_tier) * 100.0)
+			lift.tooltip_text = "이 카드 강화 시도 (성공 %d%% · 유지 %d%% · 파괴 %d%%%s) · 카드에 마우스를 두고 우클릭으로도 가능" % [roundi(float(odds[0]) * 100.0), roundi(float(odds[1]) * 100.0), roundi(float(odds[2]) * 100.0), " · 대성공 %d%%" % dbl_pct if dbl_pct > 0 else ""]
 			var target_card: Dictionary = state.cards[i]
 			# Not tied to the card being face up (2026-10-29: the button stayed off for a card dealt face down); pressing it turns the card over.
 			lift.disabled = state.wish_reward_active or state.level_upgrades_left <= 0 or bool(target_card.get("destroyed", false)) or int(target_card.tier) >= 6

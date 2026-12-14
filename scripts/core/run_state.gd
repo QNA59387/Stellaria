@@ -2426,11 +2426,24 @@ func offer_size() -> int:
 ## 2026-12-11 (user chose plan A): the odds fall with the card's rarity -- [success, keep, break] by its current tier (일반 .. 신화) --
 ## and up to 에픽 a 대성공 (UPGRADE_DOUBLE, taken from the success share) lifts it two rarities. A legendary card reached 신성 about
 ## 36% of the time on one level-up before; now about 4.5%.
-const UPGRADE_ODDS := [[0.80, 0.15, 0.05], [0.70, 0.22, 0.08], [0.60, 0.28, 0.12], [0.45, 0.40, 0.15], [0.30, 0.50, 0.20], [0.15, 0.60, 0.25]]
-const UPGRADE_DOUBLE := 0.05
+## 2026-12-15 (user rebalance): low rarities nearly guaranteed with high 대성공 & tiny/zero break;
+## higher rarities taper smoothly so Legendary -> Mythic -> Divine is 40% x 25% = 10.0%, with reduced break rates.
+const UPGRADE_ODDS := [
+	[0.95, 0.05, 0.00], # 일반 -> 고급 (95% 성공 / 5% 유지 / 0% 파괴, 대성공 35%)
+	[0.90, 0.08, 0.02], # 고급 -> 희귀 (90% 성공 / 8% 유지 / 2% 파괴, 대성공 25%)
+	[0.78, 0.17, 0.05], # 희귀 -> 에픽 (78% 성공 / 17% 유지 / 5% 파괴, 대성공 15%)
+	[0.60, 0.32, 0.08], # 에픽 -> 전설 (60% 성공 / 32% 유지 / 8% 파괴, 대성공 8%)
+	[0.40, 0.48, 0.12], # 전설 -> 신화 (40% 성공 / 48% 유지 / 12% 파괴)
+	[0.25, 0.60, 0.15], # 신화 -> 신성 (25% 성공 / 60% 유지 / 15% 파괴 -> 전설->신성 10.0%)
+]
+const UPGRADE_DOUBLE := 0.08 # 에픽 tier 3 baseline (kept for fallback tests)
+const UPGRADE_DOUBLE_BY_TIER := [0.35, 0.25, 0.15, 0.08, 0.0, 0.0]
 const UPGRADE_DOUBLE_MAX_TIER := 3
 static func upgrade_odds(tier: int) -> Array:
 	return UPGRADE_ODDS[clampi(tier, 0, UPGRADE_ODDS.size() - 1)]
+static func upgrade_double(tier: int) -> float:
+	if tier < 0 or tier > UPGRADE_DOUBLE_MAX_TIER: return 0.0
+	return float(UPGRADE_DOUBLE_BY_TIER[clampi(tier, 0, UPGRADE_DOUBLE_BY_TIER.size() - 1)])
 var level_upgrades_left := 0
 var destroy_shield_left := 0
 var destroy_shield_armed := false
@@ -2446,12 +2459,12 @@ func upgrade_level_card(index: int) -> String:
 		destroy_shield_left -= 1
 		destroy_shield_armed = false
 	var odds := upgrade_odds(int(card.tier))
-	var suc_p := minf(0.95, float(odds[0]) + meta_trait("upgrade_success_bonus"))
+	var suc_p := minf(0.98, float(odds[0]) + meta_trait("upgrade_success_bonus"))
 	var roll := rng.randf()
 	var result := "success" if roll < suc_p else ("fail" if roll < suc_p + float(odds[1]) else "break")
 	if result == "break" and used_shield: result = "fail" # Armed shield saves card from destruction! (Also spent on success/fail)
 	var steps := 1
-	if result == "success" and int(card.tier) <= UPGRADE_DOUBLE_MAX_TIER and roll < UPGRADE_DOUBLE: steps = 2
+	if result == "success" and int(card.tier) <= UPGRADE_DOUBLE_MAX_TIER and roll < upgrade_double(int(card.tier)): steps = 2
 	if result == "success":
 		var candidates: Array[Dictionary] = _upgrade_candidates(card, steps)
 		if candidates.is_empty() and steps == 2:

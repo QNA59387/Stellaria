@@ -288,7 +288,7 @@ static func explain(s: RefCounted, term: String) -> String:
 		"궁극기 충전량":
 			var gain: float = (s.stat("ult_gain") if s != null else 0.0)
 			return "궁극기 게이지가 차는 양입니다.\n현재 +%d%%" % roundi(gain * 100.0)
-		"강화": return "레벨 업 카드 한 장의 등급을 올려 봅니다.\n등급이 높을수록 성공률이 낮습니다.\n일반 80% · 희귀 70% · 레어 60% · 에픽 45% · 전설 30% · 신화 15%\n에픽까지는 5% 확률로 두 등급 상승"
+		"강화": return "레벨 업 카드 한 장의 등급을 올려 봅니다.\n등급이 높을수록 성공률이 낮고 파괴 확률이 완화되었습니다.\n일반 95% · 고급 90% · 희귀 78% · 에픽 60% · 전설 40% · 신화 25%\n에픽까지 대성공(일반 35% · 고급 25% · 희귀 15% · 에픽 8%) 시 두 등급 상승"
 		"새로고침":
 			var left: int = int(s.level_rerolls_left) if s != null else 0
 			return "레벨 업 카드 한 장을 같은 등급의 다른 카드로 바꿉니다.\n카드에 마우스를 두고 R\n이번 레벨 남은 횟수 %d회" % left

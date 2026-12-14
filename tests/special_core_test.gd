@@ -78,7 +78,8 @@ func verify() -> void:
 		print("UPGRADE tier %d " % tier, tally, " of ", tried)
 		var up := float(tally.success + tally.jackpot) / n
 		check(absf(up - float(odds[0])) < 0.04 and absf(float(tally["break"]) / n - float(odds[2])) < 0.03, "tier %d: about %d%% up, %d%% break" % [tier, roundi(float(odds[0]) * 100.0), roundi(float(odds[2]) * 100.0)])
-		check(absf(float(tally.jackpot) / n - (0.05 if tier <= 3 else 0.0)) < 0.02, "tier %d: 대성공 about %d%%" % [tier, 5 if tier <= 3 else 0])
+		var exp_dbl: float = s.upgrade_double(tier)
+		check(absf(float(tally.jackpot) / n - exp_dbl) < 0.035, "tier %d: 대성공 about %d%%" % [tier, roundi(exp_dbl * 100.0)])
 		check(rose >= tally.success + tally.jackpot - 5, "tier %d: a success becomes a card one rarity higher, a 대성공 two" % tier)
 	# A broken card cannot be chosen; no try left -> nothing happens.
 	s = fresh(); s.cards.clear(); s.cards.assign(s.draw_cards(s.available_cards(), 3))

@@ -2828,3 +2828,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User chooses `성간 파편탄` nerf option and playtests reworked Valkyrie/Eclipse/Supernova.
 - Recommended model: Gemini 4 Neon (Medium) for `성간 파편탄` nerf/tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — SPECIAL-UPGRADE-ODDS-REBALANCE — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Rebalance the Special Card `강화` (`special_upgrade`) odds so low tiers nearly always upgrade with frequent 대성공 (+2 tiers), break rates are reduced across all tiers, and Legendary -> Mythic -> Divine chained chance lands at ~10%.
+- Completed:
+  - `scripts/core/run_state.gd`: Updated `UPGRADE_ODDS` (`95/5/0`, `90/8/2`, `78/17/5`, `60/32/8`, `40/48/12`, `25/60/15` -> `0.40 * 0.25 = 10.0%` Legendary->Divine) and added tier-scaled `UPGRADE_DOUBLE_BY_TIER` (`[0.35, 0.25, 0.15, 0.08, 0.0, 0.0]`) + `upgrade_double(tier)`.
+  - `scripts/core/run.gd` & `scripts/ui/card_text.gd`: Updated live hover tooltip and codex/term explanation to display exact per-tier success, break, and 대성공 rates.
+  - `tests/special_core_test.gd`: Updated Monte Carlo 대성공 check to read `s.upgrade_double(tier)`.
+- Files changed: `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/ui/card_text.gd`, `tests/special_core_test.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `special_core_test.gd`, `upgrade_fallback_test.gd`, `lift_fx_test.gd`, `codex_terms_test.gd`.
+- Results: Funplay 187/0 errors; all 4 suites PASS.
+- Known issues: None.
+- Not verified: Live playtest feel by user.
+- Recommended next action: User decision on `성간 파편탄` nerf option or next playtest pass.
+- Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for design/verification/C++ build.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
