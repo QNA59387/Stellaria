@@ -319,6 +319,10 @@ func extra_full_taps() -> int:
 func on_dash_end() -> void:
 	pass
 
+## Called right before a real boss (mid-boss 13 or final-boss 14; NOT dimensional rusher 26) spawns.
+func on_boss_spawning(_kind: int) -> void:
+	pass
+
 func speed_bonus_factor() -> float:
 	return 1.0
 

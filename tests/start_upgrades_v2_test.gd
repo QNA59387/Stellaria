@@ -43,10 +43,9 @@ func _initialize() -> void:
 	call_deferred("verify")
 
 func verify() -> void:
-	# 0. Roster & unlock levels (for all ships with finalized 5 start upgrades)
+	# 0. Roster & unlock levels (all 17 ships now have finalized 5 start upgrades)
 	for sid: String in Ships.ids():
 		var ups: Array = StartUpgrades.of(sid)
-		if ups.is_empty(): continue
 		check(ups.size() == 5, "%s has 5 start upgrades" % sid)
 		check(StartUpgrades.unlock_level_of(ups[0], 0) == 0, "%s SU1 unlock Lv.0" % sid)
 		check(StartUpgrades.unlock_level_of(ups[3], 3) == 10, "%s SU4 unlock Lv.10" % sid)

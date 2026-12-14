@@ -163,6 +163,33 @@ const UPGRADES := {
 		{"id": "su_lumen_collapse", "name": "항성 붕괴", "unlock_level": 20,
 			"desc": "광선 최대 위력 도달 시간 1.5초 → 1.0초\n최대 위력 처치 시 화면 전체 적 최대 체력 5% 피해 + 1초 화상", "note": "보스는 1%"},
 	],
+	"nova_core": [
+		{"id": "su_nova_core_fast", "name": "쾌속 축적", "desc": "레이저 차징 속도 +35%\n반차징(50% 미만) 최소 피해 하한 70% → 100%"},
+		{"id": "su_nova_core_intercept", "name": "탄막 소거포", "desc": "풀차징 레이저 폭 +20%\n적 탄환 격추 1발당 궁극기 게이지 +0.8%", "note": "한도 없음"},
+		{"id": "su_nova_core_still", "name": "이동 공명", "desc": "이동 중 정지 가속 효율 50% · 정지→이동 시 공속 2초에 걸쳐 서서히 감소\n정지 시 받는 피해 -30% · 정지 시 최대 125% 차징 가능"},
+		{"id": "su_nova_core_overcharge", "name": "과충전 코어", "unlock_level": 10,
+			"desc": "상시 최대 차징 상한 100% → 150% 확장\n150% 도달 시 레이저 폭 +35% · 최종 피해 +55%"},
+		{"id": "su_nova_core_collapse", "name": "불굴의 붕괴", "unlock_level": 20,
+			"desc": "궁극기 수축 시간 3.0초 → 1.5초 단축 · 시전 중 대쉬 금지 해제\n궁극기 시전 중 피격 취소 1회 면역"},
+	],
+	"valkyrie": [
+		{"id": "su_valkyrie_twin", "name": "쌍격 참격", "desc": "180도 도끼 베기가 '슈슉' 2연타(각 110% · 110%)로 발동\n베기 사거리 +30%"},
+		{"id": "su_valkyrie_thorns", "name": "가시 흉갑", "desc": "방어막이 있을 때 받는 피해 추가 -30% (고유 포함 총 -60%)\n몸통 충돌 시 공격력 200% 반격 피해"},
+		{"id": "su_valkyrie_pierce", "name": "관통 투척", "desc": "투척 도끼가 적을 무한 관통하며 확정 치명타 적용", "note": "발키리의 유일한 관통 수단"},
+		{"id": "su_valkyrie_orbit", "name": "무한 궤도", "unlock_level": 10,
+			"desc": "적 표식 상한 4 → 6 · 본인 회전 도끼 상한 8 → 12 확장", "note": "궁극기 최대치에도 적용"},
+		{"id": "su_valkyrie_vortex", "name": "전신의 회오리", "unlock_level": 20,
+			"desc": "궁극기 지속 3초 → 2초 · 궁극기 순환 +40%\n궁 중 모든 회전 도끼가 적 공격 방어 · 0.1초마다 미표식 적에게 무료 표식 도끼 투척"},
+	],
+	"eclipse": [
+		{"id": "su_eclipse_fluid", "name": "유연한 식", "desc": "빛↔어둠 전환 가속 램프 시간 0초\n전환 시 공격 불가 시간 0초"},
+		{"id": "su_eclipse_trail", "name": "긴 잔광", "desc": "빛 모드 잔상 지속시간 0.2초 → 0.5초\n잔상 피해 10% → 20%"},
+		{"id": "su_eclipse_curve", "name": "심연의 궤적", "desc": "어둠 탄환이 휘어진 강도에 비례해 최대 +30% 피해 증가\n어둠 모드 동시 발사 탄환 3개 → 4개"},
+		{"id": "su_eclipse_resonance", "name": "교차 공명", "unlock_level": 10,
+			"desc": "빛→어둠 유턴 탄환 피해 +30%\n어둠→빛 연쇄 탄환 추적 대상 3명 → 5명"},
+		{"id": "su_eclipse_domino", "name": "일식 연쇄 붕괴", "unlock_level": 20,
+			"desc": "궁극기 기본 지속 4초 → 6초 · 종료 시 모든 이클립스 장판이 도미노 연쇄 폭발(각 180%)\n보스 소환 직전 기존 장판 자동 폭발 후 보스 등장", "note": "개수 제한 없음 · 차원 추격자 제외"},
+	],
 }
 
 ## The five choices for a ship (slots 1..3 Lv.1, slot 4 Lv.10, slot 5 Lv.20).

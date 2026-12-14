@@ -206,12 +206,138 @@ func verify() -> void:
 	vp.ship_module.fire(ve_front, 0.016)
 	check(float(ve_back.hp) < 5000.0, "valkyrie perk_valkyrie_30a hits enemies behind ship (360-deg cleave)")
 
-	# Eclipse Tier 30 A (쌍극 과부하): zero switch lockout & 2.5s dual timer
+	# Eclipse Tier 30 A (쌍극 과부하): 3.0s dual fire + 0.5 dash cell restore
 	var ep := _fresh("eclipse")
 	ep.stats["perk_eclipse_30a"] = 1.0
+	ep.stamina = 0.0
 	ep.ship_module.ship_action(ep.player)
-	check(float(ep.ship_module.switch_lock) == 0.0 and float(ep.ship_module._dual_timer) >= 2.4,
-		"eclipse perk_eclipse_30a removes switch lockout and enables 2.5s dual fire")
+	check(float(ep.ship_module._dual_timer) >= 2.9 and float(ep.stamina) >= float(ep.CELL) * 0.49,
+		"eclipse perk_eclipse_30a enables 3.0s dual fire and restores 0.5 dash cell")
+
+	# --- 7. All 15 New Ship Start Upgrades + Valkyrie Base Rework + Eclipse Pre-Boss Detonation ---
+	# 7A. Nova Core SU1..SU5
+	var nc1 := _fresh("nova_core"); nc1.start_upgrade = "su_nova_core_fast"
+	var nc0 := _fresh("nova_core")
+	check(nc1.ship_module._charge_rate() > nc0.ship_module._charge_rate() * 1.30 and nc1.ship_module._estimated_damage(0.15) > nc0.ship_module._estimated_damage(0.15),
+		"nova_core SU1 boosts charge speed +35% and raises partial-charge floor to 100%")
+
+	var nc2 := _fresh("nova_core"); nc2.start_upgrade = "su_nova_core_intercept"
+	nc2.ult_charge = 0.0
+	for k in 5: nc2.hostile.append({"pos": nc2.player + Vector2(120 + k * 25, 0), "vel": Vector2.LEFT * 100.0, "radius": 8.0})
+	nc2.ship_module._release_laser(Vector2.RIGHT, 1.0)
+	var exp_ult := 0.8 * 5.0 * float(nc2.Ultimates.charge_rate("nova_core"))
+	check(nc2.hostile.is_empty() and absf(float(nc2.ult_charge) - exp_ult) < 0.05,
+		"nova_core SU2 grants +0.8%% ult per intercepted shot with no cap (got %.2f, exp %.2f)" % [float(nc2.ult_charge), exp_ult])
+
+	var nc3 := _fresh("nova_core"); nc3.start_upgrade = "su_nova_core_still"
+	nc3.velocity = Vector2.ZERO
+	check(absf(nc3.ship_module.on_damage_taken_scale() - 0.70) < 0.01 and absf(nc3.ship_module._max_charge() - 1.25) < 0.01,
+		"nova_core SU3 grants -30% DR and 125% max charge while standing still")
+	nc3.velocity = Vector2(200, 0)
+	check(nc3.ship_module._still_bonus() >= 1.22, "nova_core SU3 keeps 50% still-haste efficiency while moving")
+
+	var nc4 := _fresh("nova_core"); nc4.start_upgrade = "su_nova_core_overcharge"
+	nc4.velocity = Vector2(200, 0)
+	check(absf(nc4.ship_module._max_charge() - 1.50) < 0.01 and nc4.ship_module._estimated_damage(1.50) > nc0.ship_module._estimated_damage(1.0) * 1.50,
+		"nova_core SU4 raises max charge to 150% at all times with +55% final damage")
+
+	var nc5 := _fresh("nova_core"); nc5.start_upgrade = "su_nova_core_collapse"
+	nc5.ult_charge = 100.0
+	nc5.try_ultimate()
+	check(absf(float(nc5.ship_module.ult_timer) - 1.5) < 0.01 and not nc5.ship_module.block_dash(),
+		"nova_core SU5 shortens shrink to 1.5s and lifts dash block")
+	nc5.ship_module.on_player_hit(10.0)
+	check(int(nc5.ship_module.ult_phase) == 1, "nova_core SU5 blocks first ult hit-cancel")
+	nc5.ship_module.on_player_hit(10.0)
+	check(int(nc5.ship_module.ult_phase) == 0, "nova_core SU5 still cancels on second hit")
+
+	# 7B. Valkyrie Base Rework & SU1..SU5
+	var vk0 := _fresh("valkyrie")
+	check(absf(float(vk0.max_hp) - 60.0) < 0.1, "valkyrie base HP is 60")
+	check(absf(vk0.ship_module.on_damage_taken_scale() - 0.70) < 0.01, "valkyrie has -30% DR while shield > 0")
+	vk0.shield = 0.0
+	check(absf(vk0.ship_module.on_damage_taken_scale() - 1.0) < 0.01, "valkyrie loses intrinsic DR when shield is depleted")
+	check(not vk0.ship_module.ship_action(vk0.player + Vector2(100, 0)), "valkyrie cannot throw axe with 0 player axes")
+	check(vk0.ship_module.excluded({"effect": "pierce"}), "valkyrie excludes pierce cards")
+
+	var vk1 := _fresh("valkyrie"); vk1.start_upgrade = "su_valkyrie_twin"
+	var vt := _rock(vk1, vk1.player + Vector2(240, 0), 5000.0) # within +30% range (279.5px)
+	vk1.ship_module._cleave_cd = 0.0
+	vk1.ship_module.fire(vt, 0.016)
+	var hp_after_1 := float(vt.hp)
+	for _i in 10: vk1.advance_frame(1.0 / 60.0, Vector2.ZERO, vt.pos, false)
+	check(hp_after_1 < 5000.0 and float(vt.hp) < hp_after_1, "valkyrie SU1 reaches +30% range and fires twin 2-hit cleave")
+
+	var vk2 := _fresh("valkyrie"); vk2.start_upgrade = "su_valkyrie_thorns"
+	check(absf(vk2.ship_module.on_damage_taken_scale() - 0.40) < 0.01, "valkyrie SU2 grants total -60% DR while shield active")
+	var vram := _rock(vk2, vk2.player + Vector2(40, 0), 5000.0)
+	vk2.ship_module.on_ram(vram, 10.0)
+	check(float(vram.hp) < 5000.0, "valkyrie SU2 counters ram contact with 200% attack damage")
+
+	var vk3 := _fresh("valkyrie"); vk3.start_upgrade = "su_valkyrie_pierce"
+	vk3.ship_module.player_axes = 1
+	var vp1 := _rock(vk3, vk3.player + Vector2(100, 0), 5000.0)
+	var vp2 := _rock(vk3, vk3.player + Vector2(220, 0), 5000.0)
+	check(vk3.ship_module.ship_action(vp1.pos) and int(vk3.ship_module.player_axes) == 0, "valkyrie throw consumes 1 orbiting axe")
+	for _i in 30: vk3.advance_frame(1.0 / 60.0, Vector2.ZERO, vp1.pos, false)
+	check(float(vp1.hp) < 5000.0 and float(vp2.hp) < 5000.0, "valkyrie SU3 thrown axe infinitely pierces multiple enemies")
+
+	var vk4 := _fresh("valkyrie"); vk4.start_upgrade = "su_valkyrie_orbit"
+	var vo := _rock(vk4, vk4.player + Vector2(120, 0), 5000.0)
+	vk4.ship_module.enemy_marks[int(vo.id)] = 1
+	vk4.ult_charge = 100.0; vk4.try_ultimate()
+	check(int(vk4.ship_module.player_axes) == 12 and int(vk4.ship_module.enemy_marks[int(vo.id)]) == 6,
+		"valkyrie SU4 raises caps to 12 player axes and 6 enemy marks")
+
+	var vk5 := _fresh("valkyrie"); vk5.start_upgrade = "su_valkyrie_vortex"
+	check(absf(vk5.ship_module.ult_charge_factor() - 1.40) < 0.01 and absf(vk5.ship_module.ult_total() - 2.0) < 0.01,
+		"valkyrie SU5 sets ult duration 2.0s and +40% ult charge rate")
+	var vu := _rock(vk5, vk5.player + Vector2(180, 0), 5000.0)
+	vk5.ult_charge = 100.0; vk5.try_ultimate()
+	check(vk5.ship_module.catch_shot({}, Vector2.ZERO) and vk5.ship_module.on_laser(1, {}),
+		"valkyrie SU5 blocks shots and lasers during 2s ult")
+	for _i in 12: vk5.advance_frame(1.0 / 60.0, Vector2.ZERO, vu.pos, false)
+	check((not vk5.ship_module.thrown_axes.is_empty() or int(vk5.ship_module.enemy_marks.get(int(vu.id), 0)) == 4) and int(vk5.ship_module.player_axes) == 8,
+		"valkyrie SU5 auto-throws free mark axes without consuming own orbiting axes")
+
+	# 7C. Eclipse SU1..SU5 & Pre-Boss Auto-Detonation (excluding dimensional rusher 26)
+	var ec1 := _fresh("eclipse"); ec1.start_upgrade = "su_eclipse_fluid"
+	ec1.ship_module.ship_action(ec1.player)
+	check(float(ec1.ship_module.switch_lock) == 0.0 and absf(ec1.ship_module._ramp_factor() - 1.0) < 0.01,
+		"eclipse SU1 gives 0s switch lockout and 0s ramp time")
+
+	var ec2 := _fresh("eclipse"); ec2.start_upgrade = "su_eclipse_trail"
+	var et2 := _rock(ec2, ec2.player + Vector2(160, 0), 5000.0)
+	ec2.ship_module._fire_light_beam(et2, 1.0)
+	check(not ec2.ship_module.light_trails.is_empty() and absf(float(ec2.ship_module.light_trails[0].life) - 0.50) < 0.01,
+		"eclipse SU2 extends light trail duration to 0.50s")
+
+	var ec3 := _fresh("eclipse"); ec3.start_upgrade = "su_eclipse_curve"
+	for k in 4: _rock(ec3, ec3.player + Vector2(150 + k * 40, -80 + k * 50), 5000.0)
+	ec3.ship_module._fire_dark_volley(ec3.enemies[0], 1.0)
+	check(ec3.ship_module.dark_shots.size() == 4, "eclipse SU3 fires 4 simultaneous curved dark shots")
+
+	var ec4 := _fresh("eclipse"); ec4.start_upgrade = "su_eclipse_resonance"
+	for k in 6: _rock(ec4, ec4.player + Vector2(140 + k * 35, 30), 5000.0)
+	ec4.ship_module._spawn_chained_dark_shot(ec4.player, int(ec4.enemies[0].id))
+	check(not ec4.ship_module.dark_shots.is_empty() and (ec4.ship_module.dark_shots[0].chain as Array).size() == 5,
+		"eclipse SU4 increases chained dark shot targets to 5")
+
+	var ec5 := _fresh("eclipse"); ec5.start_upgrade = "su_eclipse_domino"
+	ec5.ult_charge = 100.0; ec5.try_ultimate()
+	check(absf(float(ec5.ship_module.ult_time) - 6.0) < 0.01, "eclipse SU5 raises ult base duration to 6.0s")
+	ec5.ship_module.eclipse_zones.append({"pos": Vector2(400, 300), "radius": 88.0, "tick": 0.1})
+	ec5.ship_module.eclipse_zones.append({"pos": Vector2(520, 300), "radius": 88.0, "tick": 0.1})
+	# Dimensional rusher (26) must NOT trigger auto-detonation!
+	ec5.ship_module.on_boss_spawning(26)
+	check(ec5.ship_module.eclipse_zones.size() == 2, "eclipse SU5 does NOT detonate zones for dimensional rusher (kind 26)")
+	# Real boss (13/14) MUST auto-detonate zones before boss enters!
+	var boss_explosions := [0]
+	ec5.effect.connect(func(kind: String, _at: Vector2, _dir: Vector2, _sz: float) -> void:
+		if kind == "enemy_explosion": boss_explosions[0] = int(boss_explosions[0]) + 1)
+	ec5.ship_module.on_boss_spawning(13)
+	check(ec5.ship_module.eclipse_zones.is_empty() and int(boss_explosions[0]) == 2,
+		"eclipse SU5 auto-detonates all existing zones right before real boss spawns")
 
 	print("NEW_SHIPS_AND_META_V2 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

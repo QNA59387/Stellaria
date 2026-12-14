@@ -26,7 +26,7 @@ const ORBIT_TICK := 0.34
 const PLAYER_AXE_DMG := 0.55
 const ENEMY_AXE_DMG := 0.38
 
-const THROW_CD := 0.65
+const THROW_CD := 0.08 # anti-double-trigger guard; no real cooldown (consumes own orbiting axe)
 const THROW_SPEED := 720.0
 const THROW_RANGE := 520.0
 const THROW_DMG := 1.85
@@ -35,27 +35,39 @@ const THROW_ASSIST := 115.0
 const ULT_TIME := 3.0
 const ULT_ORBIT_SPEED := 2.2
 const ULT_THROW_SPEED := 1.75
-const ARMOR_DR := 0.28 # intrinsic high-armor damage reduction (-28%)
+const ARMOR_DR := 0.30 # intrinsic shield-active damage reduction (-30%)
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.5
 
-const EXCLUDED := ["velocity", "rebound", "homing"]
+const EXCLUDED := ["velocity", "rebound", "homing", "pierce"]
 
 var _cleave_cd := 0.0
 var _cleave_count := 0
+var _twin_slash_timer := 0.0
+var _twin_slash_dir := Vector2.UP
 var _throw_cd := 0.0
+var _vortex_throw_cd := 0.0
 var _orbit_angle := 0.0
 var _orbit_tick := 0.0
 var player_axes := 0
-var enemy_marks: Dictionary = {} # enemy_id -> int (1..4)
+var enemy_marks: Dictionary = {} # enemy_id -> int (1..4 or 6)
 var slashes: Array[Dictionary] = [] # [{pos, angle, life, max_life, radius, full}]
-var thrown_axes: Array[Dictionary] = [] # [{pos, vel, life, hit, spin}]
+var thrown_axes: Array[Dictionary] = [] # [{pos, vel, life, hit, spin, pierce, forced_crit}]
 
 var ult_time := 0.0
 var _saved_player_axes := 0
 var _saved_enemy_marks: Dictionary = {}
 var _revive_ready_at := -999.0
 var _revive_due := false
+
+func _su(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func _max_enemy_marks() -> int:
+	return 6 if _su("su_valkyrie_orbit") else MAX_ENEMY_MARKS
+
+func _max_player_axes() -> int:
+	return 12 if _su("su_valkyrie_orbit") else MAX_PLAYER_AXES
 
 func own_gun() -> bool:
 	return true
@@ -66,17 +78,35 @@ func excluded(card: Dictionary) -> bool:
 func has_ultimate() -> bool:
 	return true
 
+func ult_charge_factor() -> float:
+	return 1.40 if _su("su_valkyrie_vortex") else 1.0
+
 func on_damage_taken_scale() -> float:
-	return 1.0 - ARMOR_DR
+	# Armor DR only applies while shield is active (-30% base, -60% with su_valkyrie_thorns)
+	if float(s.shield) > 0.0 and float(s.shield_lock) <= 0.0:
+		return 1.0 - (0.60 if _su("su_valkyrie_thorns") else ARMOR_DR)
+	return 1.0
+
+func on_ram(enemy: Dictionary, _amount: float) -> void:
+	if _su("su_valkyrie_thorns") and float(enemy.hp) > 0.0:
+		s.Effects.hit(s, "su_valkyrie_thorns", enemy, float(s.attack_damage()) * 2.00, true, false, "")
+
+func catch_shot(_shot: Dictionary, _previous: Vector2) -> bool:
+	return ult_time > 0.0 and _su("su_valkyrie_vortex") and player_axes > 0
+
+func on_laser(_owner_id: int, _hazard: Dictionary) -> bool:
+	return ult_time > 0.0 and _su("su_valkyrie_vortex") and player_axes > 0
 
 func _apply_mark(enemy: Dictionary, add_player_axe: bool = true) -> void:
 	var eid := int(enemy.id)
 	if eid <= 0: return
 	var cur := int(enemy_marks.get(eid, 0))
-	var next := MAX_ENEMY_MARKS if ult_time > 0.0 else mini(MAX_ENEMY_MARKS, cur + 1)
+	var max_m := _max_enemy_marks()
+	var next := max_m if ult_time > 0.0 else mini(max_m, cur + 1)
 	enemy_marks[eid] = next
 	if add_player_axe:
-		player_axes = MAX_PLAYER_AXES if ult_time > 0.0 else mini(MAX_PLAYER_AXES, player_axes + 1)
+		var max_p := _max_player_axes()
+		player_axes = max_p if ult_time > 0.0 else mini(max_p, player_axes + 1)
 
 func fire(target: Dictionary, dt: float) -> void:
 	_cleave_cd -= dt
@@ -89,16 +119,25 @@ func fire(target: Dictionary, dt: float) -> void:
 	if dir.length_squared() < 0.001: dir = Vector2.UP
 	dir = dir.normalized()
 	s.aim = dir
-	var arc_angle := dir.angle()
+	var twin := _su("su_valkyrie_twin")
+	_perform_cleave(dir, 1.10 if twin else CLEAVE_DMG)
+	if twin:
+		_twin_slash_timer = 0.11
+		_twin_slash_dir = dir
 	var full_360 := float(s.stat("perk_valkyrie_30a")) > 0.0
-	var reach := CLEAVE_RANGE * (1.0 + float(s.meta_trait("mech_cleave_r")))
-	slashes.append({"pos": p, "angle": arc_angle, "life": 0.22, "max_life": 0.22, "radius": reach, "full": full_360})
-	s.event.emit("shoot")
 	_cleave_count += 1
 	if full_360 and _cleave_count % 3 == 0:
 		_spawn_thrown_axe(Vector2(target.pos))
 
-	var dmg_base := float(s.attack_damage()) * CLEAVE_DMG * (1.20 if full_360 else 1.0)
+func _perform_cleave(dir: Vector2, dmg_mult: float) -> void:
+	var p := Vector2(s.player)
+	var arc_angle := dir.angle()
+	var full_360 := float(s.stat("perk_valkyrie_30a")) > 0.0
+	var reach := CLEAVE_RANGE * (1.0 + float(s.meta_trait("mech_cleave_r"))) * (1.30 if _su("su_valkyrie_twin") else 1.0)
+	slashes.append({"pos": p, "angle": arc_angle, "life": 0.22, "max_life": 0.22, "radius": reach, "full": full_360})
+	s.event.emit("shoot")
+
+	var dmg_base := float(s.attack_damage()) * dmg_mult * (1.20 if full_360 else 1.0)
 	var hit_any := false
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
@@ -119,11 +158,11 @@ func fire(target: Dictionary, dt: float) -> void:
 	if hit_any and not s.enemies.is_empty():
 		s.Hack.on_attack(s, s.enemies[0])
 
-## Right-click / Ship action: Aim-assisted guaranteed-crit axe throw!
+## Right-click / Ship action: No cooldown; consumes 1 player orbiting axe to throw! (Cannot throw at 0 axes.)
 func ship_action(at: Vector2) -> bool:
-	if _throw_cd > 0.0 or s.dying or s.over: return false
-	var speed_mult := ULT_THROW_SPEED if ult_time > 0.0 else 1.0
-	_throw_cd = (THROW_CD / maxf(0.4, float(s.rate_scale()))) / speed_mult
+	if _throw_cd > 0.0 or player_axes <= 0 or s.dying or s.over: return false
+	_throw_cd = THROW_CD
+	player_axes -= 1
 	_spawn_thrown_axe(at)
 	s.event.emit("shoot")
 	return true
@@ -145,7 +184,9 @@ func _spawn_thrown_axe(at: Vector2) -> void:
 	if dir.length_squared() < 0.001: dir = Vector2.UP
 	dir = dir.normalized()
 	var spd := THROW_SPEED * speed_mult
-	thrown_axes.append({"pos": p + dir * 18.0, "vel": dir * spd, "life": THROW_RANGE / spd, "hit": {}, "spin": 0.0})
+	var piercing := _su("su_valkyrie_pierce")
+	thrown_axes.append({"pos": p + dir * 18.0, "vel": dir * spd, "life": THROW_RANGE / spd, "hit": {}, "spin": 0.0,
+		"pierce": piercing, "forced_crit": piercing})
 
 func step(dt: float) -> void:
 	if _revive_due and not s.dying and not s.over:
@@ -155,6 +196,41 @@ func step(dt: float) -> void:
 		if ult_time <= 0.0: ultimate()
 		else: ult_time = maxf(ult_time, ult_total())
 	_throw_cd = maxf(0.0, _throw_cd - dt)
+	if _twin_slash_timer > 0.0:
+		_twin_slash_timer = maxf(0.0, _twin_slash_timer - dt)
+		if _twin_slash_timer <= 0.0 and not s.dying and not s.over:
+			_perform_cleave(_twin_slash_dir, 1.10)
+	# su_valkyrie_vortex: during ult, orbiting axes intercept nearby hostile shots & throw free mark axes every 0.1s!
+	if ult_time > 0.0 and _su("su_valkyrie_vortex"):
+		if player_axes > 0:
+			var p := Vector2(s.player)
+			for hi in range(s.hostile.size() - 1, -1, -1):
+				var h: Dictionary = s.hostile[hi]
+				var hp_v := Vector2(h.pos)
+				var blocked := false
+				for idx in player_axes:
+					var ang := _orbit_angle + TAU * float(idx) / float(player_axes)
+					var ax_pos := p + Vector2.from_angle(ang) * PLAYER_ORBIT_R
+					if ax_pos.distance_to(hp_v) <= 28.0 + float(h.get("radius", 6.0)):
+						blocked = true
+						break
+				if blocked:
+					s.effect.emit("spark", hp_v, Vector2.ZERO, 12.0)
+					s.hostile.remove_at(hi)
+		_vortex_throw_cd -= dt
+		if _vortex_throw_cd <= 0.0:
+			_vortex_throw_cd = 0.10
+			var best_e: Dictionary = {}
+			var best_d := INF
+			var p := Vector2(s.player)
+			for e: Dictionary in s.enemies:
+				if float(e.hp) <= 0.0 or int(enemy_marks.get(int(e.id), 0)) > 0: continue
+				var d := p.distance_squared_to(Vector2(e.pos))
+				if d < best_d:
+					best_d = d
+					best_e = e
+			if not best_e.is_empty():
+				_spawn_thrown_axe(Vector2(best_e.pos))
 	var frenzy := float(s.stat("perk_valkyrie_20a")) > 0.0 and player_axes >= 4
 	var orbit_mult := (ULT_ORBIT_SPEED if ult_time > 0.0 else 1.0) * (1.0 + float(s.meta_trait("mech_orbit_spd"))) * (1.40 if frenzy else 1.0)
 	var orbit_spd := 4.4 * orbit_mult
@@ -165,27 +241,31 @@ func step(dt: float) -> void:
 		slashes[i].life = float(slashes[i].life) - dt
 		if float(slashes[i].life) <= 0.0: slashes.remove_at(i)
 
-	# Step thrown axes (guaranteed CRIT + Mark!)
+	# Step thrown axes (infinite pierce & guaranteed crit only with su_valkyrie_pierce!)
 	for i in range(thrown_axes.size() - 1, -1, -1):
 		var axe: Dictionary = thrown_axes[i]
 		axe.life = float(axe.life) - dt
 		axe.pos = Vector2(axe.pos) + Vector2(axe.vel) * dt
 		axe.spin = float(axe.spin) + 18.0 * dt
 		var hit_map: Dictionary = axe.hit
+		var piercing := bool(axe.get("pierce", false))
+		var consumed := false
 		for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 			if float(enemy.hp) <= 0.0: continue
 			var eid := int(enemy.id)
 			if hit_map.has(eid): continue
 			if Vector2(axe.pos).distance_to(Vector2(enemy.pos)) <= float(enemy.radius) + 18.0:
 				hit_map[eid] = true
-				var max_marked := int(enemy_marks.get(eid, 0)) >= MAX_ENEMY_MARKS
+				var max_marked := int(enemy_marks.get(eid, 0)) >= _max_enemy_marks()
 				var exec_throw := max_marked and float(s.stat("perk_valkyrie_20b")) > 0.0
-				var dmg := float(s.attack_damage()) * THROW_DMG * (1.0 + float(s.meta_trait("mech_throw_dmg"))) * (1.80 if exec_throw else 1.0) * (2.0 + 0.01 * float(s.stat("crit_dmg")))
+				var is_crit: bool = bool(axe.get("forced_crit", false)) or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
+				var crit_mult := (2.0 + 0.01 * float(s.stat("crit_dmg"))) if is_crit else 1.0
+				var dmg := float(s.attack_damage()) * THROW_DMG * (1.0 + float(s.meta_trait("mech_throw_dmg"))) * (1.80 if exec_throw else 1.0) * crit_mult
 				if eid < 0:
 					s.BossSpecial.hit_core(s, enemy, dmg)
 				else:
 					s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": Vector2(axe.vel), "damage": dmg, "radius": 18.0,
-						"hit": {}, "pierce": 99, "age": 0.0, "crit": true, "src": "main"}), enemy)
+						"hit": {}, "pierce": 99 if piercing else 0, "age": 0.0, "crit": is_crit, "src": "main"}), enemy)
 					if exec_throw:
 						var epos := Vector2(enemy.pos)
 						var bdmg := float(s.attack_damage()) * 1.50
@@ -195,7 +275,10 @@ func step(dt: float) -> void:
 							if epos.distance_to(Vector2(other.pos)) <= 110.0 + float(other.radius):
 								s.Effects.hit(s, "perk_valkyrie_20b", other, bdmg, true, false, "blast")
 					_apply_mark(enemy, true)
-		if float(axe.life) <= 0.0:
+				if not piercing:
+					consumed = true
+					break
+		if consumed or float(axe.life) <= 0.0:
 			thrown_axes.remove_at(i)
 
 	# Clean up dead enemy marks & tick orbiting axes
@@ -242,10 +325,12 @@ func ultimate() -> void:
 	_saved_player_axes = player_axes
 	_saved_enemy_marks = enemy_marks.duplicate()
 	ult_time = ult_total()
-	player_axes = MAX_PLAYER_AXES
+	_vortex_throw_cd = 0.0
+	player_axes = _max_player_axes()
+	var max_m := _max_enemy_marks()
 	for eid_v: Variant in enemy_marks.keys():
 		if int(enemy_marks[eid_v]) > 0:
-			enemy_marks[eid_v] = MAX_ENEMY_MARKS
+			enemy_marks[eid_v] = max_m
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -263,7 +348,8 @@ func ult_left() -> float:
 	return ult_time
 
 func ult_total() -> float:
-	return ULT_TIME + float(s.meta_trait("ult_dur"))
+	var base := 2.0 if _su("su_valkyrie_vortex") else ULT_TIME
+	return base + float(s.meta_trait("ult_dur"))
 
 func _draw_axe(canvas: Node2D, at: Vector2, rot: float, scale_k: float, col: Color) -> void:
 	var f := Vector2.from_angle(rot)

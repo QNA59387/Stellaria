@@ -88,6 +88,7 @@ static func initialize(e: Dictionary) -> void:
 static func begin(s: RefCounted, kind: int) -> Dictionary:
 	if kind not in KINDS or fighting(s): return {}
 	if (kind == 13 and s.mid_boss_spawned) or (kind == 14 and s.final_boss_spawned): return {}
+	if s.ship_module != null: s.ship_module.on_boss_spawning(kind)
 	# A clean duel also cancels deferred ordinary spawns and lingering hazards.
 	# Do not award kills/discovery for enemies removed by a boss entrance.
 	s.enemies.clear(); s.hostile.clear(); s.temporal_summons.clear()

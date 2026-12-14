@@ -46,12 +46,27 @@ var _revive_ready_at := -999.0
 var _revive_due := false
 var beams: Array[Dictionary] = [] # [{from, to, width, life, max_life, full}]
 
-# Ultimate state: 0 = idle, 1 = shrinking (3.0s), 2 = blackout (1.0s)
+# Ultimate state: 0 = idle, 1 = shrinking (3.0s or 1.5s), 2 = blackout (1.0s)
 var ult_phase := 0
 var ult_timer := 0.0
 var ult_radius := ULT_START_RADIUS
 var ult_flash := 0.0
+var _ult_hit_shield := 0
 var _ult_tick_map: Dictionary = {} # enemy_id -> cooldown
+
+func _su(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func _is_still() -> bool:
+	return Vector2(s.velocity).length() < 18.0 and float(s.dash_time) <= 0.0
+
+func _max_charge() -> float:
+	if _su("su_nova_core_overcharge"): return 1.50
+	if _su("su_nova_core_still") and _is_still(): return 1.25
+	return 1.0
+
+func _ult_shrink_time() -> float:
+	return 1.5 if _su("su_nova_core_collapse") else ULT_SHRINK_TIME
 
 func own_gun() -> bool:
 	return true
@@ -63,10 +78,19 @@ func has_ultimate() -> bool:
 	return true
 
 func block_dash() -> bool:
-	return ult_phase > 0
+	return ult_phase > 0 and not _su("su_nova_core_collapse")
+
+func on_damage_taken_scale() -> float:
+	if _su("su_nova_core_still") and _is_still():
+		return 0.70
+	return 1.0
 
 func on_player_hit(_amount: float) -> void:
 	if ult_phase > 0:
+		if _ult_hit_shield > 0:
+			_ult_hit_shield -= 1
+			s.feedback.emit("phase", s.player)
+			return
 		ult_phase = 0
 		ult_timer = 0.0
 		_ult_tick_map.clear()
@@ -74,7 +98,10 @@ func on_player_hit(_amount: float) -> void:
 
 func _still_bonus() -> float:
 	var max_b := STILL_MAX_BONUS + float(s.meta_trait("mech_still"))
-	return 1.0 + max_b * clampf(_still_time / STILL_RAMP, 0.0, 1.0)
+	var ratio := clampf(_still_time / STILL_RAMP, 0.0, 1.0)
+	if _su("su_nova_core_still"):
+		ratio = maxf(0.50, ratio)
+	return 1.0 + max_b * ratio
 
 func rate_factor() -> float:
 	return _still_bonus()
@@ -82,11 +109,18 @@ func rate_factor() -> float:
 func _charge_rate() -> float:
 	var rate_s: float = float(s.rate_scale()) * _still_bonus() * float(s.Synergy.crisis_rate(s))
 	rate_s *= 1.0 + float(s.meta_trait("mech_charge"))
+	if _su("su_nova_core_fast"): rate_s *= 1.35
 	if _intercept_boost > 0.0: rate_s *= 1.25
 	return maxf(0.25, rate_s) / CHARGE_TIME
 
 func _estimated_damage(u: float) -> float:
-	var mult := lerpf(MIN_DMG_MULT, MAX_DMG_MULT, clampf(u, 0.0, 1.0))
+	var min_m := 1.00 if _su("su_nova_core_fast") else MIN_DMG_MULT
+	var base_u := clampf(u, 0.0, 1.0)
+	var mult := lerpf(min_m, MAX_DMG_MULT, base_u)
+	if u > 1.0:
+		# Smooth overcharge scaling: 1.0 -> 1.50 grants up to +55% final damage (1.25 -> +27.5%)
+		var oc := clampf((u - 1.0) / 0.50, 0.0, 1.0)
+		mult *= 1.0 + 0.55 * oc
 	return float(s.attack_damage()) * mult * (1.0 + 0.30 * float(s.stat("plasma")))
 
 func fire_state(firing: bool, target: Dictionary, mouse: Vector2, dt: float) -> void:
@@ -101,12 +135,13 @@ func fire_state(firing: bool, target: Dictionary, mouse: Vector2, dt: float) -> 
 		s.aim = _last_dir
 
 	var auto_mode := String(s.fire_mode) != "manual"
+	var cap := _max_charge()
 	if firing and (not auto_mode or not target.is_empty()):
-		charge = minf(1.0, charge + _charge_rate() * dt)
+		charge = minf(cap, charge + _charge_rate() * dt)
 		_was_holding = true
 		if auto_mode and not target.is_empty():
-			# Smart Auto-Fire: usually charges to 100%, releases early (>= 0.45) if target is low HP & no boss/tough enemy behind
-			var release_now := charge >= 0.999
+			# Smart Auto-Fire: usually charges to max cap, releases early (>= 0.45) if target is low HP & few enemies
+			var release_now := charge >= cap - 0.001
 			if not release_now and charge >= 0.45:
 				var hp_t := float(target.get("hp", 999999.0))
 				var is_boss := int(target.get("kind", 0)) in [13, 14, 26]
@@ -123,7 +158,7 @@ func fire_state(firing: bool, target: Dictionary, mouse: Vector2, dt: float) -> 
 		_was_holding = false
 
 func _release_laser(dir: Vector2, u: float) -> void:
-	var power := clampf(u, MIN_RELEASE, 1.0)
+	var power := clampf(u, MIN_RELEASE, _max_charge())
 	var full := power >= 0.985
 	_fire_single_laser(dir, power, full, 1.0)
 	# Tier 30 A perk (삼중 플라즈마): full charge fires 2 side beams at +/- 12 deg (55% dmg, intercepts bullets)
@@ -135,7 +170,11 @@ func _release_laser(dir: Vector2, u: float) -> void:
 
 func _fire_single_laser(dir: Vector2, power: float, full: bool, share: float) -> void:
 	var width_scale := 1.0 + float(s.meta_trait("mech_width"))
-	var width := lerpf(MIN_WIDTH, MAX_WIDTH, power) * width_scale * (0.72 if share < 1.0 else 1.0)
+	if full and _su("su_nova_core_intercept"): width_scale *= 1.20
+	if power > 1.0:
+		var oc := clampf((power - 1.0) / 0.50, 0.0, 1.0)
+		width_scale *= 1.0 + 0.35 * oc
+	var width := lerpf(MIN_WIDTH, MAX_WIDTH, clampf(power, 0.0, 1.0)) * width_scale * (0.72 if share < 1.0 else 1.0)
 	var hit_r := width * 0.65
 	var from := Vector2(s.player) + dir * 20.0
 	var to := from + dir * BEAM_REACH
@@ -157,6 +196,8 @@ func _fire_single_laser(dir: Vector2, power: float, full: bool, share: float) ->
 				cleared += 1
 		if cleared > 0:
 			s.feedback.emit("phase", from + dir * 60.0)
+			if _su("su_nova_core_intercept"):
+				s.add_ult(0.8 * float(cleared))
 			# Tier 20 A perk (광자 방벽): +3 shield per intercepted shot + 3s charge speed boost
 			if float(s.stat("perk_nova_core_20a")) > 0.0:
 				var max_sh := float(s.stat("shield"))
@@ -199,10 +240,12 @@ func step(dt: float) -> void:
 			if Vector2(s.player).distance_to(Vector2(enemy.pos)) <= REVIVE_RADIUS + float(enemy.radius):
 				s.Effects.hit(s, "perk_nova_core_30b", enemy, rdmg, true, true, "blast")
 	_intercept_boost = maxf(0.0, _intercept_boost - dt)
-	if Vector2(s.velocity).length() < 18.0 and float(s.dash_time) <= 0.0:
+	if _is_still():
 		_still_time = minf(STILL_RAMP, _still_time + dt)
 	else:
-		_still_time = maxf(0.0, _still_time - dt * 2.2)
+		# su_nova_core_still: decays smoothly over 2.0s instead of dropping immediately
+		var decay := (STILL_RAMP / 2.0) if _su("su_nova_core_still") else 2.2
+		_still_time = maxf(0.0, _still_time - dt * decay)
 	for i in range(beams.size() - 1, -1, -1):
 		beams[i].life = float(beams[i].life) - dt
 		if float(beams[i].life) <= 0.0: beams.remove_at(i)
@@ -218,15 +261,16 @@ func save_from_death() -> bool:
 
 func ultimate() -> void:
 	ult_phase = 1
-	ult_timer = ULT_SHRINK_TIME
+	ult_timer = _ult_shrink_time()
 	ult_radius = ULT_START_RADIUS
+	_ult_hit_shield = 1 if _su("su_nova_core_collapse") else 0
 	_ult_tick_map.clear()
 
 func step_ultimate(dt: float) -> void:
 	if ult_phase == 0: return
 	if ult_phase == 1:
 		ult_timer = maxf(0.0, ult_timer - dt)
-		var prog := 1.0 - ult_timer / ULT_SHRINK_TIME
+		var prog := 1.0 - ult_timer / _ult_shrink_time()
 		# Slowly at first, then sharply accelerating toward ship center (prog^2.2)
 		ult_radius = lerpf(ULT_START_RADIUS, 26.0, pow(clampf(prog, 0.0, 1.0), 2.2))
 		var center := Vector2(s.player)
@@ -284,7 +328,7 @@ func ult_left() -> float:
 	return 0.0
 
 func ult_total() -> float:
-	return ULT_SHRINK_TIME + ULT_BLACKOUT_TIME
+	return _ult_shrink_time() + ULT_BLACKOUT_TIME
 
 func draw_ground(canvas: Node2D) -> void:
 	if ult_phase == 1:

@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-14",
-    "scope": "Ship renames (제피르, 오버라이드; 리퍼/발키리 kept) + 12 bespoke perks (including Tier 30 B 120s revives) + 36 level special upgrades (204 total across 17 ships) for nova_core, valkyrie, eclipse complete on claude/project-thread-3jk0w6. Awaiting user confirmation on rebalanced Start Upgrades (1..5) for nova_core, valkyrie, eclipse.",
+    "scope": "All 17 ships now have complete Start Upgrades (85 total), Bespoke Perks with Tier-30B Revives, and 12-level Special Upgrades (204 total), plus Valkyrie base rework (HP 60, shield-active DR, axe-consuming throw, pierce excluded) and Eclipse pre-boss auto-detonation (excluding rusher 26) on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

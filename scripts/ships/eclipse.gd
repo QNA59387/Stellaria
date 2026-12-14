@@ -23,7 +23,7 @@ const RAMP_MIN := 0.38
 const LIGHT_RATE := 4.4 # Swift-tier rapid fire
 const LIGHT_DMG := 0.62
 const LIGHT_TRAIL_LIFE := 0.20
-const LIGHT_TRAIL_DMG := 0.32
+const LIGHT_TRAIL_DMG := 0.10 # rebalanced base trail (su_eclipse_trail raises to 0.50s / 0.20)
 const LIGHT_RANGE := 860.0
 
 const DARK_RATE := 1.45
@@ -56,8 +56,13 @@ var ult_time := 0.0
 var ult_total_time := ULT_BASE_TIME
 var ult_ext_count := 0
 var eclipse_zones: Array[Dictionary] = [] # [{pos, radius, tick, ttl}]
+var _domino_queue: Array[Vector2] = []
+var _domino_cd := 0.0
 var _revive_ready_at := -999.0
 var _revive_due := false
+
+func _su(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
 
 func own_gun() -> bool:
 	return true
@@ -72,17 +77,19 @@ func _ramp_duration() -> float:
 	return maxf(0.8, RAMP_TIME * (1.0 - float(s.meta_trait("mech_ramp_fast"))))
 
 func _ramp_factor() -> float:
-	if ult_time > 0.0: return 1.0
+	if ult_time > 0.0 or _su("su_eclipse_fluid"): return 1.0
 	return lerpf(RAMP_MIN, 1.0, clampf(ramp_timer / _ramp_duration(), 0.0, 1.0))
 
-## Instant Light <-> Dark stance switch (0.5s attack lockout + 3s ramp; Tier 30 A perk skips lockout & enables 2.5s dual fire!).
+## Instant Light <-> Dark stance switch (su_eclipse_fluid: 0s lock & 0s ramp; perk_eclipse_30a: 3s dual fire + 0.5 dash).
 func ship_action(_at: Vector2) -> bool:
 	if s.dying or s.over: return false
 	stance = "dark" if stance == "light" else "light"
-	var dual_perk := float(s.stat("perk_eclipse_30a")) > 0.0
-	switch_lock = 0.0 if dual_perk else SWITCH_LOCK
-	if dual_perk: _dual_timer = 2.5
-	ramp_timer = 0.0
+	var fluid := _su("su_eclipse_fluid")
+	switch_lock = 0.0 if fluid else SWITCH_LOCK
+	ramp_timer = _ramp_duration() if fluid else 0.0
+	if float(s.stat("perk_eclipse_30a")) > 0.0:
+		_dual_timer = 3.0
+		s.stamina = minf(float(s.max_stamina()), float(s.stamina) + float(s.CELL) * 0.5)
 	s.feedback.emit("phase", s.player)
 	s.event.emit("dash")
 	return true
@@ -115,13 +122,13 @@ func fire(target: Dictionary, dt: float) -> void:
 		_light_cd -= dt
 		if _light_cd <= 0.0:
 			_light_cd = 1.0 / (LIGHT_RATE * rf)
-			var l_share := 0.55 if (dual and ult_time <= 0.0 and stance != "light") else 1.0
+			var l_share := 0.70 if (dual and ult_time <= 0.0 and stance != "light") else 1.0
 			_fire_light_beam(target, l_share)
 	if do_dark:
 		_dark_cd -= dt
 		if _dark_cd <= 0.0:
 			_dark_cd = 1.0 / (DARK_RATE * rf)
-			var d_share := 0.55 if (dual and ult_time <= 0.0 and stance != "dark") else 1.0
+			var d_share := 0.70 if (dual and ult_time <= 0.0 and stance != "dark") else 1.0
 			_fire_dark_volley(target, d_share)
 
 func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
@@ -133,7 +140,8 @@ func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
 	s.aim = dir
 	var from := p + dir * 18.0
 	var to := from + dir * LIGHT_RANGE
-	var t_life := LIGHT_TRAIL_LIFE + float(s.meta_trait("mech_trail_life"))
+	var base_life := 0.50 if _su("su_eclipse_trail") else LIGHT_TRAIL_LIFE
+	var t_life := base_life + float(s.meta_trait("mech_trail_life"))
 	light_trails.append({"from": from, "to": to, "life": t_life, "max_life": t_life, "tick": 0.05})
 	s.event.emit("shoot")
 
@@ -178,8 +186,9 @@ func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
 		targets.append(e)
 	targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return origin.distance_squared_to(Vector2(a.pos)) < origin.distance_squared_to(Vector2(b.pos)))
+	var chain_cap := 5 if _su("su_eclipse_resonance") else 3
 	var chain: Array[Dictionary] = []
-	for i in mini(3, targets.size()):
+	for i in mini(chain_cap, targets.size()):
 		chain.append({"id": int(targets[i].id), "pos": Vector2(targets[i].pos)})
 	if chain.is_empty(): return
 	var first_pos := Vector2(chain[0].pos)
@@ -192,6 +201,7 @@ func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
 		"t": 0.0,
 		"pos": origin,
 		"curve_sign": sign_c,
+		"bend": 0.48,
 		"chain": chain,
 		"chain_idx": 0,
 		"hit": {skip_id: true},
@@ -199,7 +209,8 @@ func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
 	})
 
 func _fire_dark_volley(target: Dictionary, share: float = 1.0) -> void:
-	var targets := _pick_screen_targets(target, 3)
+	var volley_cnt := 4 if _su("su_eclipse_curve") else 3
+	var targets := _pick_screen_targets(target, volley_cnt)
 	if targets.is_empty(): return
 	var p := Vector2(s.player)
 	s.event.emit("shoot")
@@ -207,15 +218,17 @@ func _fire_dark_volley(target: Dictionary, share: float = 1.0) -> void:
 		var e := targets[idx]
 		var sign_c := -1.0 if idx % 2 == 0 else 1.0
 		var ep := Vector2(e.pos)
+		var bend_mag := 0.52 + 0.14 * float(idx) # outer curved shots bend harder
 		dark_shots.append({
 			"mode": "approach",
 			"target_id": int(e.id),
 			"p0": p,
 			"p2": ep,
-			"ctrl": _curve_control(p, ep, sign_c * 0.52),
+			"ctrl": _curve_control(p, ep, sign_c * bend_mag),
 			"t": 0.0,
 			"pos": p,
 			"curve_sign": sign_c,
+			"bend": bend_mag,
 			"share": share,
 			"hit": {},
 			"trail": PackedVector2Array([p]),
@@ -247,14 +260,23 @@ func step(dt: float) -> void:
 	else:
 		ramp_timer = minf(_ramp_duration(), ramp_timer + dt)
 
-	# 0.2s Light afterimage trails hurt enemies crossing them
+	# Step domino zone explosions (0.03s interval, no cap, no decay!)
+	if not _domino_queue.is_empty():
+		_domino_cd -= dt
+		while _domino_cd <= 0.0 and not _domino_queue.is_empty():
+			var zpos: Vector2 = _domino_queue.pop_front()
+			_detonate_eclipse_zone(zpos)
+			_domino_cd += 0.03
+
+	# Light afterimage trails hurt enemies crossing them (0.08s tick preserved)
+	var trail_dmg_mult := 0.20 if _su("su_eclipse_trail") else LIGHT_TRAIL_DMG
 	for i in range(light_trails.size() - 1, -1, -1):
 		var tr: Dictionary = light_trails[i]
 		tr.life = float(tr.life) - dt
 		tr.tick = float(tr.tick) - dt
 		if float(tr.tick) <= 0.0:
 			tr.tick = 0.08
-			var tdmg := float(s.attack_damage()) * LIGHT_TRAIL_DMG
+			var tdmg := float(s.attack_damage()) * trail_dmg_mult
 			for e: Dictionary in s.enemies.duplicate():
 				if float(e.hp) <= 0.0: continue
 				if s.segment_hits(Vector2(tr.from), Vector2(tr.to), Vector2(e.pos), float(e.radius) + 7.0):
@@ -310,6 +332,11 @@ func step(dt: float) -> void:
 			var prev_mark := String(marks.get(eid, ""))
 			var combo_m := DARK_COMBO_BONUS + float(s.meta_trait("mech_combo_dmg"))
 			var mult := combo_m if (mode == "approach" and prev_mark == "light") else 1.0
+			if _su("su_eclipse_resonance") and mode in ["uturn_hit", "return"]:
+				mult *= 1.30
+			if _su("su_eclipse_curve"):
+				var bend_val := clampf(float(b.get("bend", 0.52)) / 0.90, 0.0, 1.0)
+				mult *= 1.0 + 0.30 * bend_val
 			var dmg := float(s.attack_damage()) * DARK_DMG * float(b.get("share", 1.0)) * mult * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
 			if eid < 0:
 				s.BossSpecial.hit_core(s, enemy, dmg)
@@ -421,8 +448,39 @@ func on_kill(enemy: Dictionary) -> void:
 		eclipse_zones.append({"pos": Vector2(enemy.pos), "radius": ULT_ZONE_RADIUS, "tick": 0.0})
 		s.effect.emit("ultimate", Vector2(enemy.pos), Vector2.ZERO, ULT_ZONE_RADIUS)
 
+func _detonate_eclipse_zone(zpos: Vector2) -> void:
+	var dmg := float(s.attack_damage()) * 1.80
+	s.effect.emit("enemy_explosion", zpos, Vector2.ZERO, 115.0)
+	for e: Dictionary in (s.enemies + s.boss_cores).duplicate():
+		if float(e.hp) <= 0.0: continue
+		if zpos.distance_to(Vector2(e.pos)) <= 115.0 + float(e.radius):
+			if int(e.id) < 0: s.BossSpecial.hit_core(s, e, dmg)
+			else: s.Effects.hit(s, "su_eclipse_domino", e, dmg, true, false, "blast")
+
+func _flush_zones_for_domino(instant: bool) -> void:
+	var popped: Array[Vector2] = []
+	for i in range(eclipse_zones.size() - 1, -1, -1):
+		if not bool(eclipse_zones[i].get("revive", false)):
+			popped.append(Vector2(eclipse_zones[i].pos))
+			eclipse_zones.remove_at(i)
+	if instant:
+		while not _domino_queue.is_empty():
+			_detonate_eclipse_zone(_domino_queue.pop_front())
+		for zp: Vector2 in popped:
+			_detonate_eclipse_zone(zp)
+	elif _su("su_eclipse_domino"):
+		for zp: Vector2 in popped:
+			_domino_queue.append(zp)
+		_domino_cd = 0.0
+
+## Auto-detonates lingering zones right BEFORE a real boss (mid-boss 13 / final-boss 14) enters (never for rusher 26).
+func on_boss_spawning(kind: int) -> void:
+	if kind in [13, 14] and _su("su_eclipse_domino"):
+		_flush_zones_for_domino(true)
+
 func ultimate() -> void:
-	ult_time = ULT_BASE_TIME + float(s.meta_trait("ult_dur"))
+	var base_t := 6.0 if _su("su_eclipse_domino") else ULT_BASE_TIME
+	ult_time = base_t + float(s.meta_trait("ult_dur"))
 	ult_total_time = ult_time
 	ult_ext_count = 0
 	for i in range(eclipse_zones.size() - 1, -1, -1):
@@ -434,8 +492,7 @@ func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
 	ult_time = maxf(0.0, ult_time - dt)
 	if ult_time <= 0.0:
-		for i in range(eclipse_zones.size() - 1, -1, -1):
-			if not bool(eclipse_zones[i].get("revive", false)): eclipse_zones.remove_at(i)
+		_flush_zones_for_domino(false)
 
 func ult_left() -> float:
 	return ult_time

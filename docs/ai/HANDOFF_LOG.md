@@ -2740,3 +2740,21 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User approval of rebalanced Start Upgrades 1..5 for `nova_core`, `valkyrie`, `eclipse`, then implement them in `start_upgrades.gd` and the 3 ship modules.
 - Recommended model: Gemini 4 Neon (High) for implementing the 15 Start Upgrades with full combat mechanics & tests.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+## 2026-12-14 — NEW3-START-UPGRADES-15 — Antigravity Gemini 4 Neon (High)
+
+- Objective: Implement all 15 user-approved Start Upgrades (1..5 each) for `nova_core`, `valkyrie`, and `eclipse`, plus Valkyrie base rework (HP 60, shield-active -30% DR, no-CD orbiting-axe-consuming throw, pierce exclusion), Eclipse base trail rebalance (10% -> 20% with SU2), `perk_eclipse_30a` deduplication, and `BossFlow.begin` pre-boss auto-detonation hook (excluding dimensional rusher kind 26).
+- Completed:
+  - `scripts/core/ships.gd`: Valkyrie base HP set to 60 (`hp: -40.0`) and updated description.
+  - `scripts/core/start_upgrades.gd`: Registered all 15 Start Upgrades across `nova_core`, `valkyrie`, and `eclipse` (85 total across 17 ships).
+  - `scripts/ships/ship_module.gd` & `scripts/combat/boss_flow.gd`: Added generic `on_boss_spawning(kind)` hook called right before real mid/final bosses (`13`/`14`) spawn, never for dimensional rusher (`26`).
+  - `scripts/ships/nova_core.gd`, `scripts/ships/valkyrie.gd`, `scripts/ships/eclipse.gd`, `scripts/combat/synergy.gd`: Implemented all 15 Start Upgrades + Valkyrie base rework + Eclipse base trail & `perk_eclipse_30a` updates.
+  - `tests/new_ships_and_meta_v2_test.gd` & `tests/start_upgrades_v2_test.gd`: Expanded coverage to all 17 ships and all 15 new start upgrades.
+- Files changed: `scripts/core/ships.gd`, `scripts/core/start_upgrades.gd`, `scripts/combat/synergy.gd`, `scripts/ships/ship_module.gd`, `scripts/combat/boss_flow.gd`, `scripts/ships/nova_core.gd`, `scripts/ships/valkyrie.gd`, `scripts/ships/eclipse.gd`, `tests/new_ships_and_meta_v2_test.gd`, `tests/start_upgrades_v2_test.gd`, `docs/ai/*`.
+- Tests performed: `new_ships_and_meta_v2_test.gd`, `start_upgrades_v2_test.gd`, `start_upgrades_test.gd`, `revive_rules_test.gd`, `perk_sets_test.gd`, `ship_traits_test.gd`, `ship_roster_test.gd`, `ship_branch_lint_test.gd`, Funplay `get_script_errors(res://scripts)`.
+- Results: All 8 suites 100% PASS (`new_ships_and_meta_v2` 67/0, `start_upgrades_v2` 194/0, `start_upgrades` 75/0, `revive_rules` 162/0, `perk_sets` 824/0, `ship_traits` 940/0, `ship_roster` 442/0, `ship_branch_lint` 16/0), Funplay `get_script_errors` 0 errors across 183 scripts.
+- Known issues: None.
+- Not verified: Live playtest feel check by user.
+- Recommended next action: User playtest of all 3 new ships' start upgrades/perks/traits, or move to next priority (e.g. online multiplayer backend, 3D ship conversion, or audio/BGM pass).
+- Recommended model: Gemini 4 Neon (Medium) for tuning/polish/UI tweaks; High for 3D ship pipeline or online server architecture.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
