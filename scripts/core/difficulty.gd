@@ -34,8 +34,8 @@ const TABLE := {
 	"hard": {"special": 1.0, "infected": true, "infected_chance": 2.0, "infected_hp": 1.5, "infected_early": false,
 		"boss_hp": 1.5, "cutter_hp": 1.0, "enemy_hp": 1.3, "enemy_damage": 1.3, "speed": 1.15, "cooldown": 0.8,
 		"dash_speed": 1.25, "dash_reach": 1.3, "early": 60.0, "no_plain": false, "cutters": 10, "cutter_gap": 2.0, "ai": 1.0, "reward": 1.5},
-	"impossible": {"special": 1.0, "infected": true, "infected_chance": 3.0, "infected_hp": 1.5, "infected_early": true,
-		"boss_hp": 2.0, "cutter_hp": 1.0, "enemy_hp": 1.6, "enemy_damage": 1.5, "speed": 1.25, "cooldown": 0.7,
+	"impossible": {"special": 1.0, "infected": true, "infected_chance": 3.0, "infected_hp": 2.2, "infected_early": true,
+		"boss_hp": 4.5, "cutter_hp": 2.5, "enemy_hp": 3.4, "enemy_damage": 2.8, "speed": 1.35, "cooldown": 0.60,
 		"dash_speed": 1.35, "dash_reach": 1.4, "early": 120.0, "no_plain": true, "cutters": 10, "cutter_gap": 2.0, "ai": 1.8, "reward": 2.5},
 }
 
@@ -63,14 +63,15 @@ const KIND_TRAITS_BASE := {
 	"plate_extra": 0, # 23 방패: extra plates (3 on 보통; they share the same arc of the orbit)
 	"wave_extra": 0, # 25 충격파: extra rings after the first, 0.7 s apart
 	"rush_rest": 1.0, # 26 차원 추격자: x the 2 s rest between rushes
+	"rush_warn": 1.0, # 26 차원 추격자: x the 1.35 s warning telegraph before rushing (never too short)
 }
 const KIND_TRAITS := {
 	"hard": {"dash_chain": 1, "chain_warn": 0.85, "single_speed": 1.25, "rapid_lead": 3, "spread_extra": 2, "laser_time": 1.25,
 		"laser_width": 1.2, "buff_period": 0.8, "lens_pull": 1.3, "mine_radius": 1.25, "prism_rings": 1, "pulse_extra": 8, "warp_extra": 4,
-		"comet_turn": 1.3, "hatch_extra": 1, "sniper_speed": 1.25, "plate_extra": 1, "wave_extra": 1, "rush_rest": 0.8},
+		"comet_turn": 1.3, "hatch_extra": 1, "sniper_speed": 1.25, "plate_extra": 1, "wave_extra": 1, "rush_rest": 0.8, "rush_warn": 0.78},
 	"impossible": {"dash_chain": 2, "chain_warn": 0.75, "single_speed": 1.4, "rapid_lead": 2, "spread_extra": 4, "laser_time": 1.4,
 		"laser_width": 1.35, "buff_period": 0.65, "lens_pull": 1.5, "mine_radius": 1.4, "prism_rings": 2, "pulse_extra": 12, "warp_extra": 6,
-		"comet_turn": 1.5, "hatch_extra": 2, "sniper_speed": 1.4, "plate_extra": 2, "wave_extra": 2, "rush_rest": 0.65},
+		"comet_turn": 1.5, "hatch_extra": 2, "sniper_speed": 1.4, "plate_extra": 2, "wave_extra": 2, "rush_rest": 0.55, "rush_warn": 0.65},
 }
 
 ## A meteor trait of run state `s`'s difficulty (the 보통 value when the state has none).

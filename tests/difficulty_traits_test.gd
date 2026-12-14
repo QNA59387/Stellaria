@@ -11,7 +11,7 @@ const TRAIT_OF := {4: "dash_chain", 5: "chain_warn", 6: "single_speed", 7: "rapi
 	10: "buff_period", 15: "lens_pull", 16: "mine_radius", 17: "prism_rings", 18: "pulse_extra", 19: "warp_extra", 20: "comet_turn",
 	21: "hatch_extra", 22: "sniper_speed", 23: "plate_extra", 25: "wave_extra", 26: "rush_rest"}
 ## Traits where a smaller number is the harder one.
-const SHRINK := ["chain_warn", "buff_period", "rush_rest", "rapid_lead"]
+const SHRINK := ["chain_warn", "buff_period", "rush_rest", "rush_warn", "rapid_lead"]
 const IDS := ["normal", "hard", "impossible"]
 var checks := 0
 var failures := 0
@@ -252,4 +252,12 @@ func specials() -> void:
 		e.pos = Vector2(1280.0 + float(e.radius) + 45.0, 360.0); e.velocity = Vector2(4200, 0)
 		Special.step_rush(s, e, 0.016)
 		return float(e.rush_timer) if String(e.rush_stage) == "chase" else -1.0)
-	check(near(rest[0], 2.0) and near(rest[1], 1.6) and near(rest[2], 1.3), "차원 추격자 rests 2 / 1.6 / 1.3 s (%s)" % [rest])
+	check(near(rest[0], 2.0) and near(rest[1], 1.6) and near(rest[2], 1.1), "차원 추격자 rests 2 / 1.6 / 1.1 s (%s)" % [rest])
+	# 26 차원 추격자: shorter (but fair, >= 0.75s) warning duration on 어려움 / 불가능.
+	var warn := per(func(id: String) -> float:
+		var s := fresh(id)
+		var e := place(s, 26)
+		e.rush_stage = "approach"; e.rush_entry = Vector2(0.0, 360.0); e.pos = Vector2(0.0, 360.0)
+		Special.step_rush(s, e, 0.016)
+		return float(e.warning) if String(e.rush_stage) == "warning" else -1.0)
+	check(near(warn[0], 1.35) and near(warn[1], 1.35 * 0.78) and near(warn[2], 1.35 * 0.65) and warn[2] >= 0.75, "차원 추격자 warn 1.35 / 1.05 / 0.88 s (%s)" % [warn])

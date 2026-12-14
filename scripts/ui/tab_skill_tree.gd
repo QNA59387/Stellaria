@@ -1,8 +1,8 @@
 extends Control
-## Tab 1: Interactive Constellation Graph Skill Tree (76 nodes across 4 radiating branches).
-## Features custom _draw() glowing neon parent->child edges, drag-to-pan, mouse-wheel zoom,
-## quick-focus branch buttons, 4 distinct node shapes (circle / hex / star keystone / gold gem capstone),
-## 5 presets, 10-gem reset, and right-side detail/invest inspector panel.
+## Tab 1: 4-Branch Vertical Tech Skill Tree (76 nodes split cleanly into 4 vertical branch tabs).
+## - Top Tabs: 화력·속성 / 전술·배속 / 생존·보스 / 방어·요새 — each renders top-to-bottom by prerequisite depth.
+## - Crisp orthogonal neon parent->child lines, readable tech cards (full Korean name + Lv/Cap + keystone/gem badges),
+##   smooth vertical scrolling (no zoom/pan hunting), 5 presets, 10-gem SP reset, and right-side detail inspector.
 
 const LobbyTheme = preload("res://scripts/ui/lobby_theme.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
@@ -11,24 +11,32 @@ const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
 
 signal meta_changed
 
+const NODE_W := 152.0
+const NODE_H := 58.0
+const COL_GAP := 16.0
+const ROW_H := 94.0
+const PAD_X := 24.0
+const PAD_Y := 26.0
+const BRANCH_ICONS := {"attack": "⚔ ", "utility": "⚡ ", "survival": "💚 ", "defense": "🛡 "}
+
 var _sp_lbl: Label
 var _status_lbl: Label
 var _preset_row: HBoxContainer
 var _branch_row: HBoxContainer
 var _reset_btn: Button
+var _scroll: ScrollContainer
 var _canvas: Control
 var _detail_title: Label
 var _detail_badge: Label
 var _detail_desc: Label
 var _detail_req: Label
 var _invest_btn: Button
-var _selected_id := "atk_1"
 
-var _pan := Vector2.ZERO
-var _zoom := 0.74
-var _dragging := false
-var _drag_last := Vector2.ZERO
+var _active_branch := "attack"
+var _selected_id := "atk_1"
 var _hovered_id := ""
+var _node_rects: Dictionary = {} # node_id -> Rect2
+var _branch_nodes: Array[Dictionary] = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -71,41 +79,36 @@ func _build() -> void:
 	_reset_btn.pressed.connect(_on_reset)
 	top.add_child(_reset_btn)
 
-	# Branch Quick-Focus Row + Zoom controls
+	# 4 Dedicated Tech-Branch Tabs
 	_branch_row = HBoxContainer.new()
-	_branch_row.add_theme_constant_override("separation", 6)
+	_branch_row.add_theme_constant_override("separation", 8)
 	col.add_child(_branch_row)
 
-	# Main split: Left interactive constellation graph + Right inspector panel
+	# Main split: Left Vertical Scrollable Tree + Right Inspector Panel
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 12)
 	col.add_child(body)
 
-	var canvas_frame := PanelContainer.new()
-	canvas_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	canvas_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	canvas_frame.clip_contents = true
-	canvas_frame.add_theme_stylebox_override("panel", LobbyTheme.box(Color(0.03, 0.04, 0.09, 0.92), Color(pal.accent, 0.45), 2, 12, 2, 2))
-	body.add_child(canvas_frame)
+	var tree_frame := PanelContainer.new()
+	tree_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tree_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tree_frame.clip_contents = true
+	tree_frame.add_theme_stylebox_override("panel", LobbyTheme.box(Color(0.03, 0.04, 0.09, 0.92), Color(pal.accent, 0.45), 2, 12, 4, 4))
+	body.add_child(tree_frame)
+
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	tree_frame.add_child(_scroll)
 
 	_canvas = Control.new()
 	_canvas.name = "SkillTreeCanvas"
-	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
-	_canvas.draw.connect(_draw_graph)
+	_canvas.draw.connect(_draw_vertical_tree)
 	_canvas.gui_input.connect(_on_canvas_input)
-	canvas_frame.add_child(_canvas)
-
-	var hint := Label.new()
-	hint.text = "드래그: 이동  ·  휠: 확대/축소  ·  클릭: 노드 선택  ·  더블클릭: 즉시 투자"
-	hint.position = Vector2(12, 8)
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.68, 0.76, 0.90, 0.8))
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.add_child(hint)
+	_scroll.add_child(_canvas)
 
 	# Right Inspector Panel
 	var side := PanelContainer.new()
@@ -136,6 +139,12 @@ func _build() -> void:
 	_detail_desc.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98))
 	scol.add_child(_detail_desc)
 
+	var tip := Label.new()
+	tip.text = "클릭: 상세 확인 · 더블클릭: 즉시 투자"
+	tip.add_theme_font_size_override("font_size", 11)
+	tip.add_theme_color_override("font_color", Color(0.65, 0.74, 0.88))
+	scol.add_child(tip)
+
 	_detail_req = Label.new()
 	_detail_req.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_req.add_theme_font_size_override("font_size", 13)
@@ -159,114 +168,147 @@ func _branch_color(bid: String) -> Color:
 		if String(b.id) == bid: return b.color
 	return Color("7fd6ff")
 
-func _world_to_screen(p: Vector2) -> Vector2:
-	return _canvas.size * 0.5 + (p + _pan) * _zoom
+func select_branch(bid: String) -> void:
+	_active_branch = bid
+	var nodes := SkillTree.nodes_in_branch(bid)
+	var cur := SkillTree.node_by_id(_selected_id)
+	if (cur.is_empty() or String(cur.get("branch", "")) != bid) and not nodes.is_empty():
+		_selected_id = String(nodes[0].id)
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
+		_scroll.scroll_horizontal = 0
+	refresh()
 
-func _screen_to_world(s: Vector2) -> Vector2:
-	return (s - _canvas.size * 0.5) / maxf(0.1, _zoom) - _pan
+## Computes a clean top-to-bottom vertical layout for the active branch sorted by parent order to avoid edge crossings.
+func _layout_active_branch() -> void:
+	_branch_nodes = SkillTree.nodes_in_branch(_active_branch)
+	_node_rects.clear()
+	if _branch_nodes.is_empty(): return
 
-func _node_radius(nd: Dictionary) -> float:
-	var k := String(nd.get("kind", "small"))
-	if k == "gem_cap": return 26.0
-	if k == "keystone": return 24.0
-	if k == "medium": return 19.0
-	return 15.0
+	var by_id: Dictionary = {}
+	for nd: Dictionary in _branch_nodes:
+		by_id[String(nd.id)] = nd
 
-func _pick_node_at(screen_pos: Vector2) -> String:
-	var best := ""
-	var best_d := 999999.0
-	for nd: Dictionary in SkillTree.NODES:
-		var sp := _world_to_screen(nd.pos)
-		var r := _node_radius(nd) * _zoom + 6.0
-		var d := screen_pos.distance_to(sp)
-		if d <= r and d < best_d:
-			best_d = d
-			best = String(nd.id)
-	return best
+	var depth_of: Dictionary = {}
+	var max_depth := 0
+	for nd: Dictionary in _branch_nodes:
+		var nid := String(nd.id)
+		var d := 0
+		var cur := nd
+		var guard := 0
+		while String(cur.get("req", "")) != "" and guard < 16:
+			var req_id := String(cur.get("req", ""))
+			if not by_id.has(req_id): break
+			d += 1
+			cur = by_id[req_id]
+			guard += 1
+		depth_of[nid] = d
+		max_depth = maxi(max_depth, d)
+
+	var rows: Array = []
+	for _r in max_depth + 1: rows.append([])
+	for nd: Dictionary in _branch_nodes:
+		var d: int = int(depth_of[String(nd.id)])
+		(rows[d] as Array).append(nd)
+
+	var max_cols := 1
+	for r_arr: Array in rows:
+		max_cols = maxi(max_cols, r_arr.size())
+
+	var canvas_w := maxf(880.0, PAD_X * 2.0 + float(max_cols) * NODE_W + float(maxi(0, max_cols - 1)) * COL_GAP)
+	var canvas_h := PAD_Y * 2.0 + float(max_depth + 1) * ROW_H + 16.0
+	_canvas.custom_minimum_size = Vector2(canvas_w, canvas_h)
+
+	var center_x_of: Dictionary = {}
+	for d in rows.size():
+		var row_nodes: Array = rows[d]
+		if d > 0:
+			row_nodes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+				var pa := float(center_x_of.get(String(a.get("req", "")), 0.0))
+				var pb := float(center_x_of.get(String(b.get("req", "")), 0.0))
+				if not is_equal_approx(pa, pb): return pa < pb
+				return String(a.id) < String(b.id))
+		var cnt := row_nodes.size()
+		var total_w := float(cnt) * NODE_W + float(maxi(0, cnt - 1)) * COL_GAP
+		var start_x := (canvas_w - total_w) * 0.5
+		var y := PAD_Y + float(d) * ROW_H
+		for i in cnt:
+			var nd: Dictionary = row_nodes[i]
+			var nid := String(nd.id)
+			var x := start_x + float(i) * (NODE_W + COL_GAP)
+			_node_rects[nid] = Rect2(x, y, NODE_W, NODE_H)
+			center_x_of[nid] = x + NODE_W * 0.5
+
+func _pick_node_at(pos: Vector2) -> String:
+	for nid: String in _node_rects:
+		if (_node_rects[nid] as Rect2).has_point(pos):
+			return nid
+	return ""
 
 func _on_canvas_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
-			_zoom = clampf(_zoom * 1.12, 0.42, 1.45)
-			_canvas.queue_redraw()
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
-			_zoom = clampf(_zoom / 1.12, 0.42, 1.45)
-			_canvas.queue_redraw()
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			if mb.pressed:
-				var hit := _pick_node_at(mb.position)
-				if hit != "":
-					_selected_id = hit
-					_refresh_inspector()
-					_canvas.queue_redraw()
-					if mb.double_click:
-						_on_invest_selected()
-				else:
-					_dragging = true
-					_drag_last = mb.position
-			else:
-				_dragging = false
-		elif mb.button_index == MOUSE_BUTTON_MIDDLE:
-			_dragging = mb.pressed
-			_drag_last = mb.position
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var hit := _pick_node_at(mb.position)
+			if hit != "":
+				_selected_id = hit
+				_refresh_inspector()
+				_canvas.queue_redraw()
+				if mb.double_click:
+					_on_invest_selected()
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _dragging:
-			_pan += (mm.position - _drag_last) / maxf(0.1, _zoom)
-			_pan = _pan.clamp(Vector2(-700, -450), Vector2(700, 450))
-			_drag_last = mm.position
+		var hit := _pick_node_at(mm.position)
+		if hit != _hovered_id:
+			_hovered_id = hit
+			if hit != "":
+				var nd := SkillTree.node_by_id(hit)
+				var lv := SkillTree.node_level(App.profile, hit)
+				_canvas.tooltip_text = "%s (Lv.%d/%d)\n%s" % [String(nd.name), lv, int(nd.cap), String(nd.desc)]
+			else:
+				_canvas.tooltip_text = ""
 			_canvas.queue_redraw()
-		else:
-			var hit := _pick_node_at(mm.position)
-			if hit != _hovered_id:
-				_hovered_id = hit
-				if hit != "":
-					var nd := SkillTree.node_by_id(hit)
-					var lv := SkillTree.node_level(App.profile, hit)
-					_canvas.tooltip_text = "%s (Lv.%d/%d)\n%s" % [String(nd.name), lv, int(nd.cap), String(nd.desc)]
-				else:
-					_canvas.tooltip_text = ""
-				_canvas.queue_redraw()
 
-func _draw_graph() -> void:
+func _draw_vertical_tree() -> void:
 	var c := _canvas
-	var sz := c.size
-	# Subtle starfield / concentric constellation rings
-	var origin := _world_to_screen(Vector2.ZERO)
-	for ring_r in [140.0, 290.0, 460.0, 650.0]:
-		c.draw_arc(origin, ring_r * _zoom, 0.0, TAU, 64, Color(0.32, 0.45, 0.72, 0.10), 1.0, true)
+	var bcol := _branch_color(_active_branch)
+	var font_b := Fonts.ui_bold()
+	var font_r := Fonts.ui()
 
-	# 1. Draw glowing parent -> child edges
-	for nd: Dictionary in SkillTree.NODES:
+	# Subtle vertical guide lanes & depth headers
+	var drawn_rows: Dictionary = {}
+	for nid: String in _node_rects:
+		var rect: Rect2 = _node_rects[nid]
+		var ry := int(rect.position.y)
+		if not drawn_rows.has(ry):
+			drawn_rows[ry] = true
+			c.draw_line(Vector2(14.0, rect.position.y + NODE_H * 0.5), Vector2(c.custom_minimum_size.x - 14.0, rect.position.y + NODE_H * 0.5), Color(bcol, 0.06), 1.0)
+
+	# 1. Orthogonal parent-bottom -> child-top neon tech connectors
+	for nd: Dictionary in _branch_nodes:
 		var nid := String(nd.id)
-		var bcol := _branch_color(String(nd.branch))
-		var p_to := _world_to_screen(nd.pos)
 		var req := String(nd.get("req", ""))
-		var p_from := origin if req == "" else _world_to_screen(SkillTree.node_by_id(req).pos)
+		if req == "" or not _node_rects.has(nid) or not _node_rects.has(req): continue
+		var pr: Rect2 = _node_rects[req]
+		var cr: Rect2 = _node_rects[nid]
+		var p_from := Vector2(pr.position.x + pr.size.x * 0.5, pr.end.y)
+		var p_to := Vector2(cr.position.x + cr.size.x * 0.5, cr.position.y)
+		var mid_y := (p_from.y + p_to.y) * 0.5
 		var lv := SkillTree.node_level(App.profile, nid)
-		var req_lv := 1 if req == "" else SkillTree.node_level(App.profile, req)
+		var req_lv := SkillTree.node_level(App.profile, req)
 		var is_gem := SkillTree.is_gem_node(nd)
-		var line_col := Color("ffdf6b") if (is_gem and lv > 0) else (bcol if lv > 0 else (Color(bcol, 0.48) if req_lv > 0 else Color(0.35, 0.40, 0.52, 0.28)))
-		var width := (3.2 if lv > 0 else 1.8) * _zoom
+		var line_col := Color("ffdf6b") if (is_gem and lv > 0) else (bcol if lv > 0 else (Color(bcol, 0.55) if req_lv > 0 else Color(0.36, 0.42, 0.54, 0.35)))
+		var w := 3.0 if lv > 0 else 1.8
+		var pts := PackedVector2Array([p_from, Vector2(p_from.x, mid_y), Vector2(p_to.x, mid_y), p_to])
 		if lv > 0:
-			c.draw_line(p_from, p_to, Color(line_col, 0.28), width * 2.4, true)
-		c.draw_line(p_from, p_to, line_col, width, true)
+			c.draw_polyline(pts, Color(line_col, 0.25), w * 2.5, true)
+		c.draw_polyline(pts, line_col, w, true)
 
-	# 2. Central Stellaria Core
-	c.draw_circle(origin, 30.0 * _zoom, Color(0.28, 0.65, 1.0, 0.16))
-	c.draw_circle(origin, 20.0 * _zoom, Color(0.10, 0.16, 0.30, 0.96))
-	c.draw_arc(origin, 20.0 * _zoom, 0.0, TAU, 32, Color("7ce8ff"), 2.2 * _zoom, true)
-	var font := Fonts.ui_bold()
-	var core_fs := maxi(8, int(round(10.0 * _zoom)))
-	c.draw_string(font, origin + Vector2(-28.0 * _zoom, 4.0 * _zoom), "CORE", HORIZONTAL_ALIGNMENT_CENTER, 56.0 * _zoom, core_fs, Color("c8f4ff"))
-
-	# 3. Draw every skill node
-	for nd: Dictionary in SkillTree.NODES:
+	# 2. Tech Node Cards
+	for nd: Dictionary in _branch_nodes:
 		var nid := String(nd.id)
-		var sp := _world_to_screen(nd.pos)
-		var r := _node_radius(nd) * _zoom
-		var bcol := _branch_color(String(nd.branch))
+		if not _node_rects.has(nid): continue
+		var rect: Rect2 = _node_rects[nid]
 		var lv := SkillTree.node_level(App.profile, nid)
 		var cap := int(nd.cap)
 		var maxed := lv >= cap
@@ -276,61 +318,42 @@ func _draw_graph() -> void:
 		var is_sel := (nid == _selected_id)
 		var is_hov := (nid == _hovered_id)
 
-		var fill := Color(0.08, 0.10, 0.17, 0.95)
-		var rim := Color(0.42, 0.46, 0.56, 0.65)
+		var fill := Color(0.07, 0.09, 0.16, 0.96)
+		var rim := Color(0.36, 0.42, 0.54, 0.65)
 		if is_gem:
-			fill = Color(0.32, 0.22, 0.06, 0.96) if lv > 0 else Color(0.18, 0.13, 0.06, 0.92)
-			rim = Color("ffe675") if lv > 0 else (Color("ffba52") if can else Color(0.60, 0.48, 0.25, 0.65))
+			fill = Color(0.30, 0.21, 0.05, 0.96) if lv > 0 else Color(0.16, 0.12, 0.05, 0.94)
+			rim = Color("ffe675") if lv > 0 else (Color("ffba52") if can else Color(0.62, 0.50, 0.26, 0.65))
 		elif lv > 0:
-			fill = bcol.darkened(0.55)
-			rim = Color("7dffb0") if maxed else bcol.lightened(0.2)
+			fill = bcol.darkened(0.62)
+			rim = Color("7dffb0") if maxed else bcol.lightened(0.18)
 		elif can:
-			fill = bcol.darkened(0.75)
+			fill = bcol.darkened(0.78)
 			rim = bcol
 
-		if lv > 0 or is_sel:
-			c.draw_circle(sp, r * 1.38, Color(rim, 0.22 if is_sel else 0.14))
+		if is_sel or is_hov:
+			c.draw_rect(rect.grow(3.0), Color(rim, 0.22), true)
+		c.draw_rect(rect, fill, true)
+		c.draw_rect(rect, Color.WHITE if is_sel else (rim.lightened(0.25) if is_hov else rim), false, 2.5 if (is_sel or is_key or is_gem) else 1.5)
 
-		if is_gem or is_key:
-			# Diamond / Star polygon
-			var pts := PackedVector2Array()
-			var sides := 8 if is_key else 4
-			for i in sides:
-				var a := -PI * 0.5 + TAU * float(i) / float(sides)
-				var rad := r * (1.12 if (is_key and i % 2 == 0) else (0.78 if is_key else 1.15))
-				pts.append(sp + Vector2(cos(a), sin(a)) * rad)
-			c.draw_colored_polygon(pts, fill)
-			pts.append(pts[0])
-			c.draw_polyline(pts, Color.WHITE if (is_sel or is_hov) else rim, (2.6 if is_sel else 1.8) * _zoom, true)
-		elif String(nd.kind) == "medium":
-			var pts := PackedVector2Array()
-			for i in 6:
-				var a := -PI * 0.5 + TAU * float(i) / 6.0
-				pts.append(sp + Vector2(cos(a), sin(a)) * r)
-			c.draw_colored_polygon(pts, fill)
-			pts.append(pts[0])
-			c.draw_polyline(pts, Color.WHITE if (is_sel or is_hov) else rim, (2.4 if is_sel else 1.7) * _zoom, true)
-		else:
-			c.draw_circle(sp, r, fill)
-			c.draw_arc(sp, r, 0.0, TAU, 24, Color.WHITE if (is_sel or is_hov) else rim, (2.4 if is_sel else 1.6) * _zoom, true)
+		# Top kind tag & level readout
+		var tag := "✦ 보석" if is_gem else ("★ 핵심" if is_key else "T%d" % int(nd.tier))
+		var tag_col := Color("ffe885") if is_gem else (Color("ffdf7a") if is_key else Color(bcol, 0.9))
+		c.draw_string(font_b, rect.position + Vector2(8.0, 17.0), tag, HORIZONTAL_ALIGNMENT_LEFT, 68.0, 11, tag_col)
 
-		# Level readout inside node
-		var fs := maxi(8, int(round(10.0 * _zoom)))
-		var lv_str := "★" if (is_gem and lv > 0) else ("%d★" % int(nd.get("gem_cost", 60)) if is_gem else "%d/%d" % [lv, cap])
-		c.draw_string(font, sp + Vector2(-r, fs * 0.35), lv_str, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, fs, Color.WHITE if (lv > 0 or can) else Color(0.62, 0.66, 0.76))
+		var lv_str := "완료 ★" if (is_gem and lv > 0) else ("%d★" % int(nd.get("gem_cost", 60)) if is_gem else ("MAX" if maxed else "Lv.%d/%d" % [lv, cap]))
+		var lv_col := Color("7dffb0") if maxed else (Color("ffe885") if is_gem else (Color.WHITE if (lv > 0 or can) else Color(0.60, 0.65, 0.76)))
+		c.draw_string(font_b, rect.position + Vector2(70.0, 17.0), lv_str, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x - 78.0, 11, lv_col)
 
-		# Short label below node when zoomed in enough
-		if _zoom >= 0.58:
-			var n_fs := maxi(8, int(round(10.5 * _zoom)))
-			var short_name := String(nd.name).replace("★ ", "").replace("✦ ", "").replace(" (보석)", "")
-			c.draw_string(Fonts.ui(), sp + Vector2(-58.0 * _zoom, r + n_fs + 3.0), short_name, HORIZONTAL_ALIGNMENT_CENTER, 116.0 * _zoom, n_fs, Color("ffe885") if is_gem else (Color.WHITE if (lv > 0 or is_sel) else Color(0.75, 0.80, 0.90, 0.85)))
+		# Full node name (cleanly readable without zooming!)
+		var clean_name := String(nd.name).replace("★ ", "").replace("✦ ", "").replace(" (보석)", "")
+		c.draw_string(font_b if (is_key or is_gem) else font_r, rect.position + Vector2(6.0, 42.0), clean_name, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x - 12.0, 13, Color("fff0a8") if is_gem else (Color.WHITE if (lv > 0 or can or is_sel) else Color(0.76, 0.82, 0.92)))
 
 func refresh() -> void:
 	var pal := LobbyTheme.palette(App.profile)
 	var tree := SkillTree.ensure(App.profile)
 	var avail := SkillTree.available_points(App.profile)
 	var total := MetaProgression.total_skill_points(App.profile)
-	_sp_lbl.text = "스킬 포인트 %d / %d  ·  전체 %d노드" % [avail, total, SkillTree.NODES.size()]
+	_sp_lbl.text = "스킬 포인트 %d / %d  ·  4개 테크 트리 (%d노드)" % [avail, total, SkillTree.NODES.size()]
 	_reset_btn.text = "SP 초기화 (%d★)" % SkillTree.RESET_GEM_COST
 	_reset_btn.disabled = SkillTree.spent_points(App.profile) <= 0 or int(App.profile.get("gems", 0)) < SkillTree.RESET_GEM_COST
 
@@ -340,7 +363,7 @@ func refresh() -> void:
 	var active := int(tree.active_preset)
 	for i in SkillTree.MAX_PRESETS:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(88, 34)
+		btn.custom_minimum_size = Vector2(86, 34)
 		if i < unlocked:
 			btn.text = "프리셋 %d" % (i + 1)
 			var sel := i == active
@@ -371,37 +394,25 @@ func refresh() -> void:
 			LobbyTheme.style_button(btn, Color(pal.bg, 0.6), Color(0.4, 0.4, 0.5, 0.3), Color(0.5, 0.5, 0.6), 8, 11)
 		_preset_row.add_child(btn)
 
-	# Quick-focus branch buttons + Center/Zoom
+	# 4 Dedicated Tech-Branch Tabs
 	for c: Node in _branch_row.get_children(): c.queue_free()
-	var all_btn := Button.new()
-	all_btn.text = "전체 보기"
-	all_btn.custom_minimum_size = Vector2(92, 32)
-	LobbyTheme.style_button(all_btn, Color(pal.panel, 0.9), pal.accent2, Color.WHITE, 8, 12)
-	all_btn.pressed.connect(func() -> void:
-		_pan = Vector2.ZERO
-		_zoom = 0.58
-		_canvas.queue_redraw())
-	_branch_row.add_child(all_btn)
-
 	for b: Dictionary in SkillTree.BRANCHES:
 		var bid := String(b.id)
 		var bcol: Color = b.color
-		var focus: Vector2 = b.focus
+		var sel := (bid == _active_branch)
 		var spent_b := 0
 		for nd: Dictionary in SkillTree.nodes_in_branch(bid):
 			if not SkillTree.is_gem_node(nd):
 				spent_b += SkillTree.node_level(App.profile, String(nd.id))
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 32)
-		btn.text = "%s (%d SP)" % [String(b.name), spent_b]
-		LobbyTheme.style_button(btn, Color(bcol, 0.22), Color(bcol, 0.72), Color.WHITE, 8, 13)
-		btn.pressed.connect(func() -> void:
-			_pan = -focus * 0.72
-			_zoom = 0.88
-			_canvas.queue_redraw())
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.text = "%s%s  (%d SP)" % [String(BRANCH_ICONS.get(bid, "")), String(b.name), spent_b]
+		LobbyTheme.style_button(btn, Color(bcol, 0.44 if sel else 0.14), bcol if sel else Color(bcol, 0.48), Color.WHITE, 9, 14)
+		btn.pressed.connect(func() -> void: select_branch(bid))
 		_branch_row.add_child(btn)
 
+	_layout_active_branch()
 	_refresh_inspector()
 	if _canvas != null: _canvas.queue_redraw()
 

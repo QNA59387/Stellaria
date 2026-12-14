@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Solo ad/gem revive strengthened (3.5s invuln, shield_lock reset, stamina refill, burn/boss_shots clear) and 강철 환산 (body_scale) uncapped with reduced per-10 values [0.3..3.2]% on claude/project-thread-3jk0w6.",
+    "scope": "Solo continue revive capped at 1 total per run, Skill Tree rebuilt into 4 vertical branch tabs, 차원 추격자 warning shortened on Hard/Impossible (1.05s/0.88s, >=0.75s), and Impossible difficulty hardened with higher multipliers + 14% max HP+Shield anti-facetank damage floor on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

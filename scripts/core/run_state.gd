@@ -1703,6 +1703,9 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 	if not lethal:
 		var meta_dr := clampf(float(meta_mods.get("dmg_reduce", 0.0)), 0.0, 0.5)
 		if meta_dr > 0.0: amount *= 1.0 - meta_dr
+		# Impossible anti-facetank floor: even maxed meta HP/Shield cannot brute-force hits without dodging/parrying.
+		if difficulty_id == "impossible":
+			amount = maxf(amount, (maxf(1.0, max_hp) + maxf(0.0, stat("shield"))) * 0.14)
 	if phase_charges > 0:
 		phase_charges -= 1
 		phase_blocks += 1
@@ -1805,14 +1808,17 @@ func _revived(push: bool = true) -> void:
 func is_solo_mode() -> bool:
 	return match_mode != "versus" and match_mode != "coop" and not is_multi_pilot()
 
+func total_continue_revives() -> int:
+	return (1 if ad_revive_used else 0) + gem_revives_used
+
 func can_offer_continue() -> bool:
-	return allow_continue_prompt and is_solo_mode() and not revive_prompt_open
+	return allow_continue_prompt and is_solo_mode() and not revive_prompt_open and total_continue_revives() < 1
 
 func can_ad_revive() -> bool:
-	return is_solo_mode() and not ad_revive_used
+	return is_solo_mode() and total_continue_revives() < 1
 
 func revive_from_death(kind: String = "gem") -> bool:
-	if over or not is_solo_mode(): return false
+	if over or not is_solo_mode() or total_continue_revives() >= 1: return false
 	if kind == "ad":
 		if ad_revive_used: return false
 		ad_revive_used = true

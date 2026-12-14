@@ -2254,7 +2254,7 @@ func _show_revive_prompt() -> void:
 	_clear_modal("revive")
 	var heading := ReportStyle.heading(modal_column, "기체가 파괴되었습니다", "CONTINUE")
 	heading.add_theme_color_override("font_color", Color("ffd2d8"))
-	_label("솔로 출격에서는 보석 또는 광고로 부활할 수 있습니다. (체력·보호막·스테미나 100% 회복 + 3.5초 무적)", 18)
+	_label("솔로 출격에서 보석 또는 광고로 총 1회 부활할 수 있습니다. (체력·보호막·스테미나 100% + 3.5초 무적)", 18)
 	var gems := int(App.profile.get("gems", 0))
 	var gem_btn := _button(modal_column, "보석 %d★로 부활  (보유: %d★)" % [Economy.REVIVE_GEM_COST, gems], _use_gem_revive)
 	gem_btn.disabled = gems < Economy.REVIVE_GEM_COST

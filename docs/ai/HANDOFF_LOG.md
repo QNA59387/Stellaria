@@ -2879,3 +2879,21 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of ad/gem revive safety and uncapped `강철 환산` scaling.
 - Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — REVIVE-1CAP-SKILLTREE-VERTICAL-IMPOSSIBLE — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Cap solo continue revives to 1 total per run, rebuild the Skill Tree UI into 4 clean vertical branch tabs, shorten 차원 추격자 warning duration fairly on Hard/Impossible, and harden Impossible difficulty against maxed-meta facetanking.
+- Completed:
+  1. Solo revive cap (`scripts/core/run_state.gd`, `scripts/core/run.gd`): Added `total_continue_revives()`, restricted `can_offer_continue()`, `can_ad_revive()`, and `revive_from_death()` to `< 1` total revive (gem OR ad), updated revive prompt subtitle (`총 1회 부활` + `3.5초 무적`).
+  2. 4-Tab Vertical Tech Skill Tree (`scripts/ui/tab_skill_tree.gd`): Replaced single zoom/pan constellation canvas with 4 dedicated branch tabs (`attack`, `utility`, `survival`, `defense`), topological prerequisite-depth top-to-bottom layout, orthogonal neon parent->child lines, `152x58` readable Korean tech cards, smooth vertical scroll, 5 presets, SP reset, and right-side inspector.
+  3. 차원 추격자 warning duration (`scripts/core/difficulty.gd`, `scripts/combat/special_enemies.gd`): Added `rush_warn` trait (`normal: 1.0` -> `1.35s`, `hard: 0.78` -> `1.05s`, `impossible: 0.65` -> `0.88s`, hard floor `0.75s`).
+  4. Impossible anti-facetank overhaul (`scripts/core/difficulty.gd`, `scripts/core/run_state.gd`): Raised `impossible` multipliers (`enemy_hp: 3.4`, `boss_hp: 4.5`, `cutter_hp: 2.5`, `infected_hp: 2.2`, `enemy_damage: 2.8`, `speed: 1.35`, `cooldown: 0.60`, `rush_rest: 0.55`) and added minimum hit damage floor `maxf(amount, (max_hp + max_shield) * 0.14)` in `RunState.hurt()` so maxed meta stats cannot tank hits without dodging/parrying.
+- Files changed: `scripts/core/difficulty.gd`, `scripts/combat/special_enemies.gd`, `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/ui/tab_skill_tree.gd`, `tests/meta_system_test.gd`, `tests/score_rules_test.gd`, `tests/difficulty_test.gd`, `tests/difficulty_traits_test.gd`, `tests/lobby_ui_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)` + 9 focused headless suites (`meta_system_test`, `score_rules_test`, `difficulty_test`, `difficulty_traits_test`, `impossible_boss_test`, `lobby_ui_test`, `new_ships_and_meta_v2_test`, `death_sequence_test`, `revive_rules_test`).
+- Results: 187 scripts 0 errors; 9/9 suites PASS (94+26+16+96+66+26+83+58+162 = 627 checks, 0 failures).
+- Known issues: Full `tests/run_all.sh` not re-run for this small scoped pass; user design decisions pending on (a) new elemental attribute (`중력/시공`), (b) difficulty curve / post-boss endless ramp, and (c) 5x5 Base Upgrades matrix coin pricing formula.
+- Not verified: Live visual inspection of the new 4-tab vertical Skill Tree in Godot window (verified headless 1280x720 containment in `lobby_ui_test`).
+- Recommended next action: Await user decision on the 3 design questions (attribute, difficulty scaling, base-upgrade pricing) and implement approved adjustments.
+- Recommended model: Gemini 4 Neon (Medium) for pricing/balance tweaks; Gemini 4 Neon (High) if adding a full new attribute across `card_lines.gd` + synergies + codex.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (clean except untouched local `AGENTS.md`/`CLAUDE.md` and untracked `.uid`/`.import`/`validation/`).

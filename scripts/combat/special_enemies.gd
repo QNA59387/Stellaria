@@ -1232,7 +1232,7 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 			var rush_target: Vector2 = s.nearest_pilot_pos(Vector2(e.rush_entry))
 			e.pos = e.rush_entry; e.aim = rush_target
 			e.velocity = e.pos.direction_to(rush_target)*RUSH_SPEED
-			e.warning = RUSH_WARNING; e.rush_stage = "warning"
+			e.warning = maxf(0.75, RUSH_WARNING * float(Difficulty.kind_value(s, "rush_warn"))); e.rush_stage = "warning"
 		else: e.pos = e.pos.move_toward(e.rush_entry,RUSH_SPEED*dt)
 		return
 	if e.rush_stage == "warning":

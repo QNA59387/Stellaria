@@ -4,6 +4,7 @@ extends SceneTree
 ## same spawn, so the only difference between two states is the one rule under test. Headless.
 const State = preload("res://scripts/core/run_state.gd")
 const ScoreRules = preload("res://scripts/core/score_rules.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
 var checks := 0
 var failures := 0
 func check(ok: bool, message: String) -> void:
@@ -42,7 +43,7 @@ func verify() -> void:
 	var e1 := rock(s1)
 	check(near(ScoreRules.strength(s1, e1) / ScoreRules.strength(s0, e0), sqrt(2.0 * 1.35), 1.0e-5), "3:30 on 보통: strength x%.3f (time growth)" % (ScoreRules.strength(s1, e1) / ScoreRules.strength(s0, e0)))
 	# Difficulty at 3:30: 어려움 health x1.3 attack x1.3; 불가능 health x1.6 attack x1.5; 쉬움 the same as 보통.
-	var rows := {"easy": 1.0, "hard": sqrt(1.3 * 1.3), "impossible": sqrt(1.6 * 1.5)}
+	var rows := {"easy": 1.0, "hard": sqrt(1.3 * 1.3), "impossible": sqrt(float(Difficulty.of("impossible", "enemy_hp")) * float(Difficulty.of("impossible", "enemy_damage")))}
 	for id: String in rows:
 		var sd := fresh(id, 210.0)
 		var ed := rock(sd)

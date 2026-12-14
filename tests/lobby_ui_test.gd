@@ -73,6 +73,11 @@ func verify() -> void:
 	menu.switch_tab(1); await process_frame; await process_frame
 	check(menu.active_tab == 1 and menu._tab_views.has(1), "Skill Tree tab opens")
 	check(_all_fit(menu.entries), "Skill Tree tab fits inside 1280x720")
+	var st_tab: Control = menu._tab_views[1]
+	for bid: String in ["utility", "survival", "defense", "attack"]:
+		st_tab.select_branch(bid); await process_frame
+		check(st_tab._active_branch == bid and st_tab._node_rects.size() >= 10 and _all_fit(menu.entries),
+			"Skill Tree vertical branch %s renders and fits (%d nodes)" % [bid, st_tab._node_rects.size()])
 
 	menu.switch_tab(3); await process_frame; await process_frame
 	check(menu.active_tab == 3 and menu._tab_views.has(3), "Hangar tab opens")

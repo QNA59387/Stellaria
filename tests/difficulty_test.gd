@@ -31,7 +31,12 @@ func verify() -> void:
 	var mid := func(id: String) -> float:
 		var s := fresh(id)
 		return float(s.BossFlow.begin(s, 13).max_hp)
-	check(is_equal_approx(mid.call("easy"), 6000.0) and is_equal_approx(mid.call("normal"), 10000.0) and is_equal_approx(mid.call("hard"), 15000.0) and is_equal_approx(mid.call("impossible"), 20000.0), "the mid boss: 6000 / 10000 / 15000 / 20000")
+	check(is_equal_approx(mid.call("easy"), 6000.0) and is_equal_approx(mid.call("normal"), 10000.0) and is_equal_approx(mid.call("hard"), 15000.0) and is_equal_approx(mid.call("impossible"), 45000.0), "the mid boss: 6000 / 10000 / 15000 / 45000")
+	# Anti-facetank floor on 불가능: even tiny chip hits deal at least 14% of (max_hp + max_shield).
+	var tank := fresh("impossible")
+	tank.max_hp = 500.0; tank.hp = 500.0; tank.shield = 0.0; tank.invincible = 0.0
+	tank.hurt(5.0)
+	check(500.0 - tank.hp >= (500.0 + tank.stat("shield")) * 0.139, "불가능 anti-facetank floor prevents trivializing hits with maxed HP (took %.1f)" % (500.0 - tank.hp))
 	var cutter := func(id: String) -> float:
 		var s := fresh(id)
 		return float(s.spawn_enemy(Vector2(-300, 300), 26).max_hp)

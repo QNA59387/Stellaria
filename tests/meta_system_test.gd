@@ -293,10 +293,12 @@ func verify() -> void:
 	s_solo.start_death()
 	s_solo.advance_frame(5.0, Vector2.ZERO, Vector2.ZERO, false)
 	check(s_solo.revive_prompt_open and not s_solo.over, "solo death pauses for continue prompt instead of finishing immediately")
-	check(s_solo.revive_from_death("ad") and not s_solo.dying and s_solo.hp == s_solo.max_hp and s_solo.invincible >= 2.0, "solo ad revive restores full HP + invuln")
-	check(not s_solo.can_ad_revive() and not s_solo.revive_from_death("ad"), "solo ad revive is strictly 1 time per run")
-	s_solo.start_death()
-	check(s_solo.revive_from_death("gem") and s_solo.gem_revives_used == 1, "solo gem revive restores player from death")
+	check(s_solo.revive_from_death("ad") and not s_solo.dying and s_solo.hp == s_solo.max_hp and s_solo.invincible >= 3.5, "solo ad revive restores full HP + 3.5s invuln")
+	check(not s_solo.can_ad_revive() and not s_solo.can_offer_continue() and not s_solo.revive_from_death("gem"), "solo continue revive is strictly 1 time total (ad OR gem)")
+	var s_gem := State.new()
+	s_gem.setup(catalog, 104); s_gem.apply_ship("orion"); s_gem.allow_continue_prompt = true
+	s_gem.start_death()
+	check(s_gem.revive_from_death("gem") and s_gem.gem_revives_used == 1 and not s_gem.can_offer_continue(), "solo gem revive works once then locks further continue revives")
 
 	var s_vs := State.new()
 	s_vs.setup(catalog, 102)
