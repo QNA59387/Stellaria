@@ -103,6 +103,12 @@ func verify() -> void:
 	menu.ach_modal.closed.emit(); await process_frame; await process_frame
 	check(menu.ach_modal == null and menu.entries.visible, "Achievements modal closes back to lobby")
 
+	menu.open_season_pass(); await process_frame
+	check(menu.season_modal != null and _all_fit(menu.season_modal), "Season Pass 50-tier modal opens and fits inside 1280x720")
+	menu.season_modal.open_tab(1); await process_frame
+	check(_all_fit(menu.season_modal), "Season Pass Quests tab fits inside 1280x720")
+	menu.season_modal.closed.emit(); await process_frame; await process_frame
+
 	menu.queue_free()
 	app.unlock_all_ships = true
 	print("LOBBY_UI checks=%d failures=%d" % [checks, failures])

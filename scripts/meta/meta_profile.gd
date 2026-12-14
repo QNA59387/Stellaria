@@ -98,7 +98,8 @@ static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true
 	var new_achs := Achievements.record_run_and_evaluate(profile, state)
 	var new_miles := Economy.evaluate_milestones(profile, state, pc_mode)
 	var season_xp := maxi(25, int(round(float(raw_xp) * 0.6)))
-	var season_prog := SeasonPass.add_xp(profile, season_xp)
+	var season_prog := SeasonPass.add_xp(profile, season_xp, true)
+	SeasonPass.record_run_quests(profile, state)
 	var earned_gems_total := int(ship_prog.get("reward_gems", 0)) + int(acct_prog.get("reward_gems", 0))
 	PlayerProfile.record_run(profile, state, earned_coins + first_run_topup, earned_gems_total)
 

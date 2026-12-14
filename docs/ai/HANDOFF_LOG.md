@@ -2931,3 +2931,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of Eclipse (`어둠·빛`), Nightmare unlock/balance, and Pro Season Pass modal.
 - Recommended model: Gemini 4 Neon (Medium).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — UNIFIED-50TIER-PRO-PASS-AND-QUESTS — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Merge Premium & Pro tracks into a unified 50-tier Pro Pass (`프로 패스`) purchasable with 2,000 Gems or Cash (₩14,900), paying exact 1,000★ gems across 50 tiers, granting +10 instant tiers and +50% Pass XP, plus Daily (4 standard + 2 high-value Pro) and Weekly (6 standard + 4 high-value Pro) Pass Quests.
+- Completed:
+  1. Unified 50-Tier Pro Pass (`scripts/meta/season_pass.gd`): Merged Premium into Pro (`pro: bool`, auto-migrating old `premium` saves), expanded to 50 tiers (`MAX_TIER=50`), verified Pro gems sum to exact `1,000★` (`total_pro_gems() == 1000`), added `PRO_GEM_COST=2000`, `PRO_KRW_PRICE=14900`, `PRO_INSTANT_TIERS=10`, `PRO_XP_MULT=1.5` applied to run & quest XP.
+  2. Pass Quests (`scripts/meta/season_pass.gd`, `scripts/meta/meta_profile.gd`): Implemented `DAILY_QUESTS` (4 standard + 2 high-value Pro) and `WEEKLY_QUESTS` (6 standard + 4 high-value Pro) with automatic daily/weekly reset, `record_run_quests()` hooked into `MetaProfile.settle_run()`, individual & bulk claim (`claim_quest`, `claim_all_quests`), and badge integration in `unclaimed_count()`.
+  3. 2-Tab Season Pass Modal (`scripts/ui/modal_season_pass.gd`): Rebuilt modal with `[🎁 보상 트랙 (50티어) | 📋 패스 퀘스트]` tabs, dual purchase buttons (`2,000★` & `₩14,900`), progress tracking, and 1280x720 containment.
+- Files changed: `scripts/meta/season_pass.gd`, `scripts/meta/meta_profile.gd`, `scripts/ui/modal_season_pass.gd`, `tests/new_ships_and_meta_v2_test.gd`, `tests/lobby_ui_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `new_ships_and_meta_v2_test`, `meta_system_test`, `lobby_ui_test`.
+- Results: 187 scripts 0 errors; `new_ships_and_meta_v2_test` 90/0, `meta_system_test` 94/0, `lobby_ui_test` 28/0.
+- Known issues: None.
+- Not verified: Live visual inspection of the 50-tier & Quests tabs in Godot window (verified headless 1280x720 fit).
+- Recommended next action: User playtest of the 50-tier Pro Pass & Quests flow.
+- Recommended model: Gemini 4 Neon (Medium).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

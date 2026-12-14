@@ -178,16 +178,35 @@ func verify() -> void:
 	check(bool(PlayerProfile.buy_or_equip_name_style(pa, "drive_neon").ok), "drive nameplate purchase/equip works")
 	check(bool(PlayerProfile.buy_or_equip_card(pa, "card_christmas").ok), "profile card purchase/equip works")
 	check(String(DailyShop.theme_by_id("christmas_eve").atmosphere) == "snow", "christmas theme enables snow atmosphere")
+	# Unified 50-tier Pro Pass + Daily (4+2) / Weekly (6+4) Quests
+	check(SeasonPass.MAX_TIER == 50 and SeasonPass.TIERS.size() == 50 and SeasonPass.total_pro_gems() == 1000,
+		"unified pro pass has 50 tiers and pays exactly 1,000 gems total (got %d)" % SeasonPass.total_pro_gems())
+	var dq_std := SeasonPass.DAILY_QUESTS.filter(func(q: Dictionary) -> bool: return not bool(q.pro)).size()
+	var dq_pro := SeasonPass.DAILY_QUESTS.filter(func(q: Dictionary) -> bool: return bool(q.pro)).size()
+	var wq_std := SeasonPass.WEEKLY_QUESTS.filter(func(q: Dictionary) -> bool: return not bool(q.pro)).size()
+	var wq_pro := SeasonPass.WEEKLY_QUESTS.filter(func(q: Dictionary) -> bool: return bool(q.pro)).size()
+	check(dq_std == 4 and dq_pro == 2 and wq_std == 6 and wq_pro == 4,
+		"pass quests match exact counts: daily 4+2, weekly 6+4")
 	SeasonPass.add_xp(pa, 600)
-	check(SeasonPass.current_tier(pa) == 2 and bool(SeasonPass.claim_tier(pa, 1, false).ok), "season pass tiers & free reward claim work")
-	check(bool(SeasonPass.unlock_premium(pa).ok) and bool(SeasonPass.claim_tier(pa, 1, true).ok), "season pass premium unlock & claim work")
-	pa["gems"] = 2000
+	check(SeasonPass.current_tier(pa) == 2 and bool(SeasonPass.claim_track(pa, 1, "free").ok), "season pass tiers & free reward claim work")
+	SeasonPass.record_run_quests(pa, fake_norm, "2026-12-15", "2026-W50")
+	check(not bool(SeasonPass.claim_quest(pa, "dq_pro_run_1", "2026-12-15", "2026-W50").ok), "pro daily quest is locked before Pro Pass")
+	pa["gems"] = 2500
 	var pro_res := SeasonPass.unlock_pro(pa, true)
-	check(bool(pro_res.ok) and int(pro_res.cost) == (SeasonPass.PRO_GEM_COST - SeasonPass.PREMIUM_GEM_COST) and SeasonPass.current_tier(pa) == 7,
-		"pro season pass upgrade discounts already-owned premium and grants +5 instant tiers")
+	check(bool(pro_res.ok) and int(pro_res.cost) == 2000 and SeasonPass.current_tier(pa) == 12,
+		"pro pass costs 2,000 gems and grants exact +10 instant tiers (tier %d)" % SeasonPass.current_tier(pa))
+	var cash_p := MetaProfile.ensure({})
+	var cash_res := SeasonPass.unlock_pro(cash_p, false)
+	check(bool(cash_res.ok) and int(cash_res.krw) == SeasonPass.PRO_KRW_PRICE and SeasonPass.current_tier(cash_p) == 10,
+		"pro pass can also be purchased with cash for +10 instant tiers")
+	var bonus_xp := SeasonPass.add_xp(cash_p, 100, true)
+	check(int(bonus_xp.xp_gained) == 150, "pro pass grants +50%% pass XP bonus (100 -> %d)" % int(bonus_xp.xp_gained))
+	var q_claim := SeasonPass.claim_quest(pa, "dq_pro_run_1", "2026-12-15", "2026-W50")
+	check(bool(q_claim.ok) and int(q_claim.xp_gained) == 330,
+		"pro daily quest claims cleanly with +50%% XP bonus (220 -> %d)" % int(q_claim.xp_gained))
 	var chests_before := (pa.get("pending_chests", []) as Array).size()
 	check(bool(SeasonPass.claim_track(pa, 4, "pro").ok) and (pa.get("pending_chests", []) as Array).size() == chests_before + 1,
-		"pro season pass tier 4 enqueues epic pro chest cleanly")
+		"pro pass tier 4 enqueues epic pro chest cleanly")
 	check(Mailbox.unclaimed_count(pa) >= 1 and bool(Mailbox.claim(pa, "mail_welcome_v2").ok), "mailbox welcome reward claims cleanly")
 
 	# --- 6. Ship Renames (제피르, 오버라이드; 리퍼, 발키리 kept) & 3 New Ships' Tier 30 A Perks ---

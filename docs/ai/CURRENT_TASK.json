@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Renamed Shadow to Dark (어둠) and added Eclipse-exclusive Light (빛) attribute (5 new cards) with dual 15%/15% odds, set Tier 4 Nightmare unlock to Hard 1,000,000 score, and added the 3rd-track Pro Season Pass with +5 tier skip and Pro cosmetics on claude/project-thread-3jk0w6.",
+    "scope": "Unified Premium+Pro into a 50-tier Pro Pass (2,000★ or ₩14,900, +10 instant tiers, +50% pass XP, exact 1,000★ Pro gem total) and implemented Daily (4+2) / Weekly (6+4) Pass Quests with 2-tab Season Pass modal on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }
