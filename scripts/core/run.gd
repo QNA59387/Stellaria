@@ -29,6 +29,7 @@ const CardValue = preload("res://scripts/core/card_value.gd")
 const CardRules = preload("res://scripts/core/card_rules.gd")
 const BossBar = preload("res://scripts/ui/boss_bar.gd")
 const UltimateGauge = preload("res://scripts/ui/ultimate_gauge.gd")
+const ChatBox = preload("res://scripts/ui/chat_box.gd")
 const BossBanner = preload("res://scripts/ui/boss_banner.gd")
 const EdgeAlert = preload("res://scripts/ui/edge_alert.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
@@ -98,6 +99,7 @@ var give_up_confirm := false
 var sim_speed := 1
 var speed_button: Button
 var destroy_shield_button: Button
+var _chat_box: PanelContainer
 var stamina_bar: Control
 var buff_plate: Control
 var health_note: Label
@@ -515,9 +517,10 @@ func _physics_process(dt: float) -> void:
 	if coop_hud != null: coop_hud.step(dt)
 	var logic_from := Time.get_ticks_usec()
 	var steps := _active_sim_speed()
-	var move_vec := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var typing := _chat_box != null and bool(_chat_box.call("is_typing"))
+	var move_vec := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim_pos := get_global_mouse_position()
-	var is_firing := _firing()
+	var is_firing := false if typing else _firing()
 	for _s in steps:
 		state.advance_frame(dt, move_vec, aim_pos, is_firing)
 		if state.paused or state.over or state.dying or not state.cards.is_empty(): break
@@ -608,6 +611,7 @@ func _on_cards_requested() -> void:
 	_show_cards()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _chat_box != null and bool(_chat_box.call("is_typing")): return
 	# 교체 by key (user 2026-10-29): R rerolls the level-up card under the mouse while rerolls are left.
 	if event.is_action_pressed("card_reroll") and not event.is_echo() and modal_kind == "cards" and _is_basic_draw() and not _real_chest() and not state.perk_draw and state.stat("special_reroll") > 0.0 and state.level_rerolls_left > 0:
 		var under := _card_under_mouse()
@@ -886,6 +890,12 @@ func _build_ui() -> void:
 	speed_button.tooltip_text = "전투 배속 전환 (스킬 트리/상점에서 2배속·3배속 해금)"
 	root.add_child(speed_button)
 	_refresh_speed_button()
+	if coop_match != null or versus_match != null:
+		_chat_box = ChatBox.new()
+		_chat_box.name = "MatchChatBox"
+		_chat_box.setup("협동 팀 채팅" if coop_match != null else "대전 채팅", false)
+		_chat_box.position = Vector2(14, 472)
+		root.add_child(_chat_box)
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)

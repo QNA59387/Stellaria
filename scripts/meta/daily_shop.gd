@@ -77,16 +77,26 @@ const EXCHANGE_OFFERS := [
 ]
 
 const THEMES := [
-	{"id": "cyber_violet", "name": "사이버 바이올렛", "gems": 0, "desc": "깊은 성운 퍼플과 네온 바이올렛/시안 기본 테마.",
+	{"id": "cyber_violet", "name": "사이버 바이올렛", "gems": 0, "atmosphere": "", "desc": "깊은 성운 퍼플과 네온 바이올렛/시안 기본 테마.",
 		"bg": Color("0d0b21"), "panel": Color("1a163d"), "accent": Color("b85cff"), "accent2": Color("40dfe8"), "text": Color("f0ecff")},
-	{"id": "nebula_cyan", "name": "딥 네뷸라 시안", "gems": 150, "desc": "차가운 심우주 네이비와 순수 네온 시안 테마.",
+	{"id": "christmas_eve", "name": "🎄 크리스마스 이브", "gems": 250, "atmosphere": "snow", "desc": "로비 전체에 흰 눈이 흩날리는 겨울 축제 테마! 전나무 에메랄드·크림슨·황금 전구 팔레트.",
+		"bg": Color("091716"), "panel": Color("142b26"), "accent": Color("ff475a"), "accent2": Color("ffdf6b"), "text": Color("fff9ef")},
+	{"id": "aurora_prism", "name": "오로라 프리즘", "gems": 220, "atmosphere": "aurora", "desc": "극지방 오로라의 민트·에메랄드·바이올렛 빛줄기가 어우러진 테마.",
+		"bg": Color("07111e"), "panel": Color("112338"), "accent": Color("4dffb8"), "accent2": Color("b875ff"), "text": Color("ebfff8")},
+	{"id": "nebula_cyan", "name": "딥 네뷸라 시안", "gems": 150, "atmosphere": "", "desc": "차가운 심우주 네이비와 순수 네온 시안 테마.",
 		"bg": Color("040a14"), "panel": Color("0e1e33"), "accent": Color("40dfe8"), "accent2": Color("6cf7c5"), "text": Color("eaf8ff")},
-	{"id": "solar_gold", "name": "솔라 골드", "gems": 200, "desc": "항성 코어의 황금빛과 딥 인디고 테마.",
+	{"id": "solar_gold", "name": "솔라 골드", "gems": 200, "atmosphere": "", "desc": "항성 코어의 황금빛과 딥 인디고 로열 테마.",
 		"bg": Color("110d1b"), "panel": Color("241b30"), "accent": Color("ffbe47"), "accent2": Color("ff7a45"), "text": Color("fff6e3")},
-	{"id": "crimson_void", "name": "크림슨 보이드", "gems": 250, "desc": "옵시디언 블랙과 강렬한 크림슨 네온 테마.",
+	{"id": "crimson_void", "name": "크림슨 보이드", "gems": 250, "atmosphere": "", "desc": "옵시디언 블랙과 강렬한 블러드문 크림슨 네온 테마.",
 		"bg": Color("12070c"), "panel": Color("26111b"), "accent": Color("ff4778"), "accent2": Color("ff9e5e"), "text": Color("ffebf0")},
-	{"id": "emerald_matrix", "name": "에메랄드 매트릭스", "gems": 200, "desc": "해킹 데이터 스트림과 네온 에메랄드 테마.",
+	{"id": "emerald_matrix", "name": "에메랄드 매트릭스", "gems": 200, "atmosphere": "", "desc": "해킹 데이터 스트림과 네온 에메랄드 테마.",
 		"bg": Color("051210"), "panel": Color("0d2622"), "accent": Color("4dffa8"), "accent2": Color("38d9ff"), "text": Color("e6fff5")},
+	{"id": "sakura_drift", "name": "벚꽃 성운", "gems": 240, "atmosphere": "petals", "desc": "황혼빛 보라 하늘 위로 벚꽃 잎이 흩날리는 감성 테마.",
+		"bg": Color("160c1c"), "panel": Color("2a1633"), "accent": Color("ff80b5"), "accent2": Color("ffd1e6"), "text": Color("fff2f8")},
+	{"id": "arctic_frost", "name": "아크틱 프로스트", "gems": 220, "atmosphere": "snow", "desc": "얼어붙은 빙하 결정과 차가운 아이스 블루·화이트 테마.",
+		"bg": Color("061221"), "panel": Color("10263f"), "accent": Color("7ce8ff"), "accent2": Color("d9f6ff"), "text": Color("f2fbff")},
+	{"id": "obsidian_royal", "name": "옵시디언 로열", "gems": 280, "atmosphere": "", "desc": "순흑에 가까운 미니멀 다크에 샴페인 골드 포인트를 더한 하이엔드 테마.",
+		"bg": Color("09090d"), "panel": Color("17161e"), "accent": Color("f5cc70"), "accent2": Color("e2b3ff"), "text": Color("faf7ef")},
 ]
 
 static func theme_by_id(id: String) -> Dictionary:

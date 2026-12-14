@@ -15,6 +15,7 @@ signal meta_changed
 signal palette_changed
 
 var _subtab := 0
+var _preview_theme_id := ""
 var _sub_row: HBoxContainer
 var _body: Control
 var _status_lbl: Label
@@ -357,53 +358,150 @@ func _build_exchange(pal: Dictionary) -> void:
 		v.add_child(btn)
 
 func _build_themes(pal: Dictionary) -> void:
+	var active_id := String(App.profile.get("active_theme", "cyber_violet"))
+	if _preview_theme_id == "": _preview_theme_id = active_id
+	var prev_t := DailyShop.theme_by_id(_preview_theme_id)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	_body.add_child(top_row)
+
+	var preview_panel := PanelContainer.new()
+	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_panel.custom_minimum_size = Vector2(0, 108)
+	preview_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(prev_t.bg, 0.96), prev_t.accent, 2, 12, 14, 10))
+	top_row.add_child(preview_panel)
+
+	var pv := HBoxContainer.new()
+	pv.add_theme_constant_override("separation", 14)
+	preview_panel.add_child(pv)
+
+	var p_info := VBoxContainer.new()
+	p_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p_info.add_theme_constant_override("separation", 4)
+	pv.add_child(p_info)
+	var p_tag := Label.new()
+	var atmo := String(prev_t.get("atmosphere", ""))
+	var atmo_kr := " · ❄ 눈 내리는 전체 분위기" if atmo == "snow" else (" · 🌸 벚꽃 흩날림" if atmo == "petals" else (" · ✨ 오로라 빛줄기" if atmo == "aurora" else ""))
+	p_tag.text = "👁 실시간 테마 미리보기: %s%s" % [String(prev_t.name), atmo_kr]
+	p_tag.add_theme_font_override("font", Fonts.ui_bold())
+	p_tag.add_theme_font_size_override("font_size", 15)
+	p_tag.add_theme_color_override("font_color", prev_t.accent2)
+	p_info.add_child(p_tag)
+	var p_desc := Label.new()
+	p_desc.text = String(prev_t.desc)
+	p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	p_desc.add_theme_font_size_override("font_size", 12)
+	p_desc.add_theme_color_override("font_color", prev_t.text)
+	p_info.add_child(p_desc)
+
+	var p_mock := PanelContainer.new()
+	p_mock.custom_minimum_size = Vector2(210, 82)
+	p_mock.add_theme_stylebox_override("panel", LobbyTheme.box(Color(prev_t.panel, 0.94), prev_t.accent2, 2, 10, 10, 8))
+	pv.add_child(p_mock)
+	var mv := VBoxContainer.new()
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", 5)
+	p_mock.add_child(mv)
+	var ml := Label.new()
+	ml.text = "STELLARIA"
+	ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ml.add_theme_font_override("font", Fonts.ui_bold())
+	ml.add_theme_font_size_override("font_size", 14)
+	ml.add_theme_color_override("font_color", prev_t.text)
+	mv.add_child(ml)
+	var mb := Button.new()
+	mb.text = "전투 시작 (미리보기)"
+	mb.disabled = true
+	LobbyTheme.style_button(mb, Color(prev_t.accent, 0.45), prev_t.accent2, prev_t.text, 7, 11)
+	mv.add_child(mb)
+
+	# Ship Skin Box Placeholder (3D conversion planned — no skins authored yet per user direction)
+	var skin_box := PanelContainer.new()
+	skin_box.custom_minimum_size = Vector2(315, 108)
+	skin_box.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.92), Color("ffdf6b", 0.72), 2, 12, 12, 8))
+	top_row.add_child(skin_box)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 3)
+	skin_box.add_child(sv)
+	var st1 := Label.new()
+	st1.text = "📦  기체 스킨 상자 (3D 전환 준비 중)"
+	st1.add_theme_font_override("font", Fonts.ui_bold())
+	st1.add_theme_font_size_override("font_size", 14)
+	st1.add_theme_color_override("font_color", Color("ffdf6b"))
+	sv.add_child(st1)
+	var st2 := Label.new()
+	st2.text = "3D 기체 전환 완료 후 오픈 예정!\n• 하급: 색상 커스텀  • 상급+: 기체 외형·총알·사망·궁극기 이펙트 전면 개편"
+	st2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st2.add_theme_font_size_override("font_size", 11)
+	st2.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
+	sv.add_child(st2)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	_body.add_child(grid)
-	var active_id := String(App.profile.get("active_theme", "cyber_violet"))
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	scroll.add_child(grid)
 	for t: Dictionary in DailyShop.THEMES:
 		var tid := String(t.id)
 		var owned := DailyShop.owns_theme(App.profile, tid)
 		var equipped := tid == active_id
+		var previewing := tid == _preview_theme_id
 		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(t.panel, 0.94), t.accent if equipped else Color(t.accent, 0.5), 3 if equipped else 1, 10, 14, 12))
+		var bd: Color = t.accent2 if previewing else (t.accent if equipped else Color(t.accent, 0.45))
+		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(t.panel, 0.94), bd, 3 if (equipped or previewing) else 1, 10, 12, 10))
 		grid.add_child(card)
 		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 6)
+		v.add_theme_constant_override("separation", 5)
 		card.add_child(v)
 		var swatch := HBoxContainer.new()
-		swatch.add_theme_constant_override("separation", 6)
+		swatch.add_theme_constant_override("separation", 5)
 		v.add_child(swatch)
 		for col: Color in [t.bg, t.panel, t.accent, t.accent2]:
 			var cr := ColorRect.new()
 			cr.color = col
-			cr.custom_minimum_size = Vector2(26, 16)
+			cr.custom_minimum_size = Vector2(22, 12)
 			swatch.add_child(cr)
 		var name_l := Label.new()
 		name_l.text = String(t.name)
 		name_l.add_theme_font_override("font", Fonts.ui_bold())
-		name_l.add_theme_font_size_override("font_size", 18)
+		name_l.add_theme_font_size_override("font_size", 16)
 		name_l.add_theme_color_override("font_color", t.text)
 		v.add_child(name_l)
 		var desc_l := Label.new()
 		desc_l.text = String(t.desc)
 		desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		desc_l.add_theme_font_size_override("font_size", 13)
+		desc_l.custom_minimum_size = Vector2(0, 38)
+		desc_l.add_theme_font_size_override("font_size", 12)
+		desc_l.add_theme_color_override("font_color", Color(0.86, 0.89, 0.96))
 		v.add_child(desc_l)
+		var brow := HBoxContainer.new()
+		brow.add_theme_constant_override("separation", 6)
+		v.add_child(brow)
+		var pbtn := Button.new()
+		pbtn.text = "미리보기 중" if previewing else "미리보기"
+		pbtn.custom_minimum_size = Vector2(88, 34)
+		pbtn.disabled = previewing
+		LobbyTheme.style_button(pbtn, Color(t.bg, 0.92), t.accent2, t.text, 7, 12)
+		pbtn.pressed.connect(func() -> void:
+			_preview_theme_id = tid
+			refresh())
+		brow.add_child(pbtn)
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(0, 38)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 34)
 		btn.text = "적용 중" if equipped else ("적용하기" if owned else "보석 %d★ 구매" % int(t.gems))
 		btn.disabled = equipped or (not owned and int(App.profile.get("gems", 0)) < int(t.gems))
-		LobbyTheme.style_button(btn, Color(t.accent, 0.35), t.accent2, Color.WHITE, 8, 15)
+		LobbyTheme.style_button(btn, Color(t.accent, 0.35), t.accent2, Color.WHITE, 7, 13)
 		btn.pressed.connect(func() -> void:
 			var res := DailyShop.buy_or_equip_theme(App.profile, tid)
 			if bool(res.ok):
+				_preview_theme_id = tid
 				App.save_meta()
 				_status_lbl.text = "[%s] 테마 적용 완료!" % String(t.name)
 				refresh()
@@ -411,4 +509,4 @@ func _build_themes(pal: Dictionary) -> void:
 				palette_changed.emit()
 			else:
 				_status_lbl.text = String(res.reason))
-		v.add_child(btn)
+		brow.add_child(btn)

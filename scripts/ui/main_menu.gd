@@ -24,6 +24,14 @@ const TabShop = preload("res://scripts/ui/tab_shop.gd")
 const ModalChests = preload("res://scripts/ui/modal_chests.gd")
 const ModalAchievements = preload("res://scripts/ui/modal_achievements.gd")
 const ModalSystemMenu = preload("res://scripts/ui/modal_system_menu.gd")
+const ModalProfile = preload("res://scripts/ui/modal_profile.gd")
+const ModalSeasonPass = preload("res://scripts/ui/modal_season_pass.gd")
+const ModalCodex = preload("res://scripts/ui/modal_codex.gd")
+const ModalSocial = preload("res://scripts/ui/modal_social.gd")
+const ChatBox = preload("res://scripts/ui/chat_box.gd")
+const ThemeAtmosphere = preload("res://scripts/ui/theme_atmosphere.gd")
+const SeasonPass = preload("res://scripts/meta/season_pass.gd")
+const PlayerProfile = preload("res://scripts/meta/player_profile.gd")
 const Mailbox = preload("res://scripts/meta/mailbox.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Difficulty = preload("res://scripts/core/difficulty.gd")
@@ -46,6 +54,16 @@ var coop_setup: Control
 var chest_modal: Control
 var ach_modal: Control
 var sys_menu_modal: Control
+var profile_modal: Control
+var season_modal: Control
+var codex_modal: Control
+var social_modal: Control
+var _atmosphere: Control
+var _chat_box: PanelContainer
+var _season_btn: Button
+var _codex_btn: Button
+var _social_btn: Button
+var _profile_btn: Button
 var menu_music: AudioStreamPlayer
 var pending_tutorial := false
 
@@ -91,6 +109,9 @@ func _ready() -> void:
 	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg_rect)
 	add_child(Nebula.new())
+	_atmosphere = ThemeAtmosphere.new()
+	_atmosphere.configure(pal)
+	add_child(_atmosphere)
 
 	entries = Control.new()
 	entries.name = "LobbyEntries"
@@ -138,20 +159,31 @@ func _build_top_bar(parent: Control, pal: Dictionary) -> void:
 	row.add_theme_constant_override("separation", 12)
 	_top_bar.add_child(row)
 
-	# Account Lv + XP bar
+	# Account Lv + Nickname clickable Profile Button + XP bar
+	_profile_btn = Button.new()
+	_profile_btn.name = "ProfileButton"
+	_profile_btn.custom_minimum_size = Vector2(204, 42)
+	_profile_btn.tooltip_text = "내 프로필 · 누적 통계 · 드라이브 이름/카드 꾸미기"
+	_profile_btn.pressed.connect(open_profile)
+	LobbyTheme.style_button(_profile_btn, Color(pal.bg, 0.85), Color(pal.accent2, 0.65), pal.accent2, 8, 13)
+	row.add_child(_profile_btn)
 	var acct_box := VBoxContainer.new()
-	acct_box.custom_minimum_size = Vector2(168, 0)
+	acct_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	acct_box.offset_left = 8; acct_box.offset_right = -8; acct_box.offset_top = 4; acct_box.offset_bottom = -4
 	acct_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	acct_box.add_theme_constant_override("separation", 2)
-	row.add_child(acct_box)
+	acct_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_profile_btn.add_child(acct_box)
 	_acct_lv_lbl = Label.new()
 	_acct_lv_lbl.add_theme_font_override("font", Fonts.ui_bold())
-	_acct_lv_lbl.add_theme_font_size_override("font_size", 14)
+	_acct_lv_lbl.add_theme_font_size_override("font_size", 13)
 	_acct_lv_lbl.add_theme_color_override("font_color", pal.accent2)
+	_acct_lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	acct_box.add_child(_acct_lv_lbl)
 	_acct_xp_bar = ProgressBar.new()
-	_acct_xp_bar.custom_minimum_size = Vector2(160, 7)
+	_acct_xp_bar.custom_minimum_size = Vector2(180, 6)
 	_acct_xp_bar.show_percentage = false
+	_acct_xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	acct_box.add_child(_acct_xp_bar)
 
 	_tab_title_lbl = Label.new()
@@ -200,11 +232,12 @@ func _build_battle_view(pal: Dictionary) -> void:
 
 	# --- LEFT QUICK-ICON RAIL ---
 	var left_rail := VBoxContainer.new()
-	left_rail.position = Vector2(36, 48)
-	left_rail.size = Vector2(194, 460)
-	left_rail.add_theme_constant_override("separation", 14)
+	left_rail.position = Vector2(36, 26)
+	left_rail.size = Vector2(204, 490)
+	left_rail.add_theme_constant_override("separation", 10)
 	_battle_view.add_child(left_rail)
 
+	_season_btn = _rail_button(left_rail, "🎖  시즌 패스", Color("ffdf6b"), open_season_pass)
 	_ach_btn = _rail_button(left_rail, "🏆  업적", Color("ffdf7a"), open_achievements)
 	_daily_btn = _rail_button(left_rail, "★  일일 보상", Color("8fd8ff"), func() -> void:
 		switch_tab(4)
@@ -214,15 +247,24 @@ func _build_battle_view(pal: Dictionary) -> void:
 
 	# --- RIGHT QUICK-ICON RAIL ---
 	var right_rail := VBoxContainer.new()
-	right_rail.position = Vector2(1050, 48)
-	right_rail.size = Vector2(194, 460)
-	right_rail.add_theme_constant_override("separation", 14)
+	right_rail.position = Vector2(1040, 26)
+	right_rail.size = Vector2(204, 490)
+	right_rail.add_theme_constant_override("separation", 10)
 	_battle_view.add_child(right_rail)
 
 	_chest_btn = _rail_button(right_rail, "🎁  상자함", Color("ffbe47"), open_chests)
+	_codex_btn = _rail_button(right_rail, "📖  도감", Color("7ce8ff"), open_codex)
+	_social_btn = _rail_button(right_rail, "👥  친구 · 파티", Color("52f497"), open_social)
 	_ranking_btn = _rail_button(right_rail, "랭킹  /  R", pal.accent2, open_ranking)
 	_mail_btn = _rail_button(right_rail, "📬  우편함", Color("ffdf7a"), func() -> void: open_system_menu(1))
 	_notes_btn = _rail_button(right_rail, "📋  업데이트", Color("b59cff"), func() -> void: open_system_menu(2))
+
+	# Global Lobby Chat widget (bottom-left of battle tab)
+	_chat_box = ChatBox.new()
+	_chat_box.name = "GlobalChatBox"
+	_chat_box.setup("글로벌 채팅", false)
+	_chat_box.position = Vector2(36, 526)
+	_battle_view.add_child(_chat_box)
 
 	# --- CENTER HERO COLUMN (matching The Tower mobile reference + floating ship!) ---
 	var center := VBoxContainer.new()
@@ -449,9 +491,11 @@ func _refresh_lobby() -> void:
 	var acct_lv := int(App.profile.get("account_level", 1))
 	var acct_xp := int(App.profile.get("account_xp", 0))
 	var acct_need := MetaProgression.account_xp_need(acct_lv)
-	_acct_lv_lbl.text = "계정 LV.%d" % acct_lv
+	var nick := String(PlayerProfile.ensure(App.profile).get("nickname", "조종사"))
+	_acct_lv_lbl.text = "LV.%d  %s" % [acct_lv, nick]
 	_acct_xp_bar.max_value = float(maxi(1, acct_need))
 	_acct_xp_bar.value = float(acct_need if acct_need <= 0 else acct_xp)
+	if _atmosphere != null: _atmosphere.configure(pal)
 	_coin_pill.call("set_value", int(App.profile.get("coins", 0)))
 	_gem_pill.call("set_value", int(App.profile.get("gems", 0)))
 	var tickets := int(App.profile.get("tickets", 0))
@@ -507,6 +551,9 @@ func _refresh_lobby() -> void:
 	_chest_btn.text = "🎁  상자함  (%d)" % n_chests if n_chests > 0 else "🎁  상자함"
 	var unread_mail := Mailbox.unclaimed_count(App.profile)
 	_mail_btn.text = "📬  우편함  (%d)" % unread_mail if unread_mail > 0 else "📬  우편함"
+	var sp_unc := SeasonPass.unclaimed_count(App.profile)
+	if _season_btn != null:
+		_season_btn.text = "🎖  시즌 패스  (%d)" % sp_unc if sp_unc > 0 else "🎖  시즌 패스  T%d" % SeasonPass.current_tier(App.profile)
 	if _menu_btn != null:
 		_menu_btn.set("badge_count", unread_mail)
 		_menu_btn.set("accent", pal.accent2)
@@ -556,7 +603,46 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	return button
 
 func _has_overlay() -> bool:
-	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null
+	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null or profile_modal != null or season_modal != null or codex_modal != null or social_modal != null
+
+func open_profile() -> void:
+	if _has_overlay(): return
+	profile_modal = ModalProfile.new()
+	profile_modal.name = "ProfileModal"
+	add_child(profile_modal)
+	profile_modal.meta_changed.connect(_refresh_lobby)
+	profile_modal.closed.connect(func() -> void:
+		profile_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
+
+func open_season_pass() -> void:
+	if _has_overlay(): return
+	season_modal = ModalSeasonPass.new()
+	season_modal.name = "SeasonPassModal"
+	add_child(season_modal)
+	season_modal.meta_changed.connect(_refresh_lobby)
+	season_modal.closed.connect(func() -> void:
+		season_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
+
+func open_codex() -> void:
+	if _has_overlay(): return
+	codex_modal = ModalCodex.new()
+	codex_modal.name = "CodexModal"
+	add_child(codex_modal)
+	codex_modal.closed.connect(func() -> void:
+		codex_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
+
+func open_social() -> void:
+	if _has_overlay(): return
+	social_modal = ModalSocial.new()
+	social_modal.name = "SocialModal"
+	add_child(social_modal)
+	social_modal.meta_changed.connect(_refresh_lobby)
+	social_modal.closed.connect(func() -> void:
+		social_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if display_panel != null:
