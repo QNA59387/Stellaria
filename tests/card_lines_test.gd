@@ -316,10 +316,10 @@ func verify() -> void:
 	# --- Damage that grows with health and shield.
 	s = fresh(); s.max_hp = 160.0; s.stats["shield"] = 45.0; s.stats["body_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
-	# 2026-12-11: the health/shield-size attack is one sum capped at +100% (Synergy.size_bonus).
-	check(is_equal_approx(s.attack_damage(), plain_attack * 2.0), "강철 환산: +10% per 10 of max health plus shield, capped at +100% in all")
-	s.stats["body_scale"] = 2.0
-	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.02 * 20.5)), "below the cap it grows with health plus shield")
+	# 2026-12-15 (user): 강철 환산 has NO 100% cap, with much smaller per-10 increments.
+	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.10 * 20.5)), "강철 환산: uncapped scaling beyond +100% with max health plus shield")
+	s.stats["body_scale"] = 1.2
+	check(is_equal_approx(s.attack_damage(), plain_attack * (1.0 + 0.012 * 20.5)), "강철 환산: smaller per-10 values scale smoothly with health plus shield")
 	s = fresh(); s.stats["shield"] = 75.0; s.stats["shield_scale"] = 10.0
 	plain_attack = s.base_damage * (1 + s.stat("damage"))
 	check(is_equal_approx(s.attack_damage(), plain_attack * 1.75), "보호막 환산: +10% per 10 of shield")

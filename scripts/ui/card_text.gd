@@ -378,7 +378,8 @@ static func _live_value(s: RefCounted, id: String) -> Array:
 		"kill_heal": return [s.stat("kill_heal"), ""]
 		"regen": return [s.hp_regen_rate(), "/초"]
 		# 거목 / 강철 환산: the attack both give together (they share one cap; MASTER_PLAN_V2 P2-01).
-		"giant", "body_scale": return [Syn.size_bonus(s) * 100.0, "%"]
+		"giant": return [minf(Syn.SIZE_BONUS_CAP, 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 25.0) * 100.0, "%"]
+		"body_scale": return [Syn.body_scale_bonus(s) * 100.0, "%"]
 	return []
 
 static func _num(v: float) -> String:

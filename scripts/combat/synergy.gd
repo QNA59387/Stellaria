@@ -196,16 +196,20 @@ static func attack_factor(s: RefCounted) -> float:
 	factor *= 1.0 + size_bonus(s)
 	return factor
 
-## The attack the ship draws from how big its health and shield are -- 강건한 몸, 거목, 강철 환산 and the shield-size card -- added
-## together and capped at SIZE_BONUS_CAP (2026-12-11 user: they multiplied each other and grew without end late in a run).
+## The attack the ship draws from health/shield size:
+## - 강건한 몸, 거목, shield_scale remain capped together at SIZE_BONUS_CAP (+100%).
+## - 강철 환산 (`body_scale`, 2026-12-15 user) has NO 100% cap, with much smaller per-10 increments.
 const SIZE_BONUS_CAP := 1.0
+static func body_scale_bonus(s: RefCounted) -> float:
+	if s.stat("body_scale") <= 0: return 0.0
+	return 0.01 * s.stat("body_scale") * (maxf(0.0, s.max_hp) + maxf(0.0, s.stat("shield"))) / 10.0
+
 static func size_bonus(s: RefCounted) -> float:
-	var total := 0.0
-	if s.stat("vital_power") > 0: total += 0.072 * s.stat("vital_power") * maxf(0.0, s.max_hp) / 50.0
-	if s.stat("giant") > 0: total += 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 25.0
-	if s.stat("body_scale") > 0: total += 0.01 * s.stat("body_scale") * (s.max_hp + s.stat("shield")) / 10.0
-	if s.stat("shield_scale") > 0: total += 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield")) / 10.0
-	return minf(SIZE_BONUS_CAP, total)
+	var capped := 0.0
+	if s.stat("vital_power") > 0: capped += 0.072 * s.stat("vital_power") * maxf(0.0, s.max_hp) / 50.0
+	if s.stat("giant") > 0: capped += 0.01 * s.stat("giant") * maxf(0.0, s.max_hp) / 25.0
+	if s.stat("shield_scale") > 0: capped += 0.01 * s.stat("shield_scale") * maxf(0.0, s.stat("shield")) / 10.0
+	return minf(SIZE_BONUS_CAP, capped) + body_scale_bonus(s)
 
 ## How much of the low-health bonus applies: 0 at full health, rising evenly to 1 at 30% health and below
 ## (2026-10-23: it used to reach the full bonus only at 0% health, so it hardly ever did anything).

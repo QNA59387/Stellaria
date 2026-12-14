@@ -2862,3 +2862,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of Zephyr's new ultimate path & crit zone; decide on `성간 파편탄` nerf option.
 - Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — REVIVE-INVULN-3.5S-AND-STEEL-CONVERT — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Give generous post-revive invulnerability & shield-lock/hazard cleanup on ad/gem revive so players never die immediately upon reviving, and remove the +100% cap on `강철 환산` (`body_scale`) while significantly reducing its per-10 values.
+- Completed:
+  - `scripts/core/run_state.gd` & `scripts/core/run.gd`: Updated `revive_from_death()` to grant `3.5s` invulnerability, clear `shield_lock = 0.0`, refill `stamina = max_stamina()`, clear `player_burn_ticks`, `hostile`, and `boss_shots`, and note `3.5초 무적` on the revive modal.
+  - `scripts/combat/synergy.gd`, `scripts/core/card_lines.gd`, `scripts/ui/card_text.gd`: Split `Synergy.body_scale_bonus()` out of the `+100%` `SIZE_BONUS_CAP` (uncapped), lowered `body_scale` values from `[2, 3, 4, 6, 8, 11, 15]` (limit 120) to `[0.3, 0.5, 0.8, 1.2, 1.7, 2.3, 3.2]` (limit 20), and updated card notes/tooltips.
+  - `tests/card_lines_test.gd`: Updated `강철 환산` assertions to verify uncapped scaling beyond +100% and smooth scaling at the new smaller values.
+- Files changed: `scripts/core/run_state.gd`, `scripts/core/run.gd`, `scripts/combat/synergy.gd`, `scripts/core/card_lines.gd`, `scripts/ui/card_text.gd`, `tests/card_lines_test.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `card_lines_test`, `death_sequence_test`, `revive_rules_test`, `codex_terms_test`, `meta_system_test`.
+- Results: Funplay 187/0; all 5 suites PASS.
+- Known issues: None.
+- Not verified: Live playtest feel by user.
+- Recommended next action: User playtest of ad/gem revive safety and uncapped `강철 환산` scaling.
+- Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

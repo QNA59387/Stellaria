@@ -1823,10 +1823,15 @@ func revive_from_death(kind: String = "gem") -> bool:
 	paused = false
 	death_timer = 0.0
 	hp = max_hp
+	shield_lock = 0.0
 	shield = stat("shield")
+	stamina = max_stamina()
+	player_burn_ticks = 0
+	player_burn_timer = 0.0
 	hostile.clear()
+	boss_shots.clear()
 	_revived(true)
-	invincible = maxf(invincible, 2.0)
+	invincible = maxf(invincible, 3.5) # generous post-revive invulnerability even at 2x/3x speed
 	return true
 
 func decline_revive() -> void:

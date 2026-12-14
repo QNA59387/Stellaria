@@ -73,7 +73,7 @@ const LINES := [
 	# 분쇄탄 (target_hp) removed 2026-10-29: it overlapped 거물 사냥 and misled the advice (user).
 	{"id": "bullet_size", "attr": "무속성", "name": "탄두 확장", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [8, 12, 16, 22, 30, 40, 55], "text": "탄 크기"}, # 2026-10-29 (user)
 	{"id": "big_hunter", "attr": "무속성", "name": "거물 사냥", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [5, 8, 12, 17, 23, 30, 40], "text": "체력 높은 운석에게 피해 증가"},
-	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [2, 3, 4, 6, 8, 11, 15], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
+	{"id": "body_scale", "attr": "무속성", "name": "강철 환산", "kind": "rarity", "unit": "%", "limit": 20.0, "values": [0.3, 0.5, 0.8, 1.2, 1.7, 2.3, 3.2], "text": "최대 체력 + 최대 보호막 10마다 공격력"},
 	# 방벽 환산 (shield_scale) removed 2026-10-28 (user: overlapping cards, plan A): 강철 환산 and 거목 cover it.
 	# User request 2026-10-20: a status ward for 방벽 and basic gun upgrades for 무속성.
 	{"id": "barrier_ward", "attr": "방벽", "name": "정화 방벽", "kind": "steps", "unit": "", "limit": 1.0, "values": [1], "text": "보호막이 있는 동안 화상·장판 같은 상태 이상 피해 무효"},
@@ -219,7 +219,8 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 	var note := "현재 %s%s → %s%s" % [number_text(base + current), unit, number_text(base + after), unit]
 	if String(line.id) in KEEP_LIMIT: note += "\n최대 %s%s" % [number_text(base + float(line.limit)), unit]
 	# Synergy.size_bonus: the attack from health and shield size is capped as one sum (2026-12-11 user).
-	if String(line.id) in ["giant", "body_scale"]: note += "\n체력·보호막 환산 공격력 합계 최대 +100%"
+	if String(line.id) == "giant": note += "\n체력 환산 공격력 최대 +100%"
+	if String(line.id) == "body_scale": note += "\n최대 공격력 상한 없음 (체력·보호막에 비례해 계속 증가)"
 	# These are two separate conditional cards. Show what this pick itself contributes,
 	# not the current accumulated stat and never the other card's stat.
 	if String(line.id) in ["crisis_atk", "crisis_rate"]:
