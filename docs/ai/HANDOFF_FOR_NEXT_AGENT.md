@@ -19,6 +19,10 @@ Each branch contains the one above it, so **`claude/master-plan-remaining` holds
 this hand-off). Nothing has been merged into `main`; merging is the owner's call. Git bundles of each branch are also kept outside
 the repo (the owner has them).
 
+**On GitHub** the whole line above is pushed as one branch, `claude/project-thread-3jk0w6` (the same commits as
+`claude/master-plan-remaining`, plus this note). The other `claude/...` branch names in this table exist only in the bundles;
+check out `claude/project-thread-3jk0w6` to continue, and read "`claude/master-plan-remaining`" below as that branch.
+
 ## 2. Engine and tests
 
 - Godot **4.6.3 stable** (standard, not .NET). Warnings are errors: a variable inferred from a Variant
