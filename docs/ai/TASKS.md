@@ -14,7 +14,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P2-01 … P2-03 open bugs | done | |
 | P3-01 six ships to modules | done (2026-12-13) | ship-id branches moved into scripts/ships (KIT tables + hooks); before/after snapshot equal (98 entries), tests/ship_branch_lint_test.gd allowlist empty. Fresh-context review (★) not run |
 | P3-02 … P3-06 perks | done | |
-| P3-07 … P3-10 start upgrades 4·5 | waits | design packet D1 (3-2 #27 ★) |
+| P3-07 … P3-10 start upgrades 4·5 | done (2026-12-14) | D1 user-approved 5 core ship reworks + 28 start upgrades (4th at Lv.10, 5th at Lv.20) across all 14 ships + 5-slot picker/preview UI; `start_upgrades_v2_test` 170/0, `start_upgrades_test` 75/0, `ship_snapshot_test` 129/0, full regression 150 suites 0 new failures |
 | P4-01, P4-02 difficulty meteors | done | |
 | P4-03 … P4-05 impossible bosses | waits | design packet D2 (3-2 #41 ★, #42) |
 | P5-01, P5-03, P5-04 | done | |

@@ -1256,7 +1256,9 @@ static func step_rush(s: RefCounted, e: Dictionary, dt: float) -> void:
 	if e.rush_stage == "exit":
 		if e.pos.x < -float(e.radius)-120 or e.pos.x > 1280+float(e.radius)+120 or e.pos.y < -float(e.radius)-120 or e.pos.y > 720+float(e.radius)+120: prepare_rush(s,e)
 		return
+	s.last_attacker_id = int(e.id)
 	s.hurt_pilots_on_segment(old, e.pos, float(e.radius), 75.0 * s.threat(0.12), true) # 절단자: kills through a shield; only invincibility stops it
+	s.last_attacker_id = 0
 	if e.pos.x < -float(e.radius)-50 or e.pos.x > 1280+float(e.radius)+50 or e.pos.y < -float(e.radius)-50 or e.pos.y > 720+float(e.radius)+50:
 		e.rush_stage = "chase"; e.rush_timer = RUSH_COOLDOWN * float(Difficulty.kind_value(s, "rush_rest")); e.dash = 0.0; e.velocity = Vector2.ZERO
 

@@ -45,13 +45,23 @@ const BOSSLIKE := [24, 26] # 보물 운석, 차원 추격자: the boss line, nev
 
 const ULT_TIME := 10.0
 const ULT_SCYTHES := 3
+const ULT_SCYTHES_FEAST := 5
 const RED_SPEED := 1150.0
 const RED_FLIGHT := 28.0
 const RED_AREA := 66.0
 const RED_STAY := 1.0
 const RED_FADE := 0.5
-const RED_BOSS_CUT := 0.1
+const RED_BOSS_CUT := 0.05 # user rework: 5% max HP per red scythe (was 10%)
 const RED_SHARE := 3.0
+
+const ORBIT_TIME := 1.2
+const ORBIT_RADIUS := 78.0
+const ORBIT_SPIN := 9.0
+const ORBIT_HIT_GAP := 0.25
+const FEAST_ULT_CHARGE := 1.30
+const FEAST_DAMAGE_MULT := 1.35
+const FEAST_SIZE_MULT := 1.30
+const FEAST_SPEED_MULT := 1.40
 
 const SPIN_AREA := 1.3
 const BLOOD_HEAL := 0.03
@@ -69,7 +79,7 @@ const NEAR_BAND := 90.0 # enemies this close to a lying scythe count a little to
 const TONE := Color(0.74, 0.46, 1.0)
 const RED_TONE := Color(1.0, 0.2, 0.3)
 
-enum { OUT, LYING, BACK, FADING }
+enum { OUT, LYING, ORBIT, BACK, FADING }
 
 var scythes: Array = [] # {id, state, pos, to, hit, seen, volley, spin, red, share, life, cut, lay_at, check, gone}
 var bleeding: Array = [] # the enemies with a bleed running
@@ -80,6 +90,7 @@ var red_left := 0
 var evade_ready_at := 0.0
 var _serial := 0
 var _volley := 0
+var _recall_serial := 0
 var _blood_cut := false
 var _foes: Array = [] # this frame's enemies and boss cores
 var _alive_clock := 0.0 # the bleed list drops enemies gone from the field (removed alive) every ALIVE_CHECK s
@@ -89,6 +100,18 @@ func _upgrade(id: String) -> bool:
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func ult_charge_factor() -> float:
+	return FEAST_ULT_CHARGE if _upgrade("su_reaper_feast") else 1.0
+
+func _red_size_mult() -> float:
+	return FEAST_SIZE_MULT if _upgrade("su_reaper_feast") else 1.0
+
+func _red_speed_mult() -> float:
+	return FEAST_SPEED_MULT if _upgrade("su_reaper_feast") else 1.0
+
+func _red_dmg_mult() -> float:
+	return FEAST_DAMAGE_MULT if _upgrade("su_reaper_feast") else 1.0
 
 func own_gun() -> bool:
 	return true
@@ -174,6 +197,7 @@ func step(dt: float) -> void:
 		match int(one.state):
 			OUT: _fly_out(one, dt)
 			LYING: _lie(one, dt)
+			ORBIT: _orbit_step(one, dt)
 			BACK: _fly_back(one, dt)
 			FADING:
 				one.life = float(one.life) - dt
@@ -188,12 +212,27 @@ func step(dt: float) -> void:
 func _fly_out(one: Dictionary, dt: float) -> void:
 	var from := Vector2(one.pos)
 	var to := Vector2(one.to)
-	var travel: float = (RED_SPEED if bool(one.red) else THROW_SPEED) * float(s.velocity_scale()) * dt
+	var travel: float = (RED_SPEED * _red_speed_mult() if bool(one.red) else THROW_SPEED) * float(s.velocity_scale()) * dt
 	var arrived := from.distance_to(to) <= travel
 	var next: Vector2 = to if arrived else from + from.direction_to(to) * travel
 	one.pos = next
-	_sweep(one, from, next, RED_FLIGHT if bool(one.red) else flight_radius())
+	_sweep(one, from, next, RED_FLIGHT * _red_size_mult() if bool(one.red) else flight_radius())
 	if arrived: _land(one)
+
+func _orbit_step(one: Dictionary, dt: float) -> void:
+	one.orbit_left = float(one.get("orbit_left", 0.0)) - dt
+	one.orbit_angle = float(one.get("orbit_angle", 0.0)) + ORBIT_SPIN * dt
+	var from := Vector2(one.pos)
+	var target_pos: Vector2 = Vector2(s.player) + Vector2.from_angle(float(one.orbit_angle)) * ORBIT_RADIUS
+	one.pos = from.move_toward(target_pos, RETURN_SPEED * float(s.velocity_scale()) * dt)
+	one.orbit_hit_t = float(one.get("orbit_hit_t", 0.0)) - dt
+	if float(one.orbit_hit_t) <= 0.0:
+		one.orbit_hit_t = ORBIT_HIT_GAP
+		one.hit = {}
+	_sweep(one, from, Vector2(one.pos), flight_radius())
+	if float(one.orbit_left) <= 0.0:
+		one.state = BACK
+		one.hit = {}
 
 func _fly_back(one: Dictionary, dt: float) -> void:
 	var from := Vector2(one.pos)
@@ -253,7 +292,7 @@ func _lie(one: Dictionary, dt: float) -> void:
 ## near it, more when they are heading in; on a tie the older one goes back first.
 func _lie_touch(one: Dictionary) -> void:
 	var at := Vector2(one.pos)
-	var radius: float = RED_AREA if bool(one.red) else area()
+	var radius: float = RED_AREA * _red_size_mult() if bool(one.red) else area()
 	var seen: Dictionary = one.seen
 	var worth := float(one.lay_at) * 0.000001
 	for enemy: Dictionary in _near(at, at, radius + NEAR_BAND):
@@ -283,6 +322,29 @@ func _touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
 	if int(one.state) == BACK and _perk("perk_reaper_storm"): share *= STORM_RETURN
 	_instant(enemy, Vector2(one.pos), heading, share, "main")
 	_bleed(enemy, false)
+	if _upgrade("su_reaper_orbit") and int(one.state) in [ORBIT, BACK]:
+		var rs := int(one.get("recall_serial", 0))
+		if rs > 0:
+			if int(enemy.get("reap_recall_serial", -1)) != rs:
+				enemy.reap_recall_serial = rs
+				enemy.reap_recall_hits = 0
+			enemy.reap_recall_hits = int(enemy.get("reap_recall_hits", 0)) + 1
+			if int(enemy.reap_recall_hits) >= 2 and enemy.hp > 0:
+				_detonate_bleed(enemy)
+
+func _detonate_bleed(enemy: Dictionary) -> void:
+	var rem_normal := float(enemy.get("reap_time", 0.0))
+	var rem_red := float(enemy.get("reap_red", 0.0))
+	if rem_normal <= 0.0 and rem_red <= 0.0: return
+	var ticks_n := rem_normal / BLEED_TICK
+	var ticks_r := rem_red / BLEED_TICK
+	var total := hit_damage() * BLEED * (ticks_n + ticks_r * RED_SHARE * _red_dmg_mult()) * _boss_bonus(enemy)
+	enemy.reap_time = 0.0
+	enemy.reap_red = 0.0
+	if total > 0.0 and enemy.hp > 0:
+		var before := float(enemy.hp)
+		s.Effects.hit(s, "su_reaper_orbit", enemy, total, true, true, "drain")
+		_after(enemy, before, "su_reaper_orbit")
 
 func _instant(enemy: Dictionary, at: Vector2, heading: Vector2, share: float, source: String) -> void:
 	var amount: float = hit_damage() * share
@@ -342,7 +404,7 @@ func _bleed_step(dt: float) -> void:
 		enemy.reap_tick = float(enemy.get("reap_tick", 0.0)) + dt
 		if float(enemy.reap_tick) >= BLEED_TICK:
 			enemy.reap_tick = float(enemy.reap_tick) - BLEED_TICK
-			var share: float = (1.0 if normal > 0.0 else 0.0) + (RED_SHARE if red > 0.0 else 0.0)
+			var share: float = (1.0 if normal > 0.0 else 0.0) + (RED_SHARE * _red_dmg_mult() if red > 0.0 else 0.0)
 			var amount: float = hit_damage() * BLEED * share * _boss_bonus(enemy)
 			if s.rng.randf() < minf(1.0, 0.05 + s.stat("crit")): amount *= 2.0 + 0.01 * s.stat("crit_dmg")
 			var before := float(enemy.hp)
@@ -382,9 +444,21 @@ func _recall(one: Dictionary) -> void:
 func ship_action(_at: Vector2) -> bool:
 	if s.dying: return false
 	var any := false
+	_recall_serial += 1
+	var orbit_mode := _upgrade("su_reaper_orbit")
+	var k := 0
 	for one: Dictionary in scythes:
 		if bool(one.red) or not int(one.state) in [OUT, LYING]: continue
-		_recall(one)
+		one.recall_serial = _recall_serial
+		if orbit_mode:
+			one.state = ORBIT
+			one.orbit_left = ORBIT_TIME
+			one.orbit_angle = Vector2(s.player).angle_to_point(Vector2(one.pos)) + float(k) * 0.25
+			one.orbit_hit_t = 0.0
+			one.hit = {}
+			k += 1
+		else:
+			_recall(one)
 		any = true
 	if any: s.event.emit("reaper_recall")
 	return any
@@ -414,7 +488,7 @@ func has_ultimate() -> bool:
 
 func ultimate() -> void:
 	ult_time = ULT_TIME
-	red_left = ULT_SCYTHES
+	red_left = ULT_SCYTHES_FEAST if _upgrade("su_reaper_feast") else ULT_SCYTHES
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -451,7 +525,7 @@ func _red_touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
 		s.Effects.hit(s, "ult", enemy, float(enemy.max_hp) * RED_BOSS_CUT, false, true, "blast") # no burning bonus: the cut is the 10%
 		_after(enemy, before, "ult")
 		if enemy.hp <= 0: return
-	_instant(enemy, Vector2(one.pos), heading, INSTANT * RED_SHARE, "ult")
+	_instant(enemy, Vector2(one.pos), heading, INSTANT * RED_SHARE * _red_dmg_mult(), "ult")
 	_bleed(enemy, true)
 
 # --- 죽음 회피 ------------------------------------------------------------------------------------------------------------

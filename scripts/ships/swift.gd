@@ -9,11 +9,80 @@ const Freeze = preload("res://scripts/combat/freeze.gd")
 ## RunState and Synergy call for any ship (each checks its perk); the module itself only casts 절대 영도.
 const KIT := {"chill_damage": true, "kill_stamina": 4.0}
 
+const GUST_RADIUS := 140.0
+const GUST_DAMAGE := 1.80
+const GUST_FREEZE := 1.5
+const RESONANCE_SHARDS := 3
+const RESONANCE_RADIUS := 150.0
+const RESONANCE_DAMAGE := 1.10
+const RESONANCE_FREEZE := 1.0
+const RESONANCE_STAMINA := 0.50
+
+var _dash_shattered := {}
+var _shards_fx: Array = []
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
 func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
 	s.Freeze.ultimate(s, s.Ultimates.FREEZE_TIME)
+
+func on_dash(_direction: Vector2) -> void:
+	_dash_shattered.clear()
+
+func on_dash_end() -> void:
+	_dash_shattered.clear()
+	if not _upgrade("su_swift_gust"): return
+	var at: Vector2 = Vector2(s.player)
+	var dmg: float = float(s.attack_damage()) * GUST_DAMAGE
+	for enemy: Dictionary in s.enemies.duplicate():
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		if at.distance_to(Vector2(enemy.pos)) <= GUST_RADIUS + float(enemy.radius):
+			s.Effects.hit(s, "su_swift_gust", enemy, dmg, true, true, "frost")
+			if enemy.hp > 0: Freeze.freeze(s, enemy, GUST_FREEZE)
+	s.effect.emit("ice_nova", at, Vector2.ZERO, GUST_RADIUS)
+	s.event.emit("ice_shatter")
+
+func step(dt: float) -> void:
+	for item: Array in _shards_fx: item[2] = float(item[2]) - dt
+	if not _shards_fx.is_empty(): _shards_fx = _shards_fx.filter(func(x: Array) -> bool: return float(x[2]) > 0.0)
+	if _upgrade("su_swift_gust") and float(s.dash_time) > 0.0:
+		var p := Vector2(s.player)
+		for enemy: Dictionary in s.enemies.duplicate():
+			if enemy.hp <= 0 or not Freeze.frozen(enemy) or s.Hack.is_hacked(enemy): continue
+			var eid := int(enemy.id)
+			if _dash_shattered.has(eid): continue
+			if p.distance_to(Vector2(enemy.pos)) <= float(enemy.radius) + 26.0:
+				_dash_shattered[eid] = true
+				enemy.freeze_hits = Freeze.BREAK_HITS
+				Freeze.after_hit(s, enemy)
+
+func on_shatter(enemy: Dictionary) -> void:
+	if not _upgrade("su_swift_resonance"): return
+	var origin := Vector2(enemy.pos)
+	var others: Array = s.Effects.nearby(s, origin, RESONANCE_RADIUS, int(enemy.id))
+	var dmg: float = float(s.attack_damage()) * RESONANCE_DAMAGE
+	var fired := 0
+	for other: Dictionary in others:
+		if fired >= RESONANCE_SHARDS: break
+		if s.Hack.is_hacked(other): continue
+		s.Effects.hit(s, "su_swift_resonance", other, dmg, true, true, "frost")
+		if other.hp > 0: Freeze.freeze(s, other, RESONANCE_FREEZE)
+		if _shards_fx.size() < 24: _shards_fx.append([origin, Vector2(other.pos), 0.22])
+		fired += 1
+
+func on_shatter_kill(_enemy: Dictionary) -> void:
+	if not _upgrade("su_swift_resonance"): return
+	s.stamina = minf(float(s.max_stamina()), float(s.stamina) + float(s.max_stamina()) * RESONANCE_STAMINA)
+
+func draw(canvas: Node2D, glows: Array) -> void:
+	for item: Array in _shards_fx:
+		var fade := clampf(float(item[2]) / 0.22, 0.0, 1.0)
+		canvas.draw_line(Vector2(item[0]), Vector2(item[1]), Color(0.65, 0.92, 1.0, 0.9 * fade), 2.5, true)
+		glows.append([Vector2(item[1]), 18.0, Color(0.5, 0.88, 1.0, 0.4 * fade)])
 
 ## 냉기 궤적: the ship leaves a trail of cold where it flies. Enemies on it are slowed (TRAIL_SLOW, like a cold zone) and chilled
 ## (스위프트's +30%); one that stays on it TRAIL_FREEZE_AFTER s in a row freezes for TRAIL_FREEZE s, then the trail leaves it alone

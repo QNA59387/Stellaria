@@ -131,12 +131,15 @@ static func _rewind_arrive(s: RefCounted) -> void:
 	var bounds: Rect2 = s.player_bounds()
 	s.player = Vector2(back.pos).clamp(bounds.position, bounds.end) # the field may have changed since
 	s.BossSpecial.constrain_player(s)
+	var hp_before: float = float(s.hp)
 	s.hp = clampf(maxf(s.hp, float(back.hp)), 0.0, s.max_hp)
+	var healed_hp := float(s.hp) > hp_before + 0.01
 	s.shield = clampf(maxf(s.shield, float(back.shield)), 0.0, s.stat("shield"))
 	s.shield_lock = minf(s.shield_lock, float(back.shield_lock))
 	s.stamina = clampf(maxf(s.stamina, float(back.stamina)), 0.0, s.max_stamina())
 	s.parry_cd = minf(s.parry_cd, float(back.parry_cd))
 	s.invincible = maxf(s.invincible, 1.0)
+	if s.ship_module != null: s.ship_module.on_rewind_complete(healed_hp)
 	# The landing shockwave: damage, push (bosses stand) and slow; enemy shots close by are gone.
 	_rewind_wave(s, Vector2(s.player))
 	for bullet: Dictionary in s.hostile.duplicate():

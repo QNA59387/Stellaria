@@ -31,9 +31,9 @@ func step(s: RefCounted, seconds: float, move: Vector2 = Vector2.ZERO, firing: b
 
 func _initialize() -> void:
 	await process_frame
-	# --- The data: exactly three per ship, ids apart from the cards, never offered as level-up cards.
+	# --- The data: five per ship (3 base + Lv.10 + Lv.20), ids apart from the cards, never offered as level-up cards.
 	for ship: String in ["orion", "flare", "splitter", "titan", "swift", "piercer"]:
-		check(StartUpgrades.of(ship).size() == 3, "%s has exactly three starting upgrades" % ship)
+		check(StartUpgrades.of(ship).size() == 5, "%s has five starting upgrades" % ship)
 	var any := fresh("orion")
 	var ids := {}
 	for card: Dictionary in any.pool: ids[String(card.id)] = true

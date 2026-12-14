@@ -363,6 +363,7 @@ static func steer_hacked(s: RefCounted, e: Dictionary, dt: float) -> bool:
 				s.effect.emit("hack_blast", e.pos, Vector2.ZERO, reach)
 			else:
 				s.Effects.hit(s, "hack", target, ally_damage(s, e) * 1.5, true, true, "")
+				if target.hp <= 0: target.killed_by_hack = true
 				s.effect.emit("hack_burst", e.pos, Vector2.ZERO, float(e.radius))
 			s.enemies.erase(e)
 		return true
@@ -468,6 +469,7 @@ static func _ally_ram(s: RefCounted, e: Dictionary, target: Dictionary, dt: floa
 	_move(e, heading * speed, dt, 5.0)
 	if d > float(target.radius) + float(e.radius) + 6.0: return
 	s.Effects.hit(s, "hack", target, ram_damage(s, e), true, true, "")
+	if target.hp <= 0: target.killed_by_hack = true
 	s.effect.emit("hack_burst", Vector2(e.pos) + heading * float(e.radius), Vector2.ZERO, float(e.radius) * 0.8)
 	if int(target.kind) not in BOSS_KINDS and not bool(target.get("boss_summoned", false)):
 		var mass: float = float(s.SpecialEnemies.MeteorShove.MASSES.get(int(target.kind), 1.2))
@@ -540,7 +542,9 @@ static func volley_hit(v: Dictionary, enemy: Dictionary) -> float:
 
 static func strike(s: RefCounted, v: Dictionary, enemy: Dictionary) -> void:
 	var amount := volley_hit(v, enemy)
-	if amount > 0.0: s.Effects.hit(s, "hack", enemy, amount, true, true, "")
+	if amount > 0.0:
+		s.Effects.hit(s, "hack", enemy, amount, true, true, "")
+		if enemy.hp <= 0: enemy.killed_by_hack = true
 
 ## Living, unhacked, targetable enemies (not `e`) whose body comes within `reach` of `at` (body counted by `body_share` of its
 ## radius), nearest first.
@@ -771,7 +775,9 @@ static func step_ally_shots(s: RefCounted, dt: float) -> void:
 					# hits a hacked meteor it touches too (section 10.2).
 					if (bullet.volley as Dictionary).ids.has(int(enemy.id)): continue
 					strike(s, bullet.volley, enemy)
-				else: s.Effects.hit(s, "hack", enemy, float(bullet.damage), true, true, "")
+				else:
+					s.Effects.hit(s, "hack", enemy, float(bullet.damage), true, true, "")
+					if enemy.hp <= 0: enemy.killed_by_hack = true
 				s.ally_shots.erase(bullet)
 				break
 

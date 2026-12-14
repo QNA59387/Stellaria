@@ -2539,3 +2539,22 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtests `P5-02`, `P11`, and `P12-01/02` and approves/adjusts defaults (D3, D7) or provides design packets (D1, D2, D5, D6) / deploys Cloudflare worker & Durable Object for online features (`P0-03`, `P11-04..06`, `P12-03..04`).
 - Recommended model: User playtest & decisions next; then Claude Opus or Gemini 4 Neon (High) for the next unblocked bundle.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P3-08..10 start upgrades 4·5 & core ship reworks — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Implement user-approved D1 packet: 5 core ship reworks (Piercer seeker straight-flight on target death, Swarm Focus drone-only, Mirror base ult 3 ghost discs, Reaper base red scythe boss cut 5%, Graviton unified merge lifetime + simultaneous size/damage cap `MERGE_CAP=6.0` + rapid-spin collapse) plus all 28 new Start Upgrades (4th unlocked at ship Lv.10, 5th at Lv.20) across all 14 ships, and update the Start Upgrade Picker & Ship Select slots to 5 cards.
+- Completed:
+  - Core hooks & combat plumbing: `scripts/ships/ship_module.gd` (19 new default hooks), `scripts/core/start_upgrades.gd` (28 new entries with `unlock_level` 10/20 + `UNLOCK_LEVELS`/`unlock_level_of`/`unlocked`), `scripts/core/run_state.gd` (`last_attacker_id`, `hurt` attacker attribution, fatal-hit intercept before stasis, cap enforcer & HP-card sanitizer for Mirror SU5, volley/dash/shield/hack hooks), `scripts/combat/synergy.gd` (Piercer seeker target lock & straight flight), `scripts/combat/freeze.gd`, `scripts/combat/meteor_ai.gd` (BeeDrone random wander for non-bosses), `scripts/core/ultimates.gd`, `scripts/combat/card_effects.gd`, `scripts/combat/hack.gd`, `scripts/combat/special_enemies.gd`, `scripts/core/ships.gd`.
+  - All 14 ship modules updated with SU4 & SU5 (`orion`, `flare`, `splitter`, `titan`, `swift`, `piercer`, `swarm`, `lumen`, `mirror`, `reaper`, `oracle`, `phantom`, `graviton`, `spectre`).
+  - UI: `scripts/ui/start_upgrade_picker.gd` (5-card layout, keys `1..5`, Lv.10/Lv.20 lock badges), `scripts/ui/start_upgrade_slots.gd` (`[Lv.10]`/`[Lv.20]` badges).
+  - Tests: New `tests/start_upgrades_v2_test.gd` (170/0), updated `tests/start_upgrades_test.gd` (75/0), `tests/ship_roster_test.gd` (355/0), `tests/swarm_test.gd` (25/0), `tests/reaper_test.gd` (56/0), `tests/graviton_test.gd` (40/0), and refreshed `tests/fixtures/ship_snapshot_p3_01.json` (126 entries -> `ship_snapshot_test` 129/0).
+- Files changed: `scripts/ships/*.gd` (all 15 files), `scripts/core/{run_state,ships,start_upgrades,ultimates}.gd`, `scripts/combat/{card_effects,freeze,hack,meteor_ai,special_enemies,synergy}.gd`, `scripts/ui/{start_upgrade_picker,start_upgrade_slots}.gd`, `tests/{start_upgrades_v2_test,start_upgrades_test,ship_roster_test,swarm_test,reaper_test,graviton_test}.gd`, `tests/fixtures/ship_snapshot_p3_01.json`, `docs/ai/{HANDOFF_LOG,PROJECT_STATE,TASKS}.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed:
+  - Focused: `start_upgrades_v2_test` 170/0, `start_upgrades_test` 75/0, `ship_roster_test` 355/0, `ship_branch_lint_test` 16/0, `swarm_test` 25/0, `reaper_test` 56/0, `graviton_test` 40/0, `mirror_test` 20/0.
+  - Full regression `tests/run_all.sh -j 6` (`validation/regress/20261214-143459`): 148/150 passed with 0 new failures (`meteor_ai_test` 8/0 and `spectre_test` 66/0 passed solo; only pre-existing `perf_boss_pixel_test` & `special_click_test` failed) + `ship_snapshot_test.gd` solo `SHIP_SNAPSHOT checks=129 failures=0` (180.7 s).
+- Results: All 28 Start Upgrades, 5 core ship reworks, 5-slot picker UI, ship-branch lint, and full 150-suite regression pass with 0 new failures.
+- Known issues: `ship_snapshot_test.gd` now simulates 126 cases (180.7 s solo on Windows); use `run_all.sh`'s default `-t 600` (not `-t 180`).
+- Not verified: Human feel/balance playtest of the 28 new Start Upgrades and 5 core ship reworks.
+- Recommended next action: Implement Bundle B.1 Meta Progression Backend (`P8-03..15`) and Bundle B.2 D6 Mobile-Game-Style Lobby UI (`P8-00/01`).
+- Recommended model: Gemini 4 Neon (High).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

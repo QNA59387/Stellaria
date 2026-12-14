@@ -47,9 +47,25 @@ const PHOENIX_RECHARGE := 120.0
 const PHOENIX_HEALTH := 0.5
 const PHOENIX_FX := 0.9
 
+const LAVA_INTERVAL := 0.4
+const LAVA_LIFE := 3.0
+const LAVA_RADIUS := 55.0
+const LAVA_DPS := 0.90
+const LAVA_TICK := 0.2
+const LAVA_MAX_STACK := 3
+const LAVA_SLOW := 0.25
+const MELT_BURN_BONUS := 1.40
+const MELT_TIME := 3.0
+const MELT_MISSING_SHARE := 0.04
+const MELT_BOSS_SHARE := 0.006
+
 const EnemyBars = preload("res://scripts/ui/enemy_bars.gd")
 
 var cells := {} # Vector2i -> seconds left (불길 지대)
+var lava_pools: Array[Dictionary] = []
+var _lava_spawn_t := 0.0
+var _lava_tick_t := 0.0
+var _melt_tick_t := 0.0
 var field_clock := 0.0
 var wild_clock := 0.0
 var layer_clock := 0.0
@@ -73,6 +89,14 @@ var _ground_tones: Array = []
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func damage_factor(bullet: Dictionary, enemy: Dictionary) -> float:
+	if _upgrade("su_flare_melt") and bool(bullet.get("flame", false)) and float(enemy.get("burn_time", 0.0)) > 0.0:
+		return MELT_BURN_BONUS
+	return 1.0
 
 # --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
 ## flame_gun: the gun is RunState's flamethrower (no shots, the flame's own cone and clock). ult_burst: 태양 폭발's cast flash.
@@ -170,8 +194,16 @@ func jet_shapes() -> Array:
 	return shapes
 
 # --- every flame tick (RunState._flamethrower) ----------------------------------------------------------------------------------
-func on_flame_tick(_span: float) -> void:
+func on_flame_tick(span: float) -> void:
 	if _perk("perk_fire_field"): _lay_field()
+	if _upgrade("su_flare_lava"):
+		_lava_spawn_t += span
+		while _lava_spawn_t >= LAVA_INTERVAL:
+			_lava_spawn_t -= LAVA_INTERVAL
+			var facing: Vector2 = Vector2(s.aim).normalized() if Vector2(s.aim).length_squared() > 0.0 else Vector2.UP
+			var drop_dist := clampf(float(s.flame_reach()) * 0.55, 50.0, 175.0)
+			var at: Vector2 = (Vector2(s.player) + facing * drop_dist).clamp(s.field.position + Vector2(20, 20), s.field.end - Vector2(20, 20))
+			lava_pools.append({"pos": at, "life": LAVA_LIFE, "radius": LAVA_RADIUS})
 
 ## A touch of the flame: the flame's own fire takes over -- the spread fire and its memory end (they never stack with the flame),
 ## and the enemy is a generation-0 source again.
@@ -253,6 +285,54 @@ func step(dt: float) -> void:
 	if layer_clock <= 0.0:
 		layer_clock += LAYER_TICK
 		_layers()
+	if not lava_pools.is_empty(): _step_lava(dt)
+	if _upgrade("su_flare_melt"): _step_melt(dt)
+
+func _step_lava(dt: float) -> void:
+	for i in range(lava_pools.size() - 1, -1, -1):
+		lava_pools[i].life = float(lava_pools[i].life) - dt
+		if float(lava_pools[i].life) <= 0.0: lava_pools.remove_at(i)
+	if lava_pools.is_empty(): return
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or int(enemy.kind) in [13, 14, 24, 26] or s.Hack.is_hacked(enemy): continue
+		for pool: Dictionary in lava_pools:
+			var reach := float(pool.radius) + float(enemy.radius) * 0.5
+			if Vector2(enemy.pos).distance_squared_to(Vector2(pool.pos)) <= reach * reach:
+				enemy.pos = Vector2(enemy.pos) - Vector2(enemy.get("velocity", Vector2.ZERO)) * LAVA_SLOW * dt
+				break
+	_lava_tick_t -= dt
+	if _lava_tick_t > 0.0: return
+	_lava_tick_t += LAVA_TICK
+	var per_pool := float(s.attack_damage()) * LAVA_DPS * LAVA_TICK
+	var burn := float(s.attack_damage()) * 0.25
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		var overlaps := 0
+		for pool: Dictionary in lava_pools:
+			var reach := float(pool.radius) + float(enemy.radius) * 0.5
+			if Vector2(enemy.pos).distance_squared_to(Vector2(pool.pos)) <= reach * reach:
+				overlaps += 1
+				if overlaps >= LAVA_MAX_STACK: break
+		if overlaps > 0:
+			s.Effects.hit(s, "su_flare_lava", enemy, per_pool * float(overlaps), true, true, "burn")
+			ignite(enemy, 1.5, burn)
+
+func _step_melt(dt: float) -> void:
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0: continue
+		if float(enemy.get("burn_time", 0.0)) > 0.0:
+			enemy.melt_burn_t = float(enemy.get("melt_burn_t", 0.0)) + dt
+		else:
+			enemy.melt_burn_t = 0.0
+	_melt_tick_t -= dt
+	if _melt_tick_t > 0.0: return
+	_melt_tick_t += 0.25
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or float(enemy.get("melt_burn_t", 0.0)) < MELT_TIME or s.Hack.is_hacked(enemy): continue
+		var missing := maxf(0.0, float(enemy.max_hp) - float(enemy.hp))
+		if missing <= 0.0: continue
+		var share := MELT_BOSS_SHARE if int(enemy.kind) in [13, 14] else MELT_MISSING_SHARE
+		s.Effects.hit(s, "su_flare_melt", enemy, missing * share * 0.25, false, true, "burn")
 
 func _step_field(dt: float) -> void:
 	for key: Vector2i in cells.keys():
@@ -377,6 +457,12 @@ func _phoenix() -> void:
 ## soft glows each), rebuilt when the cells change or every GROUND_REBUILD s, and one line batch for the first GROUND_TONGUES
 ## cells' flame tongues -- two draw calls however much burns (the Iris Xe laptop is bound by draw calls).
 func draw_ground(canvas: Node2D) -> void:
+	for pool: Dictionary in lava_pools:
+		var fade := clampf(float(pool.life) / 0.6, 0.0, 1.0)
+		var r := float(pool.radius)
+		canvas.draw_circle(Vector2(pool.pos), r, Color(0.95, 0.28, 0.06, 0.28 * fade))
+		canvas.draw_circle(Vector2(pool.pos), r * 0.62, Color(1.0, 0.58, 0.14, 0.32 * fade))
+		canvas.draw_arc(Vector2(pool.pos), r, 0.0, TAU, 24, Color(1.0, 0.72, 0.25, 0.55 * fade), 1.8, true)
 	if cells.is_empty(): return
 	var now := float(s.elapsed)
 	if cells.size() != _ground_count or now - _ground_built_at >= GROUND_REBUILD or now < _ground_built_at: _build_ground()

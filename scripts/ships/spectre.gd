@@ -62,6 +62,13 @@ const NET_REACH := 360.0 # hacked meteors farther apart are not linked
 const BACKUP_RECHARGE := 120.0
 const BACKUP_HEALTH := 0.5
 
+const WORM_RADIUS := 140.0
+const WORM_TARGETS := 2
+const WORM_RANGE_MULT := 1.30
+const OVERCLOCK_ATK_PER := 0.12
+const OVERCLOCK_SHIELD_PER := 0.20
+const OVERCLOCK_KILL_ULT := 5.0
+
 const TONE := Color(0.82, 0.45, 1.0)
 const CODE := Color(0.55, 1.0, 0.75)
 
@@ -115,6 +122,21 @@ func hack_infighting() -> bool:
 func hack_attack_rate() -> float:
 	return 1.0 + ROOT_RATE if _upgrade("su_spectre_root") else 1.0
 
+func attack_bonus_factor() -> float:
+	if not _upgrade("su_spectre_overclock"): return 1.0
+	return 1.0 + OVERCLOCK_ATK_PER * float(s.Hack.hacked_count(s))
+
+func shield_regen_factor() -> float:
+	if not _upgrade("su_spectre_overclock"): return 1.0
+	return 1.0 + OVERCLOCK_SHIELD_PER * float(s.Hack.hacked_count(s))
+
+func allow_ult_charge_while_active() -> bool:
+	return _upgrade("su_spectre_overclock")
+
+func on_enemy_killed_by_hack(_enemy: Dictionary) -> void:
+	if _upgrade("su_spectre_overclock"):
+		s.add_ult(OVERCLOCK_KILL_ULT)
+
 ## A release burst of `burst` on `enemy`: it splashes on the enemies around -- a hacked one takes it as a held hit, like any hit,
 ## except in the ultimate's release, where everything takes it at once (held, the splashes would swell the bursts still to come).
 ## A burst that kills the meteor counts as a hacked death (백도어, 바이러스 확산): its hack ended only a moment before the burst.
@@ -141,7 +163,8 @@ func shaped(bullet: Dictionary) -> void:
 	bullet.pierce = 0
 	bullet.target_id = 0 # it homes its own way (step)
 	bullet.v0 = speed
-	bullet.life_max = 2.0 * SHELL_RANGE / speed # slowing evenly from `speed` to a stop covers SHELL_RANGE
+	var range_mult := WORM_RANGE_MULT if _upgrade("su_spectre_worm") else 1.0
+	bullet.life_max = 2.0 * SHELL_RANGE * range_mult / speed # slowing evenly from `speed` to a stop covers SHELL_RANGE
 	bullet.seek_id = int(bullet.get("aim_id", 0))
 
 func blast_radius() -> float:
@@ -272,6 +295,17 @@ func on_kill(enemy: Dictionary) -> void:
 		if not next.is_empty():
 			add_marks(next, VIRUS_HITS)
 			s.effect.emit("chain", enemy.pos, Vector2(next.pos), 0.0)
+	if _upgrade("su_spectre_worm") and (was_hacked or bool(enemy.get("virus", false))):
+		var near_foes: Array = []
+		for other: Dictionary in s.enemies:
+			if other.hp <= 0 or other == enemy or int(other.id) < 0 or s.Hack.is_hacked(other) or not s.Hack.hackable(other): continue
+			var d: float = Vector2(other.pos).distance_to(enemy.pos)
+			if d <= WORM_RADIUS + float(other.radius): near_foes.append([d, other])
+		near_foes.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		for k in mini(WORM_TARGETS, near_foes.size()):
+			var target: Dictionary = near_foes[k][1]
+			add_marks(target, 1)
+			s.effect.emit("chain", enemy.pos, Vector2(target.pos), 0.0)
 
 ## The dying hacked meteor's last attack: its own attack where it has one (Hack.final_attack, P1-10), otherwise ally shots at the
 ## nearest unhacked enemies.

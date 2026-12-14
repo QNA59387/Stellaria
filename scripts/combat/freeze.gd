@@ -111,7 +111,12 @@ static func shatter(s: RefCounted, enemy: Dictionary) -> void:
 static func after_hit(s: RefCounted, enemy: Dictionary) -> bool:
 	if not bool(enemy.get("shatter_due", false)): return false
 	enemy.erase("shatter_due")
-	if enemy.hp > 0: s.Effects.hit(s, "ice_shatter", enemy, s.attack_damage() * SHATTER_DAMAGE, true, true, "frost")
+	var was_alive := float(enemy.hp) > 0.0
+	if was_alive: s.Effects.hit(s, "ice_shatter", enemy, s.attack_damage() * SHATTER_DAMAGE, true, true, "frost")
+	if s.ship_module != null:
+		s.ship_module.on_shatter(enemy)
+		if was_alive and float(enemy.hp) <= 0.0:
+			s.ship_module.on_shatter_kill(enemy)
 	return true
 
 ## 스위프트's trait: its hits on a chilled enemy (in a cold zone, or touching 냉기 궤적 with its body) do CHILL_DAMAGE.

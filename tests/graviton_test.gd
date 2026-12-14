@@ -134,9 +134,9 @@ func verify() -> void:
 	m = s.ship_module
 	s.stats["perk_graviton_chain"] = 1.0
 	m.open(Vector2(640, 300), 1.0)
-	m.singularities[0].layers[0].left = 0.01
+	m.singularities[0].left = 0.01
 	m.open(Vector2(640 + Graviton.SING_RADIUS * 2.2, 300), 1.0)
-	m.singularities[1].layers[0].left = 1.4
+	m.singularities[1].left = 1.4
 	step(s, 0.05, false)
 	check(m.singularities.is_empty(), "연쇄 붕괴: a collapse sets off the singularity it reaches")
 	s.stats["perk_graviton_armor"] = 1.0
@@ -163,9 +163,10 @@ func verify() -> void:
 		m.open(Vector2(640, 300), 1.0)
 		step(s, 0.45, false)
 		if not m.singularities.is_empty(): most = maxf(most, m.stack_of(m.singularities[0]))
-	check(most <= 4.01, "fed without pause, a well holds only the layers still running (at most %.1f)" % most)
+	check(is_equal_approx(most, Graviton.MERGE_CAP), "fed without pause, unified stack caps simultaneously with size at MERGE_CAP (%.1f)" % most)
+	check(not m.singularities.is_empty() and is_equal_approx(m.radius_of(m.singularities[0]), Graviton.SING_RADIUS * Graviton.MERGE_MAX), "radius hits exact MERGE_MAX cap at MERGE_CAP")
 	step(s, Graviton.SING_TIME + 0.2, false)
-	check(m.singularities.is_empty(), "and it is gone once the feeding stops")
+	check(m.singularities.is_empty(), "and it collapses once the feeding stops")
 	s = fresh()
 	m = s.ship_module
 	s.stats["crit"] = 1.0

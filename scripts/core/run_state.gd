@@ -148,6 +148,7 @@ var ult_freeze := 0.0 # 스위프트: seconds in which enemy shots stand still a
 var ult_freeze_cast := 0 # which 절대영도 an enemy's ice belongs to (Freeze.held catches each enemy once a cast)
 var ult_zone: Dictionary = {} # 피어서: the field cutting maximum health ({pos, radius, life, tick})
 var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
+var last_attacker_id := 0 # enemy id that caused the current hurt() call (Mirror 5th reflection)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
 var ship_id := "" # the chosen ship once apply_ship has run (empty: no ship, plain stats)
 var ship_applied := false
@@ -455,7 +456,19 @@ func hp_regen_rate() -> float:
 
 ## Shield regained per second while it is up.
 func shield_regen_rate() -> float:
-	return (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self)
+	var mod_scale: float = ship_module.shield_regen_factor() if ship_module != null else 1.0
+	return (0.5 + stat("shield_regen") + Synergy.shield_regen_bonus(self)) * Synergy.shield_regen_scale(self) * mod_scale
+
+func _enforce_ship_caps() -> void:
+	if ship_module == null: return
+	var hp_cap: float = ship_module.max_hp_cap()
+	if hp_cap > 0.0:
+		max_hp = hp_cap
+		hp = minf(hp, max_hp)
+	var sh_cap: float = ship_module.max_shield_cap()
+	if sh_cap > 0.0:
+		if stat("shield") > sh_cap: stats["shield"] = sh_cap
+		shield = minf(shield, sh_cap)
 
 func heal(amount: float) -> float:
 	if dying or pilot0_downed: return 0.0
@@ -509,6 +522,7 @@ func advance_frame(dt: float, movement: Vector2, mouse: Vector2, firing: bool = 
 	# Match Arcade Game.update's presentation gate while retaining tick() as the
 	# deterministic simulation entry point (like Arcade Game.tick).
 	if over or paused or coop_perk_paused(): return
+	_enforce_ship_caps()
 	if not cards.is_empty() and draw_hold > 0.0:
 		draw_hold = maxf(0.0, draw_hold - dt)
 	elif not cards.is_empty():
@@ -554,6 +568,7 @@ func _prof_mark(label: String) -> void:
 
 func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> void:
 	if over or paused or coop_perk_paused(): return
+	_enforce_ship_caps()
 	if not cards.is_empty() and draw_hold <= 0.0: # a draw waiting out the level-up moment does not stop the fight
 		Progression.tick_chest_reveal(self, dt)
 		return
@@ -668,7 +683,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			if cruise_idle > StartUpgrades.value(self, "su_swift_cruise", "grace", 0.25): cruise_time = 0.0
 	ShipKits.step(self)
 	# 최후의 반격 works once a run (user 2026-10-28; it recharged every LAST_WORD_RECHARGE s).
-	var target_velocity := movement.limit_length() * 210.0 * speed_scale() * ShipKits.speed_factor(self)
+	var mod_spd: float = ship_module.speed_bonus_factor() if ship_module != null else 1.0
+	var target_velocity := movement.limit_length() * 210.0 * speed_scale() * ShipKits.speed_factor(self) * mod_spd
 	if active_buffs.has("rapid"): target_velocity *= 1.4
 	if Hack.amp_on(self): target_velocity *= 1.0 + Hack.AMP_SPEED # a hacked 증폭 (2026-10-30)
 	if not dying and ult_rewind <= 0.0 and not pilot0_downed:
@@ -681,6 +697,7 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			velocity = dash_dir * DASH_SPEED * 0.25
 			dash_time = maxf(0.0, dash_time - dt)
 			dash_trail.append({"pos": player, "life": DASH_TRAIL_LIFE, "aim": aim}) # each afterimage keeps the heading it had
+			if dash_time <= 0.0 and ship_module != null: ship_module.on_dash_end()
 		player += player_knock * dt
 		player_knock = player_knock.move_toward(Vector2.ZERO, 1600.0 * dt)
 		var bounds := player_bounds()
@@ -730,11 +747,12 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		var fired_count := _volley(target, 1.0)
 		Hack.on_attack(self, target) # one basic attack (follow-up shots below do not count)
 		# 연속 사격 (user request 2026-10-20): the same volley again a moment later, "탕탕", not two at once.
-		burst_left = int(stat("double_tap")) + int(kit_value("extra_taps", 0)) # 스플리터: two taps a pull
+		var mod_full_taps: int = ship_module.extra_full_taps() if ship_module != null else 0
+		burst_left = int(stat("double_tap")) + int(kit_value("extra_taps", 0)) + mod_full_taps # 스플리터: two taps a pull; 타이탄 시즈: +1 full tap
 		burst_timer = float(kit_value("tap_gap", 0.08))
 		burst_target = int(target.id)
 		burst_count = fired_count
-		burst_full_left = int(kit_value("full_taps", 0))
+		burst_full_left = int(kit_value("full_taps", 0)) + mod_full_taps
 	Synergy.focus_cleanup(self)
 	if burst_left > 0 and not dying and not pilot0_downed:
 		burst_timer -= dt
@@ -1034,7 +1052,9 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			Synergy.on_kill(self, enemy)
 			Ultimates.on_kill(self, enemy)
 			ShipKits.on_kill(self, enemy)
-			if ship_module != null: ship_module.on_kill(enemy)
+			if ship_module != null:
+				ship_module.on_kill(enemy)
+				if bool(enemy.get("killed_by_hack", false)): ship_module.on_enemy_killed_by_hack(enemy)
 			SpecialEnemies.comet_death(self, enemy)
 			if over: return
 			if enemy.kind == 24:
@@ -1308,10 +1328,10 @@ func _resolve_enemy_contacts() -> void:
 		if not near and not bool(enemy.get("swept_contact", false)): continue
 		var amount := float(SpecialEnemies.CONTACT_DAMAGE.get(int(enemy.kind),CONTACT_DAMAGE.get(int(enemy.kind),14.0))) * threat(0.12) * Synergy.enemy_damage_factor(self,enemy)
 		# A hacked 방패's plates do not hurt the ship either (2026-12-12 audit: they did, beside the body that does not).
-		if not Hack.is_hacked(enemy) and SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount)
+		if not Hack.is_hacked(enemy) and SpecialEnemies.player_hits_satellite(enemy,hit_center(),hit_radius()): hurt(amount, false, int(enemy.id))
 		if int(enemy.kind) == 13:
 			for shard_at: Vector2 in SpecialEnemies.boss_shards(enemy, elapsed):
-				if hit_center().distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + hit_radius(): hurt(amount * 0.6)
+				if hit_center().distance_to(shard_at) < SpecialEnemies.boss_shard_radius(enemy) + hit_radius(): hurt(amount * 0.6, false, int(enemy.id))
 		var player_radius := maxf(hit_radius(), SpecialEnemies.DASH_MARGIN) if int(enemy.kind) in SpecialEnemies.DASH_KINDS else hit_radius()
 		var reach: float = player_radius + enemy.radius
 		var body_hit: bool = hit_center().distance_to(enemy.pos) < reach
@@ -1324,7 +1344,7 @@ func _resolve_enemy_contacts() -> void:
 			var gap_ok: bool = elapsed >= float(enemy.get("collide_next", -1.0))
 			if gap_ok or not solid:
 				var before_hit := hp + shield
-				if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self))
+				if ult_fortress <= 0.0: hurt(amount * ShipKits.contact_taken_factor(self), false, int(enemy.id))
 				if over: return
 				if hp + shield < before_hit: Rifts.on_ship_hit(self, enemy) # 흡혈 elites (P6-04)
 				if int(enemy.kind) not in [4,5,26] and enemy.hp > 0:
@@ -1589,7 +1609,9 @@ func would_kill(amount: float, lethal: bool = false) -> bool:
 	return amount >= hp
 
 ## `lethal` (the 절단자): the shield cannot take it; only invincibility, an invincible dash or a 무적 charge stops it.
-func hurt(amount: float, lethal: bool = false) -> void:
+func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
+	var src_id: int = attacker_id if attacker_id != 0 else last_attacker_id
+	last_attacker_id = 0
 	if over or dying or pilot0_downed or amount <= 0: return
 	if ice_stasis > 0.0: return # 순간 동결: inside the ice nothing hurts the ship (SwiftKit)
 	# A boundless hit (infected 레이저/저격, INF) is no bigger than all the ship has: the shield still stops it once, and nothing
@@ -1610,6 +1632,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	if invincible > 0: return
 	amount = ShipKits.focus_guard(self, amount) # 완벽주의자: the first hit in focus is halved
 	if ult_guard > 0.0: amount *= 0.5 # 재정비
+	if ship_module != null and not lethal: amount *= ship_module.on_damage_taken_scale()
 	if phase_charges > 0:
 		phase_charges -= 1
 		phase_blocks += 1
@@ -1617,8 +1640,10 @@ func hurt(amount: float, lethal: bool = false) -> void:
 		feedback.emit("phase", player)
 		return
 	if shield > 0 and shield_lock <= 0 and not lethal:
-		player_hurt.emit(player, amount, true, minf(shield, amount))
-		shield_absorbed += minf(shield, amount)
+		var absorbed := minf(shield, amount)
+		player_hurt.emit(player, amount, true, absorbed)
+		shield_absorbed += absorbed
+		if ship_module != null: ship_module.on_shield_absorbed(absorbed)
 		hits_taken += 1
 		if is_multi_pilot(): CoopRules.add(coop_tally, 0, "hits_taken", 1.0)
 		ShipKits.on_hurt(self)
@@ -1659,6 +1684,7 @@ func hurt(amount: float, lethal: bool = false) -> void:
 	feedback.emit("hurt", player)
 	event.emit("hit")
 	if hp <= 0:
+		if ship_module != null and ship_module.on_fatal_hit(src_id, amount): return
 		if SwiftKit.stasis_save(self): return # 순간 동결
 		if ship_module != null and ship_module.save_from_death(): return
 		if stat("perk_lastword") > 0 and not last_word_used:
@@ -2062,6 +2088,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 	elif kit_flag("burst_cue") and int(volleys) % (int(ship_module.burst_every()) if ship_module != null else 4) == 0: shot_cue = "splitter_burst" # 과충전: every 3rd
 	elif stat("perk_rift_lance") > 0: shot_cue = "rift_lance" # 차원 창 (the laser's cue until it has its own)
 	event.emit(shot_cue)
+	if ship_module != null and allow_special and count_cycle: ship_module.on_volley_fired(target, factor, count)
 	return count
 
 ## How much bigger the field is than the screen (1, or 1.5 for the evolved final boss).
@@ -2102,7 +2129,8 @@ func attack_damage() -> float:
 	# User request 2026-10-15: the base shot is 7 (was 10): a small meteor (12 hp) takes two hits and an ordinary
 	# one (24 hp) four, instead of dying to one. Damage cards still scale it.
 	# 2026-10-23: flat cards (`flat_damage`) raise the base shot itself before every % increase.
-	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.0 + ship_damage) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self)
+	var mod_atk: float = ship_module.attack_bonus_factor() if ship_module != null else 1.0
+	return (base_damage + stat("flat_damage")) * (1 + stat("damage")) * (1.0 + ship_damage) * (1.8 if stat("rage") > 0 and hp < max_hp * 0.4 else 1.0) * (2.0 if active_buffs.has("overcharge") else 1.0) * (1.3 if elapsed < parry_power_until else 1.0) * (1.0 + Hack.AMP_ATTACK if Hack.amp_on(self) else 1.0) * Synergy.attack_factor(self) * mod_atk
 
 ## The ship's point-mirrored twin (거울 분신): the other side of the field's centre.
 func mirror_position() -> Vector2:
@@ -2128,7 +2156,11 @@ func fire_bullet(at: Vector2, direction: Vector2, amount: float, target_id: int 
 		bullet.radius = float(kit.radius) * bullet_size_factor()
 		if float(kit.life) > 0.0: bullet.life_max = float(kit.life)
 		if float(kit.accel) > 0.0: bullet.accel = float(kit.accel); bullet.max_speed = float(kit.max_speed)
-		if kit.has("falloff"): bullet.falloff = kit.falloff; bullet.travel = 0.0
+		if kit.has("falloff"):
+			var reach_scale: float = ship_module.falloff_reach_factor() if ship_module != null else 1.0
+			var base_falloff: Array = kit.falloff
+			bullet.falloff = [float(base_falloff[0]) * reach_scale, float(base_falloff[1]) * reach_scale, float(base_falloff[2])]
+			bullet.travel = 0.0
 		if kit.has("pierce"): bullet.pierce = maxi(int(bullet.pierce), int(kit.pierce)) # 플레어's flame passes through
 		# Piercer's built-in bounce and the wall-bounce perk are separate sources.
 		# A Piercer that owns the perk therefore bounces twice, not max(1, 1) once.
@@ -2374,24 +2406,28 @@ func _apply_card(index: int) -> bool:
 
 ## What a card does beyond adding its value to its stat (health, shield, the big cards). Shared by draws and start cards.
 func _apply_card_effects(card: Dictionary) -> void:
+	var strip_hp: bool = ship_module != null and ship_module.strip_hp_from_cards()
 	if bool(card.get("line", false)):
 		# An attribute line: the value is the stat it adds, plus what the stat has to move right away.
 		match String(card.effect):
 			"shield": if shield_lock <= 0: shield = stat("shield")
 			"hp_pct":
-				# A percentage of the maximum, as the card says (2026-10-24: it added the number as flat health).
-				var gain := float(max_hp) * float(card.value) / 100.0
-				max_hp += gain
-				hp = minf(max_hp, hp + gain)
+				if not strip_hp:
+					# A percentage of the maximum, as the card says (2026-10-24: it added the number as flat health).
+					var gain := float(max_hp) * float(card.value) / 100.0
+					max_hp += gain
+					hp = minf(max_hp, hp + gain)
+		_enforce_ship_caps()
 		return
-	if card.effect == "hp":
+	if card.effect == "hp" and not strip_hp:
 		max_hp += float(card.value)
 		hp = minf(max_hp, hp + float(card.value))
 	if card.effect == "shield" and shield_lock <= 0: shield = stat("shield")
 	match String(card.effect):
 		"heart":
-			max_hp += 100
-			hp = minf(max_hp, hp + 100)
+			if not strip_hp:
+				max_hp += 100
+				hp = minf(max_hp, hp + 100)
 			stats.damage = stat("damage") + 0.8
 			stats.regen = stat("regen") + 2.0
 		"nebula":
@@ -2412,12 +2448,14 @@ func _apply_card_effects(card: Dictionary) -> void:
 			stats.revive = stat("revive") + 1
 		"cataclysm":
 			stats.damage = stat("damage") + 1.2
-			max_hp += 120
-			hp = minf(max_hp, hp + 120)
+			if not strip_hp:
+				max_hp += 120
+				hp = minf(max_hp, hp + 120)
 			Effects.meteor(self, 10, "cataclysm")
 		"judgment":
 			for enemy: Dictionary in enemies: Effects.hit(self, "judgment", enemy, attack_damage() * (Effects.JUDGMENT_BOSS if int(enemy.kind) in [13, 14] else Effects.JUDGMENT_HIT), true, true, "execute")
 			Effects.visual(self, "judgment", player, 500)
+	_enforce_ship_caps()
 
 ## Applies a ship once per run: its stat changes, its start cards (ordinary pool cards, counted as owned) and its attribute.
 ## A second call, or an unknown id, falls back safely and changes nothing more.
@@ -2450,6 +2488,7 @@ func apply_ship(id: Variant) -> bool:
 	attribute = String(ship.attr)
 	stamina = max_stamina()
 	ship_module = ShipModules.make(self, ship_id)
+	_enforce_ship_caps()
 	return true
 
 ## How many drones circle the ship (a ship module may change it: 스웜's ultimate doubles them).
@@ -2464,7 +2503,21 @@ func draw_cards(available: Array[Dictionary], count: int, fixed_tier: int = -1) 
 		drawn = CardLines.draw(available, stats, owned.merged(line_picks), level, attribute, luck_multiplier(false), count, rng, true, featured_card_misses, card_compatible)
 	else: drawn = CardRules.draw(available, count, rng, luck_multiplier(luck_roulette), fixed_tier)
 	Glitch.roll_offer(self, drawn) # rolled once here and kept in the offered copies
+	_sanitize_offered_cards(drawn)
 	return drawn
+
+func _sanitize_offered_cards(list: Array[Dictionary]) -> void:
+	if ship_module == null or not ship_module.strip_hp_from_cards(): return
+	for i in list.size():
+		var eff := String(list[i].get("effect", ""))
+		if eff == "heart":
+			var copy: Dictionary = list[i].duplicate(true)
+			copy.description = "공격력 +80%, 초당 체력 재생 +2"
+			list[i] = copy
+		elif eff == "cataclysm":
+			var copy: Dictionary = list[i].duplicate(true)
+			copy.description = "공격력 +120%, 유성 10발 낙하"
+			list[i] = copy
 
 func set_attribute(group: String) -> bool:
 	if group not in CardLines.GROUPS: return false
@@ -2479,6 +2532,7 @@ func card_compatible(card: Dictionary) -> bool:
 	var effect := String(card.get("effect", ""))
 	if ShipKits.excluded(ship_id, card) or not Glitch.allowed(stats, card) or not Hack.allowed(stats, card): return false
 	if ship_module != null and ship_module.excluded(card): return false
+	if ship_module != null and ship_module.strip_hp_from_cards() and effect in ["hp", "hp_pct"]: return false
 	if not Synergy.card_allowed(stats, card): return false
 	if effect == "bullet_size" and kit_flag("flame_gun"): return false
 	if Synergy.beam_weapon(stats) and effect in ["pierce", "homing", "velocity"]: return false
@@ -2648,7 +2702,8 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else Ships.DEFAULT) * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0))
+	var mod_ult: float = ship_module.ult_charge_factor() if ship_module != null else 1.0
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else Ships.DEFAULT) * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0) * mod_ult)
 
 ## The ship's kit traits (ShipModules.kit: the KIT table of scripts/ships/<id>.gd; P3-01). The shared rules read these instead
 ## of asking which ship flies; no ship (the empty id) has none.
@@ -2734,6 +2789,7 @@ func apply_special(index: int) -> bool:
 		"special_choice": stats.special_choice = 1.0
 		_:
 			_apply_special_delta(String(card.effect), stage, next_stage)
+	_enforce_ship_caps()
 	special_picks += 1
 	event.emit("divine")
 	var replacements := CardRules.special_choices(available_special_cards(), owned, rng)
@@ -2759,8 +2815,10 @@ func available_special_cards() -> Array[Dictionary]:
 	# even at 100% critical chance). Only entirely exhausted effects are hidden.
 	# 대결 has no 점수 배율 special: the score decides the match (2026-12-11 user, MP-VS-NO-SCORE-MULT).
 	var versus := match_mode == "versus"
+	var strip_hp: bool = ship_module != null and ship_module.strip_hp_from_cards()
 	return special_pool.filter(func(card: Dictionary) -> bool:
 		if versus and String(card.effect) == "special_score": return false
+		if strip_hp and String(card.effect) == "hp": return false
 		return String(card.effect) != "slow" or stat("slow") < 0.7)
 
 ## 대결: an ordinary level-up draw is open, so the sabotage card can be taken in place of a card.

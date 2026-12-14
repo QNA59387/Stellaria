@@ -41,6 +41,17 @@ const INDOMITABLE_HEALTH := 0.5
 const CLEAR_RADIUS := 450.0
 const RISE_FX := 0.6
 
+const SIEGE_STAND_TIME := 1.0
+const SIEGE_MOVE_GRACE := 0.5
+const SIEGE_DAMAGE_TAKEN := 0.70
+const SIEGE_FALLOFF_REACH := 1.30
+const SIEGE_SHIELD_REGEN := 1.50
+const CITADEL_MISSILES := 6
+const CITADEL_RATIO := 3.0
+const CITADEL_MIN_ATK := 4.0
+const CITADEL_MAX_ATK := 25.0
+const CITADEL_MISSILE_SPEED := 540.0
+
 const TITAN_BLUE := Color(0.353, 0.659, 1.0)
 
 var spall_budget := SPALL_BUDGET
@@ -51,9 +62,46 @@ var indomitable_due := false
 var _blockers := false # this tick has a mid boss, an observer or a 방패 whose shards / plates / satellites can stop a spall
 var _last_shake := -INF
 var _fx: Array = [] # [kind, a, b, life, size]
+var _stand_time := 0.0
+var _move_grace := 0.0
+var _last_pos := Vector2.INF
+var siege_active := false
+var citadel_stored := 0.0
+var _missiles: Array[Dictionary] = []
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func on_damage_taken_scale() -> float:
+	return SIEGE_DAMAGE_TAKEN if siege_active else 1.0
+
+func extra_full_taps() -> int:
+	return 1 if siege_active else 0
+
+func falloff_reach_factor() -> float:
+	return SIEGE_FALLOFF_REACH if siege_active else 1.0
+
+func shield_regen_factor() -> float:
+	return SIEGE_SHIELD_REGEN if siege_active else 1.0
+
+func on_shield_absorbed(amount: float) -> void:
+	if _upgrade("su_titan_citadel") and amount > 0.0:
+		citadel_stored += amount
+
+func on_shield_break() -> void:
+	if not _upgrade("su_titan_citadel"): return
+	var atk: float = float(s.attack_damage())
+	var total := clampf(citadel_stored * CITADEL_RATIO, atk * CITADEL_MIN_ATK, atk * CITADEL_MAX_ATK)
+	citadel_stored = 0.0
+	var per := total / float(CITADEL_MISSILES)
+	for k in CITADEL_MISSILES:
+		var ang := float(k) * TAU / float(CITADEL_MISSILES)
+		_missiles.append({"pos": Vector2(s.player), "vel": Vector2.from_angle(ang) * CITADEL_MISSILE_SPEED * 0.6, "damage": per, "life": 4.0})
+	s.effect.emit("blast", Vector2(s.player), Vector2.ZERO, 90.0)
+	s.event.emit("explosion")
 
 # --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
 ## heavy_hull: rams hard and takes less from contact (ShipKits.ram_damage / contact_taken_factor). hurt_rush: 1.3x speed for
@@ -287,6 +335,55 @@ func step(dt: float) -> void:
 	if not _fx.is_empty():
 		for item: Array in _fx: item[3] = float(item[3]) - dt
 		_fx = _fx.filter(func(item: Array) -> bool: return float(item[3]) > 0.0)
+	if _upgrade("su_titan_siege"):
+		var cur := Vector2(s.player)
+		if _last_pos == Vector2.INF: _last_pos = cur
+		var moved: bool = cur.distance_to(_last_pos) > 1.5 or float(s.dash_time) > 0.0
+		_last_pos = cur
+		if moved:
+			_move_grace = maxf(0.0, _move_grace - dt)
+			if _move_grace <= 0.0:
+				_stand_time = 0.0
+				siege_active = false
+		else:
+			_stand_time += dt
+			_move_grace = SIEGE_MOVE_GRACE
+			if _stand_time >= SIEGE_STAND_TIME: siege_active = true
+	else:
+		siege_active = false
+	if not _missiles.is_empty(): _step_missiles(dt)
+
+func _step_missiles(dt: float) -> void:
+	for i in range(_missiles.size() - 1, -1, -1):
+		var m: Dictionary = _missiles[i]
+		m.life = float(m.life) - dt
+		if float(m.life) <= 0.0:
+			_missiles.remove_at(i)
+			continue
+		var pos := Vector2(m.pos)
+		var best: Dictionary = {}
+		var best_d := INF
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			var d := pos.distance_squared_to(Vector2(enemy.pos))
+			if d < best_d:
+				best_d = d
+				best = enemy
+		if not best.is_empty():
+			var desired := pos.direction_to(Vector2(best.pos)) * CITADEL_MISSILE_SPEED
+			m.vel = Vector2(m.vel).lerp(desired, minf(1.0, dt * 8.0))
+		pos += Vector2(m.vel) * dt
+		m.pos = pos
+		var hit_enemy: Dictionary = {}
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+			if pos.distance_to(Vector2(enemy.pos)) <= float(enemy.radius) + 12.0:
+				hit_enemy = enemy
+				break
+		if not hit_enemy.is_empty():
+			s.Effects.hit(s, "su_titan_citadel", hit_enemy, float(m.damage), true, true, "blast")
+			_add_fx(["siege_blast", pos, Vector2.ZERO, 0.25, 36.0])
+			_missiles.remove_at(i)
 
 func _add_fx(item: Array) -> void:
 	if String(item[0]) == "spall":
@@ -298,6 +395,17 @@ func _add_fx(item: Array) -> void:
 
 # --- drawing ------------------------------------------------------------------------------------------------------------------
 func draw(canvas: Node2D, glows: Array) -> void:
+	if siege_active:
+		var hex := PackedVector2Array()
+		for k in 7: hex.append(Vector2(s.player) + Vector2.from_angle(float(k) * TAU / 6.0) * 34.0)
+		canvas.draw_polyline(hex, Color(TITAN_BLUE, 0.8), 2.5, true)
+		glows.append([Vector2(s.player), 48.0, Color(TITAN_BLUE, 0.28)])
+	for m: Dictionary in _missiles:
+		var mp := Vector2(m.pos)
+		var md := Vector2(m.vel).normalized()
+		canvas.draw_line(mp - md * 12.0, mp + md * 4.0, Color(0.55, 0.85, 1.0, 0.95), 3.0, true)
+		canvas.draw_circle(mp + md * 4.0, 3.5, Color(1, 1, 1, 0.95))
+		glows.append([mp, 16.0, Color(TITAN_BLUE, 0.45)])
 	if _perk("perk_ram_armor") and float(s.dash_time) > 0.0:
 		# The prow while dashing: a blue wedge ahead of the hull with a white edge and two speed lines.
 		var d: Vector2 = Vector2(s.dash_dir) if Vector2(s.dash_dir).length_squared() > 0.0 else Vector2.UP

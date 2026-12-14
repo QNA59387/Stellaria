@@ -34,6 +34,15 @@ const GUARD_SIZE := 1.3
 
 const ULT_TIME := 4.0
 const ULT_REFLECT := 2.0
+const ULT_GHOSTS_BASE := 3
+const ULT_GHOSTS_HALL := 7
+const ULT_GHOST_SHARE_BASE := 0.75
+const ULT_GHOST_SHARE_HALL := 0.50
+const HALL_ULT_CHARGE := 1.30
+const KARMA_HP_CAP := 30.0
+const KARMA_SHIELD_CAP := 50.0
+const KARMA_CHARGES := 5
+const KARMA_BOSS_CUT := 0.25
 const SHARD_SHARE := 0.4
 const SPIN_STEP := 0.04
 const SPIN_MAX := 0.4
@@ -56,6 +65,7 @@ var ult_time := 0.0
 var spin := 0.0
 var spin_at := -100.0
 var revive_ready_at := 0.0
+var karma_left := KARMA_CHARGES
 var _laser_seen := {}
 
 func _upgrade(id: String) -> bool:
@@ -63,6 +73,45 @@ func _upgrade(id: String) -> bool:
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func ult_charge_factor() -> float:
+	return HALL_ULT_CHARGE if _upgrade("su_mirror_hall") else 1.0
+
+func max_hp_cap() -> float:
+	return KARMA_HP_CAP if _upgrade("su_mirror_karma") else -1.0
+
+func max_shield_cap() -> float:
+	return KARMA_SHIELD_CAP if _upgrade("su_mirror_karma") else -1.0
+
+func strip_hp_from_cards() -> bool:
+	return _upgrade("su_mirror_karma")
+
+func on_fatal_hit(attacker_id: int, _damage: float) -> bool:
+	if not _upgrade("su_mirror_karma") or karma_left <= 0: return false
+	karma_left -= 1
+	s.hp = float(s.max_hp)
+	s._revived(true)
+	var attacker := _find_karma_attacker(attacker_id)
+	if not attacker.is_empty():
+		if int(attacker.kind) in [13, 14]:
+			s.Effects.hit(s, "su_mirror_karma", attacker, float(attacker.max_hp) * KARMA_BOSS_CUT, false, true, "blast")
+		else:
+			# Ordinary enemies AND 차원 추격자 (kind == 26) die unconditionally.
+			attacker.hp = 0.0
+			attacker.last_damage_source = "su_mirror_karma"
+			s.damaged.emit(attacker.pos, float(attacker.max_hp), "execute", int(attacker.id), true)
+			s.Effects.visual(s, "execute", attacker.pos, minf(160.0, float(attacker.radius) * 2.0))
+	s.event.emit("ultimate_mirror")
+	return true
+
+func _find_karma_attacker(attacker_id: int) -> Dictionary:
+	if attacker_id != 0:
+		for enemy: Dictionary in s.enemies:
+			if int(enemy.id) == attacker_id and enemy.hp > 0: return enemy
+	# Fallback: living boss first, else nearest living enemy
+	for enemy: Dictionary in s.enemies:
+		if int(enemy.kind) in [13, 14] and enemy.hp > 0: return enemy
+	return _nearest(Vector2(s.player), -1, INF)
 
 func own_gun() -> bool:
 	return true
@@ -280,18 +329,39 @@ func ultimate() -> void:
 func step_ultimate(dt: float) -> void:
 	ult_time = maxf(0.0, ult_time - dt)
 
+func ghost_count() -> int:
+	return ULT_GHOSTS_HALL if _upgrade("su_mirror_hall") else ULT_GHOSTS_BASE
+
 func ghost_position(disc: Dictionary) -> Vector2:
 	return Vector2(s.player) * 2.0 - Vector2(disc.pos)
 
+func ghost_positions(disc: Dictionary) -> Array[Vector2]:
+	var count := ghost_count()
+	var total := count + 1
+	var p := Vector2(s.player)
+	var offset := Vector2(disc.pos) - p
+	var out: Array[Vector2] = []
+	for k in range(1, total):
+		var ang := float(k) * TAU / float(total)
+		out.append(p + offset.rotated(ang))
+	return out
+
 func _ghost_strikes() -> void:
 	if discs.is_empty(): return
-	var ghost := ghost_position(discs[0])
-	for enemy: Dictionary in s.enemies:
-		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
-		if Vector2(enemy.pos).distance_to(ghost) > disc_radius() + float(enemy.radius): continue
-		if float(enemy.get("ghost_hit_at", -9.0)) > float(s.elapsed) - REHIT_GAP: continue
-		enemy.ghost_hit_at = float(s.elapsed)
-		s.Effects.hit(s, "ult", enemy, disc_damage(), true, true, "")
+	var ghosts := ghost_positions(discs[0])
+	var share := ULT_GHOST_SHARE_HALL if _upgrade("su_mirror_hall") else ULT_GHOST_SHARE_BASE
+	var rad := disc_radius()
+	var dmg := disc_damage() * share
+	var now := float(s.elapsed)
+	for g_idx in ghosts.size():
+		var ghost: Vector2 = ghosts[g_idx]
+		var key := "ghost_hit_%d" % g_idx
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
+			if Vector2(enemy.pos).distance_to(ghost) > rad + float(enemy.radius): continue
+			if float(enemy.get(key, -9.0)) > now - REHIT_GAP: continue
+			enemy[key] = now
+			s.Effects.hit(s, "ult", enemy, dmg, true, true, "")
 
 func ult_left() -> float:
 	return ult_time
@@ -337,7 +407,8 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		_disc(canvas, Vector2(disc.pos), radius, time + float(index), 1.0, glows)
 		if index == 0 and _upgrade("su_mirror_guard") and float(s.elapsed) >= guard_ready_at:
 			canvas.draw_arc(disc.pos, radius + 6.0, 0.0, TAU, 28, Color(0.55, 0.95, 1.0, 0.85), 2.0, true) # ready to stop a shot
-		if ult_time > 0.0 and index == 0: _disc(canvas, ghost_position(disc), radius, time + 2.0, 0.45, glows)
+		if ult_time > 0.0 and index == 0:
+			for gp: Vector2 in ghost_positions(disc): _disc(canvas, gp, radius, time + 2.0, 0.45, glows)
 	for one: Dictionary in prisms: _disc(canvas, Vector2(one.pos), PRISM_RADIUS, time, 0.8, glows)
 	for one: Dictionary in shards:
 		var at := Vector2(one.pos)

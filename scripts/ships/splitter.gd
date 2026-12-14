@@ -32,16 +32,39 @@ const CLEAR_GAP := 60.0
 const DISCHARGE_RECHARGE := 120.0
 const DISCHARGE_HEALTH := 0.5
 
+const RING_SHOTS := 20
+const RING_ARC_DAMAGE := 0.75
+const RING_ARC_STUN := 0.5
+const RING_ARC_CD := 0.35
+const SURGE_LIFE := 2.0
+const SURGE_MAX_STACKS := 20
+const SURGE_RATE_PER := 0.04
+const SURGE_BOLT_PERIOD := 2.0
+const SURGE_BOLT_TARGETS := 4
+const SURGE_BOLT_DAMAGE := 2.20
+const SURGE_BOLT_RANGE := 380.0
+
 var charged := false # this pull is overcharged (set on its first tap, ShipKits.extra_shots)
 var discharge_ready_at := 0.0
 var discharge_due := false
 var _before_shove := {} # enemy id -> its velocity before 비상 방전's revive shove (the stun keeps that; the throw is slid off)
 var _leaps: Array = [] # [from, to, life] drawn a moment
 var _muzzle := 0.0 # 과충전's flash at the nose, seconds left
+var _ring_volley_fired := -1
+var _rings: Array[Dictionary] = [] # [{bullets: Array[Dictionary], hit_cd: Dictionary}]
+var _surge_stacks: Array[float] = []
+var _surge_bolt_cd := 0.25
 const MUZZLE_TIME := 0.2
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func rate_factor() -> float:
+	if not _upgrade("su_splitter_surge") or _surge_stacks.is_empty(): return 1.0
+	return 1.0 + SURGE_RATE_PER * float(_surge_stacks.size())
 
 # --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
 ## extra_taps / full_taps / tap_gap: every pull is two taps, the follow-up tap a full one, 0.07 s apart. storm: 연쇄 폭풍 speeds the
@@ -101,6 +124,13 @@ func shaped(bullet: Dictionary) -> void:
 
 # --- 연쇄 번개탄 --------------------------------------------------------------------------------------------------------------
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
+	if _upgrade("su_splitter_surge") and bool(bullet.get("crit", false)):
+		var until := float(s.elapsed) + SURGE_LIFE
+		if _surge_stacks.size() < SURGE_MAX_STACKS:
+			_surge_stacks.append(until)
+		else:
+			_surge_stacks.sort()
+			_surge_stacks[0] = until
 	if not _perk("perk_chain_bolt") or bool(bullet.get("leapt", false)): return
 	if bullet.has("src") or bool(bullet.get("drone", false)) or bullet.has("home_id"): return # the gun's own shots only
 	bullet.leapt = true
@@ -142,6 +172,10 @@ func _leap_target(bullet: Dictionary, victim: Dictionary) -> Dictionary:
 # --- 레일건 ----------------------------------------------------------------------------------------------------------------
 ## RunState._volley: every tap fires one rail carrying the damage of the shots it replaces.
 func volley(target: Dictionary, factor: float, count: int) -> bool:
+	if _upgrade("su_splitter_ring") and not _perk("perk_railgun") and int(s.volleys) % int(burst_every()) == 0 and _ring_volley_fired != int(s.volleys):
+		_ring_volley_fired = int(s.volleys)
+		_fire_ring_volley(factor)
+		return true
 	if not _perk("perk_railgun"): return false
 	var kit: Dictionary = s.ShipKits.weapon("splitter")
 	var barrel: int = mini(count, int(s.barrel_bonus_shots()))
@@ -162,6 +196,26 @@ func volley(target: Dictionary, factor: float, count: int) -> bool:
 	s.event.emit("laser")
 	return true
 
+func _fire_ring_volley(factor: float) -> void:
+	var kit: Dictionary = s.ShipKits.weapon("splitter")
+	var base_amount: float = float(s.attack_damage()) * factor * float(kit.damage) * float(s.ShipKits.attack_factor(s))
+	var base_angle := Vector2(s.aim).angle() if Vector2(s.aim).length_squared() > 0.0 else -PI * 0.5
+	var ring_bullets: Array[Dictionary] = []
+	for k in RING_SHOTS:
+		var ang := base_angle + float(k) * TAU / float(RING_SHOTS)
+		var dir := Vector2.from_angle(ang)
+		var crit: bool = float(s.ult_storm) > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
+		var dmg := base_amount * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
+		var before_n: int = s.bullets.size()
+		s.fire_bullet(Vector2(s.player) + dir * 18.0, dir, dmg, 0, false, crit)
+		if s.bullets.size() > before_n:
+			var b: Dictionary = s.bullets[s.bullets.size() - 1]
+			b.ring_arc = true
+			ring_bullets.append(b)
+	if not ring_bullets.is_empty():
+		_rings.append({"bullets": ring_bullets, "hit_cd": {}})
+	s.event.emit("splitter_burst")
+
 # --- 비상 방전 --------------------------------------------------------------------------------------------------------------
 func save_from_death() -> bool:
 	if not _perk("perk_discharge") or float(s.elapsed) < discharge_ready_at: return false
@@ -181,6 +235,65 @@ func step(_dt: float) -> void:
 	_muzzle = maxf(0.0, _muzzle - _dt)
 	for leap: Array in _leaps: leap[2] = float(leap[2]) - _dt
 	if not _leaps.is_empty(): _leaps = _leaps.filter(func(leap: Array) -> bool: return float(leap[2]) > 0.0)
+	if not _rings.is_empty(): _step_rings(_dt)
+	if _upgrade("su_splitter_surge"): _step_surge(_dt)
+
+func _step_rings(_dt: float) -> void:
+	var now := float(s.elapsed)
+	var live_set := {}
+	for b: Dictionary in s.bullets: live_set[b] = true
+	var arc_dmg: float = float(s.attack_damage()) * RING_ARC_DAMAGE
+	for i in range(_rings.size() - 1, -1, -1):
+		var ring: Dictionary = _rings[i]
+		var rbullets: Array = ring.bullets
+		var any_alive := false
+		for b: Dictionary in rbullets:
+			if live_set.has(b): any_alive = true; break
+		if not any_alive:
+			_rings.remove_at(i)
+			continue
+		var hit_cd: Dictionary = ring.hit_cd
+		var n := rbullets.size()
+		for k in n:
+			var a: Dictionary = rbullets[k]
+			var b: Dictionary = rbullets[(k + 1) % n]
+			if not live_set.has(a) or not live_set.has(b): continue
+			var pa := Vector2(a.pos)
+			var pb := Vector2(b.pos)
+			for enemy: Dictionary in s.enemies:
+				if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+				var eid := int(enemy.id)
+				if now < float(hit_cd.get(eid, -1.0)): continue
+				if s.segment_hits(pa, pb, Vector2(enemy.pos), float(enemy.radius) + 6.0):
+					hit_cd[eid] = now + RING_ARC_CD
+					s.Effects.hit(s, "su_splitter_ring", enemy, arc_dmg, true, true, "shock")
+					if int(enemy.kind) not in [13, 14, 26] and enemy.hp > 0:
+						enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), RING_ARC_STUN)
+
+func _step_surge(dt: float) -> void:
+	var now := float(s.elapsed)
+	if not _surge_stacks.is_empty():
+		var kept: Array[float] = []
+		for t: float in _surge_stacks:
+			if t > now: kept.append(t)
+		_surge_stacks = kept
+	if _surge_stacks.size() < SURGE_MAX_STACKS:
+		_surge_bolt_cd = minf(_surge_bolt_cd, 0.25)
+		return
+	_surge_bolt_cd -= dt
+	if _surge_bolt_cd > 0.0: return
+	_surge_bolt_cd = SURGE_BOLT_PERIOD
+	var near_list: Array = s.Effects.nearby(s, Vector2(s.player), SURGE_BOLT_RANGE)
+	var dmg: float = float(s.attack_damage()) * SURGE_BOLT_DAMAGE
+	var prev_pos := Vector2(s.player)
+	var struck := 0
+	for enemy: Dictionary in near_list:
+		if struck >= SURGE_BOLT_TARGETS: break
+		if s.Hack.is_hacked(enemy): continue
+		s.Effects.hit(s, "su_splitter_surge", enemy, dmg, true, true, "shock")
+		if _leaps.size() < 24: _leaps.append([prev_pos, Vector2(enemy.pos), 0.25])
+		prev_pos = Vector2(enemy.pos)
+		struck += 1
 
 func _discharge() -> void:
 	var at: Vector2 = s.player
@@ -245,6 +358,17 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		points.append(b)
 		canvas.draw_polyline(points, Color(0.65, 1.0, 0.75, 0.85 * life), 2.2, true)
 		glows.append([b, 22.0, Color(0.4, 1.0, 0.6, 0.45 * life)])
+	if not _rings.is_empty():
+		var live_set := {}
+		for b: Dictionary in s.bullets: live_set[b] = true
+		for ring: Dictionary in _rings:
+			var rbullets: Array = ring.bullets
+			var n := rbullets.size()
+			for k in n:
+				var ba: Dictionary = rbullets[k]
+				var bb: Dictionary = rbullets[(k + 1) % n]
+				if not live_set.has(ba) or not live_set.has(bb): continue
+				canvas.draw_line(Vector2(ba.pos), Vector2(bb.pos), Color(0.55, 1.0, 0.82, 0.85), 2.2, true)
 
 ## The cast of the ultimate, this ship's own look over world.gd's common flash (P3-01: moved from world._draw_ult_cast unchanged).
 func draw_ult_cast(canvas: Node2D, glows: Array, cast: float, at: Vector2, reach: float, _col: Color, _view: Rect2) -> void:

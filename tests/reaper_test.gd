@@ -171,7 +171,7 @@ func verify() -> void:
 	big.max_hp = 1.0e6; big.hp = 1.0e6
 	check(m.field_click(Vector2(big.pos)), "a second one")
 	step(s, 0.5, false)
-	check(big.max_hp - big.hp >= big.max_hp * Reaper.RED_BOSS_CUT, "a boss loses 10%% of its maximum health (%.0f)" % (big.max_hp - big.hp))
+	check(big.max_hp - big.hp >= big.max_hp * Reaper.RED_BOSS_CUT and is_equal_approx(Reaper.RED_BOSS_CUT, 0.05), "a boss loses 5%% of its maximum health (%.0f)" % (big.max_hp - big.hp))
 	check(float(big.get("reap_red", 0.0)) > 0.0, "and bleeds at 300%")
 	step(s, Reaper.RED_STAY + Reaper.RED_FADE + 0.2, false)
 	check(not m.scythes.any(func(one: Dictionary) -> bool: return bool(one.red)), "a landed red scythe fades after 1 s")

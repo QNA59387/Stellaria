@@ -57,12 +57,23 @@ const FATE_ZONE_SLOW := 0.75
 const VISION_BACK := 3.0
 const VISION_HEALTH := 0.5
 
+const WARP_TIME := 1.5
+const WARP_DAMAGE := 1.40
+const CONST_HITS := 5
+const CONST_MARKS := 3
+const CONST_DAMAGE := 4.50
+const CONST_FREEZE := 1.5
+
 const GOLD := Color(1.0, 0.9, 0.55)
 const PALE := Color(0.72, 0.85, 1.0)
 
 var held: Array = [] # 탄막 역류: {pos, owner, damage, time}
 var fates: Array = [] # 운명의 족쇄: {target_id, wait, pos, vel, hit, lost, home, last, gone}
 var marks: Array = [] # 예언의 별: {id, time}
+var const_marks: Array[int] = [] # 별자리 연결 (SU 5)
+var _const_hits := 0
+var _const_tri := PackedVector2Array()
+var _const_flash := 0.0
 var pentagon := PackedVector2Array() # 예언의 별: the corners while the marks wait, then the struck shape (for drawing)
 var flash_time := 0.0
 var sight_ready := false
@@ -199,6 +210,11 @@ func _spots(from: Vector2, speed: float, target: Dictionary) -> Array:
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
 	if bool(bullet.get("drone", false)) or String(bullet.get("src", "main")) != "main": return
 	if bool(bullet.get("crit", false)) and not bool(bullet.get("sight", false)) and _upgrade("su_oracle_sight"): sight_ready = true
+	if _upgrade("su_oracle_constellation") and int(enemy.get("id", 0)) > 0 and not s.Hack.is_hacked(enemy):
+		_const_hits += 1
+		if _const_hits >= CONST_HITS or enemy.hp <= 0:
+			_const_hits = 0
+			_add_const_mark(enemy)
 	if not _upgrade("su_oracle_fate") or enemy.hp <= 0 or bool(enemy.get("fate_bound", false)): return
 	enemy.fate_hits = int(enemy.get("fate_hits", 0)) + 1
 	if int(enemy.fate_hits) < FATE_HITS: return
@@ -215,8 +231,77 @@ func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
 func step(dt: float) -> void:
 	if dt > 0.0: _dt = dt
 	if s.over: return
+	_const_flash = maxf(0.0, _const_flash - dt)
 	_step_held(dt)
 	_step_fates(dt)
+	if _upgrade("su_oracle_warp"): _step_warp(dt)
+
+func _step_warp(dt: float) -> void:
+	var r2 := zone_radius() * zone_radius()
+	var ship_pos := Vector2(s.player)
+	for h: Dictionary in s.hostile.duplicate():
+		if ship_pos.distance_squared_to(Vector2(h.pos)) <= r2:
+			h.oracle_zone_t = float(h.get("oracle_zone_t", 0.0)) + dt
+			if float(h.oracle_zone_t) >= WARP_TIME:
+				var from := Vector2(h.pos)
+				s.hostile.erase(h)
+				var best: Dictionary = {}
+				var best_d := INF
+				for enemy: Dictionary in s.enemies:
+					if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+					var d := from.distance_squared_to(Vector2(enemy.pos))
+					if d < best_d:
+						best_d = d
+						best = enemy
+				if not best.is_empty():
+					var dir := from.direction_to(Vector2(best.pos))
+					s.fire_bullet(from, dir, float(s.attack_damage()) * WARP_DAMAGE, int(best.id), true)
+				s.effect.emit("shard_block", from, Vector2.ZERO, 14.0)
+		else:
+			h.oracle_zone_t = 0.0
+
+func _add_const_mark(enemy: Dictionary) -> void:
+	var target := enemy
+	if target.hp <= 0 or int(target.id) in const_marks:
+		# Pick nearest living unmarked enemy if this one just died or is already marked
+		var best: Dictionary = {}
+		var best_d := INF
+		for other: Dictionary in s.enemies:
+			if other.hp <= 0 or bool(other.get("untargetable", false)) or s.Hack.is_hacked(other): continue
+			if int(other.id) in const_marks: continue
+			var d := Vector2(enemy.pos).distance_squared_to(Vector2(other.pos))
+			if d < best_d:
+				best_d = d
+				best = other
+		target = best
+	if target.is_empty(): return
+	const_marks.append(int(target.id))
+	# Prune dead marks
+	var alive_pts := PackedVector2Array()
+	var alive_ids: Array[int] = []
+	for id: int in const_marks:
+		var e := _enemy(id)
+		if not e.is_empty():
+			alive_ids.append(id)
+			alive_pts.append(Vector2(e.pos))
+	const_marks = alive_ids
+	if alive_pts.size() < CONST_MARKS: return
+	# Trigger Triangle Constellation
+	var tri := PackedVector2Array([alive_pts[0], alive_pts[1], alive_pts[2]])
+	_const_tri = tri
+	_const_flash = FLASH_TIME
+	const_marks.clear()
+	var dmg := float(s.attack_damage()) * CONST_DAMAGE
+	for e: Dictionary in (s.enemies + s.boss_cores).duplicate():
+		if e.hp <= 0 or bool(e.get("untargetable", false)) or s.Hack.is_hacked(e): continue
+		var where := placed(tri, e)
+		if not bool(where[0]): continue
+		if int(e.id) < 0: s.BossSpecial.hit_core(s, e, dmg)
+		else:
+			s.Effects.hit(s, "su_oracle_constellation", e, dmg, true, true, "frost")
+			if e.hp > 0: s.Freeze.freeze(s, e, CONST_FREEZE)
+	s.effect.emit("ice_nova", (tri[0] + tri[1] + tri[2]) / 3.0, Vector2.ZERO, 160.0)
+	s.event.emit("ice_shatter")
 
 func _step_held(dt: float) -> void:
 	for k in range(held.size() - 1, -1, -1):
@@ -476,6 +561,14 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		_star(canvas, at, 9.0, time * 8.0, GOLD)
 		glows.append([at, 26.0, Color(GOLD, 0.55)])
 	_draw_pentagon(canvas, glows, time)
+	if _const_flash > 0.0 and _const_tri.size() == 3:
+		var fade := clampf(_const_flash / FLASH_TIME, 0.0, 1.0)
+		canvas.draw_colored_polygon(_const_tri, Color(PALE, 0.25 * fade))
+		var ring := PackedVector2Array([_const_tri[0], _const_tri[1], _const_tri[2], _const_tri[0]])
+		canvas.draw_polyline(ring, Color(GOLD, 0.9 * fade), 3.0, true)
+	for id: int in const_marks:
+		var ce := _enemy(id)
+		if not ce.is_empty(): _star(canvas, Vector2(ce.pos), 8.0, time * 4.0, GOLD)
 	for mark: Dictionary in marks:
 		var enemy := _enemy(int(mark.id))
 		if enemy.is_empty(): continue

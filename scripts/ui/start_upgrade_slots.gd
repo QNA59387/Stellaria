@@ -59,11 +59,13 @@ func _draw() -> void:
 		var entry: Dictionary = choices[i]
 		var box := Rect2(0, float(i) * (h + GAP), size.x, h)
 		var lit := String(entry.id) == active_id
+		var req_lv: int = int(entry.get("unlock_level", 1))
 		draw_rect(box, Color(0.04, 0.09, 0.17, 0.95) if lit else Color(0.03, 0.06, 0.12, 0.85))
 		draw_rect(box, Color(GOLD, 0.9) if lit else Color(ACCENT, 0.85 if i == _hover else 0.45), false, 2.0 if lit or i == _hover else 1.0)
-		draw_string(Fonts.ui_bold(), box.position + Vector2(10, 19), String(entry.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GOLD if lit else Color(1, 1, 1))
-		if lit: draw_string(Fonts.ui(), box.position + Vector2(0, 19), "시험 중", HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 10.0, 12, GOLD)
-		TextFit.draw(self, Fonts.ui(), Rect2(box.position + Vector2(8, 24), Vector2(box.size.x - 16.0, box.size.y - 26.0)), String(entry.desc), 13, 10, Color(0.82, 0.88, 0.96), GOLD, _terms)
+		var title_txt := String(entry.name) + (("  [Lv.%d]" % req_lv) if req_lv > 1 else "")
+		draw_string(Fonts.ui_bold(), box.position + Vector2(10, 17), title_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13 if choices.size() >= 4 else 15, GOLD if lit else Color(1, 1, 1))
+		if lit: draw_string(Fonts.ui(), box.position + Vector2(0, 17), "시험 중", HORIZONTAL_ALIGNMENT_RIGHT, box.size.x - 10.0, 11, GOLD)
+		TextFit.draw(self, Fonts.ui(), Rect2(box.position + Vector2(8, 21), Vector2(box.size.x - 16.0, box.size.y - 22.0)), String(entry.desc), 12 if choices.size() >= 4 else 13, 9, Color(0.82, 0.88, 0.96), GOLD, _terms)
 
 ## The coloured hover box (RichTip, 2026-10-29).
 func _make_custom_tooltip(for_text: String) -> Object:

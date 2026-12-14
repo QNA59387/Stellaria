@@ -1,10 +1,9 @@
 {
-    "task_id": "none",
-    "owner": "none",
-    "agent": "none",
-    "status": "idle",
-    "started_at": "none",
-    "scope": "none",
-    "last_completed": "P12-02 playable local 협동 with bots (2026-12-14, branch claude/project-thread-3jk0w6)",
+    "task_id": "P8-03..15",
+    "owner": "antigravity",
+    "agent": "Antigravity (Gemini 4 Neon, High)",
+    "status": "in_progress",
+    "started_at": "2026-12-14",
+    "scope": "Bundle B.1 Meta Progression Backend (coins + Nether Star gems, ship Lv.1..30 unlocking SU4/SU5, account level, 16 base upgrades w/ prob disclosure, shared skill tree w/ 5 presets & meta cap, 7-tier chests, achievements unlocking reaper/oracle, daily shop w/ guaranteed 50% off, PC free daily rewards & 1.5x gem rate, themes) followed by Bundle B.2 D6 Mobile-Style Lobby UI.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

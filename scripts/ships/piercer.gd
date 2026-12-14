@@ -40,6 +40,16 @@ const THREAD_TIME := 0.6
 const THREAD_CAP := 24
 const SIPHON_FLASH := 0.15
 
+const CHAIN_LIFE := 1.5
+const CHAIN_PULL := 140.0
+const CHAIN_VULN := 0.20
+const ABYSS_EVERY := 4
+const ABYSS_WIDTH := 2.5
+const ABYSS_DAMAGE := 2.60
+const ABYSS_HEAL_SHARE := 0.02
+const ABYSS_OVERKILL_SHARE := 0.50
+const ABYSS_OVERKILL_CAP_MULT := 30.0
+
 const VIOLET := Color(0.72, 0.45, 1.0)
 const PINK := Color(1.0, 0.5, 0.85)
 const MAGENTA := Color(1.0, 0.22, 0.82)
@@ -49,9 +59,24 @@ var siphon_ready_at := 0.0
 var siphon_due := false
 var _fx: Array = [] # [kind, a, b, life, extra]
 var _flash := 0.0
+var _chains: Array[Dictionary] = [] # [{a: int, b: int, left: float}]
+var _abyss_volleys := 0
+var _abyss_active := false
+var abyss_overkill := 0.0
 
 func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
+
+func _upgrade(id: String) -> bool:
+	return s.StartUpgrades.active(s, id)
+
+func extra_shots() -> int:
+	if _upgrade("su_piercer_abyss"):
+		_abyss_volleys += 1
+		_abyss_active = (_abyss_volleys % ABYSS_EVERY == 0)
+	else:
+		_abyss_active = false
+	return 0
 
 # --- the kit (P3-01: moved here from ShipKits / Ultimates / RunState, unchanged) ---------------------------------------------------
 ## ult_boss_lock: 절대 균열 locks after Ultimates.BOSS_CASTS casts on a living boss (user 2026-10-23). excluded_*: the lance pierces
@@ -92,6 +117,12 @@ func extra_bounces() -> int:
 
 func shaped(bullet: Dictionary) -> void:
 	bullet.bounce_left = int(bullet.get("bounce_left", 0)) + extra_bounces()
+	if _abyss_active and not bool(bullet.get("drone", false)):
+		bullet.abyss = true
+		bullet.radius = float(bullet.get("radius", 5.0)) * ABYSS_WIDTH
+		bullet.damage = float(bullet.damage) * ABYSS_DAMAGE + abyss_overkill
+		abyss_overkill = 0.0
+		_abyss_active = false
 	# 무한 관통 rebuilds the damage from these on every hit (ShipKits.on_bullet_hit): the bounce gains survive.
 	bullet.launch_damage = float(bullet.damage)
 	bullet.bounce_gain = 1.0
@@ -109,6 +140,27 @@ func on_bounce(shot: Dictionary, at: Vector2, normal: Vector2) -> void:
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
 	if bullet.has("src") or bool(bullet.get("drone", false)): return # fragments (rebound, shrapnel, missile) and drones do not heal
 	lance_hit(enemy)
+	if _upgrade("su_piercer_chain") and int(enemy.get("id", 0)) > 0 and not s.Hack.is_hacked(enemy):
+		var ids: Array = bullet.get("chain_ids", [])
+		var eid := int(enemy.id)
+		if not ids.is_empty():
+			var prev_id := int(ids[ids.size() - 1])
+			if prev_id != eid:
+				_chains.append({"a": prev_id, "b": eid, "left": CHAIN_LIFE})
+				enemy.vuln = maxf(float(enemy.get("vuln", 0.0)), CHAIN_VULN)
+				enemy.vuln_until = maxf(float(enemy.get("vuln_until", -1.0)), float(s.elapsed) + CHAIN_LIFE)
+				for other: Dictionary in s.enemies:
+					if int(other.id) == prev_id and other.hp > 0:
+						other.vuln = maxf(float(other.get("vuln", 0.0)), CHAIN_VULN)
+						other.vuln_until = maxf(float(other.get("vuln_until", -1.0)), float(s.elapsed) + CHAIN_LIFE)
+						break
+		ids.append(eid)
+		bullet.chain_ids = ids
+	if bool(bullet.get("abyss", false)):
+		s.heal(float(s.max_hp) * ABYSS_HEAL_SHARE)
+		if float(enemy.hp) <= 0.0:
+			var over := absf(float(enemy.hp))
+			abyss_overkill = minf(float(s.attack_damage()) * ABYSS_OVERKILL_CAP_MULT, abyss_overkill + over * ABYSS_OVERKILL_SHARE)
 
 ## One hit of the ship's lance (bullet, piece, beam or rift) on `enemy`.
 func lance_hit(enemy: Dictionary) -> void:
@@ -183,6 +235,28 @@ func step(dt: float) -> void:
 	if not _fx.is_empty():
 		for item: Array in _fx: item[3] = float(item[3]) - dt
 		_fx = _fx.filter(func(item: Array) -> bool: return float(item[3]) > 0.0)
+	if not _chains.is_empty(): _step_chains(dt)
+
+func _step_chains(dt: float) -> void:
+	var by_id := {}
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp > 0: by_id[int(enemy.id)] = enemy
+	for i in range(_chains.size() - 1, -1, -1):
+		var ch: Dictionary = _chains[i]
+		ch.left = float(ch.left) - dt
+		var ea: Variant = by_id.get(int(ch.a))
+		var eb: Variant = by_id.get(int(ch.b))
+		if float(ch.left) <= 0.0 or ea == null or eb == null:
+			_chains.remove_at(i)
+			continue
+		var pa := Vector2(ea.pos)
+		var pb := Vector2(eb.pos)
+		var dist := pa.distance_to(pb)
+		if dist > float(ea.radius) + float(eb.radius) + 4.0:
+			var pull := CHAIN_PULL * dt
+			var dir := pa.direction_to(pb)
+			if int(ea.kind) not in [13, 14, 24, 26] and not s.SpecialEnemies.rush_locked(ea): ea.pos = pa + dir * pull
+			if int(eb.kind) not in [13, 14, 24, 26] and not s.SpecialEnemies.rush_locked(eb): eb.pos = pb - dir * pull
 
 func _add_fx(item: Array) -> void:
 	var kind := String(item[0])
@@ -195,6 +269,16 @@ func _add_fx(item: Array) -> void:
 # --- drawing ------------------------------------------------------------------------------------------------------------------
 func draw(canvas: Node2D, glows: Array) -> void:
 	_draw_rifts(canvas, glows)
+	if not _chains.is_empty():
+		var by_id := {}
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp > 0: by_id[int(enemy.id)] = enemy
+		for ch: Dictionary in _chains:
+			var ea: Variant = by_id.get(int(ch.a))
+			var eb: Variant = by_id.get(int(ch.b))
+			if ea == null or eb == null: continue
+			var fade := clampf(float(ch.left) / 0.4, 0.0, 1.0)
+			canvas.draw_line(Vector2(ea.pos), Vector2(eb.pos), Color(0.95, 0.22, 0.48, 0.85 * fade), 2.5, true)
 	if _flash > 0.0:
 		canvas.draw_rect(Rect2(s.field).grow(400.0), Color(0.25, 0.05, 0.45, 0.25 * _flash / SIPHON_FLASH), true)
 	var ship: Vector2 = s.player

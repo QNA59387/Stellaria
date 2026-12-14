@@ -246,6 +246,64 @@ func ultimate() -> void:
 func step_ultimate(_dt: float) -> void:
 	pass
 
+## P3-08..10 Start Upgrades 4 & 5 hooks (default no-op so untouched ships stay unchanged).
+func on_volley_fired(_target: Dictionary, _factor: float, _count: int) -> void:
+	pass
+
+func on_damage_taken_scale() -> float:
+	return 1.0
+
+func on_shield_absorbed(_amount: float) -> void:
+	pass
+
+func on_shatter(_enemy: Dictionary) -> void:
+	pass
+
+func on_shatter_kill(_enemy: Dictionary) -> void:
+	pass
+
+func on_rewind_complete(_healed_hp: bool) -> void:
+	pass
+
+func ult_charge_factor() -> float:
+	return 1.0
+
+func allow_ult_charge_while_active() -> bool:
+	return false
+
+func attack_bonus_factor() -> float:
+	return 1.0
+
+func shield_regen_factor() -> float:
+	return 1.0
+
+func max_hp_cap() -> float:
+	return -1.0
+
+func max_shield_cap() -> float:
+	return -1.0
+
+func on_fatal_hit(_attacker_id: int, _damage: float) -> bool:
+	return false
+
+func strip_hp_from_cards() -> bool:
+	return false
+
+func falloff_reach_factor() -> float:
+	return 1.0
+
+func on_enemy_killed_by_hack(_enemy: Dictionary) -> void:
+	pass
+
+func extra_full_taps() -> int:
+	return 0
+
+func on_dash_end() -> void:
+	pass
+
+func speed_bonus_factor() -> float:
+	return 1.0
+
 ## Seconds left of the running ultimate and its full length (the HUD's ultimate icon); 0 when it is not running.
 func ult_left() -> float:
 	return 0.0

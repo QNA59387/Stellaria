@@ -55,11 +55,26 @@ const SACRIFICE_RADIUS := 160.0
 const SACRIFICE_RECHARGE := 120.0
 const SACRIFICE_REBUILD := 4.0
 
+const BEE_SPEED := 560.0
+const BEE_INJECT_TIME := 0.5
+const BEE_POISON_TIME := 1.5
+const BEE_POISON_TICK := 0.3
+const BEE_POISON_SHARE := 0.05
+const BEE_POISON_BOSS_SHARE := 0.001
+const BEE_POISON_CD := 3.0
+const HIVE_COOLDOWN_SHOTS := 10
+const HIVE_RADIUS := 180.0
+const HIVE_LIFE := 5.0
+const HIVE_KILL_ULT := 2.0
+
 var minis: Array = [] # {life, seed}
 var mini_timer := 0.0
 var dive: Dictionary = {} # {t, from, to, target_id}
 var dive_timer := DIVE_EVERY
 var guards: Array = [] # {pos, blocks, rebuild, task}
+var bee_drones: Array[Dictionary] = [] # {pos, state, target_id, inject_t}
+var hive_zones: Array[Dictionary] = [] # {pos, radius, life}
+var _hive_shots := 0
 var queen_applied := false
 var ult_time := 0.0
 var laser_timer := 0.0
@@ -99,17 +114,31 @@ func rate_factor() -> float:
 	return 1.0 + RATE_PER_DRONE * float(drone_count()) if _perk("perk_swarm_rate") else 1.0
 
 func damage_factor(bullet: Dictionary, enemy: Dictionary) -> float:
-	if not _perk("perk_swarm_focus"): return 1.0
-	var now := float(s.elapsed)
+	var factor := 1.0
 	var from_drone := bool(bullet.get("drone", false))
-	# The ship and a drone, or drones among themselves (MASTER_PLAN_V2 3-2 #5: 여왕벌 has no gun), on one target within FOCUS_WINDOW.
-	var other := float(enemy.get("swarm_drone_at", -99.0))
-	if from_drone: other = maxf(other, float(enemy.get("swarm_main_at", -99.0)))
-	return 1.0 + FOCUS_BONUS if now - other <= FOCUS_WINDOW else 1.0
+	# 집중 사격 (user rework): drones ONLY — main gun does not participate.
+	if _perk("perk_swarm_focus") and from_drone:
+		var now := float(s.elapsed)
+		var last := float(enemy.get("swarm_drone_at", -99.0))
+		if now - last <= FOCUS_WINDOW: factor *= 1.0 + FOCUS_BONUS
+	# 하이브 마인드: drones deal guaranteed crits against permanently marked enemies.
+	if _upgrade("su_swarm_hive") and from_drone and bool(enemy.get("hive_marked", false)) and not bool(bullet.get("crit", false)):
+		bullet.crit = true
+		factor *= 2.0 + 0.01 * float(s.stat("crit_dmg"))
+	return factor
 
 func on_hit(bullet: Dictionary, enemy: Dictionary) -> void:
-	if bool(bullet.get("drone", false)): enemy.swarm_drone_at = float(s.elapsed)
-	else: enemy.swarm_main_at = float(s.elapsed)
+	var from_drone := bool(bullet.get("drone", false))
+	if from_drone: enemy.swarm_drone_at = float(s.elapsed)
+	if _upgrade("su_swarm_hive") and int(enemy.get("id", 0)) > 0 and not s.Hack.is_hacked(enemy):
+		var trigger := (not from_drone) or own_gun()
+		if trigger:
+			_hive_shots += 1
+			if _hive_shots >= HIVE_COOLDOWN_SHOTS:
+				_hive_shots = 0
+				hive_zones.append({"pos": Vector2(enemy.pos), "radius": HIVE_RADIUS, "life": HIVE_LIFE})
+				enemy.hive_marked = true
+				s.effect.emit("blast", Vector2(enemy.pos), Vector2.ZERO, HIVE_RADIUS)
 
 ## The enemy the drones aim at: the ship's target, else the nearest.
 func _target() -> Dictionary:
@@ -133,6 +162,8 @@ func step(dt: float) -> void:
 	_step_minis(dt)
 	if _upgrade("su_swarm_dive"): _step_dive(dt)
 	if _upgrade("su_swarm_guard"): _step_guards(dt)
+	if _upgrade("su_swarm_bee"): _step_bees(dt)
+	if not hive_zones.is_empty(): _step_hive_zones(dt)
 	if _perk("perk_swarm_lasers"): _step_lasers(dt)
 	if rebuild_left > 0:
 		rebuild_timer -= dt
@@ -141,7 +172,9 @@ func step(dt: float) -> void:
 			rebuild_left -= 1
 			s.stats["drone"] = s.stat("drone") + 1.0
 
-func on_kill(_enemy: Dictionary) -> void:
+func on_kill(enemy: Dictionary) -> void:
+	if _upgrade("su_swarm_hive") and bool(enemy.get("hive_marked", false)):
+		s.add_ult(HIVE_KILL_ULT)
 	# 벌집: a kill makes a small drone; at the cap the oldest is renewed.
 	if minis.size() < MINI_CAP:
 		minis.append({"life": MINI_LIFE, "seed": s.rng.randf() * TAU})
@@ -273,6 +306,97 @@ func _step_guards(dt: float) -> void:
 				s.effect.emit("blast", guard.pos, Vector2.ZERO, 22.0)
 				break
 
+# --- 비드론 (BeeDrone, SU 4) & 하이브 마인드 (SU 5) -----------------------------------------------------------
+func bee_target_count() -> int:
+	return maxi(1, roundi(float(drone_count()) * 0.5))
+
+func _step_bees(dt: float) -> void:
+	var want := bee_target_count()
+	while bee_drones.size() < want:
+		bee_drones.append({"pos": Vector2(s.player), "state": "seek", "target_id": 0, "inject_t": 0.0})
+	while bee_drones.size() > want:
+		bee_drones.pop_back()
+	var now := float(s.elapsed)
+	# Advance active bee poison on enemies
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0: continue
+		var left := float(enemy.get("bee_poison_left", 0.0))
+		if left <= 0.0: continue
+		enemy.bee_poison_left = maxf(0.0, left - dt)
+		var t := float(enemy.get("bee_poison_tick", 0.0)) + dt
+		while t >= BEE_POISON_TICK and enemy.hp > 0:
+			t -= BEE_POISON_TICK
+			var boss := int(enemy.kind) in [13, 14, 24, 26]
+			var share := BEE_POISON_BOSS_SHARE if boss else BEE_POISON_SHARE
+			s.Effects.hit(s, "su_swarm_bee", enemy, float(enemy.max_hp) * share, false, true, "burn")
+		enemy.bee_poison_tick = t
+	# Move each BeeDrone
+	for k in bee_drones.size():
+		var bee: Dictionary = bee_drones[k]
+		var target := _find(int(bee.target_id))
+		if target.is_empty() or now < float(target.get("bee_poison_cd_until", -1.0)):
+			bee.state = "seek"
+			bee.inject_t = 0.0
+			target = _pick_bee_target(Vector2(bee.pos), now)
+			bee.target_id = int(target.get("id", 0)) if not target.is_empty() else 0
+		if target.is_empty():
+			var orbit: Vector2 = Vector2(s.player) + Vector2.from_angle(now * 2.2 + float(k) * TAU / float(maxi(1, bee_drones.size()))) * 42.0
+			bee.pos = Vector2(bee.pos).move_toward(orbit, BEE_SPEED * dt)
+			continue
+		var tpos := Vector2(target.pos)
+		if String(bee.state) == "inject":
+			bee.pos = tpos + Vector2.from_angle(now * 8.0 + float(k)) * (float(target.radius) + 6.0)
+			bee.inject_t = float(bee.inject_t) + dt
+			if float(bee.inject_t) >= BEE_INJECT_TIME:
+				_apply_bee_poison(target, now)
+				bee.state = "seek"
+				bee.target_id = 0
+				bee.inject_t = 0.0
+		else:
+			bee.pos = Vector2(bee.pos).move_toward(tpos, BEE_SPEED * dt)
+			if Vector2(bee.pos).distance_to(tpos) <= float(target.radius) + 12.0:
+				bee.state = "inject"
+				bee.inject_t = 0.0
+
+func _pick_bee_target(from: Vector2, now: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	for enemy: Dictionary in s.enemies:
+		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		if now < float(enemy.get("bee_poison_cd_until", -1.0)): continue
+		if not s.field.has_point(enemy.pos): continue
+		var d := from.distance_squared_to(Vector2(enemy.pos))
+		if d < best_d:
+			best_d = d
+			best = enemy
+	return best
+
+func _apply_bee_poison(enemy: Dictionary, now: float) -> void:
+	enemy.bee_poison_left = BEE_POISON_TIME
+	enemy.bee_poison_tick = 0.0
+	enemy.bee_poison_cd_until = now + BEE_POISON_CD
+	var boss := int(enemy.kind) in [13, 14, 24, 26]
+	if not boss:
+		enemy.bee_poison_until = now + BEE_POISON_TIME
+		enemy.seal_until = maxf(float(enemy.get("seal_until", -1.0)), now + BEE_POISON_TIME)
+		enemy.seal_length = maxf(float(enemy.get("seal_length", 0.0)), BEE_POISON_TIME)
+		s.ShipKits._interrupt_attacks(s, enemy)
+	s.effect.emit("blast", Vector2(enemy.pos), Vector2.ZERO, float(enemy.radius) + 18.0)
+
+func _step_hive_zones(dt: float) -> void:
+	for i in range(hive_zones.size() - 1, -1, -1):
+		var z: Dictionary = hive_zones[i]
+		z.life = float(z.life) - dt
+		if float(z.life) <= 0.0:
+			hive_zones.remove_at(i)
+			continue
+		var zp := Vector2(z.pos)
+		var zr := float(z.radius)
+		for enemy: Dictionary in s.enemies:
+			if enemy.hp <= 0 or bool(enemy.get("hive_marked", false)) or s.Hack.is_hacked(enemy): continue
+			if zp.distance_to(Vector2(enemy.pos)) <= zr + float(enemy.radius):
+				enemy.hive_marked = true
+
 # --- 레이저 드론 -----------------------------------------------------------------------------------------
 func laser_position(index: int) -> Vector2:
 	return Vector2(s.player) + Vector2.from_angle(float(s.elapsed) * 0.9 + float(index) * PI) * LASER_RING
@@ -381,3 +505,12 @@ func draw(canvas: Node2D, glows: Array) -> void:
 			var at := laser_position(k)
 			CompanionArt.drone(canvas, at, Vector2(s.aim), time + 0.5 * float(k), glows, 11.0)
 			canvas.draw_circle(at, 3.0, Color(1.0, 0.4, 0.5, 0.95))
+	for bee: Dictionary in bee_drones:
+		var bp := Vector2(bee.pos)
+		canvas.draw_circle(bp, 6.0, Color(0.95, 0.85, 0.15, 0.92))
+		canvas.draw_circle(bp, 3.0, Color(0.2, 0.95, 0.35, 0.95))
+		glows.append([bp, 14.0, Color(0.55, 1.0, 0.25, 0.35)])
+	for z: Dictionary in hive_zones:
+		var fade := clampf(float(z.life) / 0.8, 0.0, 1.0)
+		canvas.draw_circle(Vector2(z.pos), float(z.radius), Color(0.95, 0.72, 0.12, 0.10 * fade))
+		canvas.draw_arc(Vector2(z.pos), float(z.radius), 0.0, TAU, 36, Color(1.0, 0.82, 0.2, 0.7 * fade), 2.0, true)

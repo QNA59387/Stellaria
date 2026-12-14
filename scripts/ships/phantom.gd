@@ -51,6 +51,14 @@ const BOUNCE_SHARE := 0.75 # x the dagger's damage on each enemy it bounces to
 const BOUNCE_REACH := 260.0
 const BOUNCE_TURN := 10.0 # how hard a bounced dagger steers after its enemy
 
+const CROSS_DAMAGE := 2.40
+const CROSS_WIDTH := 18.0
+const DANCE_DAGGERS := 6
+const DANCE_WINDOW := 2.0
+const DANCE_RANGE := 1.35
+const DANCE_BOUNCE_STEP := 0.25
+const DANCE_BOUNCE_MAX := 2.0
+
 const SHADOW_TIME := 1.0
 const TRAIL_TIME := 1.0
 const TRAIL_TICK := 0.25
@@ -116,10 +124,11 @@ func attack_speed() -> float:
 func fire(target: Dictionary, _dt: float) -> void:
 	if not throws.is_empty() or cooldown > 0.0: return
 	throws = []
-	for k in DAGGERS: throws.append(1.0)
+	var d_count := DANCE_DAGGERS if (_upgrade("su_phantom_dance") and float(s.elapsed) - blink_at <= DANCE_WINDOW) else DAGGERS
+	for k in d_count: throws.append(1.0)
 	var tap: float = float(s.double_tap_damage_factor())
 	for n in int(s.stat("double_tap")):
-		for k in DAGGERS: throws.append(tap)
+		for k in d_count: throws.append(tap)
 	volley_target = int(target.get("id", 0))
 	_volley_spot = Vector2(target.pos)
 	throw_clock = 0.0
@@ -175,8 +184,14 @@ func _bounce(bullet: Dictionary, enemy: Dictionary) -> void:
 	_bounce_copy = false
 	if s.bullets.size() <= count_before: return
 	var copy: Dictionary = s.bullets[s.bullets.size() - 1]
-	copy.damage = float(bullet.get("dagger_damage", bullet.damage)) * BOUNCE_SHARE
-	copy.dagger_damage = float(bullet.get("dagger_damage", bullet.damage))
+	var base_dagger := float(bullet.get("dagger_damage", bullet.damage))
+	if _upgrade("su_phantom_dance"):
+		var bnum := int(bullet.get("bounce_num", 0)) + 1
+		copy.bounce_num = bnum
+		copy.damage = base_dagger * minf(DANCE_BOUNCE_MAX, 1.0 + DANCE_BOUNCE_STEP * float(bnum))
+	else:
+		copy.damage = base_dagger * BOUNCE_SHARE
+	copy.dagger_damage = base_dagger
 	copy.bounces = int(bullet.bounces) - 1
 	copy.dagger_pierce = int(bullet.get("dagger_pierce", 0))
 	copy.hit = hit
@@ -216,9 +231,20 @@ func _do_blink() -> void:
 	blink_at = float(s.elapsed)
 	assassin_used = false
 	refund_used = false # before the blink: a kill on its line gives the cell back
-	_blink(start, direction, blink_reach(), BLINK_DAMAGE, false)
+	var end := _blink(start, direction, blink_reach(), BLINK_DAMAGE, false)
 	s.dash_time = 0.0 # the blink is the move
 	s.invincible = maxf(float(s.invincible), BLINK_GUARD)
+	if _upgrade("su_phantom_cross") and not images.is_empty():
+		for image: Dictionary in images:
+			if bool(image.soul): continue
+			var img_pos := Vector2(image.pos)
+			for enemy: Dictionary in s.enemies + s.boss_cores:
+				if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+				var reach_line := CROSS_WIDTH + float(enemy.radius)
+				if Geometry2D.get_closest_point_to_segment(enemy.pos, img_pos, end).distance_squared_to(enemy.pos) <= reach_line * reach_line:
+					_strike(enemy, CROSS_DAMAGE, "su_phantom_cross")
+			image.time = IMAGE_TIME
+			flashes.append({"a": img_pos, "b": end, "time": 0.30})
 	_add_image(start, false)
 	# 영혼 분리: the place it left keeps a soul that draws all fire, and the ship is unseen for a while.
 	if _perk("perk_phantom_split") and float(s.elapsed) >= soul_ready_at:
@@ -269,6 +295,8 @@ func shaped(bullet: Dictionary) -> void:
 	if _bounce_copy: return # a bounce: _bounce sets it up
 	bullet.bounces = BOUNCES
 	bullet.dagger_pierce = int(bullet.get("pierce", 0))
+	if _upgrade("su_phantom_dance") and float(s.elapsed) - blink_at <= DANCE_WINDOW and bullet.has("life_max"):
+		bullet.life_max = float(bullet.life_max) * DANCE_RANGE
 	if _shadow_copy:
 		bullet.dagger_damage = float(bullet.damage)
 		return

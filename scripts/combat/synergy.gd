@@ -358,16 +358,47 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 		if seeker.life <= 0.0:
 			s.seekers.erase(seeker)
 			continue
-		var target: Dictionary = {}
-		var best := INF
-		for enemy: Dictionary in s.enemies:
-			if enemy.hp <= 0 or int(enemy.kind) == 24: continue
-			var distance: float = seeker.pos.distance_squared_to(enemy.pos)
-			if distance < best:
-				best = distance
-				target = enemy
-		target = s.Hack.prefer(s, target) # 해킹: skip a hacked meteor when an unhacked one is close to it (hidden)
 		var speed: float = 380.0 * (1.0 + 0.01 * s.stat("seeker_speed"))
+		var target: Dictionary = {}
+		var tid := int(seeker.get("target_id", 0))
+		if not bool(seeker.get("lost", false)):
+			if tid != 0:
+				for enemy: Dictionary in s.enemies:
+					if int(enemy.id) == tid and enemy.hp > 0 and int(enemy.kind) != 24:
+						target = enemy
+						break
+				if target.is_empty():
+					# Target died: fly straight on along current heading instead of retargeting (2026-12-14 user).
+					seeker.lost = true
+					if Vector2(seeker.velocity).length_squared() < 1.0:
+						seeker.velocity = Vector2.UP * speed
+					else:
+						seeker.velocity = Vector2(seeker.velocity).normalized() * speed
+			else:
+				var best := INF
+				for enemy: Dictionary in s.enemies:
+					if enemy.hp <= 0 or int(enemy.kind) == 24: continue
+					var distance: float = seeker.pos.distance_squared_to(enemy.pos)
+					if distance < best:
+						best = distance
+						target = enemy
+				target = s.Hack.prefer(s, target) # 해킹: skip a hacked meteor when an unhacked one is close to it (hidden)
+				if not target.is_empty():
+					seeker.target_id = int(target.id)
+		if bool(seeker.get("lost", false)):
+			seeker.pos += seeker.velocity * dt
+			if not Rect2(s.field).grow(40.0).has_point(seeker.pos):
+				s.seekers.erase(seeker)
+				continue
+			for enemy: Dictionary in s.enemies:
+				if enemy.hp <= 0 or int(enemy.kind) == 24 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+				if seeker.pos.distance_to(enemy.pos) < float(enemy.radius) + 10.0:
+					enemy.seeker_gen = int(seeker.gen) + 1
+					s.Effects.hit(s, "seeker", enemy, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
+					s.Effects.visual(s, "blast", enemy.pos, 46)
+					s.seekers.erase(seeker)
+					break
+			continue
 		if target.is_empty():
 			seeker.velocity = seeker.velocity.lerp(Vector2.ZERO, minf(1.0, dt * 2.0))
 			seeker.pos += seeker.velocity * dt
@@ -539,7 +570,7 @@ const SHIP_PERKS := {
 	},
 	"swarm": {
 		20: [
-			{"id": "perk_swarm_focus", "name": "집중 사격", "description": "1초 안에 기체와 드론이 함께 맞힌 적에게 주는 피해 +50%"},
+			{"id": "perk_swarm_focus", "name": "집중 사격", "description": "드론이 1초 안에 같은 적을 연달아 맞히면 피해 +50%"},
 			{"id": "perk_swarm_rate", "name": "군집 가속", "description": "드론 한 대마다 기체와 드론의 공격 속도 +5%"},
 		],
 		30: [

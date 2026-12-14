@@ -66,6 +66,14 @@ static var HEADINGS: Array[Vector2] = _headings()
 static func steer(e: Dictionary, desired: Vector2, dt: float) -> Vector2:
 	var s: RefCounted = current
 	if s == null or desired.length_squared() < 0.01: return desired
+	# 스웜 비드론 독(2026-12-14): 일반 운석은 1.5초 동안 무작위 방향으로 헤맴(보스 제외).
+	if float(e.get("bee_poison_until", -1.0)) > float(s.elapsed) and int(e.kind) not in [13, 14, 24, 26]:
+		var turn_wait := float(e.get("bee_turn_wait", 0.0)) - dt
+		if turn_wait <= 0.0 or not e.has("bee_dir"):
+			e.bee_dir = Vector2.from_angle(_rng.randf() * TAU)
+			turn_wait = 0.28
+		e.bee_turn_wait = turn_wait
+		return Vector2(e.bee_dir) * desired.length()
 	# Between decisions the last heading holds: answered first, before any other check (2026-10-30 perf: the checks below ran for
 	# every meteor every frame). A newly empowered meteor notices at its next decision, a few tenths of a second later.
 	if e.has("ai_dir"):

@@ -49,9 +49,20 @@ const ECLIPSE_TIME := 3.0
 const ECLIPSE_HEALTH := 0.4
 const ECLIPSE_RECHARGE := 120.0
 
+const SAT_COUNT := 2
+const SAT_ORBIT := 58.0
+const SAT_MAX_POWER := 1.0
+const SAT_MIN_POWER := 0.25
+const COLLAPSE_RAMP_TIME := 1.0
+const COLLAPSE_SHARE := 0.05
+const COLLAPSE_BOSS_SHARE := 0.01
+const COLLAPSE_BURN := 1.0
+
 const EXCLUDED := ["velocity", "homing", "pierce", "rebound", "knockback", "bullet_size", "double_tap"]
 
 var slots: Array = [] # one per beam: {target_id, ramp_time, full_time, nova_time, tick, ticks, to}
+var sat_targets: Array[Vector2] = [Vector2.INF, Vector2.INF]
+var _sat_tick := 0.0
 var ult_time := 0.0
 var ult_dir := Vector2.UP
 var ult_tick := 0.0
@@ -78,6 +89,18 @@ func reach() -> float:
 
 func ramp_max() -> float:
 	return FOCUS_RAMP if _upgrade("su_lumen_focus") else RAMP_MAX
+
+func ramp_time() -> float:
+	return COLLAPSE_RAMP_TIME if _upgrade("su_lumen_collapse") else RAMP_TIME
+
+func sat_power_scale() -> float:
+	var u := 0.0
+	if not slots.is_empty():
+		u = clampf(ramp_of(slots[0]) / maxf(0.001, ramp_max()), 0.0, 1.0)
+	return lerpf(SAT_MAX_POWER, SAT_MIN_POWER, u)
+
+func sat_position(index: int) -> Vector2:
+	return Vector2(s.player) + Vector2.from_angle(float(s.elapsed) * 2.0 + float(index) * PI) * SAT_ORBIT
 
 func muzzle() -> Vector2:
 	return Vector2(s.player) + Vector2(s.aim) * 20.0
@@ -146,9 +169,31 @@ func fire(target: Dictionary, dt: float) -> void:
 		slot.tick = float(slot.tick) + TICK
 		slot.ticks = int(slot.ticks) + 1
 		_strike(slot, enemy, ramp, _share(index), index == 0)
+	if _upgrade("su_lumen_mirror"):
+		_step_satellites(target, dt)
+
+func _step_satellites(primary: Dictionary, dt: float) -> void:
+	var foes := _targets(primary, SAT_COUNT)
+	if foes.is_empty():
+		sat_targets = [Vector2.INF, Vector2.INF]
+		return
+	for k in SAT_COUNT:
+		var t: Dictionary = foes[k % foes.size()] # can attack the same target as main beam
+		sat_targets[k] = Vector2(t.pos)
+	_sat_tick -= dt
+	if _sat_tick > 0.0: return
+	_sat_tick += TICK
+	var scale := sat_power_scale()
+	var dmg: float = float(s.attack_damage()) * BEAM_DPS * TICK * scale * 0.5 * (1.0 + 0.35 * float(s.stat("plasma")))
+	if eclipse_time > 0.0: dmg *= 2.0
+	for k in SAT_COUNT:
+		var enemy: Dictionary = foes[k % foes.size()]
+		if enemy.hp <= 0: continue
+		if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, dmg)
+		else: s.Effects.hit(s, "su_lumen_mirror", enemy, dmg, true, true, "")
 
 func ramp_of(slot: Dictionary) -> float:
-	return minf(ramp_max(), ramp_max() * float(slot.ramp_time) / RAMP_TIME)
+	return minf(ramp_max(), ramp_max() * float(slot.ramp_time) / ramp_time())
 
 func _retarget(slot: Dictionary, id: int) -> void:
 	slot.target_id = id
@@ -225,6 +270,15 @@ func _main_extras(slot: Dictionary, enemy: Dictionary, amount: float) -> void:
 
 ## The beam's target died on this tick.
 func _killed(slot: Dictionary, enemy: Dictionary, overkill: float, full: bool) -> void:
+	if _upgrade("su_lumen_collapse") and full:
+		for other: Dictionary in s.enemies.duplicate():
+			if other.hp <= 0 or other == enemy or bool(other.get("untargetable", false)) or s.Hack.is_hacked(other): continue
+			if not s.field.has_point(other.pos): continue
+			var boss := int(other.kind) in [13, 14, 24, 26]
+			var share := COLLAPSE_BOSS_SHARE if boss else COLLAPSE_SHARE
+			s.Effects.hit(s, "su_lumen_collapse", other, float(other.max_hp) * share, false, true, "blast")
+			if other.hp > 0: ignite(other, COLLAPSE_BURN)
+		s.effect.emit("ultimate", Vector2(enemy.pos), Vector2.ZERO, 600.0)
 	if not _upgrade("su_lumen_chain"): return
 	# 연쇄 점화: the beam jumps to the nearest enemy with its ramp; the overkill goes with it; a full-ramp kill bursts.
 	if full: _burst(Vector2(enemy.pos), CHAIN_RADIUS, s.attack_damage() * CHAIN_DAMAGE, "su_lumen_chain")
@@ -306,6 +360,7 @@ func step(dt: float) -> void:
 			s._revived()
 	if float(s.elapsed) - _fired_at > 0.05:
 		for slot: Dictionary in slots: _lose(slot); slot.to = Vector2.INF
+		sat_targets = [Vector2.INF, Vector2.INF]
 
 func save_from_death() -> bool:
 	if not _perk("perk_lumen_eclipse") or float(s.elapsed) < eclipse_ready_at or eclipse_time > 0.0: return false
@@ -347,4 +402,11 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		canvas.draw_line(slots[0].to, _branch_to, Color(1.0, 0.7, 0.3, 0.75), 2.5, false)
 	if _mirror_line.size() == 2:
 		canvas.draw_line(_mirror_line[0], _mirror_line[1], Color(1.0, 0.6, 0.25, 0.4), 3.0, false)
+	if _upgrade("su_lumen_mirror"):
+		for k in SAT_COUNT:
+			var sp := sat_position(k)
+			canvas.draw_circle(sp, 5.5, Color(1.0, 0.85, 0.45, 0.9))
+			if sat_targets[k] != Vector2.INF:
+				canvas.draw_line(sp, sat_targets[k], Color(1.0, 0.78, 0.32, 0.7), 2.5, true)
+			glows.append([sp, 14.0, Color(1.0, 0.75, 0.3, 0.4)])
 	glows.append([from, 14.0, Color(1.0, 0.6, 0.2, 0.5)])

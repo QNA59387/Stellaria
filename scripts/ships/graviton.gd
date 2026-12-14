@@ -36,11 +36,22 @@ const SING_DAMAGE := 0.4 # x attack a tick on what is inside, per layer (was 0.2
 const SING_PULL := 130.0 # px/s toward the middle
 const SING_CORE := 18.0 # they gather down to this far from the middle
 const SING_CAP := 40
-const MERGE_MAX := 2.5
+const MERGE_CAP := 6.0 # user rework: size and damage stack hit cap simultaneously at 6.0
+const MERGE_MAX := sqrt(MERGE_CAP)
 const COLLAPSE := 1.35 # x attack, per layer (was 0.85; 2026-12-13 with the slower shells)
 const COLLAPSE_PER := 0.15
 const PULL_COUNT := 10 # 붕괴 counts at most this many pulled enemies a layer
 const PROC_EVERY := 4
+
+const SLINGSHOT_SPEED := 1.60
+const SLINGSHOT_SIZE := 1.30
+const SLINGSHOT_DAMAGE := 1.45
+const SLINGSHOT_TURN := 5.0
+const SLINGSHOT_SEEK := 260.0
+const WHITEHOLE_DAMAGE := 2.0
+const WHITEHOLE_CLEAR := 220.0
+const WHITEHOLE_BUFF := 1.35
+const WHITEHOLE_TIME := 2.0
 
 const HORIZON_RADIUS := 1.4
 const HORIZON_TIME := 1.0
@@ -81,7 +92,9 @@ const TONE := Color(0.62, 0.42, 1.0)
 const RIM := Color(0.85, 0.7, 1.0)
 
 var shells: Array = [] # {pos, to, vel, share, gone}
-var singularities: Array = [] # {pos, layers: [{share, left, base, amp}], total, tick, ticks, pulled, inside, gone}
+var singularities: Array = [] # {pos, stack, left, total, merged_count, amp, tick, ticks, pulled, inside, gone}
+var _spin_fx: Array[Dictionary] = [] # rapid-spin implosion after collapse
+var whitehole_buff_until := -1.0
 var follow_ups: Array = [] # 연속 사격: {at, share}
 var throw_timer := 0.0
 var ult_time := 0.0
@@ -106,6 +119,12 @@ func excluded(card: Dictionary) -> bool:
 func shot_zone() -> Vector2:
 	return Vector2(ARMOR_RADIUS, 1.0 - ARMOR_SLOW) if _perk("perk_graviton_armor") else Vector2(0.0, 1.0)
 
+func rate_factor() -> float:
+	return WHITEHOLE_BUFF if float(s.elapsed) < whitehole_buff_until else 1.0
+
+func speed_bonus_factor() -> float:
+	return WHITEHOLE_BUFF if float(s.elapsed) < whitehole_buff_until else 1.0
+
 func shell_interval() -> float:
 	return 1.0 / (2.0 * float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)) * float(s.Synergy.focus_rate_factor(s)) * SHELL_RATE * float(s.ShipKits.rate_factor(s)))
 
@@ -115,16 +134,12 @@ func base_radius() -> float:
 func base_time() -> float:
 	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0)
 
-## The live layers' shares: how many singularities this well is now.
+## Unified stack (capped at MERGE_CAP simultaneously for both size and damage).
 func stack_of(one: Dictionary) -> float:
-	var total := 0.0
-	for layer: Dictionary in one.layers: total += float(layer.share)
-	return total
+	return minf(MERGE_CAP, float(one.get("stack", 1.0)))
 
 func time_of(one: Dictionary) -> float:
-	var left := 0.0
-	for layer: Dictionary in one.layers: left = maxf(left, float(layer.left))
-	return left
+	return maxf(0.0, float(one.get("left", 0.0)))
 
 func radius_of(one: Dictionary) -> float:
 	var grow: float = clampf(sqrt(maxf(1.0, stack_of(one))), 1.0, MERGE_MAX)
@@ -178,25 +193,56 @@ func step(dt: float) -> void:
 	_step_shells(dt)
 	_step_singularities(dt)
 	if _perk("perk_graviton_twin"): _step_twins(dt)
+	for i in range(_spin_fx.size() - 1, -1, -1):
+		_spin_fx[i].life = float(_spin_fx[i].life) - dt
+		if float(_spin_fx[i].life) <= 0.0: _spin_fx.remove_at(i)
 
 func _step_shells(dt: float) -> void:
 	var any_gone := false
 	for shell: Dictionary in shells:
 		var from := Vector2(shell.pos)
 		var to := Vector2(shell.to)
+		# 중력 슬링샷 (SU 4): passing near an existing singularity boosts speed/size/damage and curves toward enemies.
+		if _upgrade("su_graviton_slingshot") and not bool(shell.get("boosted", false)):
+			for one: Dictionary in singularities:
+				if bool(one.gone): continue
+				if from.distance_to(Vector2(one.pos)) <= radius_of(one) + 20.0:
+					shell.boosted = true
+					var dir := Vector2(shell.vel).normalized()
+					shell.vel = Vector2(shell.vel) * SLINGSHOT_SPEED
+					shell.to = from + dir * maxf(260.0, from.distance_to(to) * 1.4)
+					to = Vector2(shell.to)
+					shell.impact_mult = SLINGSHOT_DAMAGE
+					shell.radius_mult = SLINGSHOT_SIZE
+					s.effect.emit("gravity", from, Vector2.ZERO, 28.0)
+					break
+		if bool(shell.get("boosted", false)):
+			var best: Dictionary = {}
+			var best_d := SLINGSHOT_SEEK * SLINGSHOT_SEEK
+			for enemy: Dictionary in s.enemies:
+				if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+				var d := from.distance_squared_to(Vector2(enemy.pos))
+				if d < best_d:
+					best_d = d
+					best = enemy
+			if not best.is_empty():
+				var spd := Vector2(shell.vel).length()
+				var wanted := from.direction_to(Vector2(best.pos)) * spd
+				shell.vel = Vector2(shell.vel).lerp(wanted, minf(1.0, SLINGSHOT_TURN * dt)).normalized() * spd
 		var travel := Vector2(shell.vel).length() * dt
 		var arrived := from.distance_to(to) <= travel
 		var next: Vector2 = to if arrived else from + Vector2(shell.vel) * dt
 		shell.pos = next
+		var srad := SHELL_RADIUS * float(shell.get("radius_mult", 1.0))
 		var touched := false
-		for enemy: Dictionary in near(from, next, SHELL_RADIUS):
+		for enemy: Dictionary in near(from, next, srad):
 			if enemy.hp <= 0: continue
-			var reach := SHELL_RADIUS + float(enemy.radius)
+			var reach := srad + float(enemy.radius)
 			if Geometry2D.get_closest_point_to_segment(enemy.pos, from, next).distance_squared_to(enemy.pos) > reach * reach: continue
 			if bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
 			touched = true
 			# The heavy shell itself: IMPACT_DAMAGE on what it hits (crits, on-hit cards).
-			_strike(enemy, from, attack() * IMPACT_DAMAGE * float(shell.share), true, "main", "")
+			_strike(enemy, from, attack() * IMPACT_DAMAGE * float(shell.share) * float(shell.get("impact_mult", 1.0)), true, "main", "")
 			break
 		if touched or arrived or not Rect2(s.field).grow(40.0).has_point(next):
 			shell.gone = true
@@ -204,7 +250,7 @@ func _step_shells(dt: float) -> void:
 			if touched or arrived: open(next, float(shell.share))
 	if any_gone: shells = shells.filter(func(shell: Dictionary) -> bool: return not bool(shell.gone))
 
-## A new singularity at `at`, or a new layer of the one it touches.
+## A new singularity at `at`, or merged into the one it touches (unified duration reset to base_time, capped at MERGE_CAP).
 func open(at: Vector2, share: float) -> void:
 	var r0 := base_radius()
 	var into: Dictionary = {}
@@ -223,11 +269,15 @@ func open(at: Vector2, share: float) -> void:
 				best = gap
 				into = one
 	if not into.is_empty():
-		(into.layers as Array).append({"share": share, "left": base_time(), "base": (into.pulled as Dictionary).size(), "amp": 0})
-		into.total = maxf(float(into.total), time_of(into))
+		into.stack = minf(MERGE_CAP, float(into.stack) + share)
+		into.merged_count = int(into.get("merged_count", 0)) + 1
+		var bt := base_time()
+		into.left = bt # unified duration resets to the incoming singularity's duration
+		into.total = maxf(float(into.total), bt)
 		s.effect.emit("gravity", into.pos, Vector2.ZERO, radius_of(into))
 		return
-	singularities.append({"pos": at, "layers": [{"share": share, "left": base_time(), "base": 0, "amp": 0}], "total": base_time(), "tick": 0.0, "ticks": 0,
+	var bt := base_time()
+	singularities.append({"pos": at, "stack": minf(MERGE_CAP, share), "left": bt, "total": bt, "merged_count": 0, "amp": 0, "tick": 0.0, "ticks": 0,
 		"pulled": {}, "inside": 0, "gone": false})
 	s.event.emit("gravity_pull")
 
@@ -237,7 +287,7 @@ func _step_singularities(dt: float) -> void:
 		if bool(one.gone):
 			any_gone = true
 			continue
-		for layer: Dictionary in one.layers: layer.left = float(layer.left) - dt
+		one.left = float(one.left) - dt
 		var at := Vector2(one.pos)
 		var radius := radius_of(one)
 		var pulled: Dictionary = one.pulled
@@ -259,25 +309,18 @@ func _step_singularities(dt: float) -> void:
 			if _pullable(enemy):
 				if not pulled.has(id):
 					pulled[id] = true
-					if _upgrade("su_graviton_amp"):
-						for layer: Dictionary in one.layers:
-							if int(layer.amp) < AMP_MAX:
-								layer.amp = int(layer.amp) + 1
-								layer.left = float(layer.left) + AMP_TIME
+					if _upgrade("su_graviton_amp") and int(one.amp) < AMP_MAX:
+						one.amp = int(one.amp) + 1
+						one.left = float(one.left) + AMP_TIME
 				if gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * dt))
 			if _upgrade("su_graviton_lens"):
 				enemy.vuln = maxf(float(enemy.get("vuln", 0.0)) if float(enemy.get("vuln_until", -1.0)) > float(s.elapsed) else 0.0, LENS_VULN)
 				enemy.vuln_until = float(s.elapsed) + LENS_TIME
 			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE * stack * _amp(one), int(one.ticks) % PROC_EVERY == 0, "main", "")
 		one.inside = inside
-		# Layers that ran out collapse for their own share; the well goes with its last one.
-		var spent: Array = []
-		for layer: Dictionary in one.layers:
-			if float(layer.left) <= 0.0: spent.append(layer)
-		for layer: Dictionary in spent:
-			(one.layers as Array).erase(layer)
-			_burst(one, float(layer.share), mini(PULL_COUNT, pulled.size() - int(layer.base)), 0)
-		if (one.layers as Array).is_empty():
+		if float(one.left) <= 0.0:
+			_burst(one, stack, mini(PULL_COUNT, pulled.size()), 0)
+			_spin_fx.append({"pos": at, "radius": radius, "life": 0.35, "max": 0.35, "weight": stack})
 			one.gone = true
 			any_gone = true
 			_chain(one, 0)
@@ -300,30 +343,36 @@ func _strike(enemy: Dictionary, from: Vector2, amount: float, procs: bool, sourc
 	else:
 		s.Effects.hit(s, source, enemy, amount, true, true, "crit" if crit else tag)
 
-## A layer's collapse: a blast over the well's radius for its share, +15% for each enemy pulled while it lasted.
+## A collapse: a blast over the well's radius for its unified stack, +15% for each enemy pulled.
 func _burst(one: Dictionary, share: float, pulled_count: int, step: int) -> void:
 	var at := Vector2(one.pos)
 	var radius := radius_of(one)
-	var amount: float = attack() * COLLAPSE * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step))
+	var whitehole: bool = _upgrade("su_graviton_whitehole") and int(one.get("merged_count", 0)) >= 1
+	var amount: float = attack() * COLLAPSE * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step)) * (WHITEHOLE_DAMAGE if whitehole else 1.0)
 	for enemy: Dictionary in near(at, at, radius):
 		if enemy.hp <= 0: continue
 		if at.distance_to(enemy.pos) > radius + float(enemy.radius): continue
 		if bool(enemy.get("untargetable", false)) or (int(enemy.id) > 0 and s.Hack.is_hacked(enemy)): continue
-		_strike(enemy, at, amount, true, "main", "blast")
+		_strike(enemy, at, amount, true, "su_graviton_whitehole" if whitehole else "main", "blast")
+	if whitehole:
+		for h: Dictionary in s.hostile.duplicate():
+			if at.distance_to(Vector2(h.pos)) <= WHITEHOLE_CLEAR: s.hostile.erase(h)
+		whitehole_buff_until = float(s.elapsed) + WHITEHOLE_TIME
+		s.effect.emit("ultimate", at, Vector2.ZERO, WHITEHOLE_CLEAR)
 	s.effect.emit("blast", at, Vector2.ZERO, radius)
 	s.event.emit("blackhole_collapse")
 
-## 연쇄 붕괴: a well that has gone sets off the singularities its shockwave reaches -- every layer at once, +20% a step.
+## 연쇄 붕괴: a well that has gone sets off the singularities its shockwave reaches -- +20% a step.
 func _chain(one: Dictionary, step: int) -> void:
 	if not _perk("perk_graviton_chain"): return
 	var at := Vector2(one.pos)
-	var reach: float = radius_of(one) * CHAIN_REACH if not (one.layers as Array).is_empty() else base_radius() * CHAIN_REACH
+	var reach: float = radius_of(one) * CHAIN_REACH
 	for other: Dictionary in singularities:
 		if bool(other.gone) or other == one: continue
 		if at.distance_to(other.pos) > reach + radius_of(other): continue
 		other.gone = true
-		for layer: Dictionary in other.layers: _burst(other, float(layer.share), mini(PULL_COUNT, (other.pulled as Dictionary).size() - int(layer.base)), step + 1)
-		(other.layers as Array).clear()
+		_burst(other, stack_of(other), mini(PULL_COUNT, (other.pulled as Dictionary).size()), step + 1)
+		_spin_fx.append({"pos": Vector2(other.pos), "radius": radius_of(other), "life": 0.35, "max": 0.35, "weight": stack_of(other)})
 		_chain(other, step + 1)
 
 # --- 쌍성 ------------------------------------------------------------------------------------------------------------------
@@ -436,6 +485,9 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		glows.append([at, 22.0, Color(TONE, 0.45)])
 	for one: Dictionary in singularities:
 		_vortex(canvas, Vector2(one.pos), radius_of(one), time, clampf(time_of(one) / maxf(0.01, float(one.total)), 0.0, 1.0), stack_of(one), glows)
+	for fx: Dictionary in _spin_fx:
+		var u := clampf(float(fx.life) / maxf(0.01, float(fx.max)), 0.0, 1.0)
+		_vortex(canvas, Vector2(fx.pos), float(fx.radius) * u, time * 5.0 + (1.0 - u) * 8.0, u, float(fx.weight), glows)
 	if _perk("perk_graviton_twin"):
 		for at: Vector2 in twin_positions(): _vortex(canvas, at, TWIN_RADIUS, time, 1.0, 1.0, glows)
 	if ult_time > 0.0:
@@ -448,11 +500,12 @@ func _vortex(canvas: Node2D, at: Vector2, radius: float, time: float, life: floa
 	canvas.draw_circle(at, radius, Color(TONE, 0.07 + 0.05 * life))
 	canvas.draw_arc(at, radius, 0.0, TAU, 48, Color(RIM, 0.25 + 0.3 * life), 1.5, true)
 	var arms := 3
+	var spin_mult := 1.0 + (4.5 * (1.0 - life / 0.35) if life < 0.35 else 0.0)
 	for k in arms:
 		var points := PackedVector2Array()
 		for i in 9:
 			var t := float(i) / 8.0
-			var a := time * 2.2 + float(k) * TAU / float(arms) + t * 2.4
+			var a := time * 2.2 * spin_mult + float(k) * TAU / float(arms) + t * 2.4
 			points.append(at + Vector2.from_angle(a) * radius * (0.18 + 0.82 * t))
 		canvas.draw_polyline(points, Color(RIM, 0.55 * life), 2.0, true)
 	var core := minf(26.0, 9.0 + 3.0 * weight)

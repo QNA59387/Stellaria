@@ -439,7 +439,7 @@ static func hostile_step(s: RefCounted, dt: float) -> void:
 			if bool(bullet.get("temporal",false)) and not bool(bullet.get("no_summon",false)): s.queue_temporal_summon(s.player, bool(bullet.get("void_rift",false)))
 			# Meteor shots hit 1.4x harder since 2026-10-22 (user: no tension); boss shots are set in BossFlow.RANGED_DAMAGE.
 			var shot_damage: float = INF if bool(bullet.get("boundless", false)) else float(bullet.damage) * (1.0 if int(bullet.get("source",-1)) in [13,14] else HOSTILE_SCALE)
-			s.hurt(shot_damage, bool(bullet.get("lethal",false)))
+			s.hurt(shot_damage, bool(bullet.get("lethal",false)), int(bullet.get("owner", 0)))
 			s.hostile.erase(bullet)
 			continue
 		if not s.dying and s.is_multi_pilot():

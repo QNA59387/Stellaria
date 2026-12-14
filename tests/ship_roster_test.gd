@@ -34,7 +34,7 @@ func verify() -> void:
 		check(Ships.ultimate_text(id).begins_with(String(ship.ultimate.name)), "%s: its ultimate text" % id)
 		check(Ships.OUTLINE.has(id) and Ships.ULT_RATING.has(id), "%s: outline colour and chart rating" % id)
 		check(ShipKits.WEAPONS.has(id) and ShipKits.TRAITS.has(id) and ShipKits.WEAPON_TEXT.has(id), "%s: weapon, trait, weapon text" % id)
-		check(StartUpgrades.of(id).size() == 3, "%s: three start upgrades (%d)" % [id, StartUpgrades.of(id).size()])
+		check(StartUpgrades.of(id).size() == 5, "%s: five start upgrades (%d)" % [id, StartUpgrades.of(id).size()])
 		var pairs: Dictionary = Synergy.pairs_for(id)
 		check(pairs.has(10) and pairs.has(20) and pairs.has(30) and (pairs[10] as Array).size() == 2 and (pairs[20] as Array).size() == 2 and (pairs[30] as Array).size() == 2, "%s: three perk pairs" % id)
 		check(short.has(id), "%s: the ship screen's short texts" % id)
