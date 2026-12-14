@@ -8,7 +8,8 @@ const CardRules = preload("res://scripts/core/card_rules.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
-const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "무속성"]
+const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "중력", "그림자", "무속성"]
+const EXCLUSIVE_GROUPS := ["중력", "그림자"] # Ship-exclusive attributes: 0% odds unless chosen by the ship
 const HACK := "해킹"
 const HACK_SHARE := 5.0 # 해킹 is drawn at a fixed 5%, taken from 무속성 (user decision 2026-10-28)
 ## 2026-10-16 (c): chosen attribute 25%, each other attribute 2% (six of them), neutral the rest (63%); a neutral choice gives neutral 79%.
@@ -84,6 +85,18 @@ const LINES := [
 	{"id": "combo_atk", "attr": "무속성", "name": "연쇄 기세", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 23, 34, 47, 66, 90, 125], "text": "콤보 비례 공격력"}, # P5-02 (default values)
 	{"id": "score_rate", "attr": "무속성", "name": "점수 가속", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 42, 58, 80], "text": "점수 비례 공격 속도"}, # P5-02 (default values)
 	{"id": "fire_vuln", "attr": "화염", "name": "녹아내린 장갑", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [6, 10, 15, 21, 29, 38, 50], "text": "불타는 적이 받는 피해"},
+	# Gravity attribute lines (그래비톤 · 슈퍼노바 전용)
+	{"id": "grav_pull", "attr": "중력", "name": "인력 장막", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [8, 12, 18, 25, 34, 46, 65], "text": "중력 끌어당김 세기"},
+	{"id": "grav_radius", "attr": "중력", "name": "사건의 지평선", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [6, 10, 15, 21, 29, 40, 55], "text": "중력 영역·광선 폭·폭발 범위"},
+	{"id": "grav_crush", "attr": "중력", "name": "질량 붕괴", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "주변 운석이 밀집된 적에게 중력 압착 피해"},
+	{"id": "grav_slow", "attr": "중력", "name": "중력 우물", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [6, 9, 13, 18, 24, 32, 42], "text": "적중 시 적과 주변 적 탄 중력 감속"},
+	{"id": "grav_charge", "attr": "중력", "name": "임계 압축", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "차징·붕괴·초신성 폭발 피해"},
+	# Shadow attribute lines (이클립스 전용)
+	{"id": "shadow_mark", "attr": "그림자", "name": "어둠 침식", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "표식이 새겨진 적에게 주는 피해"},
+	{"id": "shadow_combo", "attr": "그림자", "name": "교차 공명", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [14, 21, 30, 42, 58, 78, 110], "text": "빛·어둠 교차 콤보 추가 피해"},
+	{"id": "shadow_veil", "attr": "그림자", "name": "암흑 장막", "kind": "rarity", "unit": "%", "limit": 45.0, "values": [4, 6, 9, 13, 18, 24, 32], "text": "태세 전환 후 3초간 받는 피해 감소 및 이동 가속"},
+	{"id": "shadow_echo", "attr": "그림자", "name": "잔영 증폭", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "빛 잔상·개기 일식 장판 피해 및 지속"},
+	{"id": "shadow_reap", "attr": "그림자", "name": "일식 수확", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [6, 9, 13, 18, 25, 34, 48], "text": "표식 적 처치 시 궁극기 충전 및 치명타 피해"},
 ]
 
 static func line_by_id(id: String) -> Dictionary:
@@ -146,7 +159,8 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 ## Lines that keep their cap (2026-10-23: the rest have none -- hard to reach and harmless): damage taken, slows, invulnerability,
 ## execution, lifesteal and per-enemy percentages, and counts that cost frame time.
 const KEEP_LIMIT := ["fire_burn", "frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
-	"exec_pct", "shock_hp", "target_hp", "focus_rate", "focus_fire", "combo_atk", "score_rate", "double_tap", "barrier_ward", "frost_count", "summon_count"]
+	"exec_pct", "shock_hp", "target_hp", "focus_rate", "focus_fire", "combo_atk", "score_rate", "double_tap", "barrier_ward", "frost_count", "summon_count",
+	"grav_slow", "shadow_veil", "shadow_reap"]
 ## The two build-defining gun-card families use independent pity per rarity.
 ## Every same-rarity miss adds 0.1x and the multiplier tops out at 2x after ten misses.
 ## Locked mythic/divine stages still accrue misses, so their stored multiplier is ready
@@ -257,14 +271,28 @@ static func odds(chosen: String) -> Dictionary:
 	var weights := {}
 	var total := 0.0
 	if chosen == HACK:
-		for group: String in GROUPS: weights[group] = BASE_WEIGHT
+		for group: String in GROUPS:
+			weights[group] = 0.0 if group in EXCLUSIVE_GROUPS else BASE_WEIGHT
 		weights[HACK] = BASE_WEIGHT + CHOSEN_BONUS
 		weights[NEUTRAL] = 0.0
 		for group: String in weights: total += float(weights[group])
 		weights[NEUTRAL] = 100.0 - total
 		return weights
+	if chosen in EXCLUSIVE_GROUPS:
+		for group: String in GROUPS:
+			if group == chosen: weights[group] = BASE_WEIGHT + CHOSEN_BONUS # 25%
+			elif group in EXCLUSIVE_GROUPS: weights[group] = 0.0
+			elif group == HACK: weights[group] = HACK_SHARE # 5%
+			elif group == NEUTRAL: weights[group] = 0.0
+			else: weights[group] = BASE_WEIGHT # 2% each of the 7 standard attributes
+		for group: String in weights: total += float(weights[group])
+		weights[NEUTRAL] = maxf(0.0, 100.0 - total)
+		return weights
 	for group: String in GROUPS:
 		if group == HACK: continue
+		if group in EXCLUSIVE_GROUPS:
+			weights[group] = 0.0
+			continue
 		var weight: float = NEUTRAL_WEIGHT if group == NEUTRAL else BASE_WEIGHT
 		if group == chosen: weight += CHOSEN_BONUS
 		weights[group] = weight

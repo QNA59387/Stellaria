@@ -132,7 +132,7 @@ func verify() -> void:
 	var odds := view_of(s, {})
 	odds[0].fill(odds[1], Info.ODDS)
 	var bars: Array = odds[1].find_children("*", "Control", true, false).filter(func(c: Control) -> bool: return c.get_script() != null and String(c.get_script().resource_path).ends_with("odds_bar.gd"))
-	check(bars.size() == 7 + 9 and odds[1].find_child("PanelScroll", true, false) != null, "seven rarity bars and nine attribute bars (해킹 since 2026-10-28)")
+	check(bars.size() == 7 + s.CardLines.GROUPS.size() and odds[1].find_child("PanelScroll", true, false) != null, "seven rarity bars and %d attribute bars (중력/그림자 included)" % s.CardLines.GROUPS.size())
 	var total := 0.0
 	for k in 7: total += float(bars[k].share)
 	check(float(bars[0].share) > 0.0 and total > 1.0, "the bars carry the shares")

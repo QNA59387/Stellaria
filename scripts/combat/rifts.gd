@@ -47,7 +47,7 @@ const COLLAPSE_EASE := 2.0
 const COLLAPSE_EVERY := 0.5
 const COLLAPSE_HURT := 0.04 # of the ship's max health, every COLLAPSE_EVERY outside
 # 엘리트 침공
-const ELITE_COUNT := {"easy": 3, "normal": 3, "hard": 4, "impossible": 5}
+const ELITE_COUNT := {"easy": 3, "normal": 3, "hard": 4, "nightmare": 5, "impossible": 6}
 const ELITE_HEALTH := 4.0
 const ELITE_SIZE := 1.3
 const ELITE_AFFIXES := ["shield", "haste", "leech"]

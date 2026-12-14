@@ -66,7 +66,7 @@ func verify() -> void:
 	var c_norm := Economy.run_coins(r1, 0.0)
 	check(int(c_norm.total) == 385, "normal 5m(190) + mid_boss(45) + rift(150) = 385 coins (got %d)" % int(c_norm.total))
 	var r1_imp := _fake_run("orion", "impossible", 300.0, 120, 42000, 80, 180.0, null)
-	check(int(Economy.run_coins(r1_imp, 0.0).total) == 588, "impossible 2.5x coin mult (round(235*2.5)=588, got %d)" % int(Economy.run_coins(r1_imp, 0.0).total))
+	check(int(Economy.run_coins(r1_imp, 0.0).total) == 705, "impossible 3.0x coin mult (round(235*3.0)=705, got %d)" % int(Economy.run_coins(r1_imp, 0.0).total))
 	var settle1 := MetaProfile.settle_run(p, r1, true, rng)
 	check(int(p.coins) >= 385 and int(settle1.first_run_topup) == 0, "first-run floor 250 does not over-topup when earned >= 250")
 	p["coins"] = 2000
@@ -137,11 +137,12 @@ func verify() -> void:
 	var probs := BaseUpgrades.probabilities(p_bu)
 	var prob_sum := 0.0
 	for entry: Dictionary in probs: prob_sum += float(entry.prob)
-	check(absf(prob_sum - 1.0) < 0.0001 and absf(float(probs[12].prob) - 0.2) < 0.0001, "probabilities over 5 initial reachable tiles sum to 100% (20% each)")
+	check(absf(prob_sum - 1.0) < 0.0001 and absf(float(probs[12].prob) - (1.0 / 9.0)) < 0.0001 and absf(float(probs[11].prob) - (2.0 / 9.0)) < 0.0001, "probabilities over 5 initial reachable tiles give frontier 2x weight (1/9 owned, 2/9 each orange)")
 	check(not bool(BaseUpgrades.buy_targeted(p_bu, "crit_dmg").ok), "locked corner tile cannot be targeted-bought before reaching it")
 	var d_coin := BaseUpgrades.draw_random(p_bu, false, rng)
-	check(bool(d_coin.ok) and int(d_coin.cost) == BaseUpgrades.RANDOM_COIN_BASE and BaseUpgrades.random_coin_cost(p_bu) == BaseUpgrades.RANDOM_COIN_BASE + BaseUpgrades.RANDOM_COIN_STEP,
-		"random coin draw increments level and raises next cost")
+	var expected_next := BaseUpgrades.RANDOM_COIN_BASE + maxi(0, BaseUpgrades.unlocked_count(p_bu) - 1) * BaseUpgrades.RANDOM_COIN_UNLOCK_STEP + BaseUpgrades.drawn_levels(p_bu) * BaseUpgrades.RANDOM_COIN_DRAW_STEP
+	check(bool(d_coin.ok) and int(d_coin.cost) == BaseUpgrades.RANDOM_COIN_BASE and BaseUpgrades.random_coin_cost(p_bu) == expected_next,
+		"random coin draw uses hybrid unlocked-tile + gentle draw-step pricing")
 	var d_tkt := BaseUpgrades.draw_random(p_bu, true, rng)
 	check(bool(d_tkt.ok) and int(p_bu.tickets) == 1 and int(d_tkt.cost) == 0, "ticket draw spends 1 ticket and 0 coins")
 	var t_buy := BaseUpgrades.buy_targeted(p_bu, "hp")

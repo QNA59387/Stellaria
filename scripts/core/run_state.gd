@@ -509,12 +509,16 @@ static func _staged_scale(time: float, maximum: float) -> float:
 
 static func health_difficulty(time: float, surge_start: float = -1.0) -> float:
 	if surge_start >= 0.0 and time > surge_start:
-		return PRE_FINAL_HEALTH_MAX * (1.0 + (time - surge_start) * 0.03)
+		var dt := time - surge_start
+		var base := PRE_FINAL_HEALTH_MAX * (1.0 + dt * 0.03)
+		return base * pow(1.012, maxf(0.0, dt - 60.0))
 	return _staged_scale(time, PRE_FINAL_HEALTH_MAX)
 
 static func damage_difficulty(time: float, surge_start: float = -1.0) -> float:
 	if surge_start >= 0.0 and time > surge_start:
-		return PRE_FINAL_DAMAGE_MAX * (1.0 + (time - surge_start) * 0.03)
+		var dt := time - surge_start
+		var base := PRE_FINAL_DAMAGE_MAX * (1.0 + dt * 0.03)
+		return base * pow(1.012, maxf(0.0, dt - 60.0))
 	return _staged_scale(time, PRE_FINAL_DAMAGE_MAX)
 
 ## Compatibility entry point used by combat modules: health callers use 0.18 and damage
@@ -1703,9 +1707,10 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 	if not lethal:
 		var meta_dr := clampf(float(meta_mods.get("dmg_reduce", 0.0)), 0.0, 0.5)
 		if meta_dr > 0.0: amount *= 1.0 - meta_dr
-		# Impossible anti-facetank floor: even maxed meta HP/Shield cannot brute-force hits without dodging/parrying.
-		if difficulty_id == "impossible":
-			amount = maxf(amount, (maxf(1.0, max_hp) + maxf(0.0, stat("shield"))) * 0.14)
+		# Anti-facetank floor on Nightmare (8%) and Impossible (14%): maxed meta HP/Shield cannot brute-force hits without dodging/parrying.
+		var min_pct := float(Difficulty.value(self, "min_hit_pct"))
+		if min_pct > 0.0:
+			amount = maxf(amount, (maxf(1.0, max_hp) + maxf(0.0, stat("shield"))) * min_pct)
 	if phase_charges > 0:
 		phase_charges -= 1
 		phase_blocks += 1

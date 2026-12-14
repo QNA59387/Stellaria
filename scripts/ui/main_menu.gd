@@ -557,7 +557,9 @@ func _refresh_lobby() -> void:
 	var pass_tag := " · 2배 패스" if pass_mult > 1.0 else ""
 	_coin_bonus_lbl.text = "코인 배율  ×%.2f  (강화 +%.0f%%%s)" % [total_mult, meta_coin_pct * 100.0, pass_tag]
 	_diff_name_lbl.text = String(Difficulty.NAMES.get(diff_id, "보통"))
-	_diff_mult_lbl.text = "난이도 코인 ×%.1f  ·  해금 %d / 4" % [d_mult, App.unlocked_difficulties.size()]
+	_diff_name_lbl.tooltip_text = String(Difficulty.SUMMARY.get(diff_id, ""))
+	_diff_mult_lbl.text = "난이도 코인 ×%.1f  ·  해금 %d / %d" % [d_mult, App.unlocked_difficulties.size(), Difficulty.IDS.size()]
+	_diff_mult_lbl.tooltip_text = String(Difficulty.SUMMARY.get(diff_id, ""))
 	if _milestone_row != null:
 		for c: Node in _milestone_row.get_children(): c.queue_free()
 		var ms := Economy.milestones_for(App.profile, diff_id)

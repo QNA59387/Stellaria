@@ -51,6 +51,9 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		amount *= 1.0 + chill_b
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
+	# Gravity & Shadow attribute synergies (질량 붕괴 / 어둠 침식).
+	amount *= s.Synergy.gravity_crush_mult(s, enemy)
+	amount *= s.Synergy.shadow_mark_mult(s, enemy)
 	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.
 	if float(enemy.get("vuln_until",-1.0)) > float(s.elapsed): amount *= 1.0+float(enemy.get("vuln",0.0))
 	var shields: Array = enemy.get("ally_shields",[])
@@ -202,6 +205,23 @@ static func impact(s: RefCounted, bullet: Dictionary, enemy: Dictionary) -> void
 	if float(bullet.get("freezes",0.0)) > 0.0 and enemy.hp > 0 and not broke: s.Freeze.freeze(s,enemy,float(bullet.freezes))
 	if s.stat("lifesteal") > 0: s.heal(minf(3.0,amount*0.01*s.stat("lifesteal")))
 	if not bool(bullet.get("drone",false)): s.ShipKits.on_bullet_hit(s,bullet,enemy)
+	# Gravity attribute on-hit hooks: 인력 장막 (pull nearby non-boss meteors) & 중력 우물 (gravity slow on enemy & nearby shots).
+	var gp := float(s.stat("grav_pull"))
+	if gp > 0.0 and enemy.hp > 0.0:
+		var pull_r: float = 150.0 * float(s.Synergy.gravity_radius_scale(s))
+		var pull_px := minf(42.0, 12.0 + 0.25 * gp)
+		for other: Dictionary in nearby(s, enemy.pos, pull_r, enemy.id):
+			if int(other.kind) in [13, 14, 24, 26] or bool(other.get("boss_summoned", false)): continue
+			other.pos = Vector2(other.pos).move_toward(Vector2(enemy.pos), pull_px)
+	var gs := float(s.stat("grav_slow"))
+	if gs > 0.0:
+		enemy.slow_time = maxf(float(enemy.get("slow_time", 0.0)), 2.5)
+		var slow_mult := clampf(1.0 - 0.01 * gs, 0.4, 1.0)
+		var epos := Vector2(enemy.pos)
+		for h: Dictionary in s.hostile:
+			if epos.distance_squared_to(Vector2(h.pos)) <= 130.0 * 130.0 and not bool(h.get("grav_slowed", false)):
+				h.velocity = Vector2(h.velocity) * slow_mult
+				h.grav_slowed = true
 	s.feedback.emit("hit_enemy",enemy.pos)
 	var rank := float(bullet.get("missile",0))
 	if rank > 0:

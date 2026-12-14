@@ -7,7 +7,7 @@ extends RefCounted
 ## Pure rules; the callers are run_state.gd (damage, kills, shield break) and card_effects.gd (hits).
 
 const PiercerModule = preload("res://scripts/ships/piercer.gd") # 차원 창's numbers and growth (the beam lives here)
-const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력"]
+const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "그림자"]
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
 	"fire_power": ["화염"], "fire_weaken": ["화염"], "fire_spread": ["화염"],
@@ -29,11 +29,13 @@ const TAGS := {
 	"leech": ["흡수"], "regen": ["흡수"], "execute": ["흡수"], "rage": ["흡수"], "revive": ["흡수"], "life_kill": ["흡수"],
 	"hp": ["체력"], "heart": ["체력", "흡수"], "vital_power": ["체력"],
 	"hack": ["해킹"], "hack_time": ["해킹"], "hack_need": ["해킹"], "hack_power": ["해킹"], "hack_max": ["해킹"], "hack_bounce": ["해킹"], "hack_blast": ["해킹"],
+	"grav_pull": ["중력"], "grav_radius": ["중력"], "grav_crush": ["중력"], "grav_slow": ["중력"], "grav_charge": ["중력"],
+	"shadow_mark": ["그림자"], "shadow_combo": ["그림자"], "shadow_veil": ["그림자"], "shadow_echo": ["그림자"], "shadow_reap": ["그림자"],
 }
 
 ## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
 ## modifier cards and card lines are not offered. 방벽, 체력 and neutral are always on.
-const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"]}
+const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"], "중력": ["gravity_core"], "그림자": ["shadow_core"]}
 ## Catalog cards that only modify an attribute (offered once it is on).
 const MODIFIER_CARDS := ["fire_power", "fire_weaken", "fire_spread", "frost_brittle", "frost_shatter", "shock_power", "arc_reach", "summon_power", "summon_link", "life_kill"]
 
@@ -94,6 +96,35 @@ static func count(s: RefCounted, family: String) -> int:
 static func level(s: RefCounted, family: String) -> int:
 	var n := count(s, family)
 	return 2 if n >= 6 else (1 if n >= 3 else 0)
+
+# --- Gravity & Shadow (그래비톤·슈퍼노바 / 이클립스 전용) -------------------------------------------------
+static func gravity_radius_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("grav_radius")) + 0.08 * float(level(s, "중력"))
+
+static func gravity_pull_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("grav_pull")) + 0.10 * float(level(s, "중력"))
+
+static func gravity_charge_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("grav_charge")) + 0.10 * float(level(s, "중력"))
+
+static func gravity_crush_mult(s: RefCounted, enemy: Dictionary) -> float:
+	var val := float(s.stat("grav_crush"))
+	if val <= 0.0: return 1.0
+	var kind := int(enemy.get("kind", 0))
+	if kind in [13, 14, 26]:
+		return 1.0 + 0.005 * val # bosses always take half of crush bonus
+	var pos := Vector2(enemy.get("pos", Vector2.ZERO))
+	var eid := int(enemy.get("id", 0))
+	for other: Dictionary in s.enemies:
+		if int(other.id) == eid or float(other.hp) <= 0.0: continue
+		if pos.distance_squared_to(Vector2(other.pos)) <= 150.0 * 150.0:
+			return 1.0 + 0.01 * val
+	return 1.0
+
+static func shadow_mark_mult(s: RefCounted, enemy: Dictionary) -> float:
+	if not bool(enemy.get("shadow_marked", false)): return 1.0
+	var bonus := 0.01 * float(s.stat("shadow_mark")) + 0.08 * float(level(s, "그림자"))
+	return 1.0 + bonus
 
 # --- Fire -----------------------------------------------------------------------------------------------
 static func burn_scale(s: RefCounted) -> float:

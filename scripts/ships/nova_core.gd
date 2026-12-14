@@ -122,7 +122,7 @@ func _estimated_damage(u: float) -> float:
 		# Smooth overcharge scaling: 1.0 -> 1.50 grants up to +55% final damage (1.25 -> +27.5%)
 		var oc := clampf((u - 1.0) / 0.50, 0.0, 1.0)
 		mult *= 1.0 + 0.55 * oc
-	return float(s.attack_damage()) * mult * (1.0 + 0.30 * float(s.stat("plasma")))
+	return float(s.attack_damage()) * mult * (1.0 + 0.30 * float(s.stat("plasma"))) * float(s.Synergy.gravity_charge_scale(s))
 
 func fire_state(firing: bool, target: Dictionary, mouse: Vector2, dt: float) -> void:
 	var dir := Vector2(s.aim)
@@ -170,7 +170,7 @@ func _release_laser(dir: Vector2, u: float) -> void:
 	if full: s.shake.emit(3.5, 0.14)
 
 func _fire_single_laser(dir: Vector2, power: float, full: bool, share: float) -> void:
-	var width_scale := 1.0 + float(s.meta_trait("mech_width"))
+	var width_scale := (1.0 + float(s.meta_trait("mech_width"))) * float(s.Synergy.gravity_radius_scale(s))
 	if full and _su("su_nova_core_intercept"): width_scale *= 1.20
 	if power > 1.0:
 		var oc := clampf((power - 1.0) / 0.50, 0.0, 1.0)
@@ -294,7 +294,7 @@ func step_ultimate(dt: float) -> void:
 				# Meteors outside actively try to move inward into the safe zone
 				if int(enemy.kind) not in [13, 14]:
 					var inward := epos.direction_to(center)
-					enemy.pos = epos + inward * minf(outside_px, 145.0 * dt)
+					enemy.pos = epos + inward * minf(outside_px, 145.0 * float(s.Synergy.gravity_pull_scale(s)) * dt)
 		if ult_timer <= 0.0:
 			ult_phase = 2
 			ult_timer = ULT_BLACKOUT_TIME
@@ -313,7 +313,7 @@ func _detonate_supernova() -> void:
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 900.0)
 	s.hostile.clear()
 	var atk := float(s.attack_damage())
-	var upow := 1.0 + float(s.meta_trait("ult_power"))
+	var upow := (1.0 + float(s.meta_trait("ult_power"))) * float(s.Synergy.gravity_charge_scale(s))
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		var is_boss := int(enemy.kind) in [13, 14]

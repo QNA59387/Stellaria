@@ -31,12 +31,16 @@ func verify() -> void:
 	var mid := func(id: String) -> float:
 		var s := fresh(id)
 		return float(s.BossFlow.begin(s, 13).max_hp)
-	check(is_equal_approx(mid.call("easy"), 6000.0) and is_equal_approx(mid.call("normal"), 10000.0) and is_equal_approx(mid.call("hard"), 15000.0) and is_equal_approx(mid.call("impossible"), 45000.0), "the mid boss: 6000 / 10000 / 15000 / 45000")
-	# Anti-facetank floor on 불가능: even tiny chip hits deal at least 14% of (max_hp + max_shield).
+	check(is_equal_approx(mid.call("easy"), 6000.0) and is_equal_approx(mid.call("normal"), 10000.0) and is_equal_approx(mid.call("hard"), 15000.0) and is_equal_approx(mid.call("nightmare"), 28000.0) and is_equal_approx(mid.call("impossible"), 48000.0), "the mid boss: 6000 / 10000 / 15000 / 28000 / 48000")
+	# Anti-facetank floors on 악몽 (8%) & 불가능 (14%).
+	var nm_tank := fresh("nightmare")
+	nm_tank.max_hp = 500.0; nm_tank.hp = 500.0; nm_tank.shield = 0.0; nm_tank.invincible = 0.0
+	nm_tank.hurt(5.0)
+	check(500.0 - nm_tank.hp >= (500.0 + nm_tank.stat("shield")) * 0.079, "악몽 anti-facetank floor >= 8%% (took %.1f)" % (500.0 - nm_tank.hp))
 	var tank := fresh("impossible")
 	tank.max_hp = 500.0; tank.hp = 500.0; tank.shield = 0.0; tank.invincible = 0.0
 	tank.hurt(5.0)
-	check(500.0 - tank.hp >= (500.0 + tank.stat("shield")) * 0.139, "불가능 anti-facetank floor prevents trivializing hits with maxed HP (took %.1f)" % (500.0 - tank.hp))
+	check(500.0 - tank.hp >= (500.0 + tank.stat("shield")) * 0.139, "불가능 anti-facetank floor >= 14%% (took %.1f)" % (500.0 - tank.hp))
 	var cutter := func(id: String) -> float:
 		var s := fresh(id)
 		return float(s.spawn_enemy(Vector2(-300, 300), 26).max_hp)
@@ -76,9 +80,9 @@ func verify() -> void:
 	for i in 600:
 		if int(hell.EnemyCombat.roll_kind(hell)) in [0, 1, 2]: plain += 1
 	check(plain == 0, "불가능: no 소형 / 중형 / 대형")
-	# Unlocks.
-	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "" and Difficulty.unlocks_after("easy") == "", "the final boss on 보통 opens 어려움 (and nothing else)")
-	check(Difficulty.unlocks_by_score("hard", 1000000) == "impossible" and Difficulty.unlocks_by_score("hard", 999999) == "" and Difficulty.unlocks_by_score("normal", 5000000) == "", "1,000,000 points on 어려움 open 불가능, nowhere else")
+	# Unlocks: 5-tier progression 보통 -> 어려움 -> 악몽 -> (1,000,000점) 불가능.
+	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "nightmare" and Difficulty.unlocks_after("nightmare") == "" and Difficulty.unlocks_after("easy") == "", "final boss unlocks 보통->어려움->악몽")
+	check(Difficulty.unlocks_by_score("nightmare", 1000000) == "impossible" and Difficulty.unlocks_by_score("nightmare", 999999) == "" and Difficulty.unlocks_by_score("hard", 5000000) == "", "1,000,000 points on 악몽 open 불가능, nowhere else")
 	var app := root.get_node("App")
 	app.unlocked_difficulties = ["easy", "normal"]
 	check(not app.remember_difficulty("hard"), "a closed difficulty cannot be chosen")

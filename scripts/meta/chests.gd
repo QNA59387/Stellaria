@@ -23,9 +23,9 @@ const TIER_TABLE := [
 	{"coins": [1100, 1500], "gems": [180, 260], "xp": [1050, 1450], "ticket_prob": 1.00},
 ]
 
-const MID_BOSS_TIER := {"easy": [0, 2], "normal": [1, 3], "hard": [2, 4], "impossible": [3, 5]}
-const FINAL_BOSS_TIER := {"easy": [2, 4], "normal": [3, 5], "hard": [4, 6], "impossible": [5, 6]}
-const ELITE_RIFT_TIER := {"easy": [0, 2], "normal": [1, 3], "hard": [2, 4], "impossible": [3, 5]}
+const MID_BOSS_TIER := {"easy": [0, 2], "normal": [1, 3], "hard": [2, 4], "nightmare": [3, 5], "impossible": [4, 6]}
+const FINAL_BOSS_TIER := {"easy": [2, 4], "normal": [3, 5], "hard": [4, 6], "nightmare": [4, 6], "impossible": [5, 6]}
+const ELITE_RIFT_TIER := {"easy": [0, 2], "normal": [1, 3], "hard": [2, 4], "nightmare": [3, 5], "impossible": [4, 6]}
 
 static func _roll_tier(bounds: Array, rng: RandomNumberGenerator) -> int:
 	var lo := clampi(int(bounds[0]), 0, 6)

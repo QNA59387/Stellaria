@@ -51,8 +51,10 @@ const UPGRADES := [
 	{"id": "start_xp", "slot": 25, "row": 4, "col": 4, "name": "초기 가속", "stat": "start_xp", "step": 0.03, "cap": 12, "fmt": "+%.1f%%", "scale": 100.0, "desc": "출격 초반 경험치 획득 및 레벨업 속도가 빨라집니다."},
 ]
 
-const RANDOM_COIN_BASE := 60
-const RANDOM_COIN_STEP := 18
+const RANDOM_COIN_BASE := 40
+const RANDOM_COIN_UNLOCK_STEP := 15 # +15 C per unlocked tile beyond starter #13
+const RANDOM_COIN_DRAW_STEP := 3 # +3 C per total drawn level (gentle long-term slope)
+const FRONTIER_WEIGHT := 2.0 # Orange (unowned adjacent) tiles are 2x more likely to be drawn
 const TARGETED_GEM_BASE := 35
 const TARGETED_GEM_STEP := 8
 
@@ -89,6 +91,12 @@ static func total_levels(profile: Dictionary) -> int:
 static func drawn_levels(profile: Dictionary) -> int:
 	return maxi(0, total_levels(profile) - 1)
 
+static func unlocked_count(profile: Dictionary) -> int:
+	var n := 0
+	for entry: Dictionary in UPGRADES:
+		if level_of(profile, String(entry.id)) >= 1: n += 1
+	return maxi(1, n)
+
 static func max_total_levels() -> int:
 	var total := 0
 	for entry: Dictionary in UPGRADES:
@@ -120,7 +128,7 @@ static func eligible_ids(profile: Dictionary) -> Array[String]:
 	return out
 
 static func random_coin_cost(profile: Dictionary) -> int:
-	return RANDOM_COIN_BASE + drawn_levels(profile) * RANDOM_COIN_STEP
+	return RANDOM_COIN_BASE + maxi(0, unlocked_count(profile) - 1) * RANDOM_COIN_UNLOCK_STEP + drawn_levels(profile) * RANDOM_COIN_DRAW_STEP
 
 static func targeted_gem_cost(profile: Dictionary, id: String) -> int:
 	var lv := level_of(profile, id)
@@ -128,17 +136,30 @@ static func targeted_gem_cost(profile: Dictionary, id: String) -> int:
 	if id == SPECIAL_SHIP_TILE_ID: base = 60
 	return base + lv * TARGETED_GEM_STEP
 
-## Legal probability disclosure: returns all 25 tiles with exact draw probability (0.0 for locked or maxed).
+static func _draw_weight(profile: Dictionary, id: String) -> float:
+	var entry := by_id(id)
+	if entry.is_empty() or level_of(profile, id) >= int(entry.cap): return 0.0
+	var st := tile_state(profile, id)
+	if st == "frontier": return FRONTIER_WEIGHT
+	if st == "owned": return 1.0
+	return 0.0
+
+## Legal probability disclosure: returns all 25 tiles with exact draw probability (frontier 2x weight, 0.0 for locked or maxed).
 static func probabilities(profile: Dictionary) -> Array[Dictionary]:
-	var elig := eligible_ids(profile)
-	var p := 1.0 / float(elig.size()) if not elig.is_empty() else 0.0
+	var total_w := 0.0
+	var weights := {}
+	for entry: Dictionary in UPGRADES:
+		var id := String(entry.id)
+		var w := _draw_weight(profile, id)
+		weights[id] = w
+		total_w += w
 	var out: Array[Dictionary] = []
 	for entry: Dictionary in UPGRADES:
 		var id := String(entry.id)
 		var lv := level_of(profile, id)
 		var cap := int(entry.cap)
 		var st := tile_state(profile, id)
-		var can_roll := st != "locked" and lv < cap
+		var w := float(weights.get(id, 0.0))
 		out.append({
 			"id": id,
 			"slot": int(entry.slot),
@@ -146,7 +167,7 @@ static func probabilities(profile: Dictionary) -> Array[Dictionary]:
 			"level": lv,
 			"cap": cap,
 			"state": st,
-			"prob": p if can_roll else 0.0,
+			"prob": (w / total_w) if total_w > 0.0 else 0.0,
 		})
 	return out
 
@@ -206,8 +227,19 @@ static func draw_random(profile: Dictionary, use_ticket: bool = false, rng: Rand
 		if coins < cost:
 			return {"ok": false, "reason": "코인이 부족합니다.", "id": "", "level": 0, "cost": cost}
 		profile["coins"] = coins - cost
-	var idx := rng.randi_range(0, elig.size() - 1) if rng != null else randi_range(0, elig.size() - 1)
-	var picked := elig[idx]
+	var total_w := 0.0
+	var weights: Array[float] = []
+	for id: String in elig:
+		var w := _draw_weight(profile, id)
+		weights.append(w)
+		total_w += w
+	var roll := (rng.randf() if rng != null else randf()) * total_w
+	var picked := elig[elig.size() - 1]
+	for i in elig.size():
+		roll -= weights[i]
+		if roll <= 0.0:
+			picked = elig[i]
+			break
 	var levels: Dictionary = profile.get("base_upgrades", {})
 	var next_lv := level_of(profile, picked) + 1
 	levels[picked] = next_lv

@@ -35,8 +35,9 @@ static func begin(s: RefCounted, e: Dictionary, id: int) -> void:
 	var n := phase_of(e)
 	var kind := int(e.kind)
 	var telegraph := Patterns.telegraph(id, kind, n)
-	if s.BossFlow.is_impossible(s) and id != 28:
-		telegraph = maxf(0.65, telegraph * 0.85)
+	var t_scale := float(s.Difficulty.value(s, "boss_telegraph"))
+	if id != 28 and not is_equal_approx(t_scale, 1.0):
+		telegraph = maxf(0.65, telegraph * t_scale)
 	e.move = id
 	e.move_n = n
 	e.warning = telegraph
@@ -163,7 +164,7 @@ static func during(s: RefCounted, e: Dictionary, dt: float) -> void:
 
 static func finish(s: RefCounted, e: Dictionary) -> void:
 	var rest := float(REST[int(e.kind)]) * pow(Patterns.TELEGRAPH_STEP, float(phase_of(e) - 1))
-	if s.BossFlow.is_impossible(s): rest *= 0.78
+	rest *= float(s.Difficulty.value(s, "boss_rest"))
 	e.attack = rest
 	e.move = 0
 	e.special_lock = 0.0

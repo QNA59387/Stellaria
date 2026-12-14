@@ -129,7 +129,7 @@ func shell_interval() -> float:
 	return 1.0 / (2.0 * float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)) * float(s.Synergy.focus_rate_factor(s)) * SHELL_RATE * float(s.ShipKits.rate_factor(s)))
 
 func base_radius() -> float:
-	return SING_RADIUS * (HORIZON_RADIUS if _upgrade("su_graviton_horizon") else 1.0) * (1.20 if s.meta_trait("mech_1") > 0.0 else 1.0) * float(s.bullet_size_factor())
+	return SING_RADIUS * (HORIZON_RADIUS if _upgrade("su_graviton_horizon") else 1.0) * (1.20 if s.meta_trait("mech_1") > 0.0 else 1.0) * float(s.bullet_size_factor()) * float(s.Synergy.gravity_radius_scale(s))
 
 func base_time() -> float:
 	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0) + float(s.meta_trait("mech_sing_time"))
@@ -312,7 +312,7 @@ func _step_singularities(dt: float) -> void:
 					if _upgrade("su_graviton_amp") and int(one.amp) < AMP_MAX:
 						one.amp = int(one.amp) + 1
 						one.left = float(one.left) + AMP_TIME
-				if gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * dt))
+				if gap > SING_CORE: enemy.pos = Vector2(enemy.pos).move_toward(at, minf(gap - SING_CORE, SING_PULL * float(s.Synergy.gravity_pull_scale(s)) * dt))
 			if _upgrade("su_graviton_lens"):
 				enemy.vuln = maxf(float(enemy.get("vuln", 0.0)) if float(enemy.get("vuln_until", -1.0)) > float(s.elapsed) else 0.0, LENS_VULN)
 				enemy.vuln_until = float(s.elapsed) + LENS_TIME
@@ -348,7 +348,7 @@ func _burst(one: Dictionary, share: float, pulled_count: int, step: int) -> void
 	var at := Vector2(one.pos)
 	var radius := radius_of(one)
 	var whitehole: bool = _upgrade("su_graviton_whitehole") and int(one.get("merged_count", 0)) >= 1
-	var amount: float = attack() * COLLAPSE * (1.0 + float(s.meta_trait("mech_burst"))) * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step)) * (WHITEHOLE_DAMAGE if whitehole else 1.0)
+	var amount: float = attack() * COLLAPSE * (1.0 + float(s.meta_trait("mech_burst"))) * float(s.Synergy.gravity_charge_scale(s)) * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step)) * (WHITEHOLE_DAMAGE if whitehole else 1.0)
 	for enemy: Dictionary in near(at, at, radius):
 		if enemy.hp <= 0: continue
 		if at.distance_to(enemy.pos) > radius + float(enemy.radius): continue

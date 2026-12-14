@@ -22,7 +22,8 @@ const DIFF_XP_MULT := {
 	"easy": 0.8,
 	"normal": 1.0,
 	"hard": 1.35,
-	"impossible": 1.8,
+	"nightmare": 1.65,
+	"impossible": 2.1,
 }
 
 ## Diversified single-stat rotations per ship (data-driven dict, zero ship-id branches).

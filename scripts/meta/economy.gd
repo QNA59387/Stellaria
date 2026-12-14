@@ -19,7 +19,8 @@ const DIFF_COIN_MULT := {
 	"easy": 0.7,
 	"normal": 1.0,
 	"hard": 1.5,
-	"impossible": 2.5,
+	"nightmare": 2.0,
+	"impossible": 3.0,
 }
 
 ## Data-driven ship unlock catalog (no ship-id equality branches outside scripts/ships/).
@@ -59,6 +60,11 @@ const DIFF_MILESTONES := {
 		{"id": "hard_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 80★ · 뽑기권 3장", "vouchers": 0, "gems": 80, "tickets": 3, "ship": ""},
 		{"id": "hard_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
 		{"id": "hard_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 250★ · 뽑기권 8장", "vouchers": 0, "gems": 250, "tickets": 8, "ship": ""},
+	],
+	"nightmare": [
+		{"id": "nm_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 110★ · 뽑기권 4장", "vouchers": 0, "gems": 110, "tickets": 4, "ship": ""},
+		{"id": "nm_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 200★ · 뽑기권 6장", "vouchers": 0, "gems": 200, "tickets": 6, "ship": ""},
+		{"id": "nm_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 350★ · 뽑기권 10장", "vouchers": 0, "gems": 350, "tickets": 10, "ship": ""},
 	],
 	"impossible": [
 		{"id": "imp_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},

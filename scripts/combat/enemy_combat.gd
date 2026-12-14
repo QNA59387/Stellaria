@@ -51,6 +51,11 @@ static func roll_kind(s: RefCounted) -> int:
 	if t >= 140: others.append(18)
 	if t >= 150: others.append(19)
 	var weights := {2:0.3, 4:0.17 if t < 60 else 0.34, 5:0.06 if t < 60 else 0.12, 10:0.12, 15:0.7, 16:0.7, 17:0.7, 18:0.7, 19:0.7, 21:0.7, 23:0.7, 25:0.7}
+	var plain_w: float = float(s.Difficulty.value(s, "plain_weight"))
+	if not no_plain and plain_w != 1.0:
+		weights[0] = plain_w
+		weights[1] = plain_w
+		weights[2] = float(weights[2]) * plain_w
 	if special != 1.0:
 		for k: int in weights.keys():
 			if k >= 4: weights[k] = float(weights[k]) * special

@@ -383,12 +383,12 @@ func _build_difficulty_row() -> void:
 		button.toggle_mode = true
 		button.disabled = not open
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(80, 44)
-		button.add_theme_font_size_override("font_size", 16)
+		button.custom_minimum_size = Vector2(68, 44)
+		button.add_theme_font_size_override("font_size", 15)
 		button.add_theme_font_override("font", Fonts.ui_bold())
-		button.tooltip_text = "" if open else String(Difficulty.UNLOCK_TEXT.get(id, ""))
+		button.tooltip_text = String(Difficulty.SUMMARY.get(id, "")) if open else String(Difficulty.UNLOCK_TEXT.get(id, ""))
 		# The chosen one lit in its colour, the others dark, the closed ones grey.
-		var tone: Color = {"easy": Color("5fe3a1"), "normal": Color("4fd2ff"), "hard": Color("ffb347"), "impossible": Color("ff4f6d")}[id]
+		var tone: Color = {"easy": Color("5fe3a1"), "normal": Color("4fd2ff"), "hard": Color("ffb347"), "nightmare": Color("c46bff"), "impossible": Color("ff4f6d")}[id]
 		for state_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
 			var box := StyleBoxFlat.new()
 			var lit := state_name in ["pressed", "hover_pressed"]

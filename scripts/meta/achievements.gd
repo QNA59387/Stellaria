@@ -51,7 +51,7 @@ static func record_run_and_evaluate(profile: Dictionary, state: Variant) -> Arra
 	stats["best_combo"] = maxi(int(stats.get("best_combo", 0)), int(state.get("max_combo")))
 	stats["best_time"] = maxi(int(stats.get("best_time", 0)), int(floorf(float(state.get("elapsed")))))
 	var diff := String(state.get("difficulty_id"))
-	var normal_plus := diff in ["normal", "hard", "impossible"]
+	var normal_plus := diff in ["normal", "hard", "nightmare", "impossible"]
 	if state.get("mid_boss_time") != null:
 		stats["mid_boss_kills"] = int(stats.get("mid_boss_kills", 0)) + 1
 		if normal_plus: stats["normal_mid_kills"] = int(stats.get("normal_mid_kills", 0)) + 1

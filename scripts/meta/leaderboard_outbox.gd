@@ -261,7 +261,7 @@ static func _valid_row(value: Variant) -> bool:
 		var number: Variant = row.get(key)
 		if number != null and (not (number is int or number is float) or not is_finite(float(number)) or float(number) < 0 or float(number) > 86400): return false
 	if not row.get("ship", "orion") is String: return false
-	if row.has("difficulty") and not String(row.difficulty) in ["easy", "normal", "hard", "impossible"]: return false
+	if row.has("difficulty") and not String(row.difficulty) in ["easy", "normal", "hard", "nightmare", "impossible"]: return false
 	for key: String in ["badges", "badge_orders"]:
 		if row.has(key) and not row[key] is Dictionary: return false
 		for number: Variant in row.get(key, {}).values():
