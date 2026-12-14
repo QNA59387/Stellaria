@@ -355,8 +355,8 @@ func verify() -> void:
 	root.add_child(codex)
 	for tab_i in 4:
 		codex.select_tab(tab_i)
-	check(codex._subtab == 3 and codex._body_host.get_child_count() == 1 and Ships.ids().size() == 17,
-		"ModalCodex opens all 4 tabs (including Cards & 17-ship Upgrades) cleanly without crash")
+	check(codex._subtab == 3 and codex._panel_view != null and codex._panel_view.book != null and codex._panel_view.book.entries.size() == Ships.ids().size(),
+		"ModalCodex hosts exact in-game PanelView + CodexBook across all 4 tabs including 17-ship Upgrades")
 	codex.queue_free()
 
 	var prof_modal: Control = load("res://scripts/ui/modal_profile.gd").new()

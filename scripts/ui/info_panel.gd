@@ -19,6 +19,7 @@ const ODDS := 6
 const SETTINGS := 7
 const SOUND := 8
 const CONTROLS := 9 # 조준·사격과 키 설정 (2026-10-29)
+const SHIPS := 10 # 기체 업그레이드 도감 (로비 도감 PanelView 연동)
 const TIMED_EFFECTS := ["freeze", "nova", "sun", "judgment", "meteor", "singularity"]
 const SPECIAL_EFFECTS := ["gravity", "nova", "storm", "sun", "missile", "freeze", "cascade"]
 const BUFF_DETAILS := {
@@ -31,6 +32,7 @@ const COMBO_THRESHOLDS := [5, 15, 30, 50, 80, 120, 175, 250, 350, 500, 700, 950,
 
 static func title(tab: int, in_run: bool) -> String:
 	if tab == PAUSE: return "일시정지" if in_run else "정보"
+	if tab == SHIPS: return "기체 업그레이드"
 	return TABS[tab]
 
 ## Source Game.cooldown_remaining: [remaining, period] of a timed passive skill.

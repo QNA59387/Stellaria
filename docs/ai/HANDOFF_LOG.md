@@ -2794,3 +2794,19 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of updated lobby previews, CodexBook modal, Profile previews, Valkyrie melee feel, and decision on whether to adjust ship Lv.0->Lv.30 XP curve; then Claude handoff for visual polish/C++ GDExtension build.
 - Recommended model: Claude Opus (for visual design polish, full verification, C++ hot-path migration) or Gemini 4 Neon (Medium) for XP/balance tweaks.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — LOBBY-CODEX-PANELVIEW-UNIFY — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Replace the custom lobby codex wrapper with the exact in-game `PanelView` + `PanelBackdrop` + `PanelHeading` + `CodexBook` system (adding `Info.SHIPS` directly into `CodexBook`), and fix opaque `NebulaBackdrop` hiding theme background colors during live theme preview.
+- Completed:
+  - `scripts/ui/info_panel.gd`, `scripts/ui/codex_book.gd`, `scripts/ui/panel_view.gd`, `scripts/ui/modal_codex.gd`: Added `Info.SHIPS` ("기체 업그레이드") and `CodexBook._ship_page()` natively; reduced `modal_codex.gd` to a thin host directly running `PanelView.fill()` with `PanelBackdrop`, `PanelHeading`, `PanelTabs`, `CodexBook`, and ESC / Left / Right navigation.
+  - `scripts/ui/main_menu.gd`: Stored `_nebula` reference and applied theme-aware `_apply_nebula_tint(pal)` so previewed/equipped theme backgrounds and animated atmospheres are immediately visible across the entire screen.
+- Files changed: `scripts/ui/info_panel.gd`, `scripts/ui/codex_book.gd`, `scripts/ui/panel_view.gd`, `scripts/ui/modal_codex.gd`, `scripts/ui/main_menu.gd`, `tests/new_ships_and_meta_v2_test.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `new_ships_and_meta_v2_test.gd`, `codex_book_test.gd`, `lobby_ui_test.gd`, `operational_ui_test.gd`, `ui_input_gate_test.gd`, `ship_branch_lint_test.gd`.
+- Results: Funplay 187/0 errors; all 6 suites PASS.
+- Known issues: None.
+- Not verified: Live visual check by user in Godot desktop window.
+- Recommended next action: User visual verification of unified PanelView lobby codex & tinted theme preview; clarify if any other prompt item remains unaddressed.
+- Recommended model: Gemini 4 Neon (Medium) for quick tweaks; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

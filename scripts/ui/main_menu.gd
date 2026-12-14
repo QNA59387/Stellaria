@@ -75,6 +75,7 @@ var pending_tutorial := false
 # Lobby state & dynamic references
 var active_tab := 2 # 0: 기본 강화, 1: 스킬 트리, 2: 전투 (center!), 3: 기체, 4: 상점
 var _bg_rect: ColorRect
+var _nebula: Control
 var _top_bar: PanelContainer
 var _bottom_bar: PanelContainer
 var _tab_title_lbl: Label
@@ -116,7 +117,9 @@ func _ready() -> void:
 	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg_rect)
-	add_child(Nebula.new())
+	_nebula = Nebula.new()
+	add_child(_nebula)
+	_apply_nebula_tint(pal)
 	_atmosphere = ThemeAtmosphere.new()
 	_atmosphere.configure(pal)
 	add_child(_atmosphere)
@@ -485,9 +488,20 @@ func _refresh_nav_styles() -> void:
 		var bd: Color = Color(pal.accent2) if sel else (Color(pal.accent) if is_center else Color(pal.accent, 0.40))
 		LobbyTheme.style_button(btn, bg, bd, Color.WHITE if sel else Color(0.82, 0.85, 0.96), 12 if is_center else 9, 22 if is_center else 17)
 
+func _apply_nebula_tint(pal: Dictionary) -> void:
+	if _nebula == null: return
+	var tid := String(pal.get("id", "cyber_violet"))
+	if tid == "cyber_violet":
+		_nebula.modulate = Color(1.0, 1.0, 1.0, 0.88)
+	else:
+		var tint: Color = (pal.bg as Color).lerp(pal.accent as Color, 0.42).lightened(0.28)
+		var alpha := 0.24 if String(pal.get("atmosphere", "")) != "" else 0.36
+		_nebula.modulate = Color(tint.r, tint.g, tint.b, alpha)
+
 func _apply_theme_colors() -> void:
 	var pal := LobbyTheme.palette(App.profile)
 	_bg_rect.color = pal.bg
+	_apply_nebula_tint(pal)
 	_top_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.94), Color(pal.accent, 0.45), 1, 0, 18, 6))
 	_bottom_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.96), Color(pal.accent, 0.55), 2, 0, 16, 4))
 	if _profile_btn != null:

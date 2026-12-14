@@ -19,7 +19,7 @@ const DamageReport = preload("res://scripts/ui/damage_report.gd")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 # Modal names of the host; the older single-purpose screens keep their names.
 const KINDS := {Info.PAUSE: "pause", Info.METEORS: "codex", Info.ODDS: "probability", Info.OWNED: "card_catalog", Info.CARDS: "card_catalog"}
-const SCROLL_NAMES := {Info.METEORS: "MeteorCodexScroll", Info.OWNED: "CardCatalogScroll", Info.CARDS: "CardCatalogScroll", Info.BUFFS: "BuffCodexScroll"}
+const SCROLL_NAMES := {Info.METEORS: "MeteorCodexScroll", Info.OWNED: "CardCatalogScroll", Info.CARDS: "CardCatalogScroll", Info.BUFFS: "BuffCodexScroll", Info.SHIPS: "ShipCodexScroll"}
 const SCROLL_SIZE := Vector2(840, 400)
 const ACCENT := Color(0.28, 0.85, 1.0)
 const TEXT := Color(0.86, 0.92, 0.98)
@@ -76,7 +76,7 @@ static func set_backdrop(column: Control, shown: bool) -> void:
 	if found != null: found.visible = shown
 
 func fill(column: VBoxContainer, index: int) -> void:
-	tab = clampi(index, 0, Info.TABS.size() - 1)
+	tab = index if index in visible_tabs else clampi(index, 0, Info.TABS.size() - 1)
 	tab_buttons.clear()
 	give_up_button = null
 	book = null
@@ -106,9 +106,9 @@ func fill(column: VBoxContainer, index: int) -> void:
 		tab_buttons.append(button)
 	if tab == Info.PAUSE:
 		column.add_child(_pause_summary())
-	elif tab in [Info.METEORS, Info.OWNED, Info.CARDS, Info.BUFFS]:
+	elif tab in [Info.METEORS, Info.OWNED, Info.CARDS, Info.BUFFS, Info.SHIPS]:
 		book = Book.new()
-		book.setup(self, tab, String(SCROLL_NAMES[tab]), not visible_tabs.is_empty())
+		book.setup(self, tab, String(SCROLL_NAMES[tab]), false)
 		column.add_child(book)
 	elif tab == Info.SETTINGS:
 		column.add_child(_settings())

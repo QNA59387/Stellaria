@@ -18,6 +18,9 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const Effects = preload("res://scripts/combat/card_effects.gd")
 const AttrBadge = preload("res://scripts/ui/attr_badge.gd")
 const Fonts = preload("res://scripts/ui/fonts.gd")
+const Ships = preload("res://scripts/core/ships.gd")
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const ShipTraits = preload("res://scripts/meta/ship_traits.gd")
 const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
 const FONT_NUM := preload("res://assets/fonts/Orbitron-Bold.ttf")
 const ACCENT := Color(0.28, 0.85, 1.0)
@@ -309,6 +312,11 @@ func _collect() -> void:
 		Info.BUFFS:
 			for kind: String in Effects.BUFF_NAMES:
 				all_entries.append({"name": String(Effects.BUFF_NAMES[kind]), "colour": Icons.BUFF_COLORS.get(kind, Color.WHITE), "kind": kind, "tier": -1})
+		Info.SHIPS:
+			for sid: String in Ships.ids():
+				var ship := Ships.by_id(sid)
+				var neon: Color = ship.style.get("neon", ACCENT)
+				all_entries.append({"name": String(ship.name), "colour": neon, "ship_id": sid, "ship": ship, "tier": -1})
 
 ## The line that opens the 사용 불가능 part of the list: a rule, the words, a rule.
 func _unusable_divider() -> Control:
@@ -399,6 +407,7 @@ func select(index: int) -> void:
 	match tab:
 		Info.METEORS: _meteor_page(entry)
 		Info.BUFFS: _buff_page(entry)
+		Info.SHIPS: _ship_page(entry)
 		_: _card_page(entry)
 
 func _empty_page() -> void:
@@ -652,6 +661,47 @@ func _perk_page(entry: Dictionary) -> void:
 	var shared: bool = view.state.Synergy.SHARED_PERKS.any(func(p: Dictionary) -> bool: return String(p.id) == String(perk.id)) # 팬텀's own first perk is not
 	page_box.add_child(Rich.label("특전 게이지가 가득 찬 %d번째 선택에서 *%s*와(과) 둘 중 하나를 고릅니다. 판마다 한 번이며 %s 일반 카드 뽑기에는 나오지 않습니다." % [int(entry.stage), other, "모든 기체에 같습니다." if shared else "기체마다 다릅니다."], 17))
 	if int(entry.count) > 0: page_box.add_child(Rich.label("이번 판에서 고른 특전입니다.", 17))
+
+## A ship's full upgrade codex page: ultimate, 5 Start Upgrades, and 12 Level Special Upgrades (Lv.3~30).
+func _ship_page(entry: Dictionary) -> void:
+	var sid := String(entry.ship_id)
+	var ship: Dictionary = entry.ship
+	var colour: Color = entry.colour
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation", 8)
+	page_box.add_child(tags)
+	tags.add_child(_chip(String(ship.role), colour))
+	tags.add_child(AttrBadge.new().setup(String(ship.attr)))
+	page_box.add_child(_title(String(ship.name), colour, 34))
+	page_box.add_child(_rule(colour))
+	page_box.add_child(Rich.label(String(ship.desc), 19))
+	var ult: Dictionary = ship.get("ultimate", {})
+	if not ult.is_empty():
+		page_box.add_child(Rich.label("*궁극기 · %s*  —  %s" % [String(ult.get("name", "")), String(ult.get("desc", ""))], 17))
+
+	var su_head := Label.new()
+	su_head.text = "시작 업그레이드 (5종)"
+	su_head.add_theme_font_override("font", Fonts.ui_bold())
+	su_head.add_theme_font_size_override("font_size", 19)
+	su_head.add_theme_color_override("font_color", Color("ffdf6b"))
+	page_box.add_child(su_head)
+	var su_list := StartUpgrades.of(sid)
+	for i in su_list.size():
+		var u: Dictionary = su_list[i]
+		var ulv := StartUpgrades.unlock_level_of(u, i)
+		var lock_txt := "Lv.%d 해금" % ulv if ulv > 0 else "기본 해금"
+		var note := String(u.get("note", ""))
+		var txt := "*%d. %s* (%s) — %s%s" % [i + 1, String(u.get("name", "")), lock_txt, String(u.get("desc", "")), (" · " + note) if note != "" else ""]
+		page_box.add_child(Rich.label(txt, 15))
+
+	var tr_head := Label.new()
+	tr_head.text = "레벨 특수 강화 (Lv.3~30 · 12종)"
+	tr_head.add_theme_font_override("font", Fonts.ui_bold())
+	tr_head.add_theme_font_size_override("font_size", 19)
+	tr_head.add_theme_color_override("font_color", Color("c9a2ff"))
+	page_box.add_child(tr_head)
+	for tr: Dictionary in ShipTraits.of(sid):
+		page_box.add_child(Rich.label("• *Lv.%d %s* — %s" % [int(tr.lv), String(tr.name), String(tr.desc)], 15))
 
 func _chip(text: String, colour: Color) -> Label:
 	var chip := Label.new()
