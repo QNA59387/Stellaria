@@ -60,8 +60,8 @@ func verify() -> void:
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	check(int(kinds.default) == 1 and int(kinds.coin) == 10 and int(kinds.gem) == 4 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
 		"ship catalog split: 1 default + 10 coin + 4 gem + 4 ach + 1 grid (got %s)" % [kinds])
-	check(int(Economy.unlock_info("bastion").coins) == 10000 and int(Economy.unlock_info("virus").coins) == 6000 and int(Economy.unlock_info("chronos").gems) == 600,
-		"luxury coin ships bastion(10000C) / virus(6000C) and gem ship chronos(600★) priced accurately")
+	check(int(Economy.unlock_info("bastion").coins) == 10000 and int(Economy.unlock_info("virus").coins) == 3000 and int(Economy.unlock_info("mirror").coins) == 3000 and int(Economy.unlock_info("chronos").gems) == 600,
+		"premium coin ships bastion(10000C) / virus(3000C) / mirror(3000C) and gem ship chronos(600★) priced accurately")
 
 	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run Floor + Vouchers ---
 	var r1 := _fake_run("orion", "normal", 300.0, 120, 42000, 80, 180.0, null, [{"kind": "bounty_coins", "amount": 150}])
@@ -89,9 +89,17 @@ func verify() -> void:
 	var ms_res := Economy.evaluate_milestones(p_ms, r_easy_mid)
 	check(ms_res.size() == 1 and int(p_ms.ship_vouchers) == 1, "easy mid-boss milestone grants 1 coin-ship voucher")
 	var v_lux := Economy.use_ship_voucher(p_ms, "bastion")
-	check(not bool(v_lux.ok) and int(p_ms.ship_vouchers) == 1, "free coin voucher blocked on luxury 10,000C ship bastion")
+	var v_mir := Economy.use_ship_voucher(p_ms, "mirror")
+	check(not bool(v_lux.ok) and not bool(v_mir.ok) and int(p_ms.ship_vouchers) == 1, "free 1,500C voucher blocked on 10,000C bastion and 3,000C mirror")
 	var v_buy := Economy.use_ship_voucher(p_ms, "flare")
-	check(bool(v_buy.ok) and int(p_ms.ship_vouchers) == 0 and Economy.is_unlocked(p_ms, "flare", false), "voucher unlocks coin ship for free")
+	check(bool(v_buy.ok) and int(p_ms.ship_vouchers) == 0 and Economy.is_unlocked(p_ms, "flare", false), "voucher unlocks 1,500C coin ship for free")
+	# Auto-sell check: owning all 7 1,500C ships auto-sells any voucher for 1,500 coins!
+	var p_auto: Dictionary = MetaProfile.ensure({})
+	for sid: String in ["flare", "splitter", "titan", "swift", "piercer", "swarm", "lumen"]:
+		Economy.grant_ship(p_auto, sid)
+	var conv := Economy.add_ship_vouchers(p_auto, 2)
+	check(int(conv.converted) == 2 and int(conv.coins) == 3000 and int(p_auto.ship_vouchers) == 0 and int(p_auto.coins) == 3000,
+		"when all 1,500C coin ships are owned, vouchers auto-sell for 1,500 coins each")
 
 	# --- 4. PC Free Daily Rewards & 1.2x Gem Rate ---
 	check(Economy.scale_gems(20, false) == 20 and Economy.scale_gems(20, true) == 24, "PC gem rate is 1.2x")

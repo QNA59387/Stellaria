@@ -109,6 +109,14 @@ func verify() -> void:
 	check(_all_fit(menu.season_modal), "Season Pass Quests tab fits inside 1280x720")
 	menu.season_modal.closed.emit(); await process_frame; await process_frame
 
+	menu.open_bag(); await process_frame
+	check(menu.bag_modal != null and _all_fit(menu.bag_modal), "Bag inventory modal opens and fits inside 1280x720")
+	for bi in [1, 2, 3, 4, 0]:
+		menu.bag_modal.select_tab(bi); await process_frame
+		check(_all_fit(menu.bag_modal), "Bag tab %d renders and fits inside 1280x720" % bi)
+	menu.bag_modal.closed.emit(); await process_frame; await process_frame
+	check(menu.bag_modal == null, "Bag modal closes cleanly")
+
 	menu.queue_free()
 	app.unlock_all_ships = true
 	print("LOBBY_UI checks=%d failures=%d" % [checks, failures])

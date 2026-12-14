@@ -14,6 +14,7 @@ const PC_GEM_RATE := 1.2
 const DAILY_FREE_GEMS := 25
 const DAILY_DOUBLE_XP_CHARGES := 2
 const REVIVE_GEM_COST := 10
+const VOUCHER_SELL_COINS := 1500
 
 const DIFF_COIN_MULT := {
 	"easy": 0.7,
@@ -34,7 +35,7 @@ const SHIP_UNLOCK := {
 	"piercer": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
 	"swarm": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
 	"lumen": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
-	"mirror": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"mirror": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
 	"phantom": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 	"graviton": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 	"spectre": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
@@ -44,7 +45,7 @@ const SHIP_UNLOCK := {
 	"valkyrie": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_valkyrie"},
 	"eclipse": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_eclipse"},
 	"bastion": {"kind": "coin", "coins": 10000, "gems": 450, "ach": "", "voucher_ok": false},
-	"virus": {"kind": "coin", "coins": 6000, "gems": 300, "ach": "", "voucher_ok": false},
+	"virus": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
 	"chronos": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 }
 
@@ -123,30 +124,53 @@ static func evaluate_milestones(profile: Dictionary, state: Variant, pc_mode: bo
 			var v_add := int(m.vouchers)
 			var g_add := scale_gems(int(m.gems), pc_mode)
 			var t_add := int(m.tickets)
-			profile["ship_vouchers"] = int(profile.get("ship_vouchers", 0)) + v_add
+			var v_conv := add_ship_vouchers(profile, v_add)
 			profile["gems"] = int(profile.get("gems", 0)) + g_add
 			profile["tickets"] = int(profile.get("tickets", 0)) + t_add
 			var ship_unlock := String(m.ship)
 			if ship_unlock != "" and Ships.by_id(ship_unlock).get("id", "") == ship_unlock:
 				grant_ship(profile, ship_unlock)
-			newly.append({"id": mid, "label": String(m.label), "reward_text": String(m.reward_text), "vouchers": v_add, "gems": g_add, "tickets": t_add, "ship": ship_unlock})
+			newly.append({"id": mid, "label": String(m.label), "reward_text": String(m.reward_text), "vouchers": v_add, "voucher_coins": int(v_conv.coins), "gems": g_add, "tickets": t_add, "ship": ship_unlock})
 	return newly
+
+static func is_voucher_eligible(ship_id: String) -> bool:
+	var info := unlock_info(ship_id)
+	return String(info.get("kind", "")) == "coin" and int(info.get("coins", 0)) == VOUCHER_SELL_COINS and bool(info.get("voucher_ok", true))
+
+static func all_voucher_ships_owned(profile: Dictionary) -> bool:
+	for sid: String in Ships.ids():
+		if is_voucher_eligible(sid) and not is_unlocked(profile, sid, false):
+			return false
+	return true
+
+## If all 1,500C coin ships are already owned, automatically sell any ship vouchers for 1,500 coins each!
+static func auto_convert_excess_vouchers(profile: Dictionary) -> Dictionary:
+	var v := int(profile.get("ship_vouchers", 0))
+	if v <= 0 or not all_voucher_ships_owned(profile):
+		return {"converted": 0, "coins": 0}
+	var gain := v * VOUCHER_SELL_COINS
+	profile["ship_vouchers"] = 0
+	profile["coins"] = int(profile.get("coins", 0)) + gain
+	return {"converted": v, "coins": gain}
+
+static func add_ship_vouchers(profile: Dictionary, count: int) -> Dictionary:
+	if count <= 0: return {"converted": 0, "coins": 0}
+	profile["ship_vouchers"] = int(profile.get("ship_vouchers", 0)) + count
+	return auto_convert_excess_vouchers(profile)
 
 static func use_ship_voucher(profile: Dictionary, ship_id: String) -> Dictionary:
 	var id := Ships.safe_id(ship_id)
 	if is_unlocked(profile, id, false):
 		return {"ok": false, "reason": "이미 보유 중인 기체입니다."}
-	var info := unlock_info(id)
-	if String(info.get("kind", "")) != "coin":
-		return {"ok": false, "reason": "코인 기체 획득권은 코인 기체에만 사용할 수 있습니다."}
-	if not bool(info.get("voucher_ok", true)):
-		return {"ok": false, "reason": "고가 프리미엄 코인 기체는 무료 획득권으로 해금할 수 없습니다."}
+	if not is_voucher_eligible(id):
+		return {"ok": false, "reason": "코인 기체 구매권은 1,500 코인 기체에만 사용할 수 있습니다."}
 	var v := int(profile.get("ship_vouchers", 0))
 	if v <= 0:
-		return {"ok": false, "reason": "코인 기체 획득권이 없습니다."}
+		return {"ok": false, "reason": "코인 기체 구매권이 없습니다."}
 	profile["ship_vouchers"] = v - 1
 	grant_ship(profile, id)
-	return {"ok": true, "reason": "", "ship_id": id, "vouchers_left": v - 1}
+	var conv := auto_convert_excess_vouchers(profile)
+	return {"ok": true, "reason": "", "ship_id": id, "vouchers_left": int(profile.get("ship_vouchers", 0)), "auto_sold_coins": int(conv.coins)}
 
 static func unlock_info(ship_id: String) -> Dictionary:
 	var id := Ships.safe_id(ship_id)
@@ -181,6 +205,7 @@ static func grant_ship(profile: Dictionary, ship_id: String) -> bool:
 	var xp: Dictionary = profile.get("ship_xp", {})
 	if not xp.has(id): xp[id] = 0
 	profile["ship_xp"] = xp
+	auto_convert_excess_vouchers(profile)
 	return true
 
 static func can_buy_ship(profile: Dictionary, ship_id: String, currency: String, discount_pct: int = 0) -> Dictionary:

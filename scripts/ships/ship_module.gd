@@ -295,6 +295,33 @@ func attack_bonus_factor() -> float:
 func shield_regen_factor() -> float:
 	return 1.0
 
+func shield_lock_factor() -> float:
+	return 1.0
+
+func is_build_mode() -> bool:
+	return false
+
+func cancel_build_mode() -> bool:
+	return false
+
+func build_time_scale(_is_multiplayer: bool) -> float:
+	return 1.0
+
+func build_status_text() -> String:
+	return ""
+
+func hud_mode_badge() -> String:
+	return ""
+
+func on_ult_pressed() -> bool:
+	return false
+
+func on_mouse_wheel(_dir: int) -> bool:
+	return false
+
+func draw_overlay(_canvas: Node2D, _view: Rect2, _cursor: Vector2) -> void:
+	pass
+
 func max_hp_cap() -> float:
 	return -1.0
 

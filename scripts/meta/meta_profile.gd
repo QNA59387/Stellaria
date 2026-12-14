@@ -43,6 +43,7 @@ static func ensure(profile: Dictionary) -> Dictionary:
 	Mailbox.ensure(profile)
 	PlayerProfile.ensure(profile)
 	SeasonPass.ensure(profile)
+	Economy.auto_convert_excess_vouchers(profile)
 	return profile
 
 ## Combined clamped stat modifiers for a sortie. Returns empty dictionary for a fresh Lv.1 profile

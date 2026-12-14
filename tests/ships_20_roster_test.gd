@@ -1,7 +1,9 @@
 extends SceneTree
 ## Functional combat verification for the 3 newest ships (Roster 17 -> 20):
-## 1) Castler / bastion (캐슬러, 10,000C): turret deployment, electric fence links, SU3 Aegis DR, Ultimate railguns.
-## 2) Virus (바이러스, 6,000C): Malware stacks (works on bosses), kill contagion, Right-Click detonate, Ultimate bullet hijack.
+## 1) Castler / bastion (캐슬러, 10,000C): 8+4 multi-tower build mode, 60s grant, delete+refund,
+##    Solo 30% slowmo vs MP 100%, ESC cancel without spending ult charge, Inferno ramp, EMP Zap interrupt,
+##    Bunker non-stacking 0.5x shield lock & 2.5x shield regen + bullet destroy, Ult-only electric fences.
+## 2) Virus (바이러스, 3,000C): Malware stacks (works on bosses), kill contagion, Right-Click detonate, Ultimate bullet hijack.
 ## 3) Chronos (크로노스, 600★): 3s Past Clone sync fire, Right-Click time swap + frost novas, Ultimate 0.5s enemy rewind
 ##    (HP NOT restored!) + fired bullet rewind/erasure (bosses immune).
 
@@ -38,21 +40,86 @@ func _rock(s: RefCounted, at: Vector2, hp: float = 1000.0, kind: int = 0) -> Dic
 	return e
 
 func verify() -> void:
-	# --- 1. CASTLER / BASTION (캐슬러) ---
+	# --- 1. CASTLER / BASTION (캐슬러 8+4 Multi-Tower + Dual Ult + Build Mode) ---
 	var b := _fresh("bastion", "su_bastion_aegis")
-	check(b.ship_module.ship_action(Vector2(540, 360)), "bastion right-click deploys turret #1")
-	b.ship_module._place_cd = 0.0
-	check(b.ship_module.ship_action(Vector2(740, 360)), "bastion right-click deploys turret #2")
-	check(b.ship_module.turrets.size() == 2, "bastion tracks 2 deployed turrets")
-	check(b.ship_module.on_damage_taken_scale() < 0.8, "bastion SU3 Aegis grants -25% damage taken near turret")
-	var mid_e := _rock(b, Vector2(640, 360), 2000.0)
-	for _i in 30: b.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 360), false)
-	check(float(mid_e.hp) < 2000.0, "bastion electric fence + turrets damage enemy standing on fence link")
-	b.ship_module.ultimate()
-	check(b.ship_module.ult_left() > 5.0 and b.ship_module.turrets.size() >= 3, "bastion ultimate activates and ensures >= 3 turrets")
-	var hp_pre_ult := float(mid_e.hp)
-	for _i in 45: b.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 360), false)
-	check(float(mid_e.hp) < hp_pre_ult, "bastion ultimate railgun & superheated fence deal heavy damage")
+	var bm: Object = b.ship_module
+	check(int(bm.regular_stock) == 1 and bm.turrets.is_empty(), "castler starts with 1 regular tower ready")
+	check(bm.build_time_scale(false) == 1.0, "normal speed outside build mode")
+	# Right-click enters Build Mode (Solo 30% slowmo, MP 100%)
+	check(bm.ship_action(Vector2(540, 360)) and bm.is_build_mode(), "right-click enters regular build mode")
+	check(is_equal_approx(bm.build_time_scale(false), 0.30) and is_equal_approx(bm.build_time_scale(true), 1.0),
+		"build mode applies 30% slowmo in Solo and 100% normal speed in Multiplayer")
+	# Right-click empty space cycles tower type (gun -> frost -> zone)
+	bm.ship_action(Vector2(540, 360))
+	bm.ship_action(Vector2(540, 360))
+	check(int(bm.reg_idx) == 2, "right-click empty space cycles regular tower type")
+	# Left-click places tower & consumes stock & blocks click-move (returns true)
+	check(bm.field_click(Vector2(540, 360)) and bm.turrets.size() == 1 and int(bm.regular_stock) == 0,
+		"left-click places tower and consumes stock")
+	check(not bm.is_build_mode(), "build mode closes automatically when regular stock reaches 0")
+	check(bm._active_links().is_empty(), "electric fence links stay OFF outside 궤도 요새화 ult")
+
+	# Right-click tower in build mode DELETES & REFUNDS stock 100%
+	bm.ship_action(Vector2(540, 360)) # enter build mode
+	bm.ship_action(Vector2(540, 360)) # hover existing tower -> delete!
+	check(bm.turrets.is_empty() and int(bm.regular_stock) == 1, "right-click hovered tower deletes it and refunds stock 100%")
+	check(bm.cancel_build_mode() and not bm.is_build_mode(), "ESC cancel exits build mode cleanly")
+
+	# 60s grants +1 regular tower up to cap 8 (advance_frame clamps dt <= 0.05s, so step 1205 frames of 0.05s = 60.25s!)
+	for _i in 1205: b.advance_frame(0.05, Vector2.ZERO, Vector2(640, 360), false)
+	check(int(bm.regular_stock) == 2 and int(bm.regular_earned) == 2, "60 seconds elapsed grants +1 regular tower (stock=%d earned=%d)" % [int(bm.regular_stock), int(bm.regular_earned)])
+	# Place 2 gun turrets for electric fence test
+	bm.reg_idx = 0
+	bm.ship_action(Vector2(540, 360))
+	bm.field_click(Vector2(540, 360))
+	bm.field_click(Vector2(740, 360))
+	check(bm.turrets.size() == 2 and bm.on_damage_taken_scale() < 0.8, "2 towers placed + SU3 Aegis DR active")
+
+	# Dual Ultimate: Wheel toggles to Ult Tower Construction (ult_mode = 1)
+	b.ult_charge = 100.0
+	bm.on_mouse_wheel(1)
+	check(int(bm.ult_mode) == 1, "mouse wheel switches to Ult Tower mode")
+	check(b.try_ultimate() and int(bm.build_mode) == 2 and is_equal_approx(float(b.ult_charge), 100.0),
+		"SPACE enters Ult Build Mode WITHOUT spending ult charge yet")
+	bm.cancel_build_mode()
+	check(is_equal_approx(float(b.ult_charge), 100.0), "canceling Ult Build Mode preserves 100% ult charge")
+
+	# Place Bunker Ult Tower (index 2) & verify non-stacking 0.5x lock + 2.5x shield regen + bullet destroy!
+	b.try_ultimate()
+	bm.ult_idx = 2 # bunker
+	bm.field_click(Vector2(640, 360))
+	check(bm.ult_turrets.size() == 1 and is_equal_approx(float(b.ult_charge), 0.0),
+		"confirming Ult Tower placement spends ult charge and creates permanent Ult Tower")
+	check(is_equal_approx(bm.shield_lock_factor(), 0.5) and is_equal_approx(bm.shield_regen_factor(), 2.5),
+		"inside Bunker grants 0.5x shield recovery wait (2x faster) and 2.5x shield regen")
+	# Stack a 2nd bunker at the same spot -> verify shield buffs do NOT stack!
+	bm.ult_turrets.append({"pos": Vector2(640, 360), "kind": "bunker", "cd": 0.0, "angle": 0.0, "target_id": 0, "ramp": 0.0, "tick_cd": 0.0})
+	check(is_equal_approx(bm.shield_lock_factor(), 0.5) and is_equal_approx(bm.shield_regen_factor(), 2.5),
+		"multiple Bunkers do NOT stack shield recovery/regen buffs")
+	b.hostile.append({"pos": Vector2(680, 360), "velocity": Vector2(-100, 0), "radius": 5.0, "damage": 10.0})
+	b.advance_frame(0.1, Vector2.ZERO, Vector2(640, 360), false)
+	check(b.hostile.is_empty(), "Bunker automatically destroys nearby hostile bullets")
+
+	# EMP Zap interrupts active enemy windup/dash & Inferno ramps damage!
+	bm.ult_turrets.append({"pos": Vector2(640, 360), "kind": "emp", "cd": 0.0, "angle": 0.0, "target_id": 0, "ramp": 0.0, "tick_cd": 0.0})
+	bm.ult_turrets.append({"pos": Vector2(640, 360), "kind": "inferno", "cd": 0.0, "angle": 0.0, "target_id": 0, "ramp": 0.0, "tick_cd": 0.0})
+	var zap_e := _rock(b, Vector2(720, 360), 5000.0)
+	zap_e.warning = 1.0
+	zap_e.dash = 1.0
+	for _i in 3: b.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 360), false)
+	check(float(zap_e.warning) == 0.0 and float(zap_e.get("stun_time", 0.0)) > 0.0,
+		"EMP tower Zap cancels enemy attack windup and applies brief stun")
+	for _i in 27: b.advance_frame(1.0 / 60.0, Vector2.ZERO, Vector2(640, 360), false)
+	var inferno_t: Dictionary = bm.ult_turrets[bm.ult_turrets.size() - 1]
+	check(float(inferno_t.get("ramp", 0.0)) > 0.1 and float(zap_e.hp) < 5000.0,
+		"Inferno tower locks target and ramps continuous beam damage")
+
+	# Switch back to Orbital Fortress (ult_mode = 0) -> activates nearest-neighbor Electric Fences!
+	bm.on_mouse_wheel(-1)
+	b.ult_charge = 100.0
+	check(int(bm.ult_mode) == 0 and b.try_ultimate() and bm.ult_left() > 5.0,
+		"Orbital Fortress ult activates cleanly")
+	check(not bm._active_links().is_empty(), "nearest-neighbor Electric Fences turn ON during 궤도 요새화 ult")
 
 	# --- 2. VIRUS (바이러스) ---
 	var v := _fresh("virus")
@@ -82,7 +149,6 @@ func verify() -> void:
 	var c := _fresh("chronos")
 	var start_pos := Vector2(400, 360)
 	c.player = start_pos
-	# Record 3.2s of movement rightward so 3s Past Clone trails behind!
 	for i in 192:
 		c.player = start_pos + Vector2(float(i) * 1.2, 0.0)
 		c.advance_frame(1.0 / 60.0, Vector2.ZERO, c.player + Vector2(100, 0), false)
@@ -94,16 +160,15 @@ func verify() -> void:
 	check(c.player.distance_to(clone_p) < 5.0 and c.player.distance_to(pre_swap) > 150.0 and float(c.invincible) >= 0.25,
 		"chronos swap moves player to clone pos with invulnerability")
 
-	# Ultimate Enemy & Bullet Rewind (0.5s smooth rollback to 1.0s-ago position, HP NEVER healed!)
 	var ce := _rock(c, Vector2(400, 200), 1000.0, 0)
 	var cboss := _rock(c, Vector2(900, 200), 5000.0, 13)
-	for step_i in 75: # 1.25s elapsed
+	for step_i in 75:
 		ce.pos = Vector2(400.0 + float(step_i) * 3.0, 200.0)
 		c.advance_frame(1.0 / 60.0, Vector2.ZERO, ce.pos, false)
-	var pos_now := Vector2(ce.pos) # ~622
+	var pos_now := Vector2(ce.pos)
 	var past_expected: Vector2 = c.ship_module._enemy_past_pos(int(ce.id), pos_now)
 	check(pos_now.x - past_expected.x > 100.0, "chronos tracks 1.0s enemy position history (dx=%.1f)" % (pos_now.x - past_expected.x))
-	ce.hp = 600.0 # damaged before rewind
+	ce.hp = 600.0
 	c.hostile.append({"pos": pos_now + Vector2(30, 0), "velocity": Vector2(0, 200), "radius": 5.0, "damage": 10.0, "owner_id": int(ce.id)})
 	c.ship_module.ultimate()
 	c.ship_module.on_hit({}, ce)

@@ -646,7 +646,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 			event.emit("teleport")
 	if not dying and not pilot0_downed:
 		var shield_was_locked := shield_lock > 0.0
-		shield_lock = maxf(0, shield_lock - dt)
+		var lock_rate := 1.0 / maxf(0.25, ship_module.shield_lock_factor() if ship_module != null else 1.0)
+		shield_lock = maxf(0, shield_lock - dt * lock_rate)
 		if shield_was_locked and shield_lock <= 0.0 and stat("special_combo") > 0.0:
 			combo_guards = 1
 			event.emit("combo_guard")
@@ -2900,7 +2901,9 @@ func ult_ready() -> bool:
 
 ## Fires the ultimate when it is charged: the charge is spent and the ship's ultimate runs (see ultimates.gd).
 func try_ultimate() -> bool:
-	if over or dying or paused or pilot0_downed or not ult_ready() or Ultimates.locked(self): return false
+	if over or dying or paused or pilot0_downed: return false
+	if ship_module != null and ship_module.on_ult_pressed(): return true
+	if not ult_ready() or Ultimates.locked(self): return false
 	ult_charge = 0.0
 	ult_uses += 1
 	event.emit("ultimate")

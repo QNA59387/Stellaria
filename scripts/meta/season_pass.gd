@@ -7,6 +7,7 @@ extends RefCounted
 ##    • Unlocks high-value Pro-Exclusive Quests (2 Daily + 4 Weekly) alongside Standard Quests (4 Daily + 6 Weekly).
 
 const Chests = preload("res://scripts/meta/chests.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
 
 const SEASON_ID := "s1_starlight_50"
 const SEASON_NAME := "시즌 1 · 별빛의 서막"
@@ -304,7 +305,7 @@ static func _grant_reward(profile: Dictionary, rw: Dictionary) -> void:
 	elif k == "tickets":
 		profile["tickets"] = int(profile.get("tickets", 0)) + int(rw.amount)
 	elif k == "voucher":
-		profile["ship_vouchers"] = int(profile.get("ship_vouchers", 0)) + int(rw.amount)
+		Economy.add_ship_vouchers(profile, int(rw.amount))
 	elif k == "chest":
 		Chests.enqueue(profile, [{"tier": int(rw.get("tier", 3)), "source": "시즌 패스", "name": String(rw.label)}])
 	elif k == "name_style":

@@ -230,7 +230,7 @@ func refresh() -> void:
 		var kind := String(info.kind)
 		if kind == "coin":
 			var vouchers := int(App.profile.get("ship_vouchers", 0))
-			if vouchers > 0 and bool(info.get("voucher_ok", true)):
+			if vouchers > 0 and Economy.is_voucher_eligible(_selected):
 				var bv := Button.new()
 				bv.custom_minimum_size = Vector2(180, 44)
 				bv.text = "무료 획득권 사용 (%d장)" % vouchers

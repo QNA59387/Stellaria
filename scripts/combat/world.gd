@@ -4235,6 +4235,8 @@ func _draw_world() -> void:
 				draw_line(Vector2(sxk, sy), Vector2(sxk, sy + 22.0), Color(1.0, 0.95, 0.7, alpha * 0.8), 2.0)
 			glows.append([Vector2(sx, flash.pos.y), hw * 3.0, Color(1.0, 0.75, 0.3, alpha * 0.5)])
 		else: draw_arc(flash.pos,flash.radius*(1-flash.life*0.6),0,TAU,48,color,2,false)
+	if not preview and state.ship_module != null:
+		state.ship_module.draw_overlay(self, _view_rect(), get_global_mouse_position())
 
 # --- 해킹 (2026-10-28) ---------------------------------------------------------------------------------------
 const HACK_DEEP := Color(0.32, 0.08, 0.62)

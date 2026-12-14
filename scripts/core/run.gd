@@ -108,6 +108,9 @@ var _ws_btn_nodes: Dictionary = {}
 var _ws_periodic_acc: Dictionary = {}
 var _ws_banner_lbl: Label
 var _ws_banner_t := 0.0
+var _build_banner: PanelContainer
+var _build_banner_lbl: Label
+var _ship_mode_lbl: Label
 var stamina_bar: Control
 var buff_plate: Control
 var health_note: Label
@@ -532,13 +535,16 @@ func _physics_process(dt: float) -> void:
 	var logic_from := Time.get_ticks_usec()
 	var steps := _active_sim_speed()
 	var typing := _chat_box != null and bool(_chat_box.call("is_typing"))
+	var build_active: bool = state.ship_module != null and state.ship_module.is_build_mode()
+	var is_mp: bool = coop_match != null or versus_match != null
+	var sim_dt: float = dt * (state.ship_module.build_time_scale(is_mp) if state.ship_module != null else 1.0)
 	var move_vec := Vector2.ZERO if typing else Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var aim_pos := get_global_mouse_position()
-	var is_firing := false if typing else _firing()
+	var is_firing := false if (typing or (build_active and state.fire_mode == "manual")) else _firing()
 	if not typing and not state.over and not state.paused and modal_kind in ["", "levelup"] and Input.is_action_pressed("parry") and state.ship_module != null:
 		state.ship_module.ship_action_held(aim_pos)
 	for _s in steps:
-		state.advance_frame(dt, move_vec, aim_pos, is_firing)
+		state.advance_frame(sim_dt, move_vec, aim_pos, is_firing)
 		if state.paused or state.over or state.dying or not state.cards.is_empty(): break
 	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
 	var tutorial_from := Time.get_ticks_usec() if perf_active else 0
@@ -693,6 +699,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("pause_codex") and not event.is_echo() and not state.over:
+		if modal_kind == "" and not state.paused and state.ship_module != null and state.ship_module.cancel_build_mode():
+			get_viewport().set_input_as_handled()
+			return
 		# Source: ESC opens the panel during play, also over a card or chest choice.
 		if PanelView.is_panel(modal_kind): _resume()
 		else: _show_pause()
@@ -735,6 +744,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("ultimate") and not event.is_echo():
 		state.try_ultimate()
 		get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and state.ship_module != null and event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var dir := 1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else -1
+		if state.ship_module.on_mouse_wheel(dir):
+			get_viewport().set_input_as_handled()
+	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and state.ship_module != null and event is InputEventKey and (event as InputEventKey).pressed and not event.is_echo() and (event as InputEventKey).keycode == KEY_V:
+		if state.ship_module.on_mouse_wheel(1):
+			get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("parry") and not event.is_echo() and state.ship_module != null and state.ship_module.ship_action(get_global_mouse_position()):
 		get_viewport().set_input_as_handled() # the ship's own button (리퍼: the scythes come back)
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("move_to_pointer") and not event.is_echo() and state.ship_module != null and state.ship_module.field_click(get_global_mouse_position()):
@@ -920,6 +936,53 @@ func _build_ui() -> void:
 	ult_gauge.position = Vector2(300, 590)
 	ult_gauge.add_to_group("tooltip_spots") # its tooltip shows even under the vitals plate
 	root.add_child(ult_gauge)
+	# Ship-specific mode badge (e.g. Castler wheel-toggle + tower stock) above vitals plate.
+	_ship_mode_lbl = Label.new()
+	_ship_mode_lbl.name = "ShipModeBadge"
+	_ship_mode_lbl.position = Vector2(300, 566)
+	_ship_mode_lbl.size = Vector2(660, 24)
+	_ship_mode_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_ship_mode_lbl.add_theme_font_size_override("font_size", 13)
+	_ship_mode_lbl.add_theme_color_override("font_color", Color("7ef2ff"))
+	_ship_mode_lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.92))
+	_ship_mode_lbl.add_theme_constant_override("outline_size", 4)
+	_ship_mode_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_mode_lbl.hide()
+	root.add_child(_ship_mode_lbl)
+	# Top Build Mode Banner with clickable [취소 (ESC)] button.
+	_build_banner = PanelContainer.new()
+	_build_banner.name = "BuildModeBanner"
+	_build_banner.position = Vector2(180, 58)
+	_build_banner.size = Vector2(920, 44)
+	var bstyle := StyleBoxFlat.new()
+	bstyle.bg_color = Color(0.04, 0.08, 0.16, 0.94)
+	bstyle.border_color = Color("40dfe8")
+	bstyle.set_border_width_all(2)
+	bstyle.set_corner_radius_all(10)
+	bstyle.content_margin_left = 14
+	bstyle.content_margin_right = 12
+	bstyle.content_margin_top = 6
+	bstyle.content_margin_bottom = 6
+	_build_banner.add_theme_stylebox_override("panel", bstyle)
+	var bhb := HBoxContainer.new()
+	bhb.add_theme_constant_override("separation", 12)
+	_build_banner.add_child(bhb)
+	_build_banner_lbl = Label.new()
+	_build_banner_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_build_banner_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_build_banner_lbl.add_theme_font_size_override("font_size", 14)
+	_build_banner_lbl.add_theme_color_override("font_color", Color("fff2c6"))
+	bhb.add_child(_build_banner_lbl)
+	var bcancel := Button.new()
+	bcancel.name = "BuildCancelBtn"
+	bcancel.text = "✕ 취소 (ESC)"
+	bcancel.custom_minimum_size = Vector2(124, 30)
+	bcancel.pressed.connect(func() -> void:
+		if state != null and state.ship_module != null:
+			state.ship_module.cancel_build_mode())
+	bhb.add_child(bcancel)
+	_build_banner.hide()
+	root.add_child(_build_banner)
 	# Right side: the attribute window (open at the start of a run, E toggles it).
 	attribute_panel = AttributePanel.new()
 	attribute_panel.visible = tutorial == null
@@ -1336,6 +1399,14 @@ func _update_hud() -> void:
 	var ship_ult: Dictionary = State.Ships.by_id(state.ship_id if state.ship_id != "" else State.Ships.DEFAULT).ultimate
 	ult_gauge.tooltip_text = "궁극기 %s\n%s\n충전 %d%%" % [ship_ult.name, String(load("res://scripts/ui/ship_select.gd").SHORT.get(state.ship_id, {}).get("ult", ship_ult.desc)), int(state.ult_charge / State.Ultimates.MAX * 100.0)] # short (2026-10-24)
 	ult_gauge.title = String(State.Ships.by_id(state.ship_id if state.ship_id != "" else State.Ships.DEFAULT).ultimate.name)
+	if _build_banner != null and state.ship_module != null:
+		var btxt: String = state.ship_module.build_status_text()
+		_build_banner.visible = btxt != "" and not state.over and not state.paused
+		if _build_banner.visible: _build_banner_lbl.text = btxt
+	if _ship_mode_lbl != null and state.ship_module != null:
+		var mtxt: String = state.ship_module.hud_mode_badge()
+		_ship_mode_lbl.visible = mtxt != "" and not state.over and tutorial == null
+		if _ship_mode_lbl.visible: _ship_mode_lbl.text = mtxt
 	skill_plate.visible = not skill_icons.is_empty()
 	var boss: Dictionary = State.BossFlow.current(state)
 	var rusher: Dictionary = {}

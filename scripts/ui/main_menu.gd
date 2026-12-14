@@ -30,6 +30,7 @@ const ModalCodex = preload("res://scripts/ui/modal_codex.gd")
 const ModalSocial = preload("res://scripts/ui/modal_social.gd")
 const ModalWorkshop = preload("res://scripts/ui/modal_workshop.gd")
 const ModalRoomBrowser = preload("res://scripts/ui/modal_room_browser.gd")
+const ModalBag = preload("res://scripts/ui/modal_bag.gd")
 const ChatBox = preload("res://scripts/ui/chat_box.gd")
 const ThemeAtmosphere = preload("res://scripts/ui/theme_atmosphere.gd")
 const SeasonPass = preload("res://scripts/meta/season_pass.gd")
@@ -62,6 +63,8 @@ var codex_modal: Control
 var social_modal: Control
 var workshop_modal: Control
 var room_modal: Control
+var bag_modal: Control
+var _bag_btn: Button
 var _atmosphere: Control
 var _chat_box: PanelContainer
 var _season_btn: Button
@@ -227,6 +230,15 @@ func _build_top_bar(parent: Control, pal: Dictionary) -> void:
 	_ticket_pill.set("accent", pal.accent)
 	_ticket_pill.custom_minimum_size = Vector2(88, 36)
 	row.add_child(_ticket_pill)
+
+	_bag_btn = Button.new()
+	_bag_btn.name = "BagBtn"
+	_bag_btn.text = "🎒 가방"
+	_bag_btn.custom_minimum_size = Vector2(102, 36)
+	_bag_btn.tooltip_text = "가방 (보유 소모품 · 상자 · 패스 · 꾸미기 · 기체 전체)"
+	LobbyTheme.style_button(_bag_btn, Color(pal.panel, 0.92), pal.accent2, Color.WHITE, 10, 14)
+	_bag_btn.pressed.connect(open_bag)
+	row.add_child(_bag_btn)
 
 	_menu_btn = ModalSystemMenu.HamburgerButton.new()
 	_menu_btn.name = "SystemMenuBtn"
@@ -539,6 +551,9 @@ func _refresh_lobby() -> void:
 	var tickets := int(App.profile.get("tickets", 0))
 	_ticket_pill.visible = tickets > 0
 	_ticket_pill.call("set_value", tickets)
+	if _bag_btn != null:
+		var bag_n := ModalBag.bag_badge_count(App.profile)
+		_bag_btn.text = "🎒 가방 (%d)" % bag_n if bag_n > 0 else "🎒 가방"
 
 	# Center portal & ship chip
 	var ship := Ships.by_id(App.selected_ship)
@@ -655,7 +670,24 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	return button
 
 func _has_overlay() -> bool:
-	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null or profile_modal != null or season_modal != null or codex_modal != null or social_modal != null or workshop_modal != null or room_modal != null
+	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null or profile_modal != null or season_modal != null or codex_modal != null or social_modal != null or workshop_modal != null or room_modal != null or bag_modal != null
+
+func open_bag() -> void:
+	if _has_overlay(): return
+	bag_modal = ModalBag.new()
+	bag_modal.name = "BagModal"
+	add_child(bag_modal)
+	bag_modal.meta_changed.connect(_refresh_lobby)
+	bag_modal.navigate_tab.connect(func(tab_idx: int) -> void:
+		if bag_modal != null:
+			bag_modal.queue_free()
+			bag_modal = null
+		switch_tab(tab_idx), CONNECT_DEFERRED)
+	bag_modal.closed.connect(func() -> void:
+		if bag_modal != null:
+			bag_modal.queue_free()
+			bag_modal = null
+		_refresh_lobby(), CONNECT_DEFERRED)
 
 func open_profile() -> void:
 	if _has_overlay(): return
