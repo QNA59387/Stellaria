@@ -2474,3 +2474,28 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   6539 checks, failed only the 5 known suites (event_flow, event_meta_gate, perf_boss_pixel, score_store, special_click), no flaky.
 - Recommended next action: P12-01 multi-pilot field (★) or P5-02, after reading HANDOFF_FOR_NEXT_AGENT.md.
 - Git commit or working-tree state: branch claude/master-plan-remaining (docs-only commit on top of 524abb9).
+
+## 2026-12-14 — P5-02 score-linked cards — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Implement MASTER_PLAN_V2 P5-02 score/combo-linked cards (`combo_atk`, `score_rate`) using the proposed defaults in `docs/ai/HANDOFF_FOR_NEXT_AGENT.md` section 3.3, verify full headless regression on Windows, and commit cleanly on `claude/project-thread-3jk0w6`.
+- Completed:
+  - `scripts/combat/synergy.gd`: Added named constants `COMBO_ATK_MAX_COMBO := 100.0`, `SCORE_RATE_MAX_SCORE := 300000.0`, `SCORE_RATE_LOG_SCALE := 15000.0`, helpers `combo_part()`, `score_part()`, `score_rate()`, and wired `combo_atk` into `attack_factor()`.
+  - `scripts/core/run_state.gd`: Wired `Synergy.score_rate(self)` into `rate_scale()`.
+  - `scripts/core/card_lines.gd`: Added two neutral (`무속성`) rarity lines — `combo_atk` ("연쇄 기세", `[15, 23, 34, 47, 66, 90, 125]`, cap `300`) and `score_rate` ("점수 가속", `[10, 15, 22, 30, 42, 58, 80]`, cap `200`), registered both in `KEEP_LIMIT`, and added card notes in `make_card()`. Allowed in 대결 by default.
+  - `scripts/core/card_value.gd`: Copied `score` in `probe(s)` so `CardValue.evaluate` scores `score_rate` accurately against live run score.
+  - `scripts/ui/card_text.gd` & `scripts/ui/card_view.gd`: Added `콤보`/`점수` term highlights, general hover tooltips, card-specific `explain_on` tooltips, and hid redundant bottom notes on card fronts (matching `crisis_atk`/`crisis_rate`).
+  - `scripts/meta/balance_telemetry.gd`: Tracked `combo_atk` and `score_rate` condition activity and strength.
+  - `tests/card_lines_test.gd` & `tests/balance_telemetry_test.gd`: Added unit tests covering curves, caps, notes, hover tooltips, `CardValue.evaluate`, and telemetry.
+  - `tests/fixtures/ship_snapshot_p3_01.json`: Regenerated with `ship_snapshot_test.gd -- write` after confirming zero ship stat regressions (only seeded `/sim/` card draws shifted due to the 2 new neutral card lines + Windows `%.1f` half-away-from-zero formatting on 4 static text fields).
+- Files changed: `scripts/combat/synergy.gd`, `scripts/core/card_lines.gd`, `scripts/core/card_value.gd`, `scripts/core/run_state.gd`, `scripts/meta/balance_telemetry.gd`, `scripts/ui/card_text.gd`, `scripts/ui/card_view.gd`, `tests/balance_telemetry_test.gd`, `tests/card_lines_test.gd`, `tests/fixtures/ship_snapshot_p3_01.json`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/PROJECT_STATE.md`, `docs/ai/TASKS.md`, `docs/ai/VERSUS_COOP_D7_20261213.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed:
+  - Ran `Godot_v4.6.3-stable_win64_console.exe --headless --audio-driver Dummy --path . --import` once to populate local `.godot/imported/` cache for `xp_5.png`/`xp_6.png`.
+  - Full headless regression `tests/run_all.sh -j 6 -t 180` (`validation/regress/20261214-112206`): 147 suites, 6,559 checks; only pre-existing `perf_boss_pixel_test.gd` and `special_click_test.gd` failed (`theme_render_test.gd` FLAKY in parallel, passed solo; `event_flow`, `event_meta_gate`, `score_store` all passed on Windows), plus `ship_snapshot_test.gd` prior to fixture refresh.
+  - Re-ran `tests/ship_snapshot_test.gd` after fixture update: `SHIP_SNAPSHOT checks=101 failures=0`.
+  - Focused checks: `card_lines_test.gd` 123/0, `codex_terms_test.gd` 81/0, `balance_telemetry_test.gd` 0 failures, `card_effects_test.gd` 0 failures, `versus_test.gd` 63/0.
+- Results: Automated logic and full regression pass with 0 new failures.
+- Known issues: None.
+- Not verified: Human feel/balance playtest of `combo_atk`/`score_rate` numbers and curve (D3) and whether they should stay enabled in 대결 (D7).
+- Recommended next action: P12-01 multi-pilot field (★) — the main remaining code bundle not blocked on user design packets.
+- Recommended model: Gemini 4 Neon (High) / Claude Opus.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged as requested).

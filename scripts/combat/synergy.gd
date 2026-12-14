@@ -190,6 +190,7 @@ static func attack_factor(s: RefCounted) -> float:
 	if s.stat("barrier_atk") > 0 and s.shield > 0 and s.shield_lock <= 0: factor *= 1.0 + 0.01 * s.stat("barrier_atk")
 	if s.stat("summon_cmd") > 0: factor *= 1.0 + 0.01 * s.stat("summon_cmd") * float(summons + s.seekers.size())
 	if s.stat("crisis_atk") > 0: factor *= 1.0 + 0.01 * s.stat("crisis_atk") * missing_part(s)
+	if s.stat("combo_atk") > 0: factor *= 1.0 + 0.01 * s.stat("combo_atk") * combo_part(s)
 	if s.stat("blood_price") > 0: factor *= 1.0 + 0.01 * s.stat("blood_price") * missing_part(s)
 	if s.stat("full_atk") > 0 and s.hp >= s.max_hp - 0.001: factor *= 1.0 + 0.01 * s.stat("full_atk")
 	factor *= 1.0 + size_bonus(s)
@@ -216,6 +217,24 @@ static func missing_part(s: RefCounted) -> float:
 ## 위기의 속도: the fire rate factor at the current health (1.0 at full health).
 static func crisis_rate(s: RefCounted) -> float:
 	return 1.0 + 0.01 * s.stat("crisis_rate") * missing_part(s)
+
+## Score-linked card scaling (P5-02, defaults for owner confirmation):
+## - combo_atk: linear 0..1 up to COMBO_ATK_MAX_COMBO (100).
+## - score_rate: log-shaped 0..1 up to SCORE_RATE_MAX_SCORE (300,000), knee at SCORE_RATE_LOG_SCALE (15,000).
+const COMBO_ATK_MAX_COMBO := 100.0
+const SCORE_RATE_MAX_SCORE := 300000.0
+const SCORE_RATE_LOG_SCALE := 15000.0
+
+static func combo_part(s: RefCounted) -> float:
+	return clampf(float(s.combo) / COMBO_ATK_MAX_COMBO, 0.0, 1.0)
+
+static func score_part(s: RefCounted) -> float:
+	var pts := maxf(0.0, float(s.score))
+	return clampf(log(1.0 + pts / SCORE_RATE_LOG_SCALE) / log(1.0 + SCORE_RATE_MAX_SCORE / SCORE_RATE_LOG_SCALE), 0.0, 1.0)
+
+## 점수 가속: the fire rate factor at the current score (1.0 at 0 score).
+static func score_rate(s: RefCounted) -> float:
+	return 1.0 + 0.01 * s.stat("score_rate") * score_part(s)
 
 ## Extra damage a hit does to `enemy`: 거물 사냥 scales the hit up with the target's maximum health, 체력 비례 타격 adds a share of its
 ## current health (capped: 25 shots on ordinary enemies, 3 on bosses).

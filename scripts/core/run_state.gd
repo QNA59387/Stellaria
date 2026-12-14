@@ -2010,9 +2010,9 @@ func player_bounds() -> Rect2:
 func cull_rect() -> Rect2:
 	return Rect2(field.position - Vector2(40, 50), field.size + Vector2(80, 90))
 
-## Card fire rate (capped at +300%) times the ship's own rate.
+## Card fire rate (capped at +300%) times the ship's own rate and score-linked rate.
 func rate_scale() -> float:
-	return minf(4.0, 1.0 + stat("rate")) * (1.0 + ship_rate) * Sabotage.rate_factor(self)
+	return minf(4.0, 1.0 + stat("rate")) * (1.0 + ship_rate) * Sabotage.rate_factor(self) * Synergy.score_rate(self)
 
 ## Card move speed (capped at +120%) times the ship's own speed.
 func speed_scale() -> float:

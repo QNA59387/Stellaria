@@ -110,6 +110,7 @@ static func probe(s: RefCounted) -> RefCounted:
 	copy.start_upgrade = s.start_upgrade
 	copy.last_hit_at = s.last_hit_at
 	copy.combo = s.combo
+	copy.score = s.score
 	copy.ult_storm = s.ult_storm
 	copy.ult_fire = s.ult_fire
 	# The ship's own multipliers (2026-12-13: without them every card scored below the live state, so ships with a

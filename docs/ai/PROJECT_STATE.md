@@ -1,5 +1,7 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-14 P5-02 SCORE-CARDS (Antigravity Gemini 4 Neon, 브랜치 claude/project-thread-3jk0w6): 무속성 점수·콤보 연동 카드 2종 구현 — `combo_atk`(연쇄 기세: 콤보 100까지 선형 최대 +15..125%, 상한 300%, `Synergy.attack_factor` 연결), `score_rate`(점수 가속: 300,000점까지 로그 곡선 스케일 15,000으로 최대 +10..80%, 상한 200%, `RunState.rate_scale` 연결). `CardValue.probe`에 `score` 복사 추가, 카드 설명·`콤보`/`점수` 호버 툴팁·밸런스 텔레메트리 추적·대결 모드 허용 포함. 수치는 모두 기본값(D3 확인 대기). card_lines 123/0, balance_telemetry 0 failures, ship_snapshot 101/0(픽스처 갱신), 전체 회귀 147 스위트 6,559 체크 새 실패 0(알려진 `perf_boss_pixel`, `special_click` 2건만 실패, `theme_render` 병렬 FLAKY 단독 통과).
+
 > 2026-12-14 HAND-OFF (Claude Duet): 사용자가 Claude 한도 때문에 다른 에이전트로 옮김. 새 제작은 멈춤. 다음 에이전트용 안내는 docs/ai/HANDOFF_FOR_NEXT_AGENT.md(브랜치 구성, 테스트 실행법, 알려진 실패, 사용자 결정 D1~D9, 플레이테스트 항목, 남은 계획, 사용자 단계). P5-02 점수 연동 카드는 사용자가 원한다고 확인(2026-12-13)했지만 코드는 시작 전이고, 제안 설계가 그 문서에 있음.
 
 > 2026-12-13 P12-02 CO-OP RULES (Claude Duet, 브랜치 claude/master-plan-remaining): 협동 규칙 층만(scripts/mp/coop_rules.gd): 조종사별 레벨 업 카드는 모두 고를 때까지 대기, 특전 창은 모두 열었을 때만 일시정지, 스페셜은 투표(동점·무투표는 무작위), 개인 점수, 기여도(피해 비율). RunState coop_pilots(기본 1, 솔로 그대로): 조종사 1명 추가마다 적 체력 +60%(보스 포함, 처치 점수는 그대로), 생성 간격 ÷1.25. coop_test 25/0. 실제로 같이 하는 협동은 P12-01(여러 조종사 필드) 뒤.

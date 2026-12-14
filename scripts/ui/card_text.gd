@@ -32,7 +32,7 @@ const PHRASES := {
 	"광역 피해": ATTACK, "잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
 }
 const WORDS := {
-	"해킹": SPECIAL, "글리치": SPECIAL, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
+	"해킹": SPECIAL, "글리치": SPECIAL, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "점수": GROWTH, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
 	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "유성": FIRE,
 	"보호막": SHIELD, "보호막이": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "회복": HEALTH, "수리": HEALTH, "흡혈": HEALTH,
 	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "냉기": ICE, "느리게": ICE, "감속": ICE,
@@ -102,7 +102,7 @@ const MORE_TERMS := [
 	["경험치", "획득량", "경험치 획득량"], ["버프", "드롭", "버프 드롭"], ["카드", "행운", "카드 행운"], ["초당", "체력", "체력 회복"],
 	["체력", "회복", "체력 회복"], ["수집", "반경", "수집 반경"], ["보호막", "재충전", "보호막 재충전"], ["추적", "소환수", "추적 소환수"],
 	["받는", "피해", "받는 피해"], ["적", "탄", "적 탄"], ["궁극기", "충전량", "궁극기 충전량"], ["강화", "시도", "강화"], ["등급", "상승", "강화"],
-	["콤보", "보호", "콤보 보호"], ["연속", "명중", "연속 명중"], ["후속", "발사", "후속 발사"],
+	["콤보", "보호", "콤보 보호"], ["콤보", "", "콤보"], ["점수", "", "점수"], ["연속", "명중", "연속 명중"], ["후속", "발사", "후속 발사"],
 	["불타는", "", "화상"], ["불타던", "", "화상"], ["감속", "", "감속"], ["느리게", "", "감속"], ["번개", "", "번개"], ["소환체", "", "소환체"],
 	["소환수", "", "추적 소환수"], ["처형", "", "처형"], ["폭발", "", "폭발"], ["유성", "", "유성"], ["재충전", "", "보호막 재충전"],
 	["해킹", "", "해킹"], ["글리치", "", "글리치"], ["대쉬", "", "대쉬"], ["재생", "", "체력 회복"], ["새로고침", "", "새로고침"],
@@ -296,6 +296,12 @@ static func explain(s: RefCounted, term: String) -> String:
 			var cards: int = s.offer_size() if s != null else 3
 			return "레벨 업 때 고를 수 있는 카드 수입니다.\n현재 %d장" % cards
 		"콤보 보호": return "피해를 받아도 콤보가 한 번 끊기지 않습니다."
+		"콤보":
+			var cur_combo: int = int(s.combo) if s != null else 0
+			return "운석을 연속으로 처치하면 올라가며 피격 시 초기화됩니다.\n현재 %d콤보" % cur_combo
+		"점수":
+			var cur_score: int = int(s.score) if s != null else 0
+			return "운석을 처치해 얻은 현재 판의 점수입니다.\n현재 %d점" % cur_score
 		"연속 명중":
 			var stacks: Array = [s.stat("focus_rate"), s.stat("focus_fire")] if s != null else [0.0, 0.0]
 			return "같은 운석을 계속 맞힐 때마다 쌓입니다. 다른 운석을 맞히면 처음부터 다시 쌓입니다.\n1회마다 공격 속도 +%s%% · 피해 +%s%%\n각각 최대 60%%" % [_pct(float(stacks[0])), _pct(float(stacks[1]))]
@@ -465,6 +471,17 @@ static func explain_on(s: RefCounted, term: String, card: Dictionary) -> String:
 		var value := float(card.get("value", 0.0))
 		var per_missing := ("%.2f" % (value / 70.0)).trim_suffix("0").trim_suffix(".")
 		return "이 카드 선택 시 잃은 체력 1%%마다 %s +%s%%.\n체력 30%% 이하에서 최대 +%s%%." % [stat_name, per_missing, _pct(value)]
+	if term == "콤보" and String(card.get("line_id", "")) == "combo_atk":
+		var Syn: GDScript = load("res://scripts/combat/synergy.gd")
+		var value := float(card.get("value", 0.0))
+		var max_combo: float = float(Syn.COMBO_ATK_MAX_COMBO)
+		var per_combo := ("%.2f" % (value / max_combo)).trim_suffix("0").trim_suffix(".")
+		return "이 카드 선택 시 콤보 1마다 공격력 +%s%%.\n콤보 %d에서 최대 +%s%%." % [per_combo, int(max_combo), _pct(value)]
+	if term == "점수" and String(card.get("line_id", "")) == "score_rate":
+		var Syn: GDScript = load("res://scripts/combat/synergy.gd")
+		var value := float(card.get("value", 0.0))
+		var max_score: int = int(Syn.SCORE_RATE_MAX_SCORE)
+		return "이 카드 선택 시 점수가 오를수록 공격 속도 증가(로그 곡선).\n%d점에서 최대 +%s%%." % [max_score, _pct(value)]
 	if term == "광역 피해":
 		var found := RegEx.create_from_string("광역 피해 (\\d+)%").search(String(card.get("description", "")))
 		if found != null:

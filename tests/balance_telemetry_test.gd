@@ -45,5 +45,10 @@ func verify() -> void:
 	var hs := State.new(); hs.setup(root.get_node("App").source_catalog, 4); hs.apply_ship("orion")
 	var e: Dictionary = hs.spawn_enemy(Vector2(300, 300), 0); e.hacked_left = 3
 	check(bool(Telemetry.condition_state(hs, "hack").active), "a hacked enemy counts as the hack condition")
+	hs.combo = 50; hs.score = 300000
+	var cs := Telemetry.condition_state(hs, "combo_atk")
+	var ss := Telemetry.condition_state(hs, "score_rate")
+	check(bool(cs.active) and is_equal_approx(float(cs.strength), 0.5), "combo_atk telemetry tracks linear combo strength")
+	check(bool(ss.active) and is_equal_approx(float(ss.strength), 1.0), "score_rate telemetry tracks log score strength")
 	print("BALANCE_TELEMETRY failures=%d" % failures)
 	quit(1 if failures else 0)

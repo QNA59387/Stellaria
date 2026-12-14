@@ -76,11 +76,9 @@ The bots are weaker than a good player on purpose at 쉬움/보통; 어려움 is
 
 ### Score-linked cards (P5-02) in 대결
 
-P5-02 (cards whose stats grow with the current combo or score) is **wanted**: the user confirmed it on 2026-12-13 ("점수 연동
-카드는 원했던 거야"). It is still **not built** (work stopped on 2026-12-14 when the project moved to another agent; no code was
-written). The removal of the 점수 배율 special applies to 대결 only, and that removal is done (row above). Whether the new
-score-linked cards may appear in 대결 is open for the user; Claude's lean is to allow them (the user asked only for the score
-multiplier special to go). The proposed design is in HANDOFF_FOR_NEXT_AGENT.md.
+P5-02 (`combo_atk` 연쇄 기세, `score_rate` 점수 가속) is implemented on `claude/project-thread-3jk0w6` (2026-12-14) with the
+proposed defaults from `HANDOFF_FOR_NEXT_AGENT.md` section 3.3. The removal of the 점수 배율 special applies to 대결 only,
+and the two new score-linked cards remain allowed in 대결 by default (open for user D3/D7 confirmation).
 
 ## 협동 (P12-02 rules layer, 3-2 #50)
 

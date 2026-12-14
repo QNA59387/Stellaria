@@ -81,6 +81,8 @@ const LINES := [
 	{"id": "crit_dmg", "attr": "무속성", "name": "급소 강타", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 40, 55, 75], "text": "치명타 피해 (기본 200%)"},
 	{"id": "focus_rate", "attr": "무속성", "name": "집중 연사", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [5, 6, 10, 14, 20, 28, 38], "text": "같은 운석 연속 명중 1회마다 공격 속도 (최대 5중첩)"},
 	{"id": "focus_fire", "attr": "무속성", "name": "집요한 조준", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [5, 6, 10, 14, 20, 28, 38], "text": "같은 운석 연속 명중 1회마다 피해 (최대 5중첩)"},
+	{"id": "combo_atk", "attr": "무속성", "name": "연쇄 기세", "kind": "rarity", "unit": "%", "limit": 300.0, "values": [15, 23, 34, 47, 66, 90, 125], "text": "콤보 비례 공격력"}, # P5-02 (default values)
+	{"id": "score_rate", "attr": "무속성", "name": "점수 가속", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [10, 15, 22, 30, 42, 58, 80], "text": "점수 비례 공격 속도"}, # P5-02 (default values)
 	{"id": "fire_vuln", "attr": "화염", "name": "녹아내린 장갑", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [6, 10, 15, 21, 29, 38, 50], "text": "불타는 적이 받는 피해"},
 ]
 
@@ -144,7 +146,7 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 ## Lines that keep their cap (2026-10-23: the rest have none -- hard to reach and harmless): damage taken, slows, invulnerability,
 ## execution, lifesteal and per-enemy percentages, and counts that cost frame time.
 const KEEP_LIMIT := ["fire_burn", "frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
-	"exec_pct", "shock_hp", "target_hp", "focus_rate", "focus_fire", "double_tap", "barrier_ward", "frost_count", "summon_count"]
+	"exec_pct", "shock_hp", "target_hp", "focus_rate", "focus_fire", "combo_atk", "score_rate", "double_tap", "barrier_ward", "frost_count", "summon_count"]
 ## The two build-defining gun-card families use independent pity per rarity.
 ## Every same-rarity miss adds 0.1x and the multiplier tops out at 2x after ten misses.
 ## Locked mythic/divine stages still accrue misses, so their stored multiplier is ready
@@ -224,6 +226,11 @@ static func make_card(line: Dictionary, index: int, current: float) -> Dictionar
 		var stat_name := "공격력" if String(line.id) == "crisis_atk" else "공격 속도"
 		var per_missing := ("%.2f" % (value / 70.0)).trim_suffix("0").trim_suffix(".")
 		note = "잃은 체력 1%%마다 %s +%s%%\n체력 30%% 이하에서 최대 +%s%%" % [stat_name, per_missing, number_text(value)]
+	elif String(line.id) == "combo_atk":
+		var per_combo := ("%.2f" % (value / Synergy.COMBO_ATK_MAX_COMBO)).trim_suffix("0").trim_suffix(".")
+		note = "콤보 1마다 공격력 +%s%%\n콤보 %d에서 최대 +%s%%" % [per_combo, int(Synergy.COMBO_ATK_MAX_COMBO), number_text(value)]
+	elif String(line.id) == "score_rate":
+		note = "점수가 오를수록 공격 속도 증가(로그 곡선)\n%d점에서 최대 +%s%%" % [int(Synergy.SCORE_RATE_MAX_SCORE), number_text(value)]
 	var tier := index if String(line.kind) == "rarity" else mini(3, index)
 	var cap := MAX_PICKS
 	if String(line.id) == "double_tap":

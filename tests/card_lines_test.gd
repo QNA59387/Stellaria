@@ -336,5 +336,49 @@ func verify() -> void:
 	s = fresh(); s.max_hp = 200.0
 	s.cards.clear(); s.cards.append(CardLines.make_card(CardLines.line_by_id("hp_pct"), 0, 0.0))
 	check(s.choose_card(0) and is_equal_approx(s.max_hp, 208.0), "최대 체력 +4% of 200 is 8, a real percentage")
+	# --- P5-02: score-linked cards (combo_atk linear to 100, score_rate log-shaped to 300,000).
+	var combo_line := CardLines.line_by_id("combo_atk")
+	var score_line := CardLines.line_by_id("score_rate")
+	check(not combo_line.is_empty() and String(combo_line.attr) == "무속성" and is_equal_approx(CardLines.limit_of(combo_line), 300.0), "combo_atk is a neutral line capped at 300%")
+	check(not score_line.is_empty() and String(score_line.attr) == "무속성" and is_equal_approx(CardLines.limit_of(score_line), 200.0), "score_rate is a neutral line capped at 200%")
+	s = fresh()
+	check(CardLines.available(combo_line, s.stats, s.owned, 3) and CardLines.available(score_line, s.stats, s.owned, 3), "combo_atk and score_rate are offered from the start")
+	s.stats["combo_atk"] = 60.0
+	plain_attack = s.base_damage * (1.0 + s.stat("damage"))
+	s.combo = 0
+	check(is_equal_approx(s.attack_damage(), plain_attack), "연쇄 기세: nothing at 0 combo")
+	s.combo = 50
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.3), "연쇄 기세: half bonus at 50 combo")
+	s.combo = 100
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.6), "연쇄 기세: full bonus at 100 combo")
+	s.combo = 250
+	check(is_equal_approx(s.attack_damage(), plain_attack * 1.6), "연쇄 기세: capped at 100 combo")
+	s = fresh(); s.stats["score_rate"] = 80.0
+	var base_rate: float = s.rate_scale()
+	check(is_equal_approx(Synergy.score_rate(s), 1.0), "점수 가속: 1.0 at 0 score")
+	s.score = 22000
+	var mid_part: float = Synergy.score_part(s)
+	check(mid_part > 0.20 and mid_part < 0.45, "점수 가속: log curve gives meaningful early ramp at 22k (%.3f)" % mid_part)
+	s.score = 145000
+	var late_part: float = Synergy.score_part(s)
+	check(late_part > mid_part and late_part < 0.90, "점수 가속: log curve rises toward 300k (%.3f)" % late_part)
+	s.score = 300000
+	check(is_equal_approx(Synergy.score_rate(s), 1.8) and is_equal_approx(s.rate_scale(), base_rate * 1.8), "점수 가속: full bonus at 300,000 score and wired into rate_scale")
+	s.score = 900000
+	check(is_equal_approx(Synergy.score_rate(s), 1.8), "점수 가속: capped at 300,000 score")
+	var combo_card := CardLines.make_card(combo_line, 2, 0.0)
+	var score_card := CardLines.make_card(score_line, 2, 0.0)
+	check(String(combo_card.note).contains("콤보 1마다 공격력 +0.34%") and String(combo_card.note).contains("콤보 100에서 최대 +34%"), "combo_atk note shows per-combo and max gain")
+	check(String(score_card.note).contains("300000점에서 최대 +22%"), "score_rate note shows 300000 max gain")
+	var combo_tip := CardText.explain_on(s, "콤보", combo_card)
+	var score_tip := CardText.explain_on(s, "점수", score_card)
+	check(combo_tip.contains("공격력 +0.34%") and combo_tip.contains("콤보 100"), "combo_atk hover tooltip is card-specific")
+	check(score_tip.contains("300000점") and score_tip.contains("+22%"), "score_rate hover tooltip is card-specific")
+	var CardValue: GDScript = load("res://scripts/core/card_value.gd")
+	var vs := fresh(); vs.combo = 50; vs.score = 150000
+	var combo_eval: Dictionary = CardValue.evaluate(vs, combo_card)
+	var score_eval: Dictionary = CardValue.evaluate(vs, score_card)
+	check(float(combo_eval.score) > 0.0, "CardValue scores combo_atk above zero when combo > 0")
+	check(float(score_eval.score) > 0.0, "CardValue scores score_rate above zero when score > 0")
 	print("CARD_LINES checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

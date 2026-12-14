@@ -86,6 +86,12 @@ static func condition_state(s: RefCounted, effect: String) -> Dictionary:
 		"crisis_atk", "crisis_rate", "blood_price":
 			var strength: float = s.Synergy.missing_part(s)
 			return {"kind": "missing_health", "active": strength > 0.001, "strength": strength}
+		"combo_atk":
+			var strength: float = s.Synergy.combo_part(s)
+			return {"kind": "combo_scaling", "active": strength > 0.001, "strength": strength}
+		"score_rate":
+			var strength: float = s.Synergy.score_part(s)
+			return {"kind": "score_scaling", "active": strength > 0.001, "strength": strength}
 		"barrier_power", "barrier_atk", "barrier_ward":
 			var up: bool = float(s.shield) > 0.0 and float(s.shield_lock) <= 0.0
 			return {"kind": "shield_up", "active": up, "strength": 1.0 if up else 0.0}

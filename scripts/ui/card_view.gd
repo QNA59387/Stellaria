@@ -632,7 +632,7 @@ func _draw_front(rect: Rect2, card: Dictionary, tier: int, since: float) -> void
 	# The two lost-health cards already state their entire conditional effect in
 	# the main coloured line. Repeating its formula underneath only crowds the
 	# card; the detailed explanation remains available from the hover term.
-	if String(card.get("line_id", "")) in ["crisis_atk", "crisis_rate"]: note = ""
+	if String(card.get("line_id", "")) in ["crisis_atk", "crisis_rate", "combo_atk", "score_rate"]: note = ""
 	if run.state.special_draw:
 		# 2026-10-28 (user: too cluttered): the effect in large type, and only for a staged card one grey line per number from now to
 		# after this stage; a one-of card (cap 1) shows just its effect. The catalog note ("현재 25 -> 25") is not used here.
