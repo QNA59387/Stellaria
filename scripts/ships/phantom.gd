@@ -20,6 +20,8 @@ extends "res://scripts/ships/ship_module.gd"
 
 const BLINK := 160.0
 const BLINK_REACH_UP := 1.4
+const CHAIN_REACH_BONUS := 1.30 # SU1 연속 섬광: blink distance +30%
+const CHAIN_DMG_BONUS := 1.40 # SU1 연속 섬광: blink slash damage +40%
 const BLINK_DAMAGE := 2.5
 const BLINK_WIDTH := 16.0
 const BLINK_GUARD := 0.4
@@ -29,6 +31,7 @@ const IMAGE_RADIUS := 16.0 # its body: shots that touch it are gone
 const IMAGE_BURST := 1.0
 const IMAGE_BURST_RADIUS := 80.0
 const LURE_CONE := 0.9 # cos: a new shot heading within ~25 degrees of the ship is aimed at an afterimage instead
+const LURE_NEAR_RADIUS := 360.0 # SU4: only shots/enemies closer to the afterimage (and within 360px) are lured
 const MAX_IMAGES := 6
 
 const ASSASSIN_TIME := 1.0
@@ -144,9 +147,8 @@ func fire(target: Dictionary, _dt: float) -> void:
 	volley_target = int(target.get("id", 0))
 	_volley_spot = Vector2(target.pos)
 	throw_clock = 0.0
-	# 암살: the first volley within ASSASSIN_TIME s after a blink -- all its daggers.
-	_assassin_volley = _upgrade("su_phantom_assassin") and not assassin_used and float(s.elapsed) - blink_at <= ASSASSIN_TIME
-	if _assassin_volley: assassin_used = true
+	# 암살 (SU2): ALL attacks within ASSASSIN_TIME (1.0s) after a blink get sure crit + +100% damage.
+	_assassin_volley = _upgrade("su_phantom_assassin") and float(s.elapsed) - blink_at <= ASSASSIN_TIME
 	s.Hack.on_attack(s, target) # one attack a volley
 	_throw_due()
 
@@ -227,7 +229,9 @@ func preview_dps(dps: float) -> float:
 	return dps + float(s.attack_damage()) * BLINK_DAMAGE / PREVIEW_BLINK * crit
 
 func blink_reach() -> float:
-	return BLINK * (BLINK_REACH_UP if _perk("perk_phantom_reach") else 1.0)
+	var mult := BLINK_REACH_UP if _perk("perk_phantom_reach") else 1.0
+	if _upgrade("su_phantom_chain"): mult *= CHAIN_REACH_BONUS
+	return BLINK * mult
 
 # --- the blink --------------------------------------------------------------------------------------------------------
 func on_dash(direction: Vector2) -> void:
@@ -243,7 +247,8 @@ func _do_blink() -> void:
 	blink_at = float(s.elapsed)
 	assassin_used = false
 	refund_used = false # before the blink: a kill on its line gives the cell back
-	var end := _blink(start, direction, blink_reach(), BLINK_DAMAGE, false)
+	var b_dmg := BLINK_DAMAGE * (CHAIN_DMG_BONUS if _upgrade("su_phantom_chain") else 1.0)
+	var end := _blink(start, direction, blink_reach(), b_dmg, false)
 	s.dash_time = 0.0 # the blink is the move
 	s.invincible = maxf(float(s.invincible), BLINK_GUARD)
 	if _upgrade("su_phantom_cross") and not images.is_empty():
@@ -312,8 +317,9 @@ func shaped(bullet: Dictionary) -> void:
 	if _shadow_copy:
 		bullet.dagger_damage = float(bullet.damage)
 		return
-	# 암살: the first volley after a blink (all its daggers) is a sure crit at +100%.
-	if _assassin_volley:
+	# 암살 (SU2): ALL attacks fired within 1.0s after a blink are sure crits at +100% damage.
+	var ass_active := _assassin_volley or (_upgrade("su_phantom_assassin") and float(s.elapsed) - blink_at <= ASSASSIN_TIME)
+	if ass_active:
 		if not bool(bullet.get("crit", false)):
 			bullet.damage = float(bullet.damage) * (2.0 + 0.01 * s.stat("crit_dmg"))
 			bullet.crit = true
@@ -435,31 +441,42 @@ func _cache_images() -> void:
 	for spot: Vector2 in _image_spots: _image_box = _image_box.expand(spot)
 	_image_box = _image_box.grow(IMAGE_RADIUS + 40.0) # the shot's own radius and a tick's flight
 
-## Enemy shots and the afterimages: a new shot aimed at the ship turns toward the nearest afterimage (a soul: every new shot), and a
-## shot that touches one is gone.
+## Enemy shots and the afterimages:
+## - Soul (영혼 분리 perk) always lures every shot and absorbs hits.
+## - Normal afterimage decoy lure is unlocked via SU4 (`su_phantom_cross`) and ONLY lures shots/enemies
+##   that are closer to the afterimage than to the ship (within LURE_NEAR_RADIUS), absorbing shots that hit it.
 func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 	if images.is_empty(): return false
+	var soul_out := images.any(func(image: Dictionary) -> bool: return bool(image.soul))
+	var lure_enabled := soul_out or _upgrade("su_phantom_cross")
+	if not lure_enabled: return false
 	if not bool(shot.get("lure_seen", false)):
 		shot.lure_seen = true
+		var shot_pos := Vector2(shot.pos)
 		var heading := Vector2(shot.velocity).normalized()
-		var to_ship := Vector2(shot.pos).direction_to(s.player)
-		var soul_out := images.any(func(image: Dictionary) -> bool: return bool(image.soul))
+		var to_ship := shot_pos.direction_to(s.player)
 		if soul_out or heading.dot(to_ship) > LURE_CONE:
+			var ship_d2 := shot_pos.distance_squared_to(Vector2(s.player))
 			var nearest: Dictionary = {}
 			var best := INF
 			for image: Dictionary in images:
 				if soul_out and not bool(image.soul): continue
-				var d: float = Vector2(shot.pos).distance_squared_to(image.pos)
+				var d: float = shot_pos.distance_squared_to(image.pos)
+				if not soul_out:
+					# SU4: only enemies/shots closer to the afterimage than to the ship (and nearby) are deceived!
+					if d >= ship_d2 or d > LURE_NEAR_RADIUS * LURE_NEAR_RADIUS: continue
 				if d < best:
 					best = d
 					nearest = image
 			if not nearest.is_empty():
-				shot.velocity = Vector2(shot.pos).direction_to(nearest.pos) * Vector2(shot.velocity).length()
+				shot.velocity = shot_pos.direction_to(nearest.pos) * Vector2(shot.velocity).length()
 	var at := Vector2(shot.pos)
 	if _image_spots.is_empty() or not _image_box.has_point(at): return false
 	var reach := IMAGE_RADIUS + float(shot.get("radius", 5.0))
-	for spot: Vector2 in _image_spots:
-		if absf(at.x - spot.x) > reach + 30.0 or absf(at.y - spot.y) > reach + 30.0: continue # a tick's flight at most
+	for image: Dictionary in images:
+		if not soul_out and not _upgrade("su_phantom_cross"): continue
+		var spot := Vector2(image.pos)
+		if absf(at.x - spot.x) > reach + 30.0 or absf(at.y - spot.y) > reach + 30.0: continue
 		if Geometry2D.get_closest_point_to_segment(spot, previous, at).distance_squared_to(spot) <= reach * reach: return true
 	return false
 

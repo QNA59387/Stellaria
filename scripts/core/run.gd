@@ -2528,7 +2528,7 @@ func _render_identity() -> void:
 	ReportStyle.tile(tiles, "생존 시간", "%.1f초" % state.elapsed, Color(0.28, 0.85, 1.0))
 	ReportStyle.tile(tiles, "레벨", "LV.%d" % state.level, Color(1.0, 0.78, 0.3))
 	var card := ReportStyle.entry_card(modal_column)
-	var name_field := ReportStyle.entry_line(card, "닉네임", "필수", false, true, "한글 2~4자")
+	var name_field := ReportStyle.entry_line(card, "닉네임", "필수", false, true, "한글·영어·숫자 2~12자")
 	name_field.text = result.player_name
 	name_field.max_length = ResultFlow.NAME_LIMIT
 	result_input = name_field
@@ -2538,7 +2538,7 @@ func _render_identity() -> void:
 	# until ENTER or a click. ESC has no meaning on this page (source result state).
 	result_input.gui_input.connect(func(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled())
-	var hint := ReportStyle.label(modal_column, "랭킹에 보일 닉네임 · 한글 2~4자 · ENTER로 저장", 18, ReportStyle.MUTED)
+	var hint := ReportStyle.label(modal_column, "랭킹에 보일 닉네임 · 한글·영어·숫자 2~12자 · ENTER로 저장", 18, ReportStyle.MUTED)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result_message = Label.new()
 	result_message.text = result.message

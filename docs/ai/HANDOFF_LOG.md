@@ -2983,3 +2983,19 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of the final economy, star milestones, and 30-day Pro Pass.
 - Recommended model: Gemini 4 Neon (Medium).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — ZEPHYR-SU-REWORK-AND-RANKING-NICKNAME — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Rework Zephyr (`phantom`) Start Upgrades 1, 2, and 4 (distance/damage on SU1, all attacks within 1.0s crit+100% on SU2, move afterimage decoy lure to SU4 restricted to nearby shots closer to the afterimage) and allow Korean, English, and digits (2..12 chars) in ranking nicknames.
+- Completed:
+  1. Zephyr (`scripts/ships/phantom.gd`, `scripts/core/start_upgrades.gd`): Added `+30%` blink reach & `+40%` blink slash damage to SU1 (`su_phantom_chain`), expanded SU2 (`su_phantom_assassin`) from first volley to ALL attacks within `1.0s` after blink, moved normal afterimage shot lure/absorb into SU4 (`su_phantom_cross`) gated to shots closer to the afterimage than the ship within `360px` (`perk_phantom_split` soul unchanged).
+  2. Ranking Nickname (`scripts/meta/result_flow.gd`, `scripts/core/run.gd`): Expanded `NAME_LIMIT` to 12 and allowed completed Hangul (`가-힣`), English (`A-Z`, `a-z`), and digits (`0-9`) in `valid_name()` and UI placeholders/hints.
+- Files changed: `scripts/ships/phantom.gd`, `scripts/core/start_upgrades.gd`, `scripts/meta/result_flow.gd`, `scripts/core/run.gd`, `tests/phantom_test.gd`, `tests/ui_input_gate_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `phantom_test`, `ui_input_gate_test`, `start_upgrades_v2_test`.
+- Results: 187 scripts 0 errors; `phantom_test` 54/0, `ui_input_gate_test` 120/0, `start_upgrades_v2_test` 194/0.
+- Known issues: None.
+- Not verified: Live playtest feel of Zephyr's updated SU1/SU2/SU4.
+- Recommended next action: Await user selection among the proposed new ship concepts & unlock tiers.
+- Recommended model: Gemini 4 Neon (Medium) for tuning; Gemini 4 Neon (High) if implementing new ships.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

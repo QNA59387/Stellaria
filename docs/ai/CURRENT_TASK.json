@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Capped Divine chest gems at 20, moved ship level-up gems strictly to every 5 levels, added 1..3 star milestones per difficulty (30/50/100+ gems), expanded achievements to 29, preserved F2P daily/mail/free-pass gems, and added 30-day automatic Season Pass resets on claude/project-thread-3jk0w6.",
+    "scope": "Reworked Zephyr SU1 (+30% distance/+40% dmg), SU2 (all attacks within 1s crit +100%), SU4 (nearest-only afterimage decoy lure), and allowed Korean/English/digits (2..12 chars) for ranking nicknames on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

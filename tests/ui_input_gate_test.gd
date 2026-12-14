@@ -377,12 +377,12 @@ func verify() -> void:
 	check(run.result.page == "identity" and current_scene == run and focus_owner() == run.result_input,"ENTER always opens the record entry; the field has focus")
 	check(fits(run.modal_column),"the record entry is on screen")
 	# Record entry with real keys and clicks (P0-03: one nickname field, no student ID step).
-	type_text("Ga"); await process_frame # LineEdit reports typed text at the end of the frame.
-	type_text("te"); await process_frame
-	check(run.result_input.text == "Gate","the nickname field takes letters typed right away")
+	type_text("G!"); await process_frame # LineEdit reports typed text at the end of the frame.
+	check(run.result_input.text == "G!","the nickname field takes letters typed right away")
 	run.result.last_submit = -1000.0 # A person needs longer than the 0.25 s double-ENTER guard.
 	press(KEY_ENTER); await frames()
-	check(run.result.page == "identity" and not run.result.saved and run.result.message == ResultFlow.NAME_RULE and focus_owner() == run.result_input,"ENTER with a Latin nickname is refused once and the field keeps focus (2026-10-29 rule)")
+	check(run.result.page == "identity" and not run.result.saved and run.result.message == ResultFlow.NAME_RULE and focus_owner() == run.result_input,"ENTER with invalid symbols is refused and the field keeps focus")
+	check(ResultFlow.valid_name("홍길동") and ResultFlow.valid_name("Gate") and ResultFlow.valid_name("별사냥01") and ResultFlow.valid_name("Star77") and not ResultFlow.valid_name("ㄱ은찬") and not ResultFlow.valid_name("G!"), "ranking nicknames allow Korean, English, and digits (2..12 chars)")
 	run.result_input.text = ""
 	press(KEY_ESCAPE); await frames()
 	type_text("Ab"); await process_frame

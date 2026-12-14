@@ -91,40 +91,60 @@ func verify() -> void:
 	check(s.invincible >= Phantom.BLINK_GUARD - 0.001, "0.4 s untouchable")
 	check(absf((cells_before - s.stamina) - s.DASH_COST) < 0.5, "one cell (a tick of regen aside)")
 	check(m.images.size() == 1 and Vector2(m.images[0].pos).distance_to(Vector2(640, 560)) < 1.0, "an afterimage where it was")
-	# --- afterimages draw fire, take shots and burst ------------------------------------------------------------------------
+	# --- afterimages burst by default; decoy lure + absorb are unlocked on SU4 (su_phantom_cross) for nearby shots only ---
 	s.invincible = 0.0
-	var lured := enemy_shot(s, Vector2(640, 200), Vector2(0, 0)) # placed, then aimed below
-	lured.velocity = Vector2(lured.pos).direction_to(s.player) * 300.0
-	step(s, 1.0 / 60.0, false)
 	var image_at := Vector2(m.images[0].pos)
-	check(Vector2(lured.velocity).normalized().dot(Vector2(lured.pos).direction_to(image_at)) > 0.99, "a shot aimed at the ship turns to the afterimage")
-	var eaten := enemy_shot(s, image_at + Vector2(0, -12), Vector2(0, 200))
-	step(s, 0.1, false)
-	check(not s.hostile.has(eaten), "a shot that touches it is gone")
+	var not_lured := enemy_shot(s, image_at + Vector2(0, 60), Vector2(0, 0))
+	not_lured.velocity = Vector2(not_lured.pos).direction_to(s.player) * 300.0
+	step(s, 1.0 / 60.0, false)
+	check(s.hostile.has(not_lured), "without SU4 afterimage does not lure/eat shots")
 	var near_image := rock(s, image_at + Vector2(50, 0))
 	step(s, Phantom.IMAGE_TIME, false)
 	check(m.images.is_empty() and near_image.hp < near_image.max_hp, "it bursts at the end")
-	# --- 연속 섬광 ---------------------------------------------------------------------------------------------------------
+	# SU4 decoy lure: lures shots closer to the afterimage than the ship, ignores far/player-closer shots!
+	var s4 := fresh("su_phantom_cross")
+	var m4: RefCounted = s4.ship_module
+	s4.try_dash(Vector2(0, -1), Vector2(640, 300))
+	step(s4, 1.0 / 60.0, false) # player now at (640, 400), afterimage at (640, 560)
+	var img4 := Vector2(m4.images[0].pos)
+	var close_shot := enemy_shot(s4, img4 + Vector2(0, 90), Vector2(0, 0)) # 90px from image vs 250px from ship
+	close_shot.velocity = Vector2(close_shot.pos).direction_to(s4.player) * 300.0
+	var far_shot := enemy_shot(s4, Vector2(640, 220), Vector2(0, 0)) # 180px from ship vs 340px from image (closer to ship!)
+	far_shot.velocity = Vector2(far_shot.pos).direction_to(s4.player) * 300.0
+	step(s4, 1.0 / 60.0, false)
+	check(Vector2(close_shot.velocity).normalized().dot(Vector2(close_shot.pos).direction_to(img4)) > 0.99, "SU4 lures shots closer to the afterimage")
+	check(Vector2(far_shot.velocity).normalized().dot(Vector2(far_shot.pos).direction_to(s4.player)) > 0.99, "SU4 does NOT lure shots closer to the ship")
+	var eaten := enemy_shot(s4, img4 + Vector2(0, -12), Vector2(0, 200))
+	step(s4, 0.1, false)
+	check(not s4.hostile.has(eaten), "SU4 afterimage absorbs shots that touch it")
+	# --- 연속 섬광 (SU1: +1 cell, +30% distance, +40% blink dmg, kill refund) ---------------------------------------------
 	s = fresh("su_phantom_chain")
 	m = s.ship_module
 	check(is_equal_approx(s.max_stamina() / s.CELL, 5.0), "연속 섬광: five cells")
+	check(absf(m.blink_reach() - Phantom.BLINK * Phantom.CHAIN_REACH_BONUS) < 0.5, "연속 섬광: blink distance +30%")
 	var weak := rock(s, Vector2(640, 480), 1.0)
+	var tough := rock(s, Vector2(640, 420), 5000.0)
 	s.stamina = s.max_stamina()
 	s.try_dash(Vector2(0, -1), Vector2(640, 300))
 	step(s, 1.0 / 60.0, false)
 	check(weak.hp <= 0.0 and s.stamina >= s.max_stamina() - 0.5, "a blink that kills gives its cell back")
-	# --- 암살 ------------------------------------------------------------------------------------------------------------------
+	check(absf((tough.max_hp - tough.hp) - s.attack_damage() * Phantom.BLINK_DAMAGE * Phantom.CHAIN_DMG_BONUS) < 1.5, "연속 섬광: blink slash damage +40%")
+	# --- 암살 (SU2: ALL attacks within 1.0s after blink are sure crit +100% dmg) -------------------------------------------
 	s = fresh("su_phantom_assassin")
 	m = s.ship_module
 	var far := rock(s, Vector2(640, 60)) # out of the daggers' reach: they stay in flight to be looked at
 	s.try_dash(Vector2(1, 0), Vector2(640, 300))
-	step(s, 0.3, true, Vector2(far.pos))
+	step(s, 0.25, true, Vector2(far.pos))
 	var sure: Array = s.bullets.filter(func(b: Dictionary) -> bool: return String(b.get("style", "")) == "phantom")
 	var plain: float = s.attack_damage() * float(s.ShipKits.weapon("phantom").damage)
-	check(sure.size() == 4 and sure.all(func(b: Dictionary) -> bool: return bool(b.crit) and absf(float(b.damage) - plain * 2.0 * 2.0) < 0.05), "암살: the volley after a blink is all sure crits at +100%% (%d)" % sure.size())
+	check(sure.size() == 4 and sure.all(func(b: Dictionary) -> bool: return bool(b.crit) and absf(float(b.damage) - plain * 2.0 * 2.0) < 0.05), "암살: first volley after blink is all sure crits at +100%% (%d)" % sure.size())
 	s.bullets.clear()
-	step(s, 0.6, true, Vector2(far.pos))
-	check(not s.bullets.is_empty() and s.bullets.all(func(b: Dictionary) -> bool: return not bool(b.get("crit", false))), "only that volley")
+	step(s, 0.55, true, Vector2(far.pos)) # t=0.80s (still within 1.0s window -> second volley also sure crit +100%!)
+	var sure2: Array = s.bullets.filter(func(b: Dictionary) -> bool: return String(b.get("style", "")) == "phantom")
+	check(not sure2.is_empty() and sure2.all(func(b: Dictionary) -> bool: return bool(b.crit) and absf(float(b.damage) - plain * 2.0 * 2.0) < 0.05), "암살: ALL attacks within 1.0s after blink stay sure crit +100%")
+	s.bullets.clear()
+	step(s, 0.85, true, Vector2(far.pos)) # past 1.0s -> back to normal
+	check(not s.bullets.is_empty() and s.bullets.all(func(b: Dictionary) -> bool: return not bool(b.get("crit", false))), "암살: after 1.0s attacks return to normal")
 	# --- 번개 잔상 ----------------------------------------------------------------------------------------------------------
 	s = fresh("su_phantom_storm")
 	m = s.ship_module

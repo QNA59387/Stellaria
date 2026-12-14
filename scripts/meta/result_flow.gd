@@ -6,8 +6,8 @@ extends RefCounted
 ## P0-03 (MASTER_PLAN_V2): the school event's five-digit student ID step is gone; the release game asks for a nickname only,
 ## and the nickname is required because it is now the only thing that tells two players apart in the ranking.
 const Badges = preload("res://scripts/meta/badges.gd")
-const NAME_LIMIT := 4 # 2026-10-29 (user): at most four characters, whole Korean syllables only (kept for the nickname)
-const NAME_RULE := "닉네임은 완성된 한글 2~4자로 입력해주세요. (예: 별사냥)"
+const NAME_LIMIT := 12 # Korean syllables, English letters, and digits allowed (2..12 chars)
+const NAME_RULE := "닉네임은 한글·영어·숫자 2~12자로 입력해주세요. (예: 별사냥01, Star7)"
 const SUBMIT_GUARD := 0.25 # An IME can deliver ENTER twice; only one press per 0.25 s counts.
 
 var page := "stats"        # "stats" or "identity"
@@ -86,11 +86,14 @@ func save(s: RefCounted, store: RefCounted, catalog: Dictionary) -> bool:
 	page = "stats"
 	return true
 
-## Two to four whole Korean syllables (the user's 2026-10-29 name rule, kept for the nickname): 김은찬 yes, ㄱ은찬, 김a or empty no.
+## Two to twelve characters: completed Korean syllables (가..힣), English letters (A-Z, a-z), or digits (0-9).
 static func valid_name(text: String) -> bool:
 	var name := text.strip_edges()
 	if name.length() < 2 or name.length() > NAME_LIMIT: return false
 	for k in name.length():
 		var code := name.unicode_at(k)
-		if code < 0xAC00 or code > 0xD7A3: return false
+		var is_kor := code >= 0xAC00 and code <= 0xD7A3
+		var is_eng := (code >= 0x41 and code <= 0x5A) or (code >= 0x61 and code <= 0x7A)
+		var is_num := code >= 0x30 and code <= 0x39
+		if not (is_kor or is_eng or is_num): return false
 	return true
