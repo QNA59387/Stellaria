@@ -165,10 +165,7 @@ static func step(s: RefCounted) -> void:
 	if absf(change) < 0.001: return
 	s.max_hp = float(s.max_hp) + change
 	s.focus_hp_bonus = want
-	if change > 0.0 and float(s.elapsed) <= 0.1 and int(s.hits_taken) == 0:
-		s.hp = minf(float(s.max_hp), float(s.hp) + change) # Start sortie at 100% HP when focus activates on frame 1!
-	else:
-		s.hp = minf(float(s.hp), float(s.max_hp)) # the room only, no heal (a free 30% heal after every quiet spell would be farmed)
+	s.hp = minf(float(s.hp), float(s.max_hp)) # the room only, no heal (a free 30% heal after every quiet spell would be farmed)
 
 ## A shotgun pellet's damage by how far it has flown (타이탄): full up to falloff[0] px, then down to falloff[2] of it at falloff[1].
 static func range_factor(bullet: Dictionary) -> float:

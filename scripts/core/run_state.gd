@@ -2596,6 +2596,10 @@ func apply_ship(id: Variant) -> bool:
 	attribute = String(ship.attr)
 	stamina = max_stamina()
 	ship_module = ShipModules.make(self, ship_id)
+	# Activate initial focus ceiling immediately at sortie start so Orion starts at 100% HP (195/195) cleanly.
+	ShipKits.step(self)
+	if focus_hp_bonus > 0.0:
+		hp = max_hp
 	_enforce_ship_caps()
 	return true
 

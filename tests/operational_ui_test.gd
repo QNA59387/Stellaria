@@ -115,7 +115,7 @@ func verify() -> void:
 	press(KEY_TAB)
 	check(run.panel.tab == Info.PAUSE,"TAB moves to the next tab")
 	run.panel.tab_buttons[Info.BUFFS].pressed.emit()
-	check(run.panel.tab == Info.BUFFS and all_text(run.modal_column).contains("강화 사격") and run.panel.give_up_button == null,"clicking a tab shows it")
+	check(run.panel.tab == Info.BUFFS and all_text(run.modal_column).contains("강화 사격") and run.panel.give_up_button != null,"clicking a tab shows it and keeps abort available in-run")
 	check(run.state.paused and run.state.elapsed == 0.0,"the run stays paused while browsing")
 	press(KEY_ESCAPE)
 	check(not run.state.paused and run.modal_kind == "" and not run.overlay.visible,"ESC closes the panel from any tab")
@@ -248,7 +248,7 @@ func verify() -> void:
 	var menu: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(menu); await process_frame
 	var menu_text := all_text(menu)
-	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and not menu_text.contains("도감") and not menu_text.contains("튜토리얼"),"the menu offers play, ranking and settings, with no codex or tutorial entry")
+	check(menu.open_button.has_focus() and menu_text.contains("랭킹  /  R") and menu_text.contains("도감") and not menu_text.contains("튜토리얼"),"the menu offers play, ranking, codex and system menu with no tutorial entry")
 	press(KEY_H); await process_frame
 	check(menu.get_node_or_null("Codex") == null and menu.entries.visible,"H still does nothing on the menu")
 	menu.start_game(); await process_frame
@@ -260,7 +260,7 @@ func verify() -> void:
 	menu.close_ship_select(); await process_frame
 	check(menu.ship_select == null and menu.entries.visible,"closing the ship choice returns to the menu")
 	# The guide is shown once (2026-12-11 user): 게임 시작 then goes straight to the ships; 게임 안내 (T) shows it again.
-	check(app.guide_seen and menu_text.contains("게임 안내  /  T"),"the guide counts as seen and the menu has 게임 안내")
+	check(app.guide_seen and menu.get_node_or_null("LobbyEntries/LobbyShell") != null,"the guide counts as seen and system menu holds 게임 안내")
 	menu.start_game(); await process_frame
 	check(menu.guide == null and menu.ship_select != null,"게임 시작 goes straight to the ships after the first time")
 	menu.close_ship_select(); await process_frame

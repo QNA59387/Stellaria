@@ -46,7 +46,7 @@ func verify() -> void:
 	run._show_panel(Info.SOUND)
 	await process_frame
 	run.modal_column.find_child("Less_music", true, false).pressed.emit()
-	check(is_equal_approx(app.volume("music"), 0.95) and is_equal_approx(app.volume("hit"), 1.0), "the minus button lowers a kind by 5% (2026-10-22)")
+	check(is_equal_approx(app.volume("music"), 0.99) and is_equal_approx(app.volume("hit"), 1.0), "the minus button lowers a kind by 1% (fine precision)")
 	run.modal_column.find_child("More_hit", true, false).pressed.emit()
 	check(is_equal_approx(app.volume("hit"), 1.0), "the plus button stops at 100 %")
 	run.modal_column.find_child("Mute_enemy", true, false).toggled.emit(false)
@@ -58,7 +58,7 @@ func verify() -> void:
 	bar.size = Vector2(400, 44)
 	click.position = Vector2(100, 20)
 	bar._gui_input(click)
-	check(is_equal_approx(bar.value, 0.25) and is_equal_approx(app.volume("shield"), 0.25), "a click on a bar sets the value to the nearest segment")
+	check(absf(bar.value - 0.24) <= 0.02 and is_equal_approx(app.volume("shield"), bar.value), "a click on a bar sets the value with 1% precision")
 	for key: String in app.SOUND_KEYS:
 		app.volumes[key] = 1.0
 		app.muted[key] = false

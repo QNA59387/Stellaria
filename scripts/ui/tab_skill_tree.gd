@@ -258,8 +258,8 @@ func _draw_graph() -> void:
 	c.draw_circle(origin, 20.0 * _zoom, Color(0.10, 0.16, 0.30, 0.96))
 	c.draw_arc(origin, 20.0 * _zoom, 0.0, TAU, 32, Color("7ce8ff"), 2.2 * _zoom, true)
 	var font := Fonts.ui_bold()
-	var core_fs := maxi(9, int(round(11.0 * _zoom)))
-	c.draw_string(font, origin + Vector2(-18.0 * _zoom, 4.0 * _zoom), "CORE", HORIZONTAL_ALIGNMENT_CENTER, 36.0 * _zoom, core_fs, Color("c8f4ff"))
+	var core_fs := maxi(8, int(round(10.0 * _zoom)))
+	c.draw_string(font, origin + Vector2(-28.0 * _zoom, 4.0 * _zoom), "CORE", HORIZONTAL_ALIGNMENT_CENTER, 56.0 * _zoom, core_fs, Color("c8f4ff"))
 
 	# 3. Draw every skill node
 	for nd: Dictionary in SkillTree.NODES:

@@ -114,3 +114,12 @@ and the two new score-linked cards remain allowed in 대결 by default (open for
   - Remove the 10-minute match time limit; death = defeat.
   - Amplify enemy scaling over time so matches naturally reach a decisive finish.
   - Even after the opponent dies and victory is decided, allow the surviving player to keep playing if they choose to continue.
+- **Online Co-op Host Migration & Pause Policy** (recorded 2026-12-14):
+  - If the host leaves mid-match in online co-op, the match must NOT end; host authority migrates to another connected player seamlessly.
+  - In online co-op with human teammates, ESC / pause only freezes the shared field when EVERY alive teammate is in pause state (whereas local co-op with bots allows immediate ESC / light pause by the solo human).
+- **Random Online Matchmaking (Versus & Co-op)** (recorded 2026-12-14):
+  - Estimate and display live queue wait time based on active online players in queue.
+  - Match players with similar meta upgrade / ship progression power (upgrade-weighted MMR) for fair Versus & Co-op matches.
+- **3D Ship Skin Tier Policy** (recorded 2026-12-14 — do not build skins until 3D migration):
+  - Low-tier skins: palette / hull color swaps.
+  - High-tier skins: full custom death FX, bullet art, ship 3D mesh/model, and ultimate FX. Only the empty **Ship Skin Box** placeholder UI is present until 3D conversion.
