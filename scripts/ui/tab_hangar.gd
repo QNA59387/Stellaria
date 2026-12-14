@@ -10,12 +10,15 @@ const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
 const Economy = preload("res://scripts/meta/economy.gd")
 const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
 const Achievements = preload("res://scripts/meta/achievements.gd")
+const ShipTraits = preload("res://scripts/meta/ship_traits.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
 
 signal meta_changed
 signal ship_equipped(ship_id: String)
 
 var _selected := "orion"
+var _right_mode := 0 # 0: 시작 업그레이드 5종, 1: 레벨 특성 6종 (Lv.5~30)
+var _right_tab_row: HBoxContainer
 var _roster_grid: GridContainer
 var _portal: Control
 var _name_lbl: Label
@@ -138,12 +141,9 @@ func _build() -> void:
 	rcol.add_theme_constant_override("separation", 8)
 	right_panel.add_child(rcol)
 
-	var rhead := Label.new()
-	rhead.text = "시작 업그레이드 5종 (4번 Lv.10 · 5번 Lv.20 해금)"
-	rhead.add_theme_font_override("font", Fonts.ui_bold())
-	rhead.add_theme_font_size_override("font_size", 16)
-	rhead.add_theme_color_override("font_color", pal.accent2)
-	rcol.add_child(rhead)
+	_right_tab_row = HBoxContainer.new()
+	_right_tab_row.add_theme_constant_override("separation", 8)
+	rcol.add_child(_right_tab_row)
 
 	_su_box = VBoxContainer.new()
 	_su_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -248,42 +248,89 @@ func refresh() -> void:
 			albl.add_theme_color_override("font_color", Color("ff9e5e"))
 			_action_row.add_child(albl)
 
-	# 5 Start Upgrade Slots
+	# Right panel mode switcher: [시작 업그레이드 5종] vs [레벨 특성 6종]
+	for c: Node in _right_tab_row.get_children(): c.queue_free()
+	var mode_labels := ["시작 업그레이드 (5종)", "레벨 특성 6종 (Lv.5~30)"]
+	for mi in 2:
+		var mb := Button.new()
+		mb.text = mode_labels[mi]
+		mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mb.custom_minimum_size = Vector2(0, 34)
+		var m_sel := mi == _right_mode
+		LobbyTheme.style_button(mb, Color(pal.accent, 0.42 if m_sel else 0.14), Color(pal.accent2) if m_sel else Color(pal.accent, 0.4), Color.WHITE, 8, 14)
+		mb.pressed.connect(func() -> void:
+			_right_mode = mi
+			refresh())
+		_right_tab_row.add_child(mb)
+
 	for c: Node in _su_box.get_children(): c.queue_free()
-	var ups := StartUpgrades.of(_selected)
-	for i in ups.size():
-		var u: Dictionary = ups[i]
-		var req_lv := StartUpgrades.unlock_level_of(u, i)
-		var u_open := StartUpgrades.unlocked(_selected, String(u.id), lv, App.unlock_all_ships)
-		var card := PanelContainer.new()
-		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var bd: Color = Color("ffdf7a") if req_lv >= 20 else (Color(pal.accent2) if req_lv >= 10 else Color(pal.accent, 0.45))
-		if not u_open: bd = Color(0.45, 0.45, 0.55, 0.45)
-		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.85 if u_open else 0.55), bd, 2 if req_lv >= 10 else 1, 8, 10, 6))
-		_su_box.add_child(card)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 2)
-		card.add_child(v)
-		var h := HBoxContainer.new()
-		v.add_child(h)
-		var t := Label.new()
-		t.text = "%d. %s" % [i + 1, String(u.name)]
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.add_theme_font_override("font", Fonts.ui_bold())
-		t.add_theme_font_size_override("font_size", 15)
-		t.add_theme_color_override("font_color", Color.WHITE if u_open else Color(0.65, 0.68, 0.78))
-		h.add_child(t)
-		var badge := Label.new()
-		badge.text = ("해금됨" if u_open else "잠김 · Lv.%d" % req_lv) if req_lv > 1 else "기본"
-		badge.add_theme_font_size_override("font_size", 12)
-		badge.add_theme_color_override("font_color", Color("7dffb0") if u_open else Color("ff8090"))
-		h.add_child(badge)
-		var d := Label.new()
-		d.text = String(u.desc)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.add_theme_font_size_override("font_size", 12)
-		d.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96) if u_open else Color(0.58, 0.6, 0.7))
-		v.add_child(d)
+	if _right_mode == 0:
+		var ups := StartUpgrades.of(_selected)
+		for i in ups.size():
+			var u: Dictionary = ups[i]
+			var req_lv := StartUpgrades.unlock_level_of(u, i)
+			var u_open := StartUpgrades.unlocked(_selected, String(u.id), lv, App.unlock_all_ships)
+			var card := PanelContainer.new()
+			card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			var bd: Color = Color("ffdf7a") if req_lv >= 20 else (Color(pal.accent2) if req_lv >= 10 else Color(pal.accent, 0.45))
+			if not u_open: bd = Color(0.45, 0.45, 0.55, 0.45)
+			card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.85 if u_open else 0.55), bd, 2 if req_lv >= 10 else 1, 8, 10, 6))
+			_su_box.add_child(card)
+			var v := VBoxContainer.new()
+			v.add_theme_constant_override("separation", 2)
+			card.add_child(v)
+			var h := HBoxContainer.new()
+			v.add_child(h)
+			var t := Label.new()
+			t.text = "%d. %s" % [i + 1, String(u.name)]
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.add_theme_font_override("font", Fonts.ui_bold())
+			t.add_theme_font_size_override("font_size", 15)
+			t.add_theme_color_override("font_color", Color.WHITE if u_open else Color(0.65, 0.68, 0.78))
+			h.add_child(t)
+			var badge := Label.new()
+			badge.text = ("해금됨" if u_open else "잠김 · Lv.%d" % req_lv) if req_lv > 1 else "기본"
+			badge.add_theme_font_size_override("font_size", 12)
+			badge.add_theme_color_override("font_color", Color("7dffb0") if u_open else Color("ff8090"))
+			h.add_child(badge)
+			var d := Label.new()
+			d.text = String(u.desc)
+			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			d.add_theme_font_size_override("font_size", 12)
+			d.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96) if u_open else Color(0.58, 0.6, 0.7))
+			v.add_child(d)
+	else:
+		var tlist := ShipTraits.of(_selected)
+		for entry: Dictionary in tlist:
+			var req_lv := int(entry.lv)
+			var t_open := lv >= req_lv
+			var card := PanelContainer.new()
+			card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			var bd: Color = Color("52f497") if t_open else Color(0.45, 0.45, 0.55, 0.45)
+			card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.88 if t_open else 0.52), bd, 2 if t_open else 1, 8, 10, 5))
+			_su_box.add_child(card)
+			var v := VBoxContainer.new()
+			v.add_theme_constant_override("separation", 1)
+			card.add_child(v)
+			var h := HBoxContainer.new()
+			v.add_child(h)
+			var t := Label.new()
+			t.text = "Lv.%d  %s" % [req_lv, String(entry.name)]
+			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			t.add_theme_font_override("font", Fonts.ui_bold())
+			t.add_theme_font_size_override("font_size", 14)
+			t.add_theme_color_override("font_color", Color("ffdf7a") if t_open else Color(0.65, 0.68, 0.78))
+			h.add_child(t)
+			var badge := Label.new()
+			badge.text = "활성화" if t_open else "잠김 · Lv.%d" % req_lv
+			badge.add_theme_font_size_override("font_size", 12)
+			badge.add_theme_color_override("font_color", Color("52f497") if t_open else Color("ff8090"))
+			h.add_child(badge)
+			var d := Label.new()
+			d.text = String(entry.desc)
+			d.add_theme_font_size_override("font_size", 12)
+			d.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98) if t_open else Color(0.58, 0.60, 0.70))
+			v.add_child(d)
 
 	_ult_lbl.text = "궁극기 · " + Ships.ultimate_text(_selected)
 

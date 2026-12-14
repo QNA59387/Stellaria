@@ -2594,3 +2594,31 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User reviews screenshots & playtests Bundles A & B, then approves D2 (Impossible Bosses) / D8 (84 Ship Level Traits) if desired.
 - Recommended model: User review & playtest next; then Gemini 4 Neon (High) or Claude Opus.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P4-03..05 impossible bosses & P8-09 84 ship level traits — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Complete the final two remaining PC single-player bundles (`P4-03..05` Impossible Bosses and `P8-09` 84 Ship Level Traits) so every non-online, non-mobile feature in `MASTER_PLAN_V2` is implemented, tested, and committed on `claude/project-thread-3jk0w6`.
+- Completed:
+  - **Bundle C.1 (`P4-03..05` Impossible Bosses)**:
+    - `scripts/combat/boss_patterns.gd`: Added separate `IMP_PATTERNS` (`#26 차원 추격자 소환`, `#27 공허 무적 결계`, `#28 공허 소멸`), `IMP_PHASE_PATTERNS`, and `IMP_FIRST` without altering base Easy/Normal/Hard tables.
+    - `scripts/combat/boss_flow.gd`: Added `is_impossible()`, `max_phases()`, `phase_thresholds()` (+1 phase on Impossible: Mid Boss 3 phases at 66%/33%, Evolved Final Boss 4 phases at 50%), and `imp_invuln` timer decay.
+    - `scripts/combat/boss_special.gd`: Checked `imp_invuln` inside `shielded()` and added `spawn_imp_cutter()` for warning-locked summoned `kind 26` cutters.
+    - `scripts/combat/boss_moves.gd`: Implemented `#26` (2..3 cutters), `#27` (8s invuln + 3 pink parryable resonance orbs), `#28` (3.2s cyan sanctuary safe zone + lethal hit outside respecting revives), plus Impossible telegraph ×0.85 and rest ×0.78 scaling.
+    - `scripts/core/run_state.gd`: Added universal dash-parry `try_dash_parry(from_pos, to_pos)` usable by all 14 ships (including Phantom blink & Swift parry), reflecting pink orbs to shatter `imp_invuln`, deal 6% boss max HP, expose 3.5s weak window, and refund 1 dash cell.
+    - `scripts/combat/world.gd`: Rendered glowing pink parryable resonance orbs and hexagonal boss invulnerability barrier with prompt.
+    - `tests/impossible_boss_test.gd` (57/0, verifies all 14 ships dash-parry).
+  - **Bundle C.2 (`P8-09` 84 Ship Level Traits)**:
+    - `scripts/meta/ship_traits.gd`: 14 ships × 6 milestones (Lv.5/10/15/20/25/30) = 84 unique thematic level traits (data-driven dict, Lv.1..4 empty parity).
+    - `scripts/meta/meta_profile.gd`: Stacked `ShipTraits.active_mods()` into `run_mods()`.
+    - `scripts/ui/tab_hangar.gd` & `tests/lobby_capture.gd`: Added `[시작 업그레이드 (5종) | 레벨 특성 6종 (Lv.5~30)]` toggle in Hangar and visually verified via hidden capture (`validation/lobby_6_hangar_traits.png`).
+    - `tests/ship_traits_test.gd` (367/0).
+- Files changed: `scripts/combat/{boss_patterns,boss_flow,boss_special,boss_moves,world}.gd`, `scripts/core/run_state.gd`, `scripts/meta/{ship_traits,meta_profile}.gd`, `scripts/ui/tab_hangar.gd`, `tests/{impossible_boss_test,ship_traits_test,lobby_capture}.gd`, `docs/ai/{HANDOFF_LOG,PROJECT_STATE,TASKS,CURRENT_TASK}.*`.
+- Tests performed:
+  - Focused: `impossible_boss_test` 57/0, `ship_traits_test` 367/0, `boss_patterns_test` 31/0, `boss_moves_test` 182/0, `boss_integration_test` 100/0, `meta_system_test` 69/0, `lobby_ui_test` 22/0, `ship_branch_lint_test` 16/0.
+  - Full headless regression `tests/run_all.sh -j 6 -t 360` (`validation/regress/20261214-151336`): **154 suites, 7,380 checks, 0 new failures** (only pre-existing `perf_boss_pixel_test`, `special_click_test`; `spectre_test` passed solo 66/0; `ship_snapshot_test` 129/0).
+- Results: All PC single-player features (excluding online multiplayer servers & mobile porting) are complete, tested, and visually verified.
+- Known issues: None.
+- Not verified: Human live playtest of Impossible Bosses & 84 Ship Level Traits balance feel.
+- Recommended next action: User playtests the completed PC single-player build on `claude/project-thread-3jk0w6` and adjusts any feel/balance numbers, or starts online server deployment (`P0-03`/`P10`/`P11-04..06`/`P12-03..04`) / mobile porting (`P9`/`P13`).
+- Recommended model: User playtest next; then Gemini 4 Neon (High) / Claude Opus (High) alternating per bundle.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

@@ -44,6 +44,10 @@ func capture_all() -> void:
 
 	menu.switch_tab(3)
 	await _snap("res://validation/lobby_3_hangar.png")
+	if menu._tab_views.has(3):
+		menu._tab_views[3]._right_mode = 1
+		menu._tab_views[3].refresh()
+		await _snap("res://validation/lobby_6_hangar_traits.png")
 
 	menu.switch_tab(4)
 	await _snap("res://validation/lobby_4_shop.png")

@@ -11,6 +11,7 @@ const SkillTree = preload("res://scripts/meta/skill_tree.gd")
 const Chests = preload("res://scripts/meta/chests.gd")
 const Achievements = preload("res://scripts/meta/achievements.gd")
 const DailyShop = preload("res://scripts/meta/daily_shop.gd")
+const ShipTraits = preload("res://scripts/meta/ship_traits.gd")
 
 static func ensure(profile: Dictionary) -> Dictionary:
 	if not profile.has("coins"): profile["coins"] = 0
@@ -41,8 +42,10 @@ static func ensure(profile: Dictionary) -> Dictionary:
 static func run_mods(profile: Dictionary, ship_id: String) -> Dictionary:
 	ensure(profile)
 	var combined: Dictionary = {}
+	var slv := MetaProgression.ship_level(profile, ship_id)
 	var sources: Array = [
-		MetaProgression.ship_level_mods(MetaProgression.ship_level(profile, ship_id)),
+		MetaProgression.ship_level_mods(slv),
+		ShipTraits.active_mods(ship_id, slv),
 		BaseUpgrades.stat_mods(profile),
 		SkillTree.stat_mods(profile),
 	]
