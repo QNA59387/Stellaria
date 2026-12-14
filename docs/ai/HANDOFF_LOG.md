@@ -2460,3 +2460,17 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
   with a full regression and a fresh-context review) — so no playable 협동 yet; P12-03/04 need the server and two devices.
 - Recommended next action: P12-01 as its own bundle, after the user's D7 / 3-2 #50 check.
 - Git commit or working-tree state: branch claude/master-plan-remaining.
+
+## 2026-12-14 — Hand-off to the next agent — Claude Opus 5.5 (Claude Duet thread)
+
+- Objective: the owner's 2026-12-14 message: their Claude limit is used up and they are moving Stellaria to another agent, so
+  everything done so far goes to GitHub with notes another agent can pick up from.
+- Completed: docs/ai/HANDOFF_FOR_NEXT_AGENT.md (branches and what each holds, engine and test commands, known failing and flaky
+  suites, the latest builds with their default values, the proposed P5-02 design, decisions D1-D9 and the ship-branch values,
+  playtest items, what is left, the owner's own steps). VERSUS_COOP_D7 and TASKS updated: P5-02 score-linked cards are wanted
+  (owner, 2026-12-13) but not built. PROJECT_STATE lines for P12-02 and this hand-off.
+- Not done and why: P5-02 score-linked cards: stopped before any code when the owner moved the project; design in the hand-off.
+- Tests performed: full regression `tests/run_all.sh -j 3` (validation/regress/20261214-015707) on 524abb9: 147 suites,
+  6539 checks, failed only the 5 known suites (event_flow, event_meta_gate, perf_boss_pixel, score_store, special_click), no flaky.
+- Recommended next action: P12-01 multi-pilot field (★) or P5-02, after reading HANDOFF_FOR_NEXT_AGENT.md.
+- Git commit or working-tree state: branch claude/master-plan-remaining (docs-only commit on top of 524abb9).

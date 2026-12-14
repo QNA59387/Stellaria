@@ -76,10 +76,11 @@ The bots are weaker than a good player on purpose at 쉬움/보통; 어려움 is
 
 ### Score-linked cards (P5-02) in 대결
 
-P5-02 (cards whose stats grow with the current combo or score) is not built and waits for D3. The user's 2026-12-13 message asked
-whether it was a misreading of their request to remove the score-increase special in 대결; that removal is done (row above).
-Proposal if P5-02 is kept: in 대결 those cards stay out like 점수 배율 (they reward score, which decides the match). If the user
-did not ask for P5-02 at all, drop it from the plan.
+P5-02 (cards whose stats grow with the current combo or score) is **wanted**: the user confirmed it on 2026-12-13 ("점수 연동
+카드는 원했던 거야"). It is still **not built** (work stopped on 2026-12-14 when the project moved to another agent; no code was
+written). The removal of the 점수 배율 special applies to 대결 only, and that removal is done (row above). Whether the new
+score-linked cards may appear in 대결 is open for the user; Claude's lean is to allow them (the user asked only for the score
+multiplier special to go). The proposed design is in HANDOFF_FOR_NEXT_AGENT.md.
 
 ## 협동 (P12-02 rules layer, 3-2 #50)
 
@@ -99,6 +100,6 @@ did not ask for P5-02 at all, drop it from the plan.
 2. The five sabotage cards, their strength and time, and the leader-targeting rule.
 3. Bot levels (쉬움/보통/어려움 as above).
 4. No start upgrade in 대결.
-5. P5-02 score-linked cards: keep (and keep them out of 대결) or drop.
+5. P5-02 score-linked cards (wanted, not built): allowed in 대결 or solo only.
 6. Co-op difficulty +60% health / +25% spawns per extra pilot.
 7. Whether to start P12-01 (multi-pilot field) next: it is the step that makes 협동 playable.

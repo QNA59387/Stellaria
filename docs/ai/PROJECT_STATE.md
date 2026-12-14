@@ -1,5 +1,9 @@
 # PROJECT_STATE — Stellaria Godot Migration
 
+> 2026-12-14 HAND-OFF (Claude Duet): 사용자가 Claude 한도 때문에 다른 에이전트로 옮김. 새 제작은 멈춤. 다음 에이전트용 안내는 docs/ai/HANDOFF_FOR_NEXT_AGENT.md(브랜치 구성, 테스트 실행법, 알려진 실패, 사용자 결정 D1~D9, 플레이테스트 항목, 남은 계획, 사용자 단계). P5-02 점수 연동 카드는 사용자가 원한다고 확인(2026-12-13)했지만 코드는 시작 전이고, 제안 설계가 그 문서에 있음.
+
+> 2026-12-13 P12-02 CO-OP RULES (Claude Duet, 브랜치 claude/master-plan-remaining): 협동 규칙 층만(scripts/mp/coop_rules.gd): 조종사별 레벨 업 카드는 모두 고를 때까지 대기, 특전 창은 모두 열었을 때만 일시정지, 스페셜은 투표(동점·무투표는 무작위), 개인 점수, 기여도(피해 비율). RunState coop_pilots(기본 1, 솔로 그대로): 조종사 1명 추가마다 적 체력 +60%(보스 포함, 처치 점수는 그대로), 생성 간격 ÷1.25. coop_test 25/0. 실제로 같이 하는 협동은 P12-01(여러 조종사 필드) 뒤.
+
 > 2026-12-13 P11 VERSUS-BOTS (Claude Duet, 브랜치 claude/master-plan-remaining): 봇 상대 로컬 대결(1대1·3인·4인 개인전·2대2). 같은 시드의 나란한 필드, 10분 또는 전원 탈락으로 끝, 점수로 승패(2대2는 합산), 대결에서는 점수 배율 스페셜 없음, 방해 카드 5종(레벨 업 카드 대신), 왼쪽 위 진행 보드, 탈락 뒤 관전(빨리 감기), 결과 화면. 대결은 기록·랭킹·난이도 해금 없음, 시작 강화 없음. 규칙은 모두 Claude 기본값(docs/ai/VERSUS_COOP_D7_20261213.md, 승인 전). versus_test 63/0, versus_ui_test 31/0, 전체 회귀 새 실패 없음. 온라인 방·친구는 서버 배포(사용자 단계) 뒤.
 
 > 2026-12-13 P8-02 SAVE-V2 (Claude Duet, 브랜치 claude/master-plan-remaining): 진행 저장을 user://profile.json으로 분리(scripts/meta/profile_store.gd). 형식 {schema 2, revision, updated_at, device_id, data, sha256}, 임시 파일 → 확인 → 백업 3개 회전 → 교체, 해시가 깨지면 가장 최근 정상 백업으로 복구. guide_seen·unlocked_difficulties·ship을 settings.json에서 옮김(프로필이 없을 때만 옛 키를 읽고, settings.json은 손대지 않음). 고른 난이도와 기기 설정은 settings.json 그대로. tests/save_v2_test.gd 41/0. 실제 PC 첫 실행 확인 전, ★ 별도 검토는 하지 않음.

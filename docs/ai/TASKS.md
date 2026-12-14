@@ -18,7 +18,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P4-01, P4-02 difficulty meteors | done | |
 | P4-03 … P4-05 impossible bosses | waits | design packet D2 (3-2 #41 ★, #42) |
 | P5-01, P5-03, P5-04 | done | |
-| P5-02 score cards | waits | design packet D3 (3-2 #39 ★) |
+| P5-02 score cards | open (the user wants them, 2026-12-13) | not built; proposed design in HANDOFF_FOR_NEXT_AGENT.md; values need the user's D3 OK |
 | P6-01 … P6-05 rifts · zones | done (2026-12-13) | D4 = RIFTS_ZONES_D4_20261213.md (Claude values, playtest); coins/elite chest wait for P8-04 / P8-10 |
 | P7-01 … P7-03 balance | done (2026-12-13), values untouched | autopilot + matrix built; hack formula 3-2 #22 applied; 보통 and ship values left for the user (BALANCE_MATRIX.md) |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
