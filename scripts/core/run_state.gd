@@ -1853,14 +1853,15 @@ func flame_reach() -> float:
 
 ## The cone's half angle: 30 degrees, 15 more each side during 태양 폭발.
 func flame_half_angle() -> float:
-	return FLAME_HALF_ANGLE + (Ultimates.FIRE_WIDEN if ult_fire > 0.0 else 0.0)
+	var widen: float = 1.30 if meta_trait("mech_2") > 0.0 else 1.0
+	return FLAME_HALF_ANGLE * widen + (Ultimates.FIRE_WIDEN if ult_fire > 0.0 else 0.0)
 
 ## Damage a second of the stream on one enemy: four of the old five tongues' worth at the fire rate (the stream never misses inside).
 func flame_dps() -> float:
 	var kit: Dictionary = ShipKits.weapon("flare")
 	var rate := 2.0 * rate_scale() * Synergy.crisis_rate(self) * Synergy.focus_rate_factor(self) * float(kit.rate) * ShipKits.rate_factor(self)
 	if ult_fire > 0.0 and StartUpgrades.active(self, "su_flare_ring"): rate *= Ultimates.FIRE_RING_DAMAGE # 태양 폭발 with 전방위 화염
-	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets) + int(meta_trait("bonus_shots"))) * 0.8 # a stream lands more than flying tongues did
+	var tongues: float = float(1 + int(stat("shots")) + int(kit.pellets)) * 0.8 # a stream lands more than flying tongues did
 	return attack_damage() * float(kit.damage) * ShipKits.attack_factor(self) * tongues * rate * (1.0 + 0.7 * stat("double_tap"))
 
 func flame_rate_factor() -> float:

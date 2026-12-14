@@ -42,6 +42,9 @@ func verify() -> void:
 			"%s Lv.0..2 has empty trait mods (baseline parity)" % sid)
 		check(not ShipTraits.at_level(sid, 3).is_empty() and not ShipTraits.at_level(sid, 12).is_empty(),
 			"%s has special upgrades on non-multiple-of-5 levels (Lv.3, Lv.12)" % sid)
+		var full_mods := ShipTraits.active_mods(sid, 30)
+		check(not (full_mods.has("close_dmg") and full_mods.has("far_dmg")),
+			"%s never has BOTH close_dmg and far_dmg" % sid)
 		# Verify single-stat rotation at Lv.1
 		var m1 := MetaProgression.ship_level_mods(1, sid)
 		check(m1.size() == 1, "%s Lv.1 raises exactly 1 playstyle stat (got %d)" % [sid, m1.size()])
@@ -116,26 +119,88 @@ func verify() -> void:
 	var mr30 := _make_run("mirror", 30)
 	check(mr30.ship_module.ghost_count() == mr0.ship_module.ghost_count() + 1, "Mirror Lv.30 adds +1 ghost disc")
 
-	# 9. Non-5-multiple Tactical Special Upgrades Live Combat Verification
-	# Titan Lv.3 close_dmg (+15% within 260px), Lv.8 dash_atk (+22% for 2s after dash), Lv.12 bonus_shots (+1 shot!)
+	# 9. Bespoke Non-5-Multiple Ship Strength Verifications (No Mismatches!)
+	check(not ShipTraits.active_mods("flare", 30).has("bonus_shots"), "Flare never gets useless bonus_shots")
+	check(not ShipTraits.active_mods("titan", 30).has("dash_atk"), "Titan never gets mismatched dash_atk")
+
+	# Titan: Lv.3 close_dmg (+16% within 260px), Lv.8 ram_damage (+50%), Lv.12 bonus_shots (+1), Lv.18 shield absorb -> ult
 	var ti3 := _make_run("titan", 3)
+	var ti8 := _make_run("titan", 8)
 	var ti12 := _make_run("titan", 12)
+	var ti18 := _make_run("titan", 18)
 	var near_e: Dictionary = ti3.spawn_enemy(ti3.player + Vector2(120, 0), 2)
 	var far_e: Dictionary = ti3.spawn_enemy(ti3.player + Vector2(520, 0), 2)
 	near_e.hp = 500.0; near_e.max_hp = 500.0
 	far_e.hp = 500.0; far_e.max_hp = 500.0
 	ti3.Effects.damage(ti3, near_e, 100.0, false)
 	ti3.Effects.damage(ti3, far_e, 100.0, false)
-	check((500.0 - float(near_e.hp)) > (500.0 - float(far_e.hp)) * 1.12, "Titan Lv.3 close_dmg deals +15%% bonus damage to nearby enemies")
-	var atk_before: float = ti12.attack_damage()
-	ti12.try_dash(Vector2.RIGHT, ti12.player + Vector2(200, 0))
-	check(ti12.dash_atk_timer > 0.0 and ti12.attack_damage() > atk_before * 1.20, "Titan Lv.8 dash_atk boosts attack by +22%% after dash")
+	check((500.0 - float(near_e.hp)) > (500.0 - float(far_e.hp)) * 1.14, "Titan Lv.3 close_dmg deals +16%% bonus damage to nearby enemies")
+	var ram0: float = ti0.ShipKits.ram_damage(ti0) / maxf(0.01, float(ti0.attack_damage()))
+	var ram8: float = ti8.ShipKits.ram_damage(ti8) / maxf(0.01, float(ti8.attack_damage()))
+	check(ram8 > ram0 * 1.45, "Titan Lv.8 mech_ram_dmg boosts ramming damage multiplier by +50%%")
 	var volley_target: Dictionary = ti12.spawn_enemy(ti12.player + Vector2(300, 0), 0)
 	var b0: int = ti0._volley(volley_target, 1.0)
 	var b12: int = ti12._volley(volley_target, 1.0)
 	check(b12 == b0 + 1, "Titan Lv.12 bonus_shots increases main gun shots by +1 (%d -> %d)" % [b0, b12])
+	var u_before: float = float(ti18.ult_charge)
+	ti18.ship_module.on_shield_absorbed(10.0)
+	check(float(ti18.ult_charge) > u_before, "Titan Lv.18 shield absorb charges ultimate gauge")
 
-	# Piercer Lv.3 far_dmg (+18% at >=420px) & Orion Lv.3 first_hit_dmg (+18% on >=90% HP) & Reaper Lv.3 low_hp_dmg (+22% on <=35% HP)
+	# Flare: Lv.8 burn_target_dmg (+20%), Lv.12 wide flame cone (+30%), Lv.27 flame_factor (+20%)
+	var fl0 := _make_run("flare", 0)
+	var fl12 := _make_run("flare", 12)
+	var fl27 := _make_run("flare", 27)
+	check(fl12.flame_half_angle() > fl0.flame_half_angle() * 1.25, "Flare Lv.12 widens flame cone angle by +30%%")
+	check(fl27.ship_module.flame_factor() > fl0.ship_module.flame_factor() * 1.18, "Flare Lv.27 boosts base flame DPS by +20%%")
+	var burn_e: Dictionary = fl12.spawn_enemy(fl12.player + Vector2(350, 0), 2)
+	var dry_e: Dictionary = fl12.spawn_enemy(fl12.player + Vector2(350, 0), 2)
+	burn_e.hp = 500.0; burn_e.max_hp = 500.0; burn_e.burn_time = 2.0
+	dry_e.hp = 500.0; dry_e.max_hp = 500.0; dry_e.burn_time = 0.0
+	fl12.Effects.damage(fl12, burn_e, 100.0, false)
+	fl12.Effects.damage(fl12, dry_e, 100.0, false)
+	check((500.0 - float(burn_e.hp)) > (500.0 - float(dry_e.hp)) * 1.18, "Flare Lv.8 burn_target_dmg deals +20%% to burning enemies")
+
+	# Orion: Lv.3 focus attack bonus (+15%) & Lv.8 faster focus (2.0s instead of 3.0s)
+	var or0 := _make_run("orion", 0)
+	var or8 := _make_run("orion", 8)
+	or0.elapsed = 2.5; or0.last_hit_at = 0.0
+	or8.elapsed = 2.5; or8.last_hit_at = 0.0
+	check(not or0.ShipKits.focused(or0) and or8.ShipKits.focused(or8), "Orion Lv.8 activates focus at 2.0s instead of 3.0s")
+	or0.elapsed = 4.0
+	check(or8.ShipKits.attack_factor(or8) > or0.ShipKits.attack_factor(or0) + 0.14, "Orion Lv.3 boosts focus attack factor by +15%%")
+
+	# Phantom: Lv.3 dash_atk (+25%) & Lv.8 +1 dagger bounce (3 -> 4)
+	var ph8 := _make_run("phantom", 8)
+	var p_atk0: float = ph8.attack_damage()
+	ph8.try_dash(Vector2.RIGHT, ph8.player + Vector2(200, 0))
+	check(ph8.dash_atk_timer > 0.0 and ph8.attack_damage() > p_atk0 * 1.22, "Phantom Lv.3 dash_atk boosts attack by +25%% after blink")
+	var b_test := {"pierce": 0, "damage": 10.0}
+	ph8.ship_module.shaped(b_test)
+	check(int(b_test.get("bounces", 0)) == 4, "Phantom Lv.8 increases dagger bounces 3 -> 4")
+
+	# Mirror: Lv.3 +22% disc size, Lv.12 +1 disc, Lv.18 +25% disc speed
+	var mr18 := _make_run("mirror", 18)
+	check(mr18.ship_module.disc_count() == mr0.ship_module.disc_count() + 1, "Mirror Lv.12 adds +1 base disc")
+	check(mr18.ship_module.disc_radius() > mr0.ship_module.disc_radius() * 1.20, "Mirror Lv.3 enlarges disc radius +22%%")
+
+	# Graviton Lv.8 +0.5s singularity duration, Spectre Lv.8 +25% hack length & Lv.18 +30% burst, Oracle Lv.18 +12% slow, Lumen Lv.12 +0.30 ramp
+	var gv0 := _make_run("graviton", 0)
+	var gv8 := _make_run("graviton", 8)
+	check(absf(gv8.ship_module.base_time() - (gv0.ship_module.base_time() + 0.5)) < 0.01, "Graviton Lv.8 extends singularity duration +0.5s")
+	var sc18 := _make_run("spectre", 18)
+	check(sc18.ship_module.hack_length_factor() > sc0.ship_module.hack_length_factor() * 1.24, "Spectre Lv.8 extends hack length +25%%")
+	check(sc18.ship_module.hack_burst_factor() > sc0.ship_module.hack_burst_factor() * 1.28, "Spectre Lv.18 boosts hack release burst +30%%")
+	var oc0 := _make_run("oracle", 0)
+	var oc18 := _make_run("oracle", 18)
+	check(oc18.ship_module.zone_slow() > oc0.ship_module.zone_slow() + 0.10, "Oracle Lv.18 increases slow zone slow ratio +12%%")
+	var lu0 := _make_run("lumen", 0)
+	var lu12 := _make_run("lumen", 12)
+	check(lu12.ship_module.ramp_max() > lu0.ship_module.ramp_max() + 0.29, "Lumen Lv.12 raises beam ramp_max +0.30")
+	var sw27 := _make_run("swarm", 27)
+	check(sw27.ship_module.drone_rate() > sw0.ship_module.drone_rate() * 1.35, "Swarm Lv.3+Lv.15 stacks drone fire rate boost")
+	check(sw27.Synergy.summon_scale(sw27) > sw0.Synergy.summon_scale(sw0) + 0.24, "Swarm Lv.27 boosts summon_scale +25%%")
+
+	# Piercer Lv.3 far_dmg (+20% at >=420px) & Reaper Lv.3 low_hp_dmg (+24% on <=35% HP)
 	var pi3 := _make_run("piercer", 3)
 	var p_near: Dictionary = pi3.spawn_enemy(pi3.player + Vector2(150, 0), 2)
 	var p_far: Dictionary = pi3.spawn_enemy(pi3.player + Vector2(500, 0), 2)
@@ -143,16 +208,7 @@ func verify() -> void:
 	p_far.hp = 500.0; p_far.max_hp = 500.0
 	pi3.Effects.damage(pi3, p_near, 100.0, false)
 	pi3.Effects.damage(pi3, p_far, 100.0, false)
-	check((500.0 - float(p_far.hp)) > (500.0 - float(p_near.hp)) * 1.15, "Piercer Lv.3 far_dmg deals +18%% bonus damage at >=420px")
-
-	var or3 := _make_run("orion", 3)
-	var full_e: Dictionary = or3.spawn_enemy(or3.player + Vector2(300, 0), 2)
-	var mid_e: Dictionary = or3.spawn_enemy(or3.player + Vector2(300, 0), 2)
-	full_e.hp = 500.0; full_e.max_hp = 500.0
-	mid_e.hp = 300.0; mid_e.max_hp = 500.0
-	or3.Effects.damage(or3, full_e, 100.0, false)
-	or3.Effects.damage(or3, mid_e, 100.0, false)
-	check((500.0 - float(full_e.hp)) > (300.0 - float(mid_e.hp)) * 1.15, "Orion Lv.3 first_hit_dmg deals +18%% to >=90%% HP enemies")
+	check((500.0 - float(p_far.hp)) > (500.0 - float(p_near.hp)) * 1.18, "Piercer Lv.3 far_dmg deals +20%% bonus damage at >=420px")
 
 	var rp3 := _make_run("reaper", 3)
 	var low_e: Dictionary = rp3.spawn_enemy(rp3.player + Vector2(300, 0), 2)
@@ -161,7 +217,7 @@ func verify() -> void:
 	high_e.hp = 400.0; high_e.max_hp = 500.0
 	rp3.Effects.damage(rp3, low_e, 50.0, false)
 	rp3.Effects.damage(rp3, high_e, 50.0, false)
-	check((150.0 - float(low_e.hp)) > (400.0 - float(high_e.hp)) * 1.18, "Reaper Lv.3 low_hp_dmg deals +22%% to <=35%% HP enemies")
+	check((150.0 - float(low_e.hp)) > (400.0 - float(high_e.hp)) * 1.20, "Reaper Lv.3 low_hp_dmg deals +24%% to <=35%% HP enemies")
 
 	print("SHIP_TRAITS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

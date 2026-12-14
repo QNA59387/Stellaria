@@ -112,11 +112,12 @@ static func accelerate(bullet: Dictionary, dt: float) -> void:
 
 ## The attack factor from the ship's trait at this moment (오리온's 집중).
 static func focused(s: RefCounted) -> bool:
-	return bool(traits(s).get("focus", false)) and float(s.elapsed) - float(s.last_hit_at) >= 3.0
+	var wait: float = 2.0 if float(s.meta_trait("mech_focus_fast")) > 0.0 else 3.0
+	return bool(traits(s).get("focus", false)) and float(s.elapsed) - float(s.last_hit_at) >= wait
 
 static func attack_factor(s: RefCounted) -> float:
 	# 완벽주의자 makes the focus +50% in all (not +30% and +50% on top).
-	var factor := StartUpgrades.value(s, "su_orion_perfect", "focus_attack", 1.3) if focused(s) else 1.0
+	var factor := (StartUpgrades.value(s, "su_orion_perfect", "focus_attack", 1.3) + float(s.meta_trait("mech_focus_atk"))) if focused(s) else 1.0
 	if StartUpgrades.active(s, "su_swift_combo"): factor *= StartUpgrades.value(s, "su_swift_combo", "damage_factor", 0.9)
 	return factor
 
@@ -172,7 +173,7 @@ static func ram_damage(s: RefCounted) -> float:
 	if not bool(traits(s).get("heavy_hull", false)): return 25.0
 	# 초중 장갑: x2 while the shield holds at least 1.
 	var bonus: float = StartUpgrades.value(s, "su_titan_heavy", "ram_bonus", 1.0) if float(s.shield) >= 1.0 else 1.0
-	return s.attack_damage() * 6.0 * bonus
+	return s.attack_damage() * 6.0 * bonus * (1.0 + float(s.meta_trait("mech_ram_dmg")))
 
 static func on_hurt(s: RefCounted) -> void:
 	s.last_hit_at = s.elapsed

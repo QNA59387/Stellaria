@@ -139,6 +139,8 @@ static func _rewind_arrive(s: RefCounted) -> void:
 	s.stamina = clampf(maxf(s.stamina, float(back.stamina)), 0.0, s.max_stamina())
 	s.parry_cd = minf(s.parry_cd, float(back.parry_cd))
 	s.invincible = maxf(s.invincible, 1.0)
+	var guard_add: float = float(s.meta_trait("mech_rewind_guard"))
+	if guard_add > 0.0: s.ult_guard = maxf(float(s.ult_guard), guard_add)
 	if s.ship_module != null: s.ship_module.on_rewind_complete(healed_hp)
 	# The landing shockwave: damage, push (bosses stand) and slow; enemy shots close by are gone.
 	_rewind_wave(s, Vector2(s.player))
@@ -227,7 +229,8 @@ static func _strike(s: RefCounted) -> void:
 	var targets: Array[Dictionary] = []
 	for enemy: Dictionary in s.enemies:
 		if enemy.hp > 0 and Rect2(0, 78, 1280, 642).has_point(enemy.pos): targets.append(enemy)
-	for i in mini(3, targets.size()):
+	var strike_count: int = 3 + int(s.meta_trait("mech_2"))
+	for i in mini(strike_count, targets.size()):
 		var pick: int = s.rng.randi_range(0, targets.size() - 1)
 		var enemy: Dictionary = targets[pick]
 		targets.remove_at(pick)

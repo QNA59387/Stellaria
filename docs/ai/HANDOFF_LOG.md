@@ -2668,3 +2668,23 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtests the build on `claude/project-thread-3jk0w6` and adjusts balance/feel as needed, or begins online server deployment / mobile porting.
 - Recommended model: Gemini 4 Neon (Medium) for balance tweaks/UI adjustments; Claude Opus (High) for online server or major new architecture.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P8-09 v3 (bespoke 14-ship strength special upgrades, zero close/far overlap, Funplay MCP live check) — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Redesign all 168 ship level special upgrades (`14 ships x 12 levels`) per user feedback so every ship amplifies its own signature mechanics with zero awkward mismatches (remove Flare `bonus_shots`, remove Titan `dash_atk`, forbid any ship from holding both `close_dmg` and `far_dmg`, and give Titan ramming damage + shield-ult counterplay alongside close-range & extra-shot firepower).
+- Completed:
+  - **Bespoke 14-Ship Special Upgrade Table (`scripts/meta/ship_traits.gd`)**:
+    - Enforced zero `close_dmg + far_dmg` overlap on every ship, zero `bonus_shots` on Flare, zero `dash_atk` on Titan.
+    - Wired bespoke mechanics into `card_effects.gd`, `ship_kits.gd`, `ultimates.gd`, `run_state.gd`, `synergy.gd`, and 11 ship modules (`flare`, `titan`, `swift`, `swarm`, `lumen`, `mirror`, `reaper`, `oracle`, `phantom`, `graviton`, `spectre`):
+      - Orion (focus wait 3s->2s, focus atk +15%, post-rewind 2s 50% guard), Flare (flame cone +30%, burning target +20%, burn duration +1.5s, base flame +20%), Splitter (ult bolts 3->4), Titan (ramming dmg +50%/+60%, shield absorb -> +4 ult, +1 main shot, close +16%), Swift (chilled/frozen target +18%, shatter up to 250%), Piercer (+2 pierce total, velocity +30%, far +40%), Swarm (drone rate +15%/+20%, 5 starting drones, summon scale +25%), Lumen (ramp max +30%, burning target +20%, pure long-range), Mirror (disc size +22%, +1 base disc, disc speed +25%, reflect +75%, pure close-range), Reaper (bleed +35%, recall dmg +40%, execute 17%), Oracle (slow zone +12% slow), Phantom (dagger bounces 3->4, bounce retention 75%->95%), Graviton (singularity time +0.5s, collapse burst +35%, tick DPS +30%, pure long-range), Spectre (hack duration +25%, hack release burst +30%, pure long-range).
+  - **Verification**:
+    - Live Funplay MCP `get_project_info` & `get_script_errors(res://scripts)`: **170 scripts checked, 0 errors**.
+    - Focused suites: `ship_traits_test` **781/0** (enforces zero close+far overlap, zero Flare `bonus_shots`, zero Titan `dash_atk`, and tests every bespoke combat hook live), `meta_system_test` **84/0**, `ship_branch_lint_test` **16/0**, `start_upgrades_v2_test` **170/0**, `reaper_test` 56/0, `graviton_test` 40/0, `swarm_test` 25/0, `mirror_test` 20/0, `phantom_test` 47/0.
+    - Full headless regression `tests/run_all.sh -j 6 -t 360` (`validation/regress/20261214-165202`): **154 suites, 7,809 checks, 0 new failures** (pre-existing `perf_boss_pixel_test`, `special_click_test`; `ship_sim_test` passed solo 44/0; `theme_render_test` passed solo 63/0; `ship_snapshot_test` 129/0).
+    - Hidden Vulkan capture (`tests/lobby_capture.gd`): `LOBBY_CAPTURE_OK`, verified updated `lobby_6_hangar_traits.png`.
+- Files changed: `scripts/combat/{card_effects,synergy}.gd`, `scripts/core/{run_state,ship_kits,ultimates}.gd`, `scripts/meta/ship_traits.gd`, `scripts/ships/{flare,graviton,lumen,mirror,oracle,phantom,reaper,spectre,swarm,swift,titan}.gd`, `tests/ship_traits_test.gd`, `docs/ai/{PROJECT_STATE,TASKS,HANDOFF_LOG}.md`, `docs/ai/CURRENT_TASK.json`.
+- Known issues: None.
+- Not verified: Human live playtest of the bespoke 14-ship progression feel.
+- Recommended next action: User playtests the build on `claude/project-thread-3jk0w6` and shares balance/feel feedback, or starts next feature/MP/mobile step.
+- Recommended model: Gemini 4 Neon (Medium) for tuning/UI tweaks; Gemini 4 Neon (High) for multi-file feature work.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

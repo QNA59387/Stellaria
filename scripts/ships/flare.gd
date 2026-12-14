@@ -113,7 +113,8 @@ const KIT := {
 
 ## The flame sets what it touches alight (최대 체력 비례 base burn, card_effects BURN_MAX_HP).
 func gun_hit(_bullet: Dictionary, enemy: Dictionary) -> void:
-	enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), float(s.ShipKits.weapon("flare").get("ignite", 0.0)))
+	var base_ign: float = float(s.ShipKits.weapon("flare").get("ignite", 0.0)) + float(s.meta_trait("mech_3"))
+	enemy.burn_time = maxf(float(enemy.get("burn_time", 0.0)), base_ign)
 	enemy.burn = maxf(float(enemy.get("burn", 0.0)), s.attack_damage() * 0.25)
 	if float(enemy.get("burn_time", 0.0)) > 0.0: enemy.burn_time = minf(8.0, float(enemy.burn_time) + 0.3)
 
@@ -136,7 +137,8 @@ func flame_reach_factor() -> float:
 ## Multiplier on every flame tick's damage (용의 숨결 + Lv.15 태양 플레어 궁 강화).
 func flame_factor() -> float:
 	var ult_boost: float = (1.0 + float(s.meta_trait("ult_power"))) if float(s.ult_fire) > 0.0 else 1.0
-	return (BREATH_DAMAGE if breath_on() else 1.0) * ult_boost
+	var base_boost: float = 1.0 + float(s.meta_trait("mech_4"))
+	return (BREATH_DAMAGE if breath_on() else 1.0) * ult_boost * base_boost
 
 ## The puffs' spread while the jet is on: a narrow stream, or eight of them with 전방위 화염.
 func breath_puff_dir(facing: Vector2, ring: bool) -> Vector2:

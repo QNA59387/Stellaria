@@ -191,7 +191,7 @@ func _bounce(bullet: Dictionary, enemy: Dictionary) -> void:
 		copy.bounce_num = bnum
 		copy.damage = base_dagger * minf(DANCE_BOUNCE_MAX, 1.0 + DANCE_BOUNCE_STEP * float(bnum))
 	else:
-		copy.damage = base_dagger * BOUNCE_SHARE
+		copy.damage = base_dagger * (BOUNCE_SHARE + float(s.meta_trait("mech_bounce_dmg")))
 	copy.dagger_damage = base_dagger
 	copy.bounces = int(bullet.bounces) - 1
 	copy.dagger_pierce = int(bullet.get("dagger_pierce", 0))
@@ -294,7 +294,7 @@ func _strike(enemy: Dictionary, share: float, source: String) -> void:
 # --- the shots: 암살, 그림자 분신 -------------------------------------------------------------------------------------------
 func shaped(bullet: Dictionary) -> void:
 	if _bounce_copy: return # a bounce: _bounce sets it up
-	bullet.bounces = BOUNCES
+	bullet.bounces = BOUNCES + int(s.meta_trait("mech_bounce_add"))
 	bullet.dagger_pierce = int(bullet.get("pierce", 0))
 	if _upgrade("su_phantom_dance") and float(s.elapsed) - blink_at <= DANCE_WINDOW and bullet.has("life_max"):
 		bullet.life_max = float(bullet.life_max) * DANCE_RANGE

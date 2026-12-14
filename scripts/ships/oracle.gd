@@ -96,7 +96,8 @@ func zone_radius() -> float:
 	return base * (1.25 if s.meta_trait("mech_1") > 0.0 else 1.0)
 
 func zone_slow() -> float:
-	return FATE_ZONE_SLOW if _perk("perk_oracle_fate") else ZONE_SLOW
+	var base: float = FATE_ZONE_SLOW if _perk("perk_oracle_fate") else ZONE_SLOW
+	return minf(0.85, base + float(s.meta_trait("mech_slow_add")))
 
 func shot_zone() -> Vector2:
 	return Vector2(zone_radius(), 1.0 - zone_slow())

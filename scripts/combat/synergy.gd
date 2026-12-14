@@ -290,7 +290,7 @@ static func shield_lock_time(s: RefCounted) -> float:
 	return maxf(5.0, 10.0 - s.stat("barrier_wait")) # a broken shield takes at least 5 s to return (2026-10-29 user; was 3)
 
 static func summon_scale(s: RefCounted) -> float:
-	return 1.0 + 0.35 * s.stat("summon_power") + 0.01 * s.stat("summon_dmg")
+	return 1.0 + 0.35 * s.stat("summon_power") + 0.01 * s.stat("summon_dmg") + float(s.meta_trait("mech_summon_dmg"))
 
 static func drone_interval(s: RefCounted) -> float:
 	var ship_rate: float = s.ship_module.drone_rate() if s.get("ship_module") != null else 1.0

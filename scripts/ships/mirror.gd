@@ -120,14 +120,14 @@ func excluded(card: Dictionary) -> bool:
 	return String(card.get("effect", "")) in EXCLUDED
 
 func disc_count() -> int:
-	return mini(MAX_DISCS, 1 + int(s.stat("shots")) + int(s.stat("double_tap")) + (2 if s.active_buffs.has("triple") else 0)) # 다중 사격 pickup: +2 while it lasts
+	return mini(MAX_DISCS, 1 + int(s.stat("shots")) + int(s.stat("double_tap")) + int(s.meta_trait("mech_disc_add")) + (2 if s.active_buffs.has("triple") else 0)) # 다중 사격 pickup: +2 while it lasts
 
 func disc_radius() -> float:
-	var size := DISC_RADIUS * (GUARD_SIZE if _upgrade("su_mirror_guard") else 1.0) * (GIANT_SIZE if _perk("perk_mirror_giant") else 1.0)
+	var size := DISC_RADIUS * (GUARD_SIZE if _upgrade("su_mirror_guard") else 1.0) * (GIANT_SIZE if _perk("perk_mirror_giant") else 1.0) * (1.0 + float(s.meta_trait("mech_disc_size")))
 	return size * float(s.bullet_size_factor())
 
 func disc_speed() -> float:
-	return DISC_SPEED * float(s.rate_scale()) * float(s.velocity_scale()) * (1.0 + spin)
+	return DISC_SPEED * float(s.rate_scale()) * float(s.velocity_scale()) * (1.0 + spin) * (1.0 + float(s.meta_trait("mech_disc_spd")))
 
 func disc_damage() -> float:
 	return float(s.attack_damage()) * DISC_DAMAGE * (GIANT_DAMAGE if _perk("perk_mirror_giant") else 1.0) * (1.0 + 0.35 * s.stat("plasma"))
@@ -308,7 +308,8 @@ func _shot_damage(shot: Dictionary) -> float:
 	var raw := float(shot.get("damage", 1.0))
 	if is_inf(raw) or bool(shot.get("boundless", false)): return float(s.attack_damage()) * 5.0
 	var scale: float = 1.0 if int(shot.get("source", -1)) in [13, 14] else float(s.Effects.HOSTILE_SCALE)
-	return raw * scale * RETURN_SHARE * (1.35 if s.meta_trait("mech_1") > 0.0 else 1.0)
+	var refl_bonus: float = (0.35 if s.meta_trait("mech_1") > 0.0 else 0.0) + float(s.meta_trait("mech_reflect_2"))
+	return raw * scale * RETURN_SHARE * (1.0 + refl_bonus)
 
 func _send(shot: Dictionary, damage: float, homing: bool) -> void:
 	s.Parry.send(s, Vector2(shot.pos), int(shot.get("owner", -1)), 0.0, false, "mirror_return", 0.0, damage, homing or ult_time > 0.0, "su_mirror_reflect")

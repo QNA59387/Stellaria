@@ -132,7 +132,7 @@ func base_radius() -> float:
 	return SING_RADIUS * (HORIZON_RADIUS if _upgrade("su_graviton_horizon") else 1.0) * (1.20 if s.meta_trait("mech_1") > 0.0 else 1.0) * float(s.bullet_size_factor())
 
 func base_time() -> float:
-	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0)
+	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0) + float(s.meta_trait("mech_sing_time"))
 
 ## Unified stack (capped at MERGE_CAP simultaneously for both size and damage).
 func stack_of(one: Dictionary) -> float:
@@ -316,7 +316,7 @@ func _step_singularities(dt: float) -> void:
 			if _upgrade("su_graviton_lens"):
 				enemy.vuln = maxf(float(enemy.get("vuln", 0.0)) if float(enemy.get("vuln_until", -1.0)) > float(s.elapsed) else 0.0, LENS_VULN)
 				enemy.vuln_until = float(s.elapsed) + LENS_TIME
-			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE * stack * _amp(one), int(one.ticks) % PROC_EVERY == 0, "main", "")
+			if hurt_now: _strike(enemy, at, attack() * SING_DAMAGE * (1.0 + float(s.meta_trait("mech_sing_dps"))) * stack * _amp(one), int(one.ticks) % PROC_EVERY == 0, "main", "")
 		one.inside = inside
 		if float(one.left) <= 0.0:
 			_burst(one, stack, mini(PULL_COUNT, pulled.size()), 0)
@@ -348,7 +348,7 @@ func _burst(one: Dictionary, share: float, pulled_count: int, step: int) -> void
 	var at := Vector2(one.pos)
 	var radius := radius_of(one)
 	var whitehole: bool = _upgrade("su_graviton_whitehole") and int(one.get("merged_count", 0)) >= 1
-	var amount: float = attack() * COLLAPSE * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step)) * (WHITEHOLE_DAMAGE if whitehole else 1.0)
+	var amount: float = attack() * COLLAPSE * (1.0 + float(s.meta_trait("mech_burst"))) * share * (1.0 + COLLAPSE_PER * float(maxi(0, pulled_count))) * _amp(one) * (1.0 + CHAIN_STEP * float(step)) * (WHITEHOLE_DAMAGE if whitehole else 1.0)
 	for enemy: Dictionary in near(at, at, radius):
 		if enemy.hp <= 0: continue
 		if at.distance_to(enemy.pos) > radius + float(enemy.radius): continue

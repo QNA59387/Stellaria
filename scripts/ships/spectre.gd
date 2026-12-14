@@ -105,11 +105,12 @@ func hack_slots() -> int:
 	return HACK_SLOTS + (BOTNET_SLOTS if _upgrade("su_spectre_botnet") else 0) + int(s.meta_trait("mech_1"))
 
 func hack_length_factor() -> float:
-	return HACK_TIME * (BOTNET_LENGTH if _upgrade("su_spectre_botnet") else 1.0) * (REMOTE_LENGTH if _perk("perk_spectre_remote") else 1.0)
+	return HACK_TIME * (BOTNET_LENGTH if _upgrade("su_spectre_botnet") else 1.0) * (REMOTE_LENGTH if _perk("perk_spectre_remote") else 1.0) * (1.0 + float(s.meta_trait("mech_hack_len")))
 
 func hack_burst_factor() -> float:
 	var base := OVERLOAD_BURST / 1.5 if _upgrade("su_spectre_overload") else 1.0
-	return base * (1.0 + (s.meta_trait("ult_power") if _ending else 0.0))
+	var trait_boost: float = float(s.meta_trait("mech_hack_burst")) + (float(s.meta_trait("ult_power")) if _ending else 0.0)
+	return base * (1.0 + trait_boost)
 
 ## True while the ship's hits on hacked meteors land in full at once (and are held as well).
 func hack_through() -> bool:

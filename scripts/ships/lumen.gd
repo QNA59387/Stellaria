@@ -88,7 +88,8 @@ func reach() -> float:
 	return BEAM_RANGE * (MIRROR_REACH if _perk("perk_lumen_mirror") else 1.0) * (1.18 if s.meta_trait("mech_1") > 0.0 else 1.0)
 
 func ramp_max() -> float:
-	return FOCUS_RAMP if _upgrade("su_lumen_focus") else RAMP_MAX
+	var base: float = FOCUS_RAMP if _upgrade("su_lumen_focus") else RAMP_MAX
+	return base + float(s.meta_trait("mech_3"))
 
 func ramp_time() -> float:
 	var base := COLLAPSE_RAMP_TIME if _upgrade("su_lumen_collapse") else RAMP_TIME

@@ -320,7 +320,9 @@ func _touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
 		_red_touch(one, enemy, heading)
 		return
 	var share: float = INSTANT * float(one.share)
-	if int(one.state) == BACK and _perk("perk_reaper_storm"): share *= STORM_RETURN
+	if int(one.state) == BACK:
+		if _perk("perk_reaper_storm"): share *= STORM_RETURN
+		share *= 1.0 + float(s.meta_trait("mech_recall"))
 	_instant(enemy, Vector2(one.pos), heading, share, "main")
 	_bleed(enemy, false)
 	if _upgrade("su_reaper_orbit") and int(one.state) in [ORBIT, BACK]:
@@ -339,7 +341,7 @@ func _detonate_bleed(enemy: Dictionary) -> void:
 	if rem_normal <= 0.0 and rem_red <= 0.0: return
 	var ticks_n := rem_normal / BLEED_TICK
 	var ticks_r := rem_red / BLEED_TICK
-	var total := hit_damage() * BLEED * (ticks_n + ticks_r * RED_SHARE * _red_dmg_mult()) * _boss_bonus(enemy)
+	var total := hit_damage() * BLEED * (1.0 + float(s.meta_trait("mech_bleed"))) * (ticks_n + ticks_r * RED_SHARE * _red_dmg_mult()) * _boss_bonus(enemy)
 	enemy.reap_time = 0.0
 	enemy.reap_red = 0.0
 	if total > 0.0 and enemy.hp > 0:
@@ -406,7 +408,7 @@ func _bleed_step(dt: float) -> void:
 		if float(enemy.reap_tick) >= BLEED_TICK:
 			enemy.reap_tick = float(enemy.reap_tick) - BLEED_TICK
 			var share: float = (1.0 if normal > 0.0 else 0.0) + (RED_SHARE * _red_dmg_mult() if red > 0.0 else 0.0)
-			var amount: float = hit_damage() * BLEED * share * _boss_bonus(enemy)
+			var amount: float = hit_damage() * BLEED * (1.0 + float(s.meta_trait("mech_bleed"))) * share * _boss_bonus(enemy)
 			if s.rng.randf() < minf(1.0, 0.05 + s.stat("crit")): amount *= 2.0 + 0.01 * s.stat("crit_dmg")
 			var before := float(enemy.hp)
 			s.Effects.hit(s, "ult" if red > 0.0 and normal <= 0.0 else "main", enemy, amount, true, true, "drain")

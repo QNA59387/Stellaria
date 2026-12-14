@@ -43,6 +43,12 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 	var low_b := float(s.meta_mods.get("low_hp_dmg", 0.0))
 	if low_b > 0.0 and float(enemy.hp) <= float(enemy.max_hp) * 0.35:
 		amount *= 1.0 + low_b
+	var burn_b := float(s.meta_mods.get("burn_target_dmg", 0.0))
+	if burn_b > 0.0 and float(enemy.get("burn_time", 0.0)) > 0.0:
+		amount *= 1.0 + burn_b
+	var chill_b := float(s.meta_mods.get("chill_target_dmg", 0.0))
+	if chill_b > 0.0 and (float(enemy.get("freeze_time", 0.0)) > 0.0 or float(enemy.get("slow_time", 0.0)) > 0.0):
+		amount *= 1.0 + chill_b
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
 	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.

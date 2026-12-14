@@ -90,6 +90,9 @@ func shield_regen_factor() -> float:
 func on_shield_absorbed(amount: float) -> void:
 	if _upgrade("su_titan_citadel") and amount > 0.0:
 		citadel_stored += amount
+	var ult_gain: float = float(s.meta_trait("mech_2"))
+	if amount > 0.0 and ult_gain > 0.0:
+		s.add_ult(ult_gain)
 
 func on_shield_break() -> void:
 	if not _upgrade("su_titan_citadel"): return

@@ -103,6 +103,8 @@ func drone_rate() -> float:
 	if _upgrade("su_swarm_queen"): rate *= QUEEN_RATE
 	if ult_time > 0.0: rate *= ULT_RATE
 	if s.meta_trait("mech_1") > 0.0: rate *= 1.20 # Lv.15 하이브 사령부: 드론 공속 +20%
+	var m2: float = float(s.meta_trait("mech_2"))
+	if m2 > 0.0: rate *= 1.0 + m2 # Lv.3 드론 화력 보강: 드론 공속 +15%
 	if _perk("perk_swarm_rate"): rate *= 1.0 + RATE_PER_DRONE * float(drone_count())
 	return rate
 

@@ -28,7 +28,9 @@ func has_ultimate() -> bool:
 	return true
 
 func shatter_power_bonus() -> float:
-	return 0.40 if s.meta_trait("mech_1") > 0.0 else 0.0 # Lv.15 만년설 파쇄: 150% -> 210%
+	var b1: float = 0.40 if s.meta_trait("mech_1") > 0.0 else 0.0 # Lv.15 만년설 파쇄: 150% -> 210%
+	var b2: float = 0.2667 if s.meta_trait("mech_3") > 0.0 else 0.0 # Lv.22 극저온 파쇄: +40%p -> 250%
+	return b1 + b2
 
 func ultimate() -> void:
 	s.Freeze.ultimate(s, s.Ultimates.FREEZE_TIME + s.meta_trait("ult_dur"))
