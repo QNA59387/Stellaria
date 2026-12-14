@@ -34,7 +34,7 @@ const CHAIN_RADIUS := 80.0
 const CHAIN_DAMAGE := 1.0
 
 const ULT_TIME := 5.0
-const ULT_WIDTH := 26.0
+const ULT_WIDTH := 44.0
 const ULT_SHARE := 1.5
 const ULT_TURN := 1.6 # rad/s toward the crowd
 

@@ -64,8 +64,8 @@ static func sample(pool: Array[Dictionary], count: int, rng: RandomNumberGenerat
 		result.append(choices.pop_at(rng.randi_range(0, choices.size() - 1)))
 	return result
 
-static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, rng: RandomNumberGenerator) -> Array[Dictionary]:
-	# upgrades.py special_choices: tier-7 cards below their stage cap, at most three.
+static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, rng: RandomNumberGenerator, count: int = 3) -> Array[Dictionary]:
+	# upgrades.py special_choices: tier-7 cards below their stage cap, at most `count` (3 default, 4 with skill tree).
 	var open: Array[Dictionary] = []
 	for card: Dictionary in special_pool:
 		if bool(card.get("removed", false)): continue
@@ -73,16 +73,16 @@ static func special_choices(special_pool: Array[Dictionary], owned: Dictionary, 
 	# 2026-10-28 (user): one of the three core specials -- 선택 재구성, 등급 상승, 선택지 확장 -- is always offered while any of
 	# them can still be taken; the rest come from the whole open pool and the order is shuffled.
 	var core := open.filter(func(card: Dictionary) -> bool: return String(card.id) in CORE_SPECIALS)
-	if core.is_empty(): return sample(open, 3, rng)
+	if core.is_empty(): return sample(open, count, rng)
 	# 2026-10-29 (user): 선택지 확장 is offered in every draw until it is taken, and one of the other two core specials (선택 재구성,
-	# 등급 상승) beside it while either can still be taken; the third card comes from the rest.
+	# 등급 상승) beside it while either can still be taken; the rest come from the whole open pool.
 	var result: Array[Dictionary] = []
 	var choice := core.filter(func(card: Dictionary) -> bool: return String(card.id) == "special_choice")
 	var others := core.filter(func(card: Dictionary) -> bool: return String(card.id) != "special_choice")
 	if not choice.is_empty(): result.append(choice[0])
 	if not others.is_empty(): result.append(others[rng.randi_range(0, others.size() - 1)])
 	var rest := open.filter(func(card: Dictionary) -> bool: return not result.has(card))
-	result.append_array(sample(rest, 3 - result.size(), rng))
+	result.append_array(sample(rest, maxi(0, count - result.size()), rng))
 	for i in range(result.size() - 1, 0, -1):
 		var j := rng.randi_range(0, i)
 		var swap: Dictionary = result[i]; result[i] = result[j]; result[j] = swap

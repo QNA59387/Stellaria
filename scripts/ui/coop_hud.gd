@@ -26,9 +26,9 @@ func setup(run_screen: Node, match_ref: RefCounted) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Top-left below the buff plate (14, 12, 330x66).
+	# Top-left below the buff plate (14, 12, 330x66), or below the advanced FPS profiler when active.
 	board = _panel(Color(0.02, 0.05, 0.1, 0.72))
-	board.position = Vector2(14, 86)
+	board.position = Vector2(14, 212 if App.show_fps and App.fps_mode == "advanced" else 86)
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(board)
 	var column := VBoxContainer.new()

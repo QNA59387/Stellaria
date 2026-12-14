@@ -11,7 +11,7 @@ var app: Node
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	position = Vector2(8, 4)
+	position = Vector2(10, 62)
 
 func _draw() -> void:
 	if app == null: return

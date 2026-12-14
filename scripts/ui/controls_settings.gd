@@ -51,11 +51,11 @@ func _build() -> void:
 	gap.custom_minimum_size = Vector2(0, 28) # room between the two sections (user 2026-10-29)
 	_body.add_child(gap)
 	_section("키 설정")
-	var note := _label("바꿀 키를 누른 뒤 새 키를 누르세요. ESC는 취소입니다. 다른 동작이 쓰던 키는 서로 바뀝니다.", 15, DIM)
+	var note := _label("바꿀 슬롯을 누른 뒤 새 키 또는 마우스 버튼(휠 클릭 · 마우스 4 · 마우스 5)을 누르세요. ESC는 취소, ↺는 개별 초기화입니다.", 15, DIM)
 	_body.add_child(note)
 	for entry: Array in app.REBINDABLE:
 		_key_row(String(entry[0]), String(entry[1]), String(entry[2]))
-	var reset := _button("모든 키 기본값으로", func() -> void:
+	var reset := _button("전체 키 초기화 (기본값)", func() -> void:
 		_app().reset_keys()
 		_build())
 	reset.custom_minimum_size = Vector2(240, 42)
@@ -152,33 +152,39 @@ const MOVES := ["move_up", "move_down", "move_left", "move_right"]
 func _key_row(action: String, title: String, about: String) -> void:
 	var row := _row(title, about)
 	var keys: Array = _app().keys_of(action)
-	if action in MOVES:
-		# Two keys set apart (user 2026-10-29): the letter key and the arrow, each changed on its own.
-		for slot in 2:
-			var tag := "%s|%d" % [action, slot]
-			var shown: String = _app().key_name(int(keys[slot])) if slot < keys.size() else "-"
-			var cell := _button(("WASD  " if slot == 0 else "방향키  ") + shown if _waiting != tag else "새 키를 누르세요…", func() -> void:
-				_waiting = tag
-				_build())
-			cell.name = "Key_%s_%d" % [action, slot]
-			cell.custom_minimum_size = Vector2(132, 42)
-			if _waiting == tag: cell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-			row.add_child(cell)
-		return
-	var names: Array = []
-	for code: int in keys: names.append(_app().key_name(code))
-	var b := _button(" / ".join(PackedStringArray(names)) if _waiting != action else "새 키를 누르세요…", func() -> void:
-		_waiting = action
+	# Every rebindable action supports 2 independent slots (slot 0 primary + slot 1 secondary) + per-action reset!
+	for slot in 2:
+		var tag := "%s|%d" % [action, slot]
+		var shown: String = _app().key_name(int(keys[slot])) if slot < keys.size() else "미할당"
+		var prefix := ("WASD " if slot == 0 else "방향 ") if action in MOVES else ("키1 " if slot == 0 else "키2 ")
+		var cell := _button(prefix + shown if _waiting != tag else "입력 대기…", func() -> void:
+			_waiting = tag
+			_build())
+		cell.name = "Key_%s_%d" % [action, slot]
+		cell.custom_minimum_size = Vector2(124, 40)
+		if _waiting == tag: cell.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		row.add_child(cell)
+	var rst := _button("↺", func() -> void:
+		_app().reset_key(action)
 		_build())
-	b.name = "Key_%s" % action
-	b.custom_minimum_size = Vector2(272, 42)
-	if _waiting == action: b.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-	row.add_child(b)
+	rst.tooltip_text = "이 조작키를 기본값으로 되돌립니다"
+	rst.custom_minimum_size = Vector2(40, 40)
+	row.add_child(rst)
 
 func _input(event: InputEvent) -> void:
-	if _waiting == "" or not (event is InputEventKey) or not event.pressed or event.echo: return
+	if _waiting == "": return
+	var code := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		code = (event as InputEventKey).physical_keycode
+	elif event is InputEventMouseButton and event.pressed:
+		var mb: int = int((event as InputEventMouseButton).button_index)
+		if mb in [MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]:
+			code = -mb
+		else:
+			return
+	else:
+		return
 	get_viewport().set_input_as_handled()
-	var code: int = (event as InputEventKey).physical_keycode
 	var action := _waiting
 	_waiting = ""
 	if code != KEY_ESCAPE:

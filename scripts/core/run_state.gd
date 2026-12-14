@@ -2364,8 +2364,10 @@ func _check_level() -> void:
 	# The perks come from the perk gauge now (2026-10-22), not from levels 10/20/30; the special cards come from the bosses.
 	luck_roulette = false # the every-10-levels x10 draw is gone (user request 2026-10-23: it had no animation)
 	cards = draw_cards(available_cards(2 if luck_roulette else 0), offer_size())
-	level_rerolls_left = int(stat("special_reroll"))
+	level_rerolls_left = int(stat("special_reroll")) + int(meta_trait("extra_reroll"))
 	level_upgrades_left = int(stat("special_upgrade"))
+	destroy_shield_left = int(meta_trait("destroy_shield"))
+	destroy_shield_armed = false
 	if is_multi_pilot() and not cards.is_empty():
 		var offers: Array = [cards]
 		for i in range(1, pilots.size()):
@@ -2403,7 +2405,7 @@ func bullet_size_factor() -> float:
 
 ## 선택지 확장 (2026-10-28 user design): four cards a level-up instead of three.
 func offer_size() -> int:
-	return 4 if stat("special_choice") > 0.0 else 3
+	return 4 if (stat("special_choice") > 0.0 or meta_trait("extra_card_choice") > 0.0) else 3
 
 ## 등급 상승 (2026-10-28 user design): on a level-up offer the player may try to raise one card's rarity, `special_upgrade` tries
 ## per level-up (1, 2, 3 by stage). 60%: the card becomes a random card one rarity higher; 25%: nothing changes; 15%: the card
@@ -2417,6 +2419,8 @@ const UPGRADE_DOUBLE_MAX_TIER := 3
 static func upgrade_odds(tier: int) -> Array:
 	return UPGRADE_ODDS[clampi(tier, 0, UPGRADE_ODDS.size() - 1)]
 var level_upgrades_left := 0
+var destroy_shield_left := 0
+var destroy_shield_armed := false
 ## The run screen plays the lift's result sound itself when the charge ends (P5-03); a bare state sounds it at once.
 var upgrade_sound_deferred := false
 func upgrade_level_card(index: int) -> String:
@@ -2424,9 +2428,15 @@ func upgrade_level_card(index: int) -> String:
 	var card: Dictionary = cards[index]
 	if bool(card.get("destroyed", false)) or int(card.tier) >= 6: return ""
 	level_upgrades_left -= 1
+	var used_shield := destroy_shield_armed and destroy_shield_left > 0
+	if used_shield:
+		destroy_shield_left -= 1
+		destroy_shield_armed = false
 	var odds := upgrade_odds(int(card.tier))
+	var suc_p := minf(0.95, float(odds[0]) + meta_trait("upgrade_success_bonus"))
 	var roll := rng.randf()
-	var result := "success" if roll < float(odds[0]) else ("fail" if roll < float(odds[0]) + float(odds[1]) else "break")
+	var result := "success" if roll < suc_p else ("fail" if roll < suc_p + float(odds[1]) else "break")
+	if result == "break" and used_shield: result = "fail" # Armed shield saves card from destruction! (Also spent on success/fail)
 	var steps := 1
 	if result == "success" and int(card.tier) <= UPGRADE_DOUBLE_MAX_TIER and roll < UPGRADE_DOUBLE: steps = 2
 	if result == "success":
@@ -2598,9 +2608,14 @@ func apply_meta_mods(mods: Dictionary) -> void:
 	if sh_add != 0.0:
 		stats["shield"] = stat("shield") + sh_add
 		shield = stat("shield")
-	for key: String in ["damage", "rate", "crit", "crit_dmg", "shield_regen", "speed", "xp", "magnet", "pierce", "drone", "exec_base"]:
+	for key: String in ["damage", "rate", "crit", "crit_dmg", "shield_regen", "speed", "xp", "magnet", "pierce", "drone", "exec_base", "luck", "chest_luck"]:
 		var val := float(mods.get(key, 0.0))
 		if val != 0.0: stats[key] = stat(key) + val
+	var rev_add := int(mods.get("start_revive", 0.0))
+	if rev_add > 0: stats["revive"] = stat("revive") + float(rev_add)
+	var perk_start := float(mods.get("start_perk_pct", 0.0))
+	if perk_start > 0.0 and not PERK_COSTS.is_empty():
+		perk_gauge = maxf(perk_gauge, float(PERK_COSTS[0]) * clampf(perk_start, 0.0, 1.0))
 	var vel_add := float(mods.get("velocity", 0.0))
 	if vel_add != 0.0: ship_velocity += vel_add
 	stamina = max_stamina()
@@ -2669,7 +2684,8 @@ func card_compatible(card: Dictionary) -> bool:
 	return true
 
 func available_cards(min_tier: int = 0) -> Array[Dictionary]:
-	var available := CardRules.available(pool, owned, level, min_tier)
+	var eff_min := maxi(min_tier, 1 if meta_trait("no_common_cards") > 0.0 else 0)
+	var available := CardRules.available(pool, owned, level, eff_min)
 	return available.filter(card_compatible)
 
 func luck_multiplier(roulette: bool = false) -> float:
@@ -2852,7 +2868,8 @@ func try_parry() -> bool:
 
 func _open_special_chest() -> bool:
 	# Source open_chest(7): the chest stays on the ground while every special card is capped.
-	var picks := CardRules.special_choices(available_special_cards(), owned, rng)
+	var sp_count := 4 if meta_trait("extra_special_choice") > 0.0 else 3
+	var picks := CardRules.special_choices(available_special_cards(), owned, rng, sp_count)
 	if picks.is_empty(): return false
 	cards = picks
 	chest_choices = true
@@ -3388,12 +3405,14 @@ func _fire_wingman_volley(p: RefCounted, target: Dictionary) -> void:
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
 		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)
 		var dir := origin.direction_to(target_at).rotated(fan)
+		var w_rad := minf(float(kit.radius), 5.0)
+		var w_style := "orion" if float(kit.radius) > 6.5 else String(p.ship_id)
 		var b := {"pos": origin, "velocity": dir * 304.75 * float(p.velocity_scale()) * float(kit.speed),
-			"damage": amount, "return_damage": amount, "radius": float(kit.radius),
+			"damage": amount, "return_damage": amount, "radius": w_rad,
 			"pierce": maxi(int(p.stat("pierce")), int(kit.get("pierce", 0))), "hit": {}, "age": 0.0,
 			"drone": false, "crit": crit, "boomerang": false, "bounce_left": int(kit.get("bounce", 0)),
 			"launch_angle": dir.angle(), "target_id": int(target.id) if float(p.stat("homing")) > 0.0 else 0,
-			"aim_id": int(target.id), "style": String(p.ship_id), "pilot_id": int(p.index)}
+			"aim_id": int(target.id), "style": w_style, "pilot_id": int(p.index)}
 		for key: String in ["missile", "cascade", "incendiary", "execute", "knockback", "rebound", "shrapnel"]:
 			b[key] = float(p.stat(key))
 		if float(kit.life) > 0.0: b.life_max = float(kit.life)

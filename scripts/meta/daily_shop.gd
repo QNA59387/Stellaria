@@ -1,6 +1,10 @@
 extends RefCounted
-## P8-12 / P8-14: Daily 6-slot Shop (date-seeded, guaranteed 50% off slot, coin & gem items,
-## discounted ships excluding achievement-only ships) + purchasable UI Themes.
+## P8-12 / P8-14 (Rework): Unified-economy Shop featuring:
+## 1) Special Deals & Passes (Starter Pack, Ad-Free, 2x Coins, 3x Speed synced with Skill Tree, All Ships, 50% Ship Flash Deal)
+##    — IAP on Mobile, 100% unlockable with Nether-Star Gems on PC!
+## 2) Daily 6-slot Shop (date-seeded, guaranteed 50% off slot, ZERO duplicate full-price draw, dynamically cheaper tickets).
+## 3) Exchange & Ticket Bundles (consistent 1★ = 15C base rate + bulk bonuses).
+## 4) 5 UI Themes.
 
 const Ships = preload("res://scripts/core/ships.gd")
 const Economy = preload("res://scripts/meta/economy.gd")
@@ -8,9 +12,70 @@ const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
 const BaseUpgrades = preload("res://scripts/meta/base_upgrades.gd")
 
 const DAILY_SLOT_COUNT := 6
-const DISCOUNTS := [0, 15, 25, 35, 50]
+const DISCOUNTS := [15, 25, 35, 50] # Every daily slot is a real bargain (no 0% full-price duplicates!)
 
-## P8-14: Purchasable UI themes (applied across lobby & HUD).
+const SPECIAL_DEALS := [
+	{
+		"id": "starter_pack",
+		"name": "초급자 스타터 패키지",
+		"tag": "1회 한정 · 초특가",
+		"gems": 180,
+		"mobile_price": "₩1,990",
+		"pc_visible": true,
+		"once": true,
+		"desc": "코인 +2,000 · 기본 강화 뽑기권 +6장 · 기체 경험치 2배 +5회 즉시 지급!",
+	},
+	{
+		"id": "ad_free",
+		"name": "광고 제거 패스",
+		"tag": "영구 적용 (모바일 전용)",
+		"gems": 0,
+		"mobile_price": "₩4,900",
+		"pc_visible": false,
+		"once": true,
+		"desc": "모바일 버전에서 무료 부활 및 일일 보상을 광고 시청 없이 즉시 수령합니다.",
+	},
+	{
+		"id": "speed_3x",
+		"name": "3배속 즉시 해금 패스",
+		"tag": "영구 · 스킬트리 연동",
+		"gems": 450,
+		"mobile_price": "₩4,900",
+		"pc_visible": true,
+		"once": true,
+		"desc": "전투 ×2 / ×3 배속 즉시 해금! 스킬 트리의 3배속 노드가 자동 구매 완료 판정됩니다.",
+	},
+	{
+		"id": "double_coins",
+		"name": "영구 코인 2배 패스",
+		"tag": "영구 적용 · 모든 출격",
+		"gems": 750,
+		"mobile_price": "₩7,900",
+		"pc_visible": true,
+		"once": true,
+		"desc": "솔로·협동·대결 등 모든 출격의 코인 획득량이 영구적으로 2배가 됩니다.",
+	},
+	{
+		"id": "all_ships",
+		"name": "기체 전체 해금 패스",
+		"tag": "1회 한정 · 올인원",
+		"gems": 1000,
+		"mobile_price": "₩9,900",
+		"pc_visible": true,
+		"once": true,
+		"desc": "상점 구매 가능한 모든 코인·보석 기체를 즉시 영구 해금합니다. (업적·3번 칸 기체 제외)",
+	},
+]
+
+const EXCHANGE_OFFERS := [
+	{"id": "tkt_1", "kind": "ticket", "name": "기본 강화 뽑기권 ×1", "gems": 18, "amount": 1, "desc": "5×5 기본 강화 무작위 1회 무료 뽑기권"},
+	{"id": "tkt_5", "kind": "ticket", "name": "기본 강화 뽑기권 ×5", "gems": 80, "amount": 5, "desc": "11% 할인 묶음 (장당 16★)"},
+	{"id": "tkt_10", "kind": "ticket", "name": "기본 강화 뽑기권 ×10", "gems": 150, "amount": 10, "desc": "17% 할인 대용량 묶음 (장당 15★)"},
+	{"id": "ex_s", "kind": "coins", "name": "코인 환전 (소)", "gems": 50, "amount": 750, "desc": "50★ 보석 → 750 코인 (기준 환율 1★=15C)"},
+	{"id": "ex_m", "kind": "coins", "name": "코인 환전 (중)", "gems": 200, "amount": 3200, "desc": "200★ 보석 → 3,200 코인 (+7% 보너스)"},
+	{"id": "ex_l", "kind": "coins", "name": "코인 환전 (대)", "gems": 500, "amount": 8500, "desc": "500★ 보석 → 8,500 코인 (+13% 보너스)"},
+]
+
 const THEMES := [
 	{"id": "cyber_violet", "name": "사이버 바이올렛", "gems": 0, "desc": "깊은 성운 퍼플과 네온 바이올렛/시안 기본 테마.",
 		"bg": Color("0d0b21"), "panel": Color("1a163d"), "accent": Color("b85cff"), "accent2": Color("40dfe8"), "text": Color("f0ecff")},
@@ -55,6 +120,89 @@ static func buy_or_equip_theme(profile: Dictionary, theme_id: String) -> Diction
 	profile["active_theme"] = id
 	return {"ok": true, "equipped": true, "cost": cost, "reason": ""}
 
+static func special_deal_by_id(deal_id: String) -> Dictionary:
+	for d: Dictionary in SPECIAL_DEALS:
+		if String(d.id) == deal_id: return d
+	return {}
+
+static func buy_special_deal(profile: Dictionary, deal_id: String) -> Dictionary:
+	var deal := special_deal_by_id(deal_id)
+	if deal.is_empty():
+		return {"ok": false, "reason": "알 수 없는 특가 상품입니다."}
+	if bool(deal.once) and Economy.has_pass(profile, deal_id):
+		return {"ok": false, "reason": "이미 보유 중인 상품입니다."}
+	var cost := int(deal.gems)
+	var gems := int(profile.get("gems", 0))
+	if gems < cost:
+		return {"ok": false, "reason": "보석이 부족합니다. (필요: %d★)" % cost}
+	profile["gems"] = gems - cost
+	if profile.get("passes") is not Dictionary: profile["passes"] = {}
+	(profile["passes"] as Dictionary)[deal_id] = true
+	if deal_id == "starter_pack":
+		profile["coins"] = int(profile.get("coins", 0)) + 3000
+		profile["tickets"] = int(profile.get("tickets", 0)) + 6
+		var dr := Economy.sync_daily_rewards(profile)
+		dr["xp_charges"] = int(dr.get("xp_charges", 0)) + 5
+	elif deal_id == "all_ships":
+		for sid: String in Ships.ids():
+			var kind := String(Economy.unlock_info(sid).get("kind", ""))
+			if kind == "coin" or kind == "gem":
+				Economy.grant_ship(profile, sid)
+	return {"ok": true, "reason": "", "deal": deal, "cost": cost}
+
+static func buy_exchange(profile: Dictionary, offer_id: String) -> Dictionary:
+	for off: Dictionary in EXCHANGE_OFFERS:
+		if String(off.id) == offer_id:
+			var cost := int(off.gems)
+			var gems := int(profile.get("gems", 0))
+			if gems < cost:
+				return {"ok": false, "reason": "보석이 부족합니다."}
+			profile["gems"] = gems - cost
+			if String(off.kind) == "ticket":
+				profile["tickets"] = int(profile.get("tickets", 0)) + int(off.amount)
+			else:
+				profile["coins"] = int(profile.get("coins", 0)) + int(off.amount)
+			return {"ok": true, "reason": "", "offer": off, "cost": cost}
+	return {"ok": false, "reason": "알 수 없는 상품입니다."}
+
+## Featured Flash Ship Deal: GEM SHIPS ONLY! PC = 400★, Mobile = ₩1,990.
+static func flash_ship_deal(profile: Dictionary, date_key: String = "") -> Dictionary:
+	var day := date_key if date_key != "" else Economy.today_key()
+	var unowned: Array[String] = []
+	for sid: String in Ships.ids():
+		if Economy.is_unlocked(profile, sid, false): continue
+		var kind := String(Economy.unlock_info(sid).get("kind", ""))
+		if kind == "gem": unowned.append(sid)
+	if unowned.is_empty(): return {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _date_seed("stellaria-flash-" + day)
+	var sid := unowned[rng.randi_range(0, unowned.size() - 1)]
+	var info := Economy.unlock_info(sid)
+	var ship := Ships.by_id(sid)
+	var base_price := int(info.gems)
+	return {
+		"ship_id": sid,
+		"name": String(ship.name),
+		"role": String(ship.role),
+		"currency": "gems",
+		"base_price": base_price,
+		"price": 400,
+		"mobile_price": "₩1,990",
+		"discount": int(round((1.0 - 400.0 / maxf(1.0, float(base_price))) * 100.0)),
+	}
+
+static func buy_flash_ship(profile: Dictionary, date_key: String = "") -> Dictionary:
+	var deal := flash_ship_deal(profile, date_key)
+	if deal.is_empty():
+		return {"ok": false, "reason": "보석 기체를 모두 보유 중입니다."}
+	var cost := int(deal.price)
+	var gems := int(profile.get("gems", 0))
+	if gems < cost:
+		return {"ok": false, "reason": "보석이 부족합니다. (필요: %d★)" % cost}
+	profile["gems"] = gems - cost
+	Economy.grant_ship(profile, String(deal.ship_id))
+	return {"ok": true, "reason": "", "cost": cost, "ship_id": String(deal.ship_id)}
+
 static func _date_seed(date_key: String) -> int:
 	var h := 2166136261
 	for i in date_key.length():
@@ -69,7 +217,8 @@ static func sync_daily(profile: Dictionary, date_key: String = "") -> Dictionary
 		profile["daily_shop"] = ds
 	return ds as Dictionary
 
-## Generates 6 deterministic daily shop items for `date_key`. Exactly one slot is guaranteed 50% off.
+## Generates 6 deterministic daily shop items for `date_key`.
+## Every slot has a genuine discount (-15%..-50%, one guaranteed -50%), and tickets are ALWAYS cheaper than direct draw!
 static func daily_items(profile: Dictionary, date_key: String = "") -> Array[Dictionary]:
 	var day := date_key if date_key != "" else Economy.today_key()
 	var ds := sync_daily(profile, day)
@@ -86,6 +235,7 @@ static func daily_items(profile: Dictionary, date_key: String = "") -> Array[Dic
 	var owned_ships := Economy.unlocked_list(profile)
 	var half_slot := rng.randi_range(0, DAILY_SLOT_COUNT - 1)
 	var items: Array[Dictionary] = []
+	var cur_draw_cost := maxi(150, BaseUpgrades.random_coin_cost(profile))
 
 	for slot in DAILY_SLOT_COUNT:
 		var discount := 50 if slot == half_slot else int(DISCOUNTS[rng.randi_range(0, DISCOUNTS.size() - 2)])
@@ -100,16 +250,16 @@ static func daily_items(profile: Dictionary, date_key: String = "") -> Array[Dic
 			item = {
 				"slot": slot, "kind": "ship", "ship_id": ship_id,
 				"title": "%s 기체 해금" % String(ship.name),
-				"desc": "즉시 해금 (%s)" % String(ship.role),
+				"desc": "즉시 해금 (%s · 정가 %d)" % [String(ship.role), base_price],
 				"currency": "coins" if use_coins else "gems",
 				"base_price": base_price, "price": price, "discount": discount,
 			}
 		elif slot == 1 or slot == 3:
 			var ship_id := owned_ships[rng.randi_range(0, owned_ships.size() - 1)]
 			var ship := Ships.by_id(ship_id)
-			var xp_amt := 450 if slot == 1 else 900
+			var xp_amt := 500 if slot == 1 else 1200
 			var use_coins := slot == 1
-			var base_price := 320 if use_coins else 80
+			var base_price := 250 if use_coins else 45
 			var price := maxi(1, int(round(float(base_price) * (1.0 - float(discount) / 100.0))))
 			item = {
 				"slot": slot, "kind": "ship_xp", "ship_id": ship_id, "amount": xp_amt,
@@ -119,33 +269,34 @@ static func daily_items(profile: Dictionary, date_key: String = "") -> Array[Dic
 				"base_price": base_price, "price": price, "discount": discount,
 			}
 		elif slot == 2:
-			var base_price := maxi(30, BaseUpgrades.random_coin_cost(profile))
+			# Discounted coin ticket (ALWAYS strictly cheaper than direct draw_random coin cost!)
+			var base_price := cur_draw_cost
 			var price := maxi(1, int(round(float(base_price) * (1.0 - float(discount) / 100.0))))
 			item = {
-				"slot": slot, "kind": "random_upgrade", "amount": 1,
-				"title": "무작위 기본 강화 +1",
-				"desc": "미완성 기본 성능 업그레이드 1종 무작위 강화",
+				"slot": slot, "kind": "ticket", "amount": 1,
+				"title": "할인 뽑기권 ×1 (코인)",
+				"desc": "현재 뽑기 비용(%dC) 대비 -%d%% 할인!" % [base_price, discount],
 				"currency": "coins",
 				"base_price": base_price, "price": price, "discount": discount,
 			}
 		elif slot == 4:
-			var base_price := 70
+			var base_price := 18
 			var price := maxi(1, int(round(float(base_price) * (1.0 - float(discount) / 100.0))))
 			item = {
 				"slot": slot, "kind": "ticket", "amount": 1,
 				"title": "기본 강화 뽑기권 ×1",
-				"desc": "기본 강화 무작위 1회 무료 뽑기권",
+				"desc": "5×5 기본 강화 무작위 1회 무료 뽑기권",
 				"currency": "gems",
 				"base_price": base_price, "price": price, "discount": discount,
 			}
 		else:
-			var base_price := 500
+			var base_price := 48
 			var price := maxi(1, int(round(float(base_price) * (1.0 - float(discount) / 100.0))))
 			item = {
-				"slot": slot, "kind": "ticket", "amount": 1,
-				"title": "코인 특가 뽑기권 ×1",
-				"desc": "코인으로 구매하는 기본 강화 뽑기권",
-				"currency": "coins",
+				"slot": slot, "kind": "ticket", "amount": 3,
+				"title": "뽑기권 3장 번들",
+				"desc": "기본 강화 뽑기권 3장 묶음 특가",
+				"currency": "gems",
 				"base_price": base_price, "price": price, "discount": discount,
 			}
 		item["bought"] = slot in bought
@@ -176,16 +327,6 @@ static func buy_daily(profile: Dictionary, slot: int, date_key: String = "", rng
 	elif kind == "ship_xp":
 		profile[currency] = balance - price
 		detail = MetaProgression.add_ship_xp(profile, String(item.ship_id), int(item.amount))
-	elif kind == "random_upgrade":
-		if BaseUpgrades.eligible_ids(profile).is_empty():
-			return {"ok": false, "reason": "모든 기본 강화가 최대 레벨입니다."}
-		profile[currency] = balance - price
-		var elig := BaseUpgrades.eligible_ids(profile)
-		var pick := elig[rng.randi_range(0, elig.size() - 1) if rng != null else randi_range(0, elig.size() - 1)]
-		var levels: Dictionary = profile.get("base_upgrades", {})
-		levels[pick] = BaseUpgrades.level_of(profile, pick) + 1
-		profile["base_upgrades"] = levels
-		detail = {"upgrade_id": pick, "level": int(levels[pick])}
 	elif kind == "ticket":
 		profile[currency] = balance - price
 		profile["tickets"] = int(profile.get("tickets", 0)) + int(item.amount)

@@ -3,7 +3,7 @@ extends RefCounted
 ## slots 1..3 unlock at ship Lv.1, slot 4 at ship Lv.10, slot 5 at ship Lv.20. Before a sortie the player picks one for the
 ## chosen ship; it lasts that run only (RunState.start_upgrade). Ids start with "su_<ship>_" so they never clash with cards.
 
-const UNLOCK_LEVELS := [1, 1, 1, 10, 20]
+const UNLOCK_LEVELS := [0, 0, 0, 10, 20]
 
 const UPGRADES := {
 	"orion": [

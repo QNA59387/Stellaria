@@ -60,25 +60,33 @@ func verify() -> void:
 	check(int(kinds.default) == 1 and int(kinds.coin) == 8 and int(kinds.gem) == 3 and int(kinds.ach) == 2,
 		"ship catalog split: 1 default + 8 coin + 3 gem + 2 ach (got %s)" % [kinds])
 
-	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run 1,000 Guarantee ---
+	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run Floor + Vouchers ---
 	var r1 := _fake_run("orion", "normal", 300.0, 120, 42000, 80, 180.0, null, [{"kind": "bounty_coins", "amount": 150}])
 	var c_norm := Economy.run_coins(r1, 0.0)
-	check(int(c_norm.total) == 730, "normal 5m(500) + mid_boss(80) + rift(150) = 730 coins (got %d)" % int(c_norm.total))
+	check(int(c_norm.total) == 385, "normal 5m(190) + mid_boss(45) + rift(150) = 385 coins (got %d)" % int(c_norm.total))
 	var r1_imp := _fake_run("orion", "impossible", 300.0, 120, 42000, 80, 180.0, null)
-	check(int(Economy.run_coins(r1_imp, 0.0).total) == 1450, "impossible 2.5x coin mult (580*2.5=1450)")
+	check(int(Economy.run_coins(r1_imp, 0.0).total) == 588, "impossible 2.5x coin mult (round(235*2.5)=588, got %d)" % int(Economy.run_coins(r1_imp, 0.0).total))
 	var settle1 := MetaProfile.settle_run(p, r1, true, rng)
-	check(int(p.coins) >= 1000 and int(settle1.first_run_topup) == 270, "first-run guarantee tops up coins to at least 1000 (+270)")
+	check(int(p.coins) >= 385 and int(settle1.first_run_topup) == 0, "first-run floor 250 does not over-topup when earned >= 250")
+	p["coins"] = 2000
 	var coins_before_buy := int(p.coins)
 	var buy_flare := Economy.buy_ship(p, "flare", "coins")
-	check(bool(buy_flare.ok) and int(p.coins) == coins_before_buy - 1000 and Economy.is_unlocked(p, "flare", false), "can immediately buy flare for 1,000 coins after first run")
+	check(bool(buy_flare.ok) and int(p.coins) == coins_before_buy - 1500 and Economy.is_unlocked(p, "flare", false), "can buy flare for 1,500 coins")
 	var r2 := _fake_run("flare", "easy", 60.0, 30, 5000, 20, null, null)
 	var settle2 := MetaProfile.settle_run(p, r2, true, rng)
-	check(int(settle2.first_run_topup) == 0 and int(p.coins) < 1000, "first-run guarantee only fires once per profile")
+	check(int(settle2.first_run_topup) == 0, "first-run floor only fires once per profile")
 	check(not bool(Economy.buy_ship(p, "phantom", "coins").ok), "gem-only ship cannot be bought with coins")
-	p["gems"] = 800
+	p["gems"] = 600
 	var buy_phantom := Economy.buy_ship(p, "phantom", "gems")
-	check(bool(buy_phantom.ok) and int(p.gems) == 0 and Economy.is_unlocked(p, "phantom", false), "gem ship phantom unlocks for 800 gems")
+	check(bool(buy_phantom.ok) and int(p.gems) == 0 and Economy.is_unlocked(p, "phantom", false), "gem ship phantom unlocks for 600 gems")
 	check(not bool(Economy.buy_ship(p, "reaper", "gems").ok), "achievement ship reaper cannot be bought with gems")
+	# Voucher & Milestone check: Easy mid-boss grants a coin-ship voucher
+	var p_ms: Dictionary = MetaProfile.ensure({})
+	var r_easy_mid := _fake_run("orion", "easy", 180.0, 60, 18000, 40, 120.0, null)
+	var ms_res := Economy.evaluate_milestones(p_ms, r_easy_mid)
+	check(ms_res.size() == 1 and int(p_ms.ship_vouchers) == 1, "easy mid-boss milestone grants 1 coin-ship voucher")
+	var v_buy := Economy.use_ship_voucher(p_ms, "flare")
+	check(bool(v_buy.ok) and int(p_ms.ship_vouchers) == 0 and Economy.is_unlocked(p_ms, "flare", false), "voucher unlocks coin ship for free")
 
 	# --- 4. PC Free Daily Rewards & 1.5x Gem Rate ---
 	check(Economy.scale_gems(20, false) == 20 and Economy.scale_gems(20, true) == 30, "PC gem rate is 1.5x")

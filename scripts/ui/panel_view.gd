@@ -137,9 +137,10 @@ func fill(column: VBoxContainer, index: int) -> void:
 	actions.add_theme_constant_override("separation", 16)
 	column.add_child(actions)
 	close_button = _action(actions, "계속하기 / ESC" if in_run else "닫기 / ESC", ACCENT, func() -> void: resume_requested.emit())
-	if in_run and tab == Info.PAUSE:
-		# 2026-10-29 (user): the ESC panel also offers a plain pause -- the field stays dimmed and still until P or the button.
-		_action(actions, "일시 정지 / P", Color(1.0, 0.85, 0.4), func() -> void: pause_requested.emit())
+	if in_run:
+		if tab == Info.PAUSE:
+			# 2026-10-29 (user): the ESC panel also offers a plain pause -- the field stays dimmed and still until P or the button.
+			_action(actions, "일시 정지 / P", Color(1.0, 0.85, 0.4), func() -> void: pause_requested.emit())
 		give_up_button = _action(actions, "출격 포기 / Q", Color(1.0, 0.4, 0.45), func() -> void: give_up_requested.emit())
 	close_button.grab_focus()
 
@@ -395,8 +396,8 @@ func _sound() -> Control:
 		number.focus_exited.connect(func() -> void: typed.call())
 		for connection in minus.pressed.get_connections(): minus.pressed.disconnect(connection.callable)
 		for connection in plus.pressed.get_connections(): plus.pressed.disconnect(connection.callable)
-		minus.pressed.connect(func() -> void: apply.call(game.volume(key) - 0.05))
-		plus.pressed.connect(func() -> void: apply.call(game.volume(key) + 0.05))
+		minus.pressed.connect(func() -> void: apply.call(snappedf(game.volume(key) - 0.01, 0.01)))
+		plus.pressed.connect(func() -> void: apply.call(snappedf(game.volume(key) + 0.01, 0.01)))
 		bar.changed.connect(func(value: float) -> void: apply.call(value))
 		mute.toggled.connect(func(on: bool) -> void:
 			game.set_muted(key, not on)

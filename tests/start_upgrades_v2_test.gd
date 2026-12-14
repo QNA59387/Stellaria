@@ -47,7 +47,7 @@ func verify() -> void:
 	for sid: String in Ships.ids():
 		var ups: Array = StartUpgrades.of(sid)
 		check(ups.size() == 5, "%s has 5 start upgrades" % sid)
-		check(StartUpgrades.unlock_level_of(ups[0], 0) == 1, "%s SU1 unlock Lv.1" % sid)
+		check(StartUpgrades.unlock_level_of(ups[0], 0) == 0, "%s SU1 unlock Lv.0" % sid)
 		check(StartUpgrades.unlock_level_of(ups[3], 3) == 10, "%s SU4 unlock Lv.10" % sid)
 		check(StartUpgrades.unlock_level_of(ups[4], 4) == 20, "%s SU5 unlock Lv.20" % sid)
 		check(not StartUpgrades.unlocked(sid, String(ups[3].id), 9, false), "%s SU4 locked at Lv.9" % sid)

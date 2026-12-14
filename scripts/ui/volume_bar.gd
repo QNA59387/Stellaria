@@ -1,6 +1,6 @@
 extends Control
-## A volume bar of the sound tab: twenty slanted segments that fill up to the value; a click or a drag on it sets the value.
-## (The arrow keys switch the panel's tabs, so the keyboard changes the value with the - and + buttons next to it.)
+## A volume bar of the sound tab: twenty slanted segments with smooth 1% fractional fill
+## (so 23% visually fills 4.6 segments rather than snapping to 25%); click or drag sets 1% increments.
 
 signal changed(value: float)
 
@@ -22,8 +22,7 @@ func _gui_input(event: InputEvent) -> void:
 	var dragging: bool = event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
 	if not pressed_now and not dragging: return
 	var at: float = (event as InputEventMouse).position.x
-	# Round to the nearest segment, so 0 and 100 % are easy to hit.
-	set_value(snappedf(clampf(at / size.x, 0.0, 1.0), 1.0 / float(SEGMENTS)))
+	set_value(snappedf(clampf((at - 8.0) / maxf(1.0, size.x - 16.0), 0.0, 1.0), 0.01))
 	changed.emit(value)
 	accept_event()
 
@@ -33,16 +32,19 @@ func _draw() -> void:
 	var gap := 4.0
 	var slant := 6.0
 	var width := (size.x - 16.0 - gap * float(SEGMENTS - 1)) / float(SEGMENTS)
-	var lit := int(round(value * float(SEGMENTS)))
+	var exact_seg := value * float(SEGMENTS)
 	for k in SEGMENTS:
 		var x := 8.0 + float(k) * (width + gap)
 		var top := 8.0
 		var bottom := size.y - 8.0
 		var shape := PackedVector2Array([Vector2(x + slant, top), Vector2(x + width + slant, top), Vector2(x + width, bottom), Vector2(x, bottom)])
 		var fraction := float(k) / float(SEGMENTS - 1)
-		var on := k < lit
-		var fill := colour.lerp(Color(1.0, 0.8, 0.35), fraction * fraction) if on else Color(colour, 0.12)
-		draw_colored_polygon(shape, fill)
-		if on:
-			draw_line(Vector2(x + slant, top + 1.0), Vector2(x + width + slant, top + 1.0), Color(1, 1, 1, 0.5), 1.2)
-			draw_rect(Rect2(x - 1.0, top - 2.0, width + slant + 2.0, bottom - top + 4.0), Color(fill, 0.10), false, 3.0)
+		draw_colored_polygon(shape, Color(colour, 0.12))
+		var seg_fill := clampf(exact_seg - float(k), 0.0, 1.0)
+		if seg_fill > 0.001:
+			var fw := width * seg_fill
+			var fill_shape := PackedVector2Array([Vector2(x + slant, top), Vector2(x + fw + slant, top), Vector2(x + fw, bottom), Vector2(x, bottom)])
+			var fill := colour.lerp(Color(1.0, 0.8, 0.35), fraction * fraction)
+			draw_colored_polygon(fill_shape, fill)
+			draw_line(Vector2(x + slant, top + 1.0), Vector2(x + fw + slant, top + 1.0), Color(1, 1, 1, 0.5), 1.2)
+			draw_rect(Rect2(x - 1.0, top - 2.0, fw + slant + 2.0, bottom - top + 4.0), Color(fill, 0.10), false, 3.0)

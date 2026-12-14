@@ -476,8 +476,15 @@ var key_overrides: Dictionary = {}
 func keys_of(action: String) -> Array:
 	return key_overrides.get(action, DEFAULT_KEYS.get(action, []))
 
-## A key cap's text for a physical keycode.
+## A key cap's text for a physical keycode (or negative MouseButton index: -3=Wheel, -8=Mouse4, -9=Mouse5).
 static func key_name(code: int) -> String:
+	if code < 0:
+		var mb := -code
+		match mb:
+			MOUSE_BUTTON_MIDDLE: return "휠 클릭"
+			MOUSE_BUTTON_XBUTTON1: return "마우스 4"
+			MOUSE_BUTTON_XBUTTON2: return "마우스 5"
+			_: return "마우스 %d" % mb
 	var names := {KEY_SPACE: "SPACE", KEY_ESCAPE: "ESC", KEY_ALT: "ALT", KEY_SHIFT: "SHIFT", KEY_CTRL: "CTRL", KEY_TAB: "TAB", KEY_ENTER: "ENTER",
 		KEY_LEFT: "←", KEY_RIGHT: "→", KEY_UP: "↑", KEY_DOWN: "↓", KEY_PAUSE: "PAUSE", KEY_KP_ENTER: "ENTER"}
 	if names.has(code): return names[code]
@@ -509,6 +516,11 @@ func set_key(action: String, code: int, slot: int = 0) -> void:
 	_save_keys()
 	_apply_keys()
 
+func reset_key(action: String) -> void:
+	key_overrides.erase(action)
+	_save_keys()
+	_apply_keys()
+
 func reset_keys() -> void:
 	key_overrides.clear()
 	_save_keys()
@@ -533,11 +545,16 @@ func _apply_keys() -> void:
 	for action: String in DEFAULT_KEYS:
 		if not InputMap.has_action(action): InputMap.add_action(action)
 		for old: InputEvent in InputMap.action_get_events(action):
-			if old is InputEventKey: InputMap.action_erase_event(action, old)
+			if old is InputEventKey or old is InputEventMouseButton: InputMap.action_erase_event(action, old)
 		for key: int in keys_of(action):
-			var event := InputEventKey.new()
-			event.physical_keycode = key as Key
-			InputMap.action_add_event(action, event)
+			if key < 0:
+				var mev := InputEventMouseButton.new()
+				mev.button_index = (-key) as MouseButton
+				InputMap.action_add_event(action, mev)
+			else:
+				var event := InputEventKey.new()
+				event.physical_keycode = key as Key
+				InputMap.action_add_event(action, event)
 
 func _register_inputs() -> void:
 	_apply_keys()

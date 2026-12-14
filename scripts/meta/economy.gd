@@ -5,10 +5,10 @@ extends RefCounted
 const Ships = preload("res://scripts/core/ships.gd")
 const Difficulty = preload("res://scripts/core/difficulty.gd")
 
-const FIRST_RUN_COIN_FLOOR := 1000
-const COINS_PER_MINUTE := 100.0
-const MID_BOSS_COIN_BONUS := 80.0
-const FINAL_BOSS_COIN_BONUS := 200.0
+const FIRST_RUN_COIN_FLOOR := 250
+const COINS_PER_MINUTE := 38.0
+const MID_BOSS_COIN_BONUS := 45.0
+const FINAL_BOSS_COIN_BONUS := 100.0
 const PC_GEM_RATE := 1.5
 
 const DAILY_FREE_GEMS := 25
@@ -26,20 +26,99 @@ const DIFF_COIN_MULT := {
 ## kind: "default" | "coin" | "gem" | "ach"
 const SHIP_UNLOCK := {
 	"orion": {"kind": "default", "coins": 0, "gems": 0, "ach": ""},
-	"flare": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"splitter": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"titan": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"swift": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"piercer": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"swarm": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"lumen": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"mirror": {"kind": "coin", "coins": 1000, "gems": 300, "ach": ""},
-	"phantom": {"kind": "gem", "coins": 0, "gems": 800, "ach": ""},
-	"graviton": {"kind": "gem", "coins": 0, "gems": 800, "ach": ""},
-	"spectre": {"kind": "gem", "coins": 0, "gems": 800, "ach": ""},
+	"flare": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"splitter": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"titan": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"swift": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"piercer": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"swarm": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"lumen": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"mirror": {"kind": "coin", "coins": 1500, "gems": 120, "ach": ""},
+	"phantom": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
+	"graviton": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
+	"spectre": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 	"reaper": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_reaper"},
 	"oracle": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_oracle"},
 }
+
+const DIFF_MILESTONES := {
+	"easy": [
+		{"id": "easy_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "코인 기체 획득권 ×1", "vouchers": 1, "gems": 0, "tickets": 0, "ship": ""},
+		{"id": "easy_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "코인 기체 획득권 ×1", "vouchers": 1, "gems": 0, "tickets": 0, "ship": ""},
+		{"id": "easy_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 80★ · 뽑기권 3장", "vouchers": 0, "gems": 80, "tickets": 3, "ship": ""},
+	],
+	"normal": [
+		{"id": "normal_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "발키리 해금 · 50★", "vouchers": 0, "gems": 50, "tickets": 0, "ship": "valkyrie"},
+		{"id": "normal_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "오라클 해금 · 100★", "vouchers": 0, "gems": 100, "tickets": 0, "ship": "oracle"},
+		{"id": "normal_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
+	],
+	"hard": [
+		{"id": "hard_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 80★ · 뽑기권 3장", "vouchers": 0, "gems": 80, "tickets": 3, "ship": ""},
+		{"id": "hard_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
+		{"id": "hard_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 250★ · 뽑기권 8장", "vouchers": 0, "gems": 250, "tickets": 8, "ship": ""},
+	],
+	"impossible": [
+		{"id": "imp_mid", "kind": "mid_boss", "label": "중간 보스", "reward_text": "보석 150★ · 뽑기권 5장", "vouchers": 0, "gems": 150, "tickets": 5, "ship": ""},
+		{"id": "imp_final", "kind": "final_boss", "label": "최종 보스", "reward_text": "이클립스 해금 · 300★", "vouchers": 0, "gems": 300, "tickets": 0, "ship": "eclipse"},
+		{"id": "imp_1m", "kind": "score_1m", "label": "100만점", "reward_text": "보석 500★ · 뽑기권 12장", "vouchers": 0, "gems": 500, "tickets": 12, "ship": ""},
+	],
+}
+
+static func milestones_for(profile: Dictionary, diff_id: String) -> Array[Dictionary]:
+	var d := Difficulty.safe_id(diff_id)
+	var claimed: Dictionary = profile.get("diff_milestones", {})
+	var out: Array[Dictionary] = []
+	for m: Dictionary in DIFF_MILESTONES.get(d, []):
+		var copy := m.duplicate(true)
+		copy["done"] = bool(claimed.get(String(m.id), false))
+		out.append(copy)
+	return out
+
+static func evaluate_milestones(profile: Dictionary, state: Variant, pc_mode: bool = true) -> Array[Dictionary]:
+	if profile.get("diff_milestones") is not Dictionary: profile["diff_milestones"] = {}
+	var claimed: Dictionary = profile["diff_milestones"]
+	var diff_id := Difficulty.safe_id(String(state.get("difficulty_id")))
+	var rank := Difficulty.IDS.find(diff_id)
+	var mid_ok: bool = state.get("mid_boss_time") != null
+	var fin_ok: bool = state.get("final_boss_time") != null
+	var m1_ok: bool = int(state.get("score")) >= 1000000
+	var newly: Array[Dictionary] = []
+	# Higher difficulties also satisfy lower difficulties' Easy coin-ship voucher milestones if not yet claimed!
+	for di in range(0, rank + 1):
+		var d_key: String = Difficulty.IDS[di]
+		if di < rank and d_key != "easy": continue
+		for m: Dictionary in DIFF_MILESTONES.get(d_key, []):
+			var mid := String(m.id)
+			if bool(claimed.get(mid, false)): continue
+			var kind := String(m.kind)
+			var ok := (kind == "mid_boss" and mid_ok) or (kind == "final_boss" and fin_ok) or (kind == "score_1m" and m1_ok)
+			if not ok: continue
+			claimed[mid] = true
+			var v_add := int(m.vouchers)
+			var g_add := scale_gems(int(m.gems), pc_mode)
+			var t_add := int(m.tickets)
+			profile["ship_vouchers"] = int(profile.get("ship_vouchers", 0)) + v_add
+			profile["gems"] = int(profile.get("gems", 0)) + g_add
+			profile["tickets"] = int(profile.get("tickets", 0)) + t_add
+			var ship_unlock := String(m.ship)
+			if ship_unlock != "" and Ships.by_id(ship_unlock).get("id", "") == ship_unlock:
+				grant_ship(profile, ship_unlock)
+			newly.append({"id": mid, "label": String(m.label), "reward_text": String(m.reward_text), "vouchers": v_add, "gems": g_add, "tickets": t_add, "ship": ship_unlock})
+	return newly
+
+static func use_ship_voucher(profile: Dictionary, ship_id: String) -> Dictionary:
+	var id := Ships.safe_id(ship_id)
+	if is_unlocked(profile, id, false):
+		return {"ok": false, "reason": "이미 보유 중인 기체입니다."}
+	var info := unlock_info(id)
+	if String(info.get("kind", "")) != "coin":
+		return {"ok": false, "reason": "코인 기체 획득권은 코인 기체에만 사용할 수 있습니다."}
+	var v := int(profile.get("ship_vouchers", 0))
+	if v <= 0:
+		return {"ok": false, "reason": "코인 기체 획득권이 없습니다."}
+	profile["ship_vouchers"] = v - 1
+	grant_ship(profile, id)
+	return {"ok": true, "reason": "", "ship_id": id, "vouchers_left": v - 1}
 
 static func unlock_info(ship_id: String) -> Dictionary:
 	var id := Ships.safe_id(ship_id)
@@ -118,7 +197,11 @@ static func scale_gems(base_gems: int, pc_mode: bool = true) -> int:
 	if base_gems <= 0: return 0
 	return int(ceil(float(base_gems) * (PC_GEM_RATE if pc_mode else 1.0)))
 
-static func run_coins(state: Variant, coin_bonus_pct: float = 0.0) -> Dictionary:
+static func has_pass(profile: Dictionary, pass_id: String) -> bool:
+	var passes: Variant = profile.get("passes", {})
+	return passes is Dictionary and bool((passes as Dictionary).get(pass_id, false))
+
+static func run_coins(state: Variant, coin_bonus_pct: float = 0.0, double_coins_pass: bool = false) -> Dictionary:
 	var elapsed := maxf(0.0, float(state.get("elapsed")))
 	var diff_id := Difficulty.safe_id(String(state.get("difficulty_id")))
 	var mult := difficulty_coin_mult(diff_id)
@@ -134,7 +217,8 @@ static func run_coins(state: Variant, coin_bonus_pct: float = 0.0) -> Dictionary
 		for reward: Variant in (rr as Array):
 			if reward is Dictionary and String((reward as Dictionary).get("kind", "")) == "bounty_coins":
 				rift_coins += int((reward as Dictionary).get("amount", 0))
-	var bonus_mult := 1.0 + maxf(0.0, coin_bonus_pct)
+	var pass_mult := 2.0 if double_coins_pass else 1.0
+	var bonus_mult := (1.0 + maxf(0.0, coin_bonus_pct)) * pass_mult
 	var total := int(round((time_coins + boss_coins + float(rift_coins)) * mult * bonus_mult))
 	return {
 		"total": maxi(0, total),

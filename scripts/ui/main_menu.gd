@@ -23,6 +23,8 @@ const TabHangar = preload("res://scripts/ui/tab_hangar.gd")
 const TabShop = preload("res://scripts/ui/tab_shop.gd")
 const ModalChests = preload("res://scripts/ui/modal_chests.gd")
 const ModalAchievements = preload("res://scripts/ui/modal_achievements.gd")
+const ModalSystemMenu = preload("res://scripts/ui/modal_system_menu.gd")
+const Mailbox = preload("res://scripts/meta/mailbox.gd")
 const Ships = preload("res://scripts/core/ships.gd")
 const Difficulty = preload("res://scripts/core/difficulty.gd")
 const Economy = preload("res://scripts/meta/economy.gd")
@@ -43,6 +45,7 @@ var versus_setup: Control
 var coop_setup: Control
 var chest_modal: Control
 var ach_modal: Control
+var sys_menu_modal: Control
 var menu_music: AudioStreamPlayer
 var pending_tutorial := false
 
@@ -66,14 +69,16 @@ var _ship_chip_btn: Button
 var _coin_bonus_lbl: Label
 var _diff_name_lbl: Label
 var _diff_mult_lbl: Label
+var _milestone_row: HBoxContainer
 var _ach_btn: Button
 var _daily_btn: Button
 var _chest_btn: Button
 var _versus_btn: Button
 var _coop_btn: Button
 var _ranking_btn: Button
-var _guide_btn: Button
-var _display_btn: Button
+var _mail_btn: Button
+var _notes_btn: Button
+var _menu_btn: Button
 
 func _ready() -> void:
 	MetaProfile.ensure(App.profile)
@@ -180,12 +185,12 @@ func _build_top_bar(parent: Control, pal: Dictionary) -> void:
 	_ticket_pill.custom_minimum_size = Vector2(88, 36)
 	row.add_child(_ticket_pill)
 
-	var quit_btn := Button.new()
-	quit_btn.text = "종료"
-	quit_btn.custom_minimum_size = Vector2(68, 36)
-	LobbyTheme.style_button(quit_btn, Color("2e1424"), Color("ff5c77"), Color("ffd4dc"), 8, 14)
-	quit_btn.pressed.connect(func() -> void: get_tree().quit())
-	row.add_child(quit_btn)
+	_menu_btn = ModalSystemMenu.HamburgerButton.new()
+	_menu_btn.name = "SystemMenuBtn"
+	_menu_btn.set("accent", pal.accent2)
+	_menu_btn.tooltip_text = "메뉴 (우편함 · 업데이트 내역 · 설정 · 게임 안내 · 종료)"
+	_menu_btn.pressed.connect(func() -> void: open_system_menu(0))
+	row.add_child(_menu_btn)
 
 func _build_battle_view(pal: Dictionary) -> void:
 	_battle_view = Control.new()
@@ -203,7 +208,7 @@ func _build_battle_view(pal: Dictionary) -> void:
 	_ach_btn = _rail_button(left_rail, "🏆  업적", Color("ffdf7a"), open_achievements)
 	_daily_btn = _rail_button(left_rail, "★  일일 보상", Color("8fd8ff"), func() -> void:
 		switch_tab(4)
-		if _tab_views.has(4): _tab_views[4].call("open_subtab", 3))
+		if _tab_views.has(4): _tab_views[4].call("open_subtab", 2))
 	_versus_btn = _rail_button(left_rail, "대결  ·  봇 상대", Color("ff6c90"), open_versus)
 	_coop_btn = _rail_button(left_rail, "협동  ·  봇과 함께", Color("52f497"), open_coop)
 
@@ -216,8 +221,8 @@ func _build_battle_view(pal: Dictionary) -> void:
 
 	_chest_btn = _rail_button(right_rail, "🎁  상자함", Color("ffbe47"), open_chests)
 	_ranking_btn = _rail_button(right_rail, "랭킹  /  R", pal.accent2, open_ranking)
-	_guide_btn = _rail_button(right_rail, "게임 안내  /  T", Color("b59cff"), open_guide)
-	_display_btn = _rail_button(right_rail, "화면 설정", Color("a8b8d8"), open_display)
+	_mail_btn = _rail_button(right_rail, "📬  우편함", Color("ffdf7a"), func() -> void: open_system_menu(1))
+	_notes_btn = _rail_button(right_rail, "📋  업데이트", Color("b59cff"), func() -> void: open_system_menu(2))
 
 	# --- CENTER HERO COLUMN (matching The Tower mobile reference + floating ship!) ---
 	var center := VBoxContainer.new()
@@ -274,11 +279,11 @@ func _build_battle_view(pal: Dictionary) -> void:
 	_coin_bonus_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
 	bcol.add_child(_coin_bonus_lbl)
 
-	# Difficulty Selector Card (< 보통 > + Coin Multiplier)
+	# Difficulty Selector Card (< 보통 > + 3-Node Milestone Track: 중간 보스 — 최종 보스 — 100만점)
 	var diff_card := PanelContainer.new()
-	diff_card.custom_minimum_size = Vector2(360, 74)
+	diff_card.custom_minimum_size = Vector2(390, 108)
 	diff_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	diff_card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), Color(pal.accent2, 0.45), 1, 8, 14, 6))
+	diff_card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), Color(pal.accent2, 0.45), 1, 8, 12, 6))
 	center.add_child(diff_card)
 	var dcol := VBoxContainer.new()
 	dcol.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -315,9 +320,13 @@ func _build_battle_view(pal: Dictionary) -> void:
 	drow.add_child(d_next)
 	_diff_mult_lbl = Label.new()
 	_diff_mult_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_diff_mult_lbl.add_theme_font_size_override("font_size", 13)
+	_diff_mult_lbl.add_theme_font_size_override("font_size", 12)
 	_diff_mult_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
 	dcol.add_child(_diff_mult_lbl)
+	_milestone_row = HBoxContainer.new()
+	_milestone_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_milestone_row.add_theme_constant_override("separation", 4)
+	dcol.add_child(_milestone_row)
 
 	# Neon-Purple Scanline CTA Button (open_button)
 	open_button = LobbyTheme.ScanlineButton.new()
@@ -369,7 +378,7 @@ func _build_bottom_nav(parent: Control, pal: Dictionary) -> void:
 
 ## Ensures deterministic keyboard traversal (ui_input_gate_test.gd expects open_button -> 대결 -> 협동 -> 랭킹).
 func _wire_focus_chain() -> void:
-	var chain: Array[Button] = [open_button, _versus_btn, _coop_btn, _ranking_btn, _guide_btn, _display_btn]
+	var chain: Array[Button] = [open_button, _versus_btn, _coop_btn, _ranking_btn, _mail_btn, _notes_btn]
 	for i in chain.size():
 		var cur := chain[i]
 		var prev := chain[(i - 1 + chain.size()) % chain.size()]
@@ -461,10 +470,32 @@ func _refresh_lobby() -> void:
 	var diff_id := Difficulty.safe_id(App.difficulty)
 	var d_mult := Economy.difficulty_coin_mult(diff_id)
 	var meta_coin_pct := MetaProfile.total_coin_bonus_pct(App.profile, App.selected_ship)
-	var total_mult := d_mult * (1.0 + meta_coin_pct)
-	_coin_bonus_lbl.text = "코인 배율  ×%.2f  (강화 +%.0f%%)" % [total_mult, meta_coin_pct * 100.0]
+	var pass_mult := 2.0 if Economy.has_pass(App.profile, "double_coins") else 1.0
+	var total_mult := d_mult * (1.0 + meta_coin_pct) * pass_mult
+	var pass_tag := " · 2배 패스" if pass_mult > 1.0 else ""
+	_coin_bonus_lbl.text = "코인 배율  ×%.2f  (강화 +%.0f%%%s)" % [total_mult, meta_coin_pct * 100.0, pass_tag]
 	_diff_name_lbl.text = String(Difficulty.NAMES.get(diff_id, "보통"))
 	_diff_mult_lbl.text = "난이도 코인 ×%.1f  ·  해금 %d / 4" % [d_mult, App.unlocked_difficulties.size()]
+	if _milestone_row != null:
+		for c: Node in _milestone_row.get_children(): c.queue_free()
+		var ms := Economy.milestones_for(App.profile, diff_id)
+		for mi in ms.size():
+			var m: Dictionary = ms[mi]
+			var done := bool(m.done)
+			var chip := Label.new()
+			chip.text = ("%s %s" % ["●" if done else "○", String(m.label)])
+			chip.tooltip_text = "%s\n보상: %s (%s)" % [String(m.label), String(m.reward_text), "달성 완료" if done else "미달성"]
+			chip.mouse_filter = Control.MOUSE_FILTER_STOP
+			chip.add_theme_font_override("font", Fonts.ui_bold())
+			chip.add_theme_font_size_override("font_size", 12)
+			chip.add_theme_color_override("font_color", Color("52f497") if done else Color("c8d4f0"))
+			_milestone_row.add_child(chip)
+			if mi < ms.size() - 1:
+				var line := Label.new()
+				line.text = "━━"
+				line.add_theme_font_size_override("font_size", 11)
+				line.add_theme_color_override("font_color", Color("52f497") if done else Color(0.45, 0.50, 0.65))
+				_milestone_row.add_child(line)
 
 	# Notification badges on quick rails
 	var unclaimed := Achievements.unclaimed_count(App.profile)
@@ -474,6 +505,12 @@ func _refresh_lobby() -> void:
 	_daily_btn.text = "★  일일 보상  ●" if daily_ready else "★  일일 보상"
 	var n_chests := Chests.pending(App.profile).size()
 	_chest_btn.text = "🎁  상자함  (%d)" % n_chests if n_chests > 0 else "🎁  상자함"
+	var unread_mail := Mailbox.unclaimed_count(App.profile)
+	_mail_btn.text = "📬  우편함  (%d)" % unread_mail if unread_mail > 0 else "📬  우편함"
+	if _menu_btn != null:
+		_menu_btn.set("badge_count", unread_mail)
+		_menu_btn.set("accent", pal.accent2)
+		_menu_btn.queue_redraw()
 
 func _cycle_difficulty(step: int) -> void:
 	var list: Array = App.unlocked_difficulties
@@ -519,7 +556,7 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	return button
 
 func _has_overlay() -> bool:
-	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null
+	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null or sys_menu_modal != null
 
 func _unhandled_input(event: InputEvent) -> void:
 	if display_panel != null:
@@ -537,6 +574,30 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	else: return
 	get_viewport().set_input_as_handled()
+
+func open_system_menu(view_idx: int = 0) -> void:
+	if _has_overlay(): return
+	sys_menu_modal = ModalSystemMenu.new()
+	sys_menu_modal.name = "SystemMenuModal"
+	sys_menu_modal.open_view(view_idx)
+	add_child(sys_menu_modal)
+	sys_menu_modal.meta_changed.connect(_refresh_lobby)
+	sys_menu_modal.closed.connect(_close_system_menu, CONNECT_DEFERRED)
+	sys_menu_modal.open_settings_requested.connect(func() -> void:
+		_close_system_menu()
+		open_display(), CONNECT_DEFERRED)
+	sys_menu_modal.open_guide_requested.connect(func() -> void:
+		_close_system_menu()
+		open_guide(), CONNECT_DEFERRED)
+	sys_menu_modal.quit_requested.connect(func() -> void: get_tree().quit())
+
+func _close_system_menu() -> void:
+	if sys_menu_modal != null:
+		sys_menu_modal.queue_free()
+		sys_menu_modal = null
+	_refresh_lobby()
+	if active_tab == 2 and open_button != null and entries.visible:
+		open_button.grab_focus()
 
 func open_chests() -> void:
 	if _has_overlay(): return

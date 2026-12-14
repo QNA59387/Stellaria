@@ -224,18 +224,34 @@ func refresh() -> void:
 		var info := Economy.unlock_info(_selected)
 		var kind := String(info.kind)
 		if kind == "coin":
+			var vouchers := int(App.profile.get("ship_vouchers", 0))
+			if vouchers > 0:
+				var bv := Button.new()
+				bv.custom_minimum_size = Vector2(180, 44)
+				bv.text = "무료 획득권 사용 (%d장)" % vouchers
+				LobbyTheme.style_button(bv, Color("1c4a32"), Color("52f497"), Color.WHITE, 8, 14)
+				bv.pressed.connect(func() -> void:
+					var vr := Economy.use_ship_voucher(App.profile, _selected)
+					if bool(vr.ok):
+						App.remember_ship(_selected)
+						App.save_meta()
+						_status_lbl.text = "무료 획득권으로 기체 해금 완료!"
+						refresh()
+						meta_changed.emit()
+						ship_equipped.emit(_selected))
+				_action_row.add_child(bv)
 			var bc := Button.new()
-			bc.custom_minimum_size = Vector2(145, 44)
+			bc.custom_minimum_size = Vector2(130, 44)
 			bc.text = "코인 %s" % Badges.with_commas(int(info.coins))
 			bc.disabled = int(App.profile.get("coins", 0)) < int(info.coins)
-			LobbyTheme.style_button(bc, Color("3c2f10"), Color("f6c343"), Color("ffeaa0"), 8, 15)
+			LobbyTheme.style_button(bc, Color("3c2f10"), Color("f6c343"), Color("ffeaa0"), 8, 14)
 			bc.pressed.connect(_buy_selected.bind("coins"))
 			_action_row.add_child(bc)
 			var bg := Button.new()
-			bg.custom_minimum_size = Vector2(145, 44)
+			bg.custom_minimum_size = Vector2(120, 44)
 			bg.text = "보석 %d★" % int(info.gems)
 			bg.disabled = int(App.profile.get("gems", 0)) < int(info.gems)
-			LobbyTheme.style_button(bg, Color("1d244a"), Color("8fd8ff"), Color("d8f4ff"), 8, 15)
+			LobbyTheme.style_button(bg, Color("1d244a"), Color("8fd8ff"), Color("d8f4ff"), 8, 14)
 			bg.pressed.connect(_buy_selected.bind("gems"))
 			_action_row.add_child(bg)
 		elif kind == "gem":
@@ -256,7 +272,7 @@ func refresh() -> void:
 
 	# Right panel mode switcher: [시작 업그레이드 5종] vs [레벨 특성 6종]
 	for c: Node in _right_tab_row.get_children(): c.queue_free()
-	var mode_labels := ["시작 업그레이드 (5종)", "레벨 특수 강화 12종 (Lv.3~30)"]
+	var mode_labels := ["시작 업그레이드 (5종)", "레벨 성장표 (Lv.1~30 전체)"]
 	for mi in 2:
 		var mb := Button.new()
 		mb.text = mode_labels[mi]
@@ -315,36 +331,48 @@ func refresh() -> void:
 		list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		list_box.add_theme_constant_override("separation", 5)
 		scroll.add_child(list_box)
-		var tlist := ShipTraits.of(_selected)
-		for entry: Dictionary in tlist:
-			var req_lv := int(entry.lv)
-			var t_open := lv >= req_lv
-			var is_major := req_lv % 5 == 0
+		for step_lv in range(1, MetaProgression.SHIP_MAX_LEVEL + 1):
+			var t_open := lv >= step_lv
+			var is_next := step_lv == lv + 1
+			var st := MetaProgression.level_stat_step(_selected, step_lv)
+			var rew := MetaProgression.level_up_reward(step_lv, App.pc_mode)
+			var sp := ShipTraits.at_level(_selected, step_lv)
+			var has_sp := not sp.is_empty()
+			var is_major := step_lv % 5 == 0
 			var card := PanelContainer.new()
-			var bd: Color = (Color("52f497") if is_major else Color("7ce8ff")) if t_open else Color(0.45, 0.45, 0.55, 0.45)
-			card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.88 if t_open else 0.52), bd, 2 if t_open else 1, 8, 10, 5))
+			var bd: Color = Color("ffdf7a") if is_next else ((Color("52f497") if is_major else (Color("7ce8ff") if has_sp else Color(pal.accent, 0.55))) if t_open else Color(0.42, 0.44, 0.54, 0.42))
+			card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.90 if t_open or is_next else 0.50), bd, 2 if (t_open or is_next or has_sp) else 1, 8, 10, 5))
 			list_box.add_child(card)
 			var v := VBoxContainer.new()
-			v.add_theme_constant_override("separation", 1)
+			v.add_theme_constant_override("separation", 2)
 			card.add_child(v)
 			var h := HBoxContainer.new()
 			v.add_child(h)
+			var title_txt := "Lv.%d  %s" % [step_lv, String(st.get("label", ""))]
+			if has_sp: title_txt += "  ★ %s" % String(sp.name)
+			if step_lv == MetaProgression.SU4_UNLOCK_LEVEL: title_txt += "  [시작 강화 4 해금]"
+			elif step_lv == MetaProgression.SU5_UNLOCK_LEVEL: title_txt += "  [시작 강화 5 해금]"
 			var t := Label.new()
-			t.text = "Lv.%d  %s" % [req_lv, String(entry.name)]
+			t.text = title_txt
 			t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			t.add_theme_font_override("font", Fonts.ui_bold())
-			t.add_theme_font_size_override("font_size", 14)
-			t.add_theme_color_override("font_color", Color("ffdf7a") if t_open else Color(0.65, 0.68, 0.78))
+			t.add_theme_font_size_override("font_size", 13)
+			t.add_theme_color_override("font_color", Color("ffdf7a") if has_sp and t_open else (Color.WHITE if t_open or is_next else Color(0.68, 0.70, 0.80)))
 			h.add_child(t)
 			var badge := Label.new()
-			badge.text = "활성화" if t_open else "잠김 · Lv.%d" % req_lv
+			badge.text = "달성" if t_open else ("다음" if is_next else "Lv.%d" % step_lv)
 			badge.add_theme_font_size_override("font_size", 12)
-			badge.add_theme_color_override("font_color", Color("52f497") if t_open else Color("ff8090"))
+			badge.add_theme_color_override("font_color", Color("52f497") if t_open else (Color("ffdf7a") if is_next else Color("ff8090")))
 			h.add_child(badge)
+			var tkt_s := " · 뽑기권 +%d장" % int(rew.tickets) if int(rew.tickets) > 0 else ""
+			var desc_parts: Array[String] = []
+			if has_sp: desc_parts.append(String(sp.desc))
+			desc_parts.append("보상: SP +1 · 코인 +%d · 보석 +%d★%s" % [int(rew.coins), int(rew.gems), tkt_s])
 			var d := Label.new()
-			d.text = String(entry.desc)
+			d.text = "\n".join(desc_parts)
+			d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			d.add_theme_font_size_override("font_size", 12)
-			d.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98) if t_open else Color(0.58, 0.60, 0.70))
+			d.add_theme_color_override("font_color", Color(0.86, 0.90, 0.98) if t_open or is_next else Color(0.58, 0.60, 0.70))
 			v.add_child(d)
 
 	_ult_lbl.text = "궁극기 · " + Ships.ultimate_text(_selected)

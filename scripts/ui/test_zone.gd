@@ -421,6 +421,17 @@ func _draw_hud() -> void:
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:
 	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
+	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		var local := get_local_mouse_position()
+		if Rect2(Vector2.ZERO, size).has_point(local):
+			var arena_pos: Vector2 = local / Vector2(maxf(1.0, size.x), maxf(1.0, size.y)) * state.field.size + state.field.position
+			if state.ship_module != null and state.ship_module.ship_action(arena_pos):
+				get_viewport().set_input_as_handled()
+				return
+			elif state.Parry.available(state):
+				state.Parry.trigger(state)
+				get_viewport().set_input_as_handled()
+				return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not allow_ult and (event as InputEventKey).physical_keycode == KEY_SPACE: return
 		if allow_perks and not allow_upgrade_key and (event as InputEventKey).physical_keycode == KEY_F:

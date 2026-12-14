@@ -7,6 +7,7 @@ const ResultFlow = preload("res://scripts/meta/result_flow.gd")
 const Report = preload("res://scripts/meta/report.gd")
 const Badges = preload("res://scripts/meta/badges.gd")
 const ScoreStore = preload("res://scripts/meta/score_store.gd")
+const MetaProfile = preload("res://scripts/meta/meta_profile.gd")
 const Info = preload("res://scripts/ui/info_panel.gd")
 const PanelView = preload("res://scripts/ui/panel_view.gd")
 const Tutorial = preload("res://scripts/ui/tutorial.gd")
@@ -94,6 +95,9 @@ const CARD_AUTO_PICK_TIME := 60.0 # 2026-10-29 user (was 30)
 const CARD_AUTO_WARNING_TIME := 10.0
 var panel := PanelView.new()
 var give_up_confirm := false
+var sim_speed := 1
+var speed_button: Button
+var destroy_shield_button: Button
 var stamina_bar: Control
 var buff_plate: Control
 var health_note: Label
@@ -196,8 +200,8 @@ func _ready() -> void:
 	if App.tutorial_mode:
 		tutorial = Tutorial.new()
 		tutorial.start(state)
-	# 2026-10-29 (user): the codex shows only the meteors met in this run; the rest stay ??? (earlier runs no longer unlock them).
-	panel.setup(state, App.source_catalog, state.discovered, true)
+	# Pause codex shows ALL-TIME discovered meteors (merged with this run's discoveries).
+	panel.setup(state, App.source_catalog, App.discovered, true)
 	panel.tab_selected.connect(_show_panel)
 	panel.resume_requested.connect(_resume)
 	panel.give_up_requested.connect(_ask_give_up)
@@ -510,7 +514,13 @@ func _physics_process(dt: float) -> void:
 	_perf_accumulate("run_pre", run_from)
 	if coop_hud != null: coop_hud.step(dt)
 	var logic_from := Time.get_ticks_usec()
-	state.advance_frame(dt, Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position(), _firing())
+	var steps := _active_sim_speed()
+	var move_vec := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	var aim_pos := get_global_mouse_position()
+	var is_firing := _firing()
+	for _s in steps:
+		state.advance_frame(dt, move_vec, aim_pos, is_firing)
+		if state.paused or state.over or state.dying or not state.cards.is_empty(): break
 	state.logic_usec += Time.get_ticks_usec() - logic_from # the game logic's own time, for the frame counter and 성능 기록
 	var tutorial_from := Time.get_ticks_usec() if perf_active else 0
 	if tutorial != null:
@@ -649,6 +659,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pause_from_panel() # P on the ESC panel: its 일시 정지 button
 		get_viewport().set_input_as_handled()
 		return
+	if modal_kind == "light_pause" and not event.is_echo() and event.is_action_pressed("give_up"):
+		_end_light_pause()
+		_show_pause()
+		_ask_give_up()
+		get_viewport().set_input_as_handled()
+		return
 	if state.paused and PanelView.is_panel(modal_kind) and not event.is_echo() and (event.is_action_pressed("give_up") or event.is_action_pressed("confirm_action")):
 		# Source pause keys: Q asks to give up, ENTER closes like ESC.
 		if event.is_action_pressed("give_up"): _ask_give_up()
@@ -681,11 +697,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif PanelView.is_panel(modal_kind):
 		return
 	elif not state.cards.is_empty() and modal_kind == "cards":
-		for i in 3:
-			if event.is_action_pressed("select_card_%d" % (i + 1)) and not event.is_echo():
+		for i in mini(4, state.cards.size()):
+			var act := "select_card_%d" % (i + 1)
+			var pressed_4: bool = (i == 3 and event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_4 or event.keycode == KEY_KP_4))
+			if ((InputMap.has_action(act) and event.is_action_pressed(act)) or pressed_4) and not event.is_echo():
 				_select_card(i)
 				get_viewport().set_input_as_handled()
 				break
+	elif not state.over and not state.paused and modal_kind == "" and event.is_action_pressed("give_up") and not event.is_echo() and _give_up_key_distinct_from_dash():
+		_show_pause()
+		_ask_give_up()
+		get_viewport().set_input_as_handled()
 	elif not state.over and not state.paused and modal_kind in ["", "levelup"] and event.is_action_pressed("dash") and not event.is_echo():
 		state.try_dash(Input.get_vector("move_left", "move_right", "move_up", "move_down"), get_global_mouse_position())
 		get_viewport().set_input_as_handled()
@@ -859,6 +881,11 @@ func _build_ui() -> void:
 	_show_fire_mode()
 	fire_button.hide()
 	assist_button.hide()
+	speed_button = _mode_button("SpeedButton", Vector2(1134, 640), _cycle_sim_speed)
+	speed_button.text = "×1"
+	speed_button.tooltip_text = "전투 배속 전환 (스킬 트리/상점에서 2배속·3배속 해금)"
+	root.add_child(speed_button)
+	_refresh_speed_button()
 	# The ultimate gauge sits left of the vitals plate.
 	ult_gauge = UltimateGauge.new()
 	ult_gauge.position = Vector2(300, 590)
@@ -1268,6 +1295,7 @@ func _update_hud() -> void:
 	# The parry timer shows once 빙결 반사탄 is taken (궁극 가속 is passive and has none).
 	parry_chip.visible = State.Parry.available(state) and tutorial == null
 	pause_button.visible = tutorial == null
+	_refresh_speed_button()
 	parry_chip.set("remaining", state.parry_cd)
 	parry_chip.set("period", State.Parry.COOLDOWN)
 	combo_guard_chip.visible = state.stat("special_combo") > 0.0 and tutorial == null
@@ -1550,11 +1578,22 @@ func _show_cards() -> void:
 		remaining.add_theme_font_size_override("font_size", 18)
 		reroll_row.add_child(remaining)
 	if not state.wish_reward_active and not state.special_draw and not state.chest_choices and not state.perk_draw and state.stat("special_upgrade") > 0.0:
+		var lift_row := HBoxContainer.new()
+		lift_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		lift_row.add_theme_constant_override("separation", 14)
+		modal_column.add_child(lift_row)
 		var lift_left := Label.new()
 		lift_left.text = "강화 %d회 남음" % state.level_upgrades_left
 		lift_left.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		lift_left.add_theme_font_size_override("font_size", 18)
-		modal_column.add_child(lift_left)
+		lift_row.add_child(lift_left)
+		destroy_shield_button = null
+		if state.destroy_shield_left > 0:
+			destroy_shield_button = _button(lift_row, _destroy_shield_label(), _toggle_destroy_shield)
+			destroy_shield_button.add_theme_font_size_override("font_size", 15)
+			destroy_shield_button.custom_minimum_size = Vector2(260, 34)
+			destroy_shield_button.tooltip_text = "강화 시 카드 파괴를 1회 막습니다. 활성화한 상태로 강화에 성공해도 보호막은 소모됩니다."
+			_style_destroy_shield_button()
 	if state.chest_choices and state.chest_selected >= 0:
 		chest_reveal_label = Label.new()
 		chest_reveal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1998,7 +2037,9 @@ func _show_panel(tab: int) -> void:
 		paused_before_panel = state.paused
 	state.paused = true
 	give_up_confirm = false
-	if tutorial == null: App.remember_discovered(state.discovered)
+	if tutorial == null:
+		App.remember_discovered(state.discovered)
+		panel.setup(state, App.source_catalog, App.discovered, true)
 	_clear_modal(PanelView.kind(tab))
 	panel.fill(modal_column, tab)
 
@@ -2026,6 +2067,61 @@ func _confirm_give_up() -> void:
 		_leave_tutorial(false)
 		return
 	state.finish()
+
+func _destroy_shield_label() -> String:
+	if state.destroy_shield_armed:
+		return "🛡 파괴 방지 ON (잔여 %d · 성공 시에도 소모)" % state.destroy_shield_left
+	return "🛡 파괴 방지 OFF (잔여 %d · 클릭해 사용)" % state.destroy_shield_left
+
+func _toggle_destroy_shield() -> void:
+	if state.destroy_shield_left <= 0: return
+	state.destroy_shield_armed = not state.destroy_shield_armed
+	_style_destroy_shield_button()
+
+func _style_destroy_shield_button() -> void:
+	if destroy_shield_button == null or not is_instance_valid(destroy_shield_button): return
+	destroy_shield_button.text = _destroy_shield_label()
+	var on := state.destroy_shield_armed
+	var c := Color(0.32, 0.92, 0.68) if on else Color(0.62, 0.72, 0.86)
+	PanelView.style_action(destroy_shield_button, c)
+
+func _max_allowed_speed() -> int:
+	if tutorial != null or versus_match != null: return 1
+	var max_tier: int = MetaProfile.max_speed_tier(App.profile)
+	var early_min: float = float(state.meta_trait("early_speed_2x_min")) if state != null else 0.0
+	if max_tier < 2 and early_min > 0.0 and state != null and state.elapsed <= early_min * 60.0:
+		max_tier = 2
+	return maxi(1, max_tier)
+
+func _active_sim_speed() -> int:
+	if state == null or state.paused or state.over or state.dying or not state.cards.is_empty(): return 1
+	var cap := _max_allowed_speed()
+	if sim_speed > cap: sim_speed = cap
+	return maxi(1, sim_speed)
+
+func _cycle_sim_speed() -> void:
+	var cap := _max_allowed_speed()
+	if cap <= 1:
+		sim_speed = 1
+	else:
+		sim_speed = (sim_speed % cap) + 1
+	_refresh_speed_button()
+
+func _refresh_speed_button() -> void:
+	if speed_button == null or not is_instance_valid(speed_button): return
+	var cap := _max_allowed_speed()
+	if sim_speed > cap: sim_speed = cap
+	speed_button.visible = tutorial == null and versus_match == null and cap > 1
+	speed_button.text = "×%d" % sim_speed
+	var accent := Color(0.45, 0.88, 1.0) if sim_speed == 1 else (Color(0.95, 0.82, 0.32) if sim_speed == 2 else Color(1.0, 0.48, 0.72))
+	speed_button.add_theme_color_override("font_color", accent)
+
+func _give_up_key_distinct_from_dash() -> bool:
+	var give_codes: Array = App.keys_of("give_up")
+	var dash_codes: Array = App.keys_of("dash")
+	for c in give_codes:
+		if c in dash_codes: return false
+	return not give_codes.is_empty()
 
 func _resume() -> void:
 	# The 조작 tab may have changed the aim or fire mode.

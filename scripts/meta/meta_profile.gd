@@ -12,6 +12,7 @@ const Chests = preload("res://scripts/meta/chests.gd")
 const Achievements = preload("res://scripts/meta/achievements.gd")
 const DailyShop = preload("res://scripts/meta/daily_shop.gd")
 const ShipTraits = preload("res://scripts/meta/ship_traits.gd")
+const Mailbox = preload("res://scripts/meta/mailbox.gd")
 
 static func ensure(profile: Dictionary) -> Dictionary:
 	if not profile.has("coins"): profile["coins"] = 0
@@ -35,6 +36,8 @@ static func ensure(profile: Dictionary) -> Dictionary:
 	Achievements.ensure(profile)
 	if profile.get("owned_themes") is not Array: profile["owned_themes"] = ["cyber_violet"]
 	if String(profile.get("active_theme", "")) == "": profile["active_theme"] = "cyber_violet"
+	if profile.get("passes") is not Dictionary: profile["passes"] = {}
+	Mailbox.ensure(profile)
 	return profile
 
 ## Combined clamped stat modifiers for a sortie. Returns empty dictionary for a fresh Lv.1 profile
@@ -59,12 +62,21 @@ static func run_mods(profile: Dictionary, ship_id: String) -> Dictionary:
 static func total_coin_bonus_pct(profile: Dictionary, ship_id: String) -> float:
 	return float(run_mods(profile, ship_id).get("coin_gain", 0.0))
 
+static func max_speed_tier(profile: Dictionary) -> int:
+	ensure(profile)
+	if Economy.has_pass(profile, "speed_3x"): return 4 # 3x unlocked via pass!
+	var mods := SkillTree.stat_mods(profile)
+	if float(mods.get("speed_3x", 0.0)) > 0.0: return 4
+	if float(mods.get("speed_2x_full", 0.0)) > 0.0: return 3
+	if float(mods.get("speed_2x_early", 0.0)) > 0.0: return 2
+	return 1
+
 ## Settles a finished solo run (skipped for tutorial / versus / coop).
 static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true, rng: RandomNumberGenerator = null) -> Dictionary:
 	ensure(profile)
 	var ship_id := Ships.safe_id(String(state.get("ship_id")))
 	var coin_bonus := total_coin_bonus_pct(profile, ship_id)
-	var coin_info := Economy.run_coins(state, coin_bonus)
+	var coin_info := Economy.run_coins(state, coin_bonus, Economy.has_pass(profile, "double_coins"))
 	var earned_coins := int(coin_info.total)
 	profile["coins"] = int(profile.get("coins", 0)) + earned_coins
 	var first_run_topup := Economy.apply_first_run_floor(profile)
@@ -80,6 +92,7 @@ static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true
 	var drops := Chests.run_drops(state, rng)
 	Chests.enqueue(profile, drops)
 	var new_achs := Achievements.record_run_and_evaluate(profile, state)
+	var new_miles := Economy.evaluate_milestones(profile, state, pc_mode)
 
 	return {
 		"coins": earned_coins,
@@ -90,4 +103,5 @@ static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true
 		"acct_prog": acct_prog,
 		"chests": drops,
 		"new_achievements": new_achs,
+		"new_milestones": new_miles,
 	}
