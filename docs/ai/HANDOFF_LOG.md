@@ -2845,3 +2845,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User decision on `성간 파편탄` nerf option or next playtest pass.
 - Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for design/verification/C++ build.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — ZEPHYR-ULT-MARKS-PATH-CRIT — Antigravity Gemini 4 Neon (Medium)
+
+- Objective: Enhance Zephyr (`phantom.gd`) ultimate `천 개의 섬광` to leave 10 glowing marks along its ultimate positions, draw glowing dash trajectory lines, and deal guaranteed critical damage to enemies on or inside the enclosed path lines.
+- Completed:
+  - `scripts/ships/phantom.gd`: Added `ult_marks` (10 glowing star sigils placed at cast origin + evenly spaced blink positions), `ult_path_lines` (glowing electric dash lines lingering `1.8s` past ult end), `_ult_hull` (`Geometry2D.convex_hull` enclosed region), `_step_ult_path()` dealing guaranteed crit ticks (`0.30s` cadence, `55%` atk × crit multiplier, `tag="crit"`) to any enemy on a path line or inside the enclosed polygon, plus full canvas rendering.
+  - `scripts/core/ships.gd`: Updated Zephyr ultimate description.
+  - `tests/phantom_test.gd`: Added checks verifying 10 marks, non-empty path lines, and guaranteed crit ticks for an enemy inside the enclosed polygon even when `crit = -1.0`.
+- Files changed: `scripts/ships/phantom.gd`, `scripts/core/ships.gd`, `tests/phantom_test.gd`, `docs/ai/*`.
+- Tests performed: Funplay `get_script_errors(res://scripts)`, `phantom_test.gd`, `ship_roster_test.gd`, `ship_branch_lint_test.gd`.
+- Results: Funplay 187/0; `phantom_test` 49/0, `ship_roster_test` 442/0, `ship_branch_lint_test` 16/0.
+- Known issues: None.
+- Not verified: Live visual feel by user.
+- Recommended next action: User playtest of Zephyr's new ultimate path & crit zone; decide on `성간 파편탄` nerf option.
+- Recommended model: Gemini 4 Neon (Medium) for tuning; Claude Opus (High) for visual design polish, full verification, and C++ GDExtension build.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

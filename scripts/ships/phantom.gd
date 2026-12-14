@@ -42,6 +42,11 @@ const ULT_BLINKS := 40 # one every 0.075 s
 const ULT_DAMAGE := 0.9
 const ULT_BOSS := 10
 const ULT_SOUND_GAP := 0.15 # the blink sound at most this often during the ultimate
+const ULT_MARK_COUNT := 10 # 10 lightning marks left along Zephyr's ultimate path
+const ULT_PATH_LINGER := 1.8 # path lines & marks linger after ult ends
+const ULT_PATH_WIDTH := 22.0
+const ULT_PATH_TICK := 0.30
+const ULT_PATH_CRIT_DMG := 0.55 # guaranteed crit damage per tick for enemies on/inside the path lines
 
 const DAGGERS := 4
 const THROW_GAP := 0.07 # s between the daggers of a volley, before attack speed
@@ -90,6 +95,11 @@ var ult_clock := 0.0
 var ult_left_blinks := 0
 var ult_boss_hits := {}
 var ult_struck := {} # enemy id -> blinks aimed at it this ultimate (the next goes for the least struck)
+var ult_marks: Array[Dictionary] = [] # up to 10 glowing marks left on ult positions: {pos, life, max_life}
+var ult_path_lines: Array[Dictionary] = [] # glowing path segments: {a, b, life, max_life}
+var _ult_hull := PackedVector2Array() # convex polygon enclosed by ult path marks/lines
+var _ult_path_tick := 0.0
+var _ult_blinks_done := 0
 var _shadow_copy := false
 var pending_dir := Vector2.ZERO # a blink asked for between ticks (input while the world stands still): done on the next tick
 var ult_boss_struck := {} # boss id -> its hits from the ultimate's blinks (at most ULT_BOSS)
@@ -371,6 +381,7 @@ func step(dt: float) -> void:
 		if not bool(image.soul): _burst(Vector2(image.pos))
 	_cache_images()
 	_step_trails(dt)
+	_step_ult_path(dt)
 	for k in range(flashes.size() - 1, -1, -1):
 		flashes[k].time = float(flashes[k].time) - dt
 		if float(flashes[k].time) <= 0.0: flashes.remove_at(k)
@@ -470,7 +481,68 @@ func ultimate() -> void:
 	ult_boss_hits = {}
 	ult_struck = {}
 	ult_boss_struck = {}
+	ult_marks.clear()
+	ult_path_lines.clear()
+	_ult_hull = PackedVector2Array()
+	_ult_path_tick = 0.0
+	_ult_blinks_done = 0
+	# Leave the 1st mark right where Zephyr casts the ultimate
+	_add_ult_mark(Vector2(s.player))
 	s.invincible = maxf(float(s.invincible), ULT_TIME + 0.1)
+
+func _add_ult_mark(at: Vector2) -> void:
+	if ult_marks.size() >= ULT_MARK_COUNT: return
+	var dur := ult_time + ULT_PATH_LINGER
+	ult_marks.append({"pos": at, "life": dur, "max_life": dur})
+	_rebuild_ult_hull()
+
+func _rebuild_ult_hull() -> void:
+	var pts := PackedVector2Array()
+	for mk: Dictionary in ult_marks:
+		pts.append(Vector2(mk.pos))
+	for seg: Dictionary in ult_path_lines:
+		pts.append(Vector2(seg.a))
+		pts.append(Vector2(seg.b))
+	_ult_hull = Geometry2D.convex_hull(pts) if pts.size() >= 3 else PackedVector2Array()
+
+func _enemy_in_ult_path(enemy: Dictionary) -> bool:
+	var epos := Vector2(enemy.pos)
+	if _ult_hull.size() >= 3 and Geometry2D.is_point_in_polygon(epos, _ult_hull):
+		return true
+	var r := ULT_PATH_WIDTH + float(enemy.radius)
+	var r2 := r * r
+	for seg: Dictionary in ult_path_lines:
+		if Geometry2D.get_closest_point_to_segment(epos, Vector2(seg.a), Vector2(seg.b)).distance_squared_to(epos) <= r2:
+			return true
+	return false
+
+func _step_ult_path(dt: float) -> void:
+	var changed := false
+	for i in range(ult_marks.size() - 1, -1, -1):
+		ult_marks[i].life = float(ult_marks[i].life) - dt
+		if float(ult_marks[i].life) <= 0.0:
+			ult_marks.remove_at(i)
+			changed = true
+	for i in range(ult_path_lines.size() - 1, -1, -1):
+		ult_path_lines[i].life = float(ult_path_lines[i].life) - dt
+		if float(ult_path_lines[i].life) <= 0.0:
+			ult_path_lines.remove_at(i)
+			changed = true
+	if changed: _rebuild_ult_hull()
+	if ult_path_lines.is_empty(): return
+	_ult_path_tick -= dt
+	if _ult_path_tick > 0.0: return
+	_ult_path_tick = ULT_PATH_TICK
+	var crit_mult := 2.0 + 0.01 * float(s.stat("crit_dmg"))
+	var dmg := float(s.attack_damage()) * ULT_PATH_CRIT_DMG * (1.0 + float(s.meta_trait("ult_power"))) * crit_mult
+	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
+		if float(enemy.hp) <= 0.0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
+		if not _enemy_in_ult_path(enemy): continue
+		if int(enemy.id) < 0:
+			s.BossSpecial.hit_core(s, enemy, dmg)
+		else:
+			s.Effects.hit(s, "ult", enemy, dmg, true, true, "crit")
+			s.Synergy.shock_hit(s, enemy)
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -481,6 +553,7 @@ func step_ultimate(dt: float) -> void:
 	ult_time = maxf(0.0, ult_time - dt)
 	ult_clock -= dt
 	var total_blinks := ULT_BLINKS + (12 if s.meta_trait("mech_3") > 0.0 else 0)
+	var mark_step := maxi(1, int(total_blinks / ULT_MARK_COUNT))
 	var u_dmg: float = ULT_DAMAGE * (1.0 + float(s.meta_trait("ult_power")))
 	while ult_clock <= 0.0 and ult_left_blinks > 0:
 		ult_clock += ULT_TIME / float(total_blinks)
@@ -490,7 +563,14 @@ func step_ultimate(dt: float) -> void:
 		var start := Vector2(s.player)
 		var through: Vector2 = Vector2(target.pos) + start.direction_to(target.pos) * (float(target.radius) + 40.0)
 		_add_image(start, false)
-		_blink(start, start.direction_to(through), start.distance_to(through), u_dmg, true)
+		var end_pos := _blink(start, start.direction_to(through), start.distance_to(through), u_dmg, true)
+		_ult_blinks_done += 1
+		var seg_life := ult_time + ULT_PATH_LINGER
+		ult_path_lines.append({"a": start, "b": end_pos, "life": seg_life, "max_life": seg_life})
+		if _ult_blinks_done % mark_step == 0 and ult_marks.size() < ULT_MARK_COUNT:
+			_add_ult_mark(end_pos)
+		else:
+			_rebuild_ult_hull()
 		ult_struck[int(target.id)] = int(ult_struck.get(int(target.id), 0)) + 1
 		if int(target.kind) in [13, 14]: ult_boss_hits[int(target.id)] = int(ult_boss_hits.get(int(target.id), 0)) + 1
 
@@ -559,6 +639,30 @@ func draw(canvas: Node2D, glows: Array) -> void:
 		var fade: float = clampf(float(flash.time) / 0.25, 0.0, 1.0)
 		canvas.draw_line(flash.a, flash.b, Color(TONE, 0.35 * fade), 14.0 * fade + 2.0, false)
 		canvas.draw_line(flash.a, flash.b, Color(1, 1, 1, 0.9 * fade), 2.5, false)
+	# Zephyr ultimate enclosed crit zone + glowing dash path lines + 10 star marks
+	if _ult_hull.size() >= 3 and not ult_path_lines.is_empty():
+		var h_alpha := clampf(float(ult_path_lines[ult_path_lines.size() - 1].life) / ULT_PATH_LINGER, 0.0, 1.0)
+		canvas.draw_colored_polygon(_ult_hull, Color(0.45, 0.78, 1.0, 0.11 * h_alpha))
+		var hull_ring := PackedVector2Array(_ult_hull)
+		hull_ring.append(_ult_hull[0])
+		canvas.draw_polyline(hull_ring, Color(0.70, 0.92, 1.0, 0.45 * h_alpha), 2.2, true)
+	for seg: Dictionary in ult_path_lines:
+		var u := clampf(float(seg.life) / maxf(0.01, float(seg.max_life)), 0.0, 1.0)
+		canvas.draw_line(Vector2(seg.a), Vector2(seg.b), Color(TONE, 0.32 * u), 7.5 * u + 1.5, true)
+		canvas.draw_line(Vector2(seg.a), Vector2(seg.b), Color(0.92, 0.98, 1.0, 0.85 * u), 2.0 * u + 0.8, true)
+	for mk: Dictionary in ult_marks:
+		var mp := Vector2(mk.pos)
+		var u := clampf(float(mk.life) / maxf(0.01, float(mk.max_life)), 0.0, 1.0)
+		var spin := time * 2.8
+		var r := 12.0 + 2.5 * sin(time * 6.0)
+		var star := PackedVector2Array()
+		for k in 8:
+			var ang := spin + float(k) * PI * 0.25
+			var rad := r if k % 2 == 0 else r * 0.38
+			star.append(mp + Vector2.from_angle(ang) * rad)
+		canvas.draw_colored_polygon(star, Color(1.0, 0.90, 0.48, 0.85 * u))
+		canvas.draw_arc(mp, r * 1.15, 0.0, TAU, 24, Color(BOLT, 0.65 * u), 1.6, true)
+		glows.append([mp, 28.0, Color(0.65, 0.88, 1.0, 0.35 * u)])
 	if unseen > 0.0 or ghost_time > 0.0:
 		canvas.draw_arc(s.player, 26.0, 0.0, TAU, 32, Color(0.85, 0.7, 1.0, 0.5), 2.0, true)
 

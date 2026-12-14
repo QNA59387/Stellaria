@@ -148,6 +148,14 @@ func verify() -> void:
 	step(s, Phantom.ULT_TIME - 0.4, false)
 	check(m.ult_left_blinks == 0 and crowd.all(func(e: Dictionary) -> bool: return e.hp < e.max_hp), "forty blinks through the enemies")
 	check(int(m.ult_boss_hits.get(int(boss.id), 0)) <= Phantom.ULT_BOSS, "a boss is the target of at most ten")
+	check(m.ult_marks.size() == Phantom.ULT_MARK_COUNT and not m.ult_path_lines.is_empty(), "zephyr ult leaves 10 marks and glowing path lines (%d marks, %d lines)" % [m.ult_marks.size(), m.ult_path_lines.size()])
+	# An enemy standing inside the polygon enclosed by Zephyr's ult path lines takes guaranteed crit ticks even with crit=-1!
+	var inside_e := rock(s, Vector2(640, 210))
+	var saw_crit := [false]
+	s.damaged.connect(func(_pos: Vector2, _amt: float, kind: String, eid: int, _k: bool) -> void:
+		if eid == int(inside_e.id) and kind == "crit": saw_crit[0] = true)
+	step(s, 0.45, false)
+	check(float(inside_e.hp) < float(inside_e.max_hp) and bool(saw_crit[0]), "enemy inside Zephyr ult path lines takes guaranteed crit damage")
 	# --- perks ----------------------------------------------------------------------------------------------------------------
 	s = fresh()
 	m = s.ship_module
