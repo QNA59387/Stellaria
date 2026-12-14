@@ -1,5 +1,5 @@
 extends "res://scripts/ships/ship_module.gd"
-## 배스천 (Bastion — Luxury 10,000 Coin Ship, 소환 속성 / 포탑 진지·시즈형):
+## 캐슬러 (id: bastion — Luxury 10,000 Coin Ship, 소환 속성 / 포탑 진지·시즈형):
 ## - Light main gun + deploys up to 4 fixed combat turrets (auto-deploy every 4.5s or Right-Click at cursor).
 ## - Turrets within LINK_RANGE connect with crackling Electric Fence Beams that continuously damage crossing enemies!
 ## - Ultimate (궤도 요새화, 6.0s): Turrets transform into piercing Super Railgun Batteries & electric fences superheat 2.5x!

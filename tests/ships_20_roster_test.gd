@@ -1,6 +1,6 @@
 extends SceneTree
 ## Functional combat verification for the 3 newest ships (Roster 17 -> 20):
-## 1) Bastion (배스천, 10,000C): turret deployment, electric fence links, SU3 Aegis DR, Ultimate railguns.
+## 1) Castler / bastion (캐슬러, 10,000C): turret deployment, electric fence links, SU3 Aegis DR, Ultimate railguns.
 ## 2) Virus (바이러스, 6,000C): Malware stacks (works on bosses), kill contagion, Right-Click detonate, Ultimate bullet hijack.
 ## 3) Chronos (크로노스, 600★): 3s Past Clone sync fire, Right-Click time swap + frost novas, Ultimate 0.5s enemy rewind
 ##    (HP NOT restored!) + fired bullet rewind/erasure (bosses immune).
@@ -38,7 +38,7 @@ func _rock(s: RefCounted, at: Vector2, hp: float = 1000.0, kind: int = 0) -> Dic
 	return e
 
 func verify() -> void:
-	# --- 1. BASTION (배스천) ---
+	# --- 1. CASTLER / BASTION (캐슬러) ---
 	var b := _fresh("bastion", "su_bastion_aegis")
 	check(b.ship_module.ship_action(Vector2(540, 360)), "bastion right-click deploys turret #1")
 	b.ship_module._place_cd = 0.0

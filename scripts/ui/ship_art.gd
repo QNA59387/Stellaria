@@ -408,7 +408,7 @@ static func _piercer(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, ti
 	_glow(canvas, at + f * 31.0, 10.0, Color(neon, 0.55))
 	_cockpit(canvas, at + f * 4.0, f, s, 10.0, 4.5, white, Color("c9a8ff"))
 
-## 배스천: heavy fortress carrier with twin turret pylons and a broad hexagonal armoured prow.
+## 캐슬러 (bastion): heavy fortress carrier with twin turret pylons and a broad hexagonal armoured prow.
 static func _bastion(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
 	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 14.0 + s * 7.5 * k, f, s, flare * 0.95, time, flame, k)
 	for k: float in [-1.0, 1.0]:

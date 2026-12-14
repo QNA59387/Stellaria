@@ -110,7 +110,7 @@ const SHIPS := [
 		"mods": {"crit": 0.14, "damage": 0.40, "flat_damage": 8.5, "hp": 15.0, "shield": 50.0, "shield_regen": 0.8, "speed": 0.12, "shadow_core": 1.0, "light_core": 1.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "개기 일식", "desc": "기본 4초간 빛과 어둠 공격을 동시에 확정 치명타로 발사하며 이클립스 표식을 부여합니다. 표식 적 처치 시 지속 시간 연장(+0.50→0.49s…) 및 지속 장판을 설치합니다."},
 		"style": {"hull": Color("f4eaff"), "neon": Color("9b75ff"), "flame": Color("ffdf6b"), "wide": 1.1, "wing": 1.35, "nose": 1.3}},
-	{"id": "bastion", "name": "배스천", "role": "포탑 진지형", "attr": "소환",
+	{"id": "bastion", "name": "캐슬러", "role": "포탑 진지형", "attr": "소환",
 		"desc": "우클릭(또는 자동 전개)으로 최대 4개의 고정 포탑을 설치해 화망과 전기 울타리(포탑 간 레이저 링크)로 전장을 장악하는 고급 시즈 기체. 소환 속성입니다.", "pros": "포탑 네트워크와 전기 울타리로 다수전·영역 장악력이 압도적이며 생존력도 우수", "cons": "기동력이 낮고 포탑을 재배치하기 전에는 위치가 고정됨",
 		"mods": {"crit": 0.08, "damage": 0.30, "flat_damage": 6.0, "hp": 40.0, "shield": 75.0, "shield_regen": 1.0, "speed": -0.05, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "궤도 요새화", "desc": "6초 동안 배치된 모든 포탑이 관통 초대형 레일건 포대로 변신해 최강 적을 집중 포격하고, 포탑 간 전기 울타리가 2.5배 위력으로 과열됩니다."},
