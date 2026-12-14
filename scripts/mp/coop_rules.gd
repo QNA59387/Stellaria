@@ -12,6 +12,20 @@ extends RefCounted
 const HP_PER_EXTRA := 0.6
 const SPAWN_PER_EXTRA := 0.25
 const MAX_PILOTS := 4
+## Downed co-op pilot auto-revives after this many seconds as long as at least one teammate is alive.
+const AUTO_REVIVE_TIME := 12.0
+
+## Bot-only / single-human co-op pauses immediately on ESC; multi-human co-op pauses only when ALL humans open pause.
+static func can_pause(human_pause_flags: Array, bot_only: bool = false) -> bool:
+	if bot_only or human_pause_flags.size() <= 1: return true
+	return human_pause_flags.all(func(p: bool) -> bool: return p)
+
+## Host migration rule: when host leaves co-op, match continues under the next remaining human (-1 only if none remain).
+static func migrate_host(connected_human_ids: Array, leaving_host_id: int) -> int:
+	for id_v: Variant in connected_human_ids:
+		var pid := int(id_v)
+		if pid != leaving_host_id: return pid
+	return -1
 
 static func pilots(n: int) -> int:
 	return clampi(n, 1, MAX_PILOTS)

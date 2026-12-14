@@ -50,6 +50,7 @@ var ult_absorbed := 0.0
 
 var downed := false
 var revive_progress := 0.0
+var auto_revive_timer := 0.0
 var last_word_used := false
 var hits_taken := 0
 var damage_taken := 0.0

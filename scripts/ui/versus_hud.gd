@@ -103,7 +103,7 @@ static func clock_text(seconds: float) -> String:
 
 ## One frame: the match moves on, and the board, the sabotage card and the overlays follow it.
 func step(dt: float) -> void:
-	if versus == null: return
+	if versus == null or bool(versus.continued_solo): return
 	versus.advance(dt)
 	refresh_board()
 	_refresh_hits()
@@ -113,8 +113,13 @@ func step(dt: float) -> void:
 
 func refresh_board() -> void:
 	if versus == null or board_rows == null: return
-	var left := float(versus.rules.time_limit) - float(versus.clock)
-	clock_label.text = "대결  %s  ·  남은 시간 %s" % [Rules.MODE_NAMES.get(versus.mode, versus.mode), clock_text(left)]
+	var tlim := float(versus.rules.time_limit)
+	if tlim > 0.0:
+		var left := tlim - float(versus.clock)
+		clock_label.text = "대결  %s  ·  남은 시간 %s" % [Rules.MODE_NAMES.get(versus.mode, versus.mode), clock_text(left)]
+	else:
+		var esc := Rules.escalation_hp_scale(float(versus.clock))
+		clock_label.text = "대결  %s  ·  %s  ·  적 증폭 ×%.1f" % [Rules.MODE_NAMES.get(versus.mode, versus.mode), clock_text(float(versus.clock)), esc]
 	_fill_rows(board_rows, 14)
 
 func _fill_rows(rows: VBoxContainer, size: int) -> void:
@@ -204,8 +209,9 @@ func on_human_out() -> void:
 	_refresh_watch()
 
 func _refresh_watch() -> void:
-	var left := float(versus.rules.time_limit) - float(versus.clock)
-	fast_button.text = ("빨리 감기 끄기" if versus.speed > 1.0 else "빨리 감기 (×%d)" % int(versus.rules.fast_forward)) + "  ·  남은 시간 " + clock_text(left)
+	var tlim := float(versus.rules.time_limit)
+	var time_str := ("남은 시간 " + clock_text(tlim - float(versus.clock))) if tlim > 0.0 else ("경과 " + clock_text(float(versus.clock)))
+	fast_button.text = ("빨리 감기 끄기" if versus.speed > 1.0 else "빨리 감기 (×%d)" % int(versus.rules.fast_forward)) + "  ·  " + time_str
 	_fill_rows(watch_rows, 19)
 
 func show_result() -> void:
@@ -217,10 +223,10 @@ func show_result() -> void:
 		watch_panel.get_parent().queue_free()
 		watch_panel = null
 	var h: Dictionary = versus.human()
-	if not h.is_empty() and not bool(h.state.over):
-		# Time is up while the player is still flying: the field stops where it is (not a death, no record).
+	var can_continue := not h.is_empty() and not bool(h.state.over)
+	if can_continue:
+		# Keep state alive (paused only!) so the winner can choose '계속 이어하기' into solo survival!
 		h.state.paused = true
-		h.state.over = true
 	if run != null and run.has_method("versus_finished"): run.versus_finished()
 	result_panel = _panel(Color(0.02, 0.04, 0.09, 0.95))
 	result_panel.custom_minimum_size = Vector2(600, 0)
@@ -234,7 +240,8 @@ func show_result() -> void:
 	var colour: Color = {"win": Color(0.6, 1.0, 0.7), "lose": Color(1.0, 0.6, 0.6), "draw": Color(1.0, 0.92, 0.6)}.get(outcome, Color.WHITE)
 	var title := _text(column, headline, 44, colour)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var why := "%s 끝났어요" % ("시간이 다 돼서" if String(versus.end_reason) == "time" else "모두 탈락해서")
+	var reason_kr := String({"time": "시간이 다 돼서", "elimination": "상대가 모두 탈락해서", "all_out": "모두 탈락해서"}.get(String(versus.end_reason), "대결이"))
+	var why := "%s 끝났어요" % reason_kr
 	var sub := _text(column, why, 19, Color(0.78, 0.86, 0.95))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var rows := VBoxContainer.new()
@@ -249,6 +256,12 @@ func show_result() -> void:
 		_text(rows, label, 19, TEAM_COLORS[int(row.team) % TEAM_COLORS.size()])
 	if not versus.sabotage_log.is_empty():
 		_text(column, "방해 카드 %d장이 쓰였어요" % versus.sabotage_log.size(), 17, Color(0.7, 0.75, 0.85))
+	if can_continue:
+		var cont := Button.new()
+		cont.text = "▶  계속 이어하기 (솔로 생존)"
+		cont.custom_minimum_size = Vector2(0, 48)
+		cont.pressed.connect(_continue_solo)
+		column.add_child(cont)
 	var again := Button.new()
 	again.text = "다시 대결  /  ENTER"
 	again.custom_minimum_size = Vector2(0, 48)
@@ -260,6 +273,16 @@ func show_result() -> void:
 	menu.pressed.connect(_to_menu)
 	column.add_child(menu)
 	again.grab_focus()
+
+func _continue_solo() -> void:
+	if versus == null or not versus.continue_after_win(): return
+	if result_panel != null:
+		result_panel.get_parent().queue_free()
+		result_panel = null
+	shown_result = false
+	visible = false
+	if run != null:
+		run.set("versus_match", null)
 
 func _again() -> void:
 	get_tree().paused = false

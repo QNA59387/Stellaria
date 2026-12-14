@@ -69,6 +69,7 @@ var _codex_btn: Button
 var _social_btn: Button
 var _profile_btn: Button
 var menu_music: AudioStreamPlayer
+var _menu_music_key := ""
 var pending_tutorial := false
 
 # Lobby state & dynamic references
@@ -503,6 +504,7 @@ func _refresh_lobby() -> void:
 	_acct_xp_bar.max_value = float(maxi(1, acct_need))
 	_acct_xp_bar.value = float(acct_need if acct_need <= 0 else acct_xp)
 	if _atmosphere != null: _atmosphere.configure(pal)
+	_sync_menu_music()
 	_coin_pill.call("set_value", int(App.profile.get("coins", 0)))
 	_gem_pill.call("set_value", int(App.profile.get("gems", 0)))
 	var tickets := int(App.profile.get("tickets", 0))
@@ -576,11 +578,21 @@ func _cycle_difficulty(step: int) -> void:
 	_refresh_lobby()
 
 func _start_menu_music() -> void:
+	_sync_menu_music()
+
+func _sync_menu_music() -> void:
 	if DisplayServer.get_name() == "headless": return
-	var path := MusicDirector.stream_path("pause")
+	var wanted := MusicDirector.key_for_lobby(App.profile)
+	if wanted == _menu_music_key and menu_music != null and menu_music.playing: return
+	var path := MusicDirector.stream_path(wanted)
+	if not ResourceLoader.exists(path): path = MusicDirector.stream_path("pause")
 	if not ResourceLoader.exists(path): return
-	menu_music = AudioStreamPlayer.new()
-	menu_music.name = "MenuMusic"
+	_menu_music_key = wanted
+	if menu_music == null:
+		menu_music = AudioStreamPlayer.new()
+		menu_music.name = "MenuMusic"
+		menu_music.bus = "Music"
+		add_child(menu_music)
 	var source: AudioStream = load(path)
 	if source is AudioStreamWAV:
 		var wav := source.duplicate() as AudioStreamWAV
@@ -589,8 +601,7 @@ func _start_menu_music() -> void:
 		wav.loop_end = int(round(wav.get_length() * float(wav.mix_rate)))
 		source = wav
 	menu_music.stream = source
-	menu_music.volume_db = linear_to_db(MusicDirector.VOLUME * 0.72)
-	add_child(menu_music)
+	menu_music.volume_db = linear_to_db(MusicDirector.VOLUME * 0.78)
 	menu_music.play()
 
 func _title(parent: Node, text: String, size: int = 38) -> Label:

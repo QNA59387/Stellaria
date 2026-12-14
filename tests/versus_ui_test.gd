@@ -63,7 +63,7 @@ func go() -> void:
 	await process_frame
 	check(float(bot_state.elapsed) > 0.3, "the bots fly alongside the player (%.2f s)" % bot_state.elapsed)
 	check(run.versus_hud.board_rows.get_child_count() == 3, "the board shows a row per player")
-	check(String(run.versus_hud.clock_label.text).contains("남은 시간"), "and the time left")
+	check(String(run.versus_hud.clock_label.text).contains("적 증폭") or String(run.versus_hud.clock_label.text).contains("남은 시간"), "and the match clock / escalation")
 
 	# --- the sabotage card over a level-up --------------------------------------------------------------------------------
 	s.xp = s.next_xp

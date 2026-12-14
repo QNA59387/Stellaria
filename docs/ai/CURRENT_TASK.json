@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-14",
-    "scope": "All 17 ships now have complete Start Upgrades (85 total), Bespoke Perks with Tier-30B Revives, and 12-level Special Upgrades (204 total), plus Valkyrie base rework (HP 60, shield-active DR, axe-consuming throw, pierce excluded) and Eclipse pre-boss auto-detonation (excluding rusher 26) on claude/project-thread-3jk0w6.",
+    "scope": "BGM Upgrade (4 new seamless stereo WAV tracks + MusicDirector routing + Lyria script) + Versus/Co-op rules (endless escalation, continue-after-win, 12s auto-revive, pause gating, host migration) + Godot 4.6 C++ GDExtension scaffold (native/stellaria_fast + NativeAccel bridge + docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md) complete on claude/project-thread-3jk0w6. Ready for Claude handoff (design/verification/C++ build).",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

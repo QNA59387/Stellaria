@@ -1,0 +1,14 @@
+# Rename to `stellaria_fast.gdextension` after building the C++ binaries with SCons.
+# Kept as `.template` so Godot never logs missing-DLL warnings before native build!
+[configuration]
+entry_symbol = "stellaria_fast_library_init"
+compatibility_minimum = "4.6"
+reloadable = true
+
+[libraries]
+windows.debug.x86_64 = "res://native/stellaria_fast/bin/libstellaria_fast.windows.template_debug.x86_64.dll"
+windows.release.x86_64 = "res://native/stellaria_fast/bin/libstellaria_fast.windows.template_release.x86_64.dll"
+linux.debug.x86_64 = "res://native/stellaria_fast/bin/libstellaria_fast.linux.template_debug.x86_64.so"
+linux.release.x86_64 = "res://native/stellaria_fast/bin/libstellaria_fast.linux.template_release.x86_64.so"
+android.debug.arm64 = "res://native/stellaria_fast/bin/libstellaria_fast.android.template_debug.arm64.so"
+android.release.arm64 = "res://native/stellaria_fast/bin/libstellaria_fast.android.template_release.arm64.so"

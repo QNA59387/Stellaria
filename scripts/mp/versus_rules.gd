@@ -18,8 +18,9 @@ const MODE_ORDER := ["1v1", "1v1v1", "1v1v1v1", "2v2"]
 const MODE_NAMES := {"1v1": "1 대 1", "1v1v1": "3인 개인전", "1v1v1v1": "4인 개인전", "2v2": "2 대 2"}
 
 const DEFAULTS := {
-	## The match ends at this game time (seconds) or when every player is out, whichever comes first (plan proposal: 10 min).
-	"time_limit": 600.0,
+	## 0.0 = no time limit (user rule 2026-12-14): match escalates enemy intensity until decisive elimination!
+	## Set > 0.0 explicitly in tests or custom presets to re-enable a timed finish.
+	"time_limit": 0.0,
 	## A team's score: "sum" of its players (plan proposal for 2v2).
 	"team_score": "sum",
 	## How often the progress board is refreshed (the planned room server relays a summary twice a second).
@@ -31,6 +32,20 @@ const DEFAULTS := {
 	## Watching after the player is out: the bots run this many times as fast.
 	"fast_forward": 8.0,
 }
+
+const ESCALATION_START := 60.0
+
+static func escalation_hp_scale(elapsed: float) -> float:
+	if elapsed <= ESCALATION_START: return 1.0
+	return 1.0 + pow((elapsed - ESCALATION_START) / 90.0, 1.45) * 0.90
+
+static func escalation_damage_scale(elapsed: float) -> float:
+	if elapsed <= ESCALATION_START: return 1.0
+	return 1.0 + pow((elapsed - ESCALATION_START) / 110.0, 1.35) * 0.65
+
+static func escalation_spawn_gap_scale(elapsed: float) -> float:
+	if elapsed <= ESCALATION_START: return 1.0
+	return 1.0 / (1.0 + (elapsed - ESCALATION_START) / 180.0)
 
 ## Bot strength (plan 3-2 #51: 쉬움 / 보통 / 어려움). policy = Autopilot card policy; lazy = the share of frames it does not
 ## steer (so it dodges worse); sabotage = the chance it takes the sabotage card at a level-up.

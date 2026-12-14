@@ -2758,3 +2758,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of all 3 new ships' start upgrades/perks/traits, or move to next priority (e.g. online multiplayer backend, 3D ship conversion, or audio/BGM pass).
 - Recommended model: Gemini 4 Neon (Medium) for tuning/polish/UI tweaks; High for 3D ship pipeline or online server architecture.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+## 2026-12-15 — BGM-MP-RULES-CPP-SCAFFOLD — Antigravity Gemini 4 Neon (High)
+
+- Objective: Upgrade BGM with 4 new tracks & MusicDirector routing (plus Lyria 3.5 script), implement new Versus/Co-op rules (no time limit + escalation + continue-after-win; 12s auto-revive + multi-human pause gating + host migration), and create a clean Godot 4.6 C++ GDExtension optimization scaffold + GDScript bridge + Claude blueprint.
+- Completed:
+  - BGM: Synthesized 4 seamless stereo WAV tracks (`assets/audio/music-{lobby,christmas,versus,boss_impossible}.wav` via `tools/synth_bgm_tracks.py`), added `tools/generate_lyria_bgm.ps1`, wired `scripts/core/music_director.gd` & `scripts/ui/main_menu.gd`.
+  - Versus Rules: `scripts/mp/versus_rules.gd`, `scripts/mp/versus_match.gd`, `scripts/ui/versus_hud.gd`, `scripts/ui/versus_setup.gd`, `scripts/core/run_state.gd` — default `time_limit=0.0`, post-60s HP/damage/spawn escalation, decisive `"elimination"` win, and `"계속 이어하기 (솔로 생존)"` button.
+  - Co-op Rules: `scripts/mp/coop_rules.gd`, `scripts/mp/pilot_state.gd`, `scripts/core/run_state.gd`, `scripts/ui/coop_setup.gd` — 12.0s automatic timed revive alongside 2.5s proximity revive, `can_pause()` multi-human pause gate, and `migrate_host()` disconnect resilience.
+  - C++ GDExtension Scaffold: `native/stellaria_fast/` (`SConstruct`, `stellaria_fast.gdextension.template`, `src/register_types.{h,cpp}`, `src/combat_accel.{h,cpp}`), `scripts/core/native_accel.gd` graceful bridge, `docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md` for Claude handoff.
+- Files changed: `assets/audio/music-{lobby,christmas,versus,boss_impossible}.wav`, `tools/synth_bgm_tracks.py`, `tools/generate_lyria_bgm.ps1`, `scripts/core/music_director.gd`, `scripts/ui/main_menu.gd`, `scripts/mp/versus_rules.gd`, `scripts/mp/versus_match.gd`, `scripts/ui/versus_hud.gd`, `scripts/ui/versus_setup.gd`, `scripts/mp/coop_rules.gd`, `scripts/mp/pilot_state.gd`, `scripts/core/run_state.gd`, `scripts/ui/coop_setup.gd`, `scripts/core/native_accel.gd`, `native/stellaria_fast/*`, `docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md`, `tests/bgm_mp_native_test.gd`, `docs/ai/*`.
+- Tests performed: `bgm_mp_native_test.gd`, `versus_test.gd`, `versus_ui_test.gd`, `coop_test.gd`, `coop_match_test.gd`, `multi_pilot_test.gd`, `lobby_ui_test.gd`, `ship_branch_lint_test.gd`, Funplay `get_script_errors(res://scripts)`.
+- Results: Funplay 183/0 errors; see test results in commit summary.
+- Known issues: None.
+- Not verified: Compiling C++ DLL (intentionally left as clean scaffold for Claude + `godot-cpp` 4.6 build) and Lyria 3.5 API generation (requires `GEMINI_API_KEY`).
+- Recommended next action: Claude handoff for visual design polish, full verification sweep, and optional C++ GDExtension compilation (`docs/ai/CPP_OPTIMIZATION_BLUEPRINT.md`).
+- Recommended model: Claude Opus (for design/verification/C++ hot-path migration) or Gemini 4 Neon (Medium) for quick tweaks.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

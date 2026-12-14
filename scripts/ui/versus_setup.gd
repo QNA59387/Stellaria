@@ -95,9 +95,8 @@ func _plate(parent: Node, text: String, callback: Callable) -> Button:
 func _refresh() -> void:
 	for id: String in mode_buttons: mode_buttons[id].set_pressed_no_signal(id == mode)
 	for id: String in level_buttons: level_buttons[id].set_pressed_no_signal(id == bot_level)
-	var minutes := int(float(Rules.DEFAULTS.time_limit) / 60.0)
 	var team_line := " 팀 점수는 두 사람의 합이에요." if mode == "2v2" else ""
-	note.text = "%d분 동안 점수가 높은 쪽이 이겨요.%s 레벨 업 때 카드 대신 방해 카드를 골라 상대를 방해할 수 있어요. 대결에서는 점수 배율 스페셜이 나오지 않아요." % [minutes, team_line]
+	note.text = "시간 제한 없이 시간이 지날수록 적이 강해져 반드시 승부가 갈려요.%s 상대를 모두 탈락시키면 승리하고, 원하면 그대로 이어서 플레이할 수 있어요. 레벨 업 때 방해 카드를 고를 수 있어요." % team_line
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return

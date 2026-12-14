@@ -25,7 +25,8 @@ var players: Array = []
 var clock := 0.0
 var speed := 1.0
 var over := false
-## "time" (the limit was reached) or "all_out" (every player was out first).
+var continued_solo := false
+## "elimination" (last surviving team), "all_out" (every player out), or "time" (optional timed preset).
 var end_reason := ""
 ## The board as last relayed (rules.progress_every): one entry per player, see summary().
 var progress: Array = []
@@ -86,7 +87,8 @@ func advance(dt: float) -> void:
 		clock = float(h.state.elapsed) # the human's game time leads (it stands still while their game is held)
 	else:
 		clock += dt * speed
-	clock = minf(clock, float(rules.time_limit))
+	var tlim := float(rules.time_limit)
+	if tlim > 0.0: clock = minf(clock, tlim)
 	var deadline := Time.get_ticks_usec() + int(float(rules.bot_budget_ms) * 1000.0 * maxf(1.0, speed if human_out() else 1.0))
 	var moved := true
 	while moved and Time.get_ticks_usec() < deadline:
@@ -108,7 +110,8 @@ func run_to_end(max_frames: int = 400000) -> void:
 	var frames := 0
 	speed = 1.0
 	while not over and frames < max_frames:
-		clock = minf(clock + float(rules.bot_dt), float(rules.time_limit))
+		var tlim := float(rules.time_limit)
+		clock = minf(clock + float(rules.bot_dt), tlim) if tlim > 0.0 else (clock + float(rules.bot_dt))
 		for p: Dictionary in players:
 			var guard := 0
 			while p.pilot != null and not bool(p.state.over) and float(p.state.elapsed) < clock and guard < 8:
@@ -162,20 +165,33 @@ func sabotage_targets(from: int) -> Array:
 
 func _check_end() -> void:
 	if over: return
-	var all_out := true
+	var alive_teams := {}
 	for p: Dictionary in players:
-		if not bool(p.state.over): all_out = false
-	if all_out:
+		if not bool(p.state.over): alive_teams[int(p.team)] = true
+	var tlim := float(rules.time_limit)
+	if alive_teams.is_empty():
 		over = true
 		end_reason = "all_out"
-	elif clock >= float(rules.time_limit) - 0.0001:
+	elif tlim <= 0.0 and alive_teams.size() == 1 and players.size() >= 2:
+		over = true
+		end_reason = "elimination"
+		for p: Dictionary in players:
+			if not bool(p.state.over): p.state.add_score(int(clock) * 10)
+	elif tlim > 0.0 and clock >= tlim - 0.0001:
 		over = true
 		end_reason = "time"
-		# Those still flying get the survival bonus a finished run gets (10 a second, RunState._finish), so being out is never
-		# worth more than lasting to the bell.
 		for p: Dictionary in players:
 			if not bool(p.state.over): p.state.add_score(int(clock) * 10)
 	if over: _refresh_progress()
+
+## Lets the surviving winner keep playing solo after decisive victory!
+func continue_after_win() -> bool:
+	var h := human()
+	if not over or h.is_empty() or bool(h.state.over): return false
+	continued_solo = true
+	h.state.match_mode = ""
+	h.state.paused = false
+	return true
 
 ## What the board shows of one player (the relayed summary of plan A4: score, level, health %, time, boss stage).
 func summary(p: Dictionary) -> Dictionary:
@@ -197,27 +213,33 @@ func standings() -> Array:
 	var by_team := {}
 	for p: Dictionary in players:
 		var t := int(p.team)
-		if not by_team.has(t): by_team[t] = {"team": t, "score": 0, "players": []}
+		if not by_team.has(t): by_team[t] = {"team": t, "score": 0, "players": [], "alive": false}
 		var row: Dictionary = by_team[t]
 		row.players.append(int(p.index))
+		if not bool(p.state.over): row.alive = true
 		var value := int(p.state.score)
 		row.score = int(row.score) + value if String(rules.team_score) == "sum" else maxi(int(row.score), value)
 	var rows: Array = by_team.values()
+	var elim := end_reason == "elimination"
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if elim and bool(a.alive) != bool(b.alive): return bool(a.alive)
 		return int(a.score) > int(b.score) or (int(a.score) == int(b.score) and int(a.team) < int(b.team)))
 	var rank := 0
 	var last := -1
+	var last_alive := false
 	for i in rows.size():
-		if i == 0 or int(rows[i].score) != last: rank = i + 1
+		if i == 0 or int(rows[i].score) != last or (elim and bool(rows[i].alive) != last_alive): rank = i + 1
 		rows[i].rank = rank
 		last = int(rows[i].score)
+		last_alive = bool(rows[i].alive)
 	return rows
 
 ## The result once over: winning team (-1 for a draw at the top), the standings and why it ended.
 func result() -> Dictionary:
 	var rows := standings()
 	var winner := int(rows[0].team)
-	if rows.size() > 1 and int(rows[1].score) == int(rows[0].score): winner = -1
+	var elim := end_reason == "elimination"
+	if rows.size() > 1 and int(rows[1].score) == int(rows[0].score) and (not elim or bool(rows[1].alive) == bool(rows[0].alive)): winner = -1
 	return {"winner": winner, "standings": rows, "reason": end_reason, "clock": clock}
 
 ## The human's place: "win", "lose" or "draw".

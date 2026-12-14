@@ -2011,8 +2011,6 @@ func _toggle_target_mode() -> void:
 	App.remember_target_mode("ship" if state.target_mode == "mouse" else "mouse")
 	state.target_mode = App.target_mode
 	_show_target_mode()
-	if not workshop_rules.is_empty():
-		_build_workshop_hud(root)
 
 func _show_target_mode() -> void:
 	target_icon.set("mode", state.target_mode)

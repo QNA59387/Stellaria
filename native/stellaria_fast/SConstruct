@@ -1,0 +1,19 @@
+#!/usr/bin/env python
+# SCons build script for Stellaria GDExtension (Godot 4.6 + godot-cpp 4.6)
+# Usage (after cloning godot-cpp into native/stellaria_fast/godot-cpp):
+#   scons platform=windows target=template_release
+import os
+
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src/"])
+sources = Glob("src/*.cpp")
+
+target_name = "bin/libstellaria_fast.{}.{}.{}{}".format(
+    env["platform"],
+    env["target"],
+    env["arch"],
+    env["SHLIBSUFFIX"],
+)
+
+library = env.SharedLibrary(target=target_name, source=sources)
+Default(library)

@@ -43,6 +43,7 @@ const ShipModules = preload("res://scripts/ships/modules.gd")
 const Rifts = preload("res://scripts/combat/rifts.gd")
 const Sabotage = preload("res://scripts/mp/sabotage.gd")
 const CoopRules = preload("res://scripts/mp/coop_rules.gd")
+const VersusRules = preload("res://scripts/mp/versus_rules.gd")
 const PilotState = preload("res://scripts/mp/pilot_state.gd")
 const TIER_WEIGHTS := [470.0, 250.0, 150.0, 94.0, 30.0, 5.0, 1.0]
 const CONTACT_DAMAGE := {0: 14.0, 1: 8.0, 2: 24.0, 3: 17.0, 6: 14.0, 7: 15.0, 8: 18.0, 13: 30.0, 14: 38.0, 24: 30.0}
@@ -174,6 +175,7 @@ var coop_draft: Dictionary = {}
 var coop_special_ballots: Array = []
 var active_pilot_id := 0
 var pilot0_downed := false
+var coop_human_pauses: Dictionary = {}
 ## The ship's own fire-rate, attack and move-speed offsets (Ships.mods), kept apart from the card stats so every ship's cards start
 ## at 100% and a +10% card is +10% on every ship (2026-12-11 user: 피어서 showed 공속 68% / 공격력 132% with no card, so a rate card
 ## was worth more to it). They multiply the card totals: rate_scale(), speed_scale(), attack_damage().
@@ -803,7 +805,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 	if spawning and spawn_timer <= 0 and not infected_grace:
 		# Fewer meteors in the opening (user request 2026-10-15): the gap starts 1.9x as long and closes to the
 		# old pace over the first 150 s.
-		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self) * Sabotage.spawn_gap_scale(self) * CoopRules.spawn_gap_scale(coop_pilots)
+		var vs_gap := VersusRules.escalation_spawn_gap_scale(elapsed) if match_mode == "versus" else 1.0
+		spawn_timer = maxf(0.13, 0.62 - elapsed * 0.001) * (1.0 + 0.9 * clampf(1.0 - elapsed / 150.0, 0.0, 1.0)) * Rifts.spawn_gap_scale(self) * Sabotage.spawn_gap_scale(self) * CoopRules.spawn_gap_scale(coop_pilots) * vs_gap
 		if has_spawn_slot(): spawn_enemy(Vector2.INF, -1, true)
 	# The treasure meteor is back (user request 2026-10-16): a golden meteor with a trail that showers experience when shot.
 	if spawning and not final_boss_spawned and not BossFlow.fighting(self) and elapsed >= treasure_next:
@@ -1582,6 +1585,12 @@ func spawn_enemy(at: Vector2 = Vector2.INF, kind: int = -1, allow_infected: bool
 		var coop_scale := CoopRules.hp_scale(coop_pilots)
 		enemy.hp = float(enemy.hp) * coop_scale
 		enemy.max_hp = float(enemy.max_hp) * coop_scale
+		if match_mode == "versus":
+			var vs_hp := VersusRules.escalation_hp_scale(elapsed)
+			var vs_dmg := VersusRules.escalation_damage_scale(elapsed)
+			enemy.hp = float(enemy.hp) * vs_hp
+			enemy.max_hp = float(enemy.max_hp) * vs_hp
+			enemy.damage_scale = float(enemy.get("damage_scale", 1.0)) * vs_dmg
 	ScoreRules.note_spawn(self, enemy, health_ratio)
 	Rifts.on_spawn(self, enemy)
 	enemies.append(enemy)
@@ -3475,8 +3484,17 @@ func _resolve_wingman_contacts() -> void:
 
 func _step_coop_revives(dt: float) -> void:
 	if dying or over: return
+	var any_alive := false
+	for p: RefCounted in pilots:
+		if bool(p.is_alive()):
+			any_alive = true
+			break
+	if not any_alive: return
 	for d: RefCounted in pilots:
-		if not bool(d.downed): continue
+		if not bool(d.downed):
+			d.auto_revive_timer = 0.0
+			continue
+		d.auto_revive_timer = float(d.auto_revive_timer) + dt
 		var helper: RefCounted = null
 		for h: RefCounted in pilots:
 			if int(h.index) == int(d.index) or not bool(h.is_alive()): continue
@@ -3485,18 +3503,31 @@ func _step_coop_revives(dt: float) -> void:
 				break
 		if helper != null:
 			d.revive_progress = float(d.revive_progress) + dt
-			if float(d.revive_progress) >= COOP_REVIVE_TIME:
-				d.downed = false
-				d.revive_progress = 0.0
-				d.hp = maxf(1.0, float(d.max_hp) * COOP_REVIVE_HP_RATIO)
-				d.invincible = COOP_REVIVE_INVULN
-				if int(d.index) == 0: d.sync_to_run(self)
-				SpecialEnemies.MeteorShove.shove(self, Vector2(d.pos), REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
-				effect.emit("revive_burst", Vector2(d.pos), Vector2.ZERO, REVIVE_PUSH_REACH)
-				feedback.emit("revive", Vector2(d.pos))
-				CoopRules.add(coop_tally, int(helper.index), "revives", 1.0)
 		else:
 			d.revive_progress = maxf(0.0, float(d.revive_progress) - dt * 0.5)
+		var by_helper := helper != null and float(d.revive_progress) >= COOP_REVIVE_TIME
+		var by_auto := float(d.auto_revive_timer) >= CoopRules.AUTO_REVIVE_TIME
+		if by_helper or by_auto:
+			d.downed = false
+			d.revive_progress = 0.0
+			d.auto_revive_timer = 0.0
+			d.hp = maxf(1.0, float(d.max_hp) * COOP_REVIVE_HP_RATIO)
+			d.invincible = COOP_REVIVE_INVULN
+			if int(d.index) == 0: d.sync_to_run(self)
+			SpecialEnemies.MeteorShove.shove(self, Vector2(d.pos), REVIVE_PUSH_REACH, REVIVE_PUSH_POWER, {}, false)
+			effect.emit("revive_burst", Vector2(d.pos), Vector2.ZERO, REVIVE_PUSH_REACH)
+			feedback.emit("revive", Vector2(d.pos))
+			if by_helper:
+				CoopRules.add(coop_tally, int(helper.index), "revives", 1.0)
+
+## Co-op pause gating: bot-only pauses immediately; multi-human pauses only when ALL humans open pause.
+func set_human_pause(pilot_id: int, wants_pause: bool) -> bool:
+	coop_human_pauses[pilot_id] = wants_pause
+	var flags: Array = []
+	for p: RefCounted in pilots:
+		if bool(p.human): flags.append(bool(coop_human_pauses.get(int(p.index), false)))
+	var bot_only := flags.size() <= 1
+	return CoopRules.can_pause(flags, bot_only)
 
 func _draw_cards_for_pilot(p: RefCounted, count: int) -> Array[Dictionary]:
 	var p_attr := String(Ships.by_id(String(p.ship_id)).attr)

@@ -106,7 +106,7 @@ func _refresh() -> void:
 	for id: String in level_buttons: level_buttons[id].set_pressed_no_signal(id == bot_level)
 	var hp_mult := CoopRules.hp_scale(pilot_count)
 	var spawn_pct := roundi((1.0 / CoopRules.spawn_gap_scale(pilot_count) - 1.0) * 100.0)
-	note.text = "아군 봇 %d대와 같은 필드에서 함께 싸워요 (적 체력 ×%.1f · 등장 +%d%%). 쓰러지면 아군이 가까이 가 부활시킬 수 있어요. 레벨 업 카드는 각자, 스페셜 카드는 팀 투표로 정해요." % [pilot_count - 1, hp_mult, spawn_pct]
+	note.text = "아군 봇 %d대와 같은 필드에서 함께 싸워요 (적 체력 ×%.1f · 등장 +%d%%). 쓰러지면 12초 뒤 자동 부활하며 아군이 가까이 오면 2.5초 만에 바로 부활해요. 레벨 업 카드는 각자, 스페셜 카드는 팀 투표로 정해요." % [pilot_count - 1, hp_mult, spawn_pct]
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_echo(): return
