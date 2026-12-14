@@ -29,6 +29,8 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		s.damaged.emit(enemy.pos,0.0,"block",int(enemy.id),false)
 		return
 	if int(enemy.kind) in [13,14]: amount *= s.BossMoves.weak_multiplier(enemy)
+	if int(enemy.kind) in [13,14,26] and float(s.meta_mods.get("boss_dmg", 0.0)) > 0.0:
+		amount *= 1.0 + float(s.meta_mods.get("boss_dmg", 0.0))
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
 	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.

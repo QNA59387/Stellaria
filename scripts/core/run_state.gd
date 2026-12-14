@@ -282,6 +282,8 @@ var fire_mode := "auto"
 ## Ship traits' clocks (ShipKits): when the ship was last hit, the 타이탄's speed burst, the 스플리터's volley count.
 var last_hit_at := -99.0
 var trait_speed_until := 0.0
+## Meta progression stat bonuses applied once at solo sortie start (P8-06..08).
+var meta_mods: Dictionary = {}
 ## The run's starting upgrade (StartUpgrades id, "" for none): picked before the sortie, this run only, never saved.
 var start_upgrade := ""
 var cruise_time := 0.0 # 가속 항행: seconds of unbroken flight
@@ -675,7 +677,8 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		else: movement = player.direction_to(destination)
 	if not dying and not pilot0_downed:
 		var moving := movement.length_squared() > 0.0 or dash_time > 0.0
-		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5) * StartUpgrades.value(self, "su_swift_cruise", "stamina_regen", 1.0))
+		var meta_dash := 1.0 + float(meta_mods.get("dash", 0.0))
+		stamina = minf(max_stamina(), stamina + dt * (5.0 if moving else 12.5) * StartUpgrades.value(self, "su_swift_cruise", "stamina_regen", 1.0) * meta_dash)
 		# 가속 항행: unbroken flight builds speed; a stop longer than the grace starts over.
 		if moving: cruise_time += dt; cruise_idle = 0.0
 		else:
@@ -1633,6 +1636,9 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 	amount = ShipKits.focus_guard(self, amount) # 완벽주의자: the first hit in focus is halved
 	if ult_guard > 0.0: amount *= 0.5 # 재정비
 	if ship_module != null and not lethal: amount *= ship_module.on_damage_taken_scale()
+	if not lethal:
+		var meta_dr := clampf(float(meta_mods.get("dmg_reduce", 0.0)), 0.0, 0.5)
+		if meta_dr > 0.0: amount *= 1.0 - meta_dr
 	if phase_charges > 0:
 		phase_charges -= 1
 		phase_blocks += 1
@@ -2491,6 +2497,24 @@ func apply_ship(id: Variant) -> bool:
 	_enforce_ship_caps()
 	return true
 
+## Applies permanent meta progression bonuses (ship level + 16 base upgrades + shared skill tree).
+## Empty dictionary is a no-op so baseline/snapshot runs remain unchanged.
+func apply_meta_mods(mods: Dictionary) -> void:
+	if mods.is_empty(): return
+	meta_mods = mods.duplicate()
+	var hp_add := float(mods.get("hp", 0.0))
+	if hp_add != 0.0:
+		max_hp += hp_add
+		hp = max_hp
+	var sh_add := float(mods.get("shield", 0.0))
+	if sh_add != 0.0:
+		stats["shield"] = stat("shield") + sh_add
+		shield = stat("shield")
+	for key: String in ["damage", "rate", "crit", "crit_dmg", "shield_regen", "speed", "xp", "magnet"]:
+		var val := float(mods.get(key, 0.0))
+		if val != 0.0: stats[key] = stat(key) + val
+	_enforce_ship_caps()
+
 ## How many drones circle the ship (a ship module may change it: 스웜's ultimate doubles them).
 func drone_count() -> int:
 	return ship_module.drone_count() if ship_module != null else mini(7, int(stat("drone")))
@@ -2600,9 +2624,10 @@ func open_chest(tier: int) -> bool:
 ## The perk gauge: `amount` points toward the next perk (nothing after the third).
 func add_perk_gauge(amount: float) -> void:
 	if not perks_enabled or perk_tier >= PERK_COSTS.size() or amount <= 0.0: return
+	var scaled := amount * (1.0 + float(meta_mods.get("perk", 0.0)))
 	var remaining_cost := 0.0
 	for tier in range(perk_tier, PERK_COSTS.size()): remaining_cost += float(PERK_COSTS[tier])
-	perk_gauge = minf(remaining_cost, perk_gauge + amount)
+	perk_gauge = minf(remaining_cost, perk_gauge + scaled)
 
 func _consume_perk_charge() -> void:
 	if perk_tier >= PERK_COSTS.size(): return
@@ -2703,7 +2728,8 @@ func _shard_block(bullet: Dictionary, previous: Vector2) -> bool:
 ## Ultimate charge (user request 2026-10-16: the system exists, the effects are still to be designed).
 func add_ult(amount: float) -> void:
 	var mod_ult: float = ship_module.ult_charge_factor() if ship_module != null else 1.0
-	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else Ships.DEFAULT) * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0) * mod_ult)
+	var meta_ult := 1.0 + float(meta_mods.get("ult", 0.0))
+	ult_charge = minf(Ultimates.MAX, ult_charge + amount * (1.0 + stat("ult_gain")) * Ultimates.charge_rate(ship_id if ship_id != "" else Ships.DEFAULT) * StartUpgrades.value(self, "su_piercer_rift", "rift_charge", 1.0) * mod_ult * meta_ult)
 
 ## The ship's kit traits (ShipModules.kit: the KIT table of scripts/ships/<id>.gd; P3-01). The shared rules read these instead
 ## of asking which ship flies; no ship (the empty id) has none.

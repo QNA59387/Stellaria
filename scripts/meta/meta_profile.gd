@@ -1,0 +1,90 @@
+extends RefCounted
+## Unified Meta Progression coordinator: initializes v2 profile keys, computes clamped
+## combined run modifiers (ship level + 16 base upgrades + shared skill tree), and settles
+## end-of-run rewards (coins + first-run floor, ship/account XP, chests, achievements).
+
+const Ships = preload("res://scripts/core/ships.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
+const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
+const BaseUpgrades = preload("res://scripts/meta/base_upgrades.gd")
+const SkillTree = preload("res://scripts/meta/skill_tree.gd")
+const Chests = preload("res://scripts/meta/chests.gd")
+const Achievements = preload("res://scripts/meta/achievements.gd")
+const DailyShop = preload("res://scripts/meta/daily_shop.gd")
+
+static func ensure(profile: Dictionary) -> Dictionary:
+	if not profile.has("coins"): profile["coins"] = 0
+	if not profile.has("gems"): profile["gems"] = 0
+	if not profile.has("tickets"): profile["tickets"] = 0
+	if not profile.has("first_run_bonus_claimed"): profile["first_run_bonus_claimed"] = false
+	if profile.get("unlocked_ships") is not Array: profile["unlocked_ships"] = [Ships.DEFAULT]
+	var unlocked: Array = profile["unlocked_ships"]
+	if Ships.DEFAULT not in unlocked: unlocked.insert(0, Ships.DEFAULT)
+	if profile.get("ship_levels") is not Dictionary: profile["ship_levels"] = {Ships.DEFAULT: 1}
+	if profile.get("ship_xp") is not Dictionary: profile["ship_xp"] = {Ships.DEFAULT: 0}
+	for id: Variant in unlocked:
+		var sid := Ships.safe_id(String(id))
+		if int(profile.ship_levels.get(sid, 0)) < 1: profile.ship_levels[sid] = 1
+		if not profile.ship_xp.has(sid): profile.ship_xp[sid] = 0
+	if int(profile.get("account_level", 0)) < 1: profile["account_level"] = 1
+	if not profile.has("account_xp"): profile["account_xp"] = 0
+	if profile.get("base_upgrades") is not Dictionary: profile["base_upgrades"] = {}
+	SkillTree.ensure(profile)
+	if profile.get("pending_chests") is not Array: profile["pending_chests"] = []
+	Achievements.ensure(profile)
+	if profile.get("owned_themes") is not Array: profile["owned_themes"] = ["cyber_violet"]
+	if String(profile.get("active_theme", "")) == "": profile["active_theme"] = "cyber_violet"
+	return profile
+
+## Combined clamped stat modifiers for a sortie. Returns empty dictionary for a fresh Lv.1 profile
+## with zero base upgrades and zero skill tree points so baseline snapshot parity is preserved.
+static func run_mods(profile: Dictionary, ship_id: String) -> Dictionary:
+	ensure(profile)
+	var combined: Dictionary = {}
+	var sources: Array = [
+		MetaProgression.ship_level_mods(MetaProgression.ship_level(profile, ship_id)),
+		BaseUpgrades.stat_mods(profile),
+		SkillTree.stat_mods(profile),
+	]
+	for src: Variant in sources:
+		if src is not Dictionary: continue
+		for key: Variant in (src as Dictionary):
+			var k := String(key)
+			combined[k] = float(combined.get(k, 0.0)) + float((src as Dictionary)[key])
+	return SkillTree.clamp_meta_mods(combined)
+
+static func total_coin_bonus_pct(profile: Dictionary, ship_id: String) -> float:
+	return float(run_mods(profile, ship_id).get("coin_gain", 0.0))
+
+## Settles a finished solo run (skipped for tutorial / versus / coop).
+static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true, rng: RandomNumberGenerator = null) -> Dictionary:
+	ensure(profile)
+	var ship_id := Ships.safe_id(String(state.get("ship_id")))
+	var coin_bonus := total_coin_bonus_pct(profile, ship_id)
+	var coin_info := Economy.run_coins(state, coin_bonus)
+	var earned_coins := int(coin_info.total)
+	profile["coins"] = int(profile.get("coins", 0)) + earned_coins
+	var first_run_topup := Economy.apply_first_run_floor(profile)
+
+	var dr := Economy.sync_daily_rewards(profile)
+	var double_xp := bool(dr.get("xp_active", false))
+	if double_xp: dr["xp_active"] = false
+	var raw_xp := MetaProgression.run_ship_xp(state, false)
+	var ship_xp_gain := raw_xp * 2 if double_xp else raw_xp
+	var ship_prog := MetaProgression.add_ship_xp(profile, ship_id, ship_xp_gain)
+	var acct_prog := MetaProgression.add_account_xp(profile, raw_xp, pc_mode)
+
+	var drops := Chests.run_drops(state, rng)
+	Chests.enqueue(profile, drops)
+	var new_achs := Achievements.record_run_and_evaluate(profile, state)
+
+	return {
+		"coins": earned_coins,
+		"first_run_topup": first_run_topup,
+		"coin_info": coin_info,
+		"double_xp_used": double_xp,
+		"ship_prog": ship_prog,
+		"acct_prog": acct_prog,
+		"chests": drops,
+		"new_achievements": new_achs,
+	}

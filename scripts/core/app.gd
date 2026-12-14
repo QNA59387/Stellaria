@@ -1,5 +1,8 @@
 extends Node
 const ProfileStore = preload("res://scripts/meta/profile_store.gd")
+const MetaProfile = preload("res://scripts/meta/meta_profile.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
+const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
 ## Persistent shell only. Combat and score storage arrive in later milestones.
 
 const DESIGN_SIZE := Vector2(1280, 720)
@@ -44,6 +47,11 @@ var profile_revision := 0
 var profile_device := ""
 var profile_source := "" # where the last load found it: "main", "backup N", or "settings.json" (migrated / new)
 var _profile_loaded := false
+## Dev/test switch (+SHIPS-TEST-ALL): headless tests keep every ship & start upgrade unlocked by default;
+## real PC builds enforce authentic progression unlocks (Orion free, rest via coins/gems/achievements & Lv.10/Lv.20).
+var unlock_all_ships := DisplayServer.get_name() == "headless"
+var pc_mode := true
+var last_meta_summary: Dictionary = {}
 var discovered: Dictionary = {}
 # The ship picked last (the profile's "ship"); an unknown or missing value means the default ship.
 var selected_ship := "orion"
@@ -237,6 +245,7 @@ func _load_profile() -> void:
 		profile_device = ProfileStore.new_device_id()
 		profile_source = "settings.json"
 	_profile_loaded = true
+	MetaProfile.ensure(profile)
 	if profile_path != "" and profile_source != "main": _save_profile()
 
 ## Writes the profile as the next revision (in memory only when there is no path).
@@ -244,6 +253,28 @@ func _save_profile() -> bool:
 	profile_revision += 1
 	if profile_path == "": return true
 	return ProfileStore.save_to(profile_path, profile, profile_revision, profile_device)
+
+func save_meta() -> bool:
+	MetaProfile.ensure(profile)
+	return _save_profile()
+
+func ship_level(id: String) -> int:
+	MetaProfile.ensure(profile)
+	return MetaProgression.ship_level(profile, id)
+
+func is_ship_unlocked(id: String) -> bool:
+	MetaProfile.ensure(profile)
+	return Economy.is_unlocked(profile, id, unlock_all_ships)
+
+func meta_run_mods(ship_id: String) -> Dictionary:
+	MetaProfile.ensure(profile)
+	return MetaProfile.run_mods(profile, ship_id)
+
+func settle_solo_run(run_state: Variant) -> Dictionary:
+	MetaProfile.ensure(profile)
+	last_meta_summary = MetaProfile.settle_run(profile, run_state, pc_mode)
+	_save_profile()
+	return last_meta_summary
 
 ## The sizes that fit on this screen, smallest first (1280 x 720 is always offered).
 func available_resolutions() -> Array[int]:

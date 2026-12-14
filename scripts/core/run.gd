@@ -119,6 +119,7 @@ var chest_confirm_button: Button
 var audio: Dictionary = {}
 var result := ResultFlow.new()
 var result_prepared := false
+var run_meta_summary: Dictionary = {}
 var result_input: LineEdit
 var result_message: Label
 var music := MusicDirector.new()
@@ -185,6 +186,8 @@ func _ready() -> void:
 	state.upgrade_sound_deferred = true # the lift's result sound plays at the flash (_sound_lift, P5-03)
 	state.difficulty_id = App.difficulty
 	state.apply_ship(App.selected_ship)
+	if not versus_on and not coop_on and not App.tutorial_mode:
+		state.apply_meta_mods(App.meta_run_mods(App.selected_ship))
 	# The starting upgrade picked before this sortie (this run only; App.start_upgrade is cleared on the ship screen).
 	if StartUpgrades.find(App.start_upgrade).is_empty() == false and StartUpgrades.of(App.selected_ship).any(func(u: Dictionary) -> bool: return String(u.id) == App.start_upgrade): state.start_upgrade = App.start_upgrade
 	if versus_on or coop_on: state.start_upgrade = "" # every pilot starts alike in 대결 / 협동 (bots have no start upgrade)
@@ -255,7 +258,8 @@ func _open_start_upgrades() -> void:
 		layer.queue_free()
 		start_picker = null)
 	var ship: Dictionary = State.Ships.by_id(state.ship_id)
-	start_picker.open(state.ship_id, String(ship.get("name", state.ship_id)))
+	var lv := 99 if App.unlock_all_ships else App.ship_level(state.ship_id)
+	start_picker.open(state.ship_id, String(ship.get("name", state.ship_id)), lv)
 
 ## Title cards for the boss fights: arrival, phase change, defeat.
 func _extra_rush_bar(index: int) -> BossBar:
@@ -2137,6 +2141,7 @@ func _show_result() -> void:
 	if not result_prepared:
 		result_prepared = true
 		result.prepare(state)
+		run_meta_summary = App.settle_solo_run(state)
 	_render_result()
 
 ## Starts the 대결 chosen on the menu: the bots' fields share this run's seed and difficulty (MASTER_PLAN_V2 A4 parallel fields).
@@ -2253,6 +2258,31 @@ func _render_result() -> void:
 		ReportStyle.count_up(figures[3], float(state.kills), func(v: float) -> String: return Badges.with_commas(int(v)))
 		ReportStyle.count_up(figures[4], float(state.total_damage), func(v: float) -> String: return Badges.with_commas(int(v)))
 	if result.saved and result.rank > 0: ReportStyle.rank_banner(modal_column, result.rank)
+	if not run_meta_summary.is_empty():
+		var meta_parts: Array[String] = []
+		var c_gain := int(run_meta_summary.get("coins", 0))
+		var topup := int(run_meta_summary.get("first_run_topup", 0))
+		if topup > 0: meta_parts.append("코인 +%d (첫 출격 보장 +%d)" % [c_gain, topup])
+		else: meta_parts.append("코인 +%d" % c_gain)
+		var sp_dict: Variant = run_meta_summary.get("ship_prog", {})
+		if sp_dict is Dictionary:
+			var sp_d: Dictionary = sp_dict
+			var s_txt := "기체 XP +%d (Lv.%d)" % [int(sp_d.get("xp_gained", 0)), int(sp_d.get("level_after", 1))]
+			if bool(sp_d.get("su4_unlocked", false)): s_txt += " · 시작 강화 4 해금!"
+			if bool(sp_d.get("su5_unlocked", false)): s_txt += " · 시작 강화 5 해금!"
+			meta_parts.append(s_txt)
+		var ch_list: Variant = run_meta_summary.get("chests", [])
+		if ch_list is Array and not (ch_list as Array).is_empty():
+			meta_parts.append("상자 +%d (로비 상자함)" % (ch_list as Array).size())
+		var na_list: Variant = run_meta_summary.get("new_achievements", [])
+		if na_list is Array and not (na_list as Array).is_empty():
+			meta_parts.append("새 업적 %d개 달성!" % (na_list as Array).size())
+		var meta_lbl := Label.new()
+		meta_lbl.text = "   |   ".join(meta_parts)
+		meta_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		meta_lbl.add_theme_font_size_override("font_size", 15)
+		meta_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
+		modal_column.add_child(meta_lbl)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
@@ -2261,7 +2291,7 @@ func _render_result() -> void:
 	ReportStyle.chip(tabs, "상세 통계", result.tab == 1, _result_set_tab.bind(1))
 	var scroll := ScrollContainer.new()
 	scroll.name = "ResultScroll"
-	scroll.custom_minimum_size = Vector2(840, 210 if result.saved else 290) # room for the rank banner once saved
+	scroll.custom_minimum_size = Vector2(840, 184 if result.saved else 258) # room for rank + meta reward strip
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	ReportStyle.frame(scroll)
 	modal_column.add_child(scroll)

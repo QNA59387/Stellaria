@@ -23,7 +23,7 @@ design packet first), user (the user's own step). Evidence for each done bundle 
 | P7-01 … P7-03 balance | done (2026-12-13), values untouched | autopilot + matrix built; hack formula 3-2 #22 applied; 보통 and ship values left for the user (BALANCE_MATRIX.md) |
 | P8-00, P8-01 UI | waits | UI mock-ups D6 (3-2 #45 ★) |
 | P8-02 save v2 | done (2026-12-13) | user://profile.json (scripts/meta/profile_store.gd): hashed envelope, revision, 3 backups, recovery; guide_seen / unlocked_difficulties / ship moved out of settings.json (old keys read once, left in place); tests/save_v2_test.gd. Fresh-context review (★) not run |
-| P8-03 … P8-15 meta | waits | D5 numbers and the approved UI kit |
+| P8-03 … P8-15 meta | done (2026-12-14) | 2 currencies (coins + Nether Star gems), first-run 1,000-coin guarantee, ship Lv.1..30 (SU4@Lv.10/SU5@Lv.20), account level + tickets, 16 base upgrades w/ legal probability disclosure, 4-branch 40-node 420-SP skill tree (5 presets, 10-gem reset, meta cap), 7-tier boss/rift chests, 16 achievements (reaper/oracle unlocks), 6-slot daily shop (guaranteed 50% off), PC free daily rewards & 1.5x gem rate, 5 UI themes; `meta_system_test` 69/0 |
 | P9, P10, P13 | open / user | phones, accounts, store steps are the user's (3-1) |
 | P11-01 … P11-03 대결 vs bots | done (2026-12-13), rules are Claude defaults | VERSUS_COOP_D7_20261213.md (not approved): local 1v1 / 3인 / 4인 / 2v2 against bots, parallel fields, sabotage cards, board, result; tests/versus_test.gd, tests/versus_ui_test.gd |
 | P11-04 … P11-06 online 대결 | waits / user | Durable Object cost approval and deploy (3-1 #1), two devices |

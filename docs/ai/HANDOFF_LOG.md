@@ -2558,3 +2558,19 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Implement Bundle B.1 Meta Progression Backend (`P8-03..15`) and Bundle B.2 D6 Mobile-Game-Style Lobby UI (`P8-00/01`).
 - Recommended model: Gemini 4 Neon (High).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P8-03..15 meta progression backend — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Implement the full PC single-player Meta Progression Backend (`P8-03..15`) on top of Save v2 (`profile.json`) with zero impact on headless baseline/snapshot runs.
+- Completed:
+  - Added 8 modular pure-GDScript meta scripts under `scripts/meta/`: `economy.gd`, `meta_progression.gd`, `base_upgrades.gd`, `skill_tree.gd`, `chests.gd`, `achievements.gd`, `daily_shop.gd`, `meta_profile.gd`.
+  - Wired `App` (`save_meta`, `ship_level`, `is_ship_unlocked`, `meta_run_mods`, `settle_solo_run`, `unlock_all_ships := DisplayServer.get_name() == "headless"`), `RunState.apply_meta_mods()` (`hp`, `shield`, `damage`, `rate`, `crit`, `crit_dmg`, `shield_regen`, `speed`, `xp`, `magnet`, `dash`, `ult`, `perk`, `dmg_reduce`), `CardEffects.damage()` (`boss_dmg`), and `Run` (meta mods on solo launch, real ship level gating SU4/SU5 in `StartUpgradePicker`, end-of-run meta settlement & compact reward strip).
+  - Added `tests/meta_system_test.gd` (69 checks including a 15-day F2P progression simulation verifying ship Lv.20+, 35,000+ coins, 2,400+ gems, and Reaper/Oracle unlocks with $0 spent).
+- Files changed: `scripts/meta/{economy,meta_progression,base_upgrades,skill_tree,chests,achievements,daily_shop,meta_profile}.gd` (new), `tests/meta_system_test.gd` (new), `scripts/core/{app,run_state,run}.gd`, `scripts/combat/card_effects.gd`, `docs/ai/{HANDOFF_LOG,PROJECT_STATE,TASKS,CURRENT_TASK}.*`.
+- Tests performed: `meta_system_test` 69/0, `save_v2_test` 41/0, `ship_branch_lint_test` 16/0, `ui_input_gate_test` 119/0.
+- Results: All focused suites pass with 0 failures and 0 ship-branch lint violations.
+- Known issues: None.
+- Not verified: Full 151-suite regression (will run together after Bundle B.2 UI redesign) and human balance feel.
+- Recommended next action: Implement Bundle B.2 D6 Mobile-Game-Style Lobby UI (`P8-00/01`) with live floating ship, large center Battle tab, Minecraft Nether Star gem icon, and all meta tabs/modals.
+- Recommended model: Gemini 4 Neon (High).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
