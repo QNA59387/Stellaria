@@ -79,10 +79,11 @@ func extra_shots() -> int:
 	mark_pull(int(s.volleys)) # 과충전 marks its pull
 	var base_count := 1 + int(s.stat("shots"))
 	var every := int(burst_every())
+	var burst_bonus := 3 + int(s.meta_trait("mech_1")) # Lv.15 다중 펄스: 4발 -> 5발 연발
 	if s.StartUpgrades.active(s, "su_splitter_triple"):
-		if every != 4 and int(s.volleys) % every == 0: return 3
+		if every != 4 and int(s.volleys) % every == 0: return burst_bonus
 		return maxi(0, int(s.StartUpgrades.find("su_splitter_triple").shots) - base_count)
-	return 3 if int(s.volleys) % every == 0 else 0
+	return burst_bonus if int(s.volleys) % every == 0 else 0
 
 func charged_pull() -> bool:
 	return charged
@@ -92,7 +93,7 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	s.ult_storm = s.Ultimates.STORM_TIME
+	s.ult_storm = s.Ultimates.STORM_TIME + s.meta_trait("ult_dur")
 	s.ult_storm_tick = 0.0
 	s.storm_kills = {}
 

@@ -267,7 +267,8 @@ func on_dash(_direction: Vector2) -> void:
 	s.invincible = maxf(float(s.invincible), parry_window())
 
 func parry_window() -> float:
-	return PARRY_WINDOW_UP if _upgrade("su_mirror_parry") else PARRY_WINDOW
+	var base := PARRY_WINDOW_UP if _upgrade("su_mirror_parry") else PARRY_WINDOW
+	return base + (0.15 if s.meta_trait("mech_2") > 0.0 else 0.0)
 
 func parry_open() -> bool:
 	return float(s.elapsed) - dash_at <= parry_window()
@@ -307,7 +308,7 @@ func _shot_damage(shot: Dictionary) -> float:
 	var raw := float(shot.get("damage", 1.0))
 	if is_inf(raw) or bool(shot.get("boundless", false)): return float(s.attack_damage()) * 5.0
 	var scale: float = 1.0 if int(shot.get("source", -1)) in [13, 14] else float(s.Effects.HOSTILE_SCALE)
-	return raw * scale * RETURN_SHARE
+	return raw * scale * RETURN_SHARE * (1.35 if s.meta_trait("mech_1") > 0.0 else 1.0)
 
 func _send(shot: Dictionary, damage: float, homing: bool) -> void:
 	s.Parry.send(s, Vector2(shot.pos), int(shot.get("owner", -1)), 0.0, false, "mirror_return", 0.0, damage, homing or ult_time > 0.0, "su_mirror_reflect")
@@ -324,13 +325,14 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	ult_time = ULT_TIME
+	ult_time = ULT_TIME + s.meta_trait("ult_dur")
 
 func step_ultimate(dt: float) -> void:
 	ult_time = maxf(0.0, ult_time - dt)
 
 func ghost_count() -> int:
-	return ULT_GHOSTS_HALL if _upgrade("su_mirror_hall") else ULT_GHOSTS_BASE
+	var base := ULT_GHOSTS_HALL if _upgrade("su_mirror_hall") else ULT_GHOSTS_BASE
+	return base + int(s.meta_trait("mech_3"))
 
 func ghost_position(disc: Dictionary) -> Vector2:
 	return Vector2(s.player) * 2.0 - Vector2(disc.pos)

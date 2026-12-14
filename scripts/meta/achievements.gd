@@ -62,7 +62,7 @@ static func evaluate(profile: Dictionary) -> Array[Dictionary]:
 	var ach := ensure(profile)
 	var stats: Dictionary = ach.stats
 	stats["ships_owned"] = Economy.unlocked_list(profile).size()
-	var max_lv := 1
+	var max_lv := 0
 	for id: String in Economy.unlocked_list(profile):
 		max_lv = maxi(max_lv, MetaProgression.ship_level(profile, id))
 	stats["max_ship_level"] = max_lv

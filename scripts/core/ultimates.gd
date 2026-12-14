@@ -153,8 +153,8 @@ static func _rewind_arrive(s: RefCounted) -> void:
 ## out to REWIND_PUSH, everything in it (bosses too) slowed by REWIND_SLOW for REWIND_SLOW_TIME s.
 static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 	var amount: float = s.attack_damage() * REWIND_WAVE_DAMAGE / 7.0 # 14.3x attack (the ratio set at base attack 7; it grows with the 2026-10-23 buff)
-	# 시간 붕괴: a 30% wider, twice as strong wave that seals the attacks of what it hits.
-	amount *= s.StartUpgrades.value(s, "su_orion_collapse", "wave_damage", 1.0)
+	# 시간 붕괴 + 기체 레벨 특성 궁 강화:
+	amount *= s.StartUpgrades.value(s, "su_orion_collapse", "wave_damage", 1.0) * (1.0 + s.meta_trait("ult_power"))
 	var reach: float = REWIND_PUSH * s.StartUpgrades.value(s, "su_orion_collapse", "wave_radius", 1.0)
 	s.effect.emit("rewind_wave", at, Vector2.ZERO, reach)
 	for enemy: Dictionary in s.enemies.duplicate():
@@ -163,9 +163,9 @@ static func _rewind_wave(s: RefCounted, at: Vector2) -> void:
 		var distance: float = offset.length()
 		if distance > reach + float(enemy.radius): continue
 		s.Effects.hit(s, "ult", enemy, amount, true, true, "")
-		enemy.rewind_slow_until = float(s.elapsed) + REWIND_SLOW_TIME
+		enemy.rewind_slow_until = float(s.elapsed) + REWIND_SLOW_TIME + s.meta_trait("ult_dur")
 		var boss_hit: bool = int(enemy.kind) in [13, 14]
-		var seal_time := 2.0
+		var seal_time: float = 2.0 + float(s.meta_trait("ult_dur"))
 		if s.StartUpgrades.active(s, "su_orion_collapse"):
 			seal_time = s.StartUpgrades.value(s, "su_orion_collapse", "seal_boss" if boss_hit else "seal", seal_time)
 		enemy.seal_until = maxf(float(enemy.get("seal_until", 0.0)), float(s.elapsed) + seal_time)
@@ -182,7 +182,7 @@ const FIRE_REACH := 1.3
 const FIRE_WIDEN := PI / 12.0 # each side: 30 degrees in all
 const FIRE_RING_DAMAGE := 1.3
 static func _flare(s: RefCounted) -> void:
-	s.ult_fire = FIRE_TIME
+	s.ult_fire = FIRE_TIME + s.meta_trait("ult_dur")
 
 ## Advances every running ultimate (called each tick).
 static func step(s: RefCounted, dt: float) -> void:
@@ -232,7 +232,7 @@ static func _strike(s: RefCounted) -> void:
 		var enemy: Dictionary = targets[pick]
 		targets.remove_at(pick)
 		var boss: bool = int(enemy.kind) in [13, 14]
-		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (2.0 if boss else 4.5), true, true, "shock")
+		s.Effects.hit(s, "ult", enemy, s.attack_damage() * (2.0 if boss else 4.5) * (1.0 + s.meta_trait("ult_power")), true, true, "shock")
 		if enemy.hp <= 0: s.storm_kills[int(enemy.id)] = true # 폭풍 회수 counts each enemy the storm itself killed, once
 		if not boss: enemy.stun_time = maxf(float(enemy.get("stun_time", 0.0)), 0.7)
 		s.effect.emit("ult_bolt", Vector2(enemy.pos.x + s.rng.randf_range(-60.0, 60.0), float(enemy.pos.y) - 520.0), enemy.pos, 0.0)
@@ -269,7 +269,7 @@ static func _step_echoes(s: RefCounted, dt: float) -> void:
 
 ## 0.. FORTRESS_CAP: the stored damage over the ship's maximum health.
 static func fortress_charge(s: RefCounted) -> float:
-	return minf(FORTRESS_CAP, float(s.ult_absorbed) / maxf(1.0, float(s.max_hp)))
+	return minf(FORTRESS_CAP * (1.0 + s.meta_trait("ult_power")), float(s.ult_absorbed) / maxf(1.0, float(s.max_hp)))
 
 ## The shockwave's damage per enemy: 10x attack, up to 50x at 100% (2026-10-22: it follows the ship's attack, not the health it soaked,
 ## which reached 10,000+ late in a run).
@@ -313,7 +313,7 @@ static func _cut(s: RefCounted, zone: Dictionary) -> void:
 				casts[int(enemy.id)] = true
 				zone.bosses = casts
 				enemy.ult_casts = int(enemy.get("ult_casts", 0)) + 1
-			cap = minf(0.95, BOSS_CUT_PER_CAST * float(enemy.ult_casts))
+			cap = minf(0.95, (BOSS_CUT_PER_CAST + s.meta_trait("ult_power") * 0.25) * float(enemy.ult_casts))
 		var origin: float = float(enemy.get("ult_origin", enemy.max_hp))
 		enemy.ult_origin = origin
 		var cut: float = float(enemy.get("ult_cut", 0.0))

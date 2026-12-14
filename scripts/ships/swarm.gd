@@ -102,6 +102,7 @@ func drone_rate() -> float:
 	var rate := 1.0
 	if _upgrade("su_swarm_queen"): rate *= QUEEN_RATE
 	if ult_time > 0.0: rate *= ULT_RATE
+	if s.meta_trait("mech_1") > 0.0: rate *= 1.20 # Lv.15 하이브 사령부: 드론 공속 +20%
 	if _perk("perk_swarm_rate"): rate *= 1.0 + RATE_PER_DRONE * float(drone_count())
 	return rate
 
@@ -443,7 +444,7 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	ult_time = ULT_TIME
+	ult_time = ULT_TIME + s.meta_trait("ult_dur")
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -456,7 +457,7 @@ func step_ultimate(dt: float) -> void:
 		if enemy.hp > 0 and not bool(enemy.get("untargetable", false)) and not s.Hack.is_hacked(enemy): foes.append(enemy)
 	if foes.is_empty(): return
 	foes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(s.player).distance_squared_to(a.pos) < Vector2(s.player).distance_squared_to(b.pos))
-	var attack: float = s.attack_damage() * ULT_CHARGE * s.Synergy.summon_scale(s)
+	var attack: float = s.attack_damage() * ULT_CHARGE * s.Synergy.summon_scale(s) * (1.0 + s.meta_trait("ult_power"))
 	for k in count:
 		var enemy: Dictionary = foes[k % foes.size()]
 		if enemy.hp <= 0: continue

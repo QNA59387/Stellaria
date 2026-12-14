@@ -85,13 +85,14 @@ func excluded(card: Dictionary) -> bool:
 	return String(card.get("effect", "")) in EXCLUDED
 
 func reach() -> float:
-	return BEAM_RANGE * (MIRROR_REACH if _perk("perk_lumen_mirror") else 1.0)
+	return BEAM_RANGE * (MIRROR_REACH if _perk("perk_lumen_mirror") else 1.0) * (1.18 if s.meta_trait("mech_1") > 0.0 else 1.0)
 
 func ramp_max() -> float:
 	return FOCUS_RAMP if _upgrade("su_lumen_focus") else RAMP_MAX
 
 func ramp_time() -> float:
-	return COLLAPSE_RAMP_TIME if _upgrade("su_lumen_collapse") else RAMP_TIME
+	var base := COLLAPSE_RAMP_TIME if _upgrade("su_lumen_collapse") else RAMP_TIME
+	return base * (0.75 if s.meta_trait("mech_2") > 0.0 else 1.0)
 
 func sat_power_scale() -> float:
 	var u := 0.0
@@ -311,7 +312,7 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	ult_time = ULT_TIME
+	ult_time = ULT_TIME + s.meta_trait("ult_dur")
 	ult_dir = Vector2(s.aim)
 	ult_tick = 0.0
 
@@ -332,7 +333,7 @@ func step_ultimate(dt: float) -> void:
 	ult_tick += TICK
 	var from := muzzle()
 	var to := ult_end()
-	var amount: float = s.attack_damage() * BEAM_DPS * TICK * (1.0 + ramp_max()) * ULT_SHARE * (1.0 + 0.35 * s.stat("plasma"))
+	var amount: float = s.attack_damage() * BEAM_DPS * TICK * (1.0 + ramp_max()) * ULT_SHARE * (1.0 + 0.35 * s.stat("plasma")) * (1.0 + s.meta_trait("ult_power"))
 	for enemy: Dictionary in s.enemies + s.boss_cores:
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)): continue
 		if Geometry2D.get_closest_point_to_segment(enemy.pos, from, to).distance_to(enemy.pos) > float(enemy.radius) + ULT_WIDTH * 0.5: continue

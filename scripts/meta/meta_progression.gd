@@ -1,12 +1,16 @@
 extends RefCounted
-## P8-06: Per-ship levels (1..30, unlocking Start Upgrades 4 at Lv.10 and 5 at Lv.20),
-## passive per-level stats, pooled Skill Points (1 on unlock + 1/level = max 30/ship -> 420 total),
-## and Account Level with coin/gem rewards and a Base Upgrade Ticket every 5 account levels.
+## P8-06 (User Rework): Per-ship levels starting at Lv.0 up to Lv.30.
+## - Each level-up (1..30) increases EXACTLY ONE stat tailored to that ship's playstyle rotation.
+## - Every level-up grants small Coins + Nether-Star Gems, plus a Base Upgrade Random Ticket every 5 levels (+2 at Lv.30).
+## - Pooled Skill Points: 1 SP per level (Lv.0 = 0 SP, Lv.30 = 30 SP -> 14 ships x 30 = 420 SP total).
+## - Start Upgrades unlock at Lv.10 (SU4) and Lv.20 (SU5).
+## - Lv.0 grants empty stat bonuses so fresh baseline/snapshot runs remain 100% unchanged.
 
 const Ships = preload("res://scripts/core/ships.gd")
 const Difficulty = preload("res://scripts/core/difficulty.gd")
 const Economy = preload("res://scripts/meta/economy.gd")
 
+const SHIP_MIN_LEVEL := 0
 const SHIP_MAX_LEVEL := 30
 const ACCOUNT_MAX_LEVEL := 100
 const SU4_UNLOCK_LEVEL := 10
@@ -19,16 +23,100 @@ const DIFF_XP_MULT := {
 	"impossible": 1.8,
 }
 
-## Per-level passive stats added for each level above 1 (Lv.1 = 0 so baseline parity holds).
-const SHIP_LV_DAMAGE := 0.008   # +0.8%/lv -> +23.2% at Lv.30
-const SHIP_LV_HP := 2.0         # +2 HP/lv -> +58 at Lv.30
-const SHIP_LV_SHIELD := 1.0     # +1 Shield/lv -> +29 at Lv.30
-const SHIP_LV_RATE := 0.003     # +0.3%/lv -> +8.7% at Lv.30
+## Playstyle-specific single-stat rotations per ship (data-driven dict, zero ship-id branches).
+## Each level `lv` (1..30) picks entry `(lv - 1) % rotation.size()`, increasing ONLY that 1 stat.
+const SHIP_STAT_ROTATION := {
+	"orion": [
+		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+		{"stat": "hp", "step": 10.0, "label": "최대 체력 +10"},
+		{"stat": "rate", "step": 0.02, "label": "공격 속도 +2.0%"},
+		{"stat": "shield", "step": 8.0, "label": "보호막 +8"},
+		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+	],
+	"flare": [
+		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
+		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
+		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
+		{"stat": "boss_dmg", "step": 0.035, "label": "보스 피해 +3.5%"},
+	],
+	"splitter": [
+		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
+		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
+		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
+		{"stat": "damage", "step": 0.02, "label": "공격력 +2.0%"},
+	],
+	"titan": [
+		{"stat": "hp", "step": 16.0, "label": "최대 체력 +16"},
+		{"stat": "shield", "step": 14.0, "label": "보호막 +14"},
+		{"stat": "shield_regen", "step": 0.3, "label": "보호막 재생 +0.3/s"},
+		{"stat": "dmg_reduce", "step": 0.01, "label": "받는 피해 -1%"},
+	],
+	"swift": [
+		{"stat": "speed", "step": 0.02, "label": "이동 속도 +2.0%"},
+		{"stat": "dash", "step": 0.05, "label": "대시 회복 +5%"},
+		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
+		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
+	],
+	"piercer": [
+		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
+		{"stat": "crit", "step": 0.015, "label": "치명타 확률 +1.5%"},
+		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
+		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
+	],
+	"swarm": [
+		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+		{"stat": "perk", "step": 0.04, "label": "특전 게이지 +4%"},
+		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+		{"stat": "hp", "step": 10.0, "label": "최대 체력 +10"},
+	],
+	"lumen": [
+		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
+		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
+		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
+		{"stat": "rate", "step": 0.02, "label": "공격 속도 +2.0%"},
+	],
+	"mirror": [
+		{"stat": "shield", "step": 12.0, "label": "보호막 +12"},
+		{"stat": "shield_regen", "step": 0.3, "label": "보호막 재생 +0.3/s"},
+		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+	],
+	"reaper": [
+		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
+		{"stat": "crit_dmg", "step": 0.07, "label": "치명타 피해 +7%"},
+		{"stat": "speed", "step": 0.02, "label": "이동 속도 +2.0%"},
+		{"stat": "ult", "step": 0.04, "label": "궁극기 충전 +4%"},
+	],
+	"oracle": [
+		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
+		{"stat": "perk", "step": 0.04, "label": "특전 게이지 +4%"},
+		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
+		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+	],
+	"phantom": [
+		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
+		{"stat": "crit_dmg", "step": 0.06, "label": "치명타 피해 +6%"},
+		{"stat": "dash", "step": 0.05, "label": "대시 회복 +5%"},
+		{"stat": "damage", "step": 0.025, "label": "공격력 +2.5%"},
+	],
+	"graviton": [
+		{"stat": "damage", "step": 0.03, "label": "공격력 +3.0%"},
+		{"stat": "hp", "step": 12.0, "label": "최대 체력 +12"},
+		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
+		{"stat": "boss_dmg", "step": 0.04, "label": "보스 피해 +4%"},
+	],
+	"spectre": [
+		{"stat": "perk", "step": 0.045, "label": "특전 게이지 +4.5%"},
+		{"stat": "ult", "step": 0.045, "label": "궁극기 충전 +4.5%"},
+		{"stat": "rate", "step": 0.025, "label": "공격 속도 +2.5%"},
+		{"stat": "shield", "step": 10.0, "label": "보호막 +10"},
+	],
+}
 
 static func ship_xp_need(level: int) -> int:
 	if level >= SHIP_MAX_LEVEL: return 0
-	var n := maxi(0, level - 1)
-	return int(round(120.0 + 45.0 * float(n) + 8.0 * float(n * n)))
+	var n := maxi(0, level)
+	return int(round(100.0 + 42.0 * float(n) + 7.5 * float(n * n)))
 
 static func account_xp_need(level: int) -> int:
 	if level >= ACCOUNT_MAX_LEVEL: return 0
@@ -38,24 +126,50 @@ static func account_xp_need(level: int) -> int:
 static func ship_level(profile: Dictionary, ship_id: String) -> int:
 	var id := Ships.safe_id(ship_id)
 	var levels: Dictionary = profile.get("ship_levels", {})
-	return clampi(int(levels.get(id, 1)), 1, SHIP_MAX_LEVEL)
+	return clampi(int(levels.get(id, SHIP_MIN_LEVEL)), SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
 
 static func ship_xp(profile: Dictionary, ship_id: String) -> int:
 	var id := Ships.safe_id(ship_id)
 	var xp_map: Dictionary = profile.get("ship_xp", {})
 	return maxi(0, int(xp_map.get(id, 0)))
 
-static func ship_level_mods(level: int) -> Dictionary:
-	var steps := clampi(level - 1, 0, SHIP_MAX_LEVEL - 1)
-	if steps <= 0: return {}
+## The single stat step gained upon reaching `target_level` (1..30) for `ship_id`.
+static func level_stat_step(ship_id: String, target_level: int) -> Dictionary:
+	if target_level <= 0 or target_level > SHIP_MAX_LEVEL: return {}
+	var id := Ships.safe_id(ship_id)
+	var rot: Array = SHIP_STAT_ROTATION.get(id, SHIP_STAT_ROTATION["orion"])
+	return rot[(target_level - 1) % rot.size()]
+
+## Cumulative single-stat gains from Lv.1..`level` for `ship_id` (empty at Lv.0).
+static func ship_level_mods(level: int, ship_id: String = "orion") -> Dictionary:
+	var lv := clampi(level, SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
+	if lv <= 0: return {}
+	var id := Ships.safe_id(ship_id)
+	var rot: Array = SHIP_STAT_ROTATION.get(id, SHIP_STAT_ROTATION["orion"])
+	var out: Dictionary = {}
+	for step_lv in range(1, lv + 1):
+		var item: Dictionary = rot[(step_lv - 1) % rot.size()]
+		var key := String(item.stat)
+		out[key] = float(out.get(key, 0.0)) + float(item.step)
+	return out
+
+## Currency & ticket rewards granted when reaching `new_level` (1..30).
+static func level_up_reward(new_level: int, pc_mode: bool = true) -> Dictionary:
+	if new_level <= 0: return {"coins": 0, "gems": 0, "tickets": 0}
+	var coins := 40 + new_level * 12
+	var base_gems := 5 + int(new_level / 5) * 3
+	var tickets := 0
+	if new_level % 5 == 0:
+		coins += 80
+		base_gems += 10
+		tickets = 2 if new_level >= SHIP_MAX_LEVEL else 1
 	return {
-		"damage": float(steps) * SHIP_LV_DAMAGE,
-		"hp": float(steps) * SHIP_LV_HP,
-		"shield": float(steps) * SHIP_LV_SHIELD,
-		"rate": float(steps) * SHIP_LV_RATE,
+		"coins": coins,
+		"gems": Economy.scale_gems(base_gems, pc_mode),
+		"tickets": tickets,
 	}
 
-## Pooled Skill Points: every unlocked ship contributes its current level (1 on unlock + 1 per level-up, max 30 per ship).
+## Pooled Skill Points: every unlocked ship contributes its current level (Lv.0 = 0 SP, Lv.30 = 30 SP -> max 420 SP).
 static func total_skill_points(profile: Dictionary) -> int:
 	var total := 0
 	for id: String in Economy.unlocked_list(profile):
@@ -76,29 +190,46 @@ static func run_ship_xp(state: Variant, double_xp: bool = false) -> int:
 	var boost := 2.0 if double_xp else 1.0
 	return maxi(10, int(round(base * diff_mult * boost)))
 
-static func add_ship_xp(profile: Dictionary, ship_id: String, amount: int) -> Dictionary:
+static func add_ship_xp(profile: Dictionary, ship_id: String, amount: int, pc_mode: bool = true) -> Dictionary:
 	var id := Ships.safe_id(ship_id)
 	var levels: Dictionary = profile.get("ship_levels", {})
 	var xp_map: Dictionary = profile.get("ship_xp", {})
-	var lv := clampi(int(levels.get(id, 1)), 1, SHIP_MAX_LEVEL)
+	var lv := clampi(int(levels.get(id, SHIP_MIN_LEVEL)), SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
 	var before_lv := lv
 	var cur_xp := maxi(0, int(xp_map.get(id, 0))) + maxi(0, amount)
+	var reward_coins := 0
+	var reward_gems := 0
+	var reward_tickets := 0
+	var stat_gains: Array[String] = []
 	while lv < SHIP_MAX_LEVEL:
 		var need := ship_xp_need(lv)
 		if cur_xp < need: break
 		cur_xp -= need
 		lv += 1
+		var rew := level_up_reward(lv, pc_mode)
+		reward_coins += int(rew.coins)
+		reward_gems += int(rew.gems)
+		reward_tickets += int(rew.tickets)
+		var st := level_stat_step(id, lv)
+		if not st.is_empty(): stat_gains.append("Lv.%d %s" % [lv, String(st.label)])
 	if lv >= SHIP_MAX_LEVEL: cur_xp = 0
 	levels[id] = lv
 	xp_map[id] = cur_xp
 	profile["ship_levels"] = levels
 	profile["ship_xp"] = xp_map
+	profile["coins"] = int(profile.get("coins", 0)) + reward_coins
+	profile["gems"] = int(profile.get("gems", 0)) + reward_gems
+	profile["tickets"] = int(profile.get("tickets", 0)) + reward_tickets
 	return {
 		"ship_id": id,
 		"xp_gained": maxi(0, amount),
 		"level_before": before_lv,
 		"level_after": lv,
 		"levels_gained": lv - before_lv,
+		"reward_coins": reward_coins,
+		"reward_gems": reward_gems,
+		"reward_tickets": reward_tickets,
+		"stat_gains": stat_gains,
 		"su4_unlocked": before_lv < SU4_UNLOCK_LEVEL and lv >= SU4_UNLOCK_LEVEL,
 		"su5_unlocked": before_lv < SU5_UNLOCK_LEVEL and lv >= SU5_UNLOCK_LEVEL,
 		"xp_current": cur_xp,

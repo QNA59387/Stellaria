@@ -129,7 +129,7 @@ func shell_interval() -> float:
 	return 1.0 / (2.0 * float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)) * float(s.Synergy.focus_rate_factor(s)) * SHELL_RATE * float(s.ShipKits.rate_factor(s)))
 
 func base_radius() -> float:
-	return SING_RADIUS * (HORIZON_RADIUS if _upgrade("su_graviton_horizon") else 1.0) * float(s.bullet_size_factor())
+	return SING_RADIUS * (HORIZON_RADIUS if _upgrade("su_graviton_horizon") else 1.0) * (1.20 if s.meta_trait("mech_1") > 0.0 else 1.0) * float(s.bullet_size_factor())
 
 func base_time() -> float:
 	return SING_TIME + (HORIZON_TIME if _upgrade("su_graviton_horizon") else 0.0)
@@ -398,7 +398,7 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	ult_time = ULT_TIME
+	ult_time = ULT_TIME + s.meta_trait("ult_dur")
 	ult_tick = ULT_BLEED_TICK
 	ult_held = {}
 
@@ -419,13 +419,14 @@ func step_ultimate(dt: float) -> void:
 				ult_held.erase(id)
 				enemy.held_until = -1.0
 			continue
+		var ult_rad: float = ULT_RADIUS + (100.0 if float(s.meta_trait("ult_dur")) > 0.0 else 0.0)
 		if not _holdable(enemy):
-			if int(enemy.kind) in BOSSLIKE and gap <= ULT_RADIUS + float(enemy.radius):
+			if int(enemy.kind) in BOSSLIKE and gap <= ult_rad + float(enemy.radius):
 				enemy.slow_power = maxf(float(enemy.get("slow_power", 0.0)) if float(enemy.get("slow_until", -1.0)) > float(s.elapsed) else 0.0, ULT_BOSS_SLOW)
 				enemy.slow_until = maxf(float(enemy.get("slow_until", -1.0)), float(s.elapsed) + 0.1)
 			continue
 		if not ult_held.has(id):
-			if gap > ULT_RADIUS + float(enemy.radius): continue
+			if gap > ult_rad + float(enemy.radius): continue
 			ult_held[id] = true
 			# Whatever it was about to do is called off (it would go off from point blank when let go).
 			enemy.warning = 0.0
@@ -452,7 +453,7 @@ func _ult_end(centre: Vector2) -> void:
 		enemy.attack = maxf(float(enemy.get("attack", 0.0)), ULT_RELEASE_WAIT)
 		if s.Hack.is_hacked(enemy): continue
 		var gap: float = centre.distance_to(enemy.pos)
-		var share: float = ULT_END * clampf(1.0 - gap / ULT_RADIUS, 0.2, 1.0)
+		var share: float = ULT_END * clampf(1.0 - gap / ULT_RADIUS, 0.2, 1.0) * (1.0 + s.meta_trait("ult_power"))
 		_strike(enemy, centre, attack() * share, true, "ult", "blast")
 	ult_held = {}
 	s.SpecialEnemies.MeteorShove.shove(s, centre, ULT_RADIUS, ULT_PUSH, {}, false)

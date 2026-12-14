@@ -120,7 +120,8 @@ func excluded(card: Dictionary) -> bool:
 	return String(card.get("effect", "")) in EXCLUDED
 
 func cap_count() -> int:
-	return STORM_CAP if _perk("perk_reaper_storm") else CAP
+	var base := STORM_CAP if _perk("perk_reaper_storm") else CAP
+	return base + (2 if s.meta_trait("mech_1") > 0.0 else 0)
 
 func throw_count() -> int:
 	return mini(MAX_THROW, 1 + int(s.stat("shots")) + (2 if s.active_buffs.has("triple") else 0)) # 다중 사격 pickup: +2 as on a volley
@@ -488,7 +489,8 @@ func has_ultimate() -> bool:
 
 func ultimate() -> void:
 	ult_time = ULT_TIME
-	red_left = ULT_SCYTHES_FEAST if _upgrade("su_reaper_feast") else ULT_SCYTHES
+	var base_reds := ULT_SCYTHES_FEAST if _upgrade("su_reaper_feast") else ULT_SCYTHES
+	red_left = base_reds + int(s.meta_trait("mech_3"))
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
@@ -522,7 +524,8 @@ func _red_touch(one: Dictionary, enemy: Dictionary, heading: Vector2) -> void:
 	if int(enemy.kind) in [13, 14] and not cut.has(int(enemy.id)):
 		cut[int(enemy.id)] = true
 		var before := float(enemy.hp)
-		s.Effects.hit(s, "ult", enemy, float(enemy.max_hp) * RED_BOSS_CUT, false, true, "blast") # no burning bonus: the cut is the 10%
+		var cut_pct := RED_BOSS_CUT + (0.02 if s.meta_trait("mech_3") > 0.0 else 0.0)
+		s.Effects.hit(s, "ult", enemy, float(enemy.max_hp) * cut_pct, false, true, "blast") # no burning bonus: the cut is the 5% (+2% Lv.30)
 		_after(enemy, before, "ult")
 		if enemy.hp <= 0: return
 	_instant(enemy, Vector2(one.pos), heading, INSTANT * RED_SHARE * _red_dmg_mult(), "ult")

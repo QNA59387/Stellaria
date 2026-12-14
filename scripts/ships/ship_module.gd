@@ -256,6 +256,12 @@ func on_damage_taken_scale() -> float:
 func on_shield_absorbed(_amount: float) -> void:
 	pass
 
+func shatter_power_bonus() -> float:
+	return 0.0
+
+func seeker_power_bonus() -> float:
+	return 0.0
+
 func on_shatter(_enemy: Dictionary) -> void:
 	pass
 

@@ -102,13 +102,14 @@ func excluded(card: Dictionary) -> bool:
 
 # --- the hack rules the module changes (Hack asks) --------------------------------------------------------------------------
 func hack_slots() -> int:
-	return HACK_SLOTS + (BOTNET_SLOTS if _upgrade("su_spectre_botnet") else 0)
+	return HACK_SLOTS + (BOTNET_SLOTS if _upgrade("su_spectre_botnet") else 0) + int(s.meta_trait("mech_1"))
 
 func hack_length_factor() -> float:
 	return HACK_TIME * (BOTNET_LENGTH if _upgrade("su_spectre_botnet") else 1.0) * (REMOTE_LENGTH if _perk("perk_spectre_remote") else 1.0)
 
 func hack_burst_factor() -> float:
-	return OVERLOAD_BURST / 1.5 if _upgrade("su_spectre_overload") else 1.0
+	var base := OVERLOAD_BURST / 1.5 if _upgrade("su_spectre_overload") else 1.0
+	return base * (1.0 + (s.meta_trait("ult_power") if _ending else 0.0))
 
 ## True while the ship's hits on hacked meteors land in full at once (and are held as well).
 func hack_through() -> bool:
@@ -163,7 +164,7 @@ func shaped(bullet: Dictionary) -> void:
 	bullet.pierce = 0
 	bullet.target_id = 0 # it homes its own way (step)
 	bullet.v0 = speed
-	var range_mult := WORM_RANGE_MULT if _upgrade("su_spectre_worm") else 1.0
+	var range_mult := (WORM_RANGE_MULT if _upgrade("su_spectre_worm") else 1.0) * (1.20 if s.meta_trait("mech_2") > 0.0 else 1.0)
 	bullet.life_max = 2.0 * SHELL_RANGE * range_mult / speed # slowing evenly from `speed` to a stop covers SHELL_RANGE
 	bullet.seek_id = int(bullet.get("aim_id", 0))
 
@@ -372,7 +373,7 @@ func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	ult_time = ULT_TIME
+	ult_time = ULT_TIME + s.meta_trait("ult_dur")
 	ult_hacked = {}
 	_take_all()
 

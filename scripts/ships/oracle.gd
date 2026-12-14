@@ -92,7 +92,8 @@ func _perk(id: String) -> bool:
 	return s.stat(id) > 0.0
 
 func zone_radius() -> float:
-	return FATE_ZONE if _perk("perk_oracle_fate") else ZONE
+	var base := FATE_ZONE if _perk("perk_oracle_fate") else ZONE
+	return base * (1.25 if s.meta_trait("mech_1") > 0.0 else 1.0)
 
 func zone_slow() -> float:
 	return FATE_ZONE_SLOW if _perk("perk_oracle_fate") else ZONE_SLOW
@@ -500,7 +501,7 @@ func step_ultimate(dt: float) -> void:
 		if enemy.hp <= 0 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
 		var where := placed(points, enemy)
 		if not bool(where[0]): continue
-		var amount: float = attack * (INSIDE_DAMAGE + (EDGE_DAMAGE if bool(where[1]) else 0.0))
+		var amount: float = attack * (INSIDE_DAMAGE + (EDGE_DAMAGE if bool(where[1]) else 0.0)) * (1.0 + s.meta_trait("ult_power"))
 		if int(enemy.id) < 0: s.BossSpecial.hit_core(s, enemy, amount)
 		else: s.Effects.hit(s, "ult", enemy, amount, true, true, "crit" if bool(where[1]) else "frost")
 		if bool(where[1]): s.effect.emit("blast", enemy.pos, Vector2.ZERO, float(enemy.radius) + 30.0)

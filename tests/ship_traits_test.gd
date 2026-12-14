@@ -1,11 +1,14 @@
 extends SceneTree
-## P8-09: Verifies all 84 Ship Level Traits (14 ships x 6 milestones at Lv.5/10/15/20/25/30),
-## unique IDs & names, Lv.1..4 empty parity, progressive stat unlocking, and MetaProfile wiring.
+## P8-09 (User Rework): Verifies all 84 Ship Level Traits (14 ships x 6 milestones at Lv.5..30),
+## Lv.0 baseline parity, single-stat level-up rotations, and REAL combat mechanical upgrades
+## (Phantom 4->5 daggers, Titan +1 dash cell, Splitter 4->5 burst, Swarm +1 drone, Reaper +2 scythes,
+## Spectre +1 hack slot, Orion 50% starting ult).
 
 const Ships = preload("res://scripts/core/ships.gd")
 const ShipTraits = preload("res://scripts/meta/ship_traits.gd")
 const MetaProfile = preload("res://scripts/meta/meta_profile.gd")
 const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
+const State = preload("res://scripts/core/run_state.gd")
 
 var checks := 0
 var failures := 0
@@ -18,6 +21,16 @@ func check(ok: bool, msg: String) -> void:
 		failures += 1
 		push_error("FAIL: " + msg)
 
+func _make_run(ship: String, ship_lv: int) -> RefCounted:
+	var p := MetaProfile.ensure({})
+	p.ship_levels[ship] = ship_lv
+	var s := State.new()
+	s.setup(root.get_node("App").source_catalog, 77)
+	s.apply_ship(ship)
+	s.apply_meta_mods(MetaProfile.run_mods(p, ship))
+	s.spawning = false
+	return s
+
 func verify() -> void:
 	check(ShipTraits.total_count() == 84, "total ship level traits == 84 (got %d)" % ShipTraits.total_count())
 	var seen_ids := {}
@@ -25,9 +38,11 @@ func verify() -> void:
 	for sid: String in Ships.ids():
 		var list := ShipTraits.of(sid)
 		check(list.size() == 6, "%s has 6 level traits" % sid)
-		check(ShipTraits.active_mods(sid, 1).is_empty() and ShipTraits.active_mods(sid, 4).is_empty(),
-			"%s Lv.1..4 has empty trait mods (baseline parity)" % sid)
-		var prev_sum := 0.0
+		check(ShipTraits.active_mods(sid, 0).is_empty() and ShipTraits.active_mods(sid, 4).is_empty(),
+			"%s Lv.0..4 has empty trait mods (baseline parity)" % sid)
+		# Verify single-stat rotation at Lv.1
+		var m1 := MetaProgression.ship_level_mods(1, sid)
+		check(m1.size() == 1, "%s Lv.1 raises exactly 1 playstyle stat (got %d)" % [sid, m1.size()])
 		for i in list.size():
 			var entry: Dictionary = list[i]
 			var lv := int(entry.lv)
@@ -38,20 +53,66 @@ func verify() -> void:
 			check(not seen_names.has(tname), "unique trait name %s" % tname)
 			seen_ids[tid] = true
 			seen_names[tname] = true
-			var m := ShipTraits.active_mods(sid, lv)
-			var cur_sum := 0.0
-			for v: Variant in m.values(): cur_sum += float(v)
-			check(cur_sum > prev_sum, "%s Lv.%d adds positive trait stats" % [sid, lv])
-			prev_sum = cur_sum
+			check(not Dictionary(entry.mods).is_empty(), "%s Lv.%d has non-empty mods" % [sid, lv])
 
-	# Verify MetaProfile.run_mods includes ShipTraits once ship reaches Lv.5+
+	# Verify fresh Lv.0 profile yields empty run_mods
 	var p := MetaProfile.ensure({})
-	check(MetaProfile.run_mods(p, "orion").is_empty(), "fresh Lv.1 profile still yields empty run_mods")
-	p.ship_levels["orion"] = 5
-	var mods5 := MetaProfile.run_mods(p, "orion")
-	var base5 := MetaProgression.ship_level_mods(5)
-	check(float(mods5.get("damage", 0.0)) > float(base5.get("damage", 0.0)),
-		"MetaProfile.run_mods stacks Lv.5 ship trait on top of per-level passive stats")
+	check(MetaProfile.run_mods(p, "orion").is_empty(), "fresh Lv.0 profile yields empty run_mods")
+
+	# --- Real Combat Mechanical Trait Verifications ---
+	# 1. Phantom Lv.15: 4 daggers -> 5 daggers! & Lv.5: 4 -> 5 dash cells! & Lv.30: 40 -> 52 ult blinks!
+	var ph0 := _make_run("phantom", 0)
+	var ph15 := _make_run("phantom", 15)
+	var ph30 := _make_run("phantom", 30)
+	check(ph15.max_stamina() > ph0.max_stamina(), "Phantom Lv.5+ adds +1 dash stamina cell")
+	var e0: Dictionary = ph0.spawn_enemy(Vector2(700, 360), 0)
+	var e15: Dictionary = ph15.spawn_enemy(Vector2(700, 360), 0)
+	ph0.ship_module.fire(e0, 0.016)
+	ph15.ship_module.fire(e15, 0.016)
+	check(ph0.ship_module.throws.size() + 1 == 4, "Phantom Lv.0 throws 4 daggers")
+	check(ph15.ship_module.throws.size() + 1 == 5, "Phantom Lv.15 throws 5 daggers! (4연발 -> 5연발)")
+	ph30.ship_module.ultimate()
+	check(int(ph30.ship_module.ult_left_blinks) == 52, "Phantom Lv.30 ult blinks 40 -> 52")
+
+	# 2. Titan Lv.5: +1 dash stamina cell (2 -> 3) & Lv.30: +1.5s fortress
+	var ti0 := _make_run("titan", 0)
+	var ti30 := _make_run("titan", 30)
+	check(ti30.max_stamina() == ti0.max_stamina() + State.CELL, "Titan Lv.5+ adds +1 dash stamina cell")
+	ti30.ship_module.ultimate()
+	check(absf(float(ti30.ult_fortress) - (ti30.Ultimates.FORTRESS_TIME + 1.5)) < 0.01, "Titan Lv.30 fortress lasts +1.5s")
+
+	# 3. Splitter Lv.15: 4-shot burst -> 5-shot burst
+	var sp0 := _make_run("splitter", 0)
+	var sp15 := _make_run("splitter", 15)
+	sp0.volleys = 3
+	sp15.volleys = 3
+	check(sp0.ship_module.extra_shots() == 3 and sp15.ship_module.extra_shots() == 4, "Splitter Lv.15 burst increases 4 -> 5 shots")
+
+	# 4. Swarm Lv.5: 3 -> 4 starting drones
+	var sw0 := _make_run("swarm", 0)
+	var sw5 := _make_run("swarm", 5)
+	check(int(sw5.stat("drone")) == int(sw0.stat("drone")) + 1, "Swarm Lv.5 adds +1 starting drone (3 -> 4)")
+
+	# 5. Reaper Lv.5: +2 scythe cap (10 -> 12) & Lv.30: +1 red scythe (3 -> 4)
+	var rp0 := _make_run("reaper", 0)
+	var rp30 := _make_run("reaper", 30)
+	check(rp30.ship_module.cap_count() == rp0.ship_module.cap_count() + 2, "Reaper Lv.5 increases scythe cap 10 -> 12")
+	rp30.ship_module.ultimate()
+	check(int(rp30.ship_module.red_left) == 4, "Reaper Lv.30 increases red scythes 3 -> 4")
+
+	# 6. Spectre Lv.5: +1 hack slot (5 -> 6)
+	var sc0 := _make_run("spectre", 0)
+	var sc5 := _make_run("spectre", 5)
+	check(sc5.ship_module.hack_slots() == sc0.ship_module.hack_slots() + 1, "Spectre Lv.5 adds +1 concurrent hack slot")
+
+	# 7. Orion Lv.30: starts with 50% ultimate gauge charged
+	var or30 := _make_run("orion", 30)
+	check(absf(float(or30.ult_charge) - 50.0) < 0.01, "Orion Lv.30 starts sortie with 50% ultimate gauge")
+
+	# 8. Mirror Lv.30: +1 ghost disc (3 -> 4)
+	var mr0 := _make_run("mirror", 0)
+	var mr30 := _make_run("mirror", 30)
+	check(mr30.ship_module.ghost_count() == mr0.ship_module.ghost_count() + 1, "Mirror Lv.30 adds +1 ghost disc")
 
 	print("SHIP_TRAITS checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

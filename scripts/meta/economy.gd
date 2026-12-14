@@ -68,7 +68,7 @@ static func grant_ship(profile: Dictionary, ship_id: String) -> bool:
 	owned.append(id)
 	profile["unlocked_ships"] = owned
 	var levels: Dictionary = profile.get("ship_levels", {})
-	if int(levels.get(id, 0)) < 1: levels[id] = 1
+	if not levels.has(id): levels[id] = 0
 	profile["ship_levels"] = levels
 	var xp: Dictionary = profile.get("ship_xp", {})
 	if not xp.has(id): xp[id] = 0

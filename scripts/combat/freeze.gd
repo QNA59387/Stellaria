@@ -112,7 +112,8 @@ static func after_hit(s: RefCounted, enemy: Dictionary) -> bool:
 	if not bool(enemy.get("shatter_due", false)): return false
 	enemy.erase("shatter_due")
 	var was_alive := float(enemy.hp) > 0.0
-	if was_alive: s.Effects.hit(s, "ice_shatter", enemy, s.attack_damage() * SHATTER_DAMAGE, true, true, "frost")
+	var shatter_mult: float = SHATTER_DAMAGE * (1.0 + (s.ship_module.shatter_power_bonus() if s.ship_module != null else 0.0))
+	if was_alive: s.Effects.hit(s, "ice_shatter", enemy, s.attack_damage() * shatter_mult, true, true, "frost")
 	if s.ship_module != null:
 		s.ship_module.on_shatter(enemy)
 		if was_alive and float(enemy.hp) <= 0.0:

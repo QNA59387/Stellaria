@@ -394,7 +394,8 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 				if enemy.hp <= 0 or int(enemy.kind) == 24 or bool(enemy.get("untargetable", false)) or s.Hack.is_hacked(enemy): continue
 				if seeker.pos.distance_to(enemy.pos) < float(enemy.radius) + 10.0:
 					enemy.seeker_gen = int(seeker.gen) + 1
-					s.Effects.hit(s, "seeker", enemy, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
+					var smult: float = 1.0 + (s.ship_module.seeker_power_bonus() if s.ship_module != null else 0.0)
+					s.Effects.hit(s, "seeker", enemy, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")) * smult, true, true, "seeker")
 					s.Effects.visual(s, "blast", enemy.pos, 46)
 					s.seekers.erase(seeker)
 					break
@@ -407,7 +408,8 @@ static func step_seekers(s: RefCounted, dt: float) -> void:
 		seeker.pos += seeker.velocity * dt
 		if seeker.pos.distance_to(target.pos) < float(target.radius) + 10.0:
 			target.seeker_gen = int(seeker.gen) + 1
-			s.Effects.hit(s, "seeker", target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")), true, true, "seeker")
+			var smult2: float = 1.0 + (s.ship_module.seeker_power_bonus() if s.ship_module != null else 0.0)
+			s.Effects.hit(s, "seeker", target, s.attack_damage() * 1.5 * summon_scale(s) * (1.0 + 0.01 * s.stat("seeker_dmg")) * smult2, true, true, "seeker")
 			s.Effects.visual(s, "blast", target.pos, 46)
 			s.seekers.erase(seeker)
 

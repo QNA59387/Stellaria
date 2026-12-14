@@ -89,7 +89,7 @@ static func open_at(profile: Dictionary, index: int, ship_id: String = "", pc_mo
 	profile["gems"] = int(profile.get("gems", 0)) + gems
 	profile["tickets"] = int(profile.get("tickets", 0)) + tickets
 	var target_ship := ship_id if ship_id != "" else String(profile.get("ship", "orion"))
-	var xp_res := MetaProgression.add_ship_xp(profile, target_ship, xp)
+	var xp_res := MetaProgression.add_ship_xp(profile, target_ship, xp, pc_mode)
 	return {
 		"ok": true,
 		"tier": tier,

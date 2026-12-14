@@ -193,12 +193,16 @@ func refresh() -> void:
 	_lv_lbl.text = "기체 Lv.%d / 30  (%s)" % [lv, "MAX" if need <= 0 else "%d / %d XP" % [xp, need]]
 	_xp_bar.max_value = float(maxi(1, need))
 	_xp_bar.value = float(need if need <= 0 else xp)
-	var mods := MetaProgression.ship_level_mods(lv)
-	if mods.is_empty():
-		_passive_lbl.text = "레벨 보너스: Lv.2부터 공격력·체력·보호막·공속 상승 (SP %d점 기여)" % lv
+	var mods := MetaProgression.ship_level_mods(lv, _selected)
+	if lv < MetaProgression.SHIP_MAX_LEVEL:
+		var nxt := lv + 1
+		var step_info := MetaProgression.level_stat_step(_selected, nxt)
+		var rew := MetaProgression.level_up_reward(nxt, App.pc_mode)
+		var tkt_txt := " · 뽑기권 +%d장" % int(rew.tickets) if int(rew.tickets) > 0 else ""
+		_passive_lbl.text = "다음 Lv.%d: %s · SP +1\n보상: 코인 +%d · 보석 +%d★%s" % [
+			nxt, String(step_info.get("label", "")), int(rew.coins), int(rew.gems), tkt_txt]
 	else:
-		_passive_lbl.text = "레벨 보너스: 공격 +%.1f%% · 체력 +%.0f · 보호막 +%.0f · 공속 +%.1f%% (SP %d점)" % [
-			float(mods.damage) * 100.0, float(mods.hp), float(mods.shield), float(mods.rate) * 100.0, lv]
+		_passive_lbl.text = "MAX 레벨 달성! (공용 SP 30점 기여 · 단일 스탯 %d종 누적)" % mods.size()
 
 	for c: Node in _action_row.get_children(): c.queue_free()
 	if owned:

@@ -2622,3 +2622,29 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtests the completed PC single-player build on `claude/project-thread-3jk0w6` and adjusts any feel/balance numbers, or starts online server deployment (`P0-03`/`P10`/`P11-04..06`/`P12-03..04`) / mobile porting (`P9`/`P13`).
 - Recommended model: User playtest next; then Gemini 4 Neon (High) / Claude Opus (High) alternating per bundle.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P8-09 rework (ship Lv.0..30 single-stat progression, level-up rewards & 14-ship mechanical upgrades) — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Rework ship level progression per user request: default `Lv.0`, raise exactly ONE playstyle-matched stat per level-up (instead of all stats at once), award small Coins & Nether Star Gems on every level-up plus Base Upgrade random tickets at milestone levels, and upgrade all 14 ships' level traits with tangible mechanical & ultimate upgrades (e.g., Phantom 4->5 dagger volley, Splitter 4->5 burst, bonus dash stamina cells, perk/ult upgrades).
+- Completed:
+  - **Lv.0..30 Single-Stat Rotation & Level-Up Rewards (`scripts/meta/meta_progression.gd`, `economy.gd`, `meta_profile.gd`, `chests.gd`, `achievements.gd`)**:
+    - Changed ship starting level from `1` to `0` (`SHIP_MIN_LEVEL := 0`, `SHIP_MAX_LEVEL := 30`): `Lv.0` yields `0 SP` and empty stat mods (100% baseline/snapshot parity); `Lv.1..30` yields `1..30 SP` (`14 × 30 = 420 SP` exact match to skill tree).
+    - Added `SHIP_STAT_ROTATION` (14 ships, each cycling 4..5 playstyle-tailored stats) and `level_stat_step(ship_id, lv)` so every level-up increases strictly ONE stat.
+    - Added `level_up_reward(new_lv, pc_mode)`: every level-up grants `40 + 12*lv` Coins + `scale_gems(5 + int(lv/5)*3)` Gems; every 5th level (`Lv.5/10/15/20/25/30`) adds `+80` bonus Coins, `+10` base Gems, and **Base Upgrade Ticket (`+1`, `+2` at Lv.30)** directly inside `add_ship_xp()`.
+  - **14-Ship Real Mechanical & Ultimate Upgrades (`scripts/meta/ship_traits.gd`, `run_state.gd`, `ultimates.gd`, `freeze.gd`, `synergy.gd`, `scripts/ships/*.gd`)**:
+    - Reworked all 84 ship level traits (`Lv.5/10/15/20/25/30`) so every ship gets 3 real mechanical/ultimate upgrades (`Lv.5`, `Lv.15`, `Lv.30`) + 3 playstyle stat traits (`Lv.10`, `Lv.20`, `Lv.25`), including: Orion (+1 dash cell, Rewind wave +50% dmg/+1s seal, 50% start ult), Flare (+18% flame reach, ult +2.5s/+25%, 50% start ult +1 dash), Splitter (+25% perk, **4->5-shot burst**, ult +1.5s/+35%), Titan (**+1 dash cell**, -25% shield-break lock, fortress +1.5s/+300% cap), Swift (**+1 dash cell**, shatter 150%->210%, ult +1.5s & 50% start ult), Piercer (**+1 base pierce**, seeker +35%, ult +1.5s & +5% boss cut), Swarm (**+1 starting drone**, +30% perk/+20% drone rate, ult +2s/+100% charge), Lumen (+18% beam reach, -25% ramp/+20% perk, ult +2s/+35%), Mirror (+35% reflect, +1 dash & +0.15s parry, ult +1.5s & **+1 ghost disc**), Reaper (**field cap 10->12**, +4% execute line, **+1 red scythe & +2% boss cut**), Oracle (+25% slow zone, +30% perk/+20% ult, ult +35% & 50% start ult), Phantom (**+1 blink cell**, **4->5 dagger volley**, **ult 40->52 blinks & +25% dmg**), Graviton (+20% singularity radius, +25% velocity/+25% perk, black hole +1.5s/+100px/+35%), Spectre (**hack cap 5->6**, +25% perk/+20% grenade range, ult +2s/+40% burst).
+  - **UI & Visual Verification (`scripts/ui/tab_hangar.gd`, `scripts/core/run.gd`)**:
+    - Hangar now previews the exact next level's single stat gain, `+1 SP`, and Coin/Gem/Ticket rewards, plus `[기체 강화]`/`[궁 강화]`/`[마스터리]` tags in the traits list.
+    - Run result screen Meta Reward strip displays ship level-up tickets when earned.
+    - Visually verified updated hidden desktop captures (`validation/lobby_3_hangar.png`, `validation/lobby_6_hangar_traits.png`) on RTX 5070 Vulkan.
+- Files changed: `scripts/combat/{freeze,synergy}.gd`, `scripts/core/{run,run_state,ultimates}.gd`, `scripts/meta/{achievements,chests,economy,meta_profile,meta_progression,ship_traits}.gd`, `scripts/ships/{flare,graviton,lumen,mirror,oracle,phantom,piercer,reaper,ship_module,spectre,splitter,swarm,swift,titan}.gd`, `scripts/ui/tab_hangar.gd`, `tests/{meta_system_test,ship_traits_test}.gd`, `docs/ai/{HANDOFF_LOG,PROJECT_STATE,TASKS,CURRENT_TASK}.*`.
+- Tests performed:
+  - Focused: `meta_system_test` 73/0, `ship_traits_test` 393/0 (live combat verification of Phantom 5-dagger/52-blink, Splitter 5-burst, Titan +1 dash & +1.5s fortress, Swarm +1 drone, Reaper 12 cap & +1 red scythe, Spectre 6 hack slots, Orion 50% start ult, Mirror +1 ghost disc), `lobby_ui_test` 22/0, `ship_branch_lint_test` 16/0, `start_upgrades_v2_test` 170/0, `reaper_test` 56/0, `graviton_test` 40/0, `swarm_test` 25/0.
+  - Full headless regression `tests/run_all.sh -j 6 -t 360` (`validation/regress/20261214-153941`): **154 suites, 7,410 checks, 0 new failures** (only pre-existing `perf_boss_pixel_test`, `special_click_test`; `spectre_test` passed solo 66/0; `ship_snapshot_test` 129/0).
+  - Hidden desktop render capture (`tests/lobby_capture.gd`, RTX 5070 Vulkan): `LOBBY_CAPTURE_OK`.
+- Results: All 154 suites (0 new failures), ship-branch lint, snapshot parity (129/0), and visual captures pass cleanly.
+- Known issues: None.
+- Not verified: Human live playtest of the reworked Lv.0..30 single-stat curve, reward pacing, and mechanical trait upgrades.
+- Recommended next action: User playtests the completed build on `claude/project-thread-3jk0w6` and shares balance/feel feedback, or starts online server deployment / mobile porting.
+- Recommended model: User playtest next; then Gemini 4 Neon (High) / Claude Opus (High).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

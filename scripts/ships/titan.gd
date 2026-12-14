@@ -115,7 +115,7 @@ func has_ultimate() -> bool:
 
 func ultimate() -> void:
 	if float(s.ult_fortress) <= 0.0: s.ult_absorbed = 0.0
-	s.ult_fortress = s.Ultimates.FORTRESS_TIME
+	s.ult_fortress = s.Ultimates.FORTRESS_TIME + s.meta_trait("ult_dur")
 	s.fortress_half = false
 
 func excluded(card: Dictionary) -> bool:

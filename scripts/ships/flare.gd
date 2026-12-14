@@ -130,11 +130,13 @@ func breath_on() -> bool:
 
 ## Multiplier on the flame's reach (용의 숨결: twice as long).
 func flame_reach_factor() -> float:
-	return BREATH_REACH if breath_on() else 1.0
+	var reach_trait := 1.18 if s.meta_trait("mech_1") > 0.0 else 1.0
+	return (BREATH_REACH if breath_on() else 1.0) * reach_trait
 
-## Multiplier on every flame tick's damage (용의 숨결).
+## Multiplier on every flame tick's damage (용의 숨결 + Lv.15 태양 플레어 궁 강화).
 func flame_factor() -> float:
-	return BREATH_DAMAGE if breath_on() else 1.0
+	var ult_boost: float = (1.0 + float(s.meta_trait("ult_power"))) if float(s.ult_fire) > 0.0 else 1.0
+	return (BREATH_DAMAGE if breath_on() else 1.0) * ult_boost
 
 ## The puffs' spread while the jet is on: a narrow stream, or eight of them with 전방위 화염.
 func breath_puff_dir(facing: Vector2, ring: bool) -> Vector2:

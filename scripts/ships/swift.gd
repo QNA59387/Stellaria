@@ -27,8 +27,11 @@ func _upgrade(id: String) -> bool:
 func has_ultimate() -> bool:
 	return true
 
+func shatter_power_bonus() -> float:
+	return 0.40 if s.meta_trait("mech_1") > 0.0 else 0.0 # Lv.15 만년설 파쇄: 150% -> 210%
+
 func ultimate() -> void:
-	s.Freeze.ultimate(s, s.Ultimates.FREEZE_TIME)
+	s.Freeze.ultimate(s, s.Ultimates.FREEZE_TIME + s.meta_trait("ult_dur"))
 
 func on_dash(_direction: Vector2) -> void:
 	_dash_shattered.clear()

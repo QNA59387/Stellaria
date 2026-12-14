@@ -2267,7 +2267,8 @@ func _render_result() -> void:
 		var sp_dict: Variant = run_meta_summary.get("ship_prog", {})
 		if sp_dict is Dictionary:
 			var sp_d: Dictionary = sp_dict
-			var s_txt := "기체 XP +%d (Lv.%d)" % [int(sp_d.get("xp_gained", 0)), int(sp_d.get("level_after", 1))]
+			var s_txt := "기체 XP +%d (Lv.%d)" % [int(sp_d.get("xp_gained", 0)), int(sp_d.get("level_after", 0))]
+			if int(sp_d.get("reward_tickets", 0)) > 0: s_txt += " · 뽑기권 +%d" % int(sp_d.get("reward_tickets", 0))
 			if bool(sp_d.get("su4_unlocked", false)): s_txt += " · 시작 강화 4 해금!"
 			if bool(sp_d.get("su5_unlocked", false)): s_txt += " · 시작 강화 5 해금!"
 			meta_parts.append(s_txt)

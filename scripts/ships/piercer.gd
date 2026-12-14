@@ -104,8 +104,11 @@ func gun_hit(bullet: Dictionary, _enemy: Dictionary) -> void:
 func has_ultimate() -> bool:
 	return true
 
+func seeker_power_bonus() -> float:
+	return 0.35 if s.meta_trait("mech_1") > 0.0 else 0.0 # Lv.15 유도 증폭: 유도 소환체 피해 +35%
+
 func ultimate() -> void:
-	s.ult_zone = {"pos": s.player, "radius": s.Ultimates.ZONE_RADIUS, "life": s.Ultimates.ZONE_TIME, "tick": 0.0}
+	s.ult_zone = {"pos": s.player, "radius": s.Ultimates.ZONE_RADIUS, "life": s.Ultimates.ZONE_TIME + s.meta_trait("ult_dur"), "tick": 0.0}
 
 func excluded(card: Dictionary) -> bool:
 	# The beam lance has no bullet to widen (the beam rule already drops pierce, homing and velocity).

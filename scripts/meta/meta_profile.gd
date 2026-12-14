@@ -21,11 +21,11 @@ static func ensure(profile: Dictionary) -> Dictionary:
 	if profile.get("unlocked_ships") is not Array: profile["unlocked_ships"] = [Ships.DEFAULT]
 	var unlocked: Array = profile["unlocked_ships"]
 	if Ships.DEFAULT not in unlocked: unlocked.insert(0, Ships.DEFAULT)
-	if profile.get("ship_levels") is not Dictionary: profile["ship_levels"] = {Ships.DEFAULT: 1}
+	if profile.get("ship_levels") is not Dictionary: profile["ship_levels"] = {Ships.DEFAULT: 0}
 	if profile.get("ship_xp") is not Dictionary: profile["ship_xp"] = {Ships.DEFAULT: 0}
 	for id: Variant in unlocked:
 		var sid := Ships.safe_id(String(id))
-		if int(profile.ship_levels.get(sid, 0)) < 1: profile.ship_levels[sid] = 1
+		if not profile.ship_levels.has(sid): profile.ship_levels[sid] = 0
 		if not profile.ship_xp.has(sid): profile.ship_xp[sid] = 0
 	if int(profile.get("account_level", 0)) < 1: profile["account_level"] = 1
 	if not profile.has("account_xp"): profile["account_xp"] = 0
@@ -44,7 +44,7 @@ static func run_mods(profile: Dictionary, ship_id: String) -> Dictionary:
 	var combined: Dictionary = {}
 	var slv := MetaProgression.ship_level(profile, ship_id)
 	var sources: Array = [
-		MetaProgression.ship_level_mods(slv),
+		MetaProgression.ship_level_mods(slv, ship_id),
 		ShipTraits.active_mods(ship_id, slv),
 		BaseUpgrades.stat_mods(profile),
 		SkillTree.stat_mods(profile),
@@ -74,7 +74,7 @@ static func settle_run(profile: Dictionary, state: Variant, pc_mode: bool = true
 	if double_xp: dr["xp_active"] = false
 	var raw_xp := MetaProgression.run_ship_xp(state, false)
 	var ship_xp_gain := raw_xp * 2 if double_xp else raw_xp
-	var ship_prog := MetaProgression.add_ship_xp(profile, ship_id, ship_xp_gain)
+	var ship_prog := MetaProgression.add_ship_xp(profile, ship_id, ship_xp_gain, pc_mode)
 	var acct_prog := MetaProgression.add_account_xp(profile, raw_xp, pc_mode)
 
 	var drops := Chests.run_drops(state, rng)

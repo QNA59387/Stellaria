@@ -1426,8 +1426,11 @@ func shield_draw_radius() -> float:
 	return float(look[1]) * HULL_DRAW * ship_scale * SHIELD_MARGIN
 
 ## The stamina ceiling: three cells, plus one per rank of the special card that adds a dash.
+func meta_trait(key: String) -> float:
+	return float(meta_mods.get(key, 0.0))
+
 func max_stamina() -> float:
-	return STAMINA_MAX + CELL * stat("special_dash") + (CELL if StartUpgrades.active(self, "su_swift_cruise") else 0.0) + CELL * float(ship_module.bonus_cells() if ship_module != null else 0) # 가속 항행: +1 cell
+	return STAMINA_MAX + CELL * stat("special_dash") + (CELL if StartUpgrades.active(self, "su_swift_cruise") else 0.0) + CELL * float(ship_module.bonus_cells() if ship_module != null else 0) + CELL * meta_trait("bonus_dash_cells") # 가속 항행 / 기체 레벨 특성: +1 cell
 
 ## Q: a dash costing one cell of stamina, no cooldown. It goes the way the player is steering (keys, the
 ## click destination, or else toward the mouse). Returns whether it happened.
@@ -1691,7 +1694,8 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 		invincible = 0.28 + stat("barrier_invuln")
 		shake.emit(2.0, 0.12)
 		if shield <= 0:
-			shield_lock = Synergy.shield_lock_time(self)
+			var lock_scale := meta_trait("shield_lock_scale")
+			shield_lock = Synergy.shield_lock_time(self) * (lock_scale if lock_scale > 0.0 else 1.0)
 			event.emit("shield_break")
 			Synergy.on_shield_break(self)
 			if ship_module != null: ship_module.on_shield_break()
@@ -2544,9 +2548,15 @@ func apply_meta_mods(mods: Dictionary) -> void:
 	if sh_add != 0.0:
 		stats["shield"] = stat("shield") + sh_add
 		shield = stat("shield")
-	for key: String in ["damage", "rate", "crit", "crit_dmg", "shield_regen", "speed", "xp", "magnet"]:
+	for key: String in ["damage", "rate", "crit", "crit_dmg", "shield_regen", "speed", "xp", "magnet", "pierce", "drone", "exec_base"]:
 		var val := float(mods.get(key, 0.0))
 		if val != 0.0: stats[key] = stat(key) + val
+	var vel_add := float(mods.get("velocity", 0.0))
+	if vel_add != 0.0: ship_velocity += vel_add
+	stamina = max_stamina()
+	var start_ult := float(mods.get("start_ult_pct", 0.0))
+	if start_ult > 0.0:
+		ult_charge = maxf(ult_charge, Ultimates.MAX * clampf(start_ult, 0.0, 1.0))
 	_enforce_ship_caps()
 
 ## How many drones circle the ship (a ship module may change it: 스웜's ultimate doubles them).

@@ -124,7 +124,8 @@ func attack_speed() -> float:
 func fire(target: Dictionary, _dt: float) -> void:
 	if not throws.is_empty() or cooldown > 0.0: return
 	throws = []
-	var d_count := DANCE_DAGGERS if (_upgrade("su_phantom_dance") and float(s.elapsed) - blink_at <= DANCE_WINDOW) else DAGGERS
+	var base_daggers := DAGGERS + int(s.meta_trait("mech_1")) # Lv.15 오연 섬광: 4연발 -> 5연발!
+	var d_count := (DANCE_DAGGERS + int(s.meta_trait("mech_1"))) if (_upgrade("su_phantom_dance") and float(s.elapsed) - blink_at <= DANCE_WINDOW) else base_daggers
 	for k in d_count: throws.append(1.0)
 	var tap: float = float(s.double_tap_damage_factor())
 	for n in int(s.stat("double_tap")):
@@ -465,7 +466,7 @@ func has_ultimate() -> bool:
 func ultimate() -> void:
 	ult_time = ULT_TIME
 	ult_clock = 0.0
-	ult_left_blinks = ULT_BLINKS
+	ult_left_blinks = ULT_BLINKS + (12 if s.meta_trait("mech_3") > 0.0 else 0) # Lv.30 만 개의 섬광: 40회 -> 52회!
 	ult_boss_hits = {}
 	ult_struck = {}
 	ult_boss_struck = {}
@@ -479,15 +480,17 @@ func step_ultimate(dt: float) -> void:
 		return
 	ult_time = maxf(0.0, ult_time - dt)
 	ult_clock -= dt
+	var total_blinks := ULT_BLINKS + (12 if s.meta_trait("mech_3") > 0.0 else 0)
+	var u_dmg: float = ULT_DAMAGE * (1.0 + float(s.meta_trait("ult_power")))
 	while ult_clock <= 0.0 and ult_left_blinks > 0:
-		ult_clock += ULT_TIME / float(ULT_BLINKS)
+		ult_clock += ULT_TIME / float(total_blinks)
 		ult_left_blinks -= 1
 		var target := _ult_target()
 		if target.is_empty(): continue
 		var start := Vector2(s.player)
 		var through: Vector2 = Vector2(target.pos) + start.direction_to(target.pos) * (float(target.radius) + 40.0)
 		_add_image(start, false)
-		_blink(start, start.direction_to(through), start.distance_to(through), ULT_DAMAGE, true)
+		_blink(start, start.direction_to(through), start.distance_to(through), u_dmg, true)
 		ult_struck[int(target.id)] = int(ult_struck.get(int(target.id), 0)) + 1
 		if int(target.kind) in [13, 14]: ult_boss_hits[int(target.id)] = int(ult_boss_hits.get(int(target.id), 0)) + 1
 
