@@ -218,7 +218,8 @@ func _physics_process(dt: float) -> void:
 	state.gems.clear(); state.chests.clear() # no experience or chests here
 	state.xp = 0
 	state.hp = state.max_hp
-	state.advance_frame(dt, move, field_centre - Vector2(0, 60), true)
+	var sim_dt: float = dt * (state.ship_module.build_time_scale(false) if state.ship_module != null else 1.0)
+	state.advance_frame(sim_dt, move, field_centre - Vector2(0, 60), true)
 	var bounds := Rect2(field_centre - field_size * 0.5 + Vector2(30, 30), field_size - Vector2(60, 60)) # the whole zone (2026-10-24: it could not go below the HUD line)
 	state.player = state.player.clamp(bounds.position, bounds.end)
 	# The gauge fills a third a second here (user request 2026-10-24), so it is ready about 3 s after use.
@@ -418,21 +419,41 @@ func _draw_hud() -> void:
 			var piece := spot2 + Vector2.from_angle(a0) * 30.0 * k * (1.5 + 2.5 * u)
 			hud.draw_line(piece, piece + Vector2.from_angle(a0 + PI * 0.5) * 14.0 * k, Color(0.55, 0.9, 1.0, 0.8 * (1.0 - u)), 2.0 * k, true)
 
+func _arena_pos(local: Vector2) -> Vector2:
+	return (field_centre - field_size * 0.5) + Vector2(local.x / maxf(1.0, size.x), local.y / maxf(1.0, size.y)) * field_size
+
 ## Read before the GUI (user report 2026-10-23: with a ship button focused, Space pressed the button and the ultimate never came).
 func _input(event: InputEvent) -> void:
 	if state == null or not is_visible_in_tree(): return # the keys work anywhere on the ship screen (2026-10-24)
-	if event is InputEventMouseButton and event.pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+	if event is InputEventMouseButton and event.pressed:
+		var mb := event as InputEventMouseButton
 		var local := get_local_mouse_position()
 		if Rect2(Vector2.ZERO, size).has_point(local):
-			var arena_pos: Vector2 = local / Vector2(maxf(1.0, size.x), maxf(1.0, size.y)) * state.field.size + state.field.position
-			if state.ship_module != null and state.ship_module.ship_action(arena_pos):
-				get_viewport().set_input_as_handled()
-				return
-			elif state.Parry.available(state):
-				state.Parry.trigger(state)
-				get_viewport().set_input_as_handled()
-				return
+			var arena_pos := _arena_pos(local)
+			if mb.button_index == MOUSE_BUTTON_RIGHT:
+				if state.ship_module != null and state.ship_module.ship_action(arena_pos):
+					get_viewport().set_input_as_handled()
+					return
+				elif state.Parry.available(state):
+					state.Parry.trigger(state)
+					get_viewport().set_input_as_handled()
+					return
+			elif mb.button_index == MOUSE_BUTTON_LEFT:
+				if state.ship_module != null and state.ship_module.field_click(arena_pos):
+					get_viewport().set_input_as_handled()
+					return
+			elif mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+				var dir := 1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1
+				if state.ship_module != null and state.ship_module.on_mouse_wheel(dir):
+					get_viewport().set_input_as_handled()
+					return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).physical_keycode == KEY_ESCAPE and state.ship_module != null and state.ship_module.cancel_build_mode():
+			get_viewport().set_input_as_handled()
+			return
+		if (event as InputEventKey).physical_keycode == KEY_V and state.ship_module != null and state.ship_module.on_mouse_wheel(1):
+			get_viewport().set_input_as_handled()
+			return
 		if not allow_ult and (event as InputEventKey).physical_keycode == KEY_SPACE: return
 		if allow_perks and not allow_upgrade_key and (event as InputEventKey).physical_keycode == KEY_F:
 			perk_panel.toggle() # the perk page: F opens the picked perks, as in a run
