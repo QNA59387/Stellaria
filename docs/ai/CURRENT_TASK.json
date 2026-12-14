@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Rebalanced entire gem economy around ₩990=100★ and ₩9,900 Galaxy Vault / Pro Pass; scaled down all 7 gem faucets (chests, PC 1.2x rate, ship level-ups, milestones, achievements, daily gems, free pass/mail) on claude/project-thread-3jk0w6.",
+    "scope": "Capped Divine chest gems at 20, moved ship level-up gems strictly to every 5 levels, added 1..3 star milestones per difficulty (30/50/100+ gems), expanded achievements to 29, preserved F2P daily/mail/free-pass gems, and added 30-day automatic Season Pass resets on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

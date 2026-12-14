@@ -10,6 +10,8 @@ const Chests = preload("res://scripts/meta/chests.gd")
 
 const SEASON_ID := "s1_starlight_50"
 const SEASON_NAME := "시즌 1 · 별빛의 서막"
+const CYCLE_DAYS := 30
+const CYCLE_EPOCH_DAY := 20437 # 2026-12-15 anchor; season rewards & tiers auto-reset every 30 days!
 const MAX_TIER := 50
 const XP_PER_TIER := 250
 const PRO_GEM_COST := 2000
@@ -22,54 +24,54 @@ const PRO_XP_MULT := 1.5
 const TIERS := [
 	{"tier": 1, "free": {"kind": "coins", "amount": 150, "label": "150 코인"}, "pro": {"kind": "gems", "amount": 40, "label": "40 보석 ★"}},
 	{"tier": 2, "free": {"kind": "tickets", "amount": 1, "label": "뽑기권 ×1"}, "pro": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}},
-	{"tier": 3, "free": {"kind": "gems", "amount": 5, "label": "5 보석 ★"}, "pro": {"kind": "coins", "amount": 600, "label": "600 코인"}},
+	{"tier": 3, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "coins", "amount": 600, "label": "600 코인"}},
 	{"tier": 4, "free": {"kind": "coins", "amount": 180, "label": "180 코인"}, "pro": {"kind": "chest", "tier": 3, "label": "에픽 프로 상자"}},
 	{"tier": 5, "free": {"kind": "tickets", "amount": 1, "label": "뽑기권 ×1"}, "pro": {"kind": "gems", "amount": 50, "label": "50 보석 ★"}},
 	{"tier": 6, "free": {"kind": "coins", "amount": 200, "label": "200 코인"}, "pro": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}},
-	{"tier": 7, "free": {"kind": "gems", "amount": 5, "label": "5 보석 ★"}, "pro": {"kind": "coins", "amount": 750, "label": "750 코인"}},
+	{"tier": 7, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "coins", "amount": 750, "label": "750 코인"}},
 	{"tier": 8, "free": {"kind": "tickets", "amount": 1, "label": "뽑기권 ×1"}, "pro": {"kind": "chest", "tier": 3, "label": "에픽 프로 상자"}},
 	{"tier": 9, "free": {"kind": "coins", "amount": 220, "label": "220 코인"}, "pro": {"kind": "gems", "amount": 60, "label": "60 보석 ★"}},
-	{"tier": 10, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "card", "id": "card_gold", "label": "로열 골드 프로필 카드"}},
+	{"tier": 10, "free": {"kind": "gems", "amount": 25, "label": "25 보석 ★"}, "pro": {"kind": "card", "id": "card_gold", "label": "로열 골드 프로필 카드"}},
 	{"tier": 11, "free": {"kind": "coins", "amount": 240, "label": "240 코인"}, "pro": {"kind": "tickets", "amount": 4, "label": "뽑기권 ×4"}},
 	{"tier": 12, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "coins", "amount": 900, "label": "900 코인"}},
-	{"tier": 13, "free": {"kind": "gems", "amount": 10, "label": "10 보석 ★"}, "pro": {"kind": "chest", "tier": 4, "label": "전설 프로 상자"}},
+	{"tier": 13, "free": {"kind": "gems", "amount": 20, "label": "20 보석 ★"}, "pro": {"kind": "chest", "tier": 4, "label": "전설 프로 상자"}},
 	{"tier": 14, "free": {"kind": "coins", "amount": 260, "label": "260 코인"}, "pro": {"kind": "gems", "amount": 70, "label": "70 보석 ★"}},
 	{"tier": 15, "free": {"kind": "chest", "tier": 2, "label": "레어 보급 상자"}, "pro": {"kind": "voucher", "amount": 1, "label": "코인 기체 무료 획득권 ×1"}},
 	{"tier": 16, "free": {"kind": "coins", "amount": 280, "label": "280 코인"}, "pro": {"kind": "tickets", "amount": 4, "label": "뽑기권 ×4"}},
-	{"tier": 17, "free": {"kind": "gems", "amount": 10, "label": "10 보석 ★"}, "pro": {"kind": "coins", "amount": 1000, "label": "1,000 코인"}},
+	{"tier": 17, "free": {"kind": "gems", "amount": 20, "label": "20 보석 ★"}, "pro": {"kind": "coins", "amount": 1000, "label": "1,000 코인"}},
 	{"tier": 18, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "chest", "tier": 4, "label": "전설 프로 상자"}},
 	{"tier": 19, "free": {"kind": "coins", "amount": 300, "label": "300 코인"}, "pro": {"kind": "gems", "amount": 80, "label": "80 보석 ★"}},
-	{"tier": 20, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_neon", "label": "✦ 네온 펄스 드라이브"}},
+	{"tier": 20, "free": {"kind": "gems", "amount": 30, "label": "30 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_neon", "label": "✦ 네온 펄스 드라이브"}},
 	{"tier": 21, "free": {"kind": "coins", "amount": 320, "label": "320 코인"}, "pro": {"kind": "tickets", "amount": 5, "label": "뽑기권 ×5"}},
 	{"tier": 22, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "coins", "amount": 1150, "label": "1,150 코인"}},
-	{"tier": 23, "free": {"kind": "gems", "amount": 10, "label": "10 보석 ★"}, "pro": {"kind": "tickets", "amount": 5, "label": "뽑기권 ×5"}},
+	{"tier": 23, "free": {"kind": "gems", "amount": 25, "label": "25 보석 ★"}, "pro": {"kind": "tickets", "amount": 5, "label": "뽑기권 ×5"}},
 	{"tier": 24, "free": {"kind": "coins", "amount": 340, "label": "340 코인"}, "pro": {"kind": "gems", "amount": 80, "label": "80 보석 ★"}},
 	{"tier": 25, "free": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}, "pro": {"kind": "chest", "tier": 5, "label": "신화 프로 상자"}},
 	{"tier": 26, "free": {"kind": "coins", "amount": 360, "label": "360 코인"}, "pro": {"kind": "coins", "amount": 1300, "label": "1,300 코인"}},
-	{"tier": 27, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "tickets", "amount": 5, "label": "뽑기권 ×5"}},
+	{"tier": 27, "free": {"kind": "gems", "amount": 25, "label": "25 보석 ★"}, "pro": {"kind": "tickets", "amount": 5, "label": "뽑기권 ×5"}},
 	{"tier": 28, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "coins", "amount": 1400, "label": "1,400 코인"}},
 	{"tier": 29, "free": {"kind": "coins", "amount": 380, "label": "380 코인"}, "pro": {"kind": "gems", "amount": 90, "label": "90 보석 ★"}},
 	{"tier": 30, "free": {"kind": "chest", "tier": 3, "label": "에픽 보급 상자"}, "pro": {"kind": "card", "id": "card_pro_celestial", "label": "👑 셀레스티얼 프로 카드"}},
 	{"tier": 31, "free": {"kind": "coins", "amount": 400, "label": "400 코인"}, "pro": {"kind": "tickets", "amount": 6, "label": "뽑기권 ×6"}},
 	{"tier": 32, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "coins", "amount": 1500, "label": "1,500 코인"}},
-	{"tier": 33, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "chest", "tier": 4, "label": "전설 프로 상자"}},
+	{"tier": 33, "free": {"kind": "gems", "amount": 30, "label": "30 보석 ★"}, "pro": {"kind": "chest", "tier": 4, "label": "전설 프로 상자"}},
 	{"tier": 34, "free": {"kind": "coins", "amount": 420, "label": "420 코인"}, "pro": {"kind": "gems", "amount": 100, "label": "100 보석 ★"}},
 	{"tier": 35, "free": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}, "pro": {"kind": "voucher", "amount": 1, "label": "코인 기체 무료 획득권 ×1"}},
 	{"tier": 36, "free": {"kind": "coins", "amount": 440, "label": "440 코인"}, "pro": {"kind": "tickets", "amount": 6, "label": "뽑기권 ×6"}},
-	{"tier": 37, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "coins", "amount": 1650, "label": "1,650 코인"}},
+	{"tier": 37, "free": {"kind": "gems", "amount": 30, "label": "30 보석 ★"}, "pro": {"kind": "coins", "amount": 1650, "label": "1,650 코인"}},
 	{"tier": 38, "free": {"kind": "tickets", "amount": 2, "label": "뽑기권 ×2"}, "pro": {"kind": "chest", "tier": 5, "label": "신화 프로 상자"}},
 	{"tier": 39, "free": {"kind": "coins", "amount": 460, "label": "460 코인"}, "pro": {"kind": "gems", "amount": 110, "label": "110 보석 ★"}},
-	{"tier": 40, "free": {"kind": "gems", "amount": 20, "label": "20 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_aurora", "label": "✦ 오로라 프리즘 드라이브"}},
+	{"tier": 40, "free": {"kind": "gems", "amount": 40, "label": "40 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_aurora", "label": "✦ 오로라 프리즘 드라이브"}},
 	{"tier": 41, "free": {"kind": "coins", "amount": 480, "label": "480 코인"}, "pro": {"kind": "tickets", "amount": 7, "label": "뽑기권 ×7"}},
 	{"tier": 42, "free": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}, "pro": {"kind": "coins", "amount": 1800, "label": "1,800 코인"}},
-	{"tier": 43, "free": {"kind": "gems", "amount": 15, "label": "15 보석 ★"}, "pro": {"kind": "tickets", "amount": 7, "label": "뽑기권 ×7"}},
+	{"tier": 43, "free": {"kind": "gems", "amount": 35, "label": "35 보석 ★"}, "pro": {"kind": "tickets", "amount": 7, "label": "뽑기권 ×7"}},
 	{"tier": 44, "free": {"kind": "coins", "amount": 500, "label": "500 코인"}, "pro": {"kind": "gems", "amount": 120, "label": "120 보석 ★"}},
 	{"tier": 45, "free": {"kind": "chest", "tier": 4, "label": "전설 보급 상자"}, "pro": {"kind": "chest", "tier": 6, "label": "신성 프로 상자"}},
 	{"tier": 46, "free": {"kind": "coins", "amount": 550, "label": "550 코인"}, "pro": {"kind": "coins", "amount": 2000, "label": "2,000 코인"}},
 	{"tier": 47, "free": {"kind": "tickets", "amount": 3, "label": "뽑기권 ×3"}, "pro": {"kind": "tickets", "amount": 8, "label": "뽑기권 ×8"}},
 	{"tier": 48, "free": {"kind": "coins", "amount": 600, "label": "600 코인"}, "pro": {"kind": "chest", "tier": 6, "label": "신성 프로 상자"}},
 	{"tier": 49, "free": {"kind": "tickets", "amount": 4, "label": "뽑기권 ×4"}, "pro": {"kind": "gems", "amount": 200, "label": "200 보석 ★"}},
-	{"tier": 50, "free": {"kind": "gems", "amount": 50, "label": "50 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_pro_eclipse", "label": "👑 크라운 이클립스 드라이브"}},
+	{"tier": 50, "free": {"kind": "gems", "amount": 90, "label": "90 보석 ★"}, "pro": {"kind": "name_style", "id": "drive_pro_eclipse", "label": "👑 크라운 이클립스 드라이브"}},
 ]
 
 ## Daily Quests: 4 Standard + 2 High-Value Pro-Exclusive (effort-to-reward ratio is super generous!).
@@ -109,8 +111,23 @@ static func _week_key(week_override: String = "") -> String:
 	var doy := (m - 1) * 30 + day
 	return "%04d-W%02d" % [y, int(doy / 7) + 1]
 
-static func ensure(profile: Dictionary, date_override: String = "", week_override: String = "") -> Dictionary:
+static func _unix_day(day_override: int = -1) -> int:
+	if day_override >= 0: return day_override
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+## 1-based 30-day rolling season cycle number. Advances every 30 days and auto-resets pass rewards/tiers.
+static func current_cycle(day_override: int = -1) -> int:
+	var delta := _unix_day(day_override) - CYCLE_EPOCH_DAY
+	return maxi(1, int(floor(float(delta) / float(CYCLE_DAYS))) + 1)
+
+## Days remaining in the current 30-day season pass cycle (1..30).
+static func days_remaining(day_override: int = -1) -> int:
+	var delta := maxi(0, _unix_day(day_override) - CYCLE_EPOCH_DAY)
+	return CYCLE_DAYS - (delta % CYCLE_DAYS)
+
+static func ensure(profile: Dictionary, date_override: String = "", week_override: String = "", day_override: int = -1) -> Dictionary:
 	var sp: Variant = profile.get("season_pass")
+	var cyc := current_cycle(day_override)
 	var migrated_pro := false
 	var migrated_xp := 0
 	if sp is Dictionary and String((sp as Dictionary).get("season_id", "")) != SEASON_ID:
@@ -121,6 +138,7 @@ static func ensure(profile: Dictionary, date_override: String = "", week_overrid
 	if sp is not Dictionary:
 		sp = {
 			"season_id": SEASON_ID,
+			"cycle": cyc,
 			"xp": migrated_xp,
 			"pro": migrated_pro,
 			"claimed_free": [],
@@ -134,6 +152,14 @@ static func ensure(profile: Dictionary, date_override: String = "", week_overrid
 		}
 		profile["season_pass"] = sp
 	var d: Dictionary = sp
+	# Automatic 30-day season cycle reset!
+	if not d.has("cycle"): d["cycle"] = cyc
+	if int(d.get("cycle", cyc)) != cyc:
+		d["cycle"] = cyc
+		d["xp"] = 0
+		d["pro"] = false
+		d["claimed_free"] = []
+		d["claimed_pro"] = []
 	if bool(d.get("premium", false)):
 		d["pro"] = true
 		d.erase("premium")

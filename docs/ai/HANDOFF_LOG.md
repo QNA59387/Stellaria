@@ -2964,3 +2964,22 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of chests, shop pricing, and gem pacing.
 - Recommended model: Gemini 4 Neon (Medium).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — CHEST20-5LVGEMS-STARS-29ACH-30DAYPASS — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Cap Divine boss chest gems at 20, move ship level-up gems strictly to every 5 levels, add 1..3 star milestones per difficulty starting at 30/50/100 gems, expand achievements to 29, preserve F2P daily/mail/free-pass gems so gem ships stay attainable, and add 30-day automatic Season Pass cycle resets.
+- Completed:
+  1. Chest Gem Cap (`chests.gd`): `TIER_TABLE` gems tuned cleanly to `[1,2]`..`[15,20]` (Divine max 20).
+  2. Ship Level-Up Gems (`meta_progression.gd`): Gems only on Lv.5/10/15/20/25/30 (`12/16/20/24/28/35★`), 0 gems on non-5-multiples.
+  3. Difficulty Star Milestones (`economy.gd`, `main_menu.gd`): 1..3 stars per difficulty (`difficulty_stars`, `total_stars` 0..15) displayed in Battle lobby (`★★★`, `총 별 ★X/15`) with gentle escalating gem milestones (`30/50/100` on Easy up to `60/100/180` on Impossible).
+  4. 29 Permanent Achievements + F2P Faucets Preserved (`achievements.gd`, `economy.gd`, `mailbox.gd`, `season_pass.gd`): Added 12 new achievements (total 29, tracking `nightmare_clears` & `total_stars`), preserved `DAILY_FREE_GEMS=25` (PC 30), Mailbox `80★`, Free 50-tier Pass `400★`.
+  5. 30-Day Season Pass Auto-Reset (`season_pass.gd`, `modal_season_pass.gd`): Rolling 30-day cycle (`current_cycle`, `days_remaining`) resets `xp`/`pro`/`claimed_free`/`claimed_pro` automatically every 30 days and displays countdown in modal header.
+- Files changed: `scripts/meta/chests.gd`, `scripts/meta/meta_progression.gd`, `scripts/meta/economy.gd`, `scripts/meta/mailbox.gd`, `scripts/meta/achievements.gd`, `scripts/meta/season_pass.gd`, `scripts/ui/main_menu.gd`, `scripts/ui/modal_season_pass.gd`, `tests/meta_system_test.gd`, `tests/new_ships_and_meta_v2_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)` + 4 suites (`meta_system`, `new_ships_and_meta_v2`, `workshop_and_qol`, `lobby_ui`).
+- Results: 187 scripts 0 errors; `meta_system_test` 96/0, `new_ships_and_meta_v2_test` 92/0, `workshop_and_qol_test` PASS, `lobby_ui_test` 28/0.
+- Known issues: None.
+- Not verified: Live visual inspection of lobby difficulty stars and season countdown header.
+- Recommended next action: User playtest of the final economy, star milestones, and 30-day Pro Pass.
+- Recommended model: Gemini 4 Neon (Medium).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

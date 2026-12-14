@@ -51,7 +51,7 @@ func _build() -> void:
 	head.add_theme_constant_override("separation", 8)
 	col.add_child(head)
 	var title := Label.new()
-	title.text = "👑  %s  ·  프로 패스 (50티어)" % SeasonPass.SEASON_NAME
+	title.text = "👑  시즌 %d · 프로 패스 (50티어 · ⏳ %d일 후 초기화)" % [SeasonPass.current_cycle(), SeasonPass.days_remaining()]
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", Fonts.ui_bold())
 	title.add_theme_font_size_override("font_size", 21)

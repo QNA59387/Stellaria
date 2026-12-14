@@ -228,14 +228,15 @@ static func ship_level_mods(level: int, ship_id: String = "orion") -> Dictionary
 	return out
 
 ## Currency & ticket rewards granted when reaching `new_level` (1..30).
+## Coins every level; Gems & Tickets strictly every 5 levels (Lv.5/10/15/20/25/30) as clear milestones.
 static func level_up_reward(new_level: int, pc_mode: bool = true) -> Dictionary:
 	if new_level <= 0: return {"coins": 0, "gems": 0, "tickets": 0}
 	var coins := 40 + new_level * 12
-	var base_gems := 1 + int(new_level / 10)
+	var base_gems := 0
 	var tickets := 0
 	if new_level % 5 == 0:
 		coins += 80
-		base_gems += 10 if new_level >= SHIP_MAX_LEVEL else 5
+		base_gems = 35 if new_level >= SHIP_MAX_LEVEL else (8 + int(new_level / 5) * 4)
 		tickets = 2 if new_level >= SHIP_MAX_LEVEL else 1
 	return {
 		"coins": coins,

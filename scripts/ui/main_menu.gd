@@ -556,9 +556,11 @@ func _refresh_lobby() -> void:
 	var total_mult := d_mult * (1.0 + meta_coin_pct) * pass_mult
 	var pass_tag := " · 2배 패스" if pass_mult > 1.0 else ""
 	_coin_bonus_lbl.text = "코인 배율  ×%.2f  (강화 +%.0f%%%s)" % [total_mult, meta_coin_pct * 100.0, pass_tag]
-	_diff_name_lbl.text = String(Difficulty.NAMES.get(diff_id, "보통"))
+	var d_stars := Economy.difficulty_stars(App.profile, diff_id)
+	var star_str := "★".repeat(d_stars) + "☆".repeat(3 - d_stars)
+	_diff_name_lbl.text = "%s  %s" % [String(Difficulty.NAMES.get(diff_id, "보통")), star_str]
 	_diff_name_lbl.tooltip_text = String(Difficulty.SUMMARY.get(diff_id, ""))
-	_diff_mult_lbl.text = "난이도 코인 ×%.1f  ·  해금 %d / %d" % [d_mult, App.unlocked_difficulties.size(), Difficulty.IDS.size()]
+	_diff_mult_lbl.text = "코인 ×%.1f · 총 별 ★%d/%d · 해금 %d/%d" % [d_mult, Economy.total_stars(App.profile), Difficulty.IDS.size() * 3, App.unlocked_difficulties.size(), Difficulty.IDS.size()]
 	_diff_mult_lbl.tooltip_text = String(Difficulty.SUMMARY.get(diff_id, ""))
 	if _milestone_row != null:
 		for c: Node in _milestone_row.get_children(): c.queue_free()
@@ -567,12 +569,12 @@ func _refresh_lobby() -> void:
 			var m: Dictionary = ms[mi]
 			var done := bool(m.done)
 			var chip := Label.new()
-			chip.text = ("%s %s" % ["●" if done else "○", String(m.label)])
+			chip.text = ("%s %s" % ["★" if done else "☆", String(m.label).replace("★1 ", "").replace("★2 ", "").replace("★3 ", "")])
 			chip.tooltip_text = "%s\n보상: %s (%s)" % [String(m.label), String(m.reward_text), "달성 완료" if done else "미달성"]
 			chip.mouse_filter = Control.MOUSE_FILTER_STOP
 			chip.add_theme_font_override("font", Fonts.ui_bold())
 			chip.add_theme_font_size_override("font_size", 12)
-			chip.add_theme_color_override("font_color", Color("52f497") if done else Color("c8d4f0"))
+			chip.add_theme_color_override("font_color", Color("ffdf6b") if done else Color("c8d4f0"))
 			_milestone_row.add_child(chip)
 			if mi < ms.size() - 1:
 				var line := Label.new()

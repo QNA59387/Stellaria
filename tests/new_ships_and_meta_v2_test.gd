@@ -207,6 +207,15 @@ func verify() -> void:
 	var chests_before := (pa.get("pending_chests", []) as Array).size()
 	check(bool(SeasonPass.claim_track(pa, 4, "pro").ok) and (pa.get("pending_chests", []) as Array).size() == chests_before + 1,
 		"pro pass tier 4 enqueues epic pro chest cleanly")
+	# 30-day automatic season reset check
+	var p30 := MetaProfile.ensure({})
+	SeasonPass.ensure(p30, "2026-12-15", "2026-W50", SeasonPass.CYCLE_EPOCH_DAY)
+	SeasonPass.unlock_pro(p30, false)
+	SeasonPass.claim_track(p30, 1, "free")
+	check(SeasonPass.current_tier(p30) == 10 and SeasonPass.is_pro(p30), "cycle 1 pro pass active at tier 10")
+	SeasonPass.ensure(p30, "2027-01-14", "2027-W02", SeasonPass.CYCLE_EPOCH_DAY + 30)
+	check(int(p30.season_pass.cycle) == 2 and int(p30.season_pass.xp) == 0 and not bool(p30.season_pass.pro) and (p30.season_pass.claimed_free as Array).is_empty(),
+		"season pass auto-resets xp, pro, and claimed rewards after 30 days")
 	check(Mailbox.unclaimed_count(pa) >= 1 and bool(Mailbox.claim(pa, "mail_welcome_v2").ok), "mailbox welcome reward claims cleanly")
 
 	# --- 6. Ship Renames (제피르, 오버라이드; 리퍼, 발키리 kept) & 3 New Ships' Tier 30 A Perks ---

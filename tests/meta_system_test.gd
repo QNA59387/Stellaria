@@ -92,7 +92,7 @@ func verify() -> void:
 	# --- 4. PC Free Daily Rewards & 1.2x Gem Rate ---
 	check(Economy.scale_gems(20, false) == 20 and Economy.scale_gems(20, true) == 24, "PC gem rate is 1.2x")
 	var daily_g := Economy.claim_daily_free_gems(p, true, "2026-12-14")
-	check(bool(daily_g.ok) and int(daily_g.gems) == 18, "PC daily free gems = ceil(15*1.2) = 18")
+	check(bool(daily_g.ok) and int(daily_g.gems) == 30, "PC daily free gems = ceil(25*1.2) = 30")
 	check(not bool(Economy.claim_daily_free_gems(p, true, "2026-12-14").ok), "daily free gems claimable once per day")
 	var dxp := Economy.activate_double_xp(p, "2026-12-14")
 	check(bool(dxp.ok) and int(dxp.charges_left) == 1, "PC 2x XP activates and decrements daily charges")
@@ -109,11 +109,11 @@ func verify() -> void:
 	check(not StartUpgrades.unlocked("orion", String(ups[4].id), 19, false), "SU5 locked at ship Lv.19")
 	check(StartUpgrades.unlocked("orion", String(ups[4].id), 20, false), "SU5 unlocked at ship Lv.20")
 	var lv1 := MetaProgression.add_ship_xp(p_prog, "orion", 105, true)
-	check(int(lv1.level_after) == 1 and int(lv1.reward_coins) > 0 and int(lv1.reward_gems) > 0, "Lv.0->1 grants coins & gems")
+	check(int(lv1.level_after) == 1 and int(lv1.reward_coins) > 0 and int(lv1.reward_gems) == 0, "Lv.0->1 grants coins & 0 gems (gems only every 5 levels)")
 	check(MetaProgression.ship_level_mods(1, "orion").size() == 1, "each ship level-up raises exactly ONE stat (not all stats)")
 	var lv10 := MetaProgression.add_ship_xp(p_prog, "orion", 6000, true)
-	check(int(lv10.level_after) >= 10 and bool(lv10.su4_unlocked) and int(lv10.reward_tickets) >= 2,
-		"crossing Lv.5 & Lv.10 grants base upgrade tickets and flags su4_unlocked")
+	check(int(lv10.level_after) >= 10 and bool(lv10.su4_unlocked) and int(lv10.reward_tickets) >= 2 and int(lv10.reward_gems) > 0,
+		"crossing Lv.5 & Lv.10 grants gems, base upgrade tickets, and flags su4_unlocked")
 	var lv20 := MetaProgression.add_ship_xp(p_prog, "orion", 25000, true)
 	check(int(lv20.level_after) >= 20 and bool(lv20.su5_unlocked), "gaining ship XP crosses Lv.20 and flags su5_unlocked")
 	var lv30 := MetaProgression.add_ship_xp(p_prog, "orion", 200000, true)
@@ -209,8 +209,10 @@ func verify() -> void:
 	check(Economy.is_unlocked(p_ach, "reaper", false), "10,000 kills achievement auto-unlocks reaper")
 	check(Economy.is_unlocked(p_ach, "oracle", false) and Economy.is_unlocked(p_ach, "valkyrie", false), "normal mid+final boss kills auto-unlock valkyrie & oracle")
 	var cl := Achievements.claim(p_ach, "ach_unlock_reaper", true)
-	check(bool(cl.ok) and int(cl.gems) == 54 and not bool(Achievements.claim(p_ach, "ach_unlock_reaper", true).ok),
-		"claiming reaper achievement grants PC-scaled 54 gems once (ceil(45*1.2))")
+	check(bool(cl.ok) and int(cl.gems) == 60 and not bool(Achievements.claim(p_ach, "ach_unlock_reaper", true).ok),
+		"claiming reaper achievement grants PC-scaled 60 gems once (ceil(50*1.2))")
+	check(Achievements.LIST.size() >= 29 and int(Chests.TIER_TABLE[6].gems[1]) == 20,
+		"expanded 29+ achievements and Divine boss chest gems capped at 20")
 
 	# --- 10. Daily Shop (6 slots, guaranteed 50% off, deterministic) & UI Themes ---
 	var p_sh: Dictionary = MetaProfile.ensure({"coins": 5000, "gems": 1000})
@@ -266,7 +268,8 @@ func verify() -> void:
 					Achievements.claim(f2p, String(row.id), true)
 	check(MetaProgression.ship_level(f2p, "orion") >= 20, "F2P 15-day simulation reaches ship Lv.20+ (SU5 unlocked) (got Lv.%d)" % MetaProgression.ship_level(f2p, "orion"))
 	check(int(f2p.coins) >= 35000, "F2P 15-day simulation earns >=35,000 coins (got %d)" % int(f2p.coins))
-	check(int(f2p.gems) >= 1200 and int(f2p.gems) <= 2200, "F2P 15-day simulation earns balanced gem total (1,200..2,200; got %d)" % int(f2p.gems))
+	check(int(f2p.gems) >= 1800 and int(f2p.gems) <= 3000, "F2P 15-day simulation earns balanced gem total (1,800..3,000, enough for gem ships; got %d)" % int(f2p.gems))
+	check(Economy.difficulty_stars(f2p, "normal") >= 2 and Economy.total_stars(f2p) >= 4, "difficulty stars accumulate cleanly across mid/final/1M milestones")
 	check(Economy.is_unlocked(f2p, "reaper", false) and Economy.is_unlocked(f2p, "oracle", false), "F2P simulation unlocks both achievement ships")
 
 	# --- 13. Level-Scaled Stat Growth & Solo Revive (10 Gems / 1 Ad; Blocked in Co-op & Versus) ---
