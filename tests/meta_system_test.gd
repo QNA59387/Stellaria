@@ -58,8 +58,10 @@ func verify() -> void:
 		var info := Economy.unlock_info(id)
 		var k := String(info.kind)
 		kinds[k] = int(kinds.get(k, 0)) + 1
-	check(int(kinds.default) == 1 and int(kinds.coin) == 8 and int(kinds.gem) == 3 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
-		"ship catalog split: 1 default + 8 coin + 3 gem + 4 ach + 1 grid (got %s)" % [kinds])
+	check(int(kinds.default) == 1 and int(kinds.coin) == 10 and int(kinds.gem) == 4 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
+		"ship catalog split: 1 default + 10 coin + 4 gem + 4 ach + 1 grid (got %s)" % [kinds])
+	check(int(Economy.unlock_info("bastion").coins) == 10000 and int(Economy.unlock_info("virus").coins) == 6000 and int(Economy.unlock_info("chronos").gems) == 600,
+		"luxury coin ships bastion(10000C) / virus(6000C) and gem ship chronos(600★) priced accurately")
 
 	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run Floor + Vouchers ---
 	var r1 := _fake_run("orion", "normal", 300.0, 120, 42000, 80, 180.0, null, [{"kind": "bounty_coins", "amount": 150}])
@@ -86,6 +88,8 @@ func verify() -> void:
 	var r_easy_mid := _fake_run("orion", "easy", 180.0, 60, 18000, 40, 120.0, null)
 	var ms_res := Economy.evaluate_milestones(p_ms, r_easy_mid)
 	check(ms_res.size() == 1 and int(p_ms.ship_vouchers) == 1, "easy mid-boss milestone grants 1 coin-ship voucher")
+	var v_lux := Economy.use_ship_voucher(p_ms, "bastion")
+	check(not bool(v_lux.ok) and int(p_ms.ship_vouchers) == 1, "free coin voucher blocked on luxury 10,000C ship bastion")
 	var v_buy := Economy.use_ship_voucher(p_ms, "flare")
 	check(bool(v_buy.ok) and int(p_ms.ship_vouchers) == 0 and Economy.is_unlocked(p_ms, "flare", false), "voucher unlocks coin ship for free")
 

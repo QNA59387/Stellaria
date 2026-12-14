@@ -43,6 +43,9 @@ const SHIP_UNLOCK := {
 	"nova_core": {"kind": "grid", "coins": 0, "gems": 0, "ach": ""},
 	"valkyrie": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_valkyrie"},
 	"eclipse": {"kind": "ach", "coins": 0, "gems": 0, "ach": "ach_unlock_eclipse"},
+	"bastion": {"kind": "coin", "coins": 10000, "gems": 450, "ach": "", "voucher_ok": false},
+	"virus": {"kind": "coin", "coins": 6000, "gems": 300, "ach": "", "voucher_ok": false},
+	"chronos": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
 }
 
 ## Each difficulty awards 3 Stars (★1 Mid Boss / ★2 Final Boss / ★3 1,000,000 Score) with escalating gem milestones starting at 30/50/100.
@@ -136,6 +139,8 @@ static func use_ship_voucher(profile: Dictionary, ship_id: String) -> Dictionary
 	var info := unlock_info(id)
 	if String(info.get("kind", "")) != "coin":
 		return {"ok": false, "reason": "코인 기체 획득권은 코인 기체에만 사용할 수 있습니다."}
+	if not bool(info.get("voucher_ok", true)):
+		return {"ok": false, "reason": "고가 프리미엄 코인 기체는 무료 획득권으로 해금할 수 없습니다."}
 	var v := int(profile.get("ship_vouchers", 0))
 	if v <= 0:
 		return {"ok": false, "reason": "코인 기체 획득권이 없습니다."}

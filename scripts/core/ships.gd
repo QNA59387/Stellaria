@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8"), "nova_core": Color("ffe46b"), "valkyrie": Color("ff6b98"), "eclipse": Color("8a6bff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8"), "nova_core": Color("ffe46b"), "valkyrie": Color("ff6b98"), "eclipse": Color("8a6bff"), "bastion": Color("40dfe8"), "virus": Color("4dff88"), "chronos": Color("7fe0ff")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5, "nova_core": 9.2, "valkyrie": 8.5, "eclipse": 9.5}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5, "nova_core": 9.2, "valkyrie": 8.5, "eclipse": 9.5, "bastion": 8.8, "virus": 8.8, "chronos": 9.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -110,6 +110,21 @@ const SHIPS := [
 		"mods": {"crit": 0.14, "damage": 0.40, "flat_damage": 8.5, "hp": 15.0, "shield": 50.0, "shield_regen": 0.8, "speed": 0.12, "shadow_core": 1.0, "light_core": 1.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "개기 일식", "desc": "기본 4초간 빛과 어둠 공격을 동시에 확정 치명타로 발사하며 이클립스 표식을 부여합니다. 표식 적 처치 시 지속 시간 연장(+0.50→0.49s…) 및 지속 장판을 설치합니다."},
 		"style": {"hull": Color("f4eaff"), "neon": Color("9b75ff"), "flame": Color("ffdf6b"), "wide": 1.1, "wing": 1.35, "nose": 1.3}},
+	{"id": "bastion", "name": "배스천", "role": "포탑 진지형", "attr": "소환",
+		"desc": "우클릭(또는 자동 전개)으로 최대 4개의 고정 포탑을 설치해 화망과 전기 울타리(포탑 간 레이저 링크)로 전장을 장악하는 고급 시즈 기체. 소환 속성입니다.", "pros": "포탑 네트워크와 전기 울타리로 다수전·영역 장악력이 압도적이며 생존력도 우수", "cons": "기동력이 낮고 포탑을 재배치하기 전에는 위치가 고정됨",
+		"mods": {"crit": 0.08, "damage": 0.30, "flat_damage": 6.0, "hp": 40.0, "shield": 75.0, "shield_regen": 1.0, "speed": -0.05, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "궤도 요새화", "desc": "6초 동안 배치된 모든 포탑이 관통 초대형 레일건 포대로 변신해 최강 적을 집중 포격하고, 포탑 간 전기 울타리가 2.5배 위력으로 과열됩니다."},
+		"style": {"hull": Color("e6f8ff"), "neon": Color("40dfe8"), "flame": Color("ffbe47"), "wide": 1.35, "wing": 0.85, "nose": 0.9}},
+	{"id": "virus", "name": "바이러스", "role": "전염 해킹형", "attr": "해킹",
+		"desc": "빠른 데이터 펄스로 적(보스 포함)에게 악성코드(최대 5중첩: 취약·감속·지속 피해)를 심고, 처치 시 주변 3명에게 전염시키며 우클릭으로 화면 전체 스택을 일제 폭파하는 해킹 기체.", "pros": "보스에게도 통하는 취약·지속 피해와 연쇄 전염, 탄막 역해킹 궁극기", "cons": "초반 단발 화력이 낮아 스택 누적과 폭파 타이밍 관리가 중요",
+		"mods": {"crit": 0.10, "damage": 0.35, "flat_damage": 7.0, "hp": 15.0, "shield": 45.0, "shield_regen": 0.7, "speed": 0.10, "hack_ship": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "제로데이 붕괴", "desc": "화면의 모든 적 탄환을 즉시 아군 유도 데이터 파편(280% 피해)으로 역해킹해 되돌려 보내며, 모든 적에게 악성코드 최대 중첩을 즉시 주입합니다."},
+		"style": {"hull": Color("e8fff0"), "neon": Color("4dff88"), "flame": Color("7dffb8"), "wide": 1.0, "wing": 1.15, "nose": 1.15}},
+	{"id": "chronos", "name": "크로노스", "role": "시간 역행형", "attr": "빙결",
+		"desc": "3초 전 궤적을 따라오는 과거 분신이 함께 사격하고, 우클릭으로 분신과 위치를 맞바꾸며 냉기 폭발을 일으키는 시간 조종 기체. 빙결 속성입니다.", "pros": "분신 화력 증폭, 위치 맞바꾸기 회피, 궁극기 중 적·탄환 시간 역행 제어", "cons": "3초 전 동선을 미리 설계해야 최대 효율이 나오는 상급 기체",
+		"mods": {"crit": 0.12, "damage": 0.35, "flat_damage": 7.5, "hp": 10.0, "shield": 45.0, "shield_regen": 0.7, "speed": 0.14, "special_dash": 1.0, "frost_shot": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "시간 역행 루프", "desc": "6초 동안 3초 전·6초 전 과거 분신이 모두 활성화(3기 동시 사격)되며, 공격에 맞은 일반 적이 0.5초에 걸쳐 1초 전 위치·상태로 역행(체력은 유지)하고 쏜 탄환까지 되감겨 소멸합니다. 종료 시 분신들이 빙결 대폭발을 일으킵니다."},
+		"style": {"hull": Color("eaf8ff"), "neon": Color("7fe0ff"), "flame": Color("b8f0ff"), "wide": 1.0, "wing": 1.25, "nose": 1.2}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

@@ -57,6 +57,9 @@ const WEAPONS := {
 	"nova_core": {"rate": 0.45, "damage": 3.8, "pellets": 0, "spread": 0.0, "speed": 2.0, "radius": 12.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 99},
 	"valkyrie": {"rate": 0.9, "damage": 1.65, "pellets": 0, "spread": 2.0, "speed": 1.0, "radius": 14.0, "life": 0.7, "accel": 0.0, "max_speed": 0.0, "pierce": 99},
 	"eclipse": {"rate": 1.8, "damage": 0.95, "pellets": 0, "spread": 0.8, "speed": 1.8, "radius": 7.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 3, "ignite": 2.0},
+	"bastion": {"rate": 1.35, "damage": 1.25, "pellets": 0, "spread": 0.6, "speed": 1.2, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"virus": {"rate": 1.95, "damage": 0.88, "pellets": 0, "spread": 0.8, "speed": 1.35, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"chronos": {"rate": 1.85, "damage": 1.08, "pellets": 0, "spread": 0.6, "speed": 1.4, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 }
 
 ## The text shown on the selection screen.
@@ -78,6 +81,9 @@ const TRAITS := {
 	"nova_core": ["정지 과충전", "가만히 있으면 공격·차징 속도가 점차 빨라짐 (최대 +45%) · 풀 차징 레이저는 적 탄환 격추"],
 	"valkyrie": ["철벽 방어 & 표식 도끼", "방어막 보유 시 받는 피해 -30% · 적 표식 도끼(최대 4, 주변 적 광역 타격) 및 본인 회전 도끼(최대 8)"],
 	"eclipse": ["빛·어둠 교차 공명", "어둠→빛 표식 타격 시 강화 유턴 복귀 / 빛→어둠 표식 타격 시 3연쇄 곡선 어둠탄 생성"],
+	"bastion": ["전기 울타리", "반경 340 이내 포탑끼리 전기 레이저로 연결되어 통과하는 적에게 지속 피해"],
+	"virus": ["전염성 악성코드", "스택당 취약 +7%·감속 +7%·지속 피해(보스 적용) · 처치 시 반경 260 내 적 3명에게 전염"],
+	"chronos": ["시간의 잔영", "3초 전 궤적을 따라오는 과거 분신이 함께 사격 · 우클릭으로 분신과 위치 교대 + 양쪽 빙결 폭발"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
@@ -93,6 +99,9 @@ const WEAPON_TEXT := {
 	"nova_core": "차징 관통 플라즈마 레이저 (차징량에 비례해 굵기·판정·피해 증가, 100% 시 적 탄 격추)",
 	"valkyrie": "근중거리 180도 도끼 베기 + 회전 도끼 · 우클릭(꾹 눌러 연사)으로 가까운 적 자동 조준 도끼 투척",
 	"eclipse": "우클릭 빛/어둠 전환 · 빛: 단일 초고속 화염 레이저+잔상 / 어둠: 다수·집중 S곡선 광역 관통탄",
+	"bastion": "경량 주포 + 고정 포탑 최대 4대(자동 전개 / 우클릭 커서 위치 설치) · 포탑 간 전기 울타리",
+	"virus": "고속 데이터 펄스(악성코드 최대 5중첩) · 우클릭 [강제 실행]으로 화면 전체 스택 일제 폭파",
+	"chronos": "크로노 빙결탄 + 3초 전 과거 분신 동시 사격 · 우클릭 [시간 도약]으로 분신과 위치 교대",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

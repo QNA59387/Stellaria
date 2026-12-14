@@ -190,6 +190,33 @@ const UPGRADES := {
 		{"id": "su_eclipse_domino", "name": "일식 연쇄 붕괴", "unlock_level": 20,
 			"desc": "궁극기 기본 지속 4초 → 6초 · 종료 시 모든 이클립스 장판이 도미노 연쇄 폭발(각 180%)\n보스 소환 직전 기존 장판 자동 폭발 후 보스 등장", "note": "개수 제한 없음 · 차원 추격자 제외"},
 	],
+	"bastion": [
+		{"id": "su_bastion_rapid", "name": "신속 전개", "desc": "포탑 자동·우클릭 설치 쿨타임 -35%\n모든 포탑의 공격 속도 +35%"},
+		{"id": "su_bastion_fence", "name": "고전압 울타리", "desc": "포탑 간 전기 울타리 피해 +75%\n울타리에 닿은 적 1.5초 감속"},
+		{"id": "su_bastion_aegis", "name": "방어 진지", "desc": "포탑 반경 165 이내에 있을 때 받는 피해 -25%\n보호막 재생 +2.5/초"},
+		{"id": "su_bastion_network", "name": "요새 네트워크", "unlock_level": 10,
+			"desc": "최대 포탑 수 4대 → 6대 · 전기 울타리 연결 거리 340 → 450\n활성화된 전기 울타리 1줄당 포탑·울타리 피해 +10%"},
+		{"id": "su_bastion_siege", "name": "궤도 레일건 포대", "unlock_level": 20,
+			"desc": "궁극기 지속 6초 → 8초 · 궁극기 레일건 확정 치명타\n모든 포탑이 근접한 적 탄환(반경 36)을 자동 요격"},
+	],
+	"virus": [
+		{"id": "su_virus_pandemic", "name": "대유행", "desc": "처치 시 전염 대상 3명 → 5명 · 전염 반경 260 → 340\n전염될 때 악성코드 +1중첩 추가"},
+		{"id": "su_virus_execute", "name": "오버클럭 실행", "desc": "우클릭 [강제 실행] 쿨타임 4초 → 2.4초 · 폭파 피해 +50%\n폭파 후 악성코드가 2중첩 잔류"},
+		{"id": "su_virus_corrode", "name": "커널 침식", "desc": "악성코드 중첩당 취약 7% → 11% · 지속 피해 주기 +40% 가속"},
+		{"id": "su_virus_strain", "name": "변종 바이러스", "unlock_level": 10,
+			"desc": "악성코드 최대 중첩 5 → 7 확장\n최대 중첩 적 타격 시 반경 130 생체 충격 폭발 (공격력 120%)", "note": "적당 0.6초 쿨타임"},
+		{"id": "su_virus_zeroday", "name": "제로데이 백도어", "unlock_level": 20,
+			"desc": "역해킹 데이터 파편 피해 ×2.2 및 적중 시 55% 즉시 폭파\n궁극기로 적 탄 10발 이상 역해킹 시 궁극기 게이지 20% 환급"},
+	],
+	"chronos": [
+		{"id": "su_chronos_echo", "name": "잔영 증폭", "desc": "과거 분신 피해 65% → 95% 상승\n과거 분신이 2발 동시 사격"},
+		{"id": "su_chronos_swap", "name": "순간 역행", "desc": "우클릭 [시간 도약] 쿨타임 3.5초 → 2초 · 무적 0.3초 → 0.5초\n위치 교대 후 2.5초간 공격 속도 +25%"},
+		{"id": "su_chronos_frost", "name": "영구 동토", "desc": "크로노 탄환 적중 시 2초 감속 부여\n감속·빙결 상태 적에게 주는 피해 +30%"},
+		{"id": "su_chronos_paradox", "name": "이중 시간선", "unlock_level": 10,
+			"desc": "평상시에도 5초 전 2번째 과거 분신(위력 55%)이 상시 활성화", "note": "궁극기 중엔 100% 위력으로 강화"},
+		{"id": "su_chronos_singularity", "name": "인과율 붕괴", "unlock_level": 20,
+			"desc": "궁극기 지속 6초 → 8초 · 시간 역행 당한 적에게 2초간 피해 +45%\n되감겨 돌아간 적 탄환이 도착 지점에서 110% 시간 파열 폭발"},
+	],
 }
 
 ## The five choices for a ship (slots 1..3 Lv.1, slot 4 Lv.10, slot 5 Lv.20).

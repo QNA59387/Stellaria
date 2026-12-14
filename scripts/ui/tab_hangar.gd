@@ -58,19 +58,24 @@ func _build() -> void:
 	lcol.add_theme_constant_override("separation", 6)
 	left_panel.add_child(lcol)
 	var lhead := Label.new()
-	lhead.text = "기체 목록 (14종)"
+	lhead.text = "기체 목록 (%d종)" % Ships.SHIPS.size()
 	lhead.add_theme_font_override("font", Fonts.ui_bold())
 	lhead.add_theme_font_size_override("font_size", 17)
 	lhead.add_theme_color_override("font_color", pal.accent2)
 	lcol.add_child(lhead)
 
+	var roster_scroll := ScrollContainer.new()
+	roster_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lcol.add_child(roster_scroll)
+
 	_roster_grid = GridContainer.new()
 	_roster_grid.columns = 2
 	_roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_roster_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_roster_grid.add_theme_constant_override("h_separation", 6)
 	_roster_grid.add_theme_constant_override("v_separation", 6)
-	lcol.add_child(_roster_grid)
+	roster_scroll.add_child(_roster_grid)
 
 	# Center: Ship Hero Showcase + Level + Unlock/Equip CTA
 	var mid_panel := PanelContainer.new()
@@ -165,8 +170,8 @@ func refresh() -> void:
 		var lv := MetaProgression.ship_level(App.profile, sid)
 		var neon: Color = ship.style.get("neon", pal.accent2)
 		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 48)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var tag := ("Lv.%d" % lv) if owned else _lock_tag(sid)
 		var equipped_mark := " ★" if sid == App.selected_ship else ""
 		btn.text = "%s%s\n%s" % [String(ship.name), equipped_mark, tag]
@@ -225,7 +230,7 @@ func refresh() -> void:
 		var kind := String(info.kind)
 		if kind == "coin":
 			var vouchers := int(App.profile.get("ship_vouchers", 0))
-			if vouchers > 0:
+			if vouchers > 0 and bool(info.get("voucher_ok", true)):
 				var bv := Button.new()
 				bv.custom_minimum_size = Vector2(180, 44)
 				bv.text = "무료 획득권 사용 (%d장)" % vouchers

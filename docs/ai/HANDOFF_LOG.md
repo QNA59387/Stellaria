@@ -2999,3 +2999,21 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Await user selection among the proposed new ship concepts & unlock tiers.
 - Recommended model: Gemini 4 Neon (Medium) for tuning; Gemini 4 Neon (High) if implementing new ships.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+## 2026-12-15 — SHIPS-20-ROSTER — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Implement 3 new playable ships (`bastion`, `virus`, `chronos` — expanding roster from 17 to 20 ships, excluding Railstar, Solaris, and Crimson) and introduce a luxury high-priced coin ship tier (`10,000C` / `6,000C`) excluded from free coin-ship vouchers.
+- Completed:
+  - Created `scripts/ships/bastion.gd` (turret deployment max 4/6, electric fence links 340/450px, Ultimate `궤도 요새화` piercing railguns + 2.5x superheated fences, SU1..5, Tier 20/30 perks including 120s revive).
+  - Created `scripts/ships/virus.gd` (Data Pulse Malware stacks 1..5/7 working on bosses, kill contagion spread, Right-Click `강제 실행` screen-wide detonation, Ultimate `제로데이 붕괴` reverse-hacking all hostile bullets into allied homing shards, SU1..5, Tier 20/30 perks + 120s revive).
+  - Created `scripts/ships/chronos.gd` (20Hz 7s ring buffer, 3s Past Clone sync fire, Right-Click `시간 도약` position swap + frost novas, Ultimate `시간 역행 루프` 3s+6s clones + non-boss enemies smoothly rewinding over 0.5s to 1.0s-ago position WITHOUT healing HP while pulling fired bullets back & erasing them, SU1..5, Tier 20/30 perks + 120s revive).
+  - Registered all 3 ships across `modules.gd`, `ships.gd`, `ship_kits.gd`, `ultimates.gd`, `start_upgrades.gd` (15 new start upgrades), `synergy.gd` (12 new perks), `ship_traits.gd` (36 new level traits -> 240 total), `meta_progression.gd`, `economy.gd` (`bastion` 10,000C/450★ `voucher_ok: false`, `virus` 6,000C/300★ `voucher_ok: false`, `chronos` 600★), `icons.gd`, `ship_art.gd` (custom vector silhouettes), `assets/audio/sfx/director.gd`, `ship_select.gd`, and `tab_hangar.gd` (scrollable 20-ship roster grid + voucher gating).
+  - Added functional combat unit test `tests/ships_20_roster_test.gd` and updated roster-count tests (`ship_roster_test.gd`, `ship_traits_test.gd`, `perk_sets_test.gd`, `revive_rules_test.gd`, `meta_system_test.gd`).
+- Files changed: `scripts/ships/bastion.gd` (new), `scripts/ships/virus.gd` (new), `scripts/ships/chronos.gd` (new), `scripts/ships/modules.gd`, `scripts/core/ships.gd`, `scripts/core/ship_kits.gd`, `scripts/core/ultimates.gd`, `scripts/core/start_upgrades.gd`, `scripts/combat/synergy.gd`, `scripts/meta/ship_traits.gd`, `scripts/meta/meta_progression.gd`, `scripts/meta/economy.gd`, `scripts/ui/icons.gd`, `scripts/ui/ship_art.gd`, `scripts/ui/ship_select.gd`, `scripts/ui/tab_hangar.gd`, `assets/audio/sfx/director.gd`, `tests/ships_20_roster_test.gd` (new), `tests/ship_roster_test.gd`, `tests/ship_traits_test.gd`, `tests/perk_sets_test.gd`, `tests/revive_rules_test.gd`, `tests/meta_system_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)` + 12 headless Godot 4.6.3 test suites.
+- Results: Funplay `get_script_errors` = **0 errors** in `res://scripts`. All 12 headless suites passed (**3,421 checks / 0 failures**): `ship_roster_test` 535/0, `ship_branch_lint_test` 16/0, `ship_traits_test` 1099/0, `perk_sets_test` 968/0, `revive_rules_test` 189/0, `start_upgrades_v2_test` 218/0, `meta_system_test` 98/0, `ships_20_roster_test` 21/0, `new_ships_and_meta_v2_test` 92/0, `lobby_ui_test` 28/0, `codex_book_test` 37/0, `ui_input_gate_test` 120/0.
+- Known issues: None introduced.
+- Not verified: Full `tests/run_all.sh` and live visual playtest of the 3 new ships in Godot editor.
+- Recommended next action: User playtest of Bastion, Virus, and Chronos (feel, numbers, electric fence & rewind visuals) and tune values as desired.
+- Recommended model: Gemini 4 Neon (Medium) for tuning/UI tweaks; Gemini 4 Neon (High) for major new systems or multiplayer backend.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (pending commit step).

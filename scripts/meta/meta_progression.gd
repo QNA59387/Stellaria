@@ -149,6 +149,27 @@ const SHIP_STAT_ROTATION := {
 		{"stat": "crit_dmg", "step": 0.06},
 		{"stat": "ult", "step": 0.04},
 	],
+	"bastion": [
+		{"stat": "damage", "step": 0.024},
+		{"stat": "shield", "step": 12.0},
+		{"stat": "rate", "step": 0.019},
+		{"stat": "hp", "step": 11.0},
+		{"stat": "ult", "step": 0.038},
+	],
+	"virus": [
+		{"stat": "damage", "step": 0.024},
+		{"stat": "rate", "step": 0.021},
+		{"stat": "perk", "step": 0.04},
+		{"stat": "crit_dmg", "step": 0.055},
+		{"stat": "ult", "step": 0.04},
+	],
+	"chronos": [
+		{"stat": "damage", "step": 0.025},
+		{"stat": "rate", "step": 0.021},
+		{"stat": "crit", "step": 0.014},
+		{"stat": "dash", "step": 0.045},
+		{"stat": "ult", "step": 0.04},
+	],
 }
 
 static func level_step_scale(target_level: int) -> float:

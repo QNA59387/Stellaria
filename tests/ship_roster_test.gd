@@ -16,18 +16,18 @@ func check(ok: bool, message: String) -> void:
 	if not ok: failures += 1; push_error(message)
 func _initialize() -> void: call_deferred("verify")
 
-const NEW_SHIPS := ["swarm", "lumen", "mirror", "reaper", "oracle", "phantom", "graviton", "spectre", "nova_core", "valkyrie", "eclipse"]
-const DEFERRED_UPGRADES := ["nova_core", "valkyrie", "eclipse"]
+const NEW_SHIPS := ["swarm", "lumen", "mirror", "reaper", "oracle", "phantom", "graviton", "spectre", "nova_core", "valkyrie", "eclipse", "bastion", "virus", "chronos"]
+const DEFERRED_UPGRADES := []
 ## Dash cells by ship (docs/ai/MOBILE_PLAN.md "Agreed ship designs"; 스위프트 5 with 가속 항행, 팬텀 5 with 연속 섬광).
 const CELLS := {"orion": 3, "flare": 3, "splitter": 3, "titan": 2, "swift": 4, "piercer": 3, "lumen": 3, "swarm": 3, "graviton": 3,
-	"mirror": 3, "phantom": 4, "spectre": 3, "reaper": 3, "oracle": 3, "nova_core": 3, "valkyrie": 3, "eclipse": 3}
+	"mirror": 3, "phantom": 4, "spectre": 3, "reaper": 3, "oracle": 3, "nova_core": 3, "valkyrie": 3, "eclipse": 3, "bastion": 3, "virus": 3, "chronos": 4}
 
 func verify() -> void:
 	var short: Dictionary = load("res://scripts/ui/ship_select.gd").SHORT
 	var ult_colours: Dictionary = load("res://scripts/ui/icons.gd").ULT_COLORS
 	var sounds: Dictionary = load("res://assets/audio/sfx/director.gd").EVENT_MAP
 	var flames: Dictionary = load("res://scripts/ui/ship_art.gd").FLAMES
-	check(Ships.ids().size() == 17, "seventeen ships (%d)" % Ships.ids().size())
+	check(Ships.ids().size() == 20, "twenty ships (%d)" % Ships.ids().size())
 	for id: String in Ships.ids():
 		var ship: Dictionary = Ships.by_id(id)
 		for key: String in ["name", "role", "attr", "desc", "pros", "cons", "mods", "ultimate", "style"]: check(ship.has(key), "%s: %s" % [id, key])

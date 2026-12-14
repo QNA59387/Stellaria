@@ -30,7 +30,7 @@ const FORTRESS_STORE_MULTIPLIER := 2.5
 const FORTRESS_RAM_GAP := 0.2
 const FORTRESS_RAM_CHARGE := 0.40
 ## Ultimate charge by ship (user request 2026-10-22: by how much each ultimate is worth): the strongest fill slowest.
-const CHARGE_RATE := {"orion": 1.30, "flare": 0.85, "splitter": 1.0, "titan": 0.90, "swift": 0.75, "piercer": 0.95, "nova_core": 0.425, "valkyrie": 1.25, "eclipse": 0.90}
+const CHARGE_RATE := {"orion": 1.30, "flare": 0.85, "splitter": 1.0, "titan": 0.90, "swift": 0.75, "piercer": 0.95, "nova_core": 0.425, "valkyrie": 1.25, "eclipse": 0.90, "bastion": 0.90, "virus": 0.95, "chronos": 0.90}
 ## 태양 폭발's buffs while it burns (user request 2026-10-22).
 const FIRE_RATE_BONUS := 0.3
 const FIRE_SPEED_BONUS := 0.25

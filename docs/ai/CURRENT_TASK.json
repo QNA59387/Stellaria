@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Reworked Zephyr SU1 (+30% distance/+40% dmg), SU2 (all attacks within 1s crit +100%), SU4 (nearest-only afterimage decoy lure), and allowed Korean/English/digits (2..12 chars) for ranking nicknames on claude/project-thread-3jk0w6.",
+    "scope": "Expanded roster 17 -> 20 ships with Bastion (10,000C), Virus (6,000C), and Chronos (600★), including luxury coin-ship voucher gating, full SU1..5, perks, 36 level traits, silhouettes, 20-ship hangar scroll UI, and unit tests on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

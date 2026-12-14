@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]], "graviton": [[-14.0, -6.0, 0.9], [-14.0, 6.0, 0.9]], "spectre": [[-13.0, 0.0, 0.95]], "nova_core": [[-14.0, -5.0, 1.1], [-14.0, 5.0, 1.1]], "valkyrie": [[-13.0, -7.0, 1.0], [-13.0, 7.0, 1.0]], "eclipse": [[-14.0, -4.0, 1.05], [-14.0, 4.0, 1.05]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]], "graviton": [[-14.0, -6.0, 0.9], [-14.0, 6.0, 0.9]], "spectre": [[-13.0, 0.0, 0.95]], "nova_core": [[-14.0, -5.0, 1.1], [-14.0, 5.0, 1.1]], "valkyrie": [[-13.0, -7.0, 1.0], [-13.0, 7.0, 1.0]], "eclipse": [[-14.0, -4.0, 1.05], [-14.0, 4.0, 1.05]], "bastion": [[-14.0, -7.5, 0.95], [-14.0, 7.5, 0.95]], "virus": [[-13.0, 0.0, 1.0]], "chronos": [[-14.0, -4.5, 1.0], [-14.0, 4.5, 1.0]],
 }
 static var _textures := {}
 
@@ -122,6 +122,9 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"phantom": _phantom(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"graviton": _graviton(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"spectre": _spectre(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"bastion": _bastion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"virus": _virus(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"chronos": _chronos(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -404,3 +407,49 @@ static func _piercer(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, ti
 	canvas.draw_line(at + f * 22.0, at + f * 33.0, Color(neon, 1.0), 2.4, true)
 	_glow(canvas, at + f * 31.0, 10.0, Color(neon, 0.55))
 	_cockpit(canvas, at + f * 4.0, f, s, 10.0, 4.5, white, Color("c9a8ff"))
+
+## 배스천: heavy fortress carrier with twin turret pylons and a broad hexagonal armoured prow.
+static func _bastion(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 14.0 + s * 7.5 * k, f, s, flare * 0.95, time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var pylon := PackedVector2Array([at + f * 12.0 + s * 10.0 * k, at + f * 7.0 + s * 20.0 * k, at - f * 11.0 + s * 19.0 * k, at - f * 13.0 + s * 10.0 * k])
+		_fill(canvas, pylon, mid if k > 0 else shade)
+		_edge(canvas, pylon, Color(neon, 0.95))
+		canvas.draw_circle(at + f * 2.0 + s * 15.0 * k, 3.0, Color.WHITE if white else Color(flame, 0.95))
+	var core := PackedVector2Array([at + f * 20.0 + s * 6.0, at + f * 10.0 + s * 12.0, at - f * 12.0 + s * 11.0, at - f * 15.0, at - f * 12.0 - s * 11.0, at + f * 10.0 - s * 12.0, at + f * 20.0 - s * 6.0])
+	_fill(canvas, core, hull)
+	_fill(canvas, PackedVector2Array([core[0], core[1], core[2], core[3]]), mid)
+	_edge(canvas, core, Color(neon, 0.98), 1.5)
+	canvas.draw_arc(at + f * 1.0, 6.0, 0.0, TAU, 18, Color(neon, 0.9), 1.5, true)
+	_cockpit(canvas, at + f * 10.0, f, s, 9.0, 5.5, white, Color("7ef2ff"))
+
+## 바이러스: sharp bio-hacker needle with serrated data wings and pulsing emerald malware nodes.
+static func _virus(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	_flame(canvas, at - f * 13.0, f, s, flare * 1.0, time, flame, 0.0)
+	for k: float in [-1.0, 1.0]:
+		var wing := PackedVector2Array([at + f * 6.0 + s * 4.0 * k, at + f * 14.0 + s * 14.0 * k, at - f * 6.0 + s * 19.0 * k, at - f * 14.0 + s * 11.0 * k, at - f * 9.0 + s * 4.0 * k])
+		_fill(canvas, wing, mid if k > 0 else shade)
+		_edge(canvas, wing, Color(neon, 0.95))
+		var pulse := 0.55 + 0.45 * sin(time * 7.0 + k)
+		canvas.draw_circle(at + f * 2.0 + s * 12.5 * k, 2.2, Color(neon, pulse) if not white else Color.WHITE)
+	var body := PackedVector2Array([at + f * 25.0, at + f * 7.0 + s * 6.0, at - f * 12.0 + s * 4.5, at - f * 14.0, at - f * 12.0 - s * 4.5, at + f * 7.0 - s * 6.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2], body[3]]), mid)
+	_edge(canvas, body, Color(neon, 0.98))
+	_cockpit(canvas, at + f * 6.0, f, s, 10.0, 4.5, white, Color("7dffb0"))
+
+## 크로노스: sleek hourglass wing frame with a rotating chrono-dial ring at its heart.
+static func _chronos(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 14.0 + s * 4.5 * k, f, s, flare * 1.0, time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var crescent := PackedVector2Array([at + f * 16.0 + s * 9.0 * k, at + f * 4.0 + s * 19.0 * k, at - f * 13.0 + s * 16.0 * k, at - f * 6.0 + s * 8.0 * k])
+		_fill(canvas, crescent, mid if k > 0 else shade)
+		_edge(canvas, crescent, Color(neon, 0.95))
+	var body := PackedVector2Array([at + f * 24.0, at + f * 8.0 + s * 5.5, at - f * 13.0 + s * 5.0, at - f * 13.0 - s * 5.0, at + f * 8.0 - s * 5.5])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2], at - f * 12.0]), mid)
+	_edge(canvas, body, Color(neon, 0.95))
+	var dial := at + f * 1.0
+	canvas.draw_arc(dial, 7.5, time * 2.0, time * 2.0 + PI * 1.4, 20, Color(neon, 0.95), 1.8, true)
+	canvas.draw_line(dial, dial + (f * cos(time * 3.0) + s * sin(time * 3.0)) * 5.5, Color.WHITE, 1.4, true)
+	_cockpit(canvas, at + f * 10.0, f, s, 9.0, 4.5, white, Color("b8f0ff"))

@@ -659,6 +659,36 @@ const SHIP_PERKS := {
 			{"id": "perk_eclipse_30b", "name": "황혼의 장막", "description": "치명 피해를 막고 주변에 3초간 지속되는 이클립스 장판(강력한 지속 피해 + 이클립스 표식)을 펼친 뒤 체력 50%로 부활. 120초마다 다시 충전"},
 		],
 	},
+	"bastion": {
+		20: [
+			{"id": "perk_bastion_20a", "name": "과전압 울타리", "description": "전기 울타리에 닿은 적에게 2초간 받는 피해 +20% 취약 부여"},
+			{"id": "perk_bastion_20b", "name": "충격파 배치", "description": "포탑을 새로 설치할 때마다 보호막 +6 회복 및 반경 120 충격파 (공격력 140%)"},
+		],
+		30: [
+			{"id": "perk_bastion_30a", "name": "쌍열 레이저 포대", "description": "모든 고정 포탑의 사격이 적을 관통하는 쌍열 레이저 빔(각 65% 피해)으로 진화"},
+			{"id": "perk_bastion_30b", "name": "긴급 방어 프로토콜", "description": "치명 피해를 막고 화면 적 탄환 소거 + 보호막 100% 복구 + 주변에 포탑 3대 즉시 전개 후 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
+	"virus": {
+		20: [
+			{"id": "perk_virus_20a", "name": "멀티스레드 패킷", "description": "4번째 사격마다 3갈래 관통 데이터 펄스 발사 (모두 악성코드 부여)"},
+			{"id": "perk_virus_20b", "name": "데이터 흡수", "description": "우클릭 [강제 실행]으로 폭파한 적 1명당 체력 +1.5 · 보호막 +2 회복 (최대 18)"},
+		],
+		30: [
+			{"id": "perk_virus_30a", "name": "연쇄 트로이목마", "description": "악성코드 최대 중첩 적이 처치되면 별도 쿨타임 없이 120% 위력으로 즉시 자동 폭파 (반경 125)"},
+			{"id": "perk_virus_30b", "name": "시스템 복구 백업", "description": "치명 피해를 막고 반경 360 내 적 탄환을 아군 파편으로 역해킹하며 주변 적에게 악성코드 최대 중첩을 주입한 뒤 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
+	"chronos": {
+		20: [
+			{"id": "perk_chronos_20a", "name": "시간 교차 사격", "description": "본체와 과거 분신이 1초 이내에 같은 적을 적중하면 시간 파열 추가 피해 (공격력 140%)"},
+			{"id": "perk_chronos_20b", "name": "위상 충전", "description": "우클릭 [시간 도약] 사용 시 보호막 +18 회복 및 대쉬 스태미나 0.5칸 충전"},
+		],
+		30: [
+			{"id": "perk_chronos_30a", "name": "시공의 창", "description": "모든 과거 분신의 탄환이 관통 3회 크로노 랜스로 진화하며 분신 피해 +35%"},
+			{"id": "perk_chronos_30b", "name": "시간 되감기 부활", "description": "치명 피해를 막고 3초 전 과거 분신 위치로 즉시 도약하며 1.5초 무적 + 반경 220 대형 빙결 폭발 후 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
 }
 
 ## A ship's perk pairs by level key (10, 20, 30): tier 10 shared unless the ship has its own, tiers 20 and 30 the ship's own.
