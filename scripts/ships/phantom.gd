@@ -486,8 +486,9 @@ func ultimate() -> void:
 	_ult_hull = PackedVector2Array()
 	_ult_path_tick = 0.0
 	_ult_blinks_done = 0
-	# Leave the 1st mark right where Zephyr casts the ultimate
+	# Leave the 1st mark right where Zephyr casts the ultimate & refill stamina to full
 	_add_ult_mark(Vector2(s.player))
+	s.stamina = float(s.max_stamina())
 	s.invincible = maxf(float(s.invincible), ULT_TIME + 0.1)
 
 func _add_ult_mark(at: Vector2) -> void:

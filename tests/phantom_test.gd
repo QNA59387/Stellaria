@@ -140,8 +140,9 @@ func verify() -> void:
 	for k in 4: crowd.append(rock(s, Vector2(300 + 220 * k, 250)))
 	var boss: Dictionary = s.spawn_enemy(Vector2(640, 150), 13)
 	boss.max_hp = 1.0e8; boss.hp = 1.0e8
+	s.stamina = 0.0
 	s.ult_charge = s.Ultimates.MAX
-	check(s.try_ultimate() and s.invincible >= Phantom.ULT_TIME, "천 개의 섬광: untouchable for 3 s")
+	check(s.try_ultimate() and s.invincible >= Phantom.ULT_TIME and is_equal_approx(float(s.stamina), float(s.max_stamina())), "천 개의 섬광: untouchable for 3 s and refills stamina to full")
 	step(s, 0.5, false)
 	check(absi(m.ult_left_blinks - (Phantom.ULT_BLINKS - 7)) <= 1, "a blink every 0.075 s (%d left after 0.5 s)" % m.ult_left_blinks)
 	check(is_equal_approx(Phantom.ULT_TIME / float(Phantom.ULT_BLINKS), 0.075) and is_equal_approx(Phantom.ULT_DAMAGE * Phantom.ULT_BLINKS, 36.0), "40 blinks of 90%: the old 3600% in all")
