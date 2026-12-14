@@ -2574,3 +2574,23 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Implement Bundle B.2 D6 Mobile-Game-Style Lobby UI (`P8-00/01`) with live floating ship, large center Battle tab, Minecraft Nether Star gem icon, and all meta tabs/modals.
 - Recommended model: Gemini 4 Neon (High).
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).
+
+## 2026-12-14 — P8-00/01 D6 mobile-style lobby UI — Antigravity (Gemini 4 Neon, High)
+
+- Objective: Implement the user-approved D6 Mobile-Game-Style Lobby UI (large elevated center Battle tab in 5-tab bottom bar, 2 currencies Coins + Minecraft Nether Star Gems, glowing hexagon portal with live floating selected ship, scanline launch button, quick-icon rails, and full Base Upgrades / Skill Tree / Hangar / Daily Shop & Themes / Chests / Achievements UI), visually inspect all screens via hidden desktop capture, and pass full 152-suite regression.
+- Completed:
+  - `scripts/ui/lobby_theme.gd`: UI component kit (5 active themes, golden Coin icon, Minecraft Nether Star 8-ray crystalline Gem icon with shimmer, notched Ticket icon, glowing neon `HexPortal` with live floating `Visuals.ship`, and `ScanlineButton` with glowing scanlines and crisp top-layer text).
+  - `scripts/ui/main_menu.gd`: Full lobby shell preserving every `ui_input_gate_test` / `foundation_test` contract (`open_button` = `"게임 시작  /  ENTER"`, `entries` inside `1280x720`, explicit DOWN focus chain `open_button -> 대결 -> 협동 -> 랭킹`, hotkeys `R`/`T`/`ENTER`/`ESC`).
+  - Interactive sub-tabs & modals: `scripts/ui/tab_base_upgrades.gd` (16-stat 4x4 grid + random coin/ticket draw + legal probability disclosure modal), `scripts/ui/tab_skill_tree.gd` (4 branches × 10 nodes + 5 presets + 10-gem reset), `scripts/ui/tab_hangar.gd` (14 ships + coin/gem/ach unlocks + Lv.1..30 XP bar + 5 Start Upgrade slots w/ Lv.10/20 unlock status), `scripts/ui/tab_shop.gd` (6-slot daily shop w/ 50% OFF highlight + targeted gem upgrades + 5 UI themes + PC free daily rewards), `scripts/ui/modal_chests.gd`, `scripts/ui/modal_achievements.gd`.
+  - Visual verification via `tests/Run-Hidden.ps1` + `tests/lobby_capture.gd` (6 screens captured on RTX 5070 Vulkan; caught and fixed `ScanlineButton` text layering and `HexPortal` ship framing, re-captured and verified clean).
+  - Added `tests/lobby_ui_test.gd` (22 checks).
+- Files changed: `scripts/ui/{lobby_theme,tab_base_upgrades,tab_skill_tree,tab_hangar,tab_shop,modal_chests,modal_achievements}.gd` (new), `scripts/ui/main_menu.gd`, `tests/{lobby_ui_test,lobby_capture}.gd` (new), `docs/ai/{HANDOFF_LOG,PROJECT_STATE,TASKS,CURRENT_TASK}.*`.
+- Tests performed:
+  - Full headless regression `tests/run_all.sh -j 6 -t 360` (`validation/regress/20261214-150028`): **152 suites, 6,956 checks, 0 flaky** (only pre-existing `perf_boss_pixel_test`, `special_click_test`, plus `foundation_test` which expected `"게임 시작"` prefix on `open_button` -> fixed immediately).
+  - Re-ran after 1-line button text fix: `foundation_test` PASS (0 failures), `ui_input_gate_test` 119/0, `lobby_ui_test` 22/0, `meta_system_test` 69/0, `ship_branch_lint_test` 16/0, `operational_ui_test` 94/0, `theme_render_test` 63/0.
+- Results: All automated tests, ship-branch lint, snapshot parity (`129/0`), and hidden visual captures pass cleanly.
+- Known issues: None.
+- Not verified: Human live playtest of the lobby flow and balance feel; remaining unapproved PC single-player design packets are `P4-03..05` (D2 Impossible Bosses) and `P8-09` (D8 84 Ship Level Traits).
+- Recommended next action: User reviews screenshots & playtests Bundles A & B, then approves D2 (Impossible Bosses) / D8 (84 Ship Level Traits) if desired.
+- Recommended model: User review & playtest next; then Gemini 4 Neon (High) or Claude Opus.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (local `AGENTS.md`/`CLAUDE.md` kept unstaged).

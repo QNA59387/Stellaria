@@ -1,0 +1,306 @@
+extends Control
+## Tab 3: Hangar / Ships screen — 14-ship roster with coin/gem/achievement unlocks,
+## live floating ship preview, Lv.1..30 XP bar, passive level bonuses, and all 5 Start Upgrade
+## slots showing real Lv.10 & Lv.20 unlock status.
+
+const LobbyTheme = preload("res://scripts/ui/lobby_theme.gd")
+const Fonts = preload("res://scripts/ui/fonts.gd")
+const Ships = preload("res://scripts/core/ships.gd")
+const StartUpgrades = preload("res://scripts/core/start_upgrades.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
+const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
+const Achievements = preload("res://scripts/meta/achievements.gd")
+const Badges = preload("res://scripts/meta/badges.gd")
+
+signal meta_changed
+signal ship_equipped(ship_id: String)
+
+var _selected := "orion"
+var _roster_grid: GridContainer
+var _portal: Control
+var _name_lbl: Label
+var _role_lbl: Label
+var _lv_lbl: Label
+var _xp_bar: ProgressBar
+var _passive_lbl: Label
+var _action_row: HBoxContainer
+var _status_lbl: Label
+var _su_box: VBoxContainer
+var _ult_lbl: Label
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_selected = App.selected_ship
+	_build()
+	refresh()
+
+func _build() -> void:
+	var pal := LobbyTheme.palette(App.profile)
+	var root_row := HBoxContainer.new()
+	root_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_row.offset_left = 22
+	root_row.offset_right = -22
+	root_row.offset_top = 10
+	root_row.offset_bottom = -10
+	root_row.add_theme_constant_override("separation", 14)
+	add_child(root_row)
+
+	# Left: 14-ship 2-column grid
+	var left_panel := PanelContainer.new()
+	left_panel.custom_minimum_size = Vector2(310, 0)
+	left_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), Color(pal.accent, 0.5), 2, 12, 10, 10))
+	root_row.add_child(left_panel)
+
+	var lcol := VBoxContainer.new()
+	lcol.add_theme_constant_override("separation", 6)
+	left_panel.add_child(lcol)
+	var lhead := Label.new()
+	lhead.text = "기체 목록 (14종)"
+	lhead.add_theme_font_override("font", Fonts.ui_bold())
+	lhead.add_theme_font_size_override("font_size", 17)
+	lhead.add_theme_color_override("font_color", pal.accent2)
+	lcol.add_child(lhead)
+
+	_roster_grid = GridContainer.new()
+	_roster_grid.columns = 2
+	_roster_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_roster_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roster_grid.add_theme_constant_override("h_separation", 6)
+	_roster_grid.add_theme_constant_override("v_separation", 6)
+	lcol.add_child(_roster_grid)
+
+	# Center: Ship Hero Showcase + Level + Unlock/Equip CTA
+	var mid_panel := PanelContainer.new()
+	mid_panel.custom_minimum_size = Vector2(350, 0)
+	mid_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.88), Color(pal.accent2, 0.55), 2, 12, 14, 12))
+	root_row.add_child(mid_panel)
+
+	var mcol := VBoxContainer.new()
+	mcol.add_theme_constant_override("separation", 8)
+	mid_panel.add_child(mcol)
+
+	_portal = LobbyTheme.HexPortal.new()
+	_portal.custom_minimum_size = Vector2(260, 210)
+	_portal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mcol.add_child(_portal)
+
+	_name_lbl = Label.new()
+	_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_name_lbl.add_theme_font_size_override("font_size", 24)
+	_name_lbl.add_theme_color_override("font_color", Color.WHITE)
+	mcol.add_child(_name_lbl)
+
+	_role_lbl = Label.new()
+	_role_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_role_lbl.add_theme_font_size_override("font_size", 14)
+	_role_lbl.add_theme_color_override("font_color", pal.accent2)
+	mcol.add_child(_role_lbl)
+
+	_lv_lbl = Label.new()
+	_lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lv_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_lv_lbl.add_theme_font_size_override("font_size", 15)
+	_lv_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
+	mcol.add_child(_lv_lbl)
+
+	_xp_bar = ProgressBar.new()
+	_xp_bar.custom_minimum_size = Vector2(0, 12)
+	_xp_bar.show_percentage = false
+	mcol.add_child(_xp_bar)
+
+	_passive_lbl = Label.new()
+	_passive_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_passive_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_passive_lbl.add_theme_font_size_override("font_size", 13)
+	_passive_lbl.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96))
+	mcol.add_child(_passive_lbl)
+
+	_action_row = HBoxContainer.new()
+	_action_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_action_row.add_theme_constant_override("separation", 8)
+	mcol.add_child(_action_row)
+
+	_status_lbl = Label.new()
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status_lbl.add_theme_font_size_override("font_size", 13)
+	_status_lbl.add_theme_color_override("font_color", Color("7dffb0"))
+	mcol.add_child(_status_lbl)
+
+	# Right: 5 Start Upgrade Slots (Lv.10 / Lv.20) + Ultimate info
+	var right_panel := PanelContainer.new()
+	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_panel.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), Color(pal.accent, 0.55), 2, 12, 14, 12))
+	root_row.add_child(right_panel)
+
+	var rcol := VBoxContainer.new()
+	rcol.add_theme_constant_override("separation", 8)
+	right_panel.add_child(rcol)
+
+	var rhead := Label.new()
+	rhead.text = "시작 업그레이드 5종 (4번 Lv.10 · 5번 Lv.20 해금)"
+	rhead.add_theme_font_override("font", Fonts.ui_bold())
+	rhead.add_theme_font_size_override("font_size", 16)
+	rhead.add_theme_color_override("font_color", pal.accent2)
+	rcol.add_child(rhead)
+
+	_su_box = VBoxContainer.new()
+	_su_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_su_box.add_theme_constant_override("separation", 6)
+	rcol.add_child(_su_box)
+
+	_ult_lbl = Label.new()
+	_ult_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ult_lbl.add_theme_font_size_override("font_size", 13)
+	_ult_lbl.add_theme_color_override("font_color", Color("ffdca8"))
+	rcol.add_child(_ult_lbl)
+
+func refresh() -> void:
+	var pal := LobbyTheme.palette(App.profile)
+	for c: Node in _roster_grid.get_children(): c.queue_free()
+	for ship: Dictionary in Ships.SHIPS:
+		var sid := String(ship.id)
+		var owned := App.is_ship_unlocked(sid)
+		var lv := MetaProgression.ship_level(App.profile, sid)
+		var neon: Color = ship.style.get("neon", pal.accent2)
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var tag := ("Lv.%d" % lv) if owned else _lock_tag(sid)
+		var equipped_mark := " ★" if sid == App.selected_ship else ""
+		btn.text = "%s%s\n%s" % [String(ship.name), equipped_mark, tag]
+		var sel := sid == _selected
+		var bg := Color(neon, 0.28) if sel else (Color(pal.bg, 0.85) if owned else Color(0.08, 0.08, 0.14, 0.7))
+		var bd := neon if sel else (Color(neon, 0.5) if owned else Color(0.45, 0.45, 0.55, 0.4))
+		LobbyTheme.style_button(btn, bg, bd, Color.WHITE if owned else Color(0.7, 0.72, 0.82), 8, 13)
+		btn.pressed.connect(func() -> void:
+			_selected = sid
+			_status_lbl.text = ""
+			refresh())
+		_roster_grid.add_child(btn)
+
+	var ship := Ships.by_id(_selected)
+	var owned := App.is_ship_unlocked(_selected)
+	var lv := MetaProgression.ship_level(App.profile, _selected)
+	var xp := MetaProgression.ship_xp(App.profile, _selected)
+	var need := MetaProgression.ship_xp_need(lv)
+	_portal.set("accent", ship.style.get("neon", pal.accent2))
+	_portal.set("accent2", pal.accent)
+	_portal.call("set_ship", _selected)
+	_name_lbl.text = String(ship.name)
+	_role_lbl.text = "%s  ·  %s 속성" % [String(ship.role), String(ship.attr)]
+	_lv_lbl.text = "기체 Lv.%d / 30  (%s)" % [lv, "MAX" if need <= 0 else "%d / %d XP" % [xp, need]]
+	_xp_bar.max_value = float(maxi(1, need))
+	_xp_bar.value = float(need if need <= 0 else xp)
+	var mods := MetaProgression.ship_level_mods(lv)
+	if mods.is_empty():
+		_passive_lbl.text = "레벨 보너스: Lv.2부터 공격력·체력·보호막·공속 상승 (SP %d점 기여)" % lv
+	else:
+		_passive_lbl.text = "레벨 보너스: 공격 +%.1f%% · 체력 +%.0f · 보호막 +%.0f · 공속 +%.1f%% (SP %d점)" % [
+			float(mods.damage) * 100.0, float(mods.hp), float(mods.shield), float(mods.rate) * 100.0, lv]
+
+	for c: Node in _action_row.get_children(): c.queue_free()
+	if owned:
+		var eq := Button.new()
+		eq.custom_minimum_size = Vector2(240, 44)
+		var is_cur := _selected == App.selected_ship
+		eq.text = "현재 출격 기체" if is_cur else "대표 기체로 장착"
+		eq.disabled = is_cur
+		LobbyTheme.style_button(eq, Color(pal.accent, 0.45), pal.accent2, Color.WHITE, 9, 16)
+		eq.pressed.connect(func() -> void:
+			App.remember_ship(_selected)
+			_status_lbl.text = "%s 기체를 대표 기체로 장착했습니다!" % String(ship.name)
+			refresh()
+			ship_equipped.emit(_selected))
+		_action_row.add_child(eq)
+	else:
+		var info := Economy.unlock_info(_selected)
+		var kind := String(info.kind)
+		if kind == "coin":
+			var bc := Button.new()
+			bc.custom_minimum_size = Vector2(145, 44)
+			bc.text = "코인 %s" % Badges.with_commas(int(info.coins))
+			bc.disabled = int(App.profile.get("coins", 0)) < int(info.coins)
+			LobbyTheme.style_button(bc, Color("3c2f10"), Color("f6c343"), Color("ffeaa0"), 8, 15)
+			bc.pressed.connect(_buy_selected.bind("coins"))
+			_action_row.add_child(bc)
+			var bg := Button.new()
+			bg.custom_minimum_size = Vector2(145, 44)
+			bg.text = "보석 %d★" % int(info.gems)
+			bg.disabled = int(App.profile.get("gems", 0)) < int(info.gems)
+			LobbyTheme.style_button(bg, Color("1d244a"), Color("8fd8ff"), Color("d8f4ff"), 8, 15)
+			bg.pressed.connect(_buy_selected.bind("gems"))
+			_action_row.add_child(bg)
+		elif kind == "gem":
+			var bg := Button.new()
+			bg.custom_minimum_size = Vector2(220, 44)
+			bg.text = "보석 %d★ 해금" % int(info.gems)
+			bg.disabled = int(App.profile.get("gems", 0)) < int(info.gems)
+			LobbyTheme.style_button(bg, Color("1d244a"), Color("8fd8ff"), Color("d8f4ff"), 8, 16)
+			bg.pressed.connect(_buy_selected.bind("gems"))
+			_action_row.add_child(bg)
+		else:
+			var ach := Achievements.by_id(String(info.ach))
+			var albl := Label.new()
+			albl.text = "업적 해금: %s" % String(ach.get("desc", "특수 업적 달성"))
+			albl.add_theme_font_size_override("font_size", 14)
+			albl.add_theme_color_override("font_color", Color("ff9e5e"))
+			_action_row.add_child(albl)
+
+	# 5 Start Upgrade Slots
+	for c: Node in _su_box.get_children(): c.queue_free()
+	var ups := StartUpgrades.of(_selected)
+	for i in ups.size():
+		var u: Dictionary = ups[i]
+		var req_lv := StartUpgrades.unlock_level_of(u, i)
+		var u_open := StartUpgrades.unlocked(_selected, String(u.id), lv, App.unlock_all_ships)
+		var card := PanelContainer.new()
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var bd: Color = Color("ffdf7a") if req_lv >= 20 else (Color(pal.accent2) if req_lv >= 10 else Color(pal.accent, 0.45))
+		if not u_open: bd = Color(0.45, 0.45, 0.55, 0.45)
+		card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.bg, 0.85 if u_open else 0.55), bd, 2 if req_lv >= 10 else 1, 8, 10, 6))
+		_su_box.add_child(card)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 2)
+		card.add_child(v)
+		var h := HBoxContainer.new()
+		v.add_child(h)
+		var t := Label.new()
+		t.text = "%d. %s" % [i + 1, String(u.name)]
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_theme_font_override("font", Fonts.ui_bold())
+		t.add_theme_font_size_override("font_size", 15)
+		t.add_theme_color_override("font_color", Color.WHITE if u_open else Color(0.65, 0.68, 0.78))
+		h.add_child(t)
+		var badge := Label.new()
+		badge.text = ("해금됨" if u_open else "잠김 · Lv.%d" % req_lv) if req_lv > 1 else "기본"
+		badge.add_theme_font_size_override("font_size", 12)
+		badge.add_theme_color_override("font_color", Color("7dffb0") if u_open else Color("ff8090"))
+		h.add_child(badge)
+		var d := Label.new()
+		d.text = String(u.desc)
+		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		d.add_theme_font_size_override("font_size", 12)
+		d.add_theme_color_override("font_color", Color(0.84, 0.88, 0.96) if u_open else Color(0.58, 0.6, 0.7))
+		v.add_child(d)
+
+	_ult_lbl.text = "궁극기 · " + Ships.ultimate_text(_selected)
+
+func _lock_tag(sid: String) -> String:
+	var info := Economy.unlock_info(sid)
+	var k := String(info.kind)
+	if k == "coin": return "🔒 %sC" % Badges.with_commas(int(info.coins))
+	if k == "gem": return "🔒 %d★" % int(info.gems)
+	return "🔒 업적"
+
+func _buy_selected(currency: String) -> void:
+	var res := Economy.buy_ship(App.profile, _selected, currency)
+	if bool(res.ok):
+		App.remember_ship(_selected)
+		_status_lbl.text = "기체 해금 및 장착 완료! (공용 SP +1)"
+		refresh()
+		meta_changed.emit()
+		ship_equipped.emit(_selected)
+	else:
+		_status_lbl.text = String(res.reason)

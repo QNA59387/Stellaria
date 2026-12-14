@@ -1,5 +1,9 @@
 extends Control
-## Menu shell; each launch creates an independent Run scene.
+## P8-00/01 D6 Mobile-Game-Style Lobby shell; each launch creates an independent Run scene.
+## Features: Top bar (Account Lv + 2 currencies: Coins & Minecraft Nether-Star Gems),
+## Bottom 5-tab nav bar with LARGE elevated center Battle tab, Center neon hexagon portal
+## with live floating selected ship, Difficulty & Coin Bonus cards, Neon scanline Launch CTA,
+## Left/Right quick-icon rails, and full Base Upgrades / Skill Tree / Hangar / Shop / Chests / Achievements UI.
 
 const Ranking = preload("res://scripts/ui/ranking.gd")
 const ShipSelect = preload("res://scripts/ui/ship_select.gd")
@@ -12,53 +16,101 @@ const AimPoint = preload("res://scripts/ui/aim_point.gd")
 const MusicDirector = preload("res://scripts/core/music_director.gd")
 const VersusSetup = preload("res://scripts/ui/versus_setup.gd")
 const CoopSetup = preload("res://scripts/ui/coop_setup.gd")
+const LobbyTheme = preload("res://scripts/ui/lobby_theme.gd")
+const TabBaseUpgrades = preload("res://scripts/ui/tab_base_upgrades.gd")
+const TabSkillTree = preload("res://scripts/ui/tab_skill_tree.gd")
+const TabHangar = preload("res://scripts/ui/tab_hangar.gd")
+const TabShop = preload("res://scripts/ui/tab_shop.gd")
+const ModalChests = preload("res://scripts/ui/modal_chests.gd")
+const ModalAchievements = preload("res://scripts/ui/modal_achievements.gd")
+const Ships = preload("res://scripts/core/ships.gd")
+const Difficulty = preload("res://scripts/core/difficulty.gd")
+const Economy = preload("res://scripts/meta/economy.gd")
+const MetaProgression = preload("res://scripts/meta/meta_progression.gd")
+const MetaProfile = preload("res://scripts/meta/meta_profile.gd")
+const Chests = preload("res://scripts/meta/chests.gd")
+const Achievements = preload("res://scripts/meta/achievements.gd")
+
+const FONT_TITLE := preload("res://assets/fonts/BlackHanSans-Regular.ttf")
+
 var open_button: Button
-var entries: CenterContainer
+var entries: Control
 var ranking: Control
 var ship_select: Control
 var display_panel: Control
+var guide: Control
+var versus_setup: Control
+var coop_setup: Control
+var chest_modal: Control
+var ach_modal: Control
 var menu_music: AudioStreamPlayer
 var pending_tutorial := false
 
+# Lobby state & dynamic references
+var active_tab := 2 # 0: 기본 강화, 1: 스킬 트리, 2: 전투 (center!), 3: 기체, 4: 상점
+var _bg_rect: ColorRect
+var _top_bar: PanelContainer
+var _bottom_bar: PanelContainer
+var _tab_title_lbl: Label
+var _acct_lv_lbl: Label
+var _acct_xp_bar: ProgressBar
+var _coin_pill: Control
+var _gem_pill: Control
+var _ticket_pill: Control
+var _content_host: Control
+var _battle_view: Control
+var _tab_views: Dictionary = {}
+var _nav_buttons: Array[Button] = []
+var _portal: Control
+var _ship_chip_btn: Button
+var _coin_bonus_lbl: Label
+var _diff_name_lbl: Label
+var _diff_mult_lbl: Label
+var _ach_btn: Button
+var _daily_btn: Button
+var _chest_btn: Button
+var _versus_btn: Button
+var _coop_btn: Button
+var _ranking_btn: Button
+var _guide_btn: Button
+var _display_btn: Button
+
 func _ready() -> void:
-	theme = Fonts.make_theme(24)
+	MetaProfile.ensure(App.profile)
+	theme = Fonts.make_theme(20)
 	_start_menu_music()
-	var background := ColorRect.new()
-	background.color = Color("040a14")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(background)
+	var pal := LobbyTheme.palette(App.profile)
+	_bg_rect = ColorRect.new()
+	_bg_rect.color = pal.bg
+	_bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg_rect)
 	add_child(Nebula.new())
-	entries = CenterContainer.new()
+
+	entries = Control.new()
+	entries.name = "LobbyEntries"
 	entries.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(entries)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(520, 0)
-	column.add_theme_constant_override("separation", 9)
-	entries.add_child(column)
-	var logo := TextureRect.new()
-	logo.texture = load("res://assets/ui/stellaria-menu-logo.png")
-	logo.custom_minimum_size = Vector2(520, 150)
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	column.add_child(logo)
-	var rule := ColorRect.new()
-	rule.custom_minimum_size = Vector2(0, 2)
-	rule.color = Color(0.28, 0.85, 1.0, 0.45)
-	column.add_child(rule)
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
-	column.add_child(gap)
-	open_button = _button(column, "게임 시작  /  ENTER", start_game)
-	open_button.set("primary", true)
-	open_button.custom_minimum_size = Vector2(520, 64)
-	_button(column, "대결  ·  봇 상대", open_versus)
-	_button(column, "협동  ·  봇과 함께", open_coop)
-	_button(column, "랭킹  /  R", open_ranking)
-	_button(column, "게임 안내  /  T", open_guide)
-	_button(column, "화면 설정", open_display)
-	_button(column, "종료", func() -> void: get_tree().quit())
+
+	var shell := Control.new()
+	shell.name = "LobbyShell"
+	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	entries.add_child(shell)
+
+	_build_top_bar(shell, pal)
+	_content_host = Control.new()
+	_content_host.name = "TabContent"
+	_content_host.position = Vector2(0, 56)
+	_content_host.size = Vector2(1280, 578)
+	shell.add_child(_content_host)
+
+	_build_battle_view(pal)
+	_build_bottom_nav(shell, pal)
+	_wire_focus_chain()
+	switch_tab(2)
+	_refresh_lobby()
 	open_button.grab_focus()
+
 	# Menus and gameplay use the same high-contrast aiming pointer.
 	var pointer_layer := CanvasLayer.new()
 	pointer_layer.layer = 100
@@ -69,6 +121,368 @@ func _ready() -> void:
 	pointer_layer.add_child(aim_point)
 	if "--capture-phase1" in OS.get_cmdline_user_args():
 		_capture()
+
+func _build_top_bar(parent: Control, pal: Dictionary) -> void:
+	_top_bar = PanelContainer.new()
+	_top_bar.position = Vector2(0, 0)
+	_top_bar.size = Vector2(1280, 56)
+	_top_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.94), Color(pal.accent, 0.45), 1, 0, 18, 6))
+	parent.add_child(_top_bar)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	_top_bar.add_child(row)
+
+	# Account Lv + XP bar
+	var acct_box := VBoxContainer.new()
+	acct_box.custom_minimum_size = Vector2(168, 0)
+	acct_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	acct_box.add_theme_constant_override("separation", 2)
+	row.add_child(acct_box)
+	_acct_lv_lbl = Label.new()
+	_acct_lv_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_acct_lv_lbl.add_theme_font_size_override("font_size", 14)
+	_acct_lv_lbl.add_theme_color_override("font_color", pal.accent2)
+	acct_box.add_child(_acct_lv_lbl)
+	_acct_xp_bar = ProgressBar.new()
+	_acct_xp_bar.custom_minimum_size = Vector2(160, 7)
+	_acct_xp_bar.show_percentage = false
+	acct_box.add_child(_acct_xp_bar)
+
+	_tab_title_lbl = Label.new()
+	_tab_title_lbl.text = "전투"
+	_tab_title_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_tab_title_lbl.add_theme_font_size_override("font_size", 20)
+	_tab_title_lbl.add_theme_color_override("font_color", Color.WHITE)
+	row.add_child(_tab_title_lbl)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+
+	# 2 Currencies: Coins + Minecraft Nether Star Gems (+ Tickets if > 0)
+	_coin_pill = LobbyTheme.CurrencyPill.new()
+	_coin_pill.set("kind", "coins")
+	_coin_pill.set("bg", pal.bg)
+	_coin_pill.set("accent", pal.accent)
+	row.add_child(_coin_pill)
+
+	_gem_pill = LobbyTheme.CurrencyPill.new()
+	_gem_pill.set("kind", "gems")
+	_gem_pill.set("bg", pal.bg)
+	_gem_pill.set("accent", pal.accent)
+	row.add_child(_gem_pill)
+
+	_ticket_pill = LobbyTheme.CurrencyPill.new()
+	_ticket_pill.set("kind", "tickets")
+	_ticket_pill.set("bg", pal.bg)
+	_ticket_pill.set("accent", pal.accent)
+	_ticket_pill.custom_minimum_size = Vector2(88, 36)
+	row.add_child(_ticket_pill)
+
+	var quit_btn := Button.new()
+	quit_btn.text = "종료"
+	quit_btn.custom_minimum_size = Vector2(68, 36)
+	LobbyTheme.style_button(quit_btn, Color("2e1424"), Color("ff5c77"), Color("ffd4dc"), 8, 14)
+	quit_btn.pressed.connect(func() -> void: get_tree().quit())
+	row.add_child(quit_btn)
+
+func _build_battle_view(pal: Dictionary) -> void:
+	_battle_view = Control.new()
+	_battle_view.name = "BattleTab"
+	_battle_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_content_host.add_child(_battle_view)
+
+	# --- LEFT QUICK-ICON RAIL ---
+	var left_rail := VBoxContainer.new()
+	left_rail.position = Vector2(36, 48)
+	left_rail.size = Vector2(194, 460)
+	left_rail.add_theme_constant_override("separation", 14)
+	_battle_view.add_child(left_rail)
+
+	_ach_btn = _rail_button(left_rail, "🏆  업적", Color("ffdf7a"), open_achievements)
+	_daily_btn = _rail_button(left_rail, "★  일일 보상", Color("8fd8ff"), func() -> void:
+		switch_tab(4)
+		if _tab_views.has(4): _tab_views[4].call("open_subtab", 3))
+	_versus_btn = _rail_button(left_rail, "대결  ·  봇 상대", Color("ff6c90"), open_versus)
+	_coop_btn = _rail_button(left_rail, "협동  ·  봇과 함께", Color("52f497"), open_coop)
+
+	# --- RIGHT QUICK-ICON RAIL ---
+	var right_rail := VBoxContainer.new()
+	right_rail.position = Vector2(1050, 48)
+	right_rail.size = Vector2(194, 460)
+	right_rail.add_theme_constant_override("separation", 14)
+	_battle_view.add_child(right_rail)
+
+	_chest_btn = _rail_button(right_rail, "🎁  상자함", Color("ffbe47"), open_chests)
+	_ranking_btn = _rail_button(right_rail, "랭킹  /  R", pal.accent2, open_ranking)
+	_guide_btn = _rail_button(right_rail, "게임 안내  /  T", Color("b59cff"), open_guide)
+	_display_btn = _rail_button(right_rail, "화면 설정", Color("a8b8d8"), open_display)
+
+	# --- CENTER HERO COLUMN (matching The Tower mobile reference + floating ship!) ---
+	var center := VBoxContainer.new()
+	center.position = Vector2(430, 8)
+	center.size = Vector2(420, 560)
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_theme_constant_override("separation", 9)
+	_battle_view.add_child(center)
+
+	var brand := Label.new()
+	brand.text = "STELLARIA"
+	brand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	brand.add_theme_font_override("font", FONT_TITLE)
+	brand.add_theme_font_size_override("font_size", 34)
+	brand.add_theme_color_override("font_color", Color("d2d8ff"))
+	brand.add_theme_color_override("font_outline_color", Color(pal.accent, 0.75))
+	brand.add_theme_constant_override("outline_size", 6)
+	center.add_child(brand)
+
+	# Glowing Hexagon Portal with currently selected ship floating live!
+	_portal = LobbyTheme.HexPortal.new()
+	_portal.custom_minimum_size = Vector2(260, 198)
+	_portal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	center.add_child(_portal)
+
+	# Ship quick-chip button right under the hexagon
+	_ship_chip_btn = Button.new()
+	_ship_chip_btn.custom_minimum_size = Vector2(260, 34)
+	_ship_chip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	LobbyTheme.style_button(_ship_chip_btn, Color(pal.panel, 0.92), pal.accent, Color.WHITE, 8, 15)
+	_ship_chip_btn.pressed.connect(func() -> void: switch_tab(3))
+	center.add_child(_ship_chip_btn)
+
+	# Total Coin Bonus Strip (matching reference's '총 코인 보너스' card)
+	var bonus_card := PanelContainer.new()
+	bonus_card.custom_minimum_size = Vector2(360, 48)
+	bonus_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bonus_card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.88), Color(pal.accent, 0.45), 1, 8, 14, 6))
+	center.add_child(bonus_card)
+	var bcol := VBoxContainer.new()
+	bcol.alignment = BoxContainer.ALIGNMENT_CENTER
+	bcol.add_theme_constant_override("separation", 1)
+	bonus_card.add_child(bcol)
+	var btitle := Label.new()
+	btitle.text = "총 코인 보너스"
+	btitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btitle.add_theme_font_size_override("font_size", 12)
+	btitle.add_theme_color_override("font_color", Color(0.74, 0.78, 0.92))
+	bcol.add_child(btitle)
+	_coin_bonus_lbl = Label.new()
+	_coin_bonus_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_coin_bonus_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_coin_bonus_lbl.add_theme_font_size_override("font_size", 16)
+	_coin_bonus_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
+	bcol.add_child(_coin_bonus_lbl)
+
+	# Difficulty Selector Card (< 보통 > + Coin Multiplier)
+	var diff_card := PanelContainer.new()
+	diff_card.custom_minimum_size = Vector2(360, 74)
+	diff_card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	diff_card.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.90), Color(pal.accent2, 0.45), 1, 8, 14, 6))
+	center.add_child(diff_card)
+	var dcol := VBoxContainer.new()
+	dcol.alignment = BoxContainer.ALIGNMENT_CENTER
+	dcol.add_theme_constant_override("separation", 2)
+	diff_card.add_child(dcol)
+	var dtitle := Label.new()
+	dtitle.text = "난이도"
+	dtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dtitle.add_theme_font_size_override("font_size", 12)
+	dtitle.add_theme_color_override("font_color", Color(0.74, 0.78, 0.92))
+	dcol.add_child(dtitle)
+	var drow := HBoxContainer.new()
+	drow.alignment = BoxContainer.ALIGNMENT_CENTER
+	drow.add_theme_constant_override("separation", 18)
+	dcol.add_child(drow)
+	var d_prev := Button.new()
+	d_prev.text = "◀"
+	d_prev.custom_minimum_size = Vector2(38, 28)
+	LobbyTheme.style_button(d_prev, Color(pal.bg, 0.85), Color(pal.accent2, 0.5), Color.WHITE, 6, 14)
+	d_prev.pressed.connect(_cycle_difficulty.bind(-1))
+	drow.add_child(d_prev)
+	_diff_name_lbl = Label.new()
+	_diff_name_lbl.custom_minimum_size = Vector2(130, 0)
+	_diff_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_diff_name_lbl.add_theme_font_override("font", Fonts.ui_bold())
+	_diff_name_lbl.add_theme_font_size_override("font_size", 18)
+	_diff_name_lbl.add_theme_color_override("font_color", Color.WHITE)
+	drow.add_child(_diff_name_lbl)
+	var d_next := Button.new()
+	d_next.text = "▶"
+	d_next.custom_minimum_size = Vector2(38, 28)
+	LobbyTheme.style_button(d_next, Color(pal.bg, 0.85), Color(pal.accent2, 0.5), Color.WHITE, 6, 14)
+	d_next.pressed.connect(_cycle_difficulty.bind(1))
+	drow.add_child(d_next)
+	_diff_mult_lbl = Label.new()
+	_diff_mult_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_diff_mult_lbl.add_theme_font_size_override("font_size", 13)
+	_diff_mult_lbl.add_theme_color_override("font_color", Color("ffdf7a"))
+	dcol.add_child(_diff_mult_lbl)
+
+	# Neon-Purple Scanline CTA Button (open_button)
+	open_button = LobbyTheme.ScanlineButton.new()
+	open_button.name = "StartButton"
+	open_button.text = "게임 시작  /  ENTER"
+	open_button.custom_minimum_size = Vector2(360, 56)
+	open_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	open_button.set("neon", pal.accent)
+	open_button.set("fill_col", Color(pal.panel, 0.96))
+	open_button.pressed.connect(start_game)
+	center.add_child(open_button)
+
+func _rail_button(parent: Node, label_text: String, col: Color, callback: Callable) -> Button:
+	var pal := LobbyTheme.palette(App.profile)
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(194, 58)
+	LobbyTheme.style_button(btn, Color(pal.panel, 0.90), Color(col, 0.72), Color.WHITE, 10, 15)
+	btn.pressed.connect(callback)
+	parent.add_child(btn)
+	return btn
+
+func _build_bottom_nav(parent: Control, pal: Dictionary) -> void:
+	_bottom_bar = PanelContainer.new()
+	_bottom_bar.position = Vector2(0, 642)
+	_bottom_bar.size = Vector2(1280, 78)
+	_bottom_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.96), Color(pal.accent, 0.55), 2, 0, 16, 4))
+	parent.add_child(_bottom_bar)
+
+	# 5 Tabs with LARGE elevated center Battle tab: [기본 강화] [스킬 트리] [⚔ 전투] [기체] [상점]
+	var specs := [
+		{"idx": 0, "text": "기본 강화", "x": 36.0, "w": 222.0, "y": 650.0, "h": 62.0, "fs": 17},
+		{"idx": 1, "text": "스킬 트리", "x": 274.0, "w": 222.0, "y": 650.0, "h": 62.0, "fs": 17},
+		{"idx": 2, "text": "⚔  전투", "x": 512.0, "w": 256.0, "y": 632.0, "h": 80.0, "fs": 22}, # LARGE elevated center tab!
+		{"idx": 3, "text": "기체", "x": 784.0, "w": 222.0, "y": 650.0, "h": 62.0, "fs": 17},
+		{"idx": 4, "text": "상점", "x": 1022.0, "w": 222.0, "y": 650.0, "h": 62.0, "fs": 17},
+	]
+	_nav_buttons.clear()
+	for sp: Dictionary in specs:
+		var btn := Button.new()
+		btn.name = "NavTab_%d" % int(sp.idx)
+		btn.text = String(sp.text)
+		btn.position = Vector2(float(sp.x), float(sp.y))
+		btn.size = Vector2(float(sp.w), float(sp.h))
+		var idx := int(sp.idx)
+		btn.pressed.connect(func() -> void: switch_tab(idx))
+		parent.add_child(btn)
+		_nav_buttons.append(btn)
+
+## Ensures deterministic keyboard traversal (ui_input_gate_test.gd expects open_button -> 대결 -> 협동 -> 랭킹).
+func _wire_focus_chain() -> void:
+	var chain: Array[Button] = [open_button, _versus_btn, _coop_btn, _ranking_btn, _guide_btn, _display_btn]
+	for i in chain.size():
+		var cur := chain[i]
+		var prev := chain[(i - 1 + chain.size()) % chain.size()]
+		var next := chain[(i + 1) % chain.size()]
+		cur.focus_neighbor_bottom = cur.get_path_to(next)
+		cur.focus_neighbor_top = cur.get_path_to(prev)
+
+func switch_tab(idx: int) -> void:
+	active_tab = clampi(idx, 0, 4)
+	var titles := ["기본 강화", "스킬 트리", "전투", "기체 격납고", "상점"]
+	_tab_title_lbl.text = titles[active_tab]
+	_battle_view.visible = (active_tab == 2)
+	for k: Variant in _tab_views:
+		var view: Control = _tab_views[k]
+		view.visible = (int(k) == active_tab)
+	if active_tab != 2 and not _tab_views.has(active_tab):
+		var view: Control = null
+		match active_tab:
+			0:
+				view = TabBaseUpgrades.new()
+				view.meta_changed.connect(_refresh_lobby)
+			1:
+				view = TabSkillTree.new()
+				view.meta_changed.connect(_refresh_lobby)
+			3:
+				view = TabHangar.new()
+				view.meta_changed.connect(_refresh_lobby)
+				view.ship_equipped.connect(func(_id: String) -> void: _refresh_lobby())
+			4:
+				view = TabShop.new()
+				view.meta_changed.connect(_refresh_lobby)
+				view.palette_changed.connect(_apply_theme_colors)
+		if view != null:
+			_content_host.add_child(view)
+			_tab_views[active_tab] = view
+	elif _tab_views.has(active_tab):
+		_tab_views[active_tab].call("refresh")
+	_refresh_nav_styles()
+	if active_tab == 2 and open_button != null and entries.visible:
+		open_button.grab_focus()
+
+func _refresh_nav_styles() -> void:
+	var pal := LobbyTheme.palette(App.profile)
+	for i in _nav_buttons.size():
+		var btn := _nav_buttons[i]
+		var sel := i == active_tab
+		var is_center := i == 2
+		var bg: Color = Color(pal.accent, 0.52 if is_center else 0.38) if sel else (Color(pal.panel, 0.98) if is_center else Color(pal.bg, 0.90))
+		var bd: Color = Color(pal.accent2) if sel else (Color(pal.accent) if is_center else Color(pal.accent, 0.40))
+		LobbyTheme.style_button(btn, bg, bd, Color.WHITE if sel else Color(0.82, 0.85, 0.96), 12 if is_center else 9, 22 if is_center else 17)
+
+func _apply_theme_colors() -> void:
+	var pal := LobbyTheme.palette(App.profile)
+	_bg_rect.color = pal.bg
+	_top_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.94), Color(pal.accent, 0.45), 1, 0, 18, 6))
+	_bottom_bar.add_theme_stylebox_override("panel", LobbyTheme.box(Color(pal.panel, 0.96), Color(pal.accent, 0.55), 2, 0, 16, 4))
+	open_button.set("neon", pal.accent)
+	open_button.set("fill_col", Color(pal.panel, 0.96))
+	_coin_pill.set("bg", pal.bg)
+	_gem_pill.set("bg", pal.bg)
+	_ticket_pill.set("bg", pal.bg)
+	_refresh_nav_styles()
+	_refresh_lobby()
+
+func _refresh_lobby() -> void:
+	MetaProfile.ensure(App.profile)
+	var pal := LobbyTheme.palette(App.profile)
+	var acct_lv := int(App.profile.get("account_level", 1))
+	var acct_xp := int(App.profile.get("account_xp", 0))
+	var acct_need := MetaProgression.account_xp_need(acct_lv)
+	_acct_lv_lbl.text = "계정 LV.%d" % acct_lv
+	_acct_xp_bar.max_value = float(maxi(1, acct_need))
+	_acct_xp_bar.value = float(acct_need if acct_need <= 0 else acct_xp)
+	_coin_pill.call("set_value", int(App.profile.get("coins", 0)))
+	_gem_pill.call("set_value", int(App.profile.get("gems", 0)))
+	var tickets := int(App.profile.get("tickets", 0))
+	_ticket_pill.visible = tickets > 0
+	_ticket_pill.call("set_value", tickets)
+
+	# Center portal & ship chip
+	var ship := Ships.by_id(App.selected_ship)
+	var slv := App.ship_level(App.selected_ship)
+	_portal.set("accent", ship.style.get("neon", pal.accent2))
+	_portal.set("accent2", pal.accent)
+	_portal.call("set_ship", App.selected_ship)
+	_ship_chip_btn.text = "%s  ·  Lv.%d  ·  %s" % [String(ship.name), slv, String(ship.role)]
+
+	# Difficulty & total coin bonus
+	var diff_id := Difficulty.safe_id(App.difficulty)
+	var d_mult := Economy.difficulty_coin_mult(diff_id)
+	var meta_coin_pct := MetaProfile.total_coin_bonus_pct(App.profile, App.selected_ship)
+	var total_mult := d_mult * (1.0 + meta_coin_pct)
+	_coin_bonus_lbl.text = "코인 배율  ×%.2f  (강화 +%.0f%%)" % [total_mult, meta_coin_pct * 100.0]
+	_diff_name_lbl.text = String(Difficulty.NAMES.get(diff_id, "보통"))
+	_diff_mult_lbl.text = "난이도 코인 ×%.1f  ·  해금 %d / 4" % [d_mult, App.unlocked_difficulties.size()]
+
+	# Notification badges on quick rails
+	var unclaimed := Achievements.unclaimed_count(App.profile)
+	_ach_btn.text = "🏆  업적  (%d)" % unclaimed if unclaimed > 0 else "🏆  업적"
+	var dr := Economy.sync_daily_rewards(App.profile)
+	var daily_ready := (not bool(dr.get("gems_claimed", false))) or (int(dr.get("xp_charges", 0)) > 0 and not bool(dr.get("xp_active", false)))
+	_daily_btn.text = "★  일일 보상  ●" if daily_ready else "★  일일 보상"
+	var n_chests := Chests.pending(App.profile).size()
+	_chest_btn.text = "🎁  상자함  (%d)" % n_chests if n_chests > 0 else "🎁  상자함"
+
+func _cycle_difficulty(step: int) -> void:
+	var list: Array = App.unlocked_difficulties
+	if list.is_empty(): return
+	var cur := list.find(App.difficulty)
+	if cur < 0: cur = 0
+	var next_id := String(list[(cur + step + list.size()) % list.size()])
+	App.remember_difficulty(next_id)
+	_refresh_lobby()
 
 func _start_menu_music() -> void:
 	if DisplayServer.get_name() == "headless": return
@@ -88,16 +502,6 @@ func _start_menu_music() -> void:
 	add_child(menu_music)
 	menu_music.play()
 
-func _label(parent: Node, text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
-
-## A headline in the display font with a rule under it (the display settings use it).
 func _title(parent: Node, text: String, size: int = 38) -> Label:
 	var label := Heading.new()
 	label.text = text
@@ -114,28 +518,56 @@ func _button(parent: Node, text: String, callback: Callable) -> Button:
 	parent.add_child(button)
 	return button
 
+func _has_overlay() -> bool:
+	return ranking != null or ship_select != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null or chest_modal != null or ach_modal != null
+
 func _unhandled_input(event: InputEvent) -> void:
 	if display_panel != null:
 		if event.is_action_pressed("pause_codex") and not event.is_echo():
 			close_display()
 			get_viewport().set_input_as_handled()
 		return
-	if ranking != null or ship_select != null or guide != null or versus_setup != null or coop_setup != null or event.is_echo(): return
+	if _has_overlay() or event.is_echo(): return
 	if event.is_action_pressed("leaderboard"): open_ranking()
 	elif event.is_action_pressed("tutorial"): open_guide()
 	elif event.is_action_pressed("confirm_action"):
-		# A focused entry is pressed by ENTER itself (on release); starting here would ignore the focus.
 		if get_viewport().gui_get_focus_owner() is Button: return
-		# Marked first: changing the scene takes this node out of the tree at once.
 		get_viewport().set_input_as_handled()
 		start_game()
 		return
 	else: return
 	get_viewport().set_input_as_handled()
 
-## The display settings: window size presets that fit this screen, full screen and the enemy health bar looks (the same parts the pause panel uses).
+func open_chests() -> void:
+	if _has_overlay(): return
+	entries.hide()
+	chest_modal = ModalChests.new()
+	chest_modal.name = "ChestModal"
+	add_child(chest_modal)
+	chest_modal.meta_changed.connect(_refresh_lobby)
+	chest_modal.closed.connect(func() -> void:
+		if chest_modal != null: chest_modal.queue_free()
+		chest_modal = null
+		entries.show()
+		_refresh_lobby()
+		open_button.grab_focus(), CONNECT_DEFERRED)
+
+func open_achievements() -> void:
+	if _has_overlay(): return
+	entries.hide()
+	ach_modal = ModalAchievements.new()
+	ach_modal.name = "AchievementsModal"
+	add_child(ach_modal)
+	ach_modal.meta_changed.connect(_refresh_lobby)
+	ach_modal.closed.connect(func() -> void:
+		if ach_modal != null: ach_modal.queue_free()
+		ach_modal = null
+		entries.show()
+		_refresh_lobby()
+		open_button.grab_focus(), CONNECT_DEFERRED)
+
 func open_display() -> void:
-	if display_panel != null or ranking != null or ship_select != null: return
+	if _has_overlay(): return
 	entries.hide()
 	display_panel = CenterContainer.new()
 	display_panel.name = "DisplaySettings"
@@ -161,10 +593,11 @@ func close_display() -> void:
 	display_panel.queue_free()
 	display_panel = null
 	entries.show()
+	_refresh_lobby()
 	open_button.grab_focus()
 
 func open_ranking() -> void:
-	if ranking != null: return
+	if _has_overlay(): return
 	entries.hide()
 	ranking = Ranking.new()
 	ranking.name = "Ranking"
@@ -177,14 +610,11 @@ func close_ranking() -> void:
 	ranking.queue_free()
 	ranking = null
 	entries.show()
+	_refresh_lobby()
 	open_button.grab_focus()
 
-## The start entry opens the ship selection (menu -> ship -> launch).
-## 게임 시작: the game guide comes first the very first time only (skippable), then the ship choice; after that 게임 시작 goes
-## straight to the ships and the menu's 게임 안내 shows the guide again (2026-12-11 user). The hands-on tutorial run is gone.
-var guide: Control
 func start_game(as_tutorial: bool = false) -> void:
-	if ship_select != null or ranking != null or guide != null or versus_setup != null or coop_setup != null: return
+	if _has_overlay(): return
 	App.versus = {}
 	App.coop = {}
 	if not as_tutorial and not App.guide_seen:
@@ -192,11 +622,11 @@ func start_game(as_tutorial: bool = false) -> void:
 		return
 	_open_ship_select(as_tutorial)
 
-## 게임 안내: the guide again, back to the menu afterwards.
 func open_guide() -> void:
-	if ship_select != null or ranking != null or guide != null or display_panel != null: return
+	if _has_overlay(): return
 	_show_guide(func() -> void:
 		entries.show()
+		_refresh_lobby()
 		open_button.grab_focus(), "메뉴로  ▶")
 
 func _show_guide(after: Callable, last_label: String = "") -> void:
@@ -217,7 +647,7 @@ func _open_ship_select(as_tutorial: bool = false) -> void:
 	ship_select = ShipSelect.new()
 	ship_select.name = "ShipSelect"
 	add_child(ship_select)
-	ship_select.setup(App.source_catalog, "orion", as_tutorial) # 플레이 always opens on 오리온 (user request 2026-10-24)
+	ship_select.setup(App.source_catalog, App.selected_ship, as_tutorial)
 	ship_select.launched.connect(launch_run)
 	ship_select.closed.connect(close_ship_select)
 
@@ -232,12 +662,11 @@ func close_ship_select() -> void:
 	App.versus = {}
 	App.coop = {}
 	entries.show()
+	_refresh_lobby()
 	open_button.grab_focus()
 
-## 대결 (봇 상대): the mode and bot strength first, then the usual ship choice (P11-02).
-var versus_setup: Control
 func open_versus() -> void:
-	if ship_select != null or ranking != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null: return
+	if _has_overlay(): return
 	App.coop = {}
 	entries.hide()
 	versus_setup = VersusSetup.new()
@@ -248,6 +677,7 @@ func open_versus() -> void:
 		versus_setup = null
 		App.versus = {}
 		entries.show()
+		_refresh_lobby()
 		open_button.grab_focus(), CONNECT_DEFERRED)
 	versus_setup.confirmed.connect(func(mode: String, bot_level: String) -> void:
 		versus_setup.queue_free()
@@ -255,10 +685,8 @@ func open_versus() -> void:
 		App.versus = {"mode": mode, "bot_level": bot_level}
 		_open_ship_select(), CONNECT_DEFERRED)
 
-## 협동 (봇과 함께): team size (2..4) and ally bot strength first, then the usual ship choice (P12-01/02).
-var coop_setup: Control
 func open_coop() -> void:
-	if ship_select != null or ranking != null or guide != null or display_panel != null or versus_setup != null or coop_setup != null: return
+	if _has_overlay(): return
 	App.versus = {}
 	entries.hide()
 	coop_setup = CoopSetup.new()
@@ -269,6 +697,7 @@ func open_coop() -> void:
 		coop_setup = null
 		App.coop = {}
 		entries.show()
+		_refresh_lobby()
 		open_button.grab_focus(), CONNECT_DEFERRED)
 	coop_setup.confirmed.connect(func(pilot_count: int, bot_level: String) -> void:
 		coop_setup.queue_free()
@@ -276,7 +705,6 @@ func open_coop() -> void:
 		App.coop = {"pilots": pilot_count, "bot_level": bot_level}
 		_open_ship_select(), CONNECT_DEFERRED)
 
-## Remembers the ship and starts a real run with it.
 func launch_run(ship_id: String) -> void:
 	App.remember_ship(ship_id)
 	App.tutorial_mode = pending_tutorial
