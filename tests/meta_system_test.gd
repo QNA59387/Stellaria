@@ -49,7 +49,8 @@ func verify() -> void:
 	check(not Economy.is_unlocked(p, "phantom", false), "gem ship phantom starts locked")
 	check(not Economy.is_unlocked(p, "reaper", false), "achievement ship reaper starts locked")
 	check(Economy.is_unlocked(p, "reaper", true), "unlock_all dev switch unlocks every ship")
-	check(MetaProfile.run_mods(p, "orion").is_empty(), "fresh Lv.1 profile with 0 upgrades/tree yields empty run_mods (baseline parity)")
+	var fresh_mods := MetaProfile.run_mods(p, "orion")
+	check(fresh_mods.size() == 1 and absf(float(fresh_mods.get("damage", 0.0)) - 0.018) < 0.0001, "fresh profile grants only starter center #13 atk Lv.1 (+1.8% damage)")
 
 	# --- 2. Ship Unlock Catalog & Pricing ---
 	var kinds := {"default": 0, "coin": 0, "gem": 0, "ach": 0}
@@ -126,20 +127,29 @@ func verify() -> void:
 	check(int(acct.level_after) >= 5 and int(acct.reward_tickets) >= 1 and int(acct.reward_gems) > 0,
 		"account Lv.5+ grants coins, PC-scaled gems, and >=1 base upgrade ticket")
 
-	# --- 6. 16 Base Upgrades + Probability Disclosure + Ticket + Targeted Gem Buy ---
-	check(BaseUpgrades.UPGRADES.size() == 16, "exactly 16 permanent base upgrades")
+	# --- 6. 5x5 Adjacent-Unlock Base Upgrades + Probability Disclosure + Ticket + Targeted Gem Buy + Tile #3 ---
+	check(BaseUpgrades.UPGRADES.size() == 25, "5x5 grid has 25 permanent base upgrades")
 	var p_bu: Dictionary = MetaProfile.ensure({"coins": 5000, "gems": 500, "tickets": 2})
-	check(BaseUpgrades.random_coin_cost(p_bu) == 30, "first random draw costs 30 coins")
+	check(BaseUpgrades.level_of(p_bu, "atk") == 1 and BaseUpgrades.tile_state(p_bu, "atk") == "owned", "center tile #13 (atk) starts owned at Lv.1")
+	check(BaseUpgrades.tile_state(p_bu, "hp") == "frontier" and BaseUpgrades.tile_state(p_bu, "crit_dmg") == "locked", "orthogonal neighbors are frontier (orange) and corners are locked (white)")
+	check(BaseUpgrades.eligible_ids(p_bu).size() == 5, "initial draw pool has 5 tiles (center + 4 orthogonal neighbors)")
+	check(BaseUpgrades.random_coin_cost(p_bu) == BaseUpgrades.RANDOM_COIN_BASE, "first random draw costs base coin price")
 	var probs := BaseUpgrades.probabilities(p_bu)
 	var prob_sum := 0.0
 	for entry: Dictionary in probs: prob_sum += float(entry.prob)
-	check(absf(prob_sum - 1.0) < 0.0001 and absf(float(probs[0].prob) - 1.0 / 16.0) < 0.0001, "probabilities sum to 100% (1/16 each)")
+	check(absf(prob_sum - 1.0) < 0.0001 and absf(float(probs[12].prob) - 0.2) < 0.0001, "probabilities over 5 initial reachable tiles sum to 100% (20% each)")
+	check(not bool(BaseUpgrades.buy_targeted(p_bu, "crit_dmg").ok), "locked corner tile cannot be targeted-bought before reaching it")
 	var d_coin := BaseUpgrades.draw_random(p_bu, false, rng)
-	check(bool(d_coin.ok) and int(d_coin.cost) == 30 and BaseUpgrades.random_coin_cost(p_bu) == 45, "random coin draw increments level and next cost (+15)")
+	check(bool(d_coin.ok) and int(d_coin.cost) == BaseUpgrades.RANDOM_COIN_BASE and BaseUpgrades.random_coin_cost(p_bu) == BaseUpgrades.RANDOM_COIN_BASE + BaseUpgrades.RANDOM_COIN_STEP,
+		"random coin draw increments level and raises next cost")
 	var d_tkt := BaseUpgrades.draw_random(p_bu, true, rng)
 	check(bool(d_tkt.ok) and int(p_bu.tickets) == 1 and int(d_tkt.cost) == 0, "ticket draw spends 1 ticket and 0 coins")
-	var t_buy := BaseUpgrades.buy_targeted(p_bu, "atk")
-	check(bool(t_buy.ok) and int(t_buy.cost) >= 60 and BaseUpgrades.level_of(p_bu, "atk") >= 1, "targeted gem buy upgrades exact stat")
+	var t_buy := BaseUpgrades.buy_targeted(p_bu, "hp")
+	check(bool(t_buy.ok) and BaseUpgrades.level_of(p_bu, "hp") >= 1 and BaseUpgrades.tile_state(p_bu, "pierce_dmg") == "frontier",
+		"buying an orange frontier tile turns it red and expands its neighbors to orange")
+	# Higher level gives bigger delta
+	var atk_entry := BaseUpgrades.by_id("atk")
+	check(BaseUpgrades.level_delta(atk_entry, 10) > BaseUpgrades.level_delta(atk_entry, 1), "higher base upgrade levels give larger stat increments")
 	# Max out atk -> probability becomes 0 and rest renormalize to 1.0
 	p_bu.base_upgrades["atk"] = 20
 	var probs2 := BaseUpgrades.probabilities(p_bu)
@@ -148,7 +158,7 @@ func verify() -> void:
 	for entry: Dictionary in probs2:
 		if String(entry.id) == "atk": p_atk = float(entry.prob)
 		p_sum2 += float(entry.prob)
-	check(p_atk == 0.0 and absf(p_sum2 - 1.0) < 0.0001, "maxed base upgrade drops to 0% and remaining 15 sum to 100%")
+	check(p_atk == 0.0 and absf(p_sum2 - 1.0) < 0.0001, "maxed base upgrade drops to 0% and remaining reachable sum to 100%")
 
 	# --- 7. Shared Skill Tree (420 SP, 4 branches, 5 presets, reset, Meta Cap) ---
 	check(SkillTree.NODES.size() == 40, "skill tree has 40 nodes across 4 branches")

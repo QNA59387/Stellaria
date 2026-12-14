@@ -242,11 +242,66 @@ static func run_ship_xp(state: Variant, double_xp: bool = false) -> int:
 	var boost := 2.0 if double_xp else 1.0
 	return maxi(10, int(round(base * diff_mult * boost)))
 
+static func is_xp_locked(ship_id: String) -> bool:
+	var id := Ships.safe_id(ship_id)
+	return String(Economy.unlock_info(id).get("kind", "")) == "grid"
+
+static func grant_grid_ship_level(profile: Dictionary, ship_id: String, target_level: int, pc_mode: bool = true) -> Dictionary:
+	var id := Ships.safe_id(ship_id)
+	var levels: Dictionary = profile.get("ship_levels", {})
+	var before_lv := clampi(int(levels.get(id, SHIP_MIN_LEVEL)), SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
+	var lv := clampi(maxi(before_lv, target_level), SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
+	var reward_coins := 0
+	var reward_gems := 0
+	var reward_tickets := 0
+	var stat_gains: Array[String] = []
+	for step_lv in range(before_lv + 1, lv + 1):
+		var step_info := level_stat_step(id, step_lv)
+		if not step_info.is_empty(): stat_gains.append(String(step_info.label))
+		var rw := level_up_reward(step_lv, pc_mode)
+		reward_coins += int(rw.coins)
+		reward_gems += int(rw.gems)
+		reward_tickets += int(rw.tickets)
+	levels[id] = lv
+	profile["ship_levels"] = levels
+	if reward_coins > 0: profile["coins"] = int(profile.get("coins", 0)) + reward_coins
+	if reward_gems > 0: profile["gems"] = int(profile.get("gems", 0)) + reward_gems
+	if reward_tickets > 0: profile["tickets"] = int(profile.get("tickets", 0)) + reward_tickets
+	return {
+		"ship_id": id,
+		"xp_gained": 0,
+		"level_before": before_lv,
+		"level_after": lv,
+		"leveled_up": lv - before_lv,
+		"su4_unlocked": before_lv < SU4_UNLOCK_LEVEL and lv >= SU4_UNLOCK_LEVEL,
+		"su5_unlocked": before_lv < SU5_UNLOCK_LEVEL and lv >= SU5_UNLOCK_LEVEL,
+		"reward_coins": reward_coins,
+		"reward_gems": reward_gems,
+		"reward_tickets": reward_tickets,
+		"stat_gains": stat_gains,
+		"from_grid": true,
+	}
+
 static func add_ship_xp(profile: Dictionary, ship_id: String, amount: int, pc_mode: bool = true) -> Dictionary:
 	var id := Ships.safe_id(ship_id)
 	var levels: Dictionary = profile.get("ship_levels", {})
 	var xp_map: Dictionary = profile.get("ship_xp", {})
 	var lv := clampi(int(levels.get(id, SHIP_MIN_LEVEL)), SHIP_MIN_LEVEL, SHIP_MAX_LEVEL)
+	if is_xp_locked(id):
+		return {
+			"ship_id": id,
+			"xp_gained": 0,
+			"level_before": lv,
+			"level_after": lv,
+			"leveled_up": 0,
+			"su4_unlocked": false,
+			"su5_unlocked": false,
+			"reward_coins": 0,
+			"reward_gems": 0,
+			"reward_tickets": 0,
+			"stat_gains": [],
+			"xp_locked": true,
+		}
 	var before_lv := lv
 	var cur_xp := maxi(0, int(xp_map.get(id, 0))) + maxi(0, amount)
 	var reward_coins := 0

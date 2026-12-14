@@ -31,6 +31,7 @@ static func ensure(profile: Dictionary) -> Dictionary:
 	if int(profile.get("account_level", 0)) < 1: profile["account_level"] = 1
 	if not profile.has("account_xp"): profile["account_xp"] = 0
 	if profile.get("base_upgrades") is not Dictionary: profile["base_upgrades"] = {}
+	BaseUpgrades.ensure(profile)
 	SkillTree.ensure(profile)
 	if profile.get("pending_chests") is not Array: profile["pending_chests"] = []
 	Achievements.ensure(profile)
@@ -64,11 +65,10 @@ static func total_coin_bonus_pct(profile: Dictionary, ship_id: String) -> float:
 
 static func max_speed_tier(profile: Dictionary) -> int:
 	ensure(profile)
-	if Economy.has_pass(profile, "speed_3x"): return 4 # 3x unlocked via pass!
+	if Economy.has_pass(profile, "speed_3x"): return 3 # 3x unlocked via shop pass (synced with Skill Tree)
 	var mods := SkillTree.stat_mods(profile)
-	if float(mods.get("speed_3x", 0.0)) > 0.0: return 4
-	if float(mods.get("speed_2x_full", 0.0)) > 0.0: return 3
-	if float(mods.get("speed_2x_early", 0.0)) > 0.0: return 2
+	if float(mods.get("speed_3x", 0.0)) > 0.0: return 3
+	if float(mods.get("speed_2x_full", 0.0)) > 0.0: return 2
 	return 1
 
 ## Settles a finished solo run (skipped for tutorial / versus / coop).
