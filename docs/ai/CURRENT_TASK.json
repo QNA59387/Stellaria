@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-14",
-    "scope": "Workshop Custom Mode (ECA rules, custom HUD buttons, STW1 code share, solo/coop/versus base modes) + Public/Unlisted Room Browser + Keybind Conflict Warning (no auto-swap) + Mobile Tiered Gem Packs complete on claude/project-thread-3jk0w6. Awaiting user confirmation on: 4 ship rename proposals (reaper/phantom/spectre/valkyrie) and Start Upgrades/Perks/Level Traits for nova_core, valkyrie, eclipse.",
+    "scope": "Ship renames (제피르, 오버라이드; 리퍼/발키리 kept) + 12 bespoke perks (including Tier 30 B 120s revives) + 36 level special upgrades (204 total across 17 ships) for nova_core, valkyrie, eclipse complete on claude/project-thread-3jk0w6. Awaiting user confirmation on rebalanced Start Upgrades (1..5) for nova_core, valkyrie, eclipse.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

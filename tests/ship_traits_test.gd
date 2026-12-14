@@ -32,12 +32,11 @@ func _make_run(ship: String, ship_lv: int) -> RefCounted:
 	return s
 
 func verify() -> void:
-	check(ShipTraits.total_count() == 168, "total ship level special upgrades == 168 (got %d)" % ShipTraits.total_count())
+	check(ShipTraits.total_count() == 204, "total ship level special upgrades == 204 (got %d)" % ShipTraits.total_count())
 	var seen_ids := {}
 	var seen_names := {}
 	for sid: String in Ships.ids():
 		var list := ShipTraits.of(sid)
-		if list.is_empty(): continue # new ships with deferred traits
 		check(list.size() == 12, "%s has 12 special upgrades across non-5 & 5-multiple levels" % sid)
 		check(ShipTraits.active_mods(sid, 0).is_empty() and ShipTraits.active_mods(sid, 2).is_empty(),
 			"%s Lv.0..2 has empty trait mods (baseline parity)" % sid)

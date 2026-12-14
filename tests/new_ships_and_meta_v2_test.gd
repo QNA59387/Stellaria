@@ -182,5 +182,36 @@ func verify() -> void:
 	check(bool(SeasonPass.unlock_premium(pa).ok) and bool(SeasonPass.claim_tier(pa, 1, true).ok), "season pass premium unlock & claim work")
 	check(Mailbox.unclaimed_count(pa) >= 1 and bool(Mailbox.claim(pa, "mail_welcome_v2").ok), "mailbox welcome reward claims cleanly")
 
+	# --- 6. Ship Renames (제피르, 오버라이드; 리퍼, 발키리 kept) & 3 New Ships' Tier 30 A Perks ---
+	check(String(Ships.by_id("phantom").name) == "제피르" and String(Ships.by_id("spectre").name) == "오버라이드",
+		"phantom renamed to 제피르 and spectre renamed to 오버라이드")
+	check(String(Ships.by_id("reaper").name) == "리퍼" and String(Ships.by_id("valkyrie").name) == "발키리",
+		"reaper and valkyrie display names preserved")
+
+	# Nova Core Tier 30 A (삼중 플라즈마): full charge spawns 3 beams
+	var np := _fresh("nova_core")
+	np.stats["perk_nova_core_30a"] = 1.0
+	np.ship_module.beams.clear()
+	np.ship_module._release_laser(Vector2.RIGHT, 1.0)
+	check(np.ship_module.beams.size() == 3, "nova_core perk_nova_core_30a fires 3 plasma beams on full charge")
+
+	# Valkyrie Tier 30 A (전장의 폭풍): 360-degree cleave + auto throw every 3rd cleave
+	var vp := _fresh("valkyrie")
+	vp.stats["perk_valkyrie_30a"] = 1.0
+	var ve_back: Dictionary = vp.spawn_enemy(vp.player + Vector2(-140, 0), 0)
+	ve_back.hp = 5000.0; ve_back.max_hp = 5000.0; ve_back.speed = 0.0
+	var ve_front: Dictionary = vp.spawn_enemy(vp.player + Vector2(140, 0), 0)
+	ve_front.hp = 5000.0; ve_front.max_hp = 5000.0; ve_front.speed = 0.0
+	vp.ship_module._cleave_cd = 0.0
+	vp.ship_module.fire(ve_front, 0.016)
+	check(float(ve_back.hp) < 5000.0, "valkyrie perk_valkyrie_30a hits enemies behind ship (360-deg cleave)")
+
+	# Eclipse Tier 30 A (쌍극 과부하): zero switch lockout & 2.5s dual timer
+	var ep := _fresh("eclipse")
+	ep.stats["perk_eclipse_30a"] = 1.0
+	ep.ship_module.ship_action(ep.player)
+	check(float(ep.ship_module.switch_lock) == 0.0 and float(ep.ship_module._dual_timer) >= 2.4,
+		"eclipse perk_eclipse_30a removes switch lockout and enables 2.5s dual fire")
+
 	print("NEW_SHIPS_AND_META_V2 checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)

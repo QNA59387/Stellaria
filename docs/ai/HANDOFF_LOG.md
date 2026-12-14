@@ -2723,3 +2723,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User approval of 4 ship renames (Reaper/Phantom/Spectre/Valkyrie) and Start Upgrades + Perks + Level Traits design for `nova_core`, `valkyrie`, and `eclipse`, then implement in code.
 - Recommended model: Gemini 4 Neon (High) for implementing the 3 new ships' 15 start upgrades + 12 perks + 36 level traits; Medium for simple ship display-name renames.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+## 2026-12-14 — RENAMES-NEW3-PERKS-TRAITS — Antigravity Gemini 4 Neon (High)
+
+- Objective: Apply approved ship renames (팬텀 -> 제피르, 스펙터 -> 오버라이드; keep 리퍼 & 발키리), implement all 12 bespoke perks (Tier 20 A/B + Tier 30 A weapon variant + Tier 30 B 120s revive) and all 36 level special upgrades (Lv.3..30) for `nova_core`, `valkyrie`, and `eclipse`, while deferring their Start Upgrades 1..5 for rebalanced user approval.
+- Completed:
+  - `scripts/core/ships.gd`: Updated display names for `phantom` ("제피르") and `spectre` ("오버라이드") while preserving internal IDs.
+  - `scripts/combat/synergy.gd` + `scripts/ships/{nova_core,valkyrie,eclipse}.gd`: Implemented 12 bespoke perks including 3 Tier-30 B 120s revives (`perk_nova_core_30b` 항성 재점화, `perk_valkyrie_30b` 발할라의 서약, `perk_eclipse_30b` 황혼의 장막) wired through `save_from_death()` + `s._revived()`.
+  - `scripts/meta/ship_traits.gd` + ship modules: Added 36 bespoke level special upgrades (total 204 across all 17 ships) with live combat hooks (`s.meta_trait(...)`).
+  - Updated `tests/revive_rules_test.gd` (all 17 ships), `tests/ship_traits_test.gd` (204 traits), and `tests/new_ships_and_meta_v2_test.gd` (renames + Tier 30 A weapon variants).
+- Files changed: `scripts/core/ships.gd`, `scripts/combat/synergy.gd`, `scripts/meta/ship_traits.gd`, `scripts/ships/nova_core.gd`, `scripts/ships/valkyrie.gd`, `scripts/ships/eclipse.gd`, `tests/revive_rules_test.gd`, `tests/ship_traits_test.gd`, `tests/new_ships_and_meta_v2_test.gd`, `docs/ai/*`.
+- Tests performed: `revive_rules_test.gd`, `perk_sets_test.gd`, `ship_traits_test.gd`, `new_ships_and_meta_v2_test.gd`, `ship_roster_test.gd`, `meta_system_test.gd`, `codex_book_test.gd`, `phantom_test.gd`, `spectre_test.gd`, `ship_branch_lint_test.gd`, Funplay `get_script_errors(res://scripts)`.
+- Results: All 10 suites 100% PASS (0 failures, 0 script errors across 183 scripts).
+- Known issues: None.
+- Not verified: Start Upgrades 1..5 for `nova_core`, `valkyrie`, `eclipse` (intentionally deferred pending user review of rebalanced proposal).
+- Recommended next action: User approval of rebalanced Start Upgrades 1..5 for `nova_core`, `valkyrie`, `eclipse`, then implement them in `start_upgrades.gd` and the 3 ship modules.
+- Recommended model: Gemini 4 Neon (High) for implementing the 15 Start Upgrades with full combat mechanics & tests.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

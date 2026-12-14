@@ -37,12 +37,15 @@ const ULT_EXT_DECAY := 0.01
 const ULT_ZONE_RADIUS := 88.0
 const ULT_ZONE_TICK := 0.22
 const ULT_ZONE_DMG := 0.95
+const REVIVE_RECHARGE := 120.0
+const REVIVE_HEALTH := 0.5
 
 const EXCLUDED := ["rebound", "homing"]
 
 var stance := "light" # "light" | "dark"
 var switch_lock := 0.0
 var ramp_timer := RAMP_TIME
+var _dual_timer := 0.0
 var _light_cd := 0.0
 var _dark_cd := 0.0
 
@@ -52,7 +55,9 @@ var dark_shots: Array[Dictionary] = [] # curved penetrating projectiles
 var ult_time := 0.0
 var ult_total_time := ULT_BASE_TIME
 var ult_ext_count := 0
-var eclipse_zones: Array[Dictionary] = [] # [{pos, radius, tick}]
+var eclipse_zones: Array[Dictionary] = [] # [{pos, radius, tick, ttl}]
+var _revive_ready_at := -999.0
+var _revive_due := false
 
 func own_gun() -> bool:
 	return true
@@ -63,15 +68,20 @@ func excluded(card: Dictionary) -> bool:
 func has_ultimate() -> bool:
 	return true
 
+func _ramp_duration() -> float:
+	return maxf(0.8, RAMP_TIME * (1.0 - float(s.meta_trait("mech_ramp_fast"))))
+
 func _ramp_factor() -> float:
 	if ult_time > 0.0: return 1.0
-	return lerpf(RAMP_MIN, 1.0, clampf(ramp_timer / RAMP_TIME, 0.0, 1.0))
+	return lerpf(RAMP_MIN, 1.0, clampf(ramp_timer / _ramp_duration(), 0.0, 1.0))
 
-## Instant Light <-> Dark stance switch (0.5s attack lockout + 3s ramp).
+## Instant Light <-> Dark stance switch (0.5s attack lockout + 3s ramp; Tier 30 A perk skips lockout & enables 2.5s dual fire!).
 func ship_action(_at: Vector2) -> bool:
 	if s.dying or s.over: return false
 	stance = "dark" if stance == "light" else "light"
-	switch_lock = SWITCH_LOCK
+	var dual_perk := float(s.stat("perk_eclipse_30a")) > 0.0
+	switch_lock = 0.0 if dual_perk else SWITCH_LOCK
+	if dual_perk: _dual_timer = 2.5
 	ramp_timer = 0.0
 	s.feedback.emit("phase", s.player)
 	s.event.emit("dash")
@@ -97,21 +107,24 @@ func _pick_screen_targets(primary: Dictionary, count: int) -> Array[Dictionary]:
 func fire(target: Dictionary, dt: float) -> void:
 	if switch_lock > 0.0 and ult_time <= 0.0: return
 	var rf := _ramp_factor() * maxf(0.35, float(s.rate_scale()) * float(s.Synergy.crisis_rate(s)))
-	var do_light := (stance == "light" or ult_time > 0.0)
-	var do_dark := (stance == "dark" or ult_time > 0.0)
+	var dual := _dual_timer > 0.0
+	var do_light := (stance == "light" or ult_time > 0.0 or dual)
+	var do_dark := (stance == "dark" or ult_time > 0.0 or dual)
 
 	if do_light:
 		_light_cd -= dt
 		if _light_cd <= 0.0:
 			_light_cd = 1.0 / (LIGHT_RATE * rf)
-			_fire_light_beam(target)
+			var l_share := 0.55 if (dual and ult_time <= 0.0 and stance != "light") else 1.0
+			_fire_light_beam(target, l_share)
 	if do_dark:
 		_dark_cd -= dt
 		if _dark_cd <= 0.0:
 			_dark_cd = 1.0 / (DARK_RATE * rf)
-			_fire_dark_volley(target)
+			var d_share := 0.55 if (dual and ult_time <= 0.0 and stance != "dark") else 1.0
+			_fire_dark_volley(target, d_share)
 
-func _fire_light_beam(target: Dictionary) -> void:
+func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
 	var p := Vector2(s.player)
 	var dir := p.direction_to(Vector2(target.pos))
 	if dir.length_squared() < 0.001: dir = Vector2(s.aim)
@@ -120,11 +133,12 @@ func _fire_light_beam(target: Dictionary) -> void:
 	s.aim = dir
 	var from := p + dir * 18.0
 	var to := from + dir * LIGHT_RANGE
-	light_trails.append({"from": from, "to": to, "life": LIGHT_TRAIL_LIFE, "tick": 0.05})
+	var t_life := LIGHT_TRAIL_LIFE + float(s.meta_trait("mech_trail_life"))
+	light_trails.append({"from": from, "to": to, "life": t_life, "max_life": t_life, "tick": 0.05})
 	s.event.emit("shoot")
 
 	var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
-	var dmg := float(s.attack_damage()) * LIGHT_DMG * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
+	var dmg := float(s.attack_damage()) * LIGHT_DMG * share * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		if not s.segment_hits(from, to, Vector2(enemy.pos), float(enemy.radius) + 8.0): continue
@@ -143,6 +157,16 @@ func _fire_light_beam(target: Dictionary) -> void:
 				# Cross-Combo: Light hits Dark Mark -> flip to Light Mark + spawn 3-target chained Dark bullet!
 				marks[eid] = "light"
 				_spawn_chained_dark_shot(Vector2(enemy.pos), eid)
+				# Tier 20 A perk (태양 플레어): 120px fire burst (110% atk) + spread Light Mark
+				if float(s.stat("perk_eclipse_20a")) > 0.0:
+					var epos := Vector2(enemy.pos)
+					var fdmg := float(s.attack_damage()) * 1.10
+					s.effect.emit("enemy_explosion", epos, Vector2.ZERO, 120.0)
+					for other: Dictionary in s.enemies.duplicate():
+						if float(other.hp) <= 0.0 or int(other.id) == eid: continue
+						if epos.distance_to(Vector2(other.pos)) <= 120.0 + float(other.radius):
+							s.Effects.hit(s, "perk_eclipse_20a", other, fdmg, true, false, "blast")
+							marks[int(other.id)] = "light"
 			else:
 				marks[eid] = "light"
 			break # primary laser stops at first enemy hit, afterimage still burns line
@@ -174,7 +198,7 @@ func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
 		"trail": PackedVector2Array([origin]),
 	})
 
-func _fire_dark_volley(target: Dictionary) -> void:
+func _fire_dark_volley(target: Dictionary, share: float = 1.0) -> void:
 	var targets := _pick_screen_targets(target, 3)
 	if targets.is_empty(): return
 	var p := Vector2(s.player)
@@ -192,6 +216,7 @@ func _fire_dark_volley(target: Dictionary) -> void:
 			"t": 0.0,
 			"pos": p,
 			"curve_sign": sign_c,
+			"share": share,
 			"hit": {},
 			"trail": PackedVector2Array([p]),
 		})
@@ -212,10 +237,15 @@ func _find_enemy(eid: int) -> Dictionary:
 	return {}
 
 func step(dt: float) -> void:
+	if _revive_due and not s.dying and not s.over:
+		_revive_due = false
+		eclipse_zones.append({"pos": Vector2(s.player), "radius": 150.0, "tick": 0.0, "ttl": 3.0, "revive": true})
+		s.effect.emit("ultimate", s.player, Vector2.ZERO, 150.0)
+	_dual_timer = maxf(0.0, _dual_timer - dt)
 	if switch_lock > 0.0:
 		switch_lock = maxf(0.0, switch_lock - dt)
 	else:
-		ramp_timer = minf(RAMP_TIME, ramp_timer + dt)
+		ramp_timer = minf(_ramp_duration(), ramp_timer + dt)
 
 	# 0.2s Light afterimage trails hurt enemies crossing them
 	for i in range(light_trails.size() - 1, -1, -1):
@@ -232,7 +262,7 @@ func step(dt: float) -> void:
 		if float(tr.life) <= 0.0: light_trails.remove_at(i)
 
 	# Step curved penetrating Dark bullets (dynamic speed ramp applies to already-fired shots too!)
-	var speed_now := DARK_BASE_SPEED * (_ramp_factor() if (stance == "dark" or ult_time > 0.0) else 0.72)
+	var speed_now := DARK_BASE_SPEED * (1.0 + float(s.meta_trait("mech_dark_spd"))) * (_ramp_factor() if (stance == "dark" or ult_time > 0.0 or _dual_timer > 0.0) else 0.72)
 	for i in range(dark_shots.size() - 1, -1, -1):
 		var b: Dictionary = dark_shots[i]
 		var mode := String(b.mode)
@@ -278,8 +308,9 @@ func step(dt: float) -> void:
 			hit_map[eid] = true
 			var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
 			var prev_mark := String(marks.get(eid, ""))
-			var mult := DARK_COMBO_BONUS if (mode == "approach" and prev_mark == "light") else 1.0
-			var dmg := float(s.attack_damage()) * DARK_DMG * mult * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
+			var combo_m := DARK_COMBO_BONUS + float(s.meta_trait("mech_combo_dmg"))
+			var mult := combo_m if (mode == "approach" and prev_mark == "light") else 1.0
+			var dmg := float(s.attack_damage()) * DARK_DMG * float(b.get("share", 1.0)) * mult * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
 			if eid < 0:
 				s.BossSpecial.hit_core(s, enemy, dmg)
 			else:
@@ -335,23 +366,48 @@ func step(dt: float) -> void:
 					b.t = 0.0
 				else:
 					dark_shots.remove_at(i)
+			elif mode == "return":
+				# Tier 20 B perk (월식 회귀): returning U-turn dark shot restores +4 shield & +2% ult charge!
+				if float(s.stat("perk_eclipse_20b")) > 0.0:
+					var max_sh := float(s.stat("shield"))
+					if max_sh > 0.0: s.shield = minf(max_sh, float(s.shield) + 4.0)
+					s.add_ult(2.0)
+				dark_shots.remove_at(i)
 			else:
 				dark_shots.remove_at(i)
 
-	# Step persistent Eclipse Zones (active until ult ends)
-	if ult_time > 0.0:
-		var zdmg := float(s.attack_damage()) * ULT_ZONE_DMG * (2.0 + 0.01 * float(s.stat("crit_dmg")))
-		for z: Dictionary in eclipse_zones:
-			z.tick = float(z.tick) - dt
-			if float(z.tick) <= 0.0:
-				z.tick += ULT_ZONE_TICK
-				var zp := Vector2(z.pos)
-				var zr := float(z.radius)
-				for e: Dictionary in s.enemies.duplicate():
-					if float(e.hp) <= 0.0: continue
-					if zp.distance_to(Vector2(e.pos)) <= zr + float(e.radius):
-						marks[int(e.id)] = "eclipse"
-						s.Effects.hit(s, "ult", e, zdmg, true, false, "crit")
+	# Step persistent Eclipse Zones (ult zones live until ult ends; revive zones have finite ttl)
+	var upow := 1.0 + float(s.meta_trait("ult_power"))
+	for i in range(eclipse_zones.size() - 1, -1, -1):
+		var z: Dictionary = eclipse_zones[i]
+		var is_rev := bool(z.get("revive", false))
+		if is_rev:
+			z.ttl = float(z.get("ttl", 0.0)) - dt
+			if float(z.ttl) <= 0.0:
+				eclipse_zones.remove_at(i)
+				continue
+		elif ult_time <= 0.0:
+			eclipse_zones.remove_at(i)
+			continue
+		z.tick = float(z.tick) - dt
+		if float(z.tick) <= 0.0:
+			z.tick += ULT_ZONE_TICK
+			var zp := Vector2(z.pos)
+			var zr := float(z.radius)
+			var zdmg := float(s.attack_damage()) * (1.80 if is_rev else ULT_ZONE_DMG * upow) * (2.0 + 0.01 * float(s.stat("crit_dmg")))
+			for e: Dictionary in s.enemies.duplicate():
+				if float(e.hp) <= 0.0: continue
+				if zp.distance_to(Vector2(e.pos)) <= zr + float(e.radius):
+					marks[int(e.id)] = "eclipse"
+					s.Effects.hit(s, "perk_eclipse_30b" if is_rev else "ult", e, zdmg, true, false, "crit")
+
+func save_from_death() -> bool:
+	if float(s.stat("perk_eclipse_30b")) <= 0.0 or float(s.elapsed) < _revive_ready_at: return false
+	_revive_ready_at = float(s.elapsed) + REVIVE_RECHARGE
+	s.hp = maxf(1.0, float(s.max_hp) * REVIVE_HEALTH)
+	s._revived()
+	_revive_due = true
+	return true
 
 func on_kill(enemy: Dictionary) -> void:
 	var eid := int(enemy.id)
@@ -366,18 +422,20 @@ func on_kill(enemy: Dictionary) -> void:
 		s.effect.emit("ultimate", Vector2(enemy.pos), Vector2.ZERO, ULT_ZONE_RADIUS)
 
 func ultimate() -> void:
-	ult_time = ULT_BASE_TIME
-	ult_total_time = ULT_BASE_TIME
+	ult_time = ULT_BASE_TIME + float(s.meta_trait("ult_dur"))
+	ult_total_time = ult_time
 	ult_ext_count = 0
-	eclipse_zones.clear()
+	for i in range(eclipse_zones.size() - 1, -1, -1):
+		if not bool(eclipse_zones[i].get("revive", false)): eclipse_zones.remove_at(i)
 	switch_lock = 0.0
-	ramp_timer = RAMP_TIME
+	ramp_timer = _ramp_duration()
 
 func step_ultimate(dt: float) -> void:
 	if ult_time <= 0.0: return
 	ult_time = maxf(0.0, ult_time - dt)
 	if ult_time <= 0.0:
-		eclipse_zones.clear()
+		for i in range(eclipse_zones.size() - 1, -1, -1):
+			if not bool(eclipse_zones[i].get("revive", false)): eclipse_zones.remove_at(i)
 
 func ult_left() -> float:
 	return ult_time
@@ -400,9 +458,9 @@ func draw(canvas: Node2D, _glows: Array) -> void:
 	if ult_time > 0.0: s_col = Color("d88cff")
 	canvas.draw_arc(p, 26.0, 0.0, TAU, 32, Color(s_col, 0.65), 2.0, true)
 
-	# 0.2s Light beam afterimages
+	# Light beam afterimages
 	for tr: Dictionary in light_trails:
-		var u := clampf(float(tr.life) / LIGHT_TRAIL_LIFE, 0.0, 1.0)
+		var u := clampf(float(tr.life) / maxf(0.01, float(tr.get("max_life", LIGHT_TRAIL_LIFE))), 0.0, 1.0)
 		canvas.draw_line(Vector2(tr.from), Vector2(tr.to), Color(1.0, 0.72, 0.24, 0.35 * u), 12.0 * u, true)
 		canvas.draw_line(Vector2(tr.from), Vector2(tr.to), Color(1.0, 0.96, 0.78, 0.92 * u), 4.0 * u, true)
 

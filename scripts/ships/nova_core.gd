@@ -30,6 +30,10 @@ const ULT_OUTSIDE_PCT := 0.01
 const ULT_NUKE_ATK := 15.0
 const ULT_NUKE_HP_PCT := 0.22
 const ULT_NUKE_BOSS_PCT := 0.06
+const REVIVE_RECHARGE := 120.0
+const REVIVE_HEALTH := 0.5
+const REVIVE_RADIUS := 300.0
+const REVIVE_DAMAGE := 3.5
 
 const EXCLUDED := ["velocity", "homing", "rebound", "double_tap"]
 
@@ -37,6 +41,9 @@ var charge := 0.0
 var _was_holding := false
 var _last_dir := Vector2.UP
 var _still_time := 0.0
+var _intercept_boost := 0.0
+var _revive_ready_at := -999.0
+var _revive_due := false
 var beams: Array[Dictionary] = [] # [{from, to, width, life, max_life, full}]
 
 # Ultimate state: 0 = idle, 1 = shrinking (3.0s), 2 = blackout (1.0s)
@@ -66,13 +73,16 @@ func on_player_hit(_amount: float) -> void:
 		s.feedback.emit("ult_cancel", s.player)
 
 func _still_bonus() -> float:
-	return 1.0 + STILL_MAX_BONUS * clampf(_still_time / STILL_RAMP, 0.0, 1.0)
+	var max_b := STILL_MAX_BONUS + float(s.meta_trait("mech_still"))
+	return 1.0 + max_b * clampf(_still_time / STILL_RAMP, 0.0, 1.0)
 
 func rate_factor() -> float:
 	return _still_bonus()
 
 func _charge_rate() -> float:
 	var rate_s: float = float(s.rate_scale()) * _still_bonus() * float(s.Synergy.crisis_rate(s))
+	rate_s *= 1.0 + float(s.meta_trait("mech_charge"))
+	if _intercept_boost > 0.0: rate_s *= 1.25
 	return maxf(0.25, rate_s) / CHARGE_TIME
 
 func _estimated_damage(u: float) -> float:
@@ -115,17 +125,25 @@ func fire_state(firing: bool, target: Dictionary, mouse: Vector2, dt: float) -> 
 func _release_laser(dir: Vector2, u: float) -> void:
 	var power := clampf(u, MIN_RELEASE, 1.0)
 	var full := power >= 0.985
-	var width := lerpf(MIN_WIDTH, MAX_WIDTH, power)
+	_fire_single_laser(dir, power, full, 1.0)
+	# Tier 30 A perk (삼중 플라즈마): full charge fires 2 side beams at +/- 12 deg (55% dmg, intercepts bullets)
+	if full and float(s.stat("perk_nova_core_30a")) > 0.0:
+		for ang: float in [-0.21, 0.21]:
+			_fire_single_laser(dir.rotated(ang), power, true, 0.55)
+	s.event.emit("laser" if full else "shoot")
+	if full: s.shake.emit(3.5, 0.14)
+
+func _fire_single_laser(dir: Vector2, power: float, full: bool, share: float) -> void:
+	var width_scale := 1.0 + float(s.meta_trait("mech_width"))
+	var width := lerpf(MIN_WIDTH, MAX_WIDTH, power) * width_scale * (0.72 if share < 1.0 else 1.0)
 	var hit_r := width * 0.65
 	var from := Vector2(s.player) + dir * 20.0
 	var to := from + dir * BEAM_REACH
-	var dmg_base := _estimated_damage(power)
+	var dmg_base := _estimated_damage(power) * share
 	var crit: bool = s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
 	if crit: dmg_base *= 2.0 + 0.01 * float(s.stat("crit_dmg"))
 
 	beams.append({"from": from, "to": to, "width": width, "life": 0.24 if full else 0.16, "max_life": 0.24 if full else 0.16, "full": full})
-	s.event.emit("laser" if full else "shoot")
-	if full: s.shake.emit(3.5, 0.14)
 
 	# Full charge intercepts enemy bullets along the beam corridor!
 	if full:
@@ -137,7 +155,14 @@ func _release_laser(dir: Vector2, u: float) -> void:
 				s.effect.emit("spark", hpos, Vector2.ZERO, 14.0)
 				s.hostile.remove_at(i)
 				cleared += 1
-		if cleared > 0: s.feedback.emit("phase", from + dir * 60.0)
+		if cleared > 0:
+			s.feedback.emit("phase", from + dir * 60.0)
+			# Tier 20 A perk (광자 방벽): +3 shield per intercepted shot + 3s charge speed boost
+			if float(s.stat("perk_nova_core_20a")) > 0.0:
+				var max_sh := float(s.stat("shield"))
+				if max_sh > 0.0:
+					s.shield = minf(max_sh, float(s.shield) + 3.0 * float(cleared))
+				_intercept_boost = 3.0
 
 	# Penetrating hit against every enemy & boss core on the line
 	var hit_any := false
@@ -145,15 +170,35 @@ func _release_laser(dir: Vector2, u: float) -> void:
 		if float(enemy.hp) <= 0.0: continue
 		if not s.segment_hits(from, to, Vector2(enemy.pos), float(enemy.radius) + hit_r): continue
 		hit_any = true
+		var was_alive := float(enemy.hp) > 0.0
 		if int(enemy.id) < 0:
 			s.BossSpecial.hit_core(s, enemy, dmg_base)
 		else:
 			s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": dir * 500.0, "damage": dmg_base, "radius": hit_r,
 				"hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main"}), enemy)
+			# Tier 20 B perk (항성 붕괴): full-charge kill triggers 115px supernova burst (140% atk)
+			if full and was_alive and float(enemy.hp) <= 0.0 and float(s.stat("perk_nova_core_20b")) > 0.0:
+				var epos := Vector2(enemy.pos)
+				var bdmg := float(s.attack_damage()) * 1.40
+				s.effect.emit("enemy_explosion", epos, Vector2.ZERO, 115.0)
+				for other: Dictionary in s.enemies.duplicate():
+					if float(other.hp) <= 0.0 or int(other.id) == int(enemy.id): continue
+					if epos.distance_to(Vector2(other.pos)) <= 115.0 + float(other.radius):
+						s.Effects.hit(s, "perk_nova_core_20b", other, bdmg, true, false, "blast")
 	if hit_any and not s.enemies.is_empty():
 		s.Hack.on_attack(s, s.enemies[0])
 
 func step(dt: float) -> void:
+	if _revive_due and not s.dying and not s.over:
+		_revive_due = false
+		s.hostile.clear()
+		var rdmg := float(s.attack_damage()) * REVIVE_DAMAGE
+		s.effect.emit("ultimate", s.player, Vector2.ZERO, REVIVE_RADIUS)
+		for enemy: Dictionary in s.enemies.duplicate():
+			if float(enemy.hp) <= 0.0: continue
+			if Vector2(s.player).distance_to(Vector2(enemy.pos)) <= REVIVE_RADIUS + float(enemy.radius):
+				s.Effects.hit(s, "perk_nova_core_30b", enemy, rdmg, true, true, "blast")
+	_intercept_boost = maxf(0.0, _intercept_boost - dt)
 	if Vector2(s.velocity).length() < 18.0 and float(s.dash_time) <= 0.0:
 		_still_time = minf(STILL_RAMP, _still_time + dt)
 	else:
@@ -162,6 +207,14 @@ func step(dt: float) -> void:
 		beams[i].life = float(beams[i].life) - dt
 		if float(beams[i].life) <= 0.0: beams.remove_at(i)
 	ult_flash = maxf(0.0, ult_flash - dt * 2.0)
+
+func save_from_death() -> bool:
+	if float(s.stat("perk_nova_core_30b")) <= 0.0 or float(s.elapsed) < _revive_ready_at: return false
+	_revive_ready_at = float(s.elapsed) + REVIVE_RECHARGE
+	s.hp = maxf(1.0, float(s.max_hp) * REVIVE_HEALTH)
+	s._revived()
+	_revive_due = true
+	return true
 
 func ultimate() -> void:
 	ult_phase = 1
@@ -190,7 +243,7 @@ func step_ultimate(dt: float) -> void:
 				if cd <= 0.0:
 					cd = interval
 					var pct := 0.004 if int(enemy.kind) in [13, 14] else ULT_OUTSIDE_PCT
-					var dmg := maxf(2.0, float(enemy.max_hp) * pct)
+					var dmg := maxf(2.0, float(enemy.max_hp) * pct * (1.0 + float(s.meta_trait("mech_zone_tick"))))
 					s.Effects.hit(s, "ult", enemy, dmg, true, false, "")
 				_ult_tick_map[eid] = cd
 				# Meteors outside actively try to move inward into the safe zone
@@ -215,10 +268,11 @@ func _detonate_supernova() -> void:
 	s.effect.emit("ultimate", s.player, Vector2.ZERO, 900.0)
 	s.hostile.clear()
 	var atk := float(s.attack_damage())
+	var upow := 1.0 + float(s.meta_trait("ult_power"))
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		var is_boss := int(enemy.kind) in [13, 14]
-		var dmg := atk * ULT_NUKE_ATK + float(enemy.max_hp) * (ULT_NUKE_BOSS_PCT if is_boss else ULT_NUKE_HP_PCT)
+		var dmg := (atk * ULT_NUKE_ATK + float(enemy.max_hp) * (ULT_NUKE_BOSS_PCT if is_boss else ULT_NUKE_HP_PCT)) * upow
 		if int(enemy.id) < 0:
 			s.BossSpecial.hit_core(s, enemy, dmg)
 		else:

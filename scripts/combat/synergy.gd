@@ -590,35 +590,34 @@ const SHIP_PERKS := {
 			{"id": "perk_ice_revive", "name": "순간 동결", "description": "치명 피해를 막고 체력 50%로 얼음 속에서 2초 동안 무적 (이동·사격 불가). 얼음이 깨지며 주위 모든 적을 2초 빙결시킵니다. 120초마다 다시 충전"},
 		],
 	},
-	# Deferred bespoke perks for the 3 new ships (placeholder combat-safe pairs until user finalizes custom perks):
 	"nova_core": {
 		20: [
-			{"id": "perk_nova_core_20a", "name": "코어 과열 (임시)", "description": "전용 특전 준비 중 · 치명타·궁극기 효율 소폭 강화"},
-			{"id": "perk_nova_core_20b", "name": "안정 출력 (임시)", "description": "전용 특전 준비 중 · 보호막 및 생존력 소폭 강화"},
+			{"id": "perk_nova_core_20a", "name": "광자 방벽", "description": "풀차징 레이저로 적 탄환을 격추할 때마다 보호막 +3 회복 · 3초간 차징 속도 +25%"},
+			{"id": "perk_nova_core_20b", "name": "항성 붕괴", "description": "풀차징 레이저로 적을 처치하면 그 자리에 반경 115 초신성 소폭발 (공격력 140%)"},
 		],
 		30: [
-			{"id": "perk_nova_core_30a", "name": "초신성 공명 (임시)", "description": "전용 특전 준비 중 · 광역 화력 강화"},
-			{"id": "perk_nova_core_30b", "name": "중력 안정기 (임시)", "description": "전용 특전 준비 중 · 긴급 생존 강화"},
+			{"id": "perk_nova_core_30a", "name": "삼중 플라즈마", "description": "풀차징 레이저가 양옆 ±12° 보조 광선 2줄기(각 55% 피해 · 탄환 격추 포함)와 함께 3갈래로 발사"},
+			{"id": "perk_nova_core_30b", "name": "항성 재점화", "description": "치명 피해를 막고 화면 적 탄환을 모두 소거하며 반경 300 초신성 반발파(공격력 350%)를 터뜨린 뒤 체력 50%로 부활. 120초마다 다시 충전"},
 		],
 	},
 	"valkyrie": {
 		20: [
-			{"id": "perk_valkyrie_20a", "name": "전투 광기 (임시)", "description": "전용 특전 준비 중 · 도끼 회전 및 치명타 강화"},
-			{"id": "perk_valkyrie_20b", "name": "방패 서약 (임시)", "description": "전용 특전 준비 중 · 방어력 및 보호막 재생 강화"},
+			{"id": "perk_valkyrie_20a", "name": "혈풍 회전", "description": "보유 회전 도끼가 4개 이상이면 모든 회전 도끼의 회전 속도 +40% · 피해 +30%"},
+			{"id": "perk_valkyrie_20b", "name": "처형 투척", "description": "표식이 최대치(4중첩)인 적에게 투척 도끼가 명중하면 피해 ×1.8 및 표식 폭발 (반경 110, 공격력 150%)"},
 		],
 		30: [
-			{"id": "perk_valkyrie_30a", "name": "발할라의 심판 (임시)", "description": "전용 특전 준비 중 · 근접 폭딜 강화"},
-			{"id": "perk_valkyrie_30b", "name": "불굴의 전사 (임시)", "description": "전용 특전 준비 중 · 최후 생존 강화"},
+			{"id": "perk_valkyrie_30a", "name": "전장의 폭풍", "description": "근접 도끼 베기가 전방위 360° 회오리 베기(피해 +20%)로 확장되고, 3번째 베기마다 자동 투척 도끼 1개 추가 발사"},
+			{"id": "perk_valkyrie_30b", "name": "발할라의 서약", "description": "치명 피해를 막고 보호막을 100% 복구하며 즉시 궁극기 상태(도끼 최대치·회전 가속)를 3초간 발동한 뒤 체력 50%로 부활. 120초마다 다시 충전"},
 		],
 	},
 	"eclipse": {
 		20: [
-			{"id": "perk_eclipse_20a", "name": "성광 공명 (임시)", "description": "전용 특전 준비 중 · 빛/어둠 교차 피해 강화"},
-			{"id": "perk_eclipse_20b", "name": "심연 가속 (임시)", "description": "전용 특전 준비 중 · 전환 및 기동력 강화"},
+			{"id": "perk_eclipse_20a", "name": "태양 플레어", "description": "빛 모드로 어둠 표식 적을 적중해 연쇄탄을 소환할 때 반경 120 화염 폭발(공격력 110%) + 주변 적에게 빛 표식 부여"},
+			{"id": "perk_eclipse_20b", "name": "월식 회귀", "description": "강화된 어둠 유턴 탄환이 기체로 복귀할 때마다 보호막 +4 회복 및 궁극기 게이지 +2% 충전"},
 		],
 		30: [
-			{"id": "perk_eclipse_30a", "name": "영원한 일식 (임시)", "description": "전용 특전 준비 중 · 일식 화력 극대화"},
-			{"id": "perk_eclipse_30b", "name": "황혼의 장막 (임시)", "description": "전용 특전 준비 중 · 최후 생존 강화"},
+			{"id": "perk_eclipse_30a", "name": "쌍극 과부하", "description": "빛↔어둠 전환 시 0.5초 공격 잠금이 사라지고, 전환 후 2.5초간 빛 레이저와 어둠 곡선탄을 동시에(보조 쪽 55% 위력) 발사"},
+			{"id": "perk_eclipse_30b", "name": "황혼의 장막", "description": "치명 피해를 막고 주변에 3초간 지속되는 이클립스 장판(강력한 지속 피해 + 이클립스 표식)을 펼친 뒤 체력 50%로 부활. 120초마다 다시 충전"},
 		],
 	},
 }

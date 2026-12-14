@@ -36,21 +36,26 @@ const ULT_TIME := 3.0
 const ULT_ORBIT_SPEED := 2.2
 const ULT_THROW_SPEED := 1.75
 const ARMOR_DR := 0.28 # intrinsic high-armor damage reduction (-28%)
+const REVIVE_RECHARGE := 120.0
+const REVIVE_HEALTH := 0.5
 
 const EXCLUDED := ["velocity", "rebound", "homing"]
 
 var _cleave_cd := 0.0
+var _cleave_count := 0
 var _throw_cd := 0.0
 var _orbit_angle := 0.0
 var _orbit_tick := 0.0
 var player_axes := 0
 var enemy_marks: Dictionary = {} # enemy_id -> int (1..4)
-var slashes: Array[Dictionary] = [] # [{pos, angle, life, max_life, radius}]
+var slashes: Array[Dictionary] = [] # [{pos, angle, life, max_life, radius, full}]
 var thrown_axes: Array[Dictionary] = [] # [{pos, vel, life, hit, spin}]
 
 var ult_time := 0.0
 var _saved_player_axes := 0
 var _saved_enemy_marks: Dictionary = {}
+var _revive_ready_at := -999.0
+var _revive_due := false
 
 func own_gun() -> bool:
 	return true
@@ -85,18 +90,23 @@ func fire(target: Dictionary, dt: float) -> void:
 	dir = dir.normalized()
 	s.aim = dir
 	var arc_angle := dir.angle()
-	slashes.append({"pos": p, "angle": arc_angle, "life": 0.22, "max_life": 0.22, "radius": CLEAVE_RANGE})
+	var full_360 := float(s.stat("perk_valkyrie_30a")) > 0.0
+	var reach := CLEAVE_RANGE * (1.0 + float(s.meta_trait("mech_cleave_r")))
+	slashes.append({"pos": p, "angle": arc_angle, "life": 0.22, "max_life": 0.22, "radius": reach, "full": full_360})
 	s.event.emit("shoot")
+	_cleave_count += 1
+	if full_360 and _cleave_count % 3 == 0:
+		_spawn_thrown_axe(Vector2(target.pos))
 
-	var dmg_base := float(s.attack_damage()) * CLEAVE_DMG
+	var dmg_base := float(s.attack_damage()) * CLEAVE_DMG * (1.20 if full_360 else 1.0)
 	var hit_any := false
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		var off := Vector2(enemy.pos) - p
 		var d := off.length()
-		if d > CLEAVE_RANGE + float(enemy.radius): continue
+		if d > reach + float(enemy.radius): continue
 		var ang_diff := absf(wrapf(off.angle() - arc_angle, -PI, PI))
-		if d > float(enemy.radius) + 18.0 and ang_diff > CLEAVE_HALF_ARC: continue
+		if not full_360 and d > float(enemy.radius) + 18.0 and ang_diff > CLEAVE_HALF_ARC: continue
 		hit_any = true
 		var crit: bool = s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
 		var dmg := dmg_base * ((2.0 + 0.01 * float(s.stat("crit_dmg"))) if crit else 1.0)
@@ -114,6 +124,12 @@ func ship_action(at: Vector2) -> bool:
 	if _throw_cd > 0.0 or s.dying or s.over: return false
 	var speed_mult := ULT_THROW_SPEED if ult_time > 0.0 else 1.0
 	_throw_cd = (THROW_CD / maxf(0.4, float(s.rate_scale()))) / speed_mult
+	_spawn_thrown_axe(at)
+	s.event.emit("shoot")
+	return true
+
+func _spawn_thrown_axe(at: Vector2) -> void:
+	var speed_mult := ULT_THROW_SPEED if ult_time > 0.0 else 1.0
 	var p := Vector2(s.player)
 	var aim_pos := at
 	# Generous aim assist toward enemy nearest cursor
@@ -130,12 +146,18 @@ func ship_action(at: Vector2) -> bool:
 	dir = dir.normalized()
 	var spd := THROW_SPEED * speed_mult
 	thrown_axes.append({"pos": p + dir * 18.0, "vel": dir * spd, "life": THROW_RANGE / spd, "hit": {}, "spin": 0.0})
-	s.event.emit("shoot")
-	return true
 
 func step(dt: float) -> void:
+	if _revive_due and not s.dying and not s.over:
+		_revive_due = false
+		s.shield = float(s.stat("shield"))
+		s.shield_lock = 0.0
+		if ult_time <= 0.0: ultimate()
+		else: ult_time = maxf(ult_time, ult_total())
 	_throw_cd = maxf(0.0, _throw_cd - dt)
-	var orbit_spd := 4.4 * (ULT_ORBIT_SPEED if ult_time > 0.0 else 1.0)
+	var frenzy := float(s.stat("perk_valkyrie_20a")) > 0.0 and player_axes >= 4
+	var orbit_mult := (ULT_ORBIT_SPEED if ult_time > 0.0 else 1.0) * (1.0 + float(s.meta_trait("mech_orbit_spd"))) * (1.40 if frenzy else 1.0)
+	var orbit_spd := 4.4 * orbit_mult
 	_orbit_angle = wrapf(_orbit_angle + orbit_spd * dt, 0.0, TAU)
 
 	# Decay visual cleave arcs
@@ -156,12 +178,22 @@ func step(dt: float) -> void:
 			if hit_map.has(eid): continue
 			if Vector2(axe.pos).distance_to(Vector2(enemy.pos)) <= float(enemy.radius) + 18.0:
 				hit_map[eid] = true
-				var dmg := float(s.attack_damage()) * THROW_DMG * (2.0 + 0.01 * float(s.stat("crit_dmg")))
+				var max_marked := int(enemy_marks.get(eid, 0)) >= MAX_ENEMY_MARKS
+				var exec_throw := max_marked and float(s.stat("perk_valkyrie_20b")) > 0.0
+				var dmg := float(s.attack_damage()) * THROW_DMG * (1.0 + float(s.meta_trait("mech_throw_dmg"))) * (1.80 if exec_throw else 1.0) * (2.0 + 0.01 * float(s.stat("crit_dmg")))
 				if eid < 0:
 					s.BossSpecial.hit_core(s, enemy, dmg)
 				else:
 					s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": Vector2(axe.vel), "damage": dmg, "radius": 18.0,
 						"hit": {}, "pierce": 99, "age": 0.0, "crit": true, "src": "main"}), enemy)
+					if exec_throw:
+						var epos := Vector2(enemy.pos)
+						var bdmg := float(s.attack_damage()) * 1.50
+						s.effect.emit("enemy_explosion", epos, Vector2.ZERO, 110.0)
+						for other: Dictionary in s.enemies.duplicate():
+							if float(other.hp) <= 0.0 or int(other.id) == eid: continue
+							if epos.distance_to(Vector2(other.pos)) <= 110.0 + float(other.radius):
+								s.Effects.hit(s, "perk_valkyrie_20b", other, bdmg, true, false, "blast")
 					_apply_mark(enemy, true)
 		if float(axe.life) <= 0.0:
 			thrown_axes.remove_at(i)
@@ -173,10 +205,10 @@ func step(dt: float) -> void:
 	for k: Variant in enemy_marks.keys().duplicate():
 		if not alive_ids.has(int(k)): enemy_marks.erase(k)
 
-	_orbit_tick -= dt * (ULT_ORBIT_SPEED if ult_time > 0.0 else 1.0)
+	_orbit_tick -= dt * orbit_mult
 	if _orbit_tick <= 0.0:
 		_orbit_tick += ORBIT_TICK
-		var atk := float(s.attack_damage())
+		var atk := float(s.attack_damage()) * (1.30 if frenzy else 1.0) * (1.0 + float(s.meta_trait("ult_power")))
 		# Player orbiting axes
 		if player_axes > 0:
 			var p := Vector2(s.player)
@@ -188,6 +220,7 @@ func step(dt: float) -> void:
 					if ax_pos.distance_to(Vector2(e.pos)) <= float(e.radius) + 20.0:
 						s.Effects.hit(s, "main", e, atk * PLAYER_AXE_DMG, true, false, "")
 		# Enemy-marked orbiting axes
+		var mark_mult := 1.0 + float(s.meta_trait("mech_mark_dmg"))
 		for eid_v: Variant in enemy_marks.keys().duplicate():
 			var eid := int(eid_v)
 			if not alive_ids.has(eid): continue
@@ -195,12 +228,20 @@ func step(dt: float) -> void:
 			if float(target_e.hp) <= 0.0: continue
 			var cnt := int(enemy_marks.get(eid, 0))
 			if cnt <= 0: continue
-			s.Effects.hit(s, "main", target_e, atk * ENEMY_AXE_DMG * float(cnt), true, false, "")
+			s.Effects.hit(s, "main", target_e, atk * ENEMY_AXE_DMG * mark_mult * float(cnt), true, false, "")
+
+func save_from_death() -> bool:
+	if float(s.stat("perk_valkyrie_30b")) <= 0.0 or float(s.elapsed) < _revive_ready_at: return false
+	_revive_ready_at = float(s.elapsed) + REVIVE_RECHARGE
+	s.hp = maxf(1.0, float(s.max_hp) * REVIVE_HEALTH)
+	s._revived()
+	_revive_due = true
+	return true
 
 func ultimate() -> void:
 	_saved_player_axes = player_axes
 	_saved_enemy_marks = enemy_marks.duplicate()
-	ult_time = ULT_TIME
+	ult_time = ult_total()
 	player_axes = MAX_PLAYER_AXES
 	for eid_v: Variant in enemy_marks.keys():
 		if int(enemy_marks[eid_v]) > 0:
@@ -222,7 +263,7 @@ func ult_left() -> float:
 	return ult_time
 
 func ult_total() -> float:
-	return ULT_TIME
+	return ULT_TIME + float(s.meta_trait("ult_dur"))
 
 func _draw_axe(canvas: Node2D, at: Vector2, rot: float, scale_k: float, col: Color) -> void:
 	var f := Vector2.from_angle(rot)
@@ -243,8 +284,9 @@ func draw(canvas: Node2D, _glows: Array) -> void:
 	for sl: Dictionary in slashes:
 		var u := clampf(float(sl.life) / maxf(0.01, float(sl.max_life)), 0.0, 1.0)
 		var a := float(sl.angle)
-		canvas.draw_arc(Vector2(sl.pos), float(sl.radius), a - CLEAVE_HALF_ARC, a + CLEAVE_HALF_ARC, 28, Color(axe_col, 0.85 * u), 8.0 * u, true)
-		canvas.draw_arc(Vector2(sl.pos), float(sl.radius) * 0.78, a - CLEAVE_HALF_ARC, a + CLEAVE_HALF_ARC, 24, Color(1.0, 0.94, 0.96, 0.5 * u), 3.0 * u, true)
+		var span := PI if bool(sl.get("full", false)) else CLEAVE_HALF_ARC
+		canvas.draw_arc(Vector2(sl.pos), float(sl.radius), a - span, a + span, 36 if bool(sl.get("full", false)) else 28, Color(axe_col, 0.85 * u), 8.0 * u, true)
+		canvas.draw_arc(Vector2(sl.pos), float(sl.radius) * 0.78, a - span, a + span, 28, Color(1.0, 0.94, 0.96, 0.5 * u), 3.0 * u, true)
 	# Player orbiting axes
 	for i in player_axes:
 		var ang := _orbit_angle + TAU * float(i) / float(maxi(1, player_axes))
