@@ -8,8 +8,9 @@ const CardRules = preload("res://scripts/core/card_rules.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
-const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "중력", "그림자", "무속성"]
-const EXCLUSIVE_GROUPS := ["중력", "그림자"] # Ship-exclusive attributes: 0% odds unless chosen by the ship
+const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "중력", "어둠", "빛", "무속성"]
+const EXCLUSIVE_GROUPS := ["중력", "어둠", "빛"] # Ship-exclusive attributes: 0% odds unless owned by the ship
+const DUAL_ATTR := {"어둠·빛": ["어둠", "빛"]} # Eclipse uses both 어둠 and 빛 exclusively (15% each)
 const HACK := "해킹"
 const HACK_SHARE := 5.0 # 해킹 is drawn at a fixed 5%, taken from 무속성 (user decision 2026-10-28)
 ## 2026-10-16 (c): chosen attribute 25%, each other attribute 2% (six of them), neutral the rest (63%); a neutral choice gives neutral 79%.
@@ -91,12 +92,18 @@ const LINES := [
 	{"id": "grav_crush", "attr": "중력", "name": "질량 붕괴", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "주변 운석이 밀집된 적에게 중력 압착 피해"},
 	{"id": "grav_slow", "attr": "중력", "name": "중력 우물", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [6, 9, 13, 18, 24, 32, 42], "text": "적중 시 적과 주변 적 탄 중력 감속"},
 	{"id": "grav_charge", "attr": "중력", "name": "임계 압축", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "차징·붕괴·초신성 폭발 피해"},
-	# Shadow attribute lines (이클립스 전용)
-	{"id": "shadow_mark", "attr": "그림자", "name": "어둠 침식", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "표식이 새겨진 적에게 주는 피해"},
-	{"id": "shadow_combo", "attr": "그림자", "name": "교차 공명", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [14, 21, 30, 42, 58, 78, 110], "text": "빛·어둠 교차 콤보 추가 피해"},
-	{"id": "shadow_veil", "attr": "그림자", "name": "암흑 장막", "kind": "rarity", "unit": "%", "limit": 45.0, "values": [4, 6, 9, 13, 18, 24, 32], "text": "태세 전환 후 3초간 받는 피해 감소 및 이동 가속"},
-	{"id": "shadow_echo", "attr": "그림자", "name": "잔영 증폭", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "빛 잔상·개기 일식 장판 피해 및 지속"},
-	{"id": "shadow_reap", "attr": "그림자", "name": "일식 수확", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [6, 9, 13, 18, 25, 34, 48], "text": "표식 적 처치 시 궁극기 충전 및 치명타 피해"},
+	# Dark attribute lines (이클립스 전용 어둠)
+	{"id": "shadow_mark", "attr": "어둠", "name": "어둠 침식", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "표식이 새겨진 적에게 주는 피해"},
+	{"id": "shadow_combo", "attr": "어둠", "name": "교차 공명", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [14, 21, 30, 42, 58, 78, 110], "text": "빛·어둠 교차 콤보 추가 피해"},
+	{"id": "shadow_veil", "attr": "어둠", "name": "암흑 장막", "kind": "rarity", "unit": "%", "limit": 45.0, "values": [4, 6, 9, 13, 18, 24, 32], "text": "태세 전환 후 3초간 받는 피해 감소 및 이동 가속"},
+	{"id": "shadow_echo", "attr": "어둠", "name": "잔영 증폭", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "빛 잔상·개기 일식 장판 피해 및 지속"},
+	{"id": "shadow_reap", "attr": "어둠", "name": "일식 수확", "kind": "rarity", "unit": "%", "limit": 100.0, "values": [6, 9, 13, 18, 25, 34, 48], "text": "표식 적 처치 시 궁극기 충전 및 치명타 피해"},
+	# Light attribute lines (이클립스 전용 빛)
+	{"id": "light_beam", "attr": "빛", "name": "태양 섬광", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "빛 모드 레이저 직격 피해"},
+	{"id": "light_ramp", "attr": "빛", "name": "광속 가속", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [8, 12, 17, 24, 33, 45, 62], "text": "전환 가속 램프업 속도 및 빛 연사 속도"},
+	{"id": "light_flare", "attr": "빛", "name": "광휘 폭발", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [15, 23, 33, 46, 64, 88, 120], "text": "빛 레이저 적중 시 주변 태양 광휘 폭발 피해"},
+	{"id": "light_pierce", "attr": "빛", "name": "굴절 광선", "kind": "steps", "unit": "명", "limit": 4.0, "values": [1, 2, 3], "text": "빛 레이저 추가 관통 대상"},
+	{"id": "light_ward", "attr": "빛", "name": "성광 방패", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [4, 6, 9, 13, 18, 24, 32], "text": "빛 표식 적 처치·빛 전환 시 보호막 회복"},
 ]
 
 static func line_by_id(id: String) -> Dictionary:
@@ -160,7 +167,7 @@ static func roll(line: Dictionary, current: float, level: int, lucky: float, rng
 ## execution, lifesteal and per-enemy percentages, and counts that cost frame time.
 const KEEP_LIMIT := ["fire_burn", "frost_slow", "frost_chill", "frost_bullet", "frost_rate", "full_guard", "crisis_guard", "hurt_invuln", "barrier_invuln",
 	"exec_pct", "shock_hp", "target_hp", "focus_rate", "focus_fire", "combo_atk", "score_rate", "double_tap", "barrier_ward", "frost_count", "summon_count",
-	"grav_slow", "shadow_veil", "shadow_reap"]
+	"grav_slow", "shadow_veil", "shadow_reap", "light_pierce", "light_ward"]
 ## The two build-defining gun-card families use independent pity per rarity.
 ## Every same-rarity miss adds 0.1x and the multiplier tops out at 2x after ten misses.
 ## Locked mythic/divine stages still accrue misses, so their stored multiplier is ready
@@ -277,6 +284,17 @@ static func odds(chosen: String) -> Dictionary:
 		weights[NEUTRAL] = 0.0
 		for group: String in weights: total += float(weights[group])
 		weights[NEUTRAL] = 100.0 - total
+		return weights
+	if DUAL_ATTR.has(chosen):
+		var pair: Array = DUAL_ATTR[chosen]
+		for group: String in GROUPS:
+			if group in pair: weights[group] = 15.0 # 15% 어둠 + 15% 빛 = 30% exclusive Eclipse synergy
+			elif group in EXCLUSIVE_GROUPS: weights[group] = 0.0
+			elif group == HACK: weights[group] = HACK_SHARE # 5%
+			elif group == NEUTRAL: weights[group] = 0.0
+			else: weights[group] = BASE_WEIGHT # 2% each of the 7 standard attributes
+		for group: String in weights: total += float(weights[group])
+		weights[NEUTRAL] = maxf(0.0, 100.0 - total)
 		return weights
 	if chosen in EXCLUSIVE_GROUPS:
 		for group: String in GROUPS:

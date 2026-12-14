@@ -13,6 +13,7 @@ const NAME_STYLES := [
 	{"id": "drive_crimson", "name": "✦ 드라이브: 블러드 이클립스", "gems": 140, "c1": Color("ff5c77"), "c2": Color("ffbe47"), "drive": true, "bg": Color("330c18"), "desc": "붉은 일식 오라가 감도는 그라데이션 드라이브 네임플레이트."},
 	{"id": "drive_aurora", "name": "✦ 드라이브: 오로라 프리즘", "gems": 160, "c1": Color("52f497"), "c2": Color("5cc8ff"), "drive": true, "bg": Color("0c292b"), "desc": "에메랄드↔아이스 블루 프리즘이 빛나는 최상위 드라이브."},
 	{"id": "drive_christmas", "name": "✦ 드라이브: 크리스마스 홀리", "gems": 120, "c1": Color("ff5768"), "c2": Color("7dffb0"), "drive": true, "bg": Color("172e21"), "desc": "크리스마스 시즌 한정 레드↔에메랄드 축제 드라이브 네임플레이트!"},
+	{"id": "drive_pro_eclipse", "name": "👑 드라이브: 크라운 이클립스", "gems": 9999, "c1": Color("ffdf6b"), "c2": Color("c46bff"), "drive": true, "bg": Color("240b36"), "desc": "프로 시즌 패스 티어 20 전용! 황금빛 일식과 로열 퍼플 오라의 최상위 드라이브."},
 ]
 
 const PROFILE_CARDS := [
@@ -22,6 +23,7 @@ const PROFILE_CARDS := [
 	{"id": "card_crimson", "name": "크림슨 에이스 카드", "gems": 80, "bg": Color("2e0e19"), "border": Color("ff5c77"), "desc": "강렬한 크림슨 레드 프로필 카드."},
 	{"id": "card_emerald", "name": "에메랄드 매트릭스 카드", "gems": 70, "bg": Color("0b261e"), "border": Color("52f497"), "desc": "네온 에메랄드 컬러 프로필 카드."},
 	{"id": "card_christmas", "name": "🎄 윈터 페스티벌 카드", "gems": 90, "bg": Color("112922"), "border": Color("ffdf6b"), "desc": "눈꽃 포인트가 어우러진 크리스마스 프로필 카드."},
+	{"id": "card_pro_celestial", "name": "👑 셀레스티얼 프로 카드", "gems": 9999, "bg": Color("220d35"), "border": Color("ffdf6b"), "desc": "프로 시즌 패스 티어 10 전용! 로열 퍼플과 찬란한 골드 프레임의 프로 전용 카드."},
 ]
 
 static func ensure(profile: Dictionary) -> Dictionary:

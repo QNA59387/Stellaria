@@ -181,6 +181,13 @@ func verify() -> void:
 	SeasonPass.add_xp(pa, 600)
 	check(SeasonPass.current_tier(pa) == 2 and bool(SeasonPass.claim_tier(pa, 1, false).ok), "season pass tiers & free reward claim work")
 	check(bool(SeasonPass.unlock_premium(pa).ok) and bool(SeasonPass.claim_tier(pa, 1, true).ok), "season pass premium unlock & claim work")
+	pa["gems"] = 2000
+	var pro_res := SeasonPass.unlock_pro(pa, true)
+	check(bool(pro_res.ok) and int(pro_res.cost) == (SeasonPass.PRO_GEM_COST - SeasonPass.PREMIUM_GEM_COST) and SeasonPass.current_tier(pa) == 7,
+		"pro season pass upgrade discounts already-owned premium and grants +5 instant tiers")
+	var chests_before := (pa.get("pending_chests", []) as Array).size()
+	check(bool(SeasonPass.claim_track(pa, 4, "pro").ok) and (pa.get("pending_chests", []) as Array).size() == chests_before + 1,
+		"pro season pass tier 4 enqueues epic pro chest cleanly")
 	check(Mailbox.unclaimed_count(pa) >= 1 and bool(Mailbox.claim(pa, "mail_welcome_v2").ok), "mailbox welcome reward claims cleanly")
 
 	# --- 6. Ship Renames (제피르, 오버라이드; 리퍼, 발키리 kept) & 3 New Ships' Tier 30 A Perks ---

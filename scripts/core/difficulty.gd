@@ -28,7 +28,7 @@ const SUMMARY := {
 }
 const UNLOCK_TEXT := {
 	"hard": "보통에서 최종 보스를 처치하면 열립니다",
-	"nightmare": "어려움에서 최종 보스를 처치하면 열립니다",
+	"nightmare": "어려움에서 1,000,000점을 넘기면 열립니다",
 	"impossible": "악몽에서 1,000,000점을 넘기면 열립니다",
 }
 ## 불가능 opens with a score, not a boss (now gated on 4단계 악몽 1,000,000점).
@@ -117,14 +117,16 @@ static func of(id: String, key: String) -> Variant:
 static func name_of(id: Variant) -> String:
 	return String(NAMES[safe_id(id)])
 
-## The difficulty that opens when the final boss falls on `id` ("" when none): 보통 -> 어려움 -> 악몽; 불가능 goes by score on 악몽.
+## The difficulty that opens when the final boss falls on `id` ("" when none): 보통 -> 어려움; 악몽 and 불가능 go by 1,000,000 score.
 static func unlocks_after(id: String) -> String:
 	match safe_id(id):
 		"normal": return "hard"
-		"hard": return "nightmare"
 	return ""
 
-## The difficulty a run's score opens on `id` ("" when none): 1,000,000 points on 악몽 open 불가능.
+## The difficulty a run's score opens on `id` ("" when none): 1,000,000 on 어려움 -> 악몽, 1,000,000 on 악몽 -> 불가능.
 static func unlocks_by_score(id: String, score: int) -> String:
-	if safe_id(id) == "nightmare" and score >= IMPOSSIBLE_SCORE: return "impossible"
+	if score < IMPOSSIBLE_SCORE: return ""
+	match safe_id(id):
+		"hard": return "nightmare"
+		"nightmare": return "impossible"
 	return ""

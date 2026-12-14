@@ -7,7 +7,7 @@ extends RefCounted
 ## Pure rules; the callers are run_state.gd (damage, kills, shield break) and card_effects.gd (hits).
 
 const PiercerModule = preload("res://scripts/ships/piercer.gd") # 차원 창's numbers and growth (the beam lives here)
-const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "그림자"]
+const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "어둠", "빛"]
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
 	"fire_power": ["화염"], "fire_weaken": ["화염"], "fire_spread": ["화염"],
@@ -30,12 +30,13 @@ const TAGS := {
 	"hp": ["체력"], "heart": ["체력", "흡수"], "vital_power": ["체력"],
 	"hack": ["해킹"], "hack_time": ["해킹"], "hack_need": ["해킹"], "hack_power": ["해킹"], "hack_max": ["해킹"], "hack_bounce": ["해킹"], "hack_blast": ["해킹"],
 	"grav_pull": ["중력"], "grav_radius": ["중력"], "grav_crush": ["중력"], "grav_slow": ["중력"], "grav_charge": ["중력"],
-	"shadow_mark": ["그림자"], "shadow_combo": ["그림자"], "shadow_veil": ["그림자"], "shadow_echo": ["그림자"], "shadow_reap": ["그림자"],
+	"shadow_mark": ["어둠"], "shadow_combo": ["어둠"], "shadow_veil": ["어둠"], "shadow_echo": ["어둠"], "shadow_reap": ["어둠"],
+	"light_beam": ["빛"], "light_ramp": ["빛"], "light_flare": ["빛"], "light_pierce": ["빛"], "light_ward": ["빛"],
 }
 
 ## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
 ## modifier cards and card lines are not offered. 방벽, 체력 and neutral are always on.
-const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"], "중력": ["gravity_core"], "그림자": ["shadow_core"]}
+const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"], "중력": ["gravity_core"], "어둠": ["shadow_core"], "빛": ["light_core"]}
 ## Catalog cards that only modify an attribute (offered once it is on).
 const MODIFIER_CARDS := ["fire_power", "fire_weaken", "fire_spread", "frost_brittle", "frost_shatter", "shock_power", "arc_reach", "summon_power", "summon_link", "life_kill"]
 
@@ -123,8 +124,11 @@ static func gravity_crush_mult(s: RefCounted, enemy: Dictionary) -> float:
 
 static func shadow_mark_mult(s: RefCounted, enemy: Dictionary) -> float:
 	if not bool(enemy.get("shadow_marked", false)): return 1.0
-	var bonus := 0.01 * float(s.stat("shadow_mark")) + 0.08 * float(level(s, "그림자"))
+	var bonus := 0.01 * float(s.stat("shadow_mark")) + 0.08 * float(level(s, "어둠"))
 	return 1.0 + bonus
+
+static func light_beam_mult(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("light_beam")) + 0.08 * float(level(s, "빛"))
 
 # --- Fire -----------------------------------------------------------------------------------------------
 static func burn_scale(s: RefCounted) -> float:

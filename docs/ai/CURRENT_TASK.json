@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Added Shadow (Eclipse-only) and Gravity (Graviton/Supernova) attributes with 10 real combat cards, expanded difficulty to 5 distinct tiers (added Tier 4 Nightmare + post-60s compounding surge), and applied hybrid base-upgrade pricing + 2x orange frontier weight on claude/project-thread-3jk0w6.",
+    "scope": "Renamed Shadow to Dark (어둠) and added Eclipse-exclusive Light (빛) attribute (5 new cards) with dual 15%/15% odds, set Tier 4 Nightmare unlock to Hard 1,000,000 score, and added the 3rd-track Pro Season Pass with +5 tier skip and Pro cosmetics on claude/project-thread-3jk0w6.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }

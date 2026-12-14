@@ -105,9 +105,9 @@ const SHIPS := [
 		"mods": {"crit": 0.10, "damage": 0.35, "flat_damage": 7.5, "hp": -40.0, "shield": 115.0, "shield_regen": 1.6, "barrier_wait": 4.0, "speed": 0.08, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "전장의 여신", "desc": "3초 동안 표식이 있는 모든 적과 본인의 도끼가 즉시 최대치(적 4개 · 본인 8개)로 상승하며 본인 회전 도끼 크기·회전·투척 속도가 급증합니다. 종료 시 원래 상태로 복귀하며 순환이 빠릅니다."},
 		"style": {"hull": Color("fff0f4"), "neon": Color("ff6b98"), "flame": Color("ffdf6b"), "wide": 1.2, "wing": 1.25, "nose": 1.05}},
-	{"id": "eclipse", "name": "이클립스", "role": "빛·어둠 전환형", "attr": "그림자",
-		"desc": "우클릭으로 빛(초고속 레이저+0.2초 잔상)과 어둠(3대상 곡선 관통탄)을 즉시 전환하며 교차 표식 콤보(유턴 복귀 / 3연쇄 곡선탄)를 터뜨리는 최상위 기체. 전용 그림자 속성입니다.", "pros": "빛·어둠 교차 콤보와 킬 연쇄로 무한 연장되는 개기 일식 장판 궁극기", "cons": "전환 직후 0.5초 공격 잠금 및 3초 가속 램프업 관리 필요",
-		"mods": {"crit": 0.14, "damage": 0.40, "flat_damage": 8.5, "hp": 15.0, "shield": 50.0, "shield_regen": 0.8, "speed": 0.12, "shadow_core": 1.0, "velocity": 0.0}, "cards": [],
+	{"id": "eclipse", "name": "이클립스", "role": "빛·어둠 전환형", "attr": "어둠·빛",
+		"desc": "우클릭으로 빛(초고속 레이저+0.2초 잔상)과 어둠(3대상 곡선 관통탄)을 즉시 전환하며 교차 표식 콤보(유턴 복귀 / 3연쇄 곡선탄)를 터뜨리는 최상위 기체. 이클립스 전용 어둠·빛 속성입니다.", "pros": "빛·어둠 교차 콤보와 전용 어둠·빛 카드 시너지, 킬 연쇄로 연장되는 개기 일식 궁극기", "cons": "전환 직후 0.5초 공격 잠금 및 3초 가속 램프업 관리 필요",
+		"mods": {"crit": 0.14, "damage": 0.40, "flat_damage": 8.5, "hp": 15.0, "shield": 50.0, "shield_regen": 0.8, "speed": 0.12, "shadow_core": 1.0, "light_core": 1.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "개기 일식", "desc": "기본 4초간 빛과 어둠 공격을 동시에 확정 치명타로 발사하며 이클립스 표식을 부여합니다. 표식 적 처치 시 지속 시간 연장(+0.50→0.49s…) 및 지속 장판을 설치합니다."},
 		"style": {"hull": Color("f4eaff"), "neon": Color("9b75ff"), "flame": Color("ffdf6b"), "wide": 1.1, "wing": 1.35, "nose": 1.3}},
 ]

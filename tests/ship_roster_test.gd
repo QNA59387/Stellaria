@@ -31,7 +31,7 @@ func verify() -> void:
 	for id: String in Ships.ids():
 		var ship: Dictionary = Ships.by_id(id)
 		for key: String in ["name", "role", "attr", "desc", "pros", "cons", "mods", "ultimate", "style"]: check(ship.has(key), "%s: %s" % [id, key])
-		check(String(ship.attr) in CardLines.GROUPS, "%s: its attribute %s is a card group" % [id, ship.attr])
+		check(String(ship.attr) in CardLines.GROUPS or CardLines.DUAL_ATTR.has(String(ship.attr)), "%s: its attribute %s is a card group" % [id, ship.attr])
 		check(Ships.ultimate_text(id).begins_with(String(ship.ultimate.name)), "%s: its ultimate text" % id)
 		check(Ships.OUTLINE.has(id) and Ships.ULT_RATING.has(id), "%s: outline colour and chart rating" % id)
 		check(ShipKits.WEAPONS.has(id) and ShipKits.TRAITS.has(id) and ShipKits.WEAPON_TEXT.has(id), "%s: weapon, trait, weapon text" % id)

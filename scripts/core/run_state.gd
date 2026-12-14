@@ -2699,7 +2699,7 @@ func _sanitize_offered_cards(list: Array[Dictionary]) -> void:
 			list[i] = copy
 
 func set_attribute(group: String) -> bool:
-	if group not in CardLines.GROUPS: return false
+	if group not in CardLines.GROUPS and not CardLines.DUAL_ATTR.has(group): return false
 	attribute = group
 	return true
 

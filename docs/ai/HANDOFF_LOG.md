@@ -2914,3 +2914,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: User playtest of Eclipse (Shadow), Graviton/Supernova (Gravity), 5-tier difficulties (especially Nightmare & post-boss surge), and Base Upgrade draw pacing; adjust XP/coin rates if user wants shorter or longer max-out times.
 - Recommended model: Gemini 4 Neon (Medium) for tuning/UI polish; Gemini 4 Neon (High) for major new features.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+
+## 2026-12-15 — ECLIPSE-DARK-LIGHT-NIGHTMARE1M-PRO-PASS — Antigravity (Gemini 4 Neon Medium)
+
+- Objective: Rename Eclipse's Shadow attribute to Dark (`어둠`) and add an Eclipse-exclusive Light (`빛`) attribute (5 new cards) so only Eclipse uses `어둠·빛`, change Tier 4 Nightmare (`악몽`) unlock to 1,000,000 score on Hard, and add the paid 3rd-track Pro Season Pass (`프로 시즌 패스`) with exclusive rewards and 3-column modal UI.
+- Completed:
+  1. Eclipse Exclusive `어둠·빛`: Renamed `그림자` -> `어둠`, added 5 Light cards (`light_beam`, `light_ramp`, `light_flare`, `light_pierce`, `light_ward`) wired into `eclipse.gd` & `synergy.gd`, added `CardLines.DUAL_ATTR` (`어둠 15% + 빛 15%` for Eclipse only; `0%` for all other ships), updated `attribute_panel.gd` (12 exact 4x3 cells) and `card_text.gd`.
+  2. Tier 4 Nightmare Unlock (`difficulty.gd`): Changed `unlocks_after("hard")` to `""` and `unlocks_by_score("hard", 1000000)` to `"nightmare"` (keeping `nightmare` 1M -> `"impossible"`).
+  3. Pro Season Pass (`season_pass.gd`, `modal_season_pass.gd`, `player_profile.gd`): Added 3rd track `pro` (Mobile ₩14,900 / PC 900★, 550★ upgrade if Premium owned) with auto-Premium unlock, +5 instant tiers, Epic/Legendary/Mythic/Divine Pro Chests, 2x Coin-Ship Vouchers, and Pro-exclusive cosmetics (`card_pro_celestial`, `drive_pro_eclipse`). Rebuilt modal to 3 side-by-side tracks.
+- Files changed: `scripts/core/ships.gd`, `scripts/core/card_lines.gd`, `scripts/combat/synergy.gd`, `scripts/ships/eclipse.gd`, `scripts/ui/attribute_panel.gd`, `scripts/ui/card_text.gd`, `scripts/core/run_state.gd`, `scripts/core/difficulty.gd`, `scripts/meta/player_profile.gd`, `scripts/meta/season_pass.gd`, `scripts/ui/modal_season_pass.gd`, `tests/card_lines_test.gd`, `tests/difficulty_test.gd`, `tests/new_ships_and_meta_v2_test.gd`, `docs/ai/PROJECT_STATE.md`, `docs/ai/HANDOFF_LOG.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay `get_script_errors(res://scripts)` + 8 focused headless suites (`card_lines`, `codex_terms`, `codex_book`, `difficulty`, `new_ships_and_meta_v2`, `lobby_ui`, `ship_roster`, `ship_branch_lint`).
+- Results: 187 scripts 0 errors; 8/8 suites PASS (0 failures).
+- Known issues: None.
+- Not verified: Live visual inspection of the 3-column Pro Season Pass modal in Godot window.
+- Recommended next action: User playtest of Eclipse (`어둠·빛`), Nightmare unlock/balance, and Pro Season Pass modal.
+- Recommended model: Gemini 4 Neon (Medium).
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.

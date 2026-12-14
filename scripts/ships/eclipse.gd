@@ -78,7 +78,8 @@ func has_ultimate() -> bool:
 	return true
 
 func _ramp_duration() -> float:
-	return maxf(0.8, RAMP_TIME * (1.0 - float(s.meta_trait("mech_ramp_fast"))))
+	var light_ramp_bonus := 1.0 + 0.01 * float(s.stat("light_ramp"))
+	return maxf(0.45, RAMP_TIME * (1.0 - float(s.meta_trait("mech_ramp_fast"))) / light_ramp_bonus)
 
 func _ramp_factor() -> float:
 	if ult_time > 0.0 or _su("su_eclipse_fluid"): return 1.0
@@ -93,6 +94,10 @@ func ship_action(_at: Vector2) -> bool:
 	ramp_timer = _ramp_duration() if fluid else 0.0
 	if float(s.stat("shadow_veil")) > 0.0:
 		_veil_timer = 3.0
+	if stance == "light" and float(s.stat("light_ward")) > 0.0:
+		var max_sh := float(s.stat("shield"))
+		if max_sh > 0.0:
+			s.shield = minf(max_sh, float(s.shield) + max_sh * 0.0025 * float(s.stat("light_ward")))
 	if float(s.stat("perk_eclipse_30a")) > 0.0:
 		_dual_timer = 3.0
 		s.stamina = minf(float(s.max_stamina()), float(s.stamina) + float(s.CELL) * 0.5)
@@ -144,7 +149,8 @@ func fire(target: Dictionary, dt: float) -> void:
 	if do_light:
 		_light_cd -= dt
 		if _light_cd <= 0.0:
-			_light_cd = 1.0 / (LIGHT_RATE * rf)
+			var light_spd := 1.0 + 0.005 * float(s.stat("light_ramp"))
+			_light_cd = 1.0 / (LIGHT_RATE * rf * light_spd)
 			var l_share := 0.70 if (dual and ult_time <= 0.0 and stance != "light") else 1.0
 			_fire_light_beam(target, l_share)
 	if do_dark:
@@ -171,7 +177,11 @@ func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
 
 	var crit: bool = ult_time > 0.0 or s.rng.randf() < minf(1.0, 0.05 + float(s.stat("crit")))
 	var reap_crit := 0.01 * float(s.stat("shadow_reap"))
-	var dmg := float(s.attack_damage()) * LIGHT_DMG * share * ((2.0 + 0.01 * float(s.stat("crit_dmg")) + reap_crit) if crit else 1.0)
+	var light_mult := float(s.Synergy.light_beam_mult(s))
+	var dmg := float(s.attack_damage()) * LIGHT_DMG * light_mult * share * ((2.0 + 0.01 * float(s.stat("crit_dmg")) + reap_crit) if crit else 1.0)
+	var max_hits := 1 + int(s.stat("light_pierce"))
+	var hits_done := 0
+	var flare_pct := float(s.stat("light_flare"))
 	for enemy: Dictionary in (s.enemies + s.boss_cores).duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		if not s.segment_hits(from, to, Vector2(enemy.pos), float(enemy.radius) + 8.0): continue
@@ -181,9 +191,17 @@ func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
 		else:
 			var prev_mark := String(marks.get(eid, ""))
 			var combo_extra := (1.0 + 0.01 * float(s.stat("shadow_combo"))) if prev_mark == "dark" else 1.0
-			s.Effects.impact(s, shot({"pos": Vector2(enemy.pos), "velocity": dir * 900.0, "damage": dmg * combo_extra, "radius": 8.0,
+			var epos_hit := Vector2(enemy.pos)
+			s.Effects.impact(s, shot({"pos": epos_hit, "velocity": dir * 900.0, "damage": dmg * combo_extra, "radius": 8.0,
 				"hit": {}, "pierce": 99, "age": 0.0, "crit": crit, "src": "main", "incendiary": float(s.stat("incendiary"))}), enemy)
 			enemy["shadow_marked"] = true
+			if flare_pct > 0.0:
+				var fl_dmg := float(s.attack_damage()) * (0.01 * flare_pct) * share
+				s.effect.emit("spark", epos_hit, Vector2.ZERO, 85.0)
+				for other_f: Dictionary in s.enemies.duplicate():
+					if float(other_f.hp) <= 0.0 or int(other_f.id) == eid: continue
+					if epos_hit.distance_to(Vector2(other_f.pos)) <= 85.0 + float(other_f.radius):
+						s.Effects.hit(s, "main", other_f, fl_dmg, true, false, "blast")
 			if ult_time > 0.0:
 				marks[eid] = "eclipse"
 			elif prev_mark == "dark":
@@ -202,7 +220,8 @@ func _fire_light_beam(target: Dictionary, share: float = 1.0) -> void:
 							marks[int(other.id)] = "light"
 			else:
 				marks[eid] = "light"
-			break # primary laser stops at first enemy hit, afterimage still burns line
+		hits_done += 1
+		if hits_done >= max_hits: break
 
 func _spawn_chained_dark_shot(origin: Vector2, skip_id: int) -> void:
 	var targets: Array[Dictionary] = []
@@ -481,6 +500,10 @@ func on_kill(enemy: Dictionary) -> void:
 	marks.erase(eid)
 	if mk != "" and float(s.stat("shadow_reap")) > 0.0:
 		s.add_ult(0.5 * (1.0 + 0.01 * float(s.stat("shadow_reap"))))
+	if mk in ["light", "eclipse"] and float(s.stat("light_ward")) > 0.0:
+		var max_sh := float(s.stat("shield"))
+		if max_sh > 0.0:
+			s.shield = minf(max_sh, float(s.shield) + max_sh * 0.0025 * float(s.stat("light_ward")))
 	if ult_time > 0.0 and mk == "eclipse":
 		var ext := maxf(0.05, ULT_EXT_START - ULT_EXT_DECAY * float(ult_ext_count))
 		ult_ext_count += 1

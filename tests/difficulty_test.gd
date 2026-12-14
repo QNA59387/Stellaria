@@ -80,9 +80,9 @@ func verify() -> void:
 	for i in 600:
 		if int(hell.EnemyCombat.roll_kind(hell)) in [0, 1, 2]: plain += 1
 	check(plain == 0, "불가능: no 소형 / 중형 / 대형")
-	# Unlocks: 5-tier progression 보통 -> 어려움 -> 악몽 -> (1,000,000점) 불가능.
-	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "nightmare" and Difficulty.unlocks_after("nightmare") == "" and Difficulty.unlocks_after("easy") == "", "final boss unlocks 보통->어려움->악몽")
-	check(Difficulty.unlocks_by_score("nightmare", 1000000) == "impossible" and Difficulty.unlocks_by_score("nightmare", 999999) == "" and Difficulty.unlocks_by_score("hard", 5000000) == "", "1,000,000 points on 악몽 open 불가능, nowhere else")
+	# Unlocks: 보통 최종보스 -> 어려움, 어려움 100만점 -> 악몽, 악몽 100만점 -> 불가능.
+	check(Difficulty.unlocks_after("normal") == "hard" and Difficulty.unlocks_after("hard") == "" and Difficulty.unlocks_after("nightmare") == "" and Difficulty.unlocks_after("easy") == "", "final boss unlocks only 보통->어려움")
+	check(Difficulty.unlocks_by_score("hard", 1000000) == "nightmare" and Difficulty.unlocks_by_score("hard", 999999) == "" and Difficulty.unlocks_by_score("nightmare", 1000000) == "impossible" and Difficulty.unlocks_by_score("normal", 5000000) == "", "1,000,000 points unlock 어려움->악몽 and 악몽->불가능")
 	var app := root.get_node("App")
 	app.unlocked_difficulties = ["easy", "normal"]
 	check(not app.remember_difficulty("hard"), "a closed difficulty cannot be chosen")
