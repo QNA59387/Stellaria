@@ -1,22 +1,28 @@
 extends "res://scripts/ships/ship_module.gd"
 ## 콜로서스 (3,000 코인, 체력 속성):
-## - Base Max HP 300, Shield 0, no right-click skill.
-## - Passive 1 (거인의 체격): Max HP above 100 increases Attack Damage and Crit Chance.
-## - Passive 2 (부동의 재생): Standing still continuously heals % of Max HP (5%/s).
-## - Passive 3 (광폭화): At <= 30% HP (or during Ultimate), Fire Rate +50% and Move Speed +30%.
-## - Ultimate (거신의 포효, 5.0s, Space cancelable):
-##   * Normal passive/kill/boss ultimate charge is BLOCKED (0%). Charges ONLY from taking damage (300 dmg = 100%).
+## - Permanent NO SHIELD (max shield locked to 0; shield/barrier cards excluded).
+## - Base Max HP 300, no right-click skill.
+## - Passive 1 (거인의 체격): Max HP above 100 increases Attack Damage (+10%/14%), Crit Chance (+4%/6%), and with SU1 Crit Damage (+12% per 100 HP).
+## - Passive 2 (부동의 재생): Standing still pulses HP heal every 0.25s (5%/s base = 1.25% per 0.25s; SU2 raises to 10%/s + heals nearby allies for 30% + damages nearby enemies for atk * heal / 50).
+## - Passive 3 (광폭화): At <= 30% HP (SU3: <= 75% HP) or during Ultimate, Fire Rate +50% (SU3: +75%) and Move Speed +30%.
+## - Ultimate (거신의 포효, 5.0s base / SU4 3.0s / SU5 10.0s, Space cancelable):
+##   * Normal passive/kill/boss ultimate charge is BLOCKED (0%). Charges ONLY from taking damage (300 dmg = 100%; SU4 +75%, Tier 10 perk +40%).
 ##   * Active: Incoming damage converts 100% into HP heal (excess over max HP bursts in a crimson shockwave!),
-##     ship grows +30% over 1s, Damage +30%, and forced Berserk (+50% fire rate).
-##   * On End: Permanently increases Max HP by +5% for the rest of the run!
+##     ship grows +30% over 1s, Damage +30%, forced Berserk, and SU5 guarantees crit on ALL attacks.
+##   * On End: Permanently increases Max HP by +5% (SU5: +7.5%) for the rest of the run!
 
-const KIT := {"colossus": true}
+const KIT := {
+	"colossus": true,
+	"excluded_effects": ["shield", "shield_regen", "barrier_wait", "barrier_burst", "barrier_wave", "barrier_power", "barrier_atk", "barrier_charge", "barrier_ward", "barrier_invuln", "break_invuln", "shield_scale"],
+}
 
 const CHARGE_DAMAGE_GOAL := 300.0
 const BERSERK_THRESHOLD := 0.30
 const BERSERK_RATE := 1.50
 const BERSERK_SPEED := 1.30
 const STILL_HEAL_PCT := 0.05
+const STILL_PULSE_GAP := 0.25
+const STILL_AURA_RADIUS := 280.0
 const ULT_DURATION := 5.0
 const ULT_GROW_TIME := 1.0
 const ULT_PERM_HP_GAIN := 0.05
@@ -27,6 +33,7 @@ var ult_time := 0.0
 var ult_elapsed := 0.0
 var _ult_total_dur := ULT_DURATION
 var _still_time := 0.0
+var _still_pulse_cd := STILL_PULSE_GAP
 var _revive_ready_at := -999.0
 var _waves: Array[Dictionary] = [] # [{pos, radius, life, max_life, color}]
 
@@ -36,28 +43,40 @@ func _su(id: String) -> bool:
 func _perk(id: String) -> bool:
 	return float(s.stat(id)) > 0.0
 
+func no_shield() -> bool:
+	return true
+
 func _is_still() -> bool:
 	return Vector2(s.velocity).length() < 18.0 and float(s.dash_time) <= 0.0
 
 func _is_berserk() -> bool:
 	if ult_time > 0.0: return true
-	var cut := 0.45 if _su("su_colossus_bloodlust") else BERSERK_THRESHOLD
+	var cut := 0.75 if _su("su_colossus_bloodlust") else BERSERK_THRESHOLD
 	return float(s.hp) <= float(s.max_hp) * cut + 0.001
 
 func attack_factor() -> float:
-	var hp_bonus := maxf(0.0, float(s.max_hp) - 100.0) / 100.0 * (0.14 if _su("su_colossus_titan_blood") else 0.10)
-	var m := 1.0 + hp_bonus + float(s.meta_trait("mech_hp_scale")) * maxf(0.0, float(s.max_hp) - 100.0) / 100.0
+	var hp_steps := maxf(0.0, float(s.max_hp) - 100.0) / 100.0
+	var hp_bonus := hp_steps * ((0.14 if _su("su_colossus_titan_blood") else 0.10) + float(s.meta_trait("mech_hp_scale")))
+	var m := 1.0 + hp_bonus
 	if ult_time > 0.0:
 		m *= 1.30 + float(s.meta_trait("ult_power")) * 0.30
 	return m
 
 func bonus_crit() -> float:
 	var per_100 := 0.06 if _su("su_colossus_titan_blood") else 0.04
-	return minf(0.50, maxf(0.0, float(s.max_hp) - 100.0) / 100.0 * per_100)
+	return minf(0.60, maxf(0.0, float(s.max_hp) - 100.0) / 100.0 * per_100)
+
+func bonus_crit_dmg() -> float:
+	if not _su("su_colossus_titan_blood"): return 0.0
+	return maxf(0.0, float(s.max_hp) - 100.0) / 100.0 * 12.0
+
+func force_crit() -> bool:
+	return ult_time > 0.0 and _su("su_colossus_eternal_roar")
 
 func rate_factor() -> float:
 	if _is_berserk():
-		return BERSERK_RATE + float(s.meta_trait("mech_berserk_rate"))
+		var base_b := 1.75 if _su("su_colossus_bloodlust") else BERSERK_RATE
+		return base_b + float(s.meta_trait("mech_berserk_rate"))
 	return 1.0
 
 func speed_factor() -> float:
@@ -74,14 +93,13 @@ func on_damage_taken_scale() -> float:
 	return 1.0
 
 func ult_charge_factor() -> float:
-	# Colossus charges its ultimate strictly by taking hits, never via time/kills/boss kills.
 	return 0.0
 
 func on_player_hit(amount: float) -> void:
 	if amount <= 0.0 or ult_time > 0.0: return
 	var mult := 1.0 + float(s.stat("ult_gain")) + float(s.meta_trait("ult_gain"))
 	if _perk("perk_colossus_10a"): mult *= 1.40
-	if _su("su_colossus_vengeance"): mult *= 1.35
+	if _su("su_colossus_vengeance"): mult *= 1.75
 	var gain := (amount / CHARGE_DAMAGE_GOAL) * 100.0 * mult
 	s.ult_charge = minf(100.0, float(s.ult_charge) + gain)
 	if _perk("perk_colossus_20a") and _is_berserk():
@@ -97,19 +115,22 @@ func absorb_hit(amount: float) -> bool:
 		_crimson_wave(Vector2(s.player), 250.0, blast_dmg)
 	return true
 
-func _crimson_wave(at: Vector2, radius: float, dmg: float) -> void:
-	_waves.append({"pos": at, "radius": radius, "life": 0.42, "max_life": 0.42, "color": Color("ff4b5c")})
+func _crimson_wave(at: Vector2, radius: float, dmg: float, col: Color = Color("ff4b5c")) -> void:
+	_waves.append({"pos": at, "radius": radius, "life": 0.38, "max_life": 0.38, "color": col})
 	for enemy: Dictionary in s.enemies.duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		if at.distance_to(Vector2(enemy.pos)) <= radius + float(enemy.radius):
 			s.Effects.hit(s, "ult", enemy, dmg, true, true, "blast")
-	s.shake.emit(4.5, 0.16)
+	s.shake.emit(3.5, 0.14)
 
 func has_ultimate() -> bool:
 	return true
 
 func ultimate() -> void:
-	var dur := ULT_DURATION + float(s.meta_trait("ult_dur")) + (2.0 if _su("su_colossus_eternal_roar") else 0.0)
+	var base_dur := ULT_DURATION
+	if _su("su_colossus_vengeance"): base_dur = 3.0
+	elif _su("su_colossus_eternal_roar"): base_dur = 10.0
+	var dur := base_dur + float(s.meta_trait("ult_dur"))
 	_ult_total_dur = dur
 	ult_time = dur
 	ult_elapsed = 0.0
@@ -124,7 +145,7 @@ func step_ultimate(dt: float) -> void:
 
 func _finish_ultimate() -> void:
 	var pct := ULT_PERM_HP_GAIN
-	if _su("su_colossus_eternal_roar"): pct += 0.025
+	if _su("su_colossus_eternal_roar"): pct = 0.075
 	if _perk("perk_colossus_30a"): pct += 0.02
 	pct += float(s.meta_trait("mech_perm_hp"))
 	var bonus_hp := maxf(5.0, float(s.max_hp) * pct)
@@ -147,14 +168,39 @@ func step(dt: float) -> void:
 	if s.dying or s.over or s.pilot0_downed: return
 	if _is_still():
 		_still_time += dt
-		var rate := (0.08 if _su("su_colossus_bastion_stance") else STILL_HEAL_PCT) + float(s.meta_trait("mech_still_heal"))
-		var heal_amt := float(s.max_hp) * rate * dt
-		var healed := float(s.heal(heal_amt))
-		var excess := maxf(0.0, heal_amt - healed)
-		if excess > 0.0 and _perk("perk_colossus_20b"):
-			s.add_overhealth(excess, 0.25)
+		_still_pulse_cd -= dt
+		while _still_pulse_cd <= 0.0001:
+			_still_pulse_cd += STILL_PULSE_GAP
+			_do_still_pulse()
 	else:
 		_still_time = 0.0
+		_still_pulse_cd = STILL_PULSE_GAP
+
+func _do_still_pulse() -> void:
+	var rate := (0.10 if _su("su_colossus_bastion_stance") else STILL_HEAL_PCT) + float(s.meta_trait("mech_still_heal"))
+	var pulse_heal := float(s.max_hp) * rate * STILL_PULSE_GAP
+	var healed := float(s.heal(pulse_heal))
+	var excess := maxf(0.0, pulse_heal - healed)
+	if excess > 0.0 and _perk("perk_colossus_20b"):
+		s.add_overhealth(excess, 0.25)
+	if _su("su_colossus_bastion_stance") and pulse_heal > 0.0:
+		var p := Vector2(s.player)
+		# Heal nearby co-op allies for 30% of heal amount
+		if s.is_multi_pilot():
+			var ally_heal := pulse_heal * 0.30
+			for i in range(1, s.pilots.size()):
+				var wing: RefCounted = s.pilots[i]
+				if wing != null and bool(wing.is_alive()) and p.distance_to(Vector2(wing.pos)) <= STILL_AURA_RADIUS:
+					wing.heal(ally_heal)
+					s.feedback.emit("heal", Vector2(wing.pos))
+		# Damage nearby enemies for attack_damage * (heal_amount / 50)
+		var dmg := float(s.attack_damage()) * (pulse_heal / 50.0)
+		if dmg > 0.01:
+			_waves.append({"pos": p, "radius": STILL_AURA_RADIUS, "life": 0.24, "max_life": 0.24, "color": Color("58f28c")})
+			for enemy: Dictionary in s.enemies.duplicate():
+				if float(enemy.hp) <= 0.0: continue
+				if p.distance_to(Vector2(enemy.pos)) <= STILL_AURA_RADIUS + float(enemy.radius):
+					s.Effects.hit(s, "main", enemy, dmg, true, true, "")
 
 func save_from_death() -> bool:
 	if not _perk("perk_colossus_30b") or float(s.elapsed) < _revive_ready_at: return false
@@ -169,6 +215,8 @@ func draw_ground(canvas: Node2D) -> void:
 	if _still_time > 0.15:
 		var pulse := 0.35 + 0.2 * sin(float(s.elapsed) * 5.0)
 		canvas.draw_arc(p, 38.0, 0.0, TAU, 36, Color(0.32, 0.95, 0.50, pulse), 2.5, true)
+		if _su("su_colossus_bastion_stance"):
+			canvas.draw_arc(p, STILL_AURA_RADIUS, 0.0, TAU, 56, Color(0.35, 0.95, 0.55, 0.22), 1.6, true)
 	if _is_berserk():
 		var col := Color(1.0, 0.24, 0.30, 0.55 if ult_time > 0.0 else 0.35)
 		canvas.draw_arc(p, 48.0 if ult_time > 0.0 else 42.0, 0.0, TAU, 40, col, 3.5 if ult_time > 0.0 else 2.2, true)
@@ -176,5 +224,5 @@ func draw_ground(canvas: Node2D) -> void:
 		var u := 1.0 - float(w.life) / maxf(0.01, float(w.max_life))
 		var r := float(w.radius) * (0.25 + 0.75 * u)
 		var c := Color(w.color)
-		canvas.draw_arc(Vector2(w.pos), r, 0.0, TAU, 48, Color(c, (1.0 - u) * 0.85), 5.0 * (1.0 - u) + 1.5, true)
-		canvas.draw_circle(Vector2(w.pos), r, Color(c, (1.0 - u) * 0.14))
+		canvas.draw_arc(Vector2(w.pos), r, 0.0, TAU, 48, Color(c, (1.0 - u) * 0.85), 4.5 * (1.0 - u) + 1.5, true)
+		canvas.draw_circle(Vector2(w.pos), r, Color(c, (1.0 - u) * 0.12))

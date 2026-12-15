@@ -478,6 +478,11 @@ func _enforce_ship_caps() -> void:
 	if hp_cap > 0.0:
 		max_hp = hp_cap
 		hp = minf(hp, max_hp)
+	if ship_module.no_shield():
+		stats["shield"] = 0.0
+		shield = 0.0
+		shield_lock = 0.0
+		return
 	var sh_cap: float = ship_module.max_shield_cap()
 	if sh_cap > 0.0:
 		if stat("shield") > sh_cap: stats["shield"] = sh_cap
@@ -2125,8 +2130,9 @@ func _flamethrower(dt: float) -> void:
 		# perk's +50%. The cone keeps the old reflected-only rule to avoid double-rewarding an overlap.
 		if reflected and (ring or not direct): path_damage *= 1.5
 		if laser_flame: path_damage *= laser_ray_factor(int(entry.rays))
-		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit") + (ship_module.bonus_crit() if ship_module != null else 0.0))
-		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
+		var crit: bool = (ship_module != null and bool(ship_module.force_crit())) or rng.randf() < minf(1.0, 0.05 + stat("crit") + (float(ship_module.bonus_crit()) if ship_module != null else 0.0))
+		var crit_extra: float = float(ship_module.bonus_crit_dmg()) if ship_module != null else 0.0
+		var dealt: float = path_damage * ((2.0 + 0.01 * (stat("crit_dmg") + crit_extra)) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)
 		else: Effects.impact(self, {"damage": dealt, "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0, "crit": crit, "flame": true}, enemy)
 	if ship_module != null: ship_module.on_flame_tick(span) # 불길 지대 lights the ground under the flame
@@ -2200,8 +2206,8 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 		var disrupt_cycle := allow_special and (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
 		var disrupt_shot := allow_special and StartUpgrades.active(self, "su_orion_twin") and kit_flag("twin_disrupt") and disrupt_cycle
 		if disrupt_shot: amount *= StartUpgrades.value(self, "su_orion_twin", "damage_factor", 1.0)
-		var crit := disrupt_shot or (kit_flag("storm") and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit") + (ship_module.bonus_crit() if ship_module != null else 0.0))
-		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
+		var crit: bool = disrupt_shot or (kit_flag("storm") and ult_storm > 0.0) or (ship_module != null and bool(ship_module.force_crit())) or rng.randf() < minf(1.0, 0.05 + stat("crit") + (float(ship_module.bonus_crit()) if ship_module != null else 0.0))
+		if crit: amount *= 2.0 + 0.01 * (stat("crit_dmg") + (float(ship_module.bonus_crit_dmg()) if ship_module != null else 0.0))
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
 		var fan := signf(place) * maxf(0.0, absf(place) - (0.5 if count % 2 == 0 else 0.0)) * 0.12 * float(kit.spread)

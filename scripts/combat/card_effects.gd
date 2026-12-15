@@ -172,7 +172,8 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 				pt += POISON_TICK_BASE
 				var is_boss := int(enemy.kind) in [13, 14]
 				var cur_hp := float(enemy.hp)
-				var pdmg: float = cur_hp * POISON_CUR_HP * (BOSS_POISON if is_boss else 1.0) * p_dmg_scale
+				var p_boost := float(enemy.get("poison_dmg_mult", 1.0)) if float(enemy.get("poison_boost_until", -1.0)) > float(s.elapsed) else 1.0
+				var pdmg: float = cur_hp * POISON_CUR_HP * (BOSS_POISON if is_boss else 1.0) * p_dmg_scale * p_boost
 				if is_boss:
 					pdmg = minf(pdmg, maxf(18.0, float(enemy.max_hp) * 0.0045 * p_dmg_scale))
 				else:

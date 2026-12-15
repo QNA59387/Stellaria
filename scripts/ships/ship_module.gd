@@ -376,6 +376,15 @@ func ship_action_held(_at: Vector2) -> bool:
 func speed_bonus_factor() -> float:
 	return 1.0
 
+func no_shield() -> bool:
+	return false
+
+func bonus_crit_dmg() -> float:
+	return 0.0
+
+func force_crit() -> bool:
+	return false
+
 ## Seconds left of the running ultimate and its full length (the HUD's ultimate icon); 0 when it is not running.
 func ult_left() -> float:
 	return 0.0

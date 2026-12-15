@@ -200,5 +200,85 @@ func verify() -> void:
 	_step(sl, 0.45)
 	check(sl.try_ultimate() and sl.ship_module.puddles.is_empty(), "Flasker ult end/cancel auto-detonates all 5 giant puddles")
 
+	# 9. Enriched SU1..5 mechanics for Colossus, Seraphim, Venom & Flasker
+	# Colossus permanent no-shield + SU1..5
+	var c_su := _fresh("colossus")
+	c_su.stats["shield"] = 80.0
+	c_su.shield = 80.0
+	_step(c_su, 0.05)
+	check(c_su.stat("shield") == 0.0 and c_su.shield == 0.0, "Colossus permanently enforces 0 shield")
+	c_su.start_upgrade = "su_colossus_titan_blood"
+	check(c_su.ship_module.bonus_crit_dmg() >= 23.9, "Colossus SU1 grants +12%% crit dmg per 100 max HP (%.1f)" % c_su.ship_module.bonus_crit_dmg())
+	c_su.start_upgrade = "su_colossus_bastion_stance"
+	var c_ally := PilotState.new()
+	c_ally.index = 1; c_ally.max_hp = 100.0; c_ally.hp = 40.0; c_ally.pos = c_su.player + Vector2(-100, 0)
+	c_su.coop_pilots = 2; c_su.pilots = [PilotState.new(), c_ally]
+	var c_e := _rock(c_su, c_su.player + Vector2(120, 0), 5000.0)
+	_step(c_su, 0.30)
+	check(c_ally.hp > 40.0 and float(c_e.hp) < 5000.0, "Colossus SU2 0.25s stand-still pulse heals ally (%.1f) & damages enemy (%.1f)" % [c_ally.hp, float(c_e.hp)])
+	c_su.start_upgrade = "su_colossus_bloodlust"
+	c_su.hp = 210.0 # 70% <= 75%
+	check(c_su.ship_module.rate_factor() >= 1.75, "Colossus SU3 triggers 75%% HP Berserk with +75%% fire rate")
+	c_su.start_upgrade = "su_colossus_vengeance"
+	c_su.ult_charge = 0.0; c_su.invincible = 0.0
+	c_su.hurt(100.0)
+	check(c_su.ult_charge > 57.0, "Colossus SU4 boosts hit ult charge by +75%% (%.1f)" % c_su.ult_charge)
+	c_su.ult_charge = 100.0; c_su.try_ultimate()
+	check(is_equal_approx(c_su.ship_module.ult_total(), 3.0), "Colossus SU4 shortens ult duration to 3.0s")
+	var c_su5 := _fresh("colossus")
+	c_su5.start_upgrade = "su_colossus_eternal_roar"
+	c_su5.ult_charge = 100.0; c_su5.try_ultimate()
+	check(is_equal_approx(c_su5.ship_module.ult_total(), 10.0) and c_su5.ship_module.force_crit(), "Colossus SU5 lasts 10s with guaranteed crit")
+
+	# Seraphim SU2 solo dmg + SU3 2-pierce -> next shot 2 aux beams + SU4 enemy shot heals self & ally + SU5 uncapped ult refund
+	var s_su := _fresh("seraphim")
+	var base_beam := float(s_su.ship_module._beam_damage())
+	s_su.start_upgrade = "su_seraphim_benevolence"
+	s_su.overhealth = 40.0
+	check(float(s_su.ship_module._beam_damage()) > base_beam * 1.50, "Seraphim SU2 buffs solo beam dmg + overhealth bonus dmg")
+	s_su.start_upgrade = "su_seraphim_prism"
+	var p1 := _rock(s_su, s_su.player + Vector2(0, -120), 5000.0)
+	var _p2 := _rock(s_su, s_su.player + Vector2(0, -240), 5000.0)
+	s_su.ship_module.fire(p1, 1.0)
+	check(bool(s_su.ship_module._prism_ready), "Seraphim SU3 charges prism after piercing >=2 enemies")
+	s_su.ship_module.beams.clear()
+	s_su.ship_module.fire(p1, 1.0)
+	check(s_su.ship_module.beams.size() >= 5, "Seraphim SU3 next shot fires main + 2 auxiliary side beams (%d segs)" % s_su.ship_module.beams.size())
+	s_su.start_upgrade = "su_seraphim_halo"
+	var s_ally := PilotState.new()
+	s_ally.index = 1; s_ally.max_hp = 100.0; s_ally.hp = 40.0; s_ally.pos = s_su.player + Vector2(200, 0)
+	s_su.coop_pilots = 2; s_su.pilots = [PilotState.new(), s_ally]
+	s_su.ult_charge = 100.0; s_su.try_ultimate()
+	s_su.hp = 60.0
+	var caught: bool = s_su.ship_module.catch_shot({"pos": s_su.player, "radius": 6.0, "damage": 25.0}, s_su.player + Vector2(0, -10))
+	check(caught and is_equal_approx(s_su.hp, 85.0) and is_equal_approx(s_ally.hp, 65.0),
+		"Seraphim SU4 enemy shot heals BOTH self (%.1f) and ally (%.1f) for shot damage" % [s_su.hp, s_ally.hp])
+
+	# Venom SU2 3-split + SU4 <=12% poisoned auto-execute + SU5 5 infinite fogs
+	var v_su := _fresh("venom")
+	v_su.start_upgrade = "su_venom_toxic_burst"
+	var vx := _rock(v_su, v_su.player + Vector2(150, 0), 1000.0)
+	vx.hp = 100.0 # 10% <= 12%
+	v_su.Effects.apply_poison(v_su, vx, 3.0)
+	_step(v_su, 0.10)
+	check(float(vx.hp) <= 0.0, "Venom SU4 auto-executes poisoned non-boss enemy <= 12%% HP")
+	v_su.start_upgrade = "su_venom_miasma"
+	for _f in 5:
+		v_su.ult_charge = 100.0; v_su.try_ultimate()
+	check(v_su.ship_module.fogs.size() == 5 and bool(v_su.ship_module.fogs[4].infinite), "Venom SU5 allows 5 permanent infinite fogs")
+
+	# Flasker SU1 bounce + SU3 uncapped domino + SU4 uncapped shield/ult refund + SU5 7 ult puddles
+	var f_su := _fresh("flasker")
+	f_su.start_upgrade = "su_flasker_overflow"
+	f_su.shield = 0.0; f_su.ult_charge = 0.0
+	for _k in 15:
+		f_su.ship_module._spawn_regular_puddle(f_su.player + Vector2(float(_k) * 10.0, -100.0), 50.0)
+	check(f_su.ship_module.puddles.size() == 15, "Flasker SU4 raises max regular puddles to 15")
+	f_su.ship_module.right_click()
+	check(is_equal_approx(f_su.ult_charge, 30.0), "Flasker SU4 refunds +2%% ult per puddle with NO CAP (15*2=30%%, got %.1f)" % f_su.ult_charge)
+	f_su.start_upgrade = "su_flasker_deluge"
+	f_su.ult_charge = 100.0; f_su.try_ultimate()
+	check(f_su.ship_module.puddles.size() == 7, "Flasker SU5 drops 7 giant ultimate puddles")
+
 	print("SHIPS_24_ROSTER checks=%d failures=%d" % [checks, failures])
 	quit(1 if failures > 0 else 0)
