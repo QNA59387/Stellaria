@@ -130,6 +130,22 @@ static func apply_poison(s: RefCounted, enemy: Dictionary, duration: float = -1.
 	if not had:
 		enemy.poison_tick = POISON_TICK_BASE
 
+## A ship's own movement slow of `power` (0.2 = 20% slower) on one enemy for `duration` s, read by Freeze.time_scale through
+## `slow_power` / `slow_until` (the bigger slow counts, they do not stack). A stronger slow already running (오라클 75%) is kept;
+## the same power only extends it.
+static func apply_slow(s: RefCounted, enemy: Dictionary, power: float, duration: float) -> void:
+	if float(enemy.hp) <= 0.0 or power <= 0.0 or duration <= 0.0: return
+	var now := float(s.elapsed)
+	var until := float(enemy.get("slow_until", -1.0))
+	if until > now:
+		var cur := float(enemy.get("slow_power", 0.0))
+		if cur > power + 0.001: return
+		if cur >= power - 0.001:
+			enemy.slow_until = maxf(until, now + duration)
+			return
+	enemy.slow_power = power
+	enemy.slow_until = now + duration
+
 static func advance_status(s: RefCounted, dt: float) -> void:
 	for key: String in s.active_buffs.keys():
 		if s.dying: break # Source tick(dying=True) freezes buff timers.

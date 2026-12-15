@@ -26,6 +26,7 @@ const ULT_PUDDLE_COUNT := 5
 const ULT_PUDDLE_RADIUS := 155.0
 const ULT_PUDDLE_TICK := 0.25
 const ULT_DETONATE_DMG_MULT := 4.20
+const ACID_SLOW := 0.20 # SU1 연쇄 튕김 플라스크: meteors on a regular puddle move 20% slower
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.50
 
@@ -100,6 +101,12 @@ func _spawn_regular_puddle(at: Vector2, base_dmg: float, radius_scale: float = 1
 		puddles.remove_at(reg_indices.pop_front())
 		for k in reg_indices.size(): reg_indices[k] -= 1
 
+## The ship's own button (PC right click, run.gd / test_zone.gd): detonates every regular puddle (right_click). Without this
+## override the base ShipModule.ship_action returned false, so 촉매 기폭 never ran in real play (2026-12-15 fix).
+func ship_action(_at: Vector2) -> bool:
+	if s.over or s.dying or s.paused or s.pilot0_downed: return false
+	return right_click()
+
 func right_click() -> bool:
 	var regulars: Array[Dictionary] = []
 	for i in range(puddles.size() - 1, -1, -1):
@@ -110,9 +117,9 @@ func right_click() -> bool:
 	var crit_chance := minf(1.0, 0.05 + float(s.stat("crit")) + bonus_crit())
 	var crit_mult := 2.0 + 0.01 * float(s.stat("crit_dmg"))
 	if _su("su_flasker_catalyst"):
-		# SU3 Domino Catalyst: sort by distance from player/cursor; chain every overlapping/adjacent puddle at 0.12s step with UNCAPPED +15% per chain step!
-		regulars.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-			return Vector2(s.player).distance_squared_to(Vector2(a.pos)) < Vector2(s.player).distance_squared_to(Vector2(b.pos)))
+		# SU3 Domino Catalyst: the puddle nearest the ship goes first, then each next one is the nearest to the last that blew
+		# (a chain from puddle to puddle), 0.12 s apart with +15% per chain step and no cap (2026-12-15 user: "90% 제한 두지마").
+		regulars = _domino_order(regulars, Vector2(s.player))
 		var step_idx := 0
 		for p: Dictionary in regulars:
 			if step_idx == 0:
@@ -128,6 +135,24 @@ func right_click() -> bool:
 	s.shake.emit(5.0, 0.22)
 	s.event.emit("explosion")
 	return true
+
+func _domino_order(list: Array[Dictionary], start: Vector2) -> Array[Dictionary]:
+	var left: Array[Dictionary] = list.duplicate()
+	var out: Array[Dictionary] = []
+	var at := start
+	while not left.is_empty():
+		var best := 0
+		var best_d2 := INF
+		for k in left.size():
+			var d2 := at.distance_squared_to(Vector2(left[k].pos))
+			if d2 < best_d2:
+				best_d2 = d2
+				best = k
+		var p: Dictionary = left[best]
+		left.remove_at(best)
+		out.append(p)
+		at = Vector2(p.pos)
+	return out
 
 func _grant_overflow_refund() -> void:
 	if not _su("su_flasker_overflow"): return
@@ -301,7 +326,7 @@ func step(dt: float) -> void:
 			if c.distance_to(ep) > r + float(e.radius): continue
 			s.Effects.apply_poison(s, e, 2.5)
 			if _su("su_flasker_acid") and not is_u and int(e.kind) not in [13, 14]:
-				e.chill_until = maxf(float(e.get("chill_until", -1.0)), float(s.elapsed) + 0.45)
+				s.Effects.apply_slow(s, e, ACID_SLOW, 0.45)
 			if is_u:
 				e.poison_ult_haste_until = maxf(float(e.get("poison_ult_haste_until", -1.0)), float(s.elapsed) + 0.35)
 				if _su("su_flasker_deluge") and int(e.kind) not in [13, 14]:
@@ -314,7 +339,8 @@ func step(dt: float) -> void:
 			if fire_tick:
 				var force_crit := _perk("perk_flasker_20b") and ov >= 3
 				var crit: bool = force_crit or float(s.rng.randf()) < crit_chance
-				var ov_mult := (1.0 + 0.20 * float(ov)) if (_su("su_flasker_wide") and ov >= 2) else 1.0
+				# SU2: each puddle's own tick gets +20% for every other puddle on the spot (2 puddles 2 x 1.2 = 2.4x, 3 puddles 3 x 1.4 = 4.2x).
+				var ov_mult := (1.0 + 0.20 * float(ov - 1)) if (_su("su_flasker_wide") and ov >= 2) else 1.0
 				var dmg := float(p.dmg) * PUDDLE_DMG_MULT * ov_mult * (crit_mult if crit else 1.0)
 				s.Effects.hit(s, "ult" if is_u else "main", e, dmg, true, true, "crit" if crit else "")
 

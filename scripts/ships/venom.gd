@@ -24,6 +24,9 @@ const MARK_SPREAD_TICK := 0.45
 const FOG_RADIUS := 185.0
 const MAX_INFINITE_FOGS := 3
 const TEMP_FOG_DURATION := 15.0
+const CONTAGION_SLOW := 0.20 # SU3 대역병 진원지: a marked meteor moves 20% slower
+const TOXIC_BOSS_SLOW := 0.35 # SU4 신경 마비 독액: a boss hit by stage 2 moves 35% slower for 2 s (others are stunned)
+const MIASMA_OVERLAP_SLOW := 0.45 # SU5 영구 역병 영역: 45% slower where two fogs overlap
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.50
 
@@ -105,7 +108,7 @@ func _apply_mark(enemy: Dictionary, gen: int) -> void:
 		enemy.vuln = maxf(float(enemy.get("vuln", 0.0)), 0.15)
 		enemy.vuln_until = maxf(float(enemy.get("vuln_until", -1.0)), float(s.elapsed) + mark_dur)
 		if int(enemy.kind) not in [13, 14]:
-			enemy.chill_until = maxf(float(enemy.get("chill_until", -1.0)), float(s.elapsed) + 2.0)
+			s.Effects.apply_slow(s, enemy, CONTAGION_SLOW, 2.0)
 
 func _explode(at: Vector2, radius: float, dmg: float, crit: bool, is_stage2: bool = false) -> void:
 	blasts.append({"pos": at, "radius": radius, "life": 0.28, "max_life": 0.28})
@@ -129,7 +132,7 @@ func _explode(at: Vector2, radius: float, dmg: float, crit: bool, is_stage2: boo
 				fire_cd *= 0.50
 			if _su("su_venom_toxic_burst") and float(e.hp) > 0.0:
 				if int(e.kind) in [13, 14]:
-					e.chill_until = maxf(float(e.get("chill_until", -1.0)), float(s.elapsed) + 2.0)
+					s.Effects.apply_slow(s, e, TOXIC_BOSS_SLOW, 2.0)
 				else:
 					e.stun_time = maxf(float(e.get("stun_time", 0.0)), 0.8)
 
@@ -296,7 +299,7 @@ func step(dt: float) -> void:
 				if _su("su_venom_miasma") and _fog_overlap_count(Vector2(e.pos)) >= 2:
 					e.poison_haste_until = maxf(float(e.get("poison_haste_until", -1.0)), float(s.elapsed) + 0.35)
 					if int(e.kind) not in [13, 14]:
-						e.rewind_slow_until = maxf(float(e.get("rewind_slow_until", -1.0)), float(s.elapsed) + 0.35)
+						s.Effects.apply_slow(s, e, MIASMA_OVERLAP_SLOW, 0.35)
 
 func _enemy_by_id(id: int) -> Dictionary:
 	for e: Dictionary in s.enemies:

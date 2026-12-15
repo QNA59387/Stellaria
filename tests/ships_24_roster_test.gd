@@ -195,8 +195,9 @@ func verify() -> void:
 	sl.ult_charge = 100.0
 	sl.try_ultimate()
 	check(sl.ship_module.puddles.size() == 7, "Flasker ult adds 5 giant puddles alongside 2 regular puddles")
-	check(sl.ship_module.right_click(), "Flasker right-click detonates regular puddles")
+	check(sl.ship_module.ship_action(sl.player), "Flasker right-click (the game's ship_action path) detonates regular puddles")
 	check(sl.ship_module.puddles.size() == 5, "Flasker right-click NEVER detonates Ultimate puddles (5 remain)")
+	check(not sl.ship_module.ship_action(sl.player), "Flasker right-click with no regular puddle does nothing (falls through to other right-click uses)")
 	_step(sl, 0.45)
 	check(sl.try_ultimate() and sl.ship_module.puddles.is_empty(), "Flasker ult end/cancel auto-detonates all 5 giant puddles")
 
@@ -229,6 +230,9 @@ func verify() -> void:
 	c_su5.start_upgrade = "su_colossus_eternal_roar"
 	c_su5.ult_charge = 100.0; c_su5.try_ultimate()
 	check(is_equal_approx(c_su5.ship_module.ult_total(), 10.0) and c_su5.ship_module.force_crit(), "Colossus SU5 lasts 10s with guaranteed crit")
+	check(c_su5.ship_module._crit_scale() >= 2.0, "Colossus SU5 ult shock waves & still pulses crit too (x%.2f)" % c_su5.ship_module._crit_scale())
+	var c_plain := _fresh("colossus")
+	check(is_equal_approx(c_plain.ship_module._crit_scale(), 1.0), "Colossus waves do not crit outside SU5 ult")
 
 	# Seraphim SU2 solo dmg + SU3 2-pierce -> next shot 2 aux beams + SU4 enemy shot heals self & ally + SU5 uncapped ult refund
 	var s_su := _fresh("seraphim")
@@ -251,8 +255,28 @@ func verify() -> void:
 	s_su.ult_charge = 100.0; s_su.try_ultimate()
 	s_su.hp = 60.0
 	var caught: bool = s_su.ship_module.catch_shot({"pos": s_su.player, "radius": 6.0, "damage": 25.0}, s_su.player + Vector2(0, -10))
-	check(caught and is_equal_approx(s_su.hp, 85.0) and is_equal_approx(s_ally.hp, 65.0),
+	# a regular shot would hit for 25 x HOSTILE_SCALE 1.4 = 35, so it heals 35 (2026-12-15: heal = the damage it would have done)
+	check(caught and is_equal_approx(s_su.hp, 95.0) and is_equal_approx(s_ally.hp, 75.0),
 		"Seraphim SU4 enemy shot heals BOTH self (%.1f) and ally (%.1f) for shot damage" % [s_su.hp, s_ally.hp])
+	s_su.hp = 60.0
+	s_ally.hp = 40.0
+	var boss_caught: bool = s_su.ship_module.catch_shot({"pos": s_su.player, "radius": 6.0, "damage": 25.0, "source": 13}, s_su.player + Vector2(0, -10))
+	check(boss_caught and is_equal_approx(s_su.hp, 85.0) and is_equal_approx(s_ally.hp, 65.0),
+		"Seraphim SU4 boss shot (unscaled) heals for its own damage (%.1f / %.1f)" % [s_su.hp, s_ally.hp])
+	check(is_equal_approx(float(s_su.ship_module.on_damage_taken_scale()), 1.0), "Seraphim SU4 sanctuary has no hidden damage cut (not in its description)")
+
+	# Venom SU3 mark = 20% slow (not the 40% chill), SU4 boss = 35% slow, shared slow helper keeps the stronger slow
+	var v_mk := _fresh("venom")
+	v_mk.start_upgrade = "su_venom_contagion"
+	var vm := _rock(v_mk, v_mk.player + Vector2(0, -200), 5000.0)
+	v_mk.ship_module._apply_mark(vm, 0)
+	check(is_equal_approx(float(vm.get("slow_power", 0.0)), 0.20) and float(vm.get("chill_until", -1.0)) <= v_mk.elapsed,
+		"Venom SU3 mark slows by 20%% (slow=%.2f)" % float(vm.get("slow_power", 0.0)))
+	check(is_equal_approx(v_mk.Freeze.time_scale(v_mk, vm), 0.80), "Venom SU3 marked enemy moves at 80%% speed")
+	v_mk.Effects.apply_slow(v_mk, vm, 0.10, 5.0)
+	check(is_equal_approx(float(vm.slow_power), 0.20), "Weaker slow never overrides a stronger running slow")
+	v_mk.Effects.apply_slow(v_mk, vm, 0.45, 0.5)
+	check(is_equal_approx(float(vm.slow_power), 0.45), "Stronger slow replaces a weaker one")
 
 	# Venom SU2 3-split + SU4 <=12% poisoned auto-execute + SU5 5 infinite fogs
 	var v_su := _fresh("venom")
@@ -267,6 +291,27 @@ func verify() -> void:
 		v_su.ult_charge = 100.0; v_su.try_ultimate()
 	check(v_su.ship_module.fogs.size() == 5 and bool(v_su.ship_module.fogs[4].infinite), "Venom SU5 allows 5 permanent infinite fogs")
 
+	# Flasker SU2: 2 overlapping puddles = 2.4x one puddle's tick, 3 = 4.2x (crit off for a clean ratio)
+	var f_ratio := []
+	for n in [1, 2, 3]:
+		var fw := _fresh("flasker")
+		fw.start_upgrade = "su_flasker_wide"
+		fw.stats["crit"] = -1.0
+		var fwe := _rock(fw, fw.player + Vector2(0, -160), 100000.0)
+		for _q in n:
+			fw.ship_module._spawn_regular_puddle(fwe.pos, 100.0)
+		_step(fw, 0.10)
+		f_ratio.append(100000.0 - float(fwe.hp))
+	check(f_ratio[0] > 0.0 and absf(f_ratio[1] / f_ratio[0] - 2.4) < 0.15 and absf(f_ratio[2] / f_ratio[0] - 4.2) < 0.25,
+		"Flasker SU2 overlap: 2 puddles %.2fx, 3 puddles %.2fx of one (want 2.4x / 4.2x)" % [f_ratio[1] / maxf(0.001, f_ratio[0]), f_ratio[2] / maxf(0.001, f_ratio[0])])
+	# Flasker SU1 puddle slow is 20%
+	var fa := _fresh("flasker")
+	fa.start_upgrade = "su_flasker_acid"
+	var fae := _rock(fa, fa.player + Vector2(0, -160), 5000.0)
+	fa.ship_module._spawn_regular_puddle(fae.pos, 100.0)
+	_step(fa, 0.10)
+	check(is_equal_approx(float(fae.get("slow_power", 0.0)), 0.20), "Flasker SU1 puddle slows by 20%% (slow=%.2f)" % float(fae.get("slow_power", 0.0)))
+
 	# Flasker SU1 bounce + SU3 uncapped domino + SU4 uncapped shield/ult refund + SU5 7 ult puddles
 	var f_su := _fresh("flasker")
 	f_su.start_upgrade = "su_flasker_overflow"
@@ -274,7 +319,7 @@ func verify() -> void:
 	for _k in 15:
 		f_su.ship_module._spawn_regular_puddle(f_su.player + Vector2(float(_k) * 10.0, -100.0), 50.0)
 	check(f_su.ship_module.puddles.size() == 15, "Flasker SU4 raises max regular puddles to 15")
-	f_su.ship_module.right_click()
+	f_su.ship_module.ship_action(f_su.player)
 	check(is_equal_approx(f_su.ult_charge, 30.0), "Flasker SU4 refunds +2%% ult per puddle with NO CAP (15*2=30%%, got %.1f)" % f_su.ult_charge)
 	f_su.start_upgrade = "su_flasker_deluge"
 	f_su.ult_charge = 100.0; f_su.try_ultimate()

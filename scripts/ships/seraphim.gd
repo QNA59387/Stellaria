@@ -7,7 +7,7 @@ extends "res://scripts/ships/ship_module.gd"
 ##   * SU2: Solo & team combat upgrade (+25% base dmg, +25% dmg while holding Overhealth, ally +35% heal & 3s atk+20%/spd+15% buff).
 ##   * SU3: Piercing >=2 enemies charges NEXT shot to fire 2 auxiliary side beams (+/-25 deg, 65% dmg) + 0.6s lingering light strip.
 ## - Ultimate (성역의 고동, 12.0s, Space cancelable):
-##   * SU4: Radius 340->450, pulse 0.5->0.35s, 40% enemy shot slow, enemy shots hitting Seraphim HEAL Seraphim + ALL allies for the shot damage!
+##   * SU4: Radius 340->450, pulse 0.5->0.35s, 40% enemy shot slow, enemy shots hitting Seraphim HEAL Seraphim + ALL allies for the shot damage (2026-12-15 user)!
 ##   * SU5: Detonation 2.2x healed + 1.6x overhealth (boss cap 9%), +4% ult refund per detonation kill (NO CAP) + 160px chain explosion!
 
 const KIT := {"seraphim": true}
@@ -21,6 +21,7 @@ const ULT_DURATION := 12.0
 const ULT_TICK := 0.50
 const ULT_RADIUS := 340.0
 const BOSS_DETONATE_CAP := 0.06
+const AFTERGLOW_SLOW := 0.25 # SU3 칠색 프리즘: meteors in the beam's afterglow move 25% slower
 const REVIVE_RECHARGE := 120.0
 const REVIVE_HEALTH := 0.50
 
@@ -65,25 +66,24 @@ func _ult_radius() -> float:
 	if _perk("perk_seraphim_20b"): r += 100.0
 	return r
 
-func on_damage_taken_scale() -> float:
-	if ult_time > 0.0 and _su("su_seraphim_halo"):
-		return 0.70
-	return 1.0
-
 func shot_zone() -> Vector2:
 	if ult_time > 0.0 and _su("su_seraphim_halo"):
 		return Vector2(_ult_radius(), 0.60)
 	return Vector2.ZERO
 
 ## SU4 (대성당의 후광): Enemy projectiles touching Seraphim during Sanctuary heal Seraphim AND all living co-op allies for the shot's damage!
+## The heal is the damage the shot would have done (meteor shots x HOSTILE_SCALE like Effects.hostile_step; boss shots as set).
+## A boundless (instant-kill) shot is not caught and stays lethal.
 func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 	if ult_time <= 0.0 or not _su("su_seraphim_halo"): return false
+	if bool(s.dying) or bool(s.pilot0_downed) or bool(shot.get("boundless", false)): return false
 	var p := Vector2(s.player)
 	var reach := float(s.hit_radius()) + float(shot.get("radius", 5.0)) + 6.0
 	var at := Vector2(shot.pos)
 	if Geometry2D.get_closest_point_to_segment(p, previous, at).distance_squared_to(p) > reach * reach:
 		return false
-	var heal_amt := maxf(1.0, float(shot.get("damage", 10.0)))
+	var shot_scale := 1.0 if int(shot.get("source", -1)) in [13, 14] else float(s.Effects.HOSTILE_SCALE)
+	var heal_amt := maxf(1.0, float(shot.get("damage", 10.0)) * shot_scale)
 	_heal_self(heal_amt)
 	if s.is_multi_pilot():
 		for i in range(1, s.pilots.size()):
@@ -365,7 +365,7 @@ func step(dt: float) -> void:
 			for e: Dictionary in s.enemies:
 				if float(e.hp) <= 0.0 or int(e.kind) in [13, 14]: continue
 				if Geometry2D.get_closest_point_to_segment(Vector2(e.pos), a, b).distance_to(Vector2(e.pos)) <= float(ag.width) + float(e.radius):
-					e.chill_until = maxf(float(e.get("chill_until", -1.0)), float(s.elapsed) + 0.5)
+					s.Effects.apply_slow(s, e, AFTERGLOW_SLOW, 0.5)
 			if s.is_multi_pilot():
 				for pi in range(1, s.pilots.size()):
 					var p: RefCounted = s.pilots[pi]

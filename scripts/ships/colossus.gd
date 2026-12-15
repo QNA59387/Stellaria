@@ -73,6 +73,12 @@ func bonus_crit_dmg() -> float:
 func force_crit() -> bool:
 	return ult_time > 0.0 and _su("su_colossus_eternal_roar")
 
+## SU5 불멸의 포효 (2026-12-15 user: "모든 공격에 치명타"): during the ultimate the ship's own attacks crit too, its crimson
+## shockwaves and stand-still pulses as well as the gun (the gun reads force_crit in RunState). 1.0 otherwise.
+func _crit_scale() -> float:
+	if not force_crit(): return 1.0
+	return 2.0 + 0.01 * (float(s.stat("crit_dmg")) + bonus_crit_dmg())
+
 func rate_factor() -> float:
 	if _is_berserk():
 		var base_b := 1.75 if _su("su_colossus_bloodlust") else BERSERK_RATE
@@ -117,10 +123,11 @@ func absorb_hit(amount: float) -> bool:
 
 func _crimson_wave(at: Vector2, radius: float, dmg: float, col: Color = Color("ff4b5c")) -> void:
 	_waves.append({"pos": at, "radius": radius, "life": 0.38, "max_life": 0.38, "color": col})
+	var crit_k := _crit_scale()
 	for enemy: Dictionary in s.enemies.duplicate():
 		if float(enemy.hp) <= 0.0: continue
 		if at.distance_to(Vector2(enemy.pos)) <= radius + float(enemy.radius):
-			s.Effects.hit(s, "ult", enemy, dmg, true, true, "blast")
+			s.Effects.hit(s, "ult", enemy, dmg * crit_k, true, true, "crit" if crit_k > 1.0 else "blast")
 	s.shake.emit(3.5, 0.14)
 
 func has_ultimate() -> bool:
@@ -193,14 +200,16 @@ func _do_still_pulse() -> void:
 				if wing != null and bool(wing.is_alive()) and p.distance_to(Vector2(wing.pos)) <= STILL_AURA_RADIUS:
 					wing.heal(ally_heal)
 					s.feedback.emit("heal", Vector2(wing.pos))
-		# Damage nearby enemies for attack_damage * (heal_amount / 50)
+		# Damage nearby enemies for attack_damage * (heal_amount / 50). The heal amount is the pulse's own regen (10%/s of max HP
+		# a quarter second), so the aura keeps working at full health.
 		var dmg := float(s.attack_damage()) * (pulse_heal / 50.0)
 		if dmg > 0.01:
+			var crit_k := _crit_scale()
 			_waves.append({"pos": p, "radius": STILL_AURA_RADIUS, "life": 0.24, "max_life": 0.24, "color": Color("58f28c")})
 			for enemy: Dictionary in s.enemies.duplicate():
 				if float(enemy.hp) <= 0.0: continue
 				if p.distance_to(Vector2(enemy.pos)) <= STILL_AURA_RADIUS + float(enemy.radius):
-					s.Effects.hit(s, "main", enemy, dmg, true, true, "")
+					s.Effects.hit(s, "main", enemy, dmg * crit_k, true, true, "crit" if crit_k > 1.0 else "")
 
 func save_from_death() -> bool:
 	if not _perk("perk_colossus_30b") or float(s.elapsed) < _revive_ready_at: return false
