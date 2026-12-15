@@ -31,7 +31,7 @@ static func _cockpit(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, le
 const FLAMES := {
 	"orion": [[-12.0, -4.5, 1.0], [-12.0, 4.5, 1.0]], "flare": [[-12.0, 0.0, 1.5]], "splitter": [[-13.0, -9.0, 1.0], [-13.0, 9.0, 1.0]],
 	"titan": [[-14.0, -8.0, 0.9], [-14.0, 0.0, 1.2], [-14.0, 8.0, 0.9]], "swift": [[-14.0, -3.0, 1.25], [-14.0, 3.0, 1.25]], "piercer": [[-14.0, 0.0, 1.2]],
-	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]], "graviton": [[-14.0, -6.0, 0.9], [-14.0, 6.0, 0.9]], "spectre": [[-13.0, 0.0, 0.95]], "nova_core": [[-14.0, -5.0, 1.1], [-14.0, 5.0, 1.1]], "valkyrie": [[-13.0, -7.0, 1.0], [-13.0, 7.0, 1.0]], "eclipse": [[-14.0, -4.0, 1.05], [-14.0, 4.0, 1.05]], "bastion": [[-14.0, -7.5, 0.95], [-14.0, 7.5, 0.95]], "virus": [[-13.0, 0.0, 1.0]], "chronos": [[-14.0, -4.5, 1.0], [-14.0, 4.5, 1.0]],
+	"swarm": [[-13.0, -6.0, 0.9], [-13.0, 6.0, 0.9]], "lumen": [[-13.0, 0.0, 1.1]], "mirror": [[-13.0, -5.0, 0.9], [-13.0, 5.0, 0.9]], "reaper": [[-13.0, 0.0, 1.0]], "oracle": [[-13.0, 0.0, 0.9]], "phantom": [[-14.0, 0.0, 1.0]], "graviton": [[-14.0, -6.0, 0.9], [-14.0, 6.0, 0.9]], "spectre": [[-13.0, 0.0, 0.95]], "nova_core": [[-14.0, -5.0, 1.1], [-14.0, 5.0, 1.1]], "valkyrie": [[-13.0, -7.0, 1.0], [-13.0, 7.0, 1.0]], "eclipse": [[-14.0, -4.0, 1.05], [-14.0, 4.0, 1.05]], "bastion": [[-14.0, -7.5, 0.95], [-14.0, 7.5, 0.95]], "virus": [[-13.0, 0.0, 1.0]], "chronos": [[-14.0, -4.5, 1.0], [-14.0, 4.5, 1.0]], "colossus": [[-15.0, -8.5, 1.1], [-15.0, 0.0, 1.3], [-15.0, 8.5, 1.1]], "seraphim": [[-14.0, -5.0, 0.95], [-14.0, 5.0, 0.95]], "venom": [[-14.0, 0.0, 1.05]], "flasker": [[-13.0, -6.0, 0.95], [-13.0, 6.0, 0.95]],
 }
 static var _textures := {}
 
@@ -125,6 +125,10 @@ static func draw(canvas: CanvasItem, id: String, at: Vector2, angle: float, time
 		"bastion": _bastion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"virus": _virus(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		"chronos": _chronos(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"colossus": _colossus(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"seraphim": _seraphim(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"venom": _venom(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
+		"flasker": _flasker(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 		_: _orion(canvas, at, f, s, time, flare, white, hull, mid, shade, deep, neon, flame)
 
 ## 스웜 (2026-12-12): a hive carrier -- a hexagonal comb body, two short stub wings with docking cradles and a ring of small hatch
@@ -453,3 +457,66 @@ static func _chronos(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, ti
 	canvas.draw_arc(dial, 7.5, time * 2.0, time * 2.0 + PI * 1.4, 20, Color(neon, 0.95), 1.8, true)
 	canvas.draw_line(dial, dial + (f * cos(time * 3.0) + s * sin(time * 3.0)) * 5.5, Color.WHITE, 1.4, true)
 	_cockpit(canvas, at + f * 10.0, f, s, 9.0, 4.5, white, Color("b8f0ff"))
+
+## 콜로서스: massive crimson juggernaut hull with heavy shoulder bulwarks and a beating crimson core.
+static func _colossus(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 0.0, 1.0]: _flame(canvas, at - f * 15.0 + s * 8.5 * k, f, s, flare * (1.2 if k == 0.0 else 0.95), time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var pauldron := PackedVector2Array([at + f * 14.0 + s * 10.0 * k, at + f * 8.0 + s * 22.0 * k, at - f * 10.0 + s * 21.0 * k, at - f * 14.0 + s * 11.0 * k])
+		_fill(canvas, pauldron, mid if k > 0 else shade)
+		_edge(canvas, pauldron, Color(neon, 0.95), 1.6)
+	var body := PackedVector2Array([at + f * 20.0 + s * 7.0, at + f * 12.0 + s * 13.0, at - f * 13.0 + s * 12.0, at - f * 16.0, at - f * 13.0 - s * 12.0, at + f * 12.0 - s * 13.0, at + f * 20.0 - s * 7.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2], body[3]]), mid)
+	_edge(canvas, body, Color(neon, 0.98), 1.8)
+	var beat := 5.0 + 1.4 * sin(time * 6.0)
+	canvas.draw_circle(at + f * 2.0, beat, Color.WHITE if white else Color(neon, 0.92))
+	_cockpit(canvas, at + f * 11.0, f, s, 8.0, 6.0, white, Color("ff8088"))
+
+## 세라핌: angelic golden-white winged craft with dual feathered wings and a glowing halo ring.
+static func _seraphim(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 14.0 + s * 5.0 * k, f, s, flare * 0.95, time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var wing_top := PackedVector2Array([at + f * 8.0 + s * 5.0 * k, at + f * 10.0 + s * 22.0 * k, at - f * 3.0 + s * 19.0 * k, at - f * 2.0 + s * 6.0 * k])
+		var wing_low := PackedVector2Array([at - f * 2.0 + s * 5.0 * k, at - f * 6.0 + s * 18.0 * k, at - f * 15.0 + s * 13.0 * k, at - f * 10.0 + s * 5.0 * k])
+		_fill(canvas, wing_top, mid if k > 0 else shade)
+		_edge(canvas, wing_top, Color(neon, 0.95))
+		_fill(canvas, wing_low, shade)
+		_edge(canvas, wing_low, Color(neon, 0.85))
+	var body := PackedVector2Array([at + f * 22.0, at + f * 6.0 + s * 6.0, at - f * 14.0 + s * 4.5, at - f * 16.0, at - f * 14.0 - s * 4.5, at + f * 6.0 - s * 6.0])
+	_fill(canvas, body, hull)
+	_edge(canvas, body, Color(neon, 0.98), 1.5)
+	canvas.draw_arc(at + f * 12.0, 8.5, 0.0, TAU, 28, Color(neon, 0.92), 1.8, true)
+	_cockpit(canvas, at + f * 5.0, f, s, 9.0, 5.0, white, Color("fff0a8"))
+
+## 베놈: sleek venomous scorpion-stinger craft with curved pincer fangs and an emerald poison tail.
+static func _venom(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	_flame(canvas, at - f * 14.0, f, s, flare * 1.05, time, flame, 0.0)
+	for k: float in [-1.0, 1.0]:
+		var fang := PackedVector2Array([at + f * 10.0 + s * 5.0 * k, at + f * 22.0 + s * 11.0 * k, at + f * 8.0 + s * 16.0 * k, at - f * 10.0 + s * 13.0 * k, at - f * 8.0 + s * 5.0 * k])
+		_fill(canvas, fang, mid if k > 0 else shade)
+		_edge(canvas, fang, Color(neon, 0.95))
+	var body := PackedVector2Array([at + f * 24.0, at + f * 4.0 + s * 6.0, at - f * 14.0 + s * 4.0, at - f * 14.0 - s * 4.0, at + f * 4.0 - s * 6.0])
+	_fill(canvas, body, hull)
+	_fill(canvas, PackedVector2Array([body[0], body[1], body[2]]), mid)
+	_edge(canvas, body, Color(neon, 0.98))
+	var drip := 0.55 + 0.45 * sin(time * 8.0)
+	canvas.draw_circle(at + f * 22.0, 2.8, Color.WHITE if white else Color(neon, drip))
+	_cockpit(canvas, at + f * 5.0, f, s, 9.0, 4.5, white, Color("8cff70"))
+
+## 플라시커: alchemical round-flask bomber with glowing twin toxic vials on its wings.
+static func _flasker(canvas: CanvasItem, at: Vector2, f: Vector2, s: Vector2, time: float, flare: float, white: bool, hull: Color, mid: Color, shade: Color, deep: Color, neon: Color, flame: Color) -> void:
+	for k: float in [-1.0, 1.0]: _flame(canvas, at - f * 13.0 + s * 6.0 * k, f, s, flare * 0.95, time, flame, k)
+	for k: float in [-1.0, 1.0]:
+		var arm := PackedVector2Array([at + f * 6.0 + s * 7.0 * k, at + f * 2.0 + s * 19.0 * k, at - f * 10.0 + s * 18.0 * k, at - f * 10.0 + s * 7.0 * k])
+		_fill(canvas, arm, mid if k > 0 else shade)
+		_edge(canvas, arm, Color(neon, 0.9))
+		var vial := at - f * 3.0 + s * 14.5 * k
+		canvas.draw_circle(vial, 4.5, Color.WHITE if white else Color(neon, 0.85))
+		canvas.draw_arc(vial, 5.2, 0.0, TAU, 16, Color(1, 1, 1, 0.75), 1.3, true)
+	var flask := PackedVector2Array()
+	for i in 8: flask.append(at + (f * cos(float(i) * TAU / 8.0) * 14.0 + s * sin(float(i) * TAU / 8.0) * 10.5))
+	_fill(canvas, flask, hull)
+	_fill(canvas, PackedVector2Array([flask[0], flask[1], flask[2], flask[3]]), mid)
+	_edge(canvas, flask, Color(neon, 0.98), 1.5)
+	_cockpit(canvas, at + f * 4.0, f, s, 8.5, 5.5, white, Color("baff5c"))

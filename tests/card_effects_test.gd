@@ -66,18 +66,18 @@ func verify() -> void:
 	e = enemy(s,Vector2(400,200))
 	hit(s,e)
 	var first_hit: float = 1000.0 - float(e.hp)
-	# Burns since the handoff: 1% of maximum health per rank, plus every burn's base 1% (2026-10-23).
+	# Fixed 0.5s pure Max-HP burn (reworked 2026-12-15: zero attack scaling, fixed 0.5s tick).
 	check(is_equal_approx(float(e.burn), 10.0) and e.burn_time == 3.5,"burn uses max HP and source rank coefficient")
-	var rate: float = float(e.burn) * s.Synergy.burn_scale(s) + float(e.max_hp) * Effects.BURN_MAX_HP
+	var tick_dmg: float = float(e.max_hp) * Effects.BURN_MAX_HP * (1.0 + 0.5 * float(s.stat("incendiary"))) * s.Synergy.burn_scale(s)
 	var before: float = e.hp
 	Effects.advance_status(s,1)
-	check(is_equal_approx(e.hp, before - rate) and e.burn_time == 2.5,"burn DPS and duration")
+	check(is_equal_approx(e.hp, before - tick_dmg * 2.0) and e.burn_time == 2.5,"burn DPS and duration")
 	before = e.hp
 	hit(s,e)
 	check(e.burn_time == 3.5 and before - float(e.hp) > first_hit * 1.07,"burn rehit refreshes and boosts incoming damage 8%")
 	before = e.hp
 	Effects.advance_status(s,4)
-	check(e.burn_time == 0 and is_equal_approx(e.hp, before - rate * 3.5),"burn stops at expiry")
+	check(e.burn_time == 0 and is_equal_approx(e.hp, before - tick_dmg * 7.0),"burn stops at expiry")
 	s = fresh()
 	take(s,"burst")
 	take(s,"chain")

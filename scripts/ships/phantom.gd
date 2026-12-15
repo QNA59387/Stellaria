@@ -480,13 +480,23 @@ func catch_shot(shot: Dictionary, previous: Vector2) -> bool:
 		if Geometry2D.get_closest_point_to_segment(spot, previous, at).distance_squared_to(spot) <= reach * reach: return true
 	return false
 
-## Unseen (영혼 분리) or a ghost (유령화): shots pass the ship.
+## Unseen (영혼 분리), a ghost (유령화), or Zephyr's ultimate (천 개의 섬광): shots pass the ship.
 func shot_misses(shot: Dictionary) -> bool:
+	if ult_time > 0.0: return true
 	if float(shot.get("passed_until", -1.0)) > float(s.elapsed): return true
 	if unseen > 0.0 or ghost_time > 0.0:
 		shot.passed_until = float(s.elapsed) + PASS_TIME
 		return true
 	return false
+
+func on_damage_taken_scale() -> float:
+	return 0.0 if ult_time > 0.0 else 1.0
+
+func absorb_hit(_amount: float) -> bool:
+	return ult_time > 0.0
+
+func on_laser(_serial: int, _enemy: Dictionary) -> bool:
+	return ult_time > 0.0
 
 # --- 천 개의 섬광 -------------------------------------------------------------------------------------------------------
 func has_ultimate() -> bool:
@@ -571,6 +581,7 @@ func step_ultimate(dt: float) -> void:
 		ult_left_blinks = 0
 		return
 	ult_time = maxf(0.0, ult_time - dt)
+	if ult_time > 0.0: s.invincible = maxf(float(s.invincible), 0.25)
 	ult_clock -= dt
 	var total_blinks := ULT_BLINKS + (12 if s.meta_trait("mech_3") > 0.0 else 0)
 	var mark_step := maxi(1, int(total_blinks / ULT_MARK_COUNT))
@@ -628,6 +639,12 @@ func ult_left() -> float:
 
 func ult_total() -> float:
 	return ULT_TIME
+
+func cancel_ultimate() -> bool:
+	if ult_time <= 0.0: return false
+	ult_left_blinks = 0
+	step_ultimate(ult_time + 0.05)
+	return true
 
 # --- 유령화 --------------------------------------------------------------------------------------------------------------
 func save_from_death() -> bool:

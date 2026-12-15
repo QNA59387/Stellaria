@@ -12,7 +12,7 @@ extends RefCounted
 const DEFAULT := "orion"
 ## The colour of the outline round the aimed meteor, one per ship (it has to stand apart from the lilac and pink meteors).
 const OUTLINE := {"orion": Color("ff3b3b"), "flare": Color("ff8a1f"), "splitter": Color("3dff8a"), "titan": Color("3da5ff"), "swift": Color("ffe433"), "piercer": Color("ff38d0"),
-	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8"), "nova_core": Color("ffe46b"), "valkyrie": Color("ff6b98"), "eclipse": Color("8a6bff"), "bastion": Color("40dfe8"), "virus": Color("4dff88"), "chronos": Color("7fe0ff")}
+	"swarm": Color("9dff3d"), "lumen": Color("ffb13d"), "mirror": Color("9de8ff"), "reaper": Color("b45cff"), "oracle": Color("8fa8ff"), "phantom": Color("6f8dff"), "graviton": Color("9b6bff"), "spectre": Color("4dffa8"), "nova_core": Color("ffe46b"), "valkyrie": Color("ff6b98"), "eclipse": Color("8a6bff"), "bastion": Color("40dfe8"), "virus": Color("4dff88"), "chronos": Color("7fe0ff"), "colossus": Color("ff4b5c"), "seraphim": Color("ffe680"), "venom": Color("6bff4d"), "flasker": Color("a4ff3d")}
 
 static func outline_colour(id: Variant) -> Color:
 	return OUTLINE.get(safe_id(id), Color("ff3b3b"))
@@ -21,7 +21,7 @@ static func outline_colour(id: Variant) -> Color:
 ## (the best ship on an axis gets 10, the weakest 3, the rest in between), so the shape shows each ship's character.
 const AXES := ["화력", "다수 대응", "사거리", "기동력", "생존력", "궁극기"]
 ## How strong each ultimate is judged to be (the charge rate multiplies it): the designer's reading, open for the user to change.
-const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5, "nova_core": 9.2, "valkyrie": 8.5, "eclipse": 9.5, "bastion": 8.8, "virus": 8.8, "chronos": 9.0}
+const ULT_RATING := {"orion": 7.5, "flare": 8.0, "splitter": 7.0, "titan": 8.5, "swift": 9.0, "piercer": 7.5, "swarm": 8.0, "lumen": 8.0, "mirror": 8.0, "reaper": 8.0, "oracle": 8.0, "phantom": 8.5, "graviton": 8.5, "spectre": 8.5, "nova_core": 9.2, "valkyrie": 8.5, "eclipse": 9.5, "bastion": 8.8, "virus": 8.8, "chronos": 9.0, "colossus": 9.2, "seraphim": 9.0, "venom": 8.8, "flasker": 9.0}
 
 const SHIPS := [
 	{"id": "orion", "name": "오리온", "role": "균형형", "attr": "체력",
@@ -125,6 +125,26 @@ const SHIPS := [
 		"mods": {"crit": 0.12, "damage": 0.35, "flat_damage": 7.5, "hp": 10.0, "shield": 45.0, "shield_regen": 0.7, "speed": 0.14, "special_dash": 1.0, "frost_shot": 1.0, "velocity": 0.0}, "cards": [],
 		"ultimate": {"name": "시간 역행 루프", "desc": "6초 동안 3초 전·6초 전 과거 분신이 모두 활성화(3기 동시 사격)되며, 공격에 맞은 일반 적이 0.5초에 걸쳐 1초 전 위치·상태로 역행(체력은 유지)하고 쏜 탄환까지 되감겨 소멸합니다. 종료 시 분신들이 빙결 대폭발을 일으킵니다."},
 		"style": {"hull": Color("eaf8ff"), "neon": Color("7fe0ff"), "flame": Color("b8f0ff"), "wide": 1.0, "wing": 1.25, "nose": 1.2}},
+	{"id": "colossus", "name": "콜로서스", "role": "거신 광전사", "attr": "체력",
+		"desc": "보호막 없이 기본 체력 300으로 시작해 최대 체력이 늘수록 피해·치명타가 강해지고, 가만히 서 있으면 체력을 지속 회복하며 체력 30% 이하에서 광폭화(공속+50%·이속+30%)하는 거신 기체. 피격으로만 궁극기가 충전됩니다(300 피해 = 100%).", "pros": "궁극기 시전마다 영구 최대 체력 +5% 무한 성장, 피격 피해 100% 체력 흡수", "cons": "보호막이 없고 일반 궁극기 충전 불가, 우클릭 스킬 없음",
+		"mods": {"crit": 0.06, "damage": 0.35, "flat_damage": 8.0, "hp": 200.0, "shield": -25.0, "shield_regen": -0.5, "regen": 1.5, "speed": -0.10, "special_dash": -1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "거신의 포효", "desc": "5초간(Space로 조기 종료 가능) 크기가 1초에 걸쳐 +30% 커지고 피해 +30%·광폭화(공속+50%)에 돌입하며, 받는 모든 피해를 체력으로 흡수합니다(초과 회복량은 주변 충격파로 방출). 종료 시 최대 체력이 영구히 +5% 증가합니다."},
+		"style": {"hull": Color("ffeae8"), "neon": Color("ff4b5c"), "flame": Color("ff7854"), "wide": 1.5, "wing": 0.75, "nose": 0.85}},
+	{"id": "seraphim", "name": "세라핌", "role": "치유 지원형", "attr": "체력",
+		"desc": "협동·멀티 특화 지원 기체. 초당 체력 재생에 비례해 강해지는 5관통 약화 성광 빔으로 아군을 치유·추가 생명력(본인 100%·팀원 50%)을 부여하고, 적 적중 시 가까운 팀원에게 치유 곡사탄을 보냅니다.", "pros": "협동·멀티에서 압도적인 팀 유지력과 추가 생명력 부여, 성역 역전 폭발", "cons": "솔로 플레이 시 화력이 낮고 빔 연사가 느림",
+		"mods": {"crit": 0.05, "damage": 0.20, "flat_damage": 5.5, "hp": 40.0, "shield": 35.0, "shield_regen": 0.6, "regen": 2.8, "speed": 0.04, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "성역의 고동", "desc": "즉시 본인 체력 100% 회복 후 12초간(Space로 즉시 기폭 가능) 0.5초마다 주변 팀원 체력 +25%·추가 생명력 +10%(본인 추가 생명력 +10%)를 부여합니다. 적에게도 치유·추가 생명력을 주며, 종료 시 준 치유량의 1.5배+추가 생명력만큼 일제 폭발 피해를 입힙니다(보스는 소량 상한 · 차원 추격자는 100% 적용)."},
+		"style": {"hull": Color("fffbe6"), "neon": Color("ffe680"), "flame": Color("9bffb8"), "wide": 1.15, "wing": 1.4, "nose": 1.1}},
+	{"id": "venom", "name": "베놈", "role": "굴절 독침형", "attr": "독",
+		"desc": "느리지만 강력한 2단계 굴절 독침을 발사해 사거리 끝 폭발 후 가장 가까운 적에게 휘어 돌진하며 5초 전염 표식을 새기는 독 속성 기체. 표식 적은 주변 적에게 독을 자동 전이시킵니다.", "pros": "강력한 단발 2단계 굴절 폭발과 독안개의 적 어그로 차단·이탈 유도", "cons": "연사 속도가 느려 정교한 사거리·굴절 운용이 필요",
+		"mods": {"crit": 0.08, "damage": 0.35, "flat_damage": 7.5, "hp": 10.0, "shield": 35.0, "shield_regen": 0.6, "speed": 0.10, "poison_core": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "무한 독안개", "desc": "지정 영역에 독안개를 살포합니다(최대 3개 영구 무한 지속 · 4개째부터는 15초 지속). 안개 안의 일반 적은 기체를 인식하지 못하고 공격을 멈춘 채 바깥으로 빠져나가려 하며 지속 독 피해를 입습니다."},
+		"style": {"hull": Color("ebffe8"), "neon": Color("6bff4d"), "flame": Color("9bff5c"), "wide": 0.95, "wing": 1.2, "nose": 1.3}},
+	{"id": "flasker", "name": "플라시커", "role": "맹독 장판형", "attr": "독",
+		"desc": "독이 든 유리병을 던져 오래 지속되는 맹독 장판을 깔고(겹칠수록 장판 공격력 피해 2배·3배 중첩, 독은 비중첩 1회), 우클릭으로 일반 장판을 일제 기폭하는 독 속성 지역 장악 기체.", "pros": "장판 중첩 폭딜과 우클릭 일제 기폭, 초대형 5웅덩이 독 틱 2배 궁극기", "cons": "투척 연사가 느리고 장판 밖의 빠른 적에겐 화력 공백 발생",
+		"mods": {"crit": 0.06, "damage": 0.30, "flat_damage": 7.0, "hp": 20.0, "shield": 40.0, "shield_regen": 0.6, "speed": 0.05, "poison_core": 1.0, "velocity": 0.0}, "cards": [],
+		"ultimate": {"name": "대범람 웅덩이", "desc": "10초간(Space로 조기 기폭 가능) 화면에 겹치지 않는 초대형 맹독 웅덩이 5개를 살포합니다. 위를 지나는 적은 독 틱 속도 2배 및 장판 공격 피해 주기 0.25초로 급증하며, 우클릭으로는 터지지 않고 궁극기 종료 시 자동 대폭발합니다."},
+		"style": {"hull": Color("f2ffe6"), "neon": Color("a4ff3d"), "flame": Color("5cff8a"), "wide": 1.15, "wing": 1.05, "nose": 1.0}},
 ]
 
 ## What the ship's ultimate does is not decided yet (it is designed after the system exists); every ship shares this placeholder text.

@@ -11,13 +11,13 @@ const CardLines = preload("res://scripts/core/card_lines.gd")
 const COLORS := {
 	"화염": Color("ff7048"), "빙결": Color("7fe0ff"), "전기": Color("ffe45c"), "방벽": Color("5aa8ff"),
 	"소환": Color("b58cff"), "흡수": Color("ff5c8a"), "체력": Color("7dff9c"), "해킹": Color("9b5cff"),
-	"중력": Color("a478ff"), "어둠": Color("7d4fff"), "빛": Color("ffe780"), "어둠·빛": Color("d5b3ff"), "무속성": Color("d5dcee"),
+	"중력": Color("a478ff"), "어둠": Color("7d4fff"), "빛": Color("ffe780"), "어둠·빛": Color("d5b3ff"), "독": Color("6bff4d"), "무속성": Color("d5dcee"),
 }
 const WIDTH := 266.0
 const HEADER := 30.0
-## The grid order: 12 groups fit exactly into 4x3 cells inside BODY=162.
-const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "어둠", "빛", "무속성", "해킹"]
-const BODY := 162.0 # three rows since 해킹 joined (2026-10-28)
+## The grid order: 13 groups fit cleanly inside 4x4 cells (BODY=214).
+const ORDER := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "어둠", "빛", "독", "무속성", "해킹"]
+const BODY := 214.0
 
 var buttons := {}
 var header: Button

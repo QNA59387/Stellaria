@@ -331,6 +331,14 @@ func ult_left() -> float:
 func ult_total() -> float:
 	return _ult_shrink_time() + ULT_BLACKOUT_TIME
 
+func cancel_ultimate() -> bool:
+	if ult_phase == 0: return false
+	ult_phase = 0
+	ult_timer = 0.0
+	_ult_tick_map.clear()
+	s.feedback.emit("ult_cancel", s.player)
+	return true
+
 func draw_ground(canvas: Node2D) -> void:
 	if ult_phase == 1:
 		var c := Vector2(s.player)

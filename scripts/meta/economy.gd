@@ -47,6 +47,10 @@ const SHIP_UNLOCK := {
 	"bastion": {"kind": "coin", "coins": 10000, "gems": 450, "ach": "", "voucher_ok": false},
 	"virus": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
 	"chronos": {"kind": "gem", "coins": 0, "gems": 600, "ach": ""},
+	"colossus": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
+	"seraphim": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
+	"venom": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
+	"flasker": {"kind": "coin", "coins": 3000, "gems": 200, "ach": "", "voucher_ok": false},
 }
 
 ## Each difficulty awards 3 Stars (★1 Mid Boss / ★2 Final Boss / ★3 1,000,000 Score) with escalating gem milestones starting at 30/50/100.

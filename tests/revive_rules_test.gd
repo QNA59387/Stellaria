@@ -33,6 +33,7 @@ const REVIVES := [
 	["reaper", "perk_reaper_evade", 0.5, 0.0, 120.0], ["oracle", "perk_oracle_vision", 0.5, 0.0, 0.0],
 	["nova_core", "perk_nova_core_30b", 0.5, 0.0, 120.0], ["valkyrie", "perk_valkyrie_30b", 0.5, 0.0, 120.0], ["eclipse", "perk_eclipse_30b", 0.5, 0.0, 120.0],
 	["bastion", "perk_bastion_30b", 0.5, 0.0, 120.0], ["virus", "perk_virus_30b", 0.5, 0.0, 120.0], ["chronos", "perk_chronos_30b", 0.5, 0.0, 120.0],
+	["colossus", "perk_colossus_30b", 0.5, 0.0, 120.0], ["seraphim", "perk_seraphim_30b", 0.5, 0.0, 120.0], ["venom", "perk_venom_30b", 0.5, 0.0, 120.0], ["flasker", "perk_flasker_30b", 0.5, 0.0, 120.0],
 ]
 
 ## What a revive needs besides the perk: 미러 its disc, 스웜 its drones, 스펙터 a hacked meteor to spend.

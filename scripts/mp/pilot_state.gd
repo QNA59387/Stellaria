@@ -36,6 +36,7 @@ var target_id := 0
 
 var hp := 100.0
 var max_hp := 100.0
+var overhealth := 0.0
 var shield := 25.0
 var shield_lock := 0.0
 var invincible := 0.0
@@ -151,6 +152,13 @@ func heal(amount: float) -> void:
 	var before := hp
 	hp = minf(max_hp, hp + amount)
 	healed += hp - before
+
+func add_overhealth(amount: float, max_ratio: float = 0.5) -> float:
+	if amount <= 0.0 or not is_alive(): return 0.0
+	var cap := maxf(0.0, max_hp * max_ratio)
+	var before := overhealth
+	overhealth = minf(cap, overhealth + amount)
+	return overhealth - before
 
 func add_score(points: int) -> void:
 	if points <= 0: return

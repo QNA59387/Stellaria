@@ -322,6 +322,25 @@ func on_mouse_wheel(_dir: int) -> bool:
 func draw_overlay(_canvas: Node2D, _view: Rect2, _cursor: Vector2) -> void:
 	pass
 
+## Called in RunState.hurt() before damage is taken (e.g. Colossus ultimate converts incoming damage to HP heal).
+func absorb_hit(_amount: float) -> bool:
+	return false
+
+## Additional critical hit chance from ship passive (e.g. Colossus max-HP scaling).
+func bonus_crit() -> float:
+	return 0.0
+
+## Visual ship hull draw scale multiplier (e.g. Colossus +30% ult swell).
+func ship_size_scale() -> float:
+	return 1.0
+
+## Universal SPACE mid-ultimate cancel: finishes running ultimate immediately (firing its end payoff).
+func cancel_ultimate() -> bool:
+	var left := ult_left()
+	if left <= 0.0: return false
+	step_ultimate(left + 0.05)
+	return true
+
 func max_hp_cap() -> float:
 	return -1.0
 

@@ -1340,7 +1340,7 @@ func _update_hud() -> void:
 		stamina_bar.value = state.stamina
 	experience.max_value = state.next_xp
 	experience.value = _xp_display_value()
-	health_text.text = "%d / %d" % [ceili(state.hp), int(state.max_hp)]
+	health_text.text = "%d / %d (+%d)" % [ceili(state.hp), int(state.max_hp), ceili(state.overhealth)] if state.overhealth > 0.5 else "%d / %d" % [ceili(state.hp), int(state.max_hp)]
 	health_note.text = "+%s/s" % Badges.number_text(snappedf(state.hp_regen_rate(), 0.01))
 	shield_note.text = "" if state.shield_lock > 0 else "+%s/s" % Badges.number_text(snappedf(state.shield_regen_rate(), 0.01))
 	shield_text.text = ("재충전 %.1f초" % state.shield_lock) if state.shield_lock > 0 else "%d / %d" % [ceili(state.shield), int(state.stat("shield"))]

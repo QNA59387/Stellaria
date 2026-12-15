@@ -7,7 +7,7 @@ extends RefCounted
 ## Pure rules; the callers are run_state.gd (damage, kills, shield break) and card_effects.gd (hits).
 
 const PiercerModule = preload("res://scripts/ships/piercer.gd") # 차원 창's numbers and growth (the beam lives here)
-const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "어둠", "빛"]
+const FAMILIES := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "중력", "어둠", "빛", "독"]
 const TAGS := {
 	"incendiary": ["화염"], "blast": ["화염"], "missile": ["화염"], "sun": ["화염"], "meteor": ["화염"], "cataclysm": ["화염"],
 	"fire_power": ["화염"], "fire_weaken": ["화염"], "fire_spread": ["화염"],
@@ -32,11 +32,12 @@ const TAGS := {
 	"grav_pull": ["중력"], "grav_radius": ["중력"], "grav_crush": ["중력"], "grav_slow": ["중력"], "grav_charge": ["중력"],
 	"shadow_mark": ["어둠"], "shadow_combo": ["어둠"], "shadow_veil": ["어둠"], "shadow_echo": ["어둠"], "shadow_reap": ["어둠"],
 	"light_beam": ["빛"], "light_ramp": ["빛"], "light_flare": ["빛"], "light_pierce": ["빛"], "light_ward": ["빛"],
+	"poison_pct": ["독"], "poison_time": ["독"], "poison_speed": ["독"], "poison_vuln": ["독"], "poison_finisher": ["독"],
 }
 
 ## An attribute is switched on by owning one of its source cards (화염탄 = 성운 소이탄, 빙결탄, 감전탄 ...). Until then its
 ## modifier cards and card lines are not offered. 방벽, 체력 and neutral are always on.
-const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"], "중력": ["gravity_core"], "어둠": ["shadow_core"], "빛": ["light_core"]}
+const SOURCES := {"화염": ["incendiary"], "빙결": ["freeze", "frost_shot"], "전기": ["chain", "shock_shot"], "소환": ["drone", "orbit", "seeker"], "흡수": ["leech", "execute"], "중력": ["gravity_core"], "어둠": ["shadow_core"], "빛": ["light_core"], "독": ["poison_core"]}
 ## Catalog cards that only modify an attribute (offered once it is on).
 const MODIFIER_CARDS := ["fire_power", "fire_weaken", "fire_spread", "frost_brittle", "frost_shatter", "shock_power", "arc_reach", "summon_power", "summon_link", "life_kill"]
 
@@ -129,6 +130,26 @@ static func shadow_mark_mult(s: RefCounted, enemy: Dictionary) -> float:
 
 static func light_beam_mult(s: RefCounted) -> float:
 	return 1.0 + 0.01 * float(s.stat("light_beam")) + 0.08 * float(level(s, "빛"))
+
+# --- Poison (베놈 · 플라시커 전용 독 속성) ------------------------------------------------------------------
+static func poison_dmg_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("poison_pct")) + 0.12 * float(level(s, "독"))
+
+static func poison_time(s: RefCounted) -> float:
+	return 4.0 + 1.0 * float(level(s, "독")) + float(s.stat("poison_time"))
+
+static func poison_speed_scale(s: RefCounted) -> float:
+	return 1.0 + 0.01 * float(s.stat("poison_speed")) + 0.10 * float(level(s, "독"))
+
+static func poison_vuln_mult(s: RefCounted, enemy: Dictionary) -> float:
+	if float(enemy.get("poison_time", 0.0)) <= 0.0: return 1.0
+	return 1.0 + 0.01 * float(s.stat("poison_vuln"))
+
+static func poison_finisher_mult(s: RefCounted, enemy: Dictionary) -> float:
+	if float(enemy.get("poison_time", 0.0)) <= 0.0: return 1.0
+	var val := float(s.stat("poison_finisher"))
+	if val <= 0.0 or float(enemy.hp) > float(enemy.max_hp) * 0.40: return 1.0
+	return 1.0 + 0.01 * val
 
 # --- Fire -----------------------------------------------------------------------------------------------
 static func burn_scale(s: RefCounted) -> float:
@@ -687,6 +708,50 @@ const SHIP_PERKS := {
 		30: [
 			{"id": "perk_chronos_30a", "name": "시공의 창", "description": "모든 과거 분신의 탄환이 관통 3회 크로노 랜스로 진화하며 분신 피해 +35%"},
 			{"id": "perk_chronos_30b", "name": "시간 되감기 부활", "description": "치명 피해를 막고 3초 전 과거 분신 위치로 즉시 도약하며 1.5초 무적 + 반경 220 대형 빙결 폭발 후 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
+	"colossus": {
+		10: [
+			{"id": "perk_dash", "name": "섬광 대쉬", "description": "대쉬 중 무적"},
+			{"id": "perk_colossus_10a", "name": "고통의 분노", "description": "피격 시 궁극기 충전량 +40% 증가"},
+		],
+		20: [
+			{"id": "perk_colossus_20a", "name": "광전사의 반격", "description": "광폭화 중 받는 피해 -20% · 피격 시 주변 210에 공격력 240% 붉은 충격파 방출"},
+			{"id": "perk_colossus_20b", "name": "부동의 생명 갑옷", "description": "정지 재생 중 최대 체력을 초과한 회복량이 최대 체력의 25%까지 추가 생명력으로 축적"},
+		],
+		30: [
+			{"id": "perk_colossus_30a", "name": "대지 분쇄 포효", "description": "궁극기 종료 시 주변 380에 공격력 600% 강타 · 영구 최대 체력 증가량 +2% 추가"},
+			{"id": "perk_colossus_30b", "name": "불멸의 거신", "description": "치명 피해를 막고 반경 360에 공격력 500% 붉은 충격파를 터뜨린 뒤 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
+	"seraphim": {
+		20: [
+			{"id": "perk_seraphim_20a", "name": "쌍둥이 자비", "description": "적 적중 시 치유 곡사탄이 가까운 팀원 2명에게 동시 발사 · 곡사 치유량 +35%"},
+			{"id": "perk_seraphim_20b", "name": "성스러운 결계", "description": "궁극기 [성역의 고동] 반경 +100 · 영역 내 일반 적 이동 속도 30% 감속"},
+		],
+		30: [
+			{"id": "perk_seraphim_30a", "name": "천상의 심판광", "description": "성광 빔이 최대 관통 수에 도달하면 마지막 적 위치에 반경 135 성광 폭발 (피해 140%)"},
+			{"id": "perk_seraphim_30b", "name": "천사의 부활", "description": "치명 피해를 막고 체력 50% + 추가 생명력 50%로 부활하며 모든 팀원의 체력 50%를 즉시 치유. 120초마다 다시 충전"},
+		],
+	},
+	"venom": {
+		20: [
+			{"id": "perk_venom_20a", "name": "이중 굴절 독침", "description": "2단계 굴절탄이 적중 후 가장 가까운 다른 적에게 1회 더 연쇄 굴절 폭발"},
+			{"id": "perk_venom_20b", "name": "독안개의 지배자", "description": "독안개 안에 있을 때 베놈 이동 속도 +25% · 안개 안 폭발 피해 +30%"},
+		],
+		30: [
+			{"id": "perk_venom_30a", "name": "역병 폭발", "description": "표식이 붙은 적이 처치되면 반경 200 독성 폭발(공격력 140%)로 주변 적에게 표식·독 재전파"},
+			{"id": "perk_venom_30b", "name": "독성 허물 벗기", "description": "치명 피해를 막고 현재 위치에 10초간 지속되는 방어용 독안개를 살포한 뒤 체력 50%로 부활. 120초마다 다시 충전"},
+		],
+	},
+	"flasker": {
+		20: [
+			{"id": "perk_flasker_20a", "name": "점성 촉매", "description": "우클릭 [촉매 기폭] 시 독 지속시간 +2초 · 폭발에 맞은 적 2.5초 감속"},
+			{"id": "perk_flasker_20b", "name": "삼중 농축", "description": "일반 장판 반경 +25% · 3개 이상 겹친 장판 위 적에게 확정 치명타"},
+		],
+		30: [
+			{"id": "perk_flasker_30a", "name": "대범람 잔류 반응", "description": "궁극기 초대형 웅덩이 종료 기폭 피해 +60% · 폭발 자리에 일반 장판 3개 잔류 생성"},
+			{"id": "perk_flasker_30b", "name": "불사의 영약", "description": "치명 피해를 막고 주변에 맹독 장판 3개를 즉시 깨뜨려 살포한 뒤 체력 50%로 부활. 120초마다 다시 충전"},
 		],
 	},
 }

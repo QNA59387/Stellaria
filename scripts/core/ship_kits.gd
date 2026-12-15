@@ -60,6 +60,10 @@ const WEAPONS := {
 	"bastion": {"rate": 1.35, "damage": 1.25, "pellets": 0, "spread": 0.6, "speed": 1.2, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"virus": {"rate": 1.95, "damage": 0.88, "pellets": 0, "spread": 0.8, "speed": 1.35, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 	"chronos": {"rate": 1.85, "damage": 1.08, "pellets": 0, "spread": 0.6, "speed": 1.4, "radius": 5.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"colossus": {"rate": 0.90, "damage": 1.45, "pellets": 0, "spread": 0.8, "speed": 1.15, "radius": 7.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"seraphim": {"rate": 0.62, "damage": 1.45, "pellets": 0, "spread": 0.0, "speed": 2.0, "radius": 9.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0, "pierce": 4},
+	"venom": {"rate": 0.55, "damage": 2.75, "pellets": 0, "spread": 0.4, "speed": 1.5, "radius": 6.5, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
+	"flasker": {"rate": 0.60, "damage": 1.90, "pellets": 0, "spread": 0.6, "speed": 1.3, "radius": 8.0, "life": 0.0, "accel": 0.0, "max_speed": 0.0},
 }
 
 ## The text shown on the selection screen.
@@ -84,6 +88,10 @@ const TRAITS := {
 	"bastion": ["요새 건설", "시작 포탑 1대 + 60초마다 +1(최대 8) · 우클릭 건설 모드(솔로 30% 슬로우 · 포탑 위 우클 철거 반환) · 휠로 강화 궁↔궁 포탑 전환"],
 	"virus": ["전염성 악성코드", "스택당 취약 +7%·감속 +7%·지속 피해(보스 적용) · 처치 시 반경 260 내 적 3명에게 전염"],
 	"chronos": ["시간의 잔영", "3초 전 궤적을 따라오는 과거 분신이 함께 사격 · 우클릭으로 분신과 위치 교대 + 양쪽 빙결 폭발"],
+	"colossus": ["거인의 체격 & 광폭화", "최대 체력 비례 피해·치명타 증가 · 정지 시 지속 회복 · 체력 30% 이하 광폭화(공속+50%·이속+30%) · 피격으로만 궁 충전"],
+	"seraphim": ["자비의 곡사 & 추가 생명력", "본인 최대 체력 100%·팀원 50% 추가 생명력 · 빔 적중 시 가까운 팀원에게 치유 곡사탄 발사"],
+	"venom": ["전염 표식", "2단계 굴절 폭발에 휘말린 적에게 5초 표식 · 표식 적은 주변 185px 적에게 독 자동 전이"],
+	"flasker": ["중첩 맹독 장판", "겹친 유리병 장판마다 0.5초 공격 피해 중첩(2배·3배) + 비중첩 독 · 우클릭으로 일반 장판 일제 기폭"],
 }
 const WEAPON_TEXT := {
 	"orion": "쌍열 기본탄", "flare": "화염 방사 (근거리 부채꼴, 적을 꿰뚫고 불붙임)", "splitter": "넓은 산개탄", "titan": "산탄 (5발, 사거리 무제한, 가까울수록 강함: 발당 10 -> 5)",
@@ -102,6 +110,10 @@ const WEAPON_TEXT := {
 	"bastion": "저화력 주포 + 일반 포탑 5종(사격·빙결·장판·연쇄·회복, 최대 8) + 영구 궁 포탑 3종(인페르노·EMP·벙커, 최대 4)",
 	"virus": "고속 데이터 펄스(악성코드 최대 5중첩) · 우클릭 [강제 실행]으로 화면 전체 스택 일제 폭파",
 	"chronos": "크로노 빙결탄 + 3초 전 과거 분신 동시 사격 · 우클릭 [시간 도약]으로 분신과 위치 교대",
+	"colossus": "중량 거신포 (최대 체력 비례 피해·치명타 증가 · 우클릭 없음 · 피격 300당 궁극기 100%)",
+	"seraphim": "5관통 약화 성광 빔 (체력 재생 비례 피해 · 팀원 적중 시 치유/추가 생명력 · 적 적중 시 팀원 곡사 치유)",
+	"venom": "2단계 굴절 독침 (사거리 끝 폭발 후 최인접 적 자동 굴절 추격·폭발 · 5초 독 전이 표식)",
+	"flasker": "맹독 유리병 투척 (겹치면 공격 피해 2배 중첩 장판 생성 · 우클릭 일반 장판 일제 기폭)",
 }
 
 static func weapon(ship_id: String) -> Dictionary:

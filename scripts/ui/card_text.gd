@@ -11,6 +11,7 @@ const HEALTH := Color("3fd95f")   # green
 const SHIELD := Color("4d8dff")   # blue
 const CRIT := Color("ff4fd8")     # magenta
 const FIRE := Color("ff4a3d")     # red
+const POISON := Color("6bff4d")   # toxic green
 const ICE := Color("6cc6ff")      # frost blue (2026-10-29 user: 빙결 reads blue; was a pale ice that looked white)
 const SHOCK := Color("9f7bff")    # violet
 const SUMMON := Color("36b6ff")   # azure
@@ -32,7 +33,7 @@ const PHRASES := {
 	"광역 피해": ATTACK, "잃은 체력": HEALTH, "체력 비례": HEALTH, "체력 높은 운석에게": ATTACK,
 }
 const WORDS := {
-	"해킹": SPECIAL, "글리치": SPECIAL, "중력": SPECIAL, "어둠": SPECIAL, "빛": FOCUS, "표식": FOCUS, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "점수": GROWTH, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
+	"해킹": SPECIAL, "글리치": SPECIAL, "중력": SPECIAL, "어둠": SPECIAL, "빛": FOCUS, "독": POISON, "맹독": POISON, "표식": FOCUS, "스턴": SHOCK, "감속량": ICE, "재충전": SHIELD, "소환수": SUMMON, "새로고침": GROWTH, "선택지": GROWTH, "등급": GROWTH, "콤보": FOCUS, "점수": GROWTH, "연속": FOCUS, "후속": ATTACK, "수집": GROWTH, "재생": HEALTH, "궁극기": FOCUS, "공격력": ATTACK, "피해": ATTACK, "관통": ATTACK, "관통마다": ATTACK, "도탄": SHOCK, "폭발": ATTACK, "파편": ATTACK, "크기": ATTACK,
 	"번개": SHOCK, "치명타": CRIT, "화상": FIRE, "불": FIRE, "불타는": FIRE, "불타던": FIRE, "유성": FIRE,
 	"보호막": SHIELD, "보호막이": SHIELD, "쉴드": SHIELD, "체력": HEALTH, "회복": HEALTH, "수리": HEALTH, "흡혈": HEALTH,
 	"드론": SUMMON, "위성": SUMMON, "소환체": SUMMON, "중력구": SUMMON, "냉기": ICE, "느리게": ICE, "감속": ICE,
@@ -105,7 +106,7 @@ const MORE_TERMS := [
 	["콤보", "보호", "콤보 보호"], ["콤보", "", "콤보"], ["점수", "", "점수"], ["연속", "명중", "연속 명중"], ["후속", "발사", "후속 발사"],
 	["불타는", "", "화상"], ["불타던", "", "화상"], ["감속", "", "감속"], ["느리게", "", "감속"], ["번개", "", "번개"], ["소환체", "", "소환체"],
 	["소환수", "", "추적 소환수"], ["처형", "", "처형"], ["폭발", "", "폭발"], ["유성", "", "유성"], ["재충전", "", "보호막 재충전"],
-	["해킹", "", "해킹"], ["글리치", "", "글리치"], ["중력", "", "중력"], ["어둠", "", "어둠"], ["빛", "", "빛"], ["표식", "", "표식"], ["대쉬", "", "대쉬"], ["재생", "", "체력 회복"], ["새로고침", "", "새로고침"],
+	["해킹", "", "해킹"], ["글리치", "", "글리치"], ["중력", "", "중력"], ["어둠", "", "어둠"], ["빛", "", "빛"], ["독", "", "독"], ["맹독", "", "독"], ["표식", "", "표식"], ["대쉬", "", "대쉬"], ["재생", "", "체력 회복"], ["새로고침", "", "새로고침"],
 	["선택지", "", "선택지"], ["스턴", "", "스턴"],
 	["탄", "피해", "탄 피해"], ["드론", "", "호위 드론"], ["불이", "", "화상"], ["회복", "", "체력 회복"],
 	["호위", "드론", "호위 드론"], ["회전", "위성", "회전 위성"], ["처형", "기준", "처형 기준"], ["추가", "탄환", "추가 탄환"],
@@ -170,7 +171,11 @@ static func explain(s: RefCounted, term: String) -> String:
 	match term:
 		"화상":
 			var per: float = s.Synergy.burn_scale(s) if s != null else 1.0
-			return "불이 붙은 운석은 초당 최대 체력의 %s%% 피해를 받습니다.\n보스는 %s%%만 받습니다." % [_pct(per), _pct(per * 0.2)]
+			return "불이 붙은 운석은 0.5초마다 최대 체력의 %s%% 고정 피해를 받습니다.\n보스는 %s%%만 받습니다." % [_pct(per * 1.2), _pct(per * 0.24)]
+		"독":
+			var per: float = (s.Synergy.poison_dmg_scale(s) if s != null else 1.0) * 1.4
+			var spd: float = s.Synergy.poison_speed_scale(s) if s != null else 1.0
+			return "중첩되지 않으며 재적중 시 지속시간이 갱신됩니다.\n%.2f초마다 현재 체력의 %s%% 피해를 줍니다." % [0.15 / maxf(0.25, spd), _pct(per)]
 		"냉기 지대":
 			return _zone_text(s)
 		"번개 연쇄":

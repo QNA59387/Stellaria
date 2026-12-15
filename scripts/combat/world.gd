@@ -2281,6 +2281,11 @@ func _draw_status(enemy: Dictionary) -> void:
 				draw_line(prev, next, Color(1.0, 0.95, 0.4, 0.95), 2.2, false)
 				prev = next
 		glows.append([enemy.pos, radius * 1.8, Color(1.0, 0.9, 0.3, 0.22)])
+	if float(enemy.get("poison_time", 0.0)) > 0.0:
+		var p_col := Color(0.42, 1.0, 0.30, 0.78)
+		draw_arc(enemy.pos, radius + 4.0, time * 3.0, time * 3.0 + TAU * 0.65, 20, p_col, 2.4, true)
+		if not big_boss:
+			glows.append([enemy.pos, radius * 1.45, Color(0.38, 0.95, 0.28, 0.16)])
 	if float(enemy.get("exposed_until", 0.0)) > time or float(enemy.get("vuln_until", -1.0)) > time:
 		found.append("exposed")
 		draw_arc(enemy.pos, radius + 6.0, time * 2.0, time * 2.0 + 1.2, 12, Color(1.0, 0.3, 0.3, 0.9), 2.5, false)
@@ -4023,7 +4028,8 @@ func _draw_world() -> void:
 		if state.pilot0_downed:
 			_draw_downed_pilot(pos, state.aim.angle(), state.ship_id, state.pilots[0] if not state.pilots.is_empty() else null)
 		else:
-			draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3) # the redesigned hulls are a little bigger
+			var size_mul := float(state.ship_module.ship_size_scale()) if state.ship_module != null else 1.0
+			draw_set_transform(pos, 0.0, Vector2.ONE * DRAW_SCALE * 1.3 * size_mul) # the redesigned hulls are a little bigger
 			Visuals.ship(self, Vector2.ZERO, state.aim.angle(), real_elapsed, state.invincible > 0, state.velocity.length_squared() > 400.0, state.Ships.style_of(state.ship_id).merged({"scale": App.ship_scale}))
 			draw_set_transform(Vector2.ZERO)
 			if float(state.ice_stasis) > 0.0: _draw_ice_stasis() # 순간 동결

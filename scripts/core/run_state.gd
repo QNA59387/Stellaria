@@ -149,6 +149,8 @@ var ult_absorbed := 0.0 # ... and the damage it held off
 var ult_freeze := 0.0 # 스위프트: seconds in which enemy shots stand still and every enemy is frozen (Freeze: three hits break it)
 var ult_freeze_cast := 0 # which 절대영도 an enemy's ice belongs to (Freeze.held catches each enemy once a cast)
 var ult_zone: Dictionary = {} # 피어서: the field cutting maximum health ({pos, radius, life, tick})
+var overhealth := 0.0 # Seraphim & support overhealth shield absorbed before HP
+var ult_started_at := -100.0 # Grace clock for Space mid-ultimate cancel
 var last_boss_kind := -1 # the boss that fell last (the felled banner reads it)
 var last_attacker_id := 0 # enemy id that caused the current hurt() call (Mirror 5th reflection)
 var target_id := 0 # the enemy the ship is shooting at (the one nearest the mouse); the world outlines it
@@ -488,6 +490,13 @@ func heal(amount: float) -> float:
 	hp = minf(max_hp, hp + maxf(0, amount))
 	healed += hp - before
 	return hp - before
+
+func add_overhealth(amount: float, max_ratio: float = 1.0) -> float:
+	if dying or pilot0_downed or amount <= 0.0: return 0.0
+	var cap := maxf(0.0, max_hp * max_ratio)
+	var before := overhealth
+	overhealth = minf(cap, overhealth + amount)
+	return overhealth - before
 
 func stat(key: String) -> float:
 	return float(stats.get(key, 0.0))
@@ -916,6 +925,18 @@ func tick(dt: float, movement: Vector2, mouse: Vector2, firing: bool = true) -> 
 		if Hack.steer_hacked(self, enemy, enemy_dt):
 			# A hacked meteor works for the ship (Hack.steer_hacked); the shooting kinds still fire, at enemies.
 			if int(enemy.kind) in [6, 7, 8] and EnemyCombat.advance(enemy, enemy_dt): EnemyCombat.fire(self, enemy)
+			continue
+		if float(enemy.get("fog_flee_until", -1.0)) > elapsed and int(enemy.kind) not in BossFlow.KINDS:
+			# Venom's Poison Fog: enemies inside lose sight of the ship, suppress attacks, and flee outward out of the cloud.
+			enemy.attack = maxf(float(enemy.get("attack", 0.0)), 0.35)
+			enemy.warning = 0.0
+			enemy.dash = 0.0
+			enemy.laser = 0.0
+			var fog_c := Vector2(enemy.get("fog_center", player))
+			var flee_dir := (Vector2(enemy.pos) - fog_c).normalized()
+			if flee_dir.length_squared() < 0.01: flee_dir = Vector2.from_angle(float(int(enemy.id) % 360))
+			SpecialEnemies.drift(enemy, flee_dir * maxf(float(enemy.speed), 85.0) * 0.9, enemy_dt, 2.0)
+			enemy.rotation += dt * 0.4
 			continue
 		if SpecialEnemies.step(self, enemy, enemy_dt, dt):
 			_infected_chase(enemy, enemy_dt)
@@ -1702,6 +1723,7 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 		ult_absorbed += amount * Ultimates.FORTRESS_STORE_MULTIPLIER # blocked damage becomes 250% stored release power
 		return
 	if invincible > 0: return
+	if ship_module != null and not lethal and ship_module.absorb_hit(amount): return
 	amount = ShipKits.focus_guard(self, amount) # 완벽주의자: the first hit in focus is halved
 	if ult_guard > 0.0: amount *= 0.5 # 재정비
 	if ship_module != null and not lethal: amount *= ship_module.on_damage_taken_scale()
@@ -1746,9 +1768,14 @@ func hurt(amount: float, lethal: bool = false, attacker_id: int = 0) -> void:
 		return
 	amount *= Synergy.hp_hit_factor(self)
 	if lethal: amount = maxf(amount, hp)
+	var hp_dmg := amount
+	if not lethal and overhealth > 0.0:
+		var oh_soaked := minf(overhealth, hp_dmg)
+		overhealth -= oh_soaked
+		hp_dmg -= oh_soaked
 	shake.emit(5.0, 0.25)
-	player_hurt.emit(player, amount, false, minf(amount, hp)) # health can only lose what it has (999 on 100 health shows 100)
-	hp = maxf(1.0 if tutorial_safe else 0.0, hp - amount)
+	player_hurt.emit(player, amount, false, minf(amount, hp + overhealth)) # health can only lose what it has (999 on 100 health shows 100)
+	hp = maxf(1.0 if tutorial_safe else 0.0, hp - hp_dmg)
 	ShipKits.on_hurt(self)
 	invincible = 1.0 + stat("hurt_invuln")
 	damage_taken += amount
@@ -2098,7 +2125,7 @@ func _flamethrower(dt: float) -> void:
 		# perk's +50%. The cone keeps the old reflected-only rule to avoid double-rewarding an overlap.
 		if reflected and (ring or not direct): path_damage *= 1.5
 		if laser_flame: path_damage *= laser_ray_factor(int(entry.rays))
-		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit"))
+		var crit := rng.randf() < minf(1.0, 0.05 + stat("crit") + (ship_module.bonus_crit() if ship_module != null else 0.0))
 		var dealt := path_damage * ((2.0 + 0.01 * stat("crit_dmg")) if crit else 1.0)
 		if int(enemy.id) < 0: BossSpecial.hit_core(self, enemy, dealt)
 		else: Effects.impact(self, {"damage": dealt, "hit": {}, "src": "main", "velocity": player.direction_to(enemy.pos), "radius": 10.0, "crit": crit, "flame": true}, enemy)
@@ -2173,7 +2200,7 @@ func _volley(target: Dictionary, factor: float, count_override: int = -1, count_
 		var disrupt_cycle := allow_special and (shots_fired + 1) % int(StartUpgrades.find("su_orion_twin").disrupt_every) == 0
 		var disrupt_shot := allow_special and StartUpgrades.active(self, "su_orion_twin") and kit_flag("twin_disrupt") and disrupt_cycle
 		if disrupt_shot: amount *= StartUpgrades.value(self, "su_orion_twin", "damage_factor", 1.0)
-		var crit := disrupt_shot or (kit_flag("storm") and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit"))
+		var crit := disrupt_shot or (kit_flag("storm") and ult_storm > 0.0) or rng.randf() < minf(1.0, 0.05 + stat("crit") + (ship_module.bonus_crit() if ship_module != null else 0.0))
 		if crit: amount *= 2.0 + 0.01 * stat("crit_dmg")
 		var place := float(i) - float(count - 1) / 2.0
 		var origin := centre + side * clampf(place * 2.0, -1.0, 1.0) * MUZZLE_SIDE
@@ -2899,13 +2926,44 @@ func kit_value(key: String, fallback: Variant) -> Variant:
 func ult_ready() -> bool:
 	return ult_charge >= Ultimates.MAX - 0.0001
 
+func ult_active() -> bool:
+	if ult_fortress > 0.0 or ult_storm > 0.0 or ult_fire > 0.0 or ult_freeze > 0.0 or not ult_zone.is_empty(): return true
+	if ship_module != null and ship_module.ult_left() > 0.0: return true
+	return false
+
+func cancel_active_ultimate() -> bool:
+	if ult_fortress > 0.0:
+		ult_fortress = 0.0
+		Ultimates._fortress_burst(self)
+		return true
+	if ult_storm > 0.0:
+		ult_storm = 0.0
+		Ultimates._storm_refund(self)
+		return true
+	if ult_fire > 0.0:
+		ult_fire = 0.0
+		return true
+	if ult_freeze > 0.0:
+		ult_freeze = 0.0
+		return true
+	if not ult_zone.is_empty():
+		ult_zone = {}
+		return true
+	if ship_module != null and ship_module.cancel_ultimate():
+		return true
+	return false
+
 ## Fires the ultimate when it is charged: the charge is spent and the ship's ultimate runs (see ultimates.gd).
+## Pressing Space again (>= 0.35s after cast) cancels an active duration ultimate (Titan detonates Fortress immediately; Seraphim detonates Sanctuary immediately).
 func try_ultimate() -> bool:
 	if over or dying or paused or pilot0_downed: return false
 	if ship_module != null and ship_module.on_ult_pressed(): return true
+	if ult_active() and elapsed - ult_started_at >= 0.35:
+		return cancel_active_ultimate()
 	if not ult_ready() or Ultimates.locked(self): return false
 	ult_charge = 0.0
 	ult_uses += 1
+	ult_started_at = elapsed
 	event.emit("ultimate")
 	event.emit("ultimate_" + (ship_id if ship_id != "" else Ships.DEFAULT)) # a sound per ultimate (SFX owner)
 	Ultimates.activate(self, ship_id if ship_id != "" else Ships.DEFAULT)
@@ -3261,7 +3319,12 @@ func hurt_pilot(p: RefCounted, amount: float, lethal: bool = false) -> bool:
 		return true
 	dmg *= Synergy.hp_hit_factor(p)
 	if lethal: dmg = maxf(dmg, float(p.hp))
-	p.hp = maxf(0.0, float(p.hp) - dmg)
+	var p_hp_dmg := dmg
+	if not lethal and float(p.overhealth) > 0.0:
+		var p_oh := minf(float(p.overhealth), p_hp_dmg)
+		p.overhealth = float(p.overhealth) - p_oh
+		p_hp_dmg -= p_oh
+	p.hp = maxf(0.0, float(p.hp) - p_hp_dmg)
 	p.invincible = 1.0 + float(p.stat("hurt_invuln"))
 	p.damage_taken = float(p.damage_taken) + dmg
 	p.hits_taken = int(p.hits_taken) + 1

@@ -217,6 +217,42 @@ const UPGRADES := {
 		{"id": "su_chronos_singularity", "name": "인과율 붕괴", "unlock_level": 20,
 			"desc": "궁극기 지속 6초 → 8초 · 시간 역행 당한 적에게 2초간 피해 +45%\n되감겨 돌아간 적 탄환이 도착 지점에서 110% 시간 파열 폭발"},
 	],
+	"colossus": [
+		{"id": "su_colossus_titan_blood", "name": "거인의 혈통", "desc": "최대 체력 100당 공격력 보너스 10% → 14% · 치명타 확률 4% → 6% 강화"},
+		{"id": "su_colossus_bastion_stance", "name": "부동의 거석", "desc": "정지 상태 체력 재생 초당 5% → 8% 상승"},
+		{"id": "su_colossus_bloodlust", "name": "분노의 임계점", "desc": "광폭화 발동 체력 기준 30% → 45%로 완화"},
+		{"id": "su_colossus_vengeance", "name": "피의 앙갚음", "unlock_level": 10,
+			"desc": "피격 시 궁극기 충전 효율 +35% 상승"},
+		{"id": "su_colossus_eternal_roar", "name": "불멸의 포효", "unlock_level": 20,
+			"desc": "궁극기 지속 5초 → 7초 · 궁극기 종료 시 영구 최대 체력 증가량 5% → 7.5%"},
+	],
+	"seraphim": [
+		{"id": "su_seraphim_grace", "name": "성광의 축복", "desc": "체력 재생 1당 성광 빔 피해 계수 20% → 28% 강화"},
+		{"id": "su_seraphim_benevolence", "name": "넘치는 자비", "desc": "팀원 직접 치유량 +30% · 팀원 추가 생명력 상한 50% → 65% 확장"},
+		{"id": "su_seraphim_prism", "name": "칠색 광휘", "desc": "성광 빔 최대 관통 수 5명 → 7명 확장"},
+		{"id": "su_seraphim_halo", "name": "대성당의 후광", "unlock_level": 10,
+			"desc": "궁극기 [성역의 고동] 반경 340 → 420 확장"},
+		{"id": "su_seraphim_judgement", "name": "최후의 심판", "unlock_level": 20,
+			"desc": "궁극기 종료·조기 취소 기폭 피해 +35% 증폭"},
+	],
+	"venom": [
+		{"id": "su_venom_catalyst", "name": "촉매 독침", "desc": "독 또는 표식이 묻은 적을 적중하면 2.5초간 해당 적의 독 틱 속도 2배"},
+		{"id": "su_venom_fang", "name": "맹독 송곳니", "desc": "1단계 사거리 340 → 420 · 굴절 독침 기본 피해 275% → 310%"},
+		{"id": "su_venom_contagion", "name": "대역병 표식", "desc": "표식 지속시간 5초 → 7초 · 표식 독 전이 반경 185 → 245 확장"},
+		{"id": "su_venom_toxic_burst", "name": "부식성 독액", "unlock_level": 10,
+			"desc": "굴절 폭발의 기본 독 지속시간 3.5초 → 4.5초 연장"},
+		{"id": "su_venom_miasma", "name": "영구 독기 지대", "unlock_level": 20,
+			"desc": "무한 독안개 상한 3개 → 4개 · 안개 반경 185 → 235 확장"},
+	],
+	"flasker": [
+		{"id": "su_flasker_acid", "name": "고농축 산성병", "desc": "유리병 장판의 공격력 비례 피해 +20% 상승"},
+		{"id": "su_flasker_wide", "name": "대용량 플라스크", "desc": "일반 맹독 장판 반경 +25% 확장"},
+		{"id": "su_flasker_catalyst", "name": "연쇄 촉매 기폭", "desc": "우클릭 [촉매 기폭] 폭발 피해 +40% 증폭"},
+		{"id": "su_flasker_overflow", "name": "독액 범람", "unlock_level": 10,
+			"desc": "일반 장판 지속 8초 → 11초 · 최대 동시 장판 10개 → 14개 확장"},
+		{"id": "su_flasker_deluge", "name": "재앙의 대범람", "unlock_level": 20,
+			"desc": "궁극기 초대형 웅덩이 5개 → 6개 살포"},
+	],
 }
 
 ## The five choices for a ship (slots 1..3 Lv.1, slot 4 Lv.10, slot 5 Lv.20).

@@ -58,10 +58,10 @@ func verify() -> void:
 		var info := Economy.unlock_info(id)
 		var k := String(info.kind)
 		kinds[k] = int(kinds.get(k, 0)) + 1
-	check(int(kinds.default) == 1 and int(kinds.coin) == 10 and int(kinds.gem) == 4 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
-		"ship catalog split: 1 default + 10 coin + 4 gem + 4 ach + 1 grid (got %s)" % [kinds])
-	check(int(Economy.unlock_info("bastion").coins) == 10000 and int(Economy.unlock_info("virus").coins) == 3000 and int(Economy.unlock_info("mirror").coins) == 3000 and int(Economy.unlock_info("chronos").gems) == 600,
-		"premium coin ships bastion(10000C) / virus(3000C) / mirror(3000C) and gem ship chronos(600★) priced accurately")
+	check(int(kinds.default) == 1 and int(kinds.coin) == 14 and int(kinds.gem) == 4 and int(kinds.ach) == 4 and int(kinds.grid) == 1,
+		"ship catalog split: 1 default + 14 coin + 4 gem + 4 ach + 1 grid (got %s)" % [kinds])
+	check(int(Economy.unlock_info("bastion").coins) == 10000 and int(Economy.unlock_info("virus").coins) == 3000 and int(Economy.unlock_info("mirror").coins) == 3000 and int(Economy.unlock_info("colossus").coins) == 3000 and int(Economy.unlock_info("seraphim").coins) == 3000 and int(Economy.unlock_info("venom").coins) == 3000 and int(Economy.unlock_info("flasker").coins) == 3000 and int(Economy.unlock_info("chronos").gems) == 600,
+		"premium coin ships bastion(10000C) / 6x 3000C ships and gem ship chronos(600★) priced accurately")
 
 	# --- 3. Coins, Difficulty Mults, Rift Bounties & First-Run Floor + Vouchers ---
 	var r1 := _fake_run("orion", "normal", 300.0, 120, 42000, 80, 180.0, null, [{"kind": "bounty_coins", "amount": 150}])

@@ -8,8 +8,8 @@ const CardRules = preload("res://scripts/core/card_rules.gd")
 const Synergy = preload("res://scripts/combat/synergy.gd")
 
 const NEUTRAL := "무속성"
-const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "중력", "어둠", "빛", "무속성"]
-const EXCLUSIVE_GROUPS := ["중력", "어둠", "빛"] # Ship-exclusive attributes: 0% odds unless owned by the ship
+const GROUPS := ["화염", "빙결", "전기", "방벽", "소환", "흡수", "체력", "해킹", "중력", "어둠", "빛", "독", "무속성"]
+const EXCLUSIVE_GROUPS := ["중력", "어둠", "빛", "독"] # Ship-exclusive attributes: 0% odds unless owned by the ship
 const DUAL_ATTR := {"어둠·빛": ["어둠", "빛"]} # Eclipse uses both 어둠 and 빛 exclusively (15% each)
 const HACK := "해킹"
 const HACK_SHARE := 5.0 # 해킹 is drawn at a fixed 5%, taken from 무속성 (user decision 2026-10-28)
@@ -104,6 +104,12 @@ const LINES := [
 	{"id": "light_flare", "attr": "빛", "name": "광휘 폭발", "kind": "rarity", "unit": "%", "limit": 200.0, "values": [15, 23, 33, 46, 64, 88, 120], "text": "빛 레이저 적중 시 주변 태양 광휘 폭발 피해"},
 	{"id": "light_pierce", "attr": "빛", "name": "굴절 광선", "kind": "steps", "unit": "명", "limit": 4.0, "values": [1, 2, 3], "text": "빛 레이저 추가 관통 대상"},
 	{"id": "light_ward", "attr": "빛", "name": "성광 방패", "kind": "rarity", "unit": "%", "limit": 60.0, "values": [4, 6, 9, 13, 18, 24, 32], "text": "빛 표식 적 처치·빛 전환 시 보호막 회복"},
+	# Poison attribute lines (베놈 · 플라시커 전용 독)
+	{"id": "poison_pct", "attr": "독", "name": "맹독 농축", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [10, 15, 22, 31, 43, 58, 80], "text": "독 현재 체력 비례 피해"},
+	{"id": "poison_time", "attr": "독", "name": "잔류 독소", "kind": "rarity", "unit": "초", "limit": 8.0, "values": [0.5, 0.8, 1.2, 1.7, 2.3, 3.0, 4.0], "text": "독 지속 시간"},
+	{"id": "poison_speed", "attr": "독", "name": "고속 침투", "kind": "rarity", "unit": "%", "limit": 120.0, "values": [8, 12, 18, 25, 34, 46, 65], "text": "독 피해 틱 속도 가속"},
+	{"id": "poison_vuln", "attr": "독", "name": "부식성 맹독", "kind": "rarity", "unit": "%", "limit": 80.0, "values": [6, 10, 15, 21, 29, 38, 50], "text": "독에 걸린 적이 받는 피해"},
+	{"id": "poison_finisher", "attr": "독", "name": "치명적 결말", "kind": "rarity", "unit": "%", "limit": 150.0, "values": [12, 18, 26, 36, 50, 68, 95], "text": "독에 걸린 체력 40% 이하 적에게 마무리 추가 피해"},
 ]
 
 static func line_by_id(id: String) -> Dictionary:

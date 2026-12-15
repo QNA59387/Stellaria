@@ -8,9 +8,14 @@ const JUDGMENT_HIT := 6.0 # 2026-10-29 nerf (was 12)
 const JUDGMENT_BOSS := 2.0 # (was 4)
 const SINGULARITY_HIT := 6.0 # 2026-10-29 nerf (was 12)
 const STORM_RATE := 0.25
-## Burns go by maximum health; a boss (3000 / 15000) takes a tenth of the rate (balance 2026-10-23: 1%/s was 150 a second on the final boss).
-const BOSS_BURN := 0.2 # a boss burns 0.2% of its maximum health a second at the base (user 2026-10-29; was a tenth)
-const BURN_MAX_HP := 0.01 # every burn's base: 1% of the maximum health a second
+## Burns go by maximum health ONLY (2026-12-15 user): fixed 0.5s tick interval (cannot be shortened), zero attack scaling.
+const BOSS_BURN := 0.2 # a boss burns 20% of the normal max-HP rate
+const BURN_TICK_INTERVAL := 0.5 # fixed 0.5s burn tick (never reducible)
+const BURN_MAX_HP := 0.012 # base per 0.5s tick: 1.2% of enemy max HP (2.4%/s)
+## Poison (2026-12-15 user): NO stacking (re-hitting refreshes duration), fast 0.15s tick, CURRENT HP proportional!
+const POISON_TICK_BASE := 0.15
+const POISON_CUR_HP := 0.014 # 1.4% of current HP per 0.15s tick
+const BOSS_POISON := 0.16
 ## 유성우: each meteor's hit in attacks (was 15; far above every other 신화 card in the card-value report, 2026-10-23).
 const METEOR_HIT := 8.0
 const BUFFS := {"explosion":0.0,"repair":0.0,"phase":0.0,"rapid":12.0,"triple":12.0,"pierce":14.0,"overcharge":10.0,"absorb":0.0}
@@ -51,9 +56,11 @@ static func damage(s: RefCounted, enemy: Dictionary, amount: float, burn_bonus: 
 		amount *= 1.0 + chill_b
 	if burn_bonus and float(enemy.get("burn_time",0)) > 0: amount *= 1.08*s.Synergy.fire_vulnerability(s,enemy)
 	if s.stat("frost_brittle") > 0 and s.Synergy.in_frost(s,enemy.pos): amount *= 1.0+0.25*s.stat("frost_brittle") # 2026-10-23: 12% -> 25% (a narrow card)
-	# Gravity & Shadow attribute synergies (질량 붕괴 / 어둠 침식).
+	# Gravity, Shadow & Poison attribute synergies (질량 붕괴 / 어둠 침식 / 부식성 맹독 / 치명적 결말).
 	amount *= s.Synergy.gravity_crush_mult(s, enemy)
 	amount *= s.Synergy.shadow_mark_mult(s, enemy)
+	amount *= s.Synergy.poison_vuln_mult(s, enemy)
+	amount *= s.Synergy.poison_finisher_mult(s, enemy)
 	# A mark that makes it take more for a while (스웜 자폭 편대 +15%, 그래비톤 중력 렌즈 +25%): `vuln` until `vuln_until`.
 	if float(enemy.get("vuln_until",-1.0)) > float(s.elapsed): amount *= 1.0+float(enemy.get("vuln",0.0))
 	var shields: Array = enemy.get("ally_shields",[])
@@ -114,6 +121,15 @@ static func nearby(s: RefCounted, at: Vector2, radius: float, excluded: int = -1
 static func visual(s: RefCounted, kind: String, at: Vector2, radius: float, to: Vector2 = Vector2.ZERO) -> void:
 	s.effect.emit(kind, at, to, radius)
 
+## Non-stacking Poison application: re-hitting simply refreshes duration (never stacks multiple copies).
+static func apply_poison(s: RefCounted, enemy: Dictionary, duration: float = -1.0) -> void:
+	if float(enemy.hp) <= 0.0 or bool(enemy.get("untargetable", false)): return
+	var dur: float = duration if duration > 0.0 else float(s.Synergy.poison_time(s))
+	var had := float(enemy.get("poison_time", 0.0)) > 0.0
+	enemy.poison_time = maxf(float(enemy.get("poison_time", 0.0)), dur)
+	if not had:
+		enemy.poison_tick = POISON_TICK_BASE
+
 static func advance_status(s: RefCounted, dt: float) -> void:
 	for key: String in s.active_buffs.keys():
 		if s.dying: break # Source tick(dying=True) freezes buff timers.
@@ -124,14 +140,45 @@ static func advance_status(s: RefCounted, dt: float) -> void:
 		field.age = float(field.get("age",0.0))+dt # for the zone's opening look (world.gd)
 		if field.life <= 0: s.fields.erase(field)
 	var scale := -1.0 # Synergy.burn_scale walks the cards: once a tick, not once a burning enemy (150 burning cost 4.5 ms a frame)
+	var p_dmg_scale := -1.0
+	var p_spd_scale := -1.0
+	var inc_rank := float(s.stat("incendiary"))
 	for enemy: Dictionary in s.enemies:
-		if float(enemy.get("burn_time",0)) > 0:
+		if float(enemy.hp) <= 0.0: continue
+		if float(enemy.get("burn_time", 0.0)) > 0.0:
 			if scale < 0.0: scale = s.Synergy.burn_scale(s)
-			# Source burn tick goes through damage_enemy only: no burn bonus and not in the damage statistic.
-			# Every fire also burns 1% of the maximum health a second at its base (user request 2026-10-23; bosses a tenth, BOSS_BURN).
-			var base_burn: float = float(enemy.max_hp) * BURN_MAX_HP * (BOSS_BURN if int(enemy.kind) in [13,14] else 1.0)
-			hit(s,"incendiary",enemy,(float(enemy.burn)+base_burn)*scale*minf(dt,enemy.burn_time),false,false,"burn") # the cards scale the whole burn (2026-10-24)
-			enemy.burn_time = maxf(0, enemy.burn_time-dt)
+			# Fixed 0.5s tick interval (cannot be shortened) & pure Max-HP proportional damage (zero attack scaling).
+			var b_span := minf(dt, float(enemy.burn_time))
+			var bt := float(enemy.get("burn_tick", BURN_TICK_INTERVAL)) - b_span
+			enemy.burn_time = maxf(0.0, float(enemy.burn_time) - dt)
+			while bt <= 0.0001 and float(enemy.hp) > 0.0:
+				bt += BURN_TICK_INTERVAL
+				var is_boss := int(enemy.kind) in [13, 14]
+				var rank_mult := 1.0 + 0.5 * maxf(0.0, inc_rank)
+				var tick_dmg: float = float(enemy.max_hp) * BURN_MAX_HP * rank_mult * (BOSS_BURN if is_boss else 1.0) * scale
+				hit(s, "incendiary", enemy, tick_dmg, false, false, "burn")
+			enemy.burn_tick = bt if float(enemy.burn_time) > 0.0 else BURN_TICK_INTERVAL
+		if float(enemy.hp) > 0.0 and float(enemy.get("poison_time", 0.0)) > 0.0:
+			if p_dmg_scale < 0.0:
+				p_dmg_scale = float(s.Synergy.poison_dmg_scale(s))
+				p_spd_scale = float(s.Synergy.poison_speed_scale(s))
+			var haste := p_spd_scale
+			if float(enemy.get("poison_haste_until", -1.0)) > float(s.elapsed): haste *= 2.0
+			if float(enemy.get("poison_ult_haste_until", -1.0)) > float(s.elapsed): haste *= 2.0
+			var p_span := minf(dt, float(enemy.poison_time))
+			var pt := float(enemy.get("poison_tick", POISON_TICK_BASE)) - p_span * haste
+			enemy.poison_time = maxf(0.0, float(enemy.poison_time) - dt)
+			while pt <= 0.0001 and float(enemy.hp) > 0.0:
+				pt += POISON_TICK_BASE
+				var is_boss := int(enemy.kind) in [13, 14]
+				var cur_hp := float(enemy.hp)
+				var pdmg: float = cur_hp * POISON_CUR_HP * (BOSS_POISON if is_boss else 1.0) * p_dmg_scale
+				if is_boss:
+					pdmg = minf(pdmg, maxf(18.0, float(enemy.max_hp) * 0.0045 * p_dmg_scale))
+				else:
+					pdmg = maxf(0.5, pdmg)
+				hit(s, "poison", enemy, pdmg, false, true, "")
+			enemy.poison_tick = pt if float(enemy.poison_time) > 0.0 else POISON_TICK_BASE
 
 ## The white part of a health bar waits while hits keep coming, then falls to the real health in a moment.
 static func step_ghosts(s: RefCounted, dt: float) -> void:

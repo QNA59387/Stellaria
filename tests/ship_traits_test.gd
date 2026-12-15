@@ -32,7 +32,7 @@ func _make_run(ship: String, ship_lv: int) -> RefCounted:
 	return s
 
 func verify() -> void:
-	check(ShipTraits.total_count() == 240, "total ship level special upgrades == 240 (got %d)" % ShipTraits.total_count())
+	check(ShipTraits.total_count() == 288, "total ship level special upgrades == 288 (got %d)" % ShipTraits.total_count())
 	var seen_ids := {}
 	var seen_names := {}
 	for sid: String in Ships.ids():

@@ -3034,3 +3034,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Recommended next action: Hand off `docs/ai/CLAUDE_WEDNESDAY_PROMPT.md` to Wednesday Claude for intuitive Workshop overhaul, visual polish, and C++ GDExtension compilation.
 - Recommended model: Claude Opus / Gemini 4 Neon (High) for Wednesday Workshop overhaul & C++ build; Gemini 4 Neon (Medium) for quick tuning.
 - Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6`.
+
+## 2026-12-15 — 24-SHIP-EXPANSION-POISON-FIRE-CANCEL — Antigravity Gemini 4 Neon Medium
+
+- Objective: Expand the roster from 20 to 24 ships (`colossus`, `seraphim`, `venom`, `flasker` at `3,000C / 200★`, `voucher_ok: false`), rework Fire burn to fixed `0.5s` pure Max-HP ticks, introduce the exclusive non-stacking `독` (Poison) attribute (fast `0.15s` current-HP ticks + 5 exclusive cards), add universal `SPACE` mid-ultimate cancel (including Titan immediate burst and Seraphim immediate detonation), and enforce 100% Zephyr ultimate invulnerability.
+- Completed:
+  - Reworked `card_effects.gd` burn to fixed `0.5s` ticks of pure Max-HP proportional damage (no attack scaling, boss `0.2x`), and added non-stacking `apply_poison()` with `0.15s` base Current-HP ticks + haste hooks (`poison_haste_until`, `poison_ult_haste_until`) and 5 exclusive Poison cards (`synergy.gd`, `card_lines.gd`, `attribute_panel.gd`, `card_text.gd`, `world.gd`).
+  - Added `overhealth` + `add_overhealth()` on `RunState` and `PilotState` (absorbed before HP, displayed in `run.gd`), `ult_active()` / `cancel_active_ultimate()` with `0.35s` Space cancel grace on `RunState` & `ShipModule`, Venom fog flee AI (`fog_flee_until`) in `RunState`, `ship_size_scale()` in `world.gd`, and 100% Zephyr ultimate invulnerability in `phantom.gd`.
+  - Implemented 4 full ship modules (`colossus.gd`, `seraphim.gd`, `venom.gd`, `flasker.gd`) registered in `modules.gd` and all 12 core/meta/UI/SFX tables (`ships.gd`, `ship_kits.gd`, `ultimates.gd`, `start_upgrades.gd`, `synergy.gd`, `ship_traits.gd` 288 traits, `meta_progression.gd`, `economy.gd`, `icons.gd`, `ship_art.gd`, `director.gd`, `ship_select.gd`).
+  - Updated `docs/ai/CLAUDE_WEDNESDAY_PROMPT.md` to reflect all 24 ships + Fire/Poison + universal Space cancel + Zephyr invuln.
+- Files changed: `scripts/ships/{ship_module,modules,phantom,nova_core,colossus,seraphim,venom,flasker}.gd`, `scripts/combat/{card_effects,synergy,world}.gd`, `scripts/core/{run_state,run,ships,ship_kits,ultimates,start_upgrades,card_lines}.gd`, `scripts/mp/pilot_state.gd`, `scripts/meta/{ship_traits,meta_progression,economy}.gd`, `scripts/ui/{attribute_panel,card_text,icons,ship_art,ship_select}.gd`, `assets/audio/sfx/director.gd`, `tests/{ships_24_roster_test,ship_roster_test,ship_traits_test,perk_sets_test,revive_rules_test,meta_system_test,card_effects_test}.gd`, `docs/ai/{PROJECT_STATE,HANDOFF_LOG,CLAUDE_WEDNESDAY_PROMPT}.md`, `docs/ai/CURRENT_TASK.json`.
+- Tests performed: Funplay MCP `get_script_errors(res://scripts)` (195 files) + 14 focused headless Godot test suites.
+- Results: Funplay MCP **195/195 scripts · 0 errors**; all 14 headless suites passed (**4,174 checks / 0 failures**, including `ships_24_roster_test` 36/0, `ship_roster_test` 655/0, `ship_traits_test` 1311/0, `perk_sets_test` 1161/0, `revive_rules_test` 225/0, `meta_system_test` 99/0, `start_upgrades_v2_test` 250/0, `card_effects_test` 87/0, `card_lines_test` 127/0, `phantom_test` 55/0).
+- Known issues: None new.
+- Not verified: Live visual playtest of the 4 new ships & Poison/Fire feel (for user playtest).
+- Recommended next action: User playtest of the 24 ships (Colossus/Seraphim/Venom/Flasker + Fire/Poison + Space ult cancel) or Wednesday Claude session using `docs/ai/CLAUDE_WEDNESDAY_PROMPT.md`.
+- Recommended model: Gemini 4 Neon Medium for playtest balance tweaks; Claude Opus High on Wednesday for Visual Workshop overhaul & C++ GDExtension polish.
+- Git commit or working-tree state: Committed on `claude/project-thread-3jk0w6` (not pushed, `main` untouched).
