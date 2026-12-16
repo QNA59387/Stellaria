@@ -148,6 +148,9 @@ def main():
     ap.add_argument("--random")
     ap.add_argument("--whatif", action="append", default=[],
                     help="a matrix run with tweak=...; its tweak line is read from summary.json (repeat for more rounds)")
+    ap.add_argument("--package", default="",
+                    help="ship=round,... (round = 1-based --whatif index): every ship's power with those trials applied together "
+                         "and the reference means recomputed (stronger ships coming down lowers the average the others are compared with)")
     ap.add_argument("--repo", default=".")
     ap.add_argument("--out")
     ap.add_argument("--json")
@@ -270,9 +273,11 @@ def main():
         wf_diffs = [d for d in main_diffs if any(r["difficulty"] == d for r in all_wf)]
         L.append("## 4. 조정 시험 (수치를 바꾸면 얼마나 움직이나)")
         L.append("")
-        L.append("게임 데이터는 그대로 두고 측정할 때만 기체의 피해 또는 최대 체력에 배율을 곱해 같은 시드(%s)로 다시 돌린 결과입니다. "
-                 "전투력은 %s 평균, 기준선은 같은 시드의 원래 기체입니다. 한 기체를 여러 번 시험했으면 줄이 여러 개입니다."
-                 % (",".join(str(x) for x in wf_seeds), "·".join(DIFF_KO[d] for d in wf_diffs)))
+        seed_note = ", ".join("%d차 시드 %s" % (i + 1, ",".join(str(x) for x in sorted({r.get("seed") for r in rr[0]})))
+                              for i, rr in enumerate(rounds))
+        L.append("게임 데이터는 그대로 두고 측정할 때만 기체의 피해 또는 최대 체력에 배율을 곱해 다시 돌린 결과입니다(%s). "
+                 "전투력은 %s 평균, 기준선은 같은 시드의 원래 기체입니다. 한 기체를 여러 번 시험했으면 줄이 여러 개이고, 위에서부터 1차, 2차 순서입니다."
+                 % (seed_note, "·".join(DIFF_KO[d] for d in wf_diffs)))
         L.append("")
         L.append("| 기체 | 시험한 변경 | 원래 전투력 | 변경 후 | 목표 |")
         L.append("|---|---|---|---|---|")
@@ -294,6 +299,42 @@ def main():
                 report["whatif"].setdefault(s, []).append({"change": factors.get(s, []), "before": b, "after": a})
                 L.append("| %s | %s | %.2f | **%.2f** | %s |" % (label(s), change, b, a, "1.05~1.10" if s in GEM else "0.95~1.05"))
         L.append("")
+        if args.package:
+            pick = {}
+            for part in args.package.split(","):
+                ship_id, _, idx = part.partition("=")
+                if ship_id and idx.isdigit() and 1 <= int(idx) <= len(rounds):
+                    pick[ship_id.strip()] = int(idx) - 1
+            seeds_all = set(wf_seeds)
+            now_cells, pkg_cells = {}, {}
+            for (s, d) in cells:
+                if d not in wf_diffs:
+                    continue
+                plain = [r for r in base_runs if r["ship"] == s and r["difficulty"] == d and r.get("seed") in seeds_all]
+                if not plain:
+                    continue
+                now_cells[(s, d)] = cell(plain)
+                pkg_cells[(s, d)] = rounds[pick[s]][1].get((s, d), now_cells[(s, d)]) if s in pick else now_cells[(s, d)]
+            ref_now, ref_pkg = means_by_diff(now_cells), means_by_diff(pkg_cells)
+            L.append("### 4-1. 묶음으로 적용했을 때 (평균을 다시 계산)")
+            L.append("")
+            L.append("위 시험 중 아래 기체의 것을 한꺼번에 적용했다고 보고, 기준 평균도 바뀐 값으로 다시 낸 전투력입니다. "
+                     "강한 기체가 내려오면 평균이 내려가서 다른 기체의 전투력이 저절로 조금 오릅니다. 같은 시드(%s), %s 평균."
+                     % (",".join(str(x) for x in wf_seeds), "·".join(DIFF_KO[d] for d in wf_diffs)))
+            L.append("")
+            L.append("| 기체 | 적용한 시험 | 지금 | 묶음 적용 후 | 판정 |")
+            L.append("|---|---|---|---|---|")
+            report["package"] = {}
+            for s in ships:
+                now_p = [power(now_cells[(s, d)], ref_now[d]) for d in wf_diffs if (s, d) in now_cells and d in ref_now]
+                pkg_p = [power(pkg_cells[(s, d)], ref_pkg[d]) for d in wf_diffs if (s, d) in pkg_cells and d in ref_pkg]
+                if not now_p:
+                    continue
+                a, b = mean(now_p), mean(pkg_p)
+                change = ", ".join(rounds[pick[s]][2].get(s, ["?"])) if s in pick else "-"
+                report["package"][s] = {"change": change, "now": a, "after": b}
+                L.append("| %s | %s | %.2f | **%.2f** | %s |" % (label(s), change, a, b, verdict(s, b)))
+            L.append("")
 
     L.append("## 5. 카드 의존도")
     L.append("")

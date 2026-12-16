@@ -3068,3 +3068,20 @@ Commits df3d860..00832f8 (see git log). Plan and status: docs/ai/PLAN_USER_BATCH
 - Not verified: live playtest feel of the four ships; the Wednesday Claude prompt was not rewritten here (another task writes it last).
 - Recommended next action: user playtest of Flasker right-click detonation and the new slow values; balance measurement of the four ships.
 - Git commit or working-tree state: pushed to `claude/project-thread-3jk0w6` (user OK 2026-12-15 08:25Z); `main` untouched.
+
+
+## 2026-12-16 — SHIP-BALANCE-24-AND-ROADMAP — Claude (Duet)
+
+- Objective: Measure all 24 ships headless on the same seeds / difficulties / card policy (user request 2026-12-15 08:12 "기체별 밸런스를 측정해줘"), write the balance report with proposals only (numbers are the user's call), and one current roadmap.
+- Completed:
+  - `scripts/sim/autopilot.gd`: optional ship controls (`mechanics`, on in `play()`, off for a bare `Autopilot.new()` so versus / co-op bots and ship snapshots are unchanged) through a method table (no ship-id branch); 리퍼 throws its red scythes during 처형의 시간; `new_run(..., start_upgrade, tweak)`; `measure()` adds `start_upgrade`, `mech`, `owned`.
+  - `tests/balance_matrix.gd`: `su=`, `mech=`, `seed_base=`, `resume=`, `tweak=` options. `tools/balance_report.py` (tables, start-upgrade deltas, value vs random, what-if rounds, `--package` with recomputed means). `tools/card_effect_probe.gd` (which weapon cards do nothing per ship). `tests/ship_snapshot.gd` skips the three new measure fields.
+  - Runs: base 24 ships × 5 difficulties × 8 seeds (960), start upgrades 1–5 (720), random card policy (288), what-if rounds (756), reaper re-measure after the bot fix (82), final proposal package 18 ships × 3 difficulties × 8 seeds (432). 0 stuck, 0 missing.
+  - `docs/ai/BALANCE_REPORT_20261215.md` (results, causes, proposals with the package result, start upgrades, card dependence, dead cards, tool limits, raw data), `docs/ai/ROADMAP_20261215.md` (done / in progress / next by priority / user decisions / user-only steps), `docs/ai/BALANCE_MATRIX.md` additions.
+- Files changed: `scripts/sim/autopilot.gd`, `tests/{balance_matrix,ship_snapshot}.gd`, `tools/{balance_report.py,card_effect_probe.gd}`, `docs/ai/{BALANCE_MATRIX,BALANCE_REPORT_20261215,ROADMAP_20261215,PROJECT_STATE,HANDOFF_LOG}.md`.
+- Tests performed: `ship_branch_lint_test` 16/0; `autopilot_test` 17/1 (the mid-boss chest check fails the same on e8143ae); `ship_snapshot_test` at bae4883 219/181 (fixture predates 24 ships) and the same failure list after this change (orion/reaper/valkyrie re-run; the 36 extra failures before the skip were only the new measure fields).
+- Results: see the report. Strongest (easy–hard mean): seraphim 1.60, venom 1.59, eclipse 1.52, colossus 1.46, orion 1.44, valkyrie 1.43 (target 0.95–1.05). Weakest: splitter 0.39, lumen 0.47, swift 0.51, flare 0.56, chronos 0.57 (gem ship, target 1.05–1.10), reaper 0.59, spectre 0.63 (gem). With the report's proposed values applied to 18 ships at once the spread goes from 0.39–1.60 to 0.69–1.47 and 18 of 24 ships land in 0.85–1.20 (7 before).
+- Known issues: what-if trials on 6 seeds move ±0.2; venom / eclipse / valkyrie / colossus base power has ±0.3 standard error (hard runs vary). The bot does not use 캐슬러's ultimate tower or plan 크로노스 routes. Raw JSON is in `/mnt/project-files/stellaria/balance/` (Duet project folder), not in git.
+- Not verified: feel and real-player strength; no balance number in the game was changed.
+- Recommended next action: user picks numbers from report section 3 and a dead-card policy (section 6); then apply, re-run the same seeds, rewrite the ship snapshot fixture.
+- Git commit or working-tree state: pushed to `claude/project-thread-3jk0w6`; `main` untouched.
