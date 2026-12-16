@@ -17,7 +17,8 @@ const SIM_SEED := 3
 const SIM_DIFFICULTY := "normal"
 const PERK_SECONDS := 60.0
 ## Measurements that are not the game's (wall-clock time).
-const SKIP_KEYS := ["wall"]
+## "start_upgrade", "mech" and "owned" are the balance matrix's extra measure() fields (2026-12-15), not in the P3-01 fixture.
+const SKIP_KEYS := ["wall", "start_upgrade", "mech", "owned"]
 
 static func static_part(catalog: Dictionary, id: String) -> Dictionary:
 	var s: RefCounted = Ships.preview(id, catalog)

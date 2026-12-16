@@ -10,6 +10,11 @@ extends RefCounted
 ## - flying: keeps away from meteors (bosses further), side-steps hostile shots, drifts to the centre, walks to
 ##   ground chests and nearby gems when nothing is close, dashes away from a shot about to hit.
 ## - ultimate: when charged and the field is busy (> 8 meteors) or a boss fight is on.
+## - ship mechanics (`mechanics`, 2026-12-15; on in play() and so in the balance matrix, off for a bare Autopilot.new() so the
+##   versus / co-op bots and the ship snapshots fly as before): the ship's own button where a player would press it --
+##   캐슬러 builds its towers, 리퍼 recalls its scythes, 바이러스 detonates its stacks, 발키리 throws axes, 이클립스 switches
+##   stance (dark for crowds, light at bosses), 크로노스 swaps when a shot is about to hit and the dash is spent, 스위프트
+##   parries close shots, 플라시커 sets off its puddles when six lie on the field (three in a boss fight).
 
 const State = preload("res://scripts/core/run_state.gd")
 const CardValue = preload("res://scripts/core/card_value.gd")
@@ -21,6 +26,8 @@ const SPECIAL_ORDER := ["damage", "crit", "hp", "shield"]
 const KEEP_AWAY := 200.0
 ## Ships that must come close keep a shorter distance (flare's flame, titan's falling-off pellets, lumen's 420 px beam).
 const SHIP_KEEP_AWAY := {"flare": 120.0, "titan": 150.0, "lumen": 220.0}
+## With `mechanics` on, these ships also come close (발키리's axes cleave at 128 px, out of reach at 200).
+const MECH_KEEP_AWAY := {"valkyrie": 100.0}
 ## Hazards on the ground the ship should not stand in (each has pos and radius); `shot` / `ally` entries are the ship's own.
 ## Short-range ships stand only this much further from a boss than from a meteor (others: BOSS_KEEP_AWAY - KEEP_AWAY).
 const SHORT_BOSS_EXTRA := 60.0
@@ -50,18 +57,35 @@ var stuck_out := false
 var last_target := -1
 ## The share of frames the bot does not steer (versus bot levels: an easier bot dodges worse). 0 = always steers.
 var lazy := 0.0
+## Use the ship's own button (see the header). Off = the 2026-12-13 baseline behaviour (the default for Autopilot.new()).
+var mechanics := false
+var mech_uses := 0
+var _mech_cd := 0.0
+var _red_cd := 0.0
+const RED_EVERY := 0.3
+var _builds := 0
+## 캐슬러's tower order: two guns and a chain first, then the support towers.
+const BUILD_ORDER := ["gun", "chain", "gun", "frost", "zone", "gun", "heal", "chain"]
 
 func _init(seed_value: int = 1, policy: String = "value") -> void:
 	rng.seed = seed_value * 7 + 3
 	card_policy = policy
 
 ## A fresh run for `ship` on `difficulty`.
-static func new_run(catalog: Dictionary, ship: String, difficulty: String, seed_value: int) -> RefCounted:
+## `start_upgrade` is a StartUpgrades id of that ship ("" = none), set the way run.gd sets it.
+## `tweak` (measurement only, tests/balance_matrix.gd tweak=): multiplies the ship's damage and/or max HP for a what-if run,
+## e.g. {"damage": 0.9, "hp": 1.1}; the game data is not changed.
+static func new_run(catalog: Dictionary, ship: String, difficulty: String, seed_value: int, start_upgrade: String = "", tweak: Dictionary = {}) -> RefCounted:
 	var s = State.new()
 	s.setup(catalog, seed_value)
 	MeteorAI._rng.seed = seed_value * 31 + 5 # its steering generator is unseeded in play; seeded here so a matrix run repeats
 	s.difficulty_id = difficulty # same order as run.gd _ready
 	s.apply_ship(ship)
+	if start_upgrade != "": s.start_upgrade = start_upgrade
+	if tweak.has("damage"): s.ship_damage = (1.0 + float(s.ship_damage)) * float(tweak.damage) - 1.0
+	if tweak.has("hp"):
+		s.max_hp = float(s.max_hp) * float(tweak.hp)
+		s.hp = s.max_hp
 	s.stamina = s.max_stamina()
 	s.auto_perk_draw = true
 	return s
@@ -78,8 +102,75 @@ func step(s: RefCounted, dt: float = DT) -> void:
 	var aim := target(s)
 	if s.ult_ready() and (s.enemies.size() > ULT_CROWD or s.BossFlow.fighting(s)):
 		if s.try_ultimate(): ult_uses += 1
-	if _shot_close(s, SHOT_DASH) and s.try_dash(mv, aim): dashes += 1
+	var dashed := false
+	if _shot_close(s, SHOT_DASH):
+		dashed = s.try_dash(mv, aim)
+		if dashed: dashes += 1
+	if mechanics: ship_mechanics(s, aim, dashed, dt)
 	s.advance_frame(dt, mv, aim, true)
+
+## The ship's own button, used the way a plain player would (see the header). One method per ship, looked up in MECH by
+## ship id (a table, not a branch: tests/ship_branch_lint_test.gd keeps ship-id branches inside scripts/ships).
+const MECH := {"bastion": "_mech_bastion", "reaper": "_mech_reaper", "virus": "_mech_virus", "valkyrie": "_mech_valkyrie",
+	"eclipse": "_mech_eclipse", "chronos": "_mech_chronos", "swift": "_mech_swift", "flasker": "_mech_flasker"}
+
+func ship_mechanics(s: RefCounted, aim: Vector2, dashed: bool, dt: float) -> void:
+	var m = s.ship_module
+	if m == null: return
+	_mech_cd -= dt
+	_red_cd -= dt
+	var method := String(MECH.get(String(s.ship_id), ""))
+	if method != "" and bool(call(method, s, m, aim, dashed)): mech_uses += 1
+
+func _mech_bastion(s: RefCounted, m: Variant, _aim: Vector2, _dashed: bool) -> bool:
+	if int(m.regular_stock) <= 0: return false
+	if not m.is_build_mode(): m.ship_action(Vector2(-9999, -9999)) # right click on empty ground opens build mode
+	m.reg_idx = m.REG_TYPES.find(BUILD_ORDER[_builds % BUILD_ORDER.size()])
+	var centre := Vector2(s.player).lerp(Vector2(640, 380), 0.5)
+	var placed: bool = m.field_click(centre + Vector2.from_angle(float(_builds) * 2.4) * 80.0)
+	if placed: _builds += 1
+	m.cancel_build_mode()
+	return placed
+
+func _mech_reaper(_s: RefCounted, m: Variant, aim: Vector2, _dashed: bool) -> bool:
+	# 처형의 시간: the red scythes only fly on left clicks while the ultimate runs (field_click), one every RED_EVERY s at the aim.
+	if float(m.ult_time) > 0.0 and int(m.red_left) > 0:
+		if _red_cd > 0.0: return false
+		_red_cd = RED_EVERY
+		return bool(m.field_click(aim))
+	if _mech_cd > 0.0: return false
+	_mech_cd = 2.5
+	return bool(m.ship_action(aim))
+
+func _mech_virus(s: RefCounted, m: Variant, aim: Vector2, _dashed: bool) -> bool:
+	if _mech_cd > 0.0 or not (m.stacks.size() >= 4 or (s.BossFlow.fighting(s) and not m.stacks.is_empty())): return false
+	_mech_cd = 0.5
+	return bool(m.ship_action(aim))
+
+func _mech_valkyrie(_s: RefCounted, m: Variant, aim: Vector2, _dashed: bool) -> bool:
+	return int(m.player_axes) >= 3 and bool(m.ship_action(aim))
+
+func _mech_eclipse(s: RefCounted, m: Variant, aim: Vector2, _dashed: bool) -> bool:
+	var want := "light" if s.BossFlow.fighting(s) or s.enemies.size() < 4 else "dark"
+	if _mech_cd > 0.0 or String(m.stance) == want: return false
+	_mech_cd = 4.0
+	return bool(m.ship_action(aim))
+
+func _mech_chronos(s: RefCounted, m: Variant, aim: Vector2, dashed: bool) -> bool:
+	return not dashed and _shot_close(s, SHOT_DASH) and bool(m.ship_action(aim))
+
+func _mech_swift(s: RefCounted, _m: Variant, _aim: Vector2, _dashed: bool) -> bool:
+	return _shot_close(s, 80.0) and s.Parry.available(s) and bool(s.try_parry())
+
+## 플라시커 sets off its regular puddles once six lie on the field (three in a boss fight), at most once a second.
+func _mech_flasker(s: RefCounted, m: Variant, aim: Vector2, _dashed: bool) -> bool:
+	if _mech_cd > 0.0: return false
+	var regular := 0
+	for p: Dictionary in m.puddles:
+		if not bool(p.is_ult): regular += 1
+	if regular < (3 if s.BossFlow.fighting(s) else 6): return false
+	_mech_cd = 1.0
+	return bool(m.ship_action(aim))
 
 ## Answers the open draw (one pick per call; a special chest takes three calls).
 func choose(s: RefCounted) -> void:
@@ -144,8 +235,9 @@ func movement(s: RefCounted) -> Vector2:
 	var player: Vector2 = s.player
 	var push := Vector2.ZERO
 	var threat := false
-	var keep := float(SHIP_KEEP_AWAY.get(String(s.ship_id), KEEP_AWAY))
-	var boss_extra := SHORT_BOSS_EXTRA if SHIP_KEEP_AWAY.has(String(s.ship_id)) else BOSS_KEEP_AWAY - KEEP_AWAY
+	var near: Dictionary = SHIP_KEEP_AWAY.merged(MECH_KEEP_AWAY) if mechanics else SHIP_KEEP_AWAY
+	var keep := float(near.get(String(s.ship_id), KEEP_AWAY))
+	var boss_extra := SHORT_BOSS_EXTRA if near.has(String(s.ship_id)) else BOSS_KEEP_AWAY - KEEP_AWAY
 	for e: Dictionary in s.enemies:
 		var d: Vector2 = player - Vector2(e.pos)
 		var dist := d.length()
@@ -221,16 +313,19 @@ func target(s: RefCounted) -> Vector2:
 	return best
 
 ## Flies a whole run (up to `seconds` of game time) and returns its measurements.
-static func play(catalog: Dictionary, ship: String, difficulty: String, seed_value: int, seconds: float, policy: String = "value") -> Dictionary:
-	var s := new_run(catalog, ship, difficulty, seed_value)
+static func play(catalog: Dictionary, ship: String, difficulty: String, seed_value: int, seconds: float, policy: String = "value", start_upgrade: String = "", use_mechanics: bool = true, tweak: Dictionary = {}) -> Dictionary:
+	var s := new_run(catalog, ship, difficulty, seed_value, start_upgrade, tweak)
 	var pilot = load("res://scripts/sim/autopilot.gd").new(seed_value, policy)
+	pilot.mechanics = use_mechanics
 	var t0 := Time.get_ticks_usec()
 	var frames := 0
 	var limit := int(seconds / DT) * 4 # draws spend frames without game time
 	while s.elapsed < seconds and not s.over and frames < limit:
 		pilot.step(s)
 		frames += 1
-	return pilot.measure(s, (Time.get_ticks_usec() - t0) / 1e6)
+	var result: Dictionary = pilot.measure(s, (Time.get_ticks_usec() - t0) / 1e6)
+	result.seed = seed_value
+	return result
 
 func measure(s: RefCounted, wall: float) -> Dictionary:
 	var elapsed := float(s.elapsed)
@@ -244,4 +339,5 @@ func measure(s: RefCounted, wall: float) -> Dictionary:
 		"damage_taken": float(s.damage_taken), "healed": float(s.healed), "xp": float(s.xp_gained),
 		"ult": ult_uses, "dashes": dashes, "cards": picks, "perks": perk_picks, "specials": special_picks,
 		"rifts": s.rift_log.size(), "stuck": stuck_out, "wall": wall,
+		"start_upgrade": String(s.start_upgrade), "mech": mech_uses, "owned": s.owned.duplicate(),
 	}

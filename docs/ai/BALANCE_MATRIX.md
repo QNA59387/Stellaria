@@ -3,6 +3,26 @@
 Claude Duet, branch `claude/master-plan-remaining`. Everything here is measured by a bot; no number in the game was changed
 from these results (see "Decisions" below).
 
+## 2026-12-15 additions (24 ships, Claude Duet)
+
+The 24-ship measurement and the proposals are in `BALANCE_REPORT_20261215.md`; this section only lists what changed in the tools.
+
+- The matrix flies each ship's own controls (`Autopilot.play(..., use_mechanics = true)`): 캐슬러 builds towers, 리퍼 and
+  발키리 use their right click, 바이러스 / 이클립스 / 크로노스 / 스위프트 / 플라시커 theirs (a table of methods, no branch on the
+  ship id). A bare `Autopilot.new()` (versus / co-op bots, ship snapshots) still flies without them.
+- 크로노스 counts as a gem ship (target 1.05–1.10) with 제피르, 그래비톤 and 오버라이드.
+- New options: `su=none|all|1,2,...` (start upgrade slots; slot runs write `runs/<ship>_<difficulty>_su<n>.json`),
+  `mech=0` (no ship controls), `seed_base=` (first seed), `resume=1` (skip jobs whose run file exists, after an interrupted run),
+  `tweak=ship:damage|hp:factor,...` (multiply one ship's damage or maximum health for the measurement only; game data unchanged).
+- `tools/balance_report.py --base <dir> [--su <dir>] [--random <dir>] [--whatif <dir> ...] --out <md> --json <json>` builds the
+  tables of the report (power per difficulty, normal / hard detail, start upgrade deltas, value vs random card policy, the
+  tweak trials (repeat `--whatif` for more rounds; each is compared with the base runs of the same seeds), ship control use).
+- `measure()` now also returns `start_upgrade`, `mech` (ship control uses) and `owned` (cards and perks at the end);
+  `tests/ship_snapshot.gd` skips these three so the P3-01 fixture comparison is unchanged.
+- `tools/card_effect_probe.gd` checks whether a weapon card does anything for each ship (dummy target, with and without +2
+  shots, and which weapon cards each ship can draw).
+- 24 ships × 5 difficulties × 8 seeds × 720 s took 1306 s wall on 4 jobs.
+
 ## How to run
 
 ```
