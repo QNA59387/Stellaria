@@ -4,6 +4,6 @@
     "agent": "",
     "status": "idle",
     "started_at": "2026-12-15",
-    "scope": "Expanded roster to 24 ships (+Colossus, Seraphim, Venom, Flasker at 3,000C each), reworked Fire burn to fixed 0.5s pure Max-HP ticks, added exclusive non-stacking Poison attribute (0.15s current-HP ticks + 5 cards), added universal Space mid-ultimate cancel (Titan/Seraphim/all), and reinforced Zephyr 100% ultimate invulnerability on claude/project-thread-3jk0w6.",
+    "scope": "Last finished: Colossus / Seraphim / Venom / Flasker start upgrades finished and matched to their descriptions, Flasker right click wired through ship_action (Claude, claude/project-thread-3jk0w6). Other parallel tasks on this branch (UI text and unification, crash/bug audit, ship balance) keep their own notes in HANDOFF_LOG.md.",
     "previous_coordination": "The Codex-era CURRENT_TASK content (tasks GLITCH-HACK-20261028, BGM-INTEGRATION-20261025 and later Codex notes) is preserved in git history at commit 703a8d8."
 }
